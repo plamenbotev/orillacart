@@ -9,9 +9,9 @@ use OrillaCart\Packages\Application\ExtensionFrames;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\ScriptedRoutes;
 use OrillaCart\Packages\Application\ScriptRunner;
+use OrillaCart\Packages\Application\ShownViews;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Scripting\Application\Views;
-use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Shared\WordPress\AsHook;
 use Psr\Log\LoggerInterface;
 
@@ -111,17 +111,13 @@ final class ScriptedAdminPages
 
                 return;
             }
-            $plain = \is_array($answer) ? Ops::plain($answer) : [];
-            foreach (\is_array($plain) ? $plain : [] as $key => $value) {
-                $data[(string) $key] = $value;
-            }
+            $data = ShownViews::data($answer);
         }
         try {
             // Text for the frame's document, never HTML of the admin's page: the frame draws of it what its list allows.
             $template = $declaration['props']['template'];
             $html = $this->views->screen($loaded->slug, \is_string($template) ? $template : '', $data + ['page' => $path]);
-            $files = \is_array($declaration['props']['assets'] ?? null) ? array_values(array_filter($declaration['props']['assets'], \is_string(...))) : [];
-            echo $this->frame->render($loaded->slug, $html, $title, $loaded->name, $files); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the frame's document is escaped into srcdoc
+            echo $this->frame->render($loaded->slug, $html, $title, $loaded->name, ShownViews::files($declaration)); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the frame's document is escaped into srcdoc
         } catch (\Throwable $e) {
             $this->logger->warning('The extension "{extension}" could not render its admin page {page}: {message}', ['extension' => $loaded->slug, 'page' => $path, 'message' => $e->getMessage()]);
             printf('<div class="notice notice-error inline"><p>%s</p></div>', esc_html__('The extension could not show this page; the Extensions screen says why.', 'orillacart'));

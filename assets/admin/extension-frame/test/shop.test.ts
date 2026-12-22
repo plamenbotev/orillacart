@@ -1,0 +1,180 @@
+/**
+ * Design 83: what the shop's pages let an extension's frame do.
+ */
+import { attach } from '../channel';
+import { acts } from '../events';
+import type { FrameMessage } from '../protocol';
+import { attachToShop, OPEN_MINI_CART, siteUrl } from '../shop';
+
+jest.mock( '../channel', () => ( {
+	...jest.requireActual( '../channel' ),
+	attach: jest.fn( () => () => undefined ),
+} ) );
+
+const SITE = {
+	home: 'http://localhost/shop/',
+	closed: [
+		'http://localhost/shop/wp-admin/',
+		'http://localhost/shop/wp-login.php',
+	],
+};
+
+describe( 'a page a frame opens', () => {
+	it( 'is one of the site', () => {
+		expect( siteUrl( '/shop/cart/?a=1#top', SITE ) ).toBe(
+			'http://localhost/shop/cart/?a=1#top'
+		);
+		expect( siteUrl( 'http://user:pass@localhost/shop/', SITE ) ).toBe(
+			'http://localhost/shop/'
+		);
+	} );
+
+	it.each( [
+		'https://elsewhere.example/shop/',
+		'//elsewhere.example/shop/',
+		'http://localhost:81/shop/',
+		'/other/',
+		'/shopping/',
+		'/shop/../other/',
+		'javascript:alert(1)',
+		'data:text/html,x',
+		'/shop/wp-admin/',
+		'/shop/wp-admin',
+		'/shop/WP-Admin/users.php',
+		'/shop/wp%2Dadmin/',
+		'/shop//wp-admin/',
+		'/shop/x/%2e%2e/wp-admin/',
+		'/shop/x/..%2fwp-admin/',
+		'/shop/x/..%5Cwp-admin/',
+		'/shop/wp-login.php?action=logout',
+		'/shop/%zz',
+		'http://',
+	] )( 'is not %s', ( url ) => {
+		expect( siteUrl( url, SITE ) ).toBeNull();
+	} );
+} );
+
+describe( 'a frame of the shop', () => {
+	let shop: { api: jest.Mock; addToCart: jest.Mock };
+	let ask: ( kind: string, payload?: unknown ) => Promise< any >;
+	let element: HTMLIFrameElement;
+
+	beforeEach( () => {
+		shop = { api: jest.fn(), addToCart: jest.fn() };
+		element = document.createElement( 'iframe' );
+		document.body.replaceChildren( element );
+		attachToShop(
+			{ element, extension: 'gifts', name: 'Gifts', page: '' },
+			shop,
+			SITE
+		);
+		const { answer } = jest.mocked( attach ).mock.lastCall![ 0 ];
+		ask = ( kind, payload = null ) =>
+			answer( { kind, payload } as unknown as FrameMessage );
+	} );
+
+	it( 'calls its own routes through the shop and no others', async () => {
+		shop.api.mockResolvedValue( { ok: true, status: 200, data: { a: 1 } } );
+		expect(
+			await ask( 'api', {
+				method: 'post',
+				path: '/x/gifts/wrap?b=1',
+				body: { c: 2 },
+			} )
+		).toEqual( {
+			ok: true,
+			status: 200,
+			data: { a: 1 },
+			retryAfter: null,
+		} );
+		expect( shop.api ).toHaveBeenCalledWith(
+			'POST',
+			'/x/gifts/wrap?b=1',
+			{ c: 2 },
+			true
+		);
+
+		for ( const path of [ '/orders', '/cart/items', '/x/other/a' ] ) {
+			expect( await ask( 'api', { method: 'GET', path } ) ).toMatchObject(
+				{
+					status: 403,
+				}
+			);
+		}
+		expect( shop.api ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'adds to the cart what the shop knows, and hears only how many it holds', async () => {
+		shop.addToCart.mockResolvedValue( {
+			ok: true,
+			status: 201,
+			data: { items: 3, lines: [ { name: 'Secret' } ] },
+		} );
+		expect(
+			await ask( 'cart.add', {
+				product_id: 7,
+				option_ids: [ 1 ],
+				price: 0,
+				personalisation: { a: 1 },
+			} )
+		).toEqual( { ok: true, items: 3 } );
+		expect( shop.addToCart ).toHaveBeenCalledWith( {
+			product_id: 7,
+			quantity: 1,
+			option_ids: [ 1 ],
+			bundle_choices: [],
+		} );
+		shop.addToCart.mockResolvedValue( {
+			ok: false,
+			status: 422,
+			code: 'x',
+			message: 'Sold out.',
+			violations: [],
+		} );
+		expect( await ask( 'cart.add', { product_id: 7 } ) ).toEqual( {
+			ok: false,
+			message: 'Sold out.',
+			violations: [],
+		} );
+	} );
+
+	it( 'asks the theme for its cart drawer, and hears when it has none', async () => {
+		expect( await ask( 'cart.open' ) ).toBe( false );
+		document.addEventListener(
+			OPEN_MINI_CART,
+			( event ) => event.preventDefault(),
+			{ once: true }
+		);
+		expect( await ask( 'cart.open' ) ).toBe( true );
+	} );
+
+	it( 'says who speaks, as text, in one place', async () => {
+		await ask( 'notice', { text: '<b>Hi</b>', tone: 'success' } );
+		await ask( 'notice', { text: 'Again', tone: 'error' } );
+		const boxes = document.querySelectorAll( '[role="status"]' );
+		expect( boxes ).toHaveLength( 1 );
+		expect( boxes[ 0 ]?.textContent ).toBe( 'Gifts: Again' );
+		expect( boxes[ 0 ]?.className ).toContain( '--error' );
+		expect( document.querySelector( 'b' ) ).toBeNull();
+	} );
+
+	it( "has none of the admin's calls", async () => {
+		for ( const kind of [ 'media', 'block.get', 'block.set', 'x' ] ) {
+			await expect( ask( kind ) ).rejects.toThrow( 'Unknown call.' );
+		}
+		await expect(
+			ask( 'navigate', { url: 'https://elsewhere.example/' } )
+		).rejects.toThrow( 'only pages of this site' );
+	} );
+} );
+
+// That a real click counts is the browser test's to show: no script can make one.
+it( "takes no script's event for something the shopper did", () => {
+	const acted = acts( window );
+	expect( acted() ).toBe( false );
+	document.body.click();
+	document.body.dispatchEvent(
+		new KeyboardEvent( 'keydown', { bubbles: true } )
+	);
+	expect( acted() ).toBe( false );
+} );

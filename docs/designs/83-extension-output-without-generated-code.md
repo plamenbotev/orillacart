@@ -2,7 +2,8 @@
 
 Status: decided 2026-12-22. Built: the server's side (PLAN 1275–1279: extensions' templates, no Twig in the
 companion, no extension code in the shop's pages) and the frame runtime, which the admin screens and the block
-editors run on (PLAN 1280–1282, 1286). Next: frames on the storefront, the theme inside them (PLAN 1283, 1284). The owner's rule for every choice
+editors run on (PLAN 1280–1282, 1286), and frames on the storefront (PLAN 1283). Next: the theme inside them (PLAN 1284), maps
+and videos (PLAN 1289). The owner's rule for every choice
 here: the approach that is easiest to secure, without taking away an extension's freedom to look and behave as it
 wants.
 
@@ -202,21 +203,37 @@ the examples, the guide and the book's script course.
   - opening the mini-cart (the theme's cart drawer, through the `orillacart:open-mini-cart` event);
   - showing a notice, as plain text, in the shop's notice area;
   - reading which product or category the page shows.
+- **`assets` puts a slot, a page or a block in a frame**, as it does an admin screen; without it, the template is HTML
+  of the page. There is no other switch. A block takes a `template` for this, whose data its `render` answers.
+- **The frame's window says whether the shopper acted.** Adding to the cart, opening it and leaving the page need a
+  click or a key in the frame within five seconds. The page's own measure (`navigator.userActivation`) counts a click
+  anywhere on it, so the frame's window, which runs only the shop's script, keeps the time of the browser's own events.
+- **The storefront's bridge calls the extension's routes as whoever is looking**, staff included, as the admin's
+  does: each route declares and checks who may call it. The answer to `cart.add` is how many items the cart holds, not
+  what they are.
+- **Where no frame shows** is decided twice: the check allows `assets` on a list of slots, and the server prints no
+  frame on the checkout and account pages, a receipt, or a page holding the checkout, account or withdrawal block. The
+  storefront's script also starts none beside a checkout or payment form.
 
 ## Maps and videos (PLAN 1289)
 
-Decided 2026-12-22: extensions can show them, on the storefront and in the admin.
+Decided 2026-12-22: extensions can show them, on the storefront and in the admin, as a frame of another site's. The
+shop keeps no list of providers.
 
-- An extension names a **provider and what to show**, never an address: a video's id, a place or coordinates and a
-  zoom. The shop checks each part against the provider's own pattern and writes the embed's address itself, so
-  nothing an extension writes reaches it.
-- The providers are a short list in the code (videos first from YouTube's no-cookie player and Vimeo, maps from
-  OpenStreetMap and Google Maps). An add-on may name another through the extension API; the owner chooses in the
-  admin which are on.
-- The player is a frame of the provider's, sandboxed, that the **shop** places. It never holds an extension's code,
-  and the extension cannot read it or send to it.
-- A provider learns the visitor's address, so by default the visitor sees a plain box with the provider's name and a
-  button, and the provider is asked only after a click. The owner may switch that to load at once.
+- **The extension names the sites it shows** in its `needs`, by host, as it names those its server code calls:
+  `needs: { frames: ["www.youtube-nocookie.com"] }`. The manager sees them and grants them when enabling it. Any map,
+  video, calendar or booking page works so, with nothing to add to the shop.
+- **Why not any address at all, ungranted:** an address carries what is written in it. A frame that could open any
+  site could send what it knows there (`https://elsewhere.example/?email=…`), and the frames have no network for that
+  reason. A granted host may be sent such things too, which is what the manager agrees to.
+- **The shop's page places the other site's frame**, over the place the extension's frame keeps for it, not the
+  extension's frame itself: a frame inside a sandboxed one is held to the same sandbox, without an origin of its own,
+  and players and maps that need their cookies or storage would not run in it.
+- It is `https:` only, never the shop's own site, and sandboxed: it runs its scripts as its own site, and cannot move
+  the shop's page. The extension cannot read it or send to it.
+- The other site learns the visitor's address, so by default the visitor sees a plain box with the site's name and a
+  button, and the site is asked only after a click. The owner may switch that to load at once.
+- As every frame of an extension's, none shows on the checkout, the account or a receipt.
 - A video of the shop's own media library needs none of this: `<video>` already draws in a frame.
 
 ## Put off

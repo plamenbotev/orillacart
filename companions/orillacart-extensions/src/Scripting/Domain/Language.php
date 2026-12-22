@@ -22,6 +22,8 @@ final class Language
      * 1: the language as frozen on 2026-12-22, when design 83 took Twig out of extensions before any shop ran one:
      * templates of their own with no logic, `view()` and `html.clean()`, no template_data, no `templates: override`
      * and no `assets: scripts`. The freeze of 2026-12-13 (versions 1 to 5) was started over from here.
+     * 2: `assets` on a slot, a page and a block, which then shows in a frame of its own; `template` on a block, whose
+     * render answers its data (design 83).
      */
-    public const int VERSION = 1;
+    public const int VERSION = 2;
 }

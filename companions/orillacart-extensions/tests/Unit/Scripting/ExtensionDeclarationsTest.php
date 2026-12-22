@@ -48,6 +48,11 @@ final class ExtensionDeclarationsTest extends TestCase
         yield 'order notes without the orders' => ['on order_note_added fn(event) { }', 'on order_note_added is given every note written on an order, those for the staff only included: ask for it with needs: { orders: read }'];
         yield 'an order needing attention without the orders' => ['on order_needs_attention fn(event) { }', 'ask for it with needs: { orders: read }'];
         yield 'an order search without the orders' => ['order_filter "refs" { label: "Ref"; fn find(text) { return [] } }', 'what the staff type to search the orders'];
+        yield 'a frame on the checkout' => ['slot "checkout_after_details" { template: "x.html", assets: ["x.js"] }', 'no frame shows on the checkout, the account, a receipt or in an email'];
+        yield 'a frame in an email' => ['slot "email_after_order" { template: "x.html", assets: ["x.js"] }', 'no frame shows on the checkout'];
+        yield 'a frame with nothing to begin as' => ['site_block "x" { title: "X", assets: ["x.js"]; fn render(settings) { return {} } }', 'add template: "….html"'];
+        yield 'a frame that holds blocks' => ['site_block "x" { title: "X", inner: true, template: "x.html", assets: ["x.js"]; fn render(settings) { return {} } }', 'a block in a frame holds no blocks of the page'];
+        yield 'assets that are no list' => ['page "/x" { template: "x.html", assets: "x.js" } fn(request) { return {} }', 'assets is a list of files under assets/'];
         yield 'a template that is no text' => ['slot "product_after_details" { template: 5 }', 'template is a path in the extension\'s templates folder'];
     }
 

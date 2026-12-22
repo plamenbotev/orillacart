@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 namespace OrillaCart\Packages\Infrastructure\WordPress\Blocks;
 
-use OrillaCart\Packages\Application\ExtensionBox;
 use OrillaCart\Packages\Application\PackageService;
 use OrillaCart\Packages\Application\ScriptedRoutes;
 use OrillaCart\Packages\Application\ScriptRunner;
+use OrillaCart\Packages\Application\ShownViews;
 use OrillaCart\Packages\Domain\HandlerFailed;
-use OrillaCart\Scripting\Application\Views;
 use OrillaCart\Scripting\Domain\LimitReached;
-use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Shared\Http\Security\CallerKeys;
 use OrillaCart\Shared\Http\Security\ClientAddress;
 use OrillaCart\Shared\Http\Security\RateLimiter;
@@ -28,7 +26,7 @@ final readonly class ExtensionPageBlock implements BlockDefinition
     public function __construct(
         private PackageService $packages,
         private ScriptRunner $runner,
-        private Views $views,
+        private ShownViews $views,
         private LoggerInterface $logger,
         private RateLimiter $limits,
     ) {}
@@ -50,8 +48,7 @@ final readonly class ExtensionPageBlock implements BlockDefinition
                 if ('/' . trim((string) $declaration['name'], '/') !== $path) {
                     continue;
                 }
-                $template = $declaration['props']['template'] ?? null;
-                if (!\is_string($template)) {
+                if (!\is_string($declaration['props']['template'] ?? null)) {
                     return '';
                 }
                 $data = [];
@@ -71,13 +68,10 @@ final readonly class ExtensionPageBlock implements BlockDefinition
                     } catch (HandlerFailed $e) {
                         return $e->kind === HandlerFailed::REFUSED ? '<p>' . esc_html($e->getMessage()) . '</p>' : '';
                     }
-                    $plain = \is_array($answer) ? Ops::plain($answer) : [];
-                    foreach (\is_array($plain) ? $plain : [] as $key => $value) {
-                        $data[(string) $key] = $value;
-                    }
+                    $data = ShownViews::data($answer);
                 }
                 try {
-                    return ExtensionBox::around($this->views->render($slug, $template, $data + ['page' => $path]), $slug);
+                    return $this->views->show($loaded, $declaration, $data + ['page' => $path]);
                 } catch (\Throwable $e) {
                     $this->logger->warning('The extension "{extension}" could not render its page {page}: {message}', ['extension' => $slug, 'page' => $path, 'message' => $e->getMessage()]);
 

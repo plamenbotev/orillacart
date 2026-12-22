@@ -287,3 +287,28 @@ export function hearing(
 
 	return { listen, submit };
 }
+
+/** How long after a click or a key the shopper is still taken to have asked, as browsers count it. */
+const RECENT = 5000;
+
+/**
+ * Whether the shopper has just clicked, touched or typed in the frame: the browser's own events only, which no
+ * script makes.
+ *
+ * @param window The frame's window.
+ */
+export function acts( window: Window ): () => boolean {
+	let last = -Infinity;
+	for ( const type of [ 'pointerdown', 'pointerup', 'click', 'keydown' ] ) {
+		window.addEventListener(
+			type,
+			( event ) => {
+				if ( event.isTrusted ) {
+					last = Date.now();
+				}
+			},
+			{ capture: true, passive: true }
+		);
+	}
+	return () => Date.now() - last < RECENT;
+}

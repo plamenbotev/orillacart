@@ -30,6 +30,7 @@ final readonly class PackagePreview
         private PackageService $packages,
         private ScriptRunner $runner,
         private Views $views,
+        private ShownViews $shown,
         private SlotContent $slots,
         private ReadingRuns $reading,
     ) {}
@@ -76,8 +77,8 @@ final readonly class PackagePreview
             $data = $declaration['handler'] === null ? [] : $this->handled($loaded, (string) $declaration['handler'], [self::request($path, $command->query)]);
 
             $shown = $data + ['page' => $path];
-            // As it is shown: a page is cleaned for the site, a screen of the admin is its frame's to read.
-            $html = $command->kind === PreviewExtension::ADMIN_PAGE ? $this->views->screen($slug, $template, $shown) : $this->views->render($slug, $template, $shown);
+            // As it is shown: a page is cleaned for the site; what shows in a frame, an admin screen always, is the frame's to read.
+            $html = $command->kind === PreviewExtension::ADMIN_PAGE ? $this->views->screen($slug, $template, $shown) : $this->shown->html($slug, $declaration, $shown);
 
             return new PreviewView($html, $data);
         }
@@ -131,13 +132,8 @@ final readonly class PackagePreview
         } catch (HandlerFailed $e) {
             throw new PackageRuleViolation('The handler %s: %s', 'orillacart_extension_view_failed', values: [$e->kind === HandlerFailed::REFUSED ? 'refused' : 'failed', $e->getMessage()]);
         }
-        $data = [];
-        $plain = \is_array($answer) ? Ops::plain($answer) : [];
-        foreach (\is_array($plain) ? $plain : [] as $key => $value) {
-            $data[(string) $key] = $value;
-        }
 
-        return $data;
+        return ShownViews::data($answer);
     }
 
     /**

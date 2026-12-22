@@ -28,6 +28,8 @@ declare global {
 
 export type Violation = { field: string; message: string };
 
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
 export type ApiResult< T > =
 	| { ok: true; status: number; data: T }
 	| {
@@ -89,15 +91,18 @@ export function forgetNonce(): void {
  * result that is not ok, with a message for the customer, so every caller can show it and re-enable its button.
  * @param method
  * @param path
- * @param body   JSON, or FormData for a file.
+ * @param body    JSON, or FormData for a file.
+ * @param ownOnly An extension's own route: its answer is not followed elsewhere, where the shopper's nonce would go
+ *                with the call (PLAN 958).
  */
 export async function api< T >(
-	method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+	method: Method,
 	path: string,
-	body?: unknown
+	body?: unknown,
+	ownOnly = false
 ): Promise< ApiResult< T > > {
 	try {
-		const result = await call< T >( method, path, body );
+		const result = await call< T >( method, path, body, ownOnly );
 		if ( result.ok && method !== 'GET' && /^\/cart(\/|$)/.test( path ) ) {
 			// Whatever changed the cart (an item, a quantity, a code), the parts of the page that show it hear so.
 			document.dispatchEvent( new CustomEvent( CART_CHANGED ) );
@@ -118,9 +123,10 @@ export async function api< T >(
 }
 
 async function call< T >(
-	method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+	method: Method,
 	path: string,
-	body?: unknown
+	body: unknown,
+	ownOnly: boolean
 ): Promise< ApiResult< T > > {
 	const send = async ( token: string | null ): Promise< Response > => {
 		const headers: Record< string, string > = {
@@ -144,6 +150,7 @@ async function call< T >(
 			headers,
 			credentials: 'same-origin',
 			cache: 'no-store',
+			...( ownOnly ? { redirect: 'error' as const } : {} ),
 			...( body === undefined
 				? {}
 				: {

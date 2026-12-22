@@ -229,8 +229,9 @@ Your HTML wears the theme, as the shop's own does. Use the classes WordPress's b
 them: `has-text-align-center`, `has-small-font-size`, `wp-block-button__link` for a link that looks like a button.
 A `style` attribute is fine for a frame and some padding. There is no stylesheet of your own on the shop's pages:
 a stylesheet styles the whole page, the checkout's fields included. An extension that needs a design of its own,
-or code that runs in the browser, shows it in a frame of its own, where it cannot reach the page around it; its
-admin screens do so already (the reference guide, "Routes and pages").
+or code that runs in the browser, names those files under `assets` and shows in a frame of its own, where it cannot
+reach the page around it (the reference guide, "In a frame of its own"). No frame shows on the checkout or the
+account page.
 
 The full list is in the [reference guide](../../extension-scripts-guide.md#10-templates-and-slots), under "What
 a template may print".

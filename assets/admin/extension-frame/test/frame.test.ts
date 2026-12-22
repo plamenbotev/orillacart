@@ -44,7 +44,12 @@ describe( "an extension's document", () => {
 			( happened ) => own.happen( copy( happened ) )
 		);
 		own = mirror(
-			{ screen, body: [], size: { width: 800, height: 600, ratio: 1 } },
+			{
+				page: null,
+				screen,
+				body: [],
+				size: { width: 800, height: 600, ratio: 1 },
+			},
 			( sent ) => {
 				steps.push( ...sent );
 				drawn.take( copy( sent ) );

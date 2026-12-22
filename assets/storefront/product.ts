@@ -4,7 +4,7 @@
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { trackAdded } from './analytics';
-import { api } from './api';
+import { api, type ApiResult } from './api';
 import { showBackInStock } from './backinstock';
 import { clearErrors, failure, formBody, showErrors, showMessage } from './dom';
 import { bindConditions, bindUploads } from './forms';
@@ -95,6 +95,31 @@ export async function refreshCartCount(): Promise< void > {
 	}
 }
 
+/**
+ * Puts a product in the cart, and shows it in the page's mini carts: the shop's own forms and the extensions' frames
+ * add through here.
+ *
+ * @param item What the cart's API takes: product_id, quantity, option_ids, bundle_choices and answers.
+ */
+export async function addToCart(
+	item: Record< string, unknown >
+): Promise< ApiResult< CartSummary > > {
+	const result = await api< CartSummary >( 'POST', '/cart/items', {
+		option_ids: [],
+		bundle_choices: [],
+		...item,
+	} );
+	if ( result.ok ) {
+		setCartCount( result.data.items );
+		trackAdded(
+			result.data.lines,
+			Number( item.product_id ),
+			Number( item.quantity ?? 1 )
+		);
+	}
+	return result;
+}
+
 export function bindAddToCart( form: HTMLFormElement ): void {
 	const variations = JSON.parse(
 		form.dataset.variations ?? '[]'
@@ -146,23 +171,11 @@ export function bindAddToCart( form: HTMLFormElement ): void {
 				numbers: [ 'product_id', 'quantity' ],
 			}
 		);
-		const result = await send( form, () =>
-			api< CartSummary >( 'POST', '/cart/items', {
-				option_ids: [],
-				bundle_choices: [],
-				...body,
-			} )
-		);
+		const result = await send( form, () => addToCart( body ) );
 		if ( result === null ) {
 			return;
 		}
 		if ( result.ok ) {
-			setCartCount( result.data.items );
-			trackAdded(
-				result.data.lines,
-				Number( body.product_id ),
-				Number( body.quantity ?? 1 )
-			);
 			const cart = form.dataset.cartUrl;
 			showMessage(
 				form,

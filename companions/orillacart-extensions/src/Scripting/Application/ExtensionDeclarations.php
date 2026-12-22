@@ -54,14 +54,14 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'product_filter' => ['name' => true, 'props' => ['label'], 'functions' => ['find' => 1]],
         'home' => ['name' => true, 'props' => [], 'functions' => ['tiles' => 0, 'needs_you' => 0]],
         'assistant_tool' => ['name' => true, 'props' => ['title', 'description', 'input', 'read_only', 'risk', 'right'], 'functions' => ['run' => 2], 'required' => ['run']],
-        'product_block' => ['name' => true, 'props' => ['title', 'description'], 'functions' => ['render' => 2], 'required' => ['render']],
-        'site_block' => ['name' => true, 'props' => ['title', 'description', 'settings', 'inner', 'editor'], 'functions' => ['render' => 2], 'required' => ['render']],
+        'product_block' => ['name' => true, 'props' => ['title', 'description', 'template', 'assets'], 'functions' => ['render' => 2], 'required' => ['render']],
+        'site_block' => ['name' => true, 'props' => ['title', 'description', 'settings', 'inner', 'editor', 'template', 'assets'], 'functions' => ['render' => 2], 'required' => ['render']],
         'pattern' => ['name' => true, 'props' => ['title', 'description', 'categories', 'file']],
         'mailing_list' => ['name' => true, 'props' => ['name'], 'functions' => ['subscribe' => 1, 'unsubscribe' => 1, 'forget' => 1], 'required' => ['subscribe', 'unsubscribe']],
         'route' => ['name' => true, 'props' => ['who', 'tool', 'title', 'description', 'input', 'risk', 'limit', 'cache', 'right'], 'handler' => 1, 'handler_required' => true],
-        'page' => ['name' => true, 'props' => ['template', 'title'], 'handler' => 1, 'handler_required' => true],
+        'page' => ['name' => true, 'props' => ['template', 'title', 'assets'], 'handler' => 1, 'handler_required' => true],
         'admin_page' => ['name' => true, 'props' => ['title', 'template', 'right', 'assets'], 'handler' => 1, 'handler_required' => true],
-        'slot' => ['name' => true, 'props' => ['template'], 'handler' => 1],
+        'slot' => ['name' => true, 'props' => ['template', 'assets'], 'handler' => 1],
         'object' => ['name' => true, 'props' => ['fields', 'index']],
         'fields' => ['name' => false, 'props' => ['*']],
         'on' => ['name' => false, 'props' => [], 'handler' => 1, 'handler_required' => true],
@@ -70,6 +70,9 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'every' => ['name' => true, 'props' => [], 'handler' => 0, 'handler_required' => true],
         'test' => ['name' => true, 'props' => ['http', 'now', 'settings', 'shop'], 'handler' => 0, 'handler_required' => true],
     ];
+
+    /** The slots a frame may show in: not the checkout's, the account's or the receipt's, nor an email's (design 83). */
+    private const array FRAMED_SLOTS = ['product_before_form', 'product_after_form', 'product_after_details', 'cart_before', 'cart_after_totals', 'cart_after'];
 
     /** What `needs` may ask for: each area with its levels; http a list of hosts. */
     private const array NEEDS = [
@@ -236,9 +239,10 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         } elseif ($rules['handler_required'] ?? false) {
             $findings[] = self::finding($declaration, \sprintf('%s needs its function: %s fn(%s) { … }', $label, $label, $rules['handler'] === 1 ? 'value' : ''));
         }
-        // A page's, an admin page's or a slot's template is one of the extension's own: its name is checked as
+        array_push($findings, ...self::framed($declaration, $label));
+        // A page's, an admin page's, a slot's or a block's template is one of the extension's own: its name is checked as
         // the shop will use it (ViewParser::PATH), so a name that climbs out of its folder is refused here.
-        if (\in_array($declaration->kind, ['page', 'admin_page', 'slot'], true) && isset($declaration->props['template'])) {
+        if (\in_array($declaration->kind, ['page', 'admin_page', 'slot', 'product_block', 'site_block'], true) && isset($declaration->props['template'])) {
             $template = $declaration->props['template'];
             if (!$template instanceof Str || preg_match(ViewParser::PATH, ltrim($template->value, '/')) !== 1) {
                 $findings[] = self::finding($template, \sprintf('%s: template is a path in the extension\'s templates folder in quotes, such as "card.html" (lowercase letters, digits, _, ., - and /, no ".." and no "./")', $label));
@@ -274,6 +278,35 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         }
         foreach ($declaration->nested as $nested) {
             array_push($findings, ...$this->declaration($nested, $declaration));
+        }
+
+        return $findings;
+    }
+
+    /**
+     * What names files of its own under `assets` shows in a frame (design 83): where a frame may show, and with a
+     * template for it.
+     *
+     * @return list<Finding>
+     */
+    private static function framed(Declaration $declaration, string $label): array
+    {
+        $files = $declaration->props['assets'] ?? null;
+        if ($files === null || !\in_array('assets', self::KINDS[$declaration->kind]['props'] ?? [], true)) {
+            return [];
+        }
+        if (!$files instanceof ListLit || $files->items === []) {
+            return [self::finding($files, \sprintf('%s: assets is a list of files under assets/ its frame loads: ["app.js", "app.css"]', $label))];
+        }
+        $findings = [];
+        if (!isset($declaration->props['template'])) {
+            $findings[] = self::finding($files, \sprintf('%s: what names assets shows in a frame, which begins as a template: add template: "….html"', $label));
+        }
+        if ($declaration->kind === 'slot' && $declaration->name !== null && isset(ScriptReference::SLOTS[$declaration->name]) && !\in_array($declaration->name, self::FRAMED_SLOTS, true)) {
+            $findings[] = self::finding($files, \sprintf('%s: no frame shows on the checkout, the account, a receipt or in an email: leave out assets, or use %s', $label, implode(', ', self::FRAMED_SLOTS)));
+        }
+        if ($declaration->kind === 'site_block' && isset($declaration->props['inner'])) {
+            $findings[] = self::finding($files, \sprintf('%s: a block in a frame holds no blocks of the page: leave out inner, or assets', $label));
         }
 
         return $findings;

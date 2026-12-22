@@ -1787,7 +1787,7 @@ file included. Built 2026-12-22.
 
 For security, without taking away an extension's freedom: no generated code on the server, and none of an extension's
 code in the shop's pages. The server's side (1275–1279) and the frame
-runtime the admin's frames run on (1280–1282, 1286) are built; the storefront's frames are next.
+runtime the admin's frames run on (1280–1282, 1286) are built, and the storefront's frames (1283); the theme inside them is next.
 
 | | # | | Item | Commit |
 |---|---|---|---|---|
@@ -1799,14 +1799,15 @@ runtime the admin's frames run on (1280–1282, 1286) are built; the storefront'
 | ✅ | 1280 | P1 | The frame runtime: the extension's code runs in a worker inside the sandboxed frame and draws through the shop's script, which builds only allowed elements and attributes and sends events back; CSS free inside the frame; canvas drawn in the worker | |
 | ✅ | 1281 | P1 | Links and forms in frames: a link opens a page of the shop in the shop's window and nothing else; a form's fields go to the worker, which sends them only to the extension's own routes through the bridge | |
 | ✅ | 1282 | P1 | Admin screens and block editors move to the frame runtime, their document from a template; no extension code runs in a frame's window | |
-| ⬜ | 1283 | P1 | Storefront frames: the bridge (own public routes with the shopper's nonce, add to cart, go to a page of the site, fit the height), loaded lazily, titled, never on the checkout, payment or account pages | |
+| ✅ | 1283 | P1 | Storefront frames: the bridge (own public routes with the shopper's nonce, add to cart, go to a page of the site, fit the height), loaded lazily, titled, never on the checkout, payment or account pages | |
 | ⬜ | 1284 | P2 | The theme inside frames: its design values, its editor styles, WordPress's block classes and, for classic themes, its computed styles passed as variables; the extension may switch it off; the theme's outside fonts allowed only as exact files | |
-| 🔄 | 1285 | P1 | Checks: tests that plain extension HTML holds no script, link or style; the template language fuzzed and its escaping tested; browser tests where the worker tries every way out (network, refused elements, script addresses, forms, refresh) and the frame never moves. Done for the admin's frames; left: the plain HTML, the fuzzing, the storefront's frames and Safari | |
+| 🔄 | 1285 | P1 | Checks: tests that plain extension HTML holds no script, link or style; the template language fuzzed and its escaping tested; browser tests where the worker tries every way out (network, refused elements, script addresses, forms, refresh) and the frame never moves. Done for the admin's frames, whose runtime the storefront's share; left: the plain HTML, the fuzzing and Safari | |
 | ✅ | 1286 | P2 | The worker's document is Shopify's stand-in DOM (MIT), with `style`, form values and selectors added; what draws it in the page, and the one allow-list of elements and attributes for the admin and the storefront, are our own; the licence's notice and the GPL's text ship with the plugins, and the release checks them | |
 | 🔄 | 1287 | P3 | Docs and examples: the guide and the book's script course are rewritten for the templates; the example extensions, the VS Code extension and the frames' pages wait for the frames | |
 | ⬜ | 1288 | P2 | The notices of the other libraries built into the scripts (CodeMirror, TanStack Query and what they bring, MIT) ship with each plugin as Shopify's does, gathered by the build so none is forgotten | |
-| ⬜ | 1289 | P2 | Maps and videos in extensions' frames and HTML: an extension names a provider and what to show (a video's id, a place), the shop checks it and writes the address, and places the player in a sandboxed frame of its own; a short list of providers that add-ons may extend and the owner switches on; loaded after the visitor's click unless the owner chooses otherwise | |
+| ⬜ | 1289 | P2 | Maps, videos and other sites' pages in extensions' frames, with no list of providers: an extension names the hosts it shows in its `needs`, the manager grants them on enabling it, and the shop's page places the other site's frame, sandboxed, over the place kept for it; loaded after the visitor's click unless the owner chooses otherwise | |
 | ➖ | 1290 | P3 | File uploads from an extension's frame: put off by the owner (2026-12-22), since a stranger's file stays on the server; what it needs first is in design 83, "Put off" | |
+| ⬜ | 1291 | P3 | A storefront frame's scripts come inside each page that has it, so a large bundle makes those pages heavier: let the shop's script fetch them once and the browser keep them, with the same rule that the frame's window never runs them | |
 
 ## Deliberately not carried over
 

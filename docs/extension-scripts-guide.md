@@ -788,7 +788,11 @@ pattern "hero" { title: "Hero with a button", categories: ["banner"], file: "pat
 - **`inner: true`**: the owner places blocks inside it, and `context.content` marks where they go; left out, they
   go after the block's own HTML. They are printed as they are: they are the owner's.
 - **No code on the page**: a block's HTML runs nothing where it is placed, and the editor's canvas shows it as the
-  server renders it (design 83). A block with code of its own will show it in a frame (PLAN 1283).
+  server renders it (design 83). A block with code or styles of its own shows in a
+  frame.
+- **`template` and `assets`** (`product_block` too): with a `template`, `render` answers its data instead of HTML.
+  With `assets` as well, the block shows in a frame of its own on the shop's pages (§10, "In a frame of its own").
+  Such a block holds no blocks of the owner's, so it takes no `inner`; the editor shows its name in its place.
 - **`editor`**: a script of the block's own that edits its settings, in a sandboxed frame of the block's sidebar
   (as an admin screen's, §9: a worker with no cookies, no nonce, no network). `orillacart.block.get()` answers the
   settings, `block.set({ tabs: [...] })` sets them (only the declared ones), and `orillacart.api()`,
@@ -1039,7 +1043,7 @@ its line. A template is read once a request and rendered within the run's budget
 (`view()`, `respond.html`), and within 100 000 steps and 2 MB of output when the shop does (a slot, a page, an
 admin screen); past them the render fails.
 
-- `slot "<name>" { template } fn(context)`: the template prints where the storefront's template has the slot.
+- `slot "<name>" { template, assets } fn(context)`: the template prints where the storefront's template has the slot.
   The handler gets `{ slot, arguments }`, where `arguments` is what the storefront passed, and whatever map it
   answers is the template's data, beside `slot` and `arguments`. The handler may be left out. The slots and what
   each passes:
@@ -1061,12 +1065,43 @@ admin screen); past them the render fails.
 - **No code in the shop's pages.** An extension's HTML in the shop's pages runs nothing: no script, no
   stylesheet, no handler (design 83). It is styled by the theme, WordPress's block classes (`has-text-align-center`,
   `wp-block-button__link`) and the style attributes the cleaning allows. An extension with code or a design of its
-  own shows it in a frame of its own (§9): its admin screens and its blocks' settings do so now; frames on the
-  storefront, with the bridge to the shop (its routes, the cart, the mini-cart, a notice), are being built (PLAN
-  1283, 1284).
+  own shows it in a frame of its own, below.
 
-- **What a template may print.** What an extension's template prints in a page or an email is cleaned as it prints it, whatever put
-  it together. The cleaning keeps what is known to show something and takes out everything else, however
+- **In a frame of its own.** A slot, a `page` or a block that names files of its own under `assets` (scripts and
+  stylesheets, with `assets: serve`) shows in a sandboxed frame instead of in the page:
+
+  ```ocs
+  slot "product_after_details" { template: "wrap.html", assets: ["wrap.js", "wrap.css"] } fn(context) {
+    return { papers: ["Blue", "Gold"] }
+  }
+  ```
+
+  It is an admin screen's frame (§9): its scripts run in a worker with a `document` that begins as the template, any
+  CSS goes, and forms, `<canvas>` and `<dialog>` are drawn. Its template is not cleaned as below. It starts when the
+  shopper comes near it, and is as tall as what it shows. `orillacart` there has:
+
+  | Call | Does |
+  | --- | --- |
+  | `api(method, path, body?)` | calls the extension's own routes as the shopper, visitor or customer |
+  | `cart.add({ product_id, quantity, option_ids, bundle_choices })` | puts a product in the cart as the shop's button does, at the shop's price: `{ ok: true, items }`, or `{ ok: false, message, violations }` |
+  | `cart.open()` | asks the theme to open its cart drawer; `false` when it has none |
+  | `navigate(url)` | opens a page of the site; the admin, the login page and other sites are refused |
+  | `notice(text, tone)` | a line above the frame that begins with the extension's name |
+  | `page` | `{ product, category }`: the id of the product or the category the page shows, else null |
+  | `measure(element)`, `canvas(element)` | as in an admin screen |
+
+  - `cart.add`, `cart.open` and `navigate` work only within five seconds of a click or a key **in the frame**. A frame
+    does nothing to a shopper who only looks at the page.
+  - **No frame shows where a shopper pays or signs in**: the checkout, the account, a receipt, a page the owner put
+    one of those blocks on, or an email. The check refuses `assets` on their slots; a block or a page placed there
+    shows nothing.
+  - A route the frame calls is open to anyone who writes the request: check what it is sent, as for any public route.
+  - The scripts come with each page that has the frame, so keep a bundle small.
+  - A theme with a cart drawer listens on the document for `orillacart:open-mini-cart`, opens it and calls
+    `event.preventDefault()`.
+
+- **What a template may print.** What an extension's template prints in a page or an email is cleaned as it prints
+  it, whatever put it together. The cleaning keeps what is known to show something and takes out everything else, however
   harmless it looks: a list of what is dangerous always misses something a browser or another script on the page
   reads as an instruction.
   - **Elements**: text, headings, lists, tables, links, images, pictures, audio and video, details, and fields

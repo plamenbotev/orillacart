@@ -1,0 +1,176 @@
+/**
+ * The storefront's side of the extensions' frames (design 83): each message a frame posts is checked here and
+ * answered. A frame calls only its own extension's routes, as the shopper, with the nonce the shop's client adds; it
+ * adds to the cart as the shop's own buttons do, opens only pages of the site, and its notices are text. What moves
+ * the shopper or fills their cart waits for something they did in the frame, which its window tells (runtime.ts).
+ */
+import { attach, notOwn, ownCall } from './channel';
+import type { CartAnswer, FrameMessage } from './protocol';
+
+/** Sent on the document for a theme with a cart drawer, which opens it and stops the event. */
+export const OPEN_MINI_CART = 'orillacart:open-mini-cart';
+
+/** The shop's client, as its storefront script leaves it (assets/storefront/index.ts). */
+export type Shop = NonNullable< Window[ 'orillacart' ] >;
+
+/** The site's address and the parts of it a frame does not open: the admin and the login page. */
+export type Site = { home: string; closed: string[] };
+
+export type ShopFrame = {
+	element: HTMLIFrameElement;
+	extension: string;
+	/** The extension's name, put before its notices. */
+	name: string;
+	page: string;
+};
+
+/**
+ * A page of the site as the shop's page opens it, written anew; null for any other address.
+ *
+ * @param url  The address the frame asked to open, as written or from the page it is on.
+ * @param site The site.
+ */
+export function siteUrl( url: string, site: Site ): string | null {
+	let target: URL;
+	const home = new URL( site.home );
+	try {
+		target = new URL( url, window.location.href );
+	} catch {
+		return null;
+	}
+	const under = ( path: string, folder: string ): boolean =>
+		`${ path }/`.startsWith(
+			folder.endsWith( '/' ) ? folder : `${ folder }/`
+		);
+	// As the server reads it: "/wp%2Dadmin" and "/WP-admin" are the admin too.
+	let path: string;
+	try {
+		path = decodeURIComponent( target.pathname )
+			.replace( /\/+/g, '/' )
+			.toLowerCase();
+	} catch {
+		return null;
+	}
+	if (
+		// A slash written as an escape is one to some servers: "/x/..%2fwp-admin/".
+		/%(?:2f|5c)/i.test( target.pathname ) ||
+		! [ 'https:', 'http:' ].includes( target.protocol ) ||
+		target.origin !== home.origin ||
+		! under( path, home.pathname.toLowerCase() ) ||
+		site.closed.some( ( closed ) =>
+			under( path, new URL( closed ).pathname.toLowerCase() )
+		)
+	) {
+		return null;
+	}
+	return target.origin + target.pathname + target.search + target.hash;
+}
+
+const ids = ( list: unknown ): number[] =>
+	Array.isArray( list ) ? list.map( Number ) : [];
+
+async function add( shop: Shop, item: unknown ): Promise< CartAnswer > {
+	const wanted = ( item ?? {} ) as Record< string, unknown >;
+	const result = await shop.addToCart( {
+		product_id: Number( wanted.product_id ),
+		quantity: Number( wanted.quantity ?? 1 ),
+		option_ids: ids( wanted.option_ids ),
+		bundle_choices: ids( wanted.bundle_choices ),
+	} );
+	// How many items it holds, not what they are: the rest of the cart is the shopper's.
+	return result.ok
+		? { ok: true, items: result.data.items }
+		: {
+				ok: false,
+				message: result.message,
+				violations: result.violations,
+			};
+}
+
+function notice( frame: ShopFrame, text: string, tone: string ): void {
+	const last = frame.element.previousElementSibling;
+	const box =
+		last instanceof HTMLElement &&
+		last.dataset.orillacartFrameNotice !== undefined
+			? last
+			: document.createElement( 'p' );
+	box.dataset.orillacartFrameNotice = '';
+	box.setAttribute( 'role', 'status' );
+	box.className = `orillacart-message orillacart-message--${
+		tone === 'error' || tone === 'warning' ? 'error' : 'success'
+	}`;
+	// Whose words they are first: they would read as the shop's otherwise.
+	const line = `${ frame.name || frame.extension }: ${ text.slice( 0, 500 ) }`;
+	if ( box !== last ) {
+		// In the page before its words, so a screen reader reads them out.
+		frame.element.before( box );
+	}
+	box.textContent = line;
+}
+
+async function answer(
+	frame: ShopFrame,
+	message: FrameMessage,
+	shop: Shop,
+	site: Site
+): Promise< unknown > {
+	switch ( message.kind ) {
+		case 'api': {
+			const own = ownCall( frame.extension, message.payload );
+			if ( ! own ) {
+				return notOwn( frame.extension );
+			}
+			return {
+				retryAfter: null,
+				...( await shop.api< unknown >(
+					own.method,
+					own.path,
+					own.method === 'GET' ? undefined : message.payload.body,
+					true
+				) ),
+			};
+		}
+		case 'cart.add':
+			return add( shop, message.payload );
+		case 'cart.open':
+			return ! document.dispatchEvent(
+				new CustomEvent( OPEN_MINI_CART, { cancelable: true } )
+			);
+		case 'notice':
+			notice(
+				frame,
+				String( message.payload?.text ?? '' ),
+				String( message.payload?.tone ?? 'success' )
+			);
+			return null;
+		case 'navigate': {
+			const url = siteUrl( String( message.payload?.url ?? '' ), site );
+			if ( url === null ) {
+				throw new Error( 'A frame opens only pages of this site.' );
+			}
+			window.location.assign( url );
+			return null;
+		}
+		default:
+			throw new Error( 'Unknown call.' );
+	}
+}
+
+/**
+ * Answers a frame's messages as the shop's page does, until it is let go.
+ *
+ * @param frame The frame and its extension.
+ * @param shop  The shop's client.
+ * @param site  The site.
+ */
+export function attachToShop(
+	frame: ShopFrame,
+	shop: Shop,
+	site: Site
+): () => void {
+	return attach( {
+		element: frame.element,
+		page: frame.page,
+		answer: ( message ) => answer( frame, message, shop, site ),
+	} );
+}

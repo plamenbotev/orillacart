@@ -3,6 +3,7 @@
 	"entry": [
 		"assets/admin/*/index.{ts,tsx}",
 		"assets/admin/extension-frame/runtime.ts",
+		"assets/admin/extension-frame/storefront.ts",
 		"assets/admin/extension-frame/worker.ts",
 		"assets/storefront/index.ts",
 		"assets/**/test/**/*.test.{ts,tsx}",

@@ -44,6 +44,15 @@ final class RichSiteBlocksTest extends RestTestCase
           title: "Titled", inner: true
           fn render(settings, context) { return "<div title=\"" ~ context.content ~ "\">Titled</div>" }
         }
+        site_block "counter" {
+          title: "Counter", template: "counter.html", assets: ["counter.js", "counter.css"]
+          settings: { start: text { label: "Start" } }
+          fn render(settings, context) { return { start: settings.start } }
+        }
+        site_block "card" {
+          title: "Card", template: "counter.html"
+          fn render(settings) { return { start: "plain" } }
+        }
         pattern "hero" { title: "Hero", description: "A big start", categories: ["banner"], file: "patterns/hero.html" }
         pattern "bad" { title: "Bad", file: "patterns/bad.html" }
         pattern "hidden" { title: "Hidden", file: "patterns/hidden.html" }
@@ -71,6 +80,9 @@ final class RichSiteBlocksTest extends RestTestCase
         $this->request('DELETE', '/extensions/blocks', nonce: true);
         $installed = $this->request('POST', '/extensions', ['id' => 'blocks', 'name' => 'Blocks', 'files' => [
             'main.ocs' => self::SCRIPT,
+            'templates/counter.html' => '<form id="f"><b>{{ start }}</b></form>',
+            'assets/counter.js' => 'orillacart.page',
+            'assets/counter.css' => 'b { color: green }',
             'assets/tabs-editor.js' => 'window.orillacart.block.get()',
             'patterns/hero.html' => '<!-- wp:paragraph --><p onclick="go()">Hello</p><!-- /wp:paragraph -->',
             'patterns/bad.html' => '<!-- wp:paragraph {"content":"<img src=x onerror=go()>"} --><p>Hi</p><!-- /wp:paragraph -->',
@@ -169,6 +181,43 @@ final class RichSiteBlocksTest extends RestTestCase
         self::assertIsArray($given['scripts'] ?? null);
         self::assertSame(['blocks/tabs-editor.js'], array_column($given['scripts'], 'name'));
         self::assertStringNotContainsString('/orillacart/extensions/', $editor->document, 'no address of the extension\'s script');
+    }
+
+    /** Design 83: a block that names files of its own shows in a frame, and none where a shopper pays or signs in. */
+    public function testABlockWithFilesOfItsOwnShowsInAFrame(): void
+    {
+        $counter = $this->provider('counter');
+        self::assertInstanceOf(ScriptedSiteBlock::class, $counter);
+        $product = wp_insert_post(['post_type' => ProductPostType::NAME, 'post_status' => 'publish', 'post_title' => 'Lamp']);
+        self::assertIsInt($product);
+        $checkout = wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Pay', 'post_content' => '<!-- wp:orillacart/checkout /-->']);
+        self::assertIsInt($checkout);
+        array_push($this->posts, $product, $checkout);
+
+        $query = $GLOBALS['wp_query'];
+        $GLOBALS['wp_query'] = new \WP_Query(['p' => $product, 'post_type' => ProductPostType::NAME]);
+        $html = $counter->render(['start' => '</script><b>']);
+        self::assertStringStartsWith('<div class="orillacart-extension" data-orillacart-extension="blocks" style="contain: paint; isolation: isolate"><iframe class="orillacart-extension-frame" data-orillacart-frame data-extension="blocks" data-extension-name="Blocks" sandbox="allow-scripts" ', $html);
+        self::assertStringContainsString(' title="Counter" ', $html);
+        self::assertStringNotContainsString('<script', $html, 'nothing of it runs in the page');
+        self::assertSame(1, preg_match('#data-document="([^"]*)"#', $html, $match));
+        $document = html_entity_decode($match[1], \ENT_QUOTES | \ENT_HTML5);
+        self::assertSame(1, preg_match('#<body><script type="application/json" id="orillacart-frame">([^<]*)</script>#', $document, $match), 'not the admin\'s styles');
+        $given = json_decode($match[1], true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($given);
+        self::assertSame(['product' => $product, 'category' => null], $given['page'] ?? null);
+        self::assertSame('<form id="f"><b>&lt;/script&gt;&lt;b&gt;</b></form>', $given['screen'] ?? null);
+        self::assertTrue(wp_script_is('orillacart-extension-storefront', 'enqueued'));
+
+        $GLOBALS['wp_query'] = new \WP_Query(['page_id' => $checkout]);
+        $beside = $counter->render(['start' => '1']);
+        $GLOBALS['wp_query'] = $query;
+        self::assertSame('', $beside, 'no frame beside a checkout, whatever page it is on');
+
+        $card = $this->provider('card');
+        self::assertInstanceOf(ScriptedSiteBlock::class, $card);
+        self::assertStringContainsString('<b>plain</b>', $card->render([]));
+        self::assertStringNotContainsString('<form', $card->render([]), 'a template with no files of its own is HTML of the page');
     }
 
     public function testTheInnerBlocksGoWhereAnElementsContentIsNeverInsideATag(): void

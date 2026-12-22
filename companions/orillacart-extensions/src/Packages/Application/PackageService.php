@@ -36,6 +36,7 @@ use OrillaCart\Scripting\Application\Dto\Compiled;
 use OrillaCart\Scripting\Application\Dto\Finding;
 use OrillaCart\Scripting\Application\Dto\Grant;
 use OrillaCart\Scripting\Application\Dto\RunSetup;
+use OrillaCart\Scripting\Application\Engine;
 use OrillaCart\Scripting\Application\Recorder;
 use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Scripting\Domain\Ast\Str;
@@ -999,7 +1000,7 @@ final readonly class PackageService implements StoppedExtensions
         }
         $compiled = $this->scripts->compile(implode("\n", $scripts), 'check/' . $scope);
 
-        return [...self::locate($scripts, $compiled->findings), ...$this->templateFindings($files, $scope)];
+        return [...self::locate($scripts, $compiled->findings), ...$this->templateFindings($files, $scope, $compiled)];
     }
 
     /**
@@ -1009,10 +1010,12 @@ final readonly class PackageService implements StoppedExtensions
      *
      * @return list<array{file: string, line: int, column: int, message: string}>
      */
-    private function templateFindings(array $files, string $extension): array
+    private function templateFindings(array $files, string $extension, Compiled $compiled): array
     {
         $findings = [];
-        $screens = self::screens($files);
+        // Which template shows in a frame is the script's to say: while it does not compile, none is held to a page's rules.
+        $program = $compiled->program;
+        $screens = $program === null ? null : self::screens(PackageManifest::of(Engine::program($program)), $files);
         foreach ($files as $path => $content) {
             if (!Package::isTemplate($path)) {
                 continue;
@@ -1023,7 +1026,7 @@ final readonly class PackageService implements StoppedExtensions
                 continue;
             }
             // What the template's text would run in the browser (design 73): taken out as printed, so said here.
-            foreach ($this->templateWords?->code($path, $content, $extension, isset($screens[$path])) ?? [] as $code) {
+            foreach ($this->templateWords?->code($path, $content, $extension, $screens === null || isset($screens[$path])) ?? [] as $code) {
                 $findings[] = ['file' => $path, 'line' => $code['line'], 'column' => 1, 'message' => $code['message']];
             }
         }
@@ -1032,19 +1035,20 @@ final readonly class PackageService implements StoppedExtensions
     }
 
     /**
-     * The templates an admin page shows in its frame, with the partials they include, by path. Read from the text, so
-     * a script that does not compile yet is no worse: what a page prints is cleaned whatever is said here.
+     * The templates that show in a frame, with the partials they include, by path: an admin page's, and those of
+     * what names `assets`.
      *
      * @param array<string, string> $files path → content
      *
      * @return array<string, true>
      */
-    private static function screens(array $files): array
+    private static function screens(PackageManifest $manifest, array $files): array
     {
         $next = [];
-        foreach ($files as $path => $content) {
-            if (str_ends_with($path, '.ocs') && preg_match_all('/\badmin_page\b[^{]*\{[^}]*\btemplate:\s*"([^"]+)"/', $content, $found) > 0) {
-                array_push($next, ...$found[1]);
+        foreach ($manifest->all() as $declaration) {
+            $template = $declaration['props']['template'] ?? null;
+            if (\is_string($template) && ($declaration['kind'] === 'admin_page' || ShownViews::files($declaration) !== [])) {
+                $next[] = $template;
             }
         }
         $screens = [];
@@ -1081,7 +1085,7 @@ final readonly class PackageService implements StoppedExtensions
 
         return array_map(
             static fn(array $finding): string => \sprintf('%s%s (line %d, column %d)', $finding['file'] === '' ? '' : $finding['file'] . ': ', $finding['message'], $finding['line'], $finding['column']),
-            [...self::locate($scripts, $compiled->findings), ...$this->templateFindings($templates, $package->slug()), ...($compiled->ok() ? self::secretFindings($scripts, $this->manifest($package)->settings()) : []), ...($compiled->ok() ? self::routeFindings($scripts, $this->manifest($package)->ofKind('route')) : []), ...($compiled->ok() ? self::fileFindings($scripts, $this->manifest($package), $templates) : [])],
+            [...self::locate($scripts, $compiled->findings), ...$this->templateFindings($templates, $package->slug(), $compiled), ...($compiled->ok() ? self::secretFindings($scripts, $this->manifest($package)->settings()) : []), ...($compiled->ok() ? self::routeFindings($scripts, $this->manifest($package)->ofKind('route')) : []), ...($compiled->ok() ? self::fileFindings($scripts, $this->manifest($package), $templates) : [])],
         );
     }
 
@@ -1164,7 +1168,7 @@ final readonly class PackageService implements StoppedExtensions
     }
 
     /**
-     * The files of its own a frame loads, as the declarations name them (an admin page's `assets`, a block's
+     * The files of its own a frame loads, as the declarations name them (what shows in one names `assets`, a block's
      * `editor`): each is a script or a stylesheet the package has under assets/, or the frame would load nothing.
      *
      * @param array<string, string> $scripts path → content
@@ -1175,7 +1179,8 @@ final readonly class PackageService implements StoppedExtensions
     private static function fileFindings(array $scripts, PackageManifest $manifest, array $files): array
     {
         $findings = [];
-        foreach ([['admin_page', 'assets', ['.js', '.css']], ['site_block', 'editor', ['.js']]] as [$kind, $prop, $kinds]) {
+        $framed = array_map(static fn(string $kind): array => [$kind, 'assets', ['.js', '.css']], ['admin_page', 'page', 'slot', 'product_block', 'site_block']);
+        foreach ([...$framed, ['site_block', 'editor', ['.js']]] as [$kind, $prop, $kinds]) {
             foreach ($manifest->ofKind($kind) as $declaration) {
                 $named = $declaration['props'][$prop] ?? [];
                 foreach (\is_array($named) ? $named : [$named] as $name) {

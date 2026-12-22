@@ -1,6 +1,6 @@
 /**
- * The messages between an extension's frame and the admin (design 83). The frame has an origin of its own, so
- * each side posts to the other with '*' and checks who sent what it receives: the admin by the frame's window,
+ * The messages between an extension's frame and the page it is in, the admin's or the shop's (design 83). The frame has an origin of its own, so
+ * each side posts to the other with '*' and checks who sent what it receives: the page by the frame's window,
  * the frame by its parent's.
  */
 
@@ -31,6 +31,22 @@ export type MediaItem = {
 	height: number | null;
 };
 
+/** What a frame puts in the cart: a product, and the options or the bundle's choices the shopper made. */
+export type CartItem = {
+	product_id: number;
+	quantity?: number;
+	option_ids?: number[];
+	bundle_choices?: number[];
+};
+
+/** What came of it: how many items the cart holds, or why it was refused. */
+export type CartAnswer =
+	| { ok: true; items: number }
+	| { ok: false; message: string; violations: Violation[] };
+
+/** The page of the shop a frame is on: the product or the category it shows; null for neither. */
+export type ShopPage = { product: number | null; category: number | null };
+
 export type Request =
 	| {
 			kind: 'api';
@@ -41,6 +57,8 @@ export type Request =
 	| { kind: 'media'; payload: { type?: string; multiple?: boolean } }
 	| { kind: 'block.get'; payload: null }
 	| { kind: 'block.set'; payload: Record< string, unknown > }
+	| { kind: 'cart.add'; payload: CartItem }
+	| { kind: 'cart.open'; payload: null }
 	| { kind: 'height'; payload: number }
 	| { kind: 'hello'; payload: null };
 

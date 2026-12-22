@@ -1,0 +1,268 @@
+/**
+ * The shop's end of the wire to an extension's frame (design 83), the same in the admin and on the storefront. Only
+ * the page the frame was given is answered: it says hello with a key put in that page and a channel of its own,
+ * through which alone it is answered. A page the frame moves itself to has no key, and the channel closes with the
+ * page that opened it. What a call may do is each side's to say (host.ts, shop.ts).
+ */
+import {
+	FROM_FRAME,
+	FROM_HOST,
+	KEY_META,
+	type ApiResult,
+	type FrameMessage,
+	type HostMessage,
+} from './protocol';
+
+const METHODS = [ 'GET', 'POST', 'PUT', 'PATCH', 'DELETE' ] as const;
+type Method = ( typeof METHODS )[ number ];
+/** Taller than this and the frame scrolls the page instead. */
+const TALLEST = 20000;
+
+/** A frame, and what answers its page's calls: a call it throws on is refused with the error's words. */
+export type Framed = {
+	element: HTMLIFrameElement;
+	/** The frame's page, which it is given here with its key: the frame is printed empty (PLAN 972). */
+	page: string;
+	answer: ( message: FrameMessage ) => Promise< unknown >;
+};
+
+/** The frames answered, each with the key its page was given. */
+const frames = new Map< Framed, string >();
+
+/** A key no page can guess: 128 random bits. */
+function newKey(): string {
+	return Array.from(
+		crypto.getRandomValues( new Uint8Array( 16 ) ),
+		( byte ) => byte.toString( 16 ).padStart( 2, '0' )
+	).join( '' );
+}
+
+/** White space and comments, which may stand between the tags a page opens with. */
+const GAP = String.raw`(?:\s|<!--[\s\S]*?-->)*`;
+/** A tag's attributes as HTML reads them: a value in quotes may hold ">". */
+const ATTRIBUTES = String.raw`(?:\s+[^\s"'>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*\s*/?`;
+/**
+ * What a page opens with before its first content: a doctype, its <html> and its <head>, each when written, with
+ * their attributes. The key goes after all of it: after the doctype, or the page is read in quirks mode; after the
+ * page's own <head>, or the parser opens one of its own and drops the page's, attributes and all.
+ */
+const OPENING = new RegExp(
+	String.raw`^\uFEFF?${ GAP }(?:<!doctype[^>]*>${ GAP })?(?:<html${ ATTRIBUTES }>${ GAP })?(?:<head${ ATTRIBUTES }>)?`,
+	'i'
+);
+
+/**
+ * The frame's page with its key first in its head, before anything of the page's, whatever the page writes of its
+ * own <html> and <head>, or leaves out (PLAN 976).
+ *
+ * @param html The page.
+ * @param key  Its key.
+ */
+export function withKey( html: string, key: string ): string {
+	const opening = OPENING.exec( html )?.[ 0 ] ?? '';
+	return `${ opening }<meta name="${ KEY_META }" content="${ key }">${ html.slice(
+		opening.length
+	) }`;
+}
+
+// A query's name as a route reads it: page, filter[status]. Not rest_route, which WordPress reads before the
+// path and would send the call, with the manager's sign-in, to any route of the site; not WordPress's own
+// (_method, _envelope, _jsonp); and nothing PHP would rename to one of them (a dot or a space becomes _).
+const QUERY_NAME = /^[A-Za-z][A-Za-z0-9_-]*(\[[A-Za-z0-9_-]*\])*$/;
+
+/** A part of a route's path as written: letters, digits, the four marks a URL leaves as they are, and escapes. */
+const SEGMENT = /^(?:[A-Za-z0-9._~-]|%[0-9A-Fa-f]{2})*$/;
+
+/**
+ * Whether a path is one of the extension's routes: /x/<extension>, or under it, with a query of plain names.
+ * What is not known to be the extension's is refused: the call is made as the manager who has the screen open.
+ *
+ * @param extension The extension the frame is.
+ * @param path      The path the frame asked for.
+ */
+export function isOwnRoute( extension: string, path: string ): boolean {
+	if ( path.includes( '#' ) ) {
+		return false;
+	}
+	const at = path.indexOf( '?' );
+	const route = at === -1 ? path : path.slice( 0, at );
+	const own = `/x/${ extension }`;
+	if ( route !== own && ! route.startsWith( `${ own }/` ) ) {
+		return false;
+	}
+	for ( const segment of route.slice( own.length ).split( '/' ).slice( 1 ) ) {
+		let decoded: string;
+		try {
+			decoded = decodeURIComponent( segment );
+		} catch {
+			return false;
+		}
+		// What a part of a path may be, and nothing else: "&" and "=" would be read as the request's own
+		// parameters where the site's REST address is one (index.php?rest_route=…), and name another route.
+		if (
+			decoded === '.' ||
+			decoded.includes( '..' ) ||
+			! SEGMENT.test( segment ) ||
+			/[\/\\?#%&=;]/.test( decoded ) ||
+			[ ...decoded ].some( ( letter ) => letter < ' ' )
+		) {
+			return false;
+		}
+	}
+	if ( at === -1 ) {
+		return true;
+	}
+	for ( const name of new URLSearchParams( path.slice( at + 1 ) ).keys() ) {
+		if (
+			! QUERY_NAME.test( name ) ||
+			name.toLowerCase().startsWith( 'rest_route' )
+		) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/**
+ * A call to one of the extension's own routes as the shop sends it: the path as checked, the query made anew. Null
+ * for any other.
+ *
+ * @param extension      The extension the frame is.
+ * @param payload        What the frame asked for.
+ * @param payload.method
+ * @param payload.path
+ */
+export function ownCall(
+	extension: string,
+	payload: { method: string; path: string }
+): { method: Method; path: string } | null {
+	const asked = String( payload.method ).toUpperCase();
+	const method = METHODS.find( ( known ) => known === asked );
+	const path = String( payload.path );
+	if ( ! method || ! isOwnRoute( extension, path ) ) {
+		return null;
+	}
+	const at = path.indexOf( '?' );
+	if ( at === -1 ) {
+		return { method, path };
+	}
+	const query = new URLSearchParams( path.slice( at + 1 ) ).toString();
+	return {
+		method,
+		path: path.slice( 0, at ) + ( query === '' ? '' : `?${ query }` ),
+	};
+}
+
+/**
+ * The answer to a call that is not to one of the extension's own routes.
+ *
+ * @param extension The extension the frame is.
+ */
+export function notOwn( extension: string ): ApiResult {
+	return {
+		ok: false,
+		status: 403,
+		code: 'orillacart_frame_refused',
+		message: `A frame calls only its extension's routes (/x/${ extension }/…).`,
+		violations: [],
+		retryAfter: null,
+	};
+}
+
+/** The channel each frame's page opened with its key: its calls come and its answers go only through it. */
+const channels = new Map< Framed, MessagePort >();
+
+/**
+ * A page's hello: the key it was given and the channel it opened. The window's messages are only that; a page the
+ * frame moves to has no key, and the channel of the page that had it closes with that page, answers still on their
+ * way included (PLAN 968, 974).
+ *
+ * @param event The message.
+ */
+function receive( event: MessageEvent ): void {
+	const frame = Array.from( frames.keys() ).find(
+		( candidate ) => candidate.element.contentWindow === event.source
+	);
+	const message = event.data as FrameMessage | null;
+	const port = event.ports?.[ 0 ];
+	if (
+		! frame ||
+		! message ||
+		message.source !== FROM_FRAME ||
+		message.kind !== 'hello' ||
+		typeof message.key !== 'string' ||
+		message.key !== frames.get( frame ) ||
+		! port
+	) {
+		return;
+	}
+	// The same page loaded again (it may reload itself) opens a channel anew; the old one is let go.
+	channels.get( frame )?.close();
+	channels.set( frame, port );
+	port.onmessage = ( request: MessageEvent ) =>
+		handle( frame, port, request.data as FrameMessage | null );
+	port.postMessage( { source: FROM_HOST, id: -1, ok: true } );
+}
+
+function handle(
+	frame: Framed,
+	port: MessagePort,
+	message: FrameMessage | null
+): void {
+	if (
+		! message ||
+		message.source !== FROM_FRAME ||
+		typeof message.id !== 'number' ||
+		channels.get( frame ) !== port
+	) {
+		return;
+	}
+	if ( message.kind === 'hello' ) {
+		return;
+	}
+	if ( message.kind === 'height' ) {
+		const height = Number( message.payload );
+		if ( Number.isFinite( height ) && height > 0 ) {
+			frame.element.style.height = `${ Math.min( TALLEST, height ) }px`;
+		}
+		return;
+	}
+	const reply = ( body: Omit< HostMessage, 'source' | 'id' > ): void => {
+		port.postMessage( { ...body, source: FROM_HOST, id: message.id } );
+	};
+	frame.answer( message ).then(
+		( value ) => reply( { ok: true, value } ),
+		( error: unknown ) =>
+			reply( {
+				ok: false,
+				error: error instanceof Error ? error.message : 'Refused.',
+			} )
+	);
+}
+
+let listening = false;
+
+/**
+ * Answers a frame's messages, until it is let go. It is given its page here, with a key of its own which only that
+ * page's bridge holds: a page the frame moves to later is not answered. The frame is empty until then, so the
+ * page's code runs once (PLAN 972).
+ *
+ * @param frame The frame, its page, and what answers its calls.
+ */
+export function attach( frame: Framed ): () => void {
+	if ( ! listening ) {
+		window.addEventListener( 'message', receive );
+		listening = true;
+	}
+	const key = newKey();
+	const page = withKey( frame.page, key );
+	frames.set( frame, key );
+	channels.get( frame )?.close();
+	channels.delete( frame );
+	frame.element.srcdoc = page;
+	return () => {
+		frames.delete( frame );
+		channels.get( frame )?.close();
+		channels.delete( frame );
+	};
+}

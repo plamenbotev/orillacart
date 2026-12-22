@@ -1,4 +1,4 @@
-version 1
+version 2
 declaration admin_page = named
 declaration admin_page handler = given 1
 declaration admin_page option assets
@@ -77,6 +77,7 @@ declaration order_filter fn find = given 1
 declaration order_filter option label
 declaration page = named
 declaration page handler = given 1
+declaration page option assets
 declaration page option template
 declaration page option title
 declaration page requires handler
@@ -105,7 +106,9 @@ declaration price_adjuster fn adjust = given 1
 declaration price_adjuster requires fn adjust
 declaration product_block = named
 declaration product_block fn render = given 2
+declaration product_block option assets
 declaration product_block option description
+declaration product_block option template
 declaration product_block option title
 declaration product_block requires fn render
 declaration product_column = named
@@ -143,14 +146,17 @@ declaration shipping_method option name
 declaration shipping_method requires fn quote
 declaration site_block = named
 declaration site_block fn render = given 2
+declaration site_block option assets
 declaration site_block option description
 declaration site_block option editor
 declaration site_block option inner
 declaration site_block option settings
+declaration site_block option template
 declaration site_block option title
 declaration site_block requires fn render
 declaration slot = named
 declaration slot handler = given 1
+declaration slot option assets
 declaration slot option template
 declaration test = named
 declaration test handler = given 0

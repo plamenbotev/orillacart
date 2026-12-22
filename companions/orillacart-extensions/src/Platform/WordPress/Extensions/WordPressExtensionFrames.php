@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\WordPress\Extensions;
 
+use OrillaCart\Catalog\Application\ProductTranslations;
+use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
+use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Packages\Application\ExtensionAssets;
 use OrillaCart\Packages\Application\ExtensionFrames;
 use OrillaCart\Platform\Companion\Companion;
 use OrillaCart\Platform\Companion\ExtensionsModule;
 use OrillaCart\Platform\PluginContext;
+use OrillaCart\Platform\WordPress\Storefront\StorefrontScripts;
 use OrillaCart\Platform\WordPress\Translations;
+use OrillaCart\Storefront\Infrastructure\WordPress\ShopLinks;
+use OrillaCart\Storefront\Infrastructure\WordPress\StorefrontOrderLinks;
 
 /**
  * An extension's screen in the admin, in a frame of its own (design 83): a sandboxed iframe with no
@@ -23,43 +29,113 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
 {
     /** The admin's side of the frames, which answers their messages. */
     public const string HOST = 'orillacart-extension-frame';
+    /** The storefront's side. */
+    private const string SHOP = 'orillacart-extension-storefront';
+    /** The shop's blocks that ask for an address, a payment or a password, wherever the owner put them. */
+    private const array PRIVATE_BLOCKS = ['orillacart/checkout', 'orillacart/account', 'orillacart/withdrawal'];
     /** WordPress's admin styles the screen wears, by handle. */
     private const array STYLES = ['dashicons', 'buttons', 'forms', 'common', 'list-tables', 'edit'];
 
     /** The plugin the frames' scripts are built into: this companion's, by the name its manifest gives. */
     private Companion $plugin;
 
-    public function __construct(private PluginContext $context, private ExtensionAssets $assets)
+    public function __construct(private PluginContext $context, private ExtensionAssets $assets, private ShopLinks $links, private ProductTranslations $products)
     {
         $this->plugin = $context->companions->named(ExtensionsModule::NAME) ?? throw new \LogicException('The extensions companion is not loaded.');
     }
 
     public function enqueue(): void
     {
-        $meta = $this->meta('build/admin/extension-frame');
-        wp_enqueue_script(self::HOST, plugins_url('build/admin/extension-frame.js', $this->plugin->pluginFile), $meta['dependencies'], $meta['version'], ['in_footer' => true]);
-        // Its words are still the core's, in the core's translations.
-        wp_set_script_translations(self::HOST, Translations::DOMAIN, $this->context->path(Translations::FOLDER));
+        $this->side(self::HOST, 'build/admin/extension-frame', []);
         wp_add_inline_script(self::HOST, 'window.orillacartFrames = ' . wp_json_encode(['admin' => admin_url()]) . ';', 'before');
         wp_enqueue_media();
     }
 
     public function render(string $extension, string $html, string $title, string $name, array $files = []): string
     {
-        $document = $this->document($extension, $html, $files);
+        return $this->frame($extension, $this->document($extension, $html, $files), $title, $name, 'min-height:120px');
+    }
 
+    public function shown(string $extension, string $html, string $title, string $name, array $files): string
+    {
+        if (\defined('REST_REQUEST') && REST_REQUEST) {
+            /* translators: %s: the name of an extension's block */
+            return '<p>' . esc_html(\sprintf(__('%s shows here on the shop’s pages.', 'orillacart'), $title)) . '</p>';
+        }
+        if ($this->onPrivatePage()) {
+            return '';
+        }
+        $this->side(self::SHOP, 'build/admin/extension-storefront', [StorefrontScripts::HANDLE]);
+        // Printed once for the page, however many frames it has.
+        if (wp_scripts()->get_data(self::SHOP, 'before') === false) {
+            wp_add_inline_script(self::SHOP, 'window.orillacartShopFrames = ' . wp_json_encode(['home' => home_url('/'), 'closed' => [admin_url(), wp_login_url()]]) . ';', 'before');
+        }
+        $page = [
+            'product' => is_singular(ProductPostType::NAME) ? $this->products->original(get_queried_object_id()) : null,
+            'category' => is_tax(ProductCategoryTaxonomy::NAME) ? get_queried_object_id() : null,
+        ];
+
+        return $this->frame($extension, $this->page($extension, $html, $files, '', '', ['page' => $page]), $title, $name, '');
+    }
+
+    /** Whether the page asks for an address, a payment or a password: no frame of an extension's shows there. */
+    private function onPrivatePage(): bool
+    {
+        $shown = get_queried_object();
+
+        return $this->links->isPage('checkout')
+            || $this->links->isPage('account')
+            || isset($_GET[StorefrontOrderLinks::RECEIPT_QUERY]) // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only
+            || ($shown instanceof \WP_Post && array_any(self::PRIVATE_BLOCKS, static fn(string $block): bool => has_block($block, $shown)));
+    }
+
+    /**
+     * One side's script of the wire. Its words are still the core's, in the core's translations.
+     *
+     * @param non-empty-string       $handle
+     * @param list<non-empty-string> $after  what it needs besides
+     */
+    private function side(string $handle, string $path, array $after): void
+    {
+        $meta = $this->meta($path);
+        wp_enqueue_script($handle, plugins_url($path . '.js', $this->plugin->pluginFile), [...$meta['dependencies'], ...$after], $meta['version'], ['in_footer' => true, 'strategy' => 'defer']);
+        wp_set_script_translations($handle, Translations::DOMAIN, $this->context->path(Translations::FOLDER));
+    }
+
+    private function frame(string $extension, string $document, string $title, string $name, string $style): string
+    {
         // Printed empty, its document beside it: the admin's side gives the frame its document with the key its
         // messages must carry (PLAN 968), so the screen's code runs once, never before that (PLAN 972).
         return \sprintf(
-            '<iframe class="orillacart-extension-frame" data-orillacart-frame data-extension="%s" data-extension-name="%s" sandbox="allow-scripts" referrerpolicy="no-referrer" title="%s" style="display:block;width:100%%;border:0;min-height:120px" data-document="%s"></iframe>',
+            '<iframe class="orillacart-extension-frame" data-orillacart-frame data-extension="%s" data-extension-name="%s" sandbox="allow-scripts" referrerpolicy="no-referrer" title="%s" style="display:block;width:100%%;border:0;%s" data-document="%s"></iframe>',
             esc_attr($extension),
             esc_attr($name),
             esc_attr($title),
+            esc_attr($style),
             htmlspecialchars($document, \ENT_QUOTES | \ENT_SUBSTITUTE | \ENT_HTML5, 'UTF-8'),
         );
     }
 
     public function document(string $extension, string $html, array $files = []): string
+    {
+        $styles = '';
+        foreach (self::STYLES as $handle) {
+            $url = self::styleUrl($handle);
+            if ($url !== null) {
+                $styles .= \sprintf('<link rel="stylesheet" href="%s">', esc_url($url));
+            }
+        }
+
+        return $this->page($extension, $html, $files, $styles, 'wp-core-ui', []);
+    }
+
+    /**
+     * The document of a frame: the styles it wears, the extension's own, and the shop's script with what it starts.
+     *
+     * @param list<string>         $files
+     * @param array<string, mixed> $more  what else the shop's script is given
+     */
+    private function page(string $extension, string $html, array $files, string $styles, string $class, array $more): string
     {
         // A stylesheet is loaded from the address it is served at; a script's text goes to the worker, and to no
         // address the window could load it from.
@@ -96,24 +172,18 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
             "object-src 'none'",
             "base-uri 'none'",
         ]);
-        $styles = '';
-        foreach (self::STYLES as $handle) {
-            $url = self::styleUrl($handle);
-            if ($url !== null) {
-                $styles .= \sprintf('<link rel="stylesheet" href="%s">', esc_url($url));
-            }
-        }
-        $given = [
+        $given = $more + [
             'screen' => $html,
             'worker' => $worker,
             'scripts' => $scripts,
             'broken' => __('The extension’s script has a mistake and did not start:', 'orillacart'),
         ];
+
         return '<!doctype html><html lang="' . esc_attr(get_bloginfo('language')) . '"><head><meta charset="utf-8">'
             . '<meta http-equiv="Content-Security-Policy" content="' . esc_attr($policy) . '">'
             . $styles . $sheets
             . '<style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}body{padding:1px 0}</style>'
-            . '</head><body class="wp-core-ui">'
+            . '</head><body' . ($class === '' ? '' : ' class="' . esc_attr($class) . '"') . '>'
             // No "<" in it: nothing of the extension's can end the element it is held in.
             . '<script type="application/json" id="orillacart-frame">' . json_encode($given, \JSON_HEX_TAG | \JSON_HEX_AMP | \JSON_UNESCAPED_UNICODE | \JSON_INVALID_UTF8_SUBSTITUTE | \JSON_THROW_ON_ERROR) . '</script>'
             . '<script src="' . esc_url($runtime) . '"></script></body></html>';

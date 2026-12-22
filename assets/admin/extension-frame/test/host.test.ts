@@ -5,7 +5,8 @@ import { MessageChannel as NodeChannel } from 'worker_threads';
 
 import apiFetch from '@wordpress/api-fetch';
 
-import { attach, isAdminUrl, isOwnRoute, withKey } from '../host';
+import { isOwnRoute, withKey } from '../channel';
+import { attach, isAdminUrl } from '../host';
 import { FROM_FRAME, KEY_META } from '../protocol';
 
 jest.mock( '@wordpress/api-fetch', () => jest.fn() );

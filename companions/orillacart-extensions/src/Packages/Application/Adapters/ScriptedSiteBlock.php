@@ -14,6 +14,7 @@ use OrillaCart\Packages\Application\ExtensionAssets;
 use OrillaCart\Packages\Application\ExtensionBox;
 use OrillaCart\Packages\Application\ExtensionFrames;
 use OrillaCart\Packages\Application\ScriptRunner;
+use OrillaCart\Packages\Application\ShownViews;
 use OrillaCart\Packages\Application\Values;
 use OrillaCart\Packages\Domain\HandlerFailed;
 use OrillaCart\Shared\View\HtmlCleaner;
@@ -26,6 +27,7 @@ use OrillaCart\Shared\View\HtmlCleaner;
  * cannot put a script tag on the storefront (design 83). With
  * `inner: true` the owner places blocks inside it: `context.content` marks where they go (after the block's own
  * HTML when it is left out). `editor` is a script of its own that edits the settings, in a sandboxed frame.
+ * With a `template`, render answers its data, and with `assets` the block shows in a frame of its own (ShownViews).
  */
 final class ScriptedSiteBlock extends ScriptedProvider implements PlacedSiteBlock
 {
@@ -36,6 +38,7 @@ final class ScriptedSiteBlock extends ScriptedProvider implements PlacedSiteBloc
         private readonly HtmlCleaner $cleaner,
         private readonly ?ExtensionAssets $assets = null,
         private readonly ?ExtensionFrames $frames = null,
+        private readonly ?ShownViews $views = null,
     ) {
         parent::__construct($loaded, $declaration, $runner);
     }
@@ -84,7 +87,10 @@ final class ScriptedSiteBlock extends ScriptedProvider implements PlacedSiteBloc
         } catch (HandlerFailed) {
             return '';
         }
-        $html = Values::text($html);
+        if (ShownViews::files($this->declaration) !== []) {
+            return $this->views?->show($this->loaded, $this->declaration, ShownViews::data($html)) ?? '';
+        }
+        $html = isset($this->declaration['props']['template']) ? ($this->views?->html($this->loaded->slug, $this->declaration, ShownViews::data($html)) ?? '') : Values::text($html);
         if ($mark === '') {
             $html = $this->cleaner->clean($html, $this->loaded->slug);
         } else {

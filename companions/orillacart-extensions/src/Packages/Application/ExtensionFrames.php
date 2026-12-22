@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace OrillaCart\Packages\Application;
 
 /**
- * An extension's screen in the admin, in a frame of its own (design 83): its scripts run in a worker there, with no
- * page and no origin of the site's, and reach the admin only through the bridge, whose every message the admin's side
+ * An extension's screen in the admin, or its part of a page of the shop, in a frame of its own (design 83): its scripts run in a worker there, with no
+ * page and no origin of the site's, and reach the page only through the bridge, whose every message the page's side
  * checks.
  */
 interface ExtensionFrames
@@ -25,7 +25,17 @@ interface ExtensionFrames
     public function render(string $extension, string $html, string $title, string $name, array $files = []): string;
 
     /**
-     * The document a frame holds: the admin's styles, the extension's stylesheets, the shop's script with the HTML and
+     * A frame on one of the shop's pages, ready to print: started when the shopper comes near it. Nothing on the
+     * checkout, a payment or an account page, where a frame could ask for what those pages ask for; in the editor,
+     * its name in its place.
+     *
+     * @param string       $html  as render()'s
+     * @param list<string> $files as render()'s
+     */
+    public function shown(string $extension, string $html, string $title, string $name, array $files): string;
+
+    /**
+     * The document a frame of the admin holds: the admin's styles, the extension's stylesheets, the shop's script with the HTML and
      * the extension's scripts as data for the worker it starts, and the policy that holds it all.
      *
      * @param list<string> $files as render()'s

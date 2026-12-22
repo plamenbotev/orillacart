@@ -9,7 +9,13 @@
 import { Window } from '@remote-dom/polyfill';
 
 import { mirror } from './dom';
-import type { ApiResult, MediaItem, Request } from './protocol';
+import type {
+	ApiResult,
+	CartAnswer,
+	CartItem,
+	MediaItem,
+	Request,
+} from './protocol';
 import type { FromWorker, LocalRequest, Start, ToWorker } from './wire';
 
 type Waiting = {
@@ -93,10 +99,20 @@ function start( begin: Start ): void {
 			body?: unknown
 		): Promise< ApiResult > =>
 			ask( { kind: 'api', payload: { method, path, body } } ),
+		// On the storefront: the product or the category the page shows, { product, category }; null in the admin.
+		page: begin.page,
+		cart: {
+			// Puts a product in the shopper's cart, after something they did in the frame.
+			add: ( item: CartItem ): Promise< CartAnswer > =>
+				ask( { kind: 'cart.add', payload: item } ),
+			// Asks the theme to open its cart drawer: false when it has none.
+			open: (): Promise< boolean > =>
+				ask( { kind: 'cart.open', payload: null } ),
+		},
 		// A notice above the screen: tone success, error, warning or info.
 		notice: ( text: string, tone = 'success' ): Promise< void > =>
 			ask( { kind: 'notice', payload: { text, tone } } ),
-		// Opens a screen of the admin (a URL under wp-admin): anywhere else is refused.
+		// Opens a screen of the admin, or on the storefront a page of the site: anywhere else is refused.
 		navigate: ( url: string ): Promise< void > =>
 			ask( { kind: 'navigate', payload: { url } } ),
 		// The media library's picker: what was chosen, none when it was closed.

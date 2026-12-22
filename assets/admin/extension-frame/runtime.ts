@@ -4,7 +4,7 @@
  * what the visitor does, and passes its calls to the shop's page, which checks and answers them.
  */
 import { drawing, type Drawing } from './draw';
-import { hearing } from './events';
+import { acts, hearing } from './events';
 import {
 	FROM_FRAME,
 	FROM_HOST,
@@ -12,6 +12,7 @@ import {
 	type FrameMessage,
 	type HostMessage,
 	type Request,
+	type ShopPage,
 } from './protocol';
 import type {
 	FromWorker,
@@ -27,6 +28,8 @@ type Given = {
 	screen: string;
 	worker: string;
 	scripts: Array< { name: string; code: string } >;
+	/** The shop's page it is on; none in the admin. */
+	page?: ShopPage;
 	/** Said when the extension's script does not start. */
 	broken: string;
 };
@@ -37,9 +40,14 @@ const PASSED = [
 	'notice',
 	'navigate',
 	'media',
+	'cart.add',
+	'cart.open',
 	'block.get',
 	'block.set',
 ];
+
+/** On the shop's pages, those of them that move the shopper or fill their cart: only after they did something here. */
+const AFTER_ACT = [ 'navigate', 'cart.add', 'cart.open' ];
 
 // The frame's key, taken out of the page first, and a channel of this page's own: the shop's page answers only
 // through it (PLAN 968, 974). The worker is given neither.
@@ -135,6 +143,7 @@ function read( node: Node ): Read[] {
 function start(): Worker {
 	const screen = new DOMParser().parseFromString( given.screen, 'text/html' );
 	const begin: Start = {
+		page: given.page ?? null,
 		screen: [
 			...Array.from( screen.head.childNodes ),
 			...Array.from( screen.body.childNodes ),
@@ -163,6 +172,7 @@ function start(): Worker {
 	return new Worker( url );
 }
 
+const acted = acts( window );
 const worker = start();
 let begun = false;
 
@@ -264,6 +274,15 @@ worker.onmessage = ( event: MessageEvent ) => {
 		if ( ! local( ask, request as LocalRequest ) ) {
 			if ( ! PASSED.includes( request.kind ) ) {
 				throw new Error( 'Unknown call.' );
+			}
+			if (
+				given.page &&
+				AFTER_ACT.includes( request.kind ) &&
+				! acted()
+			) {
+				throw new Error(
+					'A frame does this only right after the shopper clicks or types in it.'
+				);
 			}
 			pass( ask, {
 				kind: request.kind,
