@@ -2,24 +2,23 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application;
+namespace OrillaCartExtensions\Scripting\Application;
 
-use OrillaCart\Scripting\Application\Dto\Finding;
-use OrillaCart\Scripting\Domain\Ast\Call;
-use OrillaCart\Scripting\Domain\Ast\Declaration;
-use OrillaCart\Scripting\Domain\Ast\Expr;
-use OrillaCart\Scripting\Domain\Ast\ListLit;
-use OrillaCart\Scripting\Domain\Ast\Literal;
-use OrillaCart\Scripting\Domain\Ast\MapLit;
-use OrillaCart\Scripting\Domain\Ast\Member;
-use OrillaCart\Scripting\Domain\Ast\Name;
-use OrillaCart\Scripting\Domain\Ast\Node;
-use OrillaCart\Scripting\Domain\Ast\Program;
-use OrillaCart\Scripting\Domain\Ast\Spec;
-use OrillaCart\Scripting\Domain\Ast\Str;
-use OrillaCart\Scripting\Domain\Language;
-use OrillaCart\Scripting\Domain\View\ViewParser;
-use OrillaCart\Shared\Security\Capability;
+use OrillaCartExtensions\Scripting\Application\Dto\Finding;
+use OrillaCartExtensions\Scripting\Domain\Ast\Call;
+use OrillaCartExtensions\Scripting\Domain\Ast\Declaration;
+use OrillaCartExtensions\Scripting\Domain\Ast\Expr;
+use OrillaCartExtensions\Scripting\Domain\Ast\ListLit;
+use OrillaCartExtensions\Scripting\Domain\Ast\Literal;
+use OrillaCartExtensions\Scripting\Domain\Ast\MapLit;
+use OrillaCartExtensions\Scripting\Domain\Ast\Member;
+use OrillaCartExtensions\Scripting\Domain\Ast\Name;
+use OrillaCartExtensions\Scripting\Domain\Ast\Node;
+use OrillaCartExtensions\Scripting\Domain\Ast\Program;
+use OrillaCartExtensions\Scripting\Domain\Ast\Spec;
+use OrillaCartExtensions\Scripting\Domain\Ast\Str;
+use OrillaCartExtensions\Scripting\Domain\Language;
+use OrillaCartExtensions\Scripting\Domain\View\ViewParser;
 
 /**
  * What an extension's declarations may say, checked as the package compiles (the rules ScriptReference describes):
@@ -271,10 +270,10 @@ final readonly class ExtensionDeclarations implements DeclarationRules
             $written = $declaration->props['right'];
             $right = $written instanceof Spec ? $written->name : ($written instanceof Str ? $written->value : null);
             if ($right === null) {
-                $findings[] = self::finding($written, \sprintf('right names one of the shop\'s rights: right: view_orders (%s)', implode(', ', Capability::words())));
-            } elseif (Capability::named($right) === null) {
-                $near = self::nearest($right, Capability::words());
-                $findings[] = self::finding($written, \sprintf('The shop has no right "%s"%s', $right, $near === null ? ': it has ' . implode(', ', Capability::words()) : \sprintf(': did you mean "%s"?', $near)));
+                $findings[] = self::finding($written, \sprintf('right names one of the shop\'s rights: right: view_orders (%s)', implode(', ', ShopRights::words())));
+            } elseif (ShopRights::named($right) === null) {
+                $near = self::nearest($right, ShopRights::words());
+                $findings[] = self::finding($written, \sprintf('The shop has no right "%s"%s', $right, $near === null ? ': it has ' . implode(', ', ShopRights::words()) : \sprintf(': did you mean "%s"?', $near)));
             }
             $who = $declaration->props['who'] ?? null;
             $who = $who instanceof Spec ? $who->name : ($who instanceof Str ? $who->value : null);

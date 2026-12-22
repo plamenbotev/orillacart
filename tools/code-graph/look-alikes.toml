@@ -100,3 +100,24 @@ functions = [
     "assets/storefront/code-box.ts::bindCodeBox",
     "assets/storefront/gift-cards.ts::bindStoreCredit",
 ]
+
+[[meant]]
+why = "One route, one action: each reads its request and calls its own service method for the user who asks; the rules are in the services"
+functions = [
+    "src/Customers/Http/ChooseAccountEmailsAction.php::handle",
+    "src/Customers/Http/MergeWishlistAction.php::handle",
+    "src/Customers/Http/SaveAccountAddressAction.php::handle",
+    "src/Integrations/Http/CreateApiKeyAction.php::handle",
+]
+
+[[meant]]
+why = "One route, one action: one shows an add-on's words, the other saves them and shows them; whose words they are and what may be saved is in WordLists"
+functions = ["src/Translations/Http/SaveHeldWordsAction.php::handle", "src/Translations/Http/ShowHeldWordsAction.php::handle"]
+
+[[meant]]
+why = "Both read an address's parts: one makes the address as shown, every part of it; the other takes the parts an order is found by, which leave out the country and state"
+functions = ["src/Ordering/Application/OrderAddresses.php::data", "src/Ordering/Domain/Order.php::index"]
+
+[[meant]]
+why = "Two tables of different columns, each row read into its own object; how a column is read is Row's"
+functions = ["companions/orillacart-extensions/src/Packages/Infrastructure/Database/DatabaseRecordings.php::recording", "companions/orillacart-extensions/src/Packages/Infrastructure/Database/DatabaseRunLog.php::recent/closure"]

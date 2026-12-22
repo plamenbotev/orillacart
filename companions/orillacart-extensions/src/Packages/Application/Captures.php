@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 /**
  * Live captures (design 71): the next few runs of an extension's handlers, as the shop runs them, recorded for its

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Domain\Ast;
+namespace OrillaCartExtensions\Scripting\Domain\Ast;
 
 /** `value|name(args…)` */
 final readonly class Filter extends Expr

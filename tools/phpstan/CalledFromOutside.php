@@ -18,8 +18,8 @@ final class CalledFromOutside extends ReflectionBasedMemberUsageProvider
 {
     /** What the PHP that scripts and templates compile to calls. */
     private const array CALLED_BY_COMPILED_CODE = [
-        'OrillaCart\\Scripting\\Domain\\Ops',
-        'OrillaCart\\Scripting\\Application\\Context',
+        'OrillaCartExtensions\\Scripting\\Domain\\Ops',
+        'OrillaCartExtensions\\Scripting\\Application\\Context',
         'OrillaCart\\Platform\\Twig\\TemplateBudgetExtension',
     ];
 

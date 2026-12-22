@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application\Dto;
+namespace OrillaCartExtensions\Scripting\Application\Dto;
 
 /** One `test` declaration run: whether it passed, and if not what it said and where. */
 final readonly class TestResult
@@ -25,7 +25,7 @@ final readonly class TestResult
         /** @var list<array{fn: string, line: int}> where a failed test was, innermost first (design 71) */
         public array $stack = [],
         /** The test's recording, when it was the one debugged */
-        public ?\OrillaCart\Scripting\Application\Recorder $recorder = null,
+        public ?\OrillaCartExtensions\Scripting\Application\Recorder $recorder = null,
         /** @var list<array{function: string, arguments: list<mixed>}> the shop's reads the test's `shop` map answered */
         public array $mocked = [],
     ) {}

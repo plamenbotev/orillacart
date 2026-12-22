@@ -19,7 +19,7 @@ use PHPStan\Rules\RuleErrorBuilder;
 
 /**
  * No code is made from data (design 82): what runs is code the plugin ships, never PHP written from a value a
- * user, an extension or a script gave. So in the plugin's code (`src/`, a companion's `src/`):
+ * user, an extension or a script gave. So in the plugin's code (`src/`, OrillaCart Extensions' `src/`):
  *
  * - no `eval`;
  * - no include but of a file of WordPress written out (`ABSPATH . 'wp-admin/includes/plugin.php'`) and of the
@@ -43,14 +43,12 @@ final class NoCodeFromDataRule implements Rule
         '/src/Platform/Kernel.php',
         // The starter plugin's own container, which its release ships compiled (bin/compile).
         '/examples/orillacart-bookings/src/Services.php',
-        // A companion plugin's manifest: a PHP file it ships, returning literals.
-        '/src/Platform/Companion/Companion.php',
-        // A companion plugin's classes, by its autoload folders: files it ships.
-        '/src/Platform/Companion/CompanionClasses.php',
         // The `.asset.php` files the build writes beside each script it ships, returning literals.
         '/src/Platform/WordPress/Storefront/StorefrontScripts.php',
         '/src/Platform/WordPress/Admin/AdminScripts.php',
-        '/src/Platform/WordPress/Extensions/WordPressExtensionFrames.php',
+        '/companions/orillacart-extensions/src/Platform/OwnPlugin.php',
+        // OrillaCart Extensions' own container, which its release ships compiled (bin/compile).
+        '/companions/orillacart-extensions/src/Platform/Services.php',
     ];
 
     /**

@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Http;
+namespace OrillaCartExtensions\Packages\Http;
 
 use OrillaCart\Extension\Rest\Answer;
 use OrillaCart\Extension\Rest\Refused;
 use OrillaCart\Extension\Rest\Request;
-use OrillaCart\Packages\Application\PackageRefusals;
-use OrillaCart\Packages\Application\SiteWords;
+use OrillaCartExtensions\Packages\Application\PackageRefusals;
+use OrillaCartExtensions\Packages\Application\SiteWords;
 
 /**
  * How the extensions' own routes read what they are sent and answer: views as JSON with names in snake_case.

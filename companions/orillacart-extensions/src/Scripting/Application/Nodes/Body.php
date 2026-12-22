@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application\Nodes;
+namespace OrillaCartExtensions\Scripting\Application\Nodes;
 
-use OrillaCart\Scripting\Application\Cell;
-use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Application\Frame;
+use OrillaCartExtensions\Scripting\Application\Cell;
+use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Frame;
 
 /**
  * A function of the program: its label and line for the stack, its parameters and their defaults, the variables it

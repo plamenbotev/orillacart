@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Dto;
+namespace OrillaCartExtensions\Packages\Application\Dto;
 
 /** An extension as a file: what export gives and import takes. Settings and permissions are not part of it. */
 final readonly class PackageExport

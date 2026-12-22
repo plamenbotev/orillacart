@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application;
+namespace OrillaCartExtensions\Scripting\Application;
 
-use OrillaCart\Scripting\Application\Dto\Finding;
-use OrillaCart\Scripting\Application\Dto\RunSetup;
-use OrillaCart\Scripting\Domain\Ast\LetStmt;
-use OrillaCart\Scripting\Domain\EmptyMap;
-use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Scripting\Domain\Parser;
-use OrillaCart\Scripting\Domain\ScriptError;
-use OrillaCart\Scripting\Domain\SyntaxError;
+use OrillaCartExtensions\Scripting\Application\Dto\Finding;
+use OrillaCartExtensions\Scripting\Application\Dto\RunSetup;
+use OrillaCartExtensions\Scripting\Domain\Ast\LetStmt;
+use OrillaCartExtensions\Scripting\Domain\EmptyMap;
+use OrillaCartExtensions\Scripting\Domain\Ops;
+use OrillaCartExtensions\Scripting\Domain\Parser;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Scripting\Domain\SyntaxError;
 
 /**
  * Script lines typed one at a time, as at a prompt (design 80): each runs as a console run does, compiled with the

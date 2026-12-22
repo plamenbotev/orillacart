@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Adapters;
+namespace OrillaCartExtensions\Packages\Application\Adapters;
 
 use OrillaCart\Extension\Cart\CartRefusal;
 use OrillaCart\Extension\Cart\CartRule;
 use OrillaCart\Extension\Cart\CheckedCart;
-use OrillaCart\Packages\Application\Values;
-use OrillaCart\Packages\Domain\HandlerFailed;
-use OrillaCart\Scripting\Domain\Ops;
+use OrillaCartExtensions\Packages\Application\Values;
+use OrillaCartExtensions\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Scripting\Domain\Ops;
 
 /** `cart_rule "id" { fn check(cart) }`: answers a list of cart.refuse() and cart.refuse_line(), or nothing. */
 final class ScriptedCartRule extends ScriptedProvider implements CartRule

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Dto;
+namespace OrillaCartExtensions\Packages\Application\Dto;
 
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Packages\Domain\PackageFile;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\PackageFile;
 
 /**
  * An extension as the admin and the tools see it. The files come with one extension, not with the list, and their

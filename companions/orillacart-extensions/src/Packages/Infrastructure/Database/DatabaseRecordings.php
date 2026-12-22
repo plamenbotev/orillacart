@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\Database;
+namespace OrillaCartExtensions\Packages\Infrastructure\Database;
 
-use OrillaCart\Packages\Application\Recordings;
-use OrillaCart\Packages\Domain\ExtensionRecording;
+use OrillaCartExtensions\Packages\Application\Recordings;
+use OrillaCartExtensions\Packages\Domain\ExtensionRecording;
 
 final readonly class DatabaseRecordings implements Recordings
 {

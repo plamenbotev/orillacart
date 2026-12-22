@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages;
+namespace OrillaCartExtensions\Tests\Unit\Packages;
 
-use OrillaCart\Packages\Application\Dto\PackageExport;
-use OrillaCart\Packages\Domain\PackageFile;
-use OrillaCart\Packages\Domain\PackageRuleViolation;
-use OrillaCart\Packages\Infrastructure\ZipPackageArchives;
+use OrillaCartExtensions\Packages\Application\Dto\PackageExport;
+use OrillaCartExtensions\Packages\Domain\PackageFile;
+use OrillaCartExtensions\Packages\Domain\PackageRuleViolation;
+use OrillaCartExtensions\Packages\Infrastructure\ZipPackageArchives;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;

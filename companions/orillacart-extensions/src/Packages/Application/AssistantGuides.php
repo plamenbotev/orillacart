@@ -2,15 +2,14 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Assistant\AssistantText;
 use OrillaCart\Extension\Registry;
-use OrillaCart\Scripting\Application\ScriptGuide;
-use OrillaCart\Shared\Extension\Registrant;
+use OrillaCartExtensions\Scripting\Application\ScriptGuide;
 
 /** What the assistant reads before it writes an extension: the reference to the script language and the written guide. */
-final readonly class AssistantGuides implements Registrant
+final readonly class AssistantGuides
 {
     public function __construct(private AddOnEventReference $reference, private ScriptGuide $guide) {}
 

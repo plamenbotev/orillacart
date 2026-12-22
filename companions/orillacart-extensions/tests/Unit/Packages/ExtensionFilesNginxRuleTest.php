@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages;
+namespace OrillaCartExtensions\Tests\Unit\Packages;
 
-use OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\UploadedAssetFiles;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

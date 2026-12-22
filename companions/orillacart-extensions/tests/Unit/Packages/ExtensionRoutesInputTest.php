@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages;
+namespace OrillaCartExtensions\Tests\Unit\Packages;
 
 use OrillaCart\Extension\Rest\Refused;
 use OrillaCart\Extension\Rest\Request;
-use OrillaCart\Packages\Http\Input;
-use OrillaCart\Tests\Fixtures\Packages\FakeSiteWords;
+use OrillaCartExtensions\Packages\Http\Input;
+use OrillaCartExtensions\Tests\Fixtures\Packages\FakeSiteWords;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

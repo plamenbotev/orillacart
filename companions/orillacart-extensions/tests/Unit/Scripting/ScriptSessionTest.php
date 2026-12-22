@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Scripting;
+namespace OrillaCartExtensions\Tests\Unit\Scripting;
 
-use OrillaCart\Scripting\Application\Compiler;
-use OrillaCart\Scripting\Application\Dto\Budget;
-use OrillaCart\Scripting\Application\Dto\Grant;
-use OrillaCart\Scripting\Application\Dto\RunSetup;
-use OrillaCart\Scripting\Application\Host\Builtins;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Application\Scripts;
-use OrillaCart\Scripting\Application\ScriptSession;
-use OrillaCart\Scripting\Domain\BudgetExceeded;
-use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Scripting\Domain\ScriptError;
-use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use OrillaCartExtensions\Scripting\Application\Compiler;
+use OrillaCartExtensions\Scripting\Application\Dto\Budget;
+use OrillaCartExtensions\Scripting\Application\Dto\Grant;
+use OrillaCartExtensions\Scripting\Application\Dto\RunSetup;
+use OrillaCartExtensions\Scripting\Application\Host\Builtins;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Scripting\Application\ScriptSession;
+use OrillaCartExtensions\Scripting\Domain\BudgetExceeded;
+use OrillaCartExtensions\Scripting\Domain\Ops;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
 
 /**

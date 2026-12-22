@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application;
+namespace OrillaCartExtensions\Scripting\Application;
 
 /** Where an extension's templates and their words come from (design 83): the package's running files. */
 interface ViewSources

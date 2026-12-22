@@ -310,7 +310,7 @@ final class AddOnStoreTest extends RestTestCase
     private function serveWithTheAddOn(): ContainerInterface
     {
         $this->hook(BookingsStore::declaration(self::file()));
-        $builder = Kernel::buildContainer(\dirname(__DIR__, 2), SiteContext::now()->companions);
+        $builder = Kernel::buildContainer(\dirname(__DIR__, 2));
         $builder->getDefinition(RestRouteRegistrar::class)->setPublic(true);
         $builder->compile();
         $builder->set(PluginContext::class, SiteContext::now());

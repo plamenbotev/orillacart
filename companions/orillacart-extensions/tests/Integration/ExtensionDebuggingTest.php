@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Integration;
+namespace OrillaCartExtensions\Tests\Integration;
 
-use OrillaCart\Packages\Application\ExtensionWork;
 use OrillaCart\Platform\WordPress\Extensions\RunAddOnWork;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
+use OrillaCart\Tests\Integration\RestTestCase;
+use OrillaCartExtensions\Packages\Application\ExtensionWork;
 
 /**
  * Design 71: an extension's test or console run debugged, and its live runs captured, each left as a recording to
@@ -248,7 +249,7 @@ final class ExtensionDebuggingTest extends RestTestCase
         $store = $container->get(\OrillaCart\Records\Application\ObjectStore::class);
         self::assertInstanceOf(\OrillaCart\Records\Application\ObjectStore::class, $store);
         // The cache keeps nothing of its own: this one reads what the shop's wrote.
-        $cache = new \OrillaCart\Packages\Infrastructure\WordPress\TransientExtensionCache(new \Symfony\Component\Clock\NativeClock());
+        $cache = new \OrillaCartExtensions\Packages\Infrastructure\WordPress\TransientExtensionCache(new \Symfony\Component\Clock\NativeClock());
         [$theirs, $others] = self::saved($container, static fn(): array => [
             $store->create(\OrillaCart\Records\Domain\RecordOwner::plugin('extensions', 'dbg'), 'lead', ['email' => 'Erased.Person@example.com', 'note' => 'asked for a quote'], []),
             $store->create(\OrillaCart\Records\Domain\RecordOwner::plugin('extensions', 'dbg'), 'lead', ['email' => 'xerased.person@example.com'], []),

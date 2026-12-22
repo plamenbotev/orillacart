@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Scripting;
+namespace OrillaCartExtensions\Tests\Unit\Scripting;
 
-use OrillaCart\Scripting\Application\ExtensionDeclarations;
-use OrillaCart\Scripting\Domain\Parser;
+use OrillaCartExtensions\Scripting\Application\ExtensionDeclarations;
+use OrillaCartExtensions\Scripting\Domain\Parser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application;
+namespace OrillaCartExtensions\Scripting\Application;
 
-use OrillaCart\Scripting\Application\Dto\HostFunction;
-use OrillaCart\Scripting\Application\Host\HostRules;
-use OrillaCart\Scripting\Domain\Language;
-use OrillaCart\Scripting\Domain\Parser;
-use OrillaCart\Scripting\Domain\View\ViewParser;
+use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
+use OrillaCartExtensions\Scripting\Application\Host\HostRules;
+use OrillaCartExtensions\Scripting\Domain\Language;
+use OrillaCartExtensions\Scripting\Domain\Parser;
+use OrillaCartExtensions\Scripting\Domain\View\ViewParser;
 
 /**
  * The language as a reference for whoever writes a script, a person or an agent: how it reads, the declarations

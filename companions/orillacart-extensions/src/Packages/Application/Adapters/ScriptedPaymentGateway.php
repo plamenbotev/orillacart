@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Adapters;
+namespace OrillaCartExtensions\Packages\Application\Adapters;
 
 use OrillaCart\Extension\Payment\ConfirmsNotifications;
 use OrillaCart\Extension\Payment\HandlesReturns;
@@ -14,8 +14,8 @@ use OrillaCart\Extension\Payment\PaymentReturn;
 use OrillaCart\Extension\Payment\PaymentSession;
 use OrillaCart\Extension\Payment\PaymentStart;
 use OrillaCart\Extension\Settings;
-use OrillaCart\Packages\Application\Values;
-use OrillaCart\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Packages\Application\Values;
+use OrillaCartExtensions\Packages\Domain\HandlerFailed;
 
 /**
  * A `payment_gateway "id" { … }` declaration as the shop's payment contract. Its functions: `start(session,

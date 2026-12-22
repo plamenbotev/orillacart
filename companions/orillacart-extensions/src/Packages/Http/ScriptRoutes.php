@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Http;
+namespace OrillaCartExtensions\Packages\Http;
 
 use OrillaCart\Extension\Assistant\Tool;
 use OrillaCart\Extension\Rest\Access;
 use OrillaCart\Extension\Rest\Answer;
 use OrillaCart\Extension\Rest\Request;
 use OrillaCart\Extension\Rest\Route;
-use OrillaCart\Packages\Application\AddOnEventReference;
-use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Scripting\Application\ScriptGuide;
+use OrillaCartExtensions\Packages\Application\AddOnEventReference;
+use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Scripting\Application\ScriptGuide;
 
 /** The script language for whoever writes in it: a check of files saved nowhere, the guide and the reference. */
 final readonly class ScriptRoutes

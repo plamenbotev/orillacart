@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application;
+namespace OrillaCartExtensions\Scripting\Application;
 
 /**
  * The written guide to extension scripts (docs/extension-scripts-guide.md), as the assistant and the Extensions

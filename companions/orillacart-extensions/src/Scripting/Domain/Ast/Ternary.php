@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Domain\Ast;
+namespace OrillaCartExtensions\Scripting\Domain\Ast;
 
 /** `test ? then : else`, `test ?: else` */
 final readonly class Ternary extends Expr

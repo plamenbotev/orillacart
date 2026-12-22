@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application;
+namespace OrillaCartExtensions\Scripting\Application;
 
 /**
  * Where prepared programs live (design 82): plain data, in a cache folder per site and build, or nowhere when there

@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Integration;
+namespace OrillaCartExtensions\Tests\Integration;
 
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Packages\Domain\PackageVersions;
-use OrillaCart\Packages\Infrastructure\Database\DatabasePackageRepository;
-use OrillaCart\Packages\Infrastructure\Database\DatabasePackageVersions;
-use OrillaCart\Tests\Fixtures\Packages\PackageVersionsContract;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\PackageVersions;
+use OrillaCartExtensions\Packages\Infrastructure\Database\DatabasePackageRepository;
+use OrillaCartExtensions\Packages\Infrastructure\Database\DatabasePackageVersions;
+use OrillaCartExtensions\Tests\Fixtures\Packages\PackageVersionsContract;
 use Psr\Log\NullLogger;
 
 /** The versions in MySQL, to the same contract as the tests' (InMemoryPackageVersionsTest). */

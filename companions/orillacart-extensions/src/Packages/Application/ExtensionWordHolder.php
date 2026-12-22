@@ -2,24 +2,22 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Registry;
 use OrillaCart\Extension\Translation\HoldsWords;
 use OrillaCart\Extension\Translation\Word;
 use OrillaCart\Extension\Translation\WordList;
 use OrillaCart\Extension\Translation\Words;
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Packages\Domain\PackageRepository;
-use OrillaCart\Shared\Extension\InstalledExtensions;
-use OrillaCart\Shared\Extension\Registrant;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\PackageRepository;
 
 /**
  * The extensions as things whose words the owner translates (design 57): given to the shop, which keeps the
  * translations and tells the site's translation service. Registered before the extensions themselves, whose names and
  * labels are read translated as they register (config/services.php).
  */
-final class ExtensionWordHolder implements HoldsWords, Registrant
+final class ExtensionWordHolder implements HoldsWords
 {
     private ?Words $kept = null;
     /** @var array<string, int> the extensions' ids by slug, once a request */
@@ -28,7 +26,6 @@ final class ExtensionWordHolder implements HoldsWords, Registrant
     public function __construct(
         private readonly PackageRepository $packages,
         private readonly ExtensionWords $words,
-        private readonly InstalledExtensions $shop,
     ) {}
 
     public function register(Registry $registry): void
@@ -39,11 +36,6 @@ final class ExtensionWordHolder implements HoldsWords, Registrant
     /** The translations the shop keeps. */
     public function kept(): Words
     {
-        if ($this->kept === null) {
-            // Asking for one thing registered has the shop read them all.
-            $this->shop->heldWords();
-        }
-
         return $this->kept ?? throw new \LogicException('The extensions\' words are asked for before the shop knows of them.');
     }
 

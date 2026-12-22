@@ -47,7 +47,7 @@ final class SiteWiring
     private static function container(): ContainerBuilder
     {
         if (self::$container === null) {
-            $builder = Kernel::buildContainer(\dirname(__DIR__, 2), SiteContext::now()->companions);
+            $builder = Kernel::buildContainer(\dirname(__DIR__, 2));
             $builder->addCompilerPass(new class implements CompilerPassInterface {
                 public function process(ContainerBuilder $container): void
                 {

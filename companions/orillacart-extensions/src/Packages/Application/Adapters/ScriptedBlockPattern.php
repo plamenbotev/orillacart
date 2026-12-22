@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Adapters;
+namespace OrillaCartExtensions\Packages\Application\Adapters;
 
 use OrillaCart\Extension\Storefront\BlockPattern;
 

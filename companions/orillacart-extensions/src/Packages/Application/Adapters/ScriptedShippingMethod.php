@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Adapters;
+namespace OrillaCartExtensions\Packages\Application\Adapters;
 
 use OrillaCart\Extension\Settings;
 use OrillaCart\Extension\Shipping\OffersPickupPoints;
@@ -11,9 +11,9 @@ use OrillaCart\Extension\Shipping\PickupQuery;
 use OrillaCart\Extension\Shipping\Rate;
 use OrillaCart\Extension\Shipping\Shipment;
 use OrillaCart\Extension\Shipping\ShippingMethod;
-use OrillaCart\Packages\Application\Values;
-use OrillaCart\Packages\Domain\HandlerFailed;
-use OrillaCart\Scripting\Domain\Ops;
+use OrillaCartExtensions\Packages\Application\Values;
+use OrillaCartExtensions\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Scripting\Domain\Ops;
 
 /**
  * A `shipping_method "id" { … }` declaration as the shop's shipping contract. Its functions: `quote(shipment,

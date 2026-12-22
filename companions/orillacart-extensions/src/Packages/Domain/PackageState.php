@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Domain;
+namespace OrillaCartExtensions\Packages\Domain;
 
 /** Where an extension stands: written but not yet running, running, switched off by a manager, or by the shop. */
 enum PackageState: string

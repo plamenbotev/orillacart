@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Domain\View;
+namespace OrillaCartExtensions\Scripting\Domain\View;
 
 /**
  * Reads an extension's template (design 83): HTML with tags in double braces, and nothing else a template can do.

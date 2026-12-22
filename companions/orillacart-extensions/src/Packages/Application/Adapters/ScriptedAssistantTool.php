@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Adapters;
+namespace OrillaCartExtensions\Packages\Application\Adapters;
 
 use OrillaCart\Extension\Assistant\AssistantTool;
 use OrillaCart\Extension\Assistant\ToolCall;
 use OrillaCart\Extension\Assistant\ToolRefused;
-use OrillaCart\Packages\Application\ScriptedRoutes;
-use OrillaCart\Packages\Domain\HandlerFailed;
-use OrillaCart\Scripting\Domain\Ops;
+use OrillaCartExtensions\Packages\Application\ScriptedRoutes;
+use OrillaCartExtensions\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Scripting\Domain\Ops;
 
 /**
  * `assistant_tool "name" { title, description, input, read_only, risk; fn run(arguments, call) }`: a tool of the

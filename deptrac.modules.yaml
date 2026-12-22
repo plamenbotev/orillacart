@@ -8,8 +8,6 @@
 deptrac:
   paths:
     - ./src
-    # The companions the repository carries (design 81) keep the core's folders and its rules.
-    - ./companions/orillacart-extensions/src
   layers:
     - name: Extension
       collectors:

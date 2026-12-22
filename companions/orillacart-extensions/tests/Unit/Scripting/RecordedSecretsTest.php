@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Scripting;
+namespace OrillaCartExtensions\Tests\Unit\Scripting;
 
-use OrillaCart\Scripting\Application\Dto\Grant;
-use OrillaCart\Scripting\Application\Recorder;
+use OrillaCartExtensions\Scripting\Application\Dto\Grant;
+use OrillaCartExtensions\Scripting\Application\Recorder;
 use PHPUnit\Framework\TestCase;
 
 /**

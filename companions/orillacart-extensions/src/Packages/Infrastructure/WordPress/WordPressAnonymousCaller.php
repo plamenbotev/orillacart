@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\WordPress;
+namespace OrillaCartExtensions\Packages\Infrastructure\WordPress;
 
 use OrillaCart\Extension\Limit\Limits;
-use OrillaCart\Packages\Application\AnonymousCaller;
-use OrillaCart\Shared\Security\Capability;
+use OrillaCart\Extension\Rest\Access;
+use OrillaCartExtensions\Packages\Application\AnonymousCaller;
 
 /**
  * The web request's caller, unless it is the shop's staff: jobs run from the command line or WP-Cron, never at the
@@ -18,7 +18,7 @@ final readonly class WordPressAnonymousCaller implements AnonymousCaller
 
     public function who(): ?string
     {
-        if (\PHP_SAPI === 'cli' || wp_doing_cron() || current_user_can(Capability::MANAGE_SHOP)) {
+        if (\PHP_SAPI === 'cli' || wp_doing_cron() || current_user_can((string) Access::FullManager->capability())) {
             return null;
         }
 

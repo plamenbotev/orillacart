@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Http;
+namespace OrillaCartExtensions\Packages\Http;
 
 use OrillaCart\Extension\Rest\Refused;
 use OrillaCart\Extension\Rest\Request;
-use OrillaCart\Packages\Application\SiteWords;
+use OrillaCartExtensions\Packages\Application\SiteWords;
 
 /**
  * What a route was sent, held to the schema its tool gives the assistant, so that each rule is written once. The

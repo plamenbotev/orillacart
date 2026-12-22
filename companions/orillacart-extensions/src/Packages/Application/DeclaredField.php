@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Data\Kind;
 use OrillaCart\Extension\Data\RecordField;
 use OrillaCart\Extension\Data\ShopRecord;
-use OrillaCart\Scripting\Domain\Ops;
+use OrillaCartExtensions\Scripting\Domain\Ops;
 
 /**
  * One field an extension declares on the shop's products, orders or customers: `lead_time: number { label: "Lead time",

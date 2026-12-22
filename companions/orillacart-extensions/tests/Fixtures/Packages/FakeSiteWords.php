@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Fixtures\Packages;
+namespace OrillaCartExtensions\Tests\Fixtures\Packages;
 
-use OrillaCart\Packages\Application\SiteWords;
-use OrillaCart\Scripting\Domain\Refusal;
 use OrillaCart\Tests\Fixtures\FakeLanguages;
+use OrillaCartExtensions\Packages\Application\SiteWords;
+use OrillaCartExtensions\Scripting\Domain\Refusal;
 
 /** A site whose language a test switches, with the words it was given and no others. */
 final readonly class FakeSiteWords implements SiteWords

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
-use OrillaCart\Scripting\Application\Dto\TestResult;
-use OrillaCart\Scripting\Application\TestIsolation;
-use OrillaCart\Shared\Persistence\Transactions;
+use OrillaCart\Extension\Data\Transactions;
+use OrillaCartExtensions\Scripting\Application\Dto\TestResult;
+use OrillaCartExtensions\Scripting\Application\TestIsolation;
 
 /**
  * Each test in a transaction of the shop's database that is rolled back after it, with the object cache put back

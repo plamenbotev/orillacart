@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Adapters;
+namespace OrillaCartExtensions\Packages\Application\Adapters;
 
 use OrillaCart\Extension\Catalog\ImportsProductColumn;
 use OrillaCart\Extension\Catalog\ProductItem;
 use OrillaCart\Extension\Data\ShopRecord;
 use OrillaCart\Extension\Order\OrderColumn;
 use OrillaCart\Extension\Order\OrderSummary;
-use OrillaCart\Packages\Application\DeclaredField;
-use OrillaCart\Packages\Application\Dto\LoadedPackage;
-use OrillaCart\Packages\Application\ExtensionFields;
-use OrillaCart\Packages\Application\ExtensionRecords;
-use OrillaCart\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Packages\Application\DeclaredField;
+use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
+use OrillaCartExtensions\Packages\Application\ExtensionFields;
+use OrillaCartExtensions\Packages\Application\ExtensionRecords;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
 
 /**
  * A field an extension declares on products or orders as a column of the export, `x_<extension>_<field>`, named

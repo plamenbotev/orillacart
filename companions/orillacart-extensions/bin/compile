@@ -1,0 +1,34 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/*
+ * Writes the plugin's container into generated/, for a release. It needs the shop's public classes to read the plugin's:
+ *
+ *     bin/compile ../orillacart
+ */
+
+use OrillaCartExtensions\Platform\OwnPlugin;
+use OrillaCartExtensions\Platform\Services;
+
+if (PHP_SAPI !== 'cli') {
+    exit;
+}
+$shop = $argv[1] ?? '';
+if (!is_file($shop . '/vendor/autoload.php')) {
+    fwrite(STDERR, "Usage: bin/compile <folder of the OrillaCart plugin>\n");
+    exit(1);
+}
+if (is_file(dirname(__DIR__) . '/vendor/autoload.php')) {
+    require dirname(__DIR__) . '/vendor/autoload.php';
+}
+require $shop . '/vendor/autoload.php';
+
+$plugin = new OwnPlugin();
+$file = $plugin->path(Services::COMPILED);
+if ((!is_dir(dirname($file)) && !mkdir(dirname($file), 0o755, true)) || file_put_contents($file, Services::code(Services::build($plugin), 'CompiledServices')) === false) {
+    fwrite(STDERR, "The container could not be written to {$file}.\n");
+    exit(1);
+}
+echo "Written to {$file}\n";

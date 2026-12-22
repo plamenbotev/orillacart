@@ -1,6 +1,8 @@
 # 81. Extensions and OrillaScript as a companion plugin
 
-Status: being built (PLAN 1240–1274), from 2026-12-22. The mechanism is in place (PLAN 1240), the code has moved
+Status: replaced in part by [design 84](84-plugins-on-the-public-api.md) (PLAN 1305, 2026-12-22): Extensions is a plugin of its
+own still, but on the public API with a container of its own; the manifest, the module and the joined containers
+described here are gone. What follows is as it was built first (PLAN 1240–1274), from 2026-12-22.
 into `companions/orillacart-extensions` (PLAN 1241–1246, 1251), and the release makes both zips (PLAN 1249, 1270).
 
 ## Why

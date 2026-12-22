@@ -25,10 +25,10 @@ use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Returns\Application\Dto\AnswerReturn;
 use OrillaCart\Returns\Application\Dto\DeclareWithdrawal;
 use OrillaCart\Shared\Domain\RuleViolation;
-use OrillaCart\Shared\Extension\Registrant;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use OrillaCart\Tests\Fixtures\Extension\AskedAddOn;
 use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
+use OrillaCart\Tests\Fixtures\Extension\Registrant;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
 use PHPUnit\Framework\TestCase;
 

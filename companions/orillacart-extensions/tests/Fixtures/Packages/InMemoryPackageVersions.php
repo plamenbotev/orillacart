@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Fixtures\Packages;
+namespace OrillaCartExtensions\Tests\Fixtures\Packages;
 
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Packages\Domain\PackageFile;
-use OrillaCart\Packages\Domain\PackageVersion;
-use OrillaCart\Packages\Domain\PackageVersions;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\PackageFile;
+use OrillaCartExtensions\Packages\Domain\PackageVersion;
+use OrillaCartExtensions\Packages\Domain\PackageVersions;
 
 /** Held to PackageVersionsContract with the database's. */
 final class InMemoryPackageVersions implements PackageVersions

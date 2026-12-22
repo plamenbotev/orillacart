@@ -474,7 +474,6 @@ return static function (ContainerConfigurator $container): void {
     // Every module's eraser, for Customers and Ordering to call when a privacy request erases someone.
     $services->set(PersonalDataErasers::class)->args([tagged_iterator(ErasesPersonalData::TAG)]);
     $services->set(OrderPayments::class)->args(['$givenBack' => tagged_iterator(GivenBackOnClosing::TAG)])->public();
-    // The MCP server's resources besides its own: those companion plugins add (design 81).
     $services->set(\OrillaCart\Assistant\Application\McpServer::class)->public();
     $services->alias(\OrillaCart\Assistant\Application\RestReference::class, \OrillaCart\Platform\Http\RestReferenceFile::class);
     $services->set(DocumentBuilder::class)->args(['$sources' => tagged_iterator(FacetSource::TAG)])->public();
@@ -668,7 +667,6 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(CustomerOrders::class, OrderCustomers::class);
     $services->alias(StoreCredit::class, GiftCardService::class);
     $services->alias(ObjectStore::class, DoctrineObjectStore::class)->public();
-    // Without the extensions companion no extension declares fields; it answers instead (design 81).
     $services->set(RecordFields::class)->public();
     $services->alias(ExtensionFieldValues::class, RecordFields::class);
     // Built when first asked for: the search index is built from the add-ons' fields too.

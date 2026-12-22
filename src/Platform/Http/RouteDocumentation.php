@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\Http;
 
-use OrillaCart\Platform\Companion\Companions;
+use OrillaCart\Extension\Registry;
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\WordPress\Extensions\AddedRoute;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
@@ -17,16 +17,18 @@ use OrillaCart\Shared\Http\Routing\RuleWords;
 use OrillaCart\Shared\Security\Capability;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use Symfony\Component\DependencyInjection\Reference;
 
 /**
  * The shop's REST routes as documentation, read from the routes themselves: each route's methods, who may call
  * it, its rate limit and nonce, what its action says it does, and the fields its body or query takes, with their
- * rules, from the DTO the action maps the request to. The routes of the shop's companions are among them, read from what
- * they register. docs/rest-api.md is what markdown() writes (bin/rest-docs),
+ * rules, from the DTO the action maps the request to. The routes of OrillaCart Extensions are among them, read from what
+ * it registers. docs/rest-api.md is what markdown() writes (bin/rest-docs),
  * and a test fails when it falls behind the code.
  */
 final readonly class RouteDocumentation
 {
+    private const string ADD_ONS = 'documented.add_ons';
     private const string INTRO = <<<'MD'
         # The shop's REST API
 
@@ -75,19 +77,25 @@ final readonly class RouteDocumentation
 
         MD;
 
-    /** @param list<AddedRoute> $added the routes of plugins that use the shop's public API, those of its own companions */
+    /** @param list<AddedRoute> $added the routes of plugins that use the shop's public API, OrillaCart Extensions' among them */
     public function __construct(private RouteCollection $routes, private array $added = []) {}
 
-    /** The routes of the plugin in the folder, without WordPress: for bin/rest-docs and the test. */
-    public static function ofPlugin(string $pluginDir): self
+    /**
+     * The routes of the plugin in the folder, without WordPress: for bin/rest-docs and the test.
+     *
+     * @param \Closure(Registry): void ...$addOns registers the routes of a plugin whose own are to be among them
+     */
+    public static function ofPlugin(string $pluginDir, \Closure ...$addOns): self
     {
-        // The routes of the plugins assembled: the core's and its companions' (design 81).
-        $builder = Kernel::buildContainer($pluginDir, Companions::inSource($pluginDir));
+        $builder = Kernel::buildContainer($pluginDir);
+        $builder->register(self::ADD_ONS)->setSynthetic(true);
+        $builder->getDefinition(WordPressExtensions::class)->setArgument('$besides', new Reference(self::ADD_ONS));
         $builder->getDefinition(RouteCollection::class)->setPublic(true);
         // What reads the site to register (the routes scripts declare) cannot here, and is not this document's.
         $builder->register(NullLogger::class);
         $builder->setAlias(LoggerInterface::class, NullLogger::class);
         $builder->compile();
+        $builder->set(self::ADD_ONS, new \ArrayObject($addOns));
         $routes = $builder->get(RouteCollection::class);
         $extensions = $builder->get(WordPressExtensions::class);
         \assert($routes instanceof RouteCollection && $extensions instanceof WordPressExtensions);

@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\WordPress\Blocks;
+namespace OrillaCartExtensions\Packages\Infrastructure\WordPress\Blocks;
 
 use OrillaCart\Extension\Limit\Limits;
-use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Application\ScriptedRoutes;
-use OrillaCart\Packages\Application\ScriptRunner;
-use OrillaCart\Packages\Application\ShownViews;
-use OrillaCart\Packages\Domain\HandlerFailed;
-use OrillaCart\Scripting\Domain\LimitReached;
+use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Application\ScriptedRoutes;
+use OrillaCartExtensions\Packages\Application\ScriptRunner;
+use OrillaCartExtensions\Packages\Application\ShownViews;
+use OrillaCartExtensions\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Scripting\Domain\LimitReached;
 use Psr\Log\LoggerInterface;
 
 /**

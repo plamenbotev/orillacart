@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Domain\Ast;
+namespace OrillaCartExtensions\Scripting\Domain\Ast;
 
 /** `fail unavailable("…")`: throws the error value. */
 final readonly class FailStmt extends Stmt

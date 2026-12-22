@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Adapters;
+namespace OrillaCartExtensions\Packages\Application\Adapters;
 
 use OrillaCart\Extension\Markup\Markup;
 use OrillaCart\Extension\Storefront\ProductBlock;
 use OrillaCart\Extension\Storefront\ShownProduct;
-use OrillaCart\Packages\Application\Dto\LoadedPackage;
-use OrillaCart\Packages\Application\ExtensionBox;
-use OrillaCart\Packages\Application\ScriptRunner;
-use OrillaCart\Packages\Application\ShownViews;
-use OrillaCart\Packages\Application\Values;
-use OrillaCart\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
+use OrillaCartExtensions\Packages\Application\ExtensionBox;
+use OrillaCartExtensions\Packages\Application\ScriptRunner;
+use OrillaCartExtensions\Packages\Application\ShownViews;
+use OrillaCartExtensions\Packages\Application\Values;
+use OrillaCartExtensions\Packages\Domain\HandlerFailed;
 
 /**
  * `product_block "id" { title, description; fn render(product, settings) }`: a block for product pages; what the

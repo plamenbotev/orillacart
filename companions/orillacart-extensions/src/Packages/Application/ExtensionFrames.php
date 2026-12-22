@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 /**
  * An extension's screen in the admin, or its part of a page of the shop, in a frame of its own (design 83): its scripts run in a worker there, with no

@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure;
+namespace OrillaCartExtensions\Packages\Infrastructure;
 
-use OrillaCart\Packages\Application\ExtensionTranslations;
-use OrillaCart\Packages\Domain\PackageRepository;
-use OrillaCart\Packages\Domain\PackageState;
-use OrillaCart\Scripting\Application\ViewSources;
+use OrillaCartExtensions\Packages\Application\ExtensionTranslations;
+use OrillaCartExtensions\Packages\Domain\PackageRepository;
+use OrillaCartExtensions\Packages\Domain\PackageState;
+use OrillaCartExtensions\Scripting\Application\ViewSources;
 
 /**
  * An enabled extension's templates, from the files it runs (Package::runningFile, under templates/), and their

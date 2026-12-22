@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Rest\Access;
 use OrillaCart\Extension\Rest\Route;
-use OrillaCart\Packages\Application\Dto\LoadedPackage;
-use OrillaCart\Packages\Domain\PackageState;
-use OrillaCart\Shared\Security\Capability;
+use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
+use OrillaCartExtensions\Packages\Domain\PackageState;
+use OrillaCartExtensions\Scripting\Application\ShopRights;
 
 /**
  * The `route METHOD "/path" { who } fn(request)` declarations of the enabled extensions as REST routes
@@ -110,10 +110,7 @@ final class ScriptedRoutes
      */
     public static function rightOf(array $declaration): string
     {
-        $right = $declaration['props']['right'] ?? null;
-        $right = \is_array($right) ? ($right['$spec'] ?? null) : $right;
-
-        return (\is_string($right) ? Capability::named($right) : null) ?? Capability::MANAGE_SHOP;
+        return (string) self::staffOf($declaration)->capability();
     }
 
     /**
@@ -124,9 +121,10 @@ final class ScriptedRoutes
      */
     private static function staffOf(array $declaration): Access
     {
-        $right = array_find(Access::cases(), static fn(Access $access): bool => Capability::named($access->value) === self::rightOf($declaration));
+        $right = $declaration['props']['right'] ?? null;
+        $right = \is_array($right) ? ($right['$spec'] ?? null) : $right;
 
-        return $right ?? Access::FullManager;
+        return (\is_string($right) ? ShopRights::named($right) : null) ?? Access::FullManager;
     }
 
     /**
@@ -141,8 +139,8 @@ final class ScriptedRoutes
         return [
             'id' => $userId,
             'logged_in' => $userId !== null,
-            'manager' => $holds(Capability::MANAGE_SHOP),
-            'rights' => array_values(array_filter(Capability::words(), static fn(string $word): bool => $holds((string) Capability::named($word)))),
+            'manager' => $holds((string) Access::FullManager->capability()),
+            'rights' => ShopRights::heldBy($holds),
         ];
     }
 

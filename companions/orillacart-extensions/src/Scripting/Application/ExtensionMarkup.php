@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application;
+namespace OrillaCartExtensions\Scripting\Application;
 
 use OrillaCart\Extension\Markup\Markup;
 use OrillaCart\Extension\Registry;

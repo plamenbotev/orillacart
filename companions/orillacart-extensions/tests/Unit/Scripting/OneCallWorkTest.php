@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Scripting;
+namespace OrillaCartExtensions\Tests\Unit\Scripting;
 
-use OrillaCart\Scripting\Domain\BudgetExceeded;
-use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Scripting\Domain\BudgetExceeded;
+use OrillaCartExtensions\Scripting\Domain\Ops;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
 use PHPUnit\Framework\TestCase;
 
 /**

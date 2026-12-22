@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Domain;
+namespace OrillaCartExtensions\Scripting\Domain;
 
 /**
  * An amount as scripts have it: a decimal of up to four places, kept as whole ten-thousandths, so sums are exact. The

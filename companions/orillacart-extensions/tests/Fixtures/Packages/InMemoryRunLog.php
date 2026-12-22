@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Fixtures\Packages;
+namespace OrillaCartExtensions\Tests\Fixtures\Packages;
 
-use OrillaCart\Packages\Application\RunLog;
-use OrillaCart\Packages\Domain\ExtensionRun;
-use OrillaCart\Shared\Privacy\HeldEmail;
+use OrillaCart\Extension\Privacy\HeldEmail;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\WrittenInTransactions;
+use OrillaCartExtensions\Packages\Application\RunLog;
+use OrillaCartExtensions\Packages\Domain\ExtensionRun;
 
 /** Held to RunLogContract with the database's. */
 final class InMemoryRunLog implements RunLog

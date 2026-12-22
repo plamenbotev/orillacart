@@ -2,25 +2,24 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
-use OrillaCart\Packages\Application\Dto\LoadedPackage;
-use OrillaCart\Packages\Domain\ExtensionRecording;
-use OrillaCart\Packages\Domain\ExtensionRun;
-use OrillaCart\Packages\Domain\HandlerFailed;
-use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Application\Dto\Grant;
-use OrillaCart\Scripting\Application\Dto\HostFunction;
-use OrillaCart\Scripting\Application\Dto\RunSetup;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Application\Recorder;
-use OrillaCart\Scripting\Application\Scripts;
-use OrillaCart\Scripting\Domain\BudgetExceeded;
-use OrillaCart\Scripting\Domain\LimitReached;
-use OrillaCart\Scripting\Domain\ScriptError;
-use OrillaCart\Scripting\Domain\ScriptFailure;
-use OrillaCart\Shared\Persistence\Transactions;
-use OrillaCart\Shared\Security\ReadOnlyRequest;
+use OrillaCart\Extension\Data\Transactions;
+use OrillaCart\Extension\Shop;
+use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
+use OrillaCartExtensions\Packages\Domain\ExtensionRecording;
+use OrillaCartExtensions\Packages\Domain\ExtensionRun;
+use OrillaCartExtensions\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Scripting\Application\Dto\Grant;
+use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
+use OrillaCartExtensions\Scripting\Application\Dto\RunSetup;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\Recorder;
+use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Scripting\Domain\BudgetExceeded;
+use OrillaCartExtensions\Scripting\Domain\LimitReached;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Scripting\Domain\ScriptFailure;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 
@@ -39,7 +38,7 @@ final readonly class ScriptRunner
         private Transactions $transactions,
         private ClockInterface $clock,
         private ?RunLog $log = null,
-        private ?ReadOnlyRequest $readOnly = null,
+        private ?Shop $shop = null,
         private ?Captures $captures = null,
         private ?Recordings $recordings = null,
         private ReadingRuns $reading = new ReadingRuns(),
@@ -77,7 +76,7 @@ final readonly class ScriptRunner
         // A live capture armed for the extension records this run from its debug build (design 71).
         $recorder = $this->captures?->take($package->slug(), self::what($loaded, $method), $now) === true ? new Recorder($grant->secrets) : null;
         try {
-            $host = $onlyReads || $this->readOnly?->readOnly() === true ? self::readingOnly($this->scripts->catalog(), $this->readOnly?->readOnly() === true ? [] : self::OWN_NOTES) : null;
+            $host = $onlyReads || $this->shop?->isReadOnly() === true ? self::readingOnly($this->scripts->catalog(), $this->shop?->isReadOnly() === true ? [] : self::OWN_NOTES) : null;
             $script = $this->scripts->load($package->runningSource(), $package->slug(), RunSetup::granted($grant)->calling($host)->recordedBy($recorder)->spendingChecked($spending));
             $result = $script->run($method, ...$args);
         } catch (ScriptFailure $e) {
@@ -116,7 +115,7 @@ final readonly class ScriptRunner
         return $result;
     }
 
-    private function record(LoadedPackage $loaded, string $method, string $outcome, ?string $message, ?\OrillaCart\Scripting\Application\CompiledScript $script): void
+    private function record(LoadedPackage $loaded, string $method, string $outcome, ?string $message, ?\OrillaCartExtensions\Scripting\Application\CompiledScript $script): void
     {
         if (ExtensionTestRun::underway()) {
             // A run inside the extension's own test is in the test's report, not the live run log (PLAN 1144).
@@ -167,7 +166,7 @@ final readonly class ScriptRunner
     public static function what(LoadedPackage $loaded, string $method): string
     {
         foreach ($loaded->manifest->all() as $declaration) {
-            $head = \OrillaCart\Scripting\Application\Compiler::label($declaration['kind'], $declaration['words'], $declaration['name']);
+            $head = \OrillaCartExtensions\Scripting\Application\Compiler::label($declaration['kind'], $declaration['words'], $declaration['name']);
             if ($declaration['handler'] === $method) {
                 return $head;
             }

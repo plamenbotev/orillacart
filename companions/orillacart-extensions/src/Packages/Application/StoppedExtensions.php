@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Home\HomeContributor;
 use OrillaCart\Extension\Home\HomeLine;

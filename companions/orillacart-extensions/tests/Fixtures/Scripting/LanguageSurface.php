@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Fixtures\Scripting;
+namespace OrillaCartExtensions\Tests\Fixtures\Scripting;
 
-use OrillaCart\Scripting\Application\ExtensionDeclarations;
-use OrillaCart\Scripting\Domain\Language;
-use OrillaCart\Scripting\Domain\ScriptFailure;
+use OrillaCartExtensions\Scripting\Application\ExtensionDeclarations;
+use OrillaCartExtensions\Scripting\Domain\Language;
+use OrillaCartExtensions\Scripting\Domain\ScriptFailure;
 
 /**
  * What a script can use, a line each: the keywords, filters and tests, the shop's functions with how many

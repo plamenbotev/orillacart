@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages;
+namespace OrillaCartExtensions\Tests\Unit\Packages;
 
-use OrillaCart\Packages\Infrastructure\WordPress\OptionCaptures;
-use OrillaCart\Packages\Infrastructure\WordPress\OptionRunningExtensions;
-use OrillaCart\Platform\OwnPlugin;
-use OrillaCart\Platform\WordPress\OwnLifecycle;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionCaptures;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionRunningExtensions;
+use OrillaCartExtensions\Platform\OwnPlugin;
+use OrillaCartExtensions\Platform\WordPress\OwnLifecycle;
 use PHPUnit\Framework\TestCase;
 
 /** uninstall.php runs without the plugin's classes, so it writes the names of what it deletes itself. */

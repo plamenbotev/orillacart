@@ -8,8 +8,8 @@ use OrillaCart\Assistant\Application\Dto\AssistantChoices;
 use OrillaCart\Assistant\Application\RouteTools;
 use OrillaCart\Extension\Assistant\Tool as ExtensionTool;
 use OrillaCart\Ordering\Http\RunOrderActionAction;
-use OrillaCart\Packages\Http\PackageRunRoutes;
 use OrillaCart\Shared\Http\Routing\Tool;
+use OrillaCartExtensions\Packages\Http\PackageRunRoutes;
 use PHPUnit\Framework\TestCase;
 
 final class AssistantChoicesTest extends TestCase

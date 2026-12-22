@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Http;
+namespace OrillaCartExtensions\Packages\Http;
 
 use OrillaCart\Extension\Assistant\AssistantTool;
 use OrillaCart\Extension\Assistant\Tool;
@@ -10,15 +10,15 @@ use OrillaCart\Extension\Rest\Access;
 use OrillaCart\Extension\Rest\Answer;
 use OrillaCart\Extension\Rest\Request;
 use OrillaCart\Extension\Rest\Route;
-use OrillaCart\Packages\Application\CallerRights;
-use OrillaCart\Packages\Application\Dto\EnablePackage;
-use OrillaCart\Packages\Application\Dto\InstallPackage;
-use OrillaCart\Packages\Application\Dto\PackageExport;
-use OrillaCart\Packages\Application\Dto\SavePackageSettings;
-use OrillaCart\Packages\Application\PackageArchives;
-use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Application\PackageTranslations;
-use OrillaCart\Scripting\Application\ExtensionDeclarations;
+use OrillaCartExtensions\Packages\Application\CallerRights;
+use OrillaCartExtensions\Packages\Application\Dto\EnablePackage;
+use OrillaCartExtensions\Packages\Application\Dto\InstallPackage;
+use OrillaCartExtensions\Packages\Application\Dto\PackageExport;
+use OrillaCartExtensions\Packages\Application\Dto\SavePackageSettings;
+use OrillaCartExtensions\Packages\Application\PackageArchives;
+use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Application\PackageTranslations;
+use OrillaCartExtensions\Scripting\Application\ExtensionDeclarations;
 
 /**
  * The extensions themselves: listed, installed, replaced, switched on and off, set up, taken out and removed. An

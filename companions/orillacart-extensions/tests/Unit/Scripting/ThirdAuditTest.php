@@ -2,22 +2,22 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Scripting;
+namespace OrillaCartExtensions\Tests\Unit\Scripting;
 
-use OrillaCart\Packages\Application\ObjectDefinitions;
-use OrillaCart\Scripting\Application\CompiledScript;
-use OrillaCart\Scripting\Application\Compiler;
-use OrillaCart\Scripting\Application\Dto\Budget;
-use OrillaCart\Scripting\Application\Dto\Finding;
-use OrillaCart\Scripting\Application\Host\Builtins;
-use OrillaCart\Scripting\Application\Host\RegexFunctions;
-use OrillaCart\Scripting\Application\Host\TimeFunctions;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Application\Scripts;
-use OrillaCart\Scripting\Domain\BudgetExceeded;
-use OrillaCart\Scripting\Domain\EmptyMap;
-use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use OrillaCartExtensions\Packages\Application\ObjectDefinitions;
+use OrillaCartExtensions\Scripting\Application\CompiledScript;
+use OrillaCartExtensions\Scripting\Application\Compiler;
+use OrillaCartExtensions\Scripting\Application\Dto\Budget;
+use OrillaCartExtensions\Scripting\Application\Dto\Finding;
+use OrillaCartExtensions\Scripting\Application\Host\Builtins;
+use OrillaCartExtensions\Scripting\Application\Host\RegexFunctions;
+use OrillaCartExtensions\Scripting\Application\Host\TimeFunctions;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Scripting\Domain\BudgetExceeded;
+use OrillaCartExtensions\Scripting\Domain\EmptyMap;
+use OrillaCartExtensions\Scripting\Domain\Ops;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
@@ -229,6 +229,6 @@ fn f() { return [g(1), g(1, 5, "z"), RATE, ZONES.eu[1], ZONES.fee + 1, ZONES.low
     {
         $catalog = self::catalog();
 
-        return new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore())->load($source . "\n", 'third_' . substr(md5($source), 0, 12), \OrillaCart\Scripting\Application\Dto\RunSetup::within($budget));
+        return new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore())->load($source . "\n", 'third_' . substr(md5($source), 0, 12), \OrillaCartExtensions\Scripting\Application\Dto\RunSetup::within($budget));
     }
 }

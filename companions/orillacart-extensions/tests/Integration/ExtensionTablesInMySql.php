@@ -2,23 +2,23 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Integration;
+namespace OrillaCartExtensions\Tests\Integration;
 
 use Doctrine\DBAL\Connection;
 use OrillaCart\Extension\Data\Tables;
 use OrillaCart\Extension\Registry;
-use OrillaCart\Packages\Infrastructure\Database\ExtensionTables;
 use OrillaCart\Platform\Doctrine\AfterCommit;
 use OrillaCart\Platform\Doctrine\DatabaseConfig;
 use OrillaCart\Platform\Doctrine\DoctrineTransactions;
 use OrillaCart\Platform\Doctrine\EntityManagerFactory;
-use OrillaCart\Platform\OwnPlugin;
 use OrillaCart\Platform\WordPress\Extensions\AddOnDatabase;
 use OrillaCart\Platform\WordPress\Extensions\AddOnSecrets;
 use OrillaCart\Platform\WordPress\Extensions\AddOnTransactions;
 use OrillaCart\Platform\WordPress\Extensions\TableNames;
 use OrillaCart\Platform\WordPress\Security\SiteSignatures;
-use OrillaCart\Shared\Extension\InstalledExtensions;
+use OrillaCart\Tests\Integration\SiteContext;
+use OrillaCartExtensions\Packages\Infrastructure\Database\ExtensionTables;
+use OrillaCartExtensions\Platform\OwnPlugin;
 
 /**
  * The extensions' tables on the site, for the database's side of their contracts: on a connection and transactions of
@@ -41,8 +41,7 @@ trait ExtensionTablesInMySql
         $registry->method('transactions')->willReturn(new AddOnTransactions($transactions, $afterCommit));
         $registry->method('secrets')->willReturn(new AddOnSecrets(SiteSignatures::createSecrets()));
         $registry->method('tables')->willReturnCallback(static fn(Tables $tables): AddOnDatabase => new AddOnDatabase(static fn(): Connection => $entities->getConnection(), $transactions, TableNames::of($tables, self::site()->prefix)));
-        $tables = new ExtensionTables(self::createStub(InstalledExtensions::class), $registry, new OwnPlugin());
-        $tables->register($registry);
+        $tables = new ExtensionTables($registry->tables(new Tables(ExtensionTables::NAME, new OwnPlugin()->file, ExtensionTables::STEPS)), $registry);
         $this->extensionTransactions = $transactions;
 
         return $this->extensionTables = $tables;

@@ -2,34 +2,33 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Scripting;
+namespace OrillaCartExtensions\Tests\Unit\Scripting;
 
 use OrillaCart\Extension\Registry;
-use OrillaCart\Notifications\Application\ExtensionEmails;
-use OrillaCart\Packages\Application\ExtensionCache;
-use OrillaCart\Packages\Application\ExtensionLimits;
-use OrillaCart\Packages\Application\Host\ExtensionFunctions;
-use OrillaCart\Packages\Application\Host\HourlyQuota;
-use OrillaCart\Packages\Application\Values;
-use OrillaCart\Packages\Infrastructure\WordPress\ShopFunctions;
-use OrillaCart\Scripting\Application\Compiler;
-use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Application\Dto\Budget;
-use OrillaCart\Scripting\Application\Dto\Grant;
-use OrillaCart\Scripting\Application\Dto\HostFunction;
-use OrillaCart\Scripting\Application\ExtensionDeclarations;
-use OrillaCart\Scripting\Application\Host\Builtins;
-use OrillaCart\Scripting\Application\Host\HostRules;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Application\Scripts;
-use OrillaCart\Scripting\Application\ScriptTests;
-use OrillaCart\Scripting\Domain\Money;
-use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Scripting\Domain\ScriptError;
 use OrillaCart\Shared\Http\Security\RateLimiter;
 use OrillaCart\Tests\Fixtures\Extension\LimitsInMemory;
 use OrillaCart\Tests\Fixtures\Extension\ShopInMemory;
-use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use OrillaCartExtensions\Packages\Application\ExtensionCache;
+use OrillaCartExtensions\Packages\Application\ExtensionLimits;
+use OrillaCartExtensions\Packages\Application\Host\ExtensionFunctions;
+use OrillaCartExtensions\Packages\Application\Host\HourlyQuota;
+use OrillaCartExtensions\Packages\Application\Values;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\ShopFunctions;
+use OrillaCartExtensions\Scripting\Application\Compiler;
+use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Dto\Budget;
+use OrillaCartExtensions\Scripting\Application\Dto\Grant;
+use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
+use OrillaCartExtensions\Scripting\Application\ExtensionDeclarations;
+use OrillaCartExtensions\Scripting\Application\Host\Builtins;
+use OrillaCartExtensions\Scripting\Application\Host\HostRules;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Scripting\Application\ScriptTests;
+use OrillaCartExtensions\Scripting\Domain\Money;
+use OrillaCartExtensions\Scripting\Domain\Ops;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -90,19 +89,6 @@ final class HostStrictnessTest extends TestCase
         }
     }
 
-    public function testAnEmailTheShopWouldRefuseIsRefusedBeforeItIsWritten(): void
-    {
-        self::assertSame(['ada@shop.example', 'Hi there'], ExtensionEmails::checked(' ada@shop.example ', "Hi\n there", '<p>Hi</p>'));
-        foreach ([['not-an-address', 'Hi', ''], ['ada@shop.example', '', ''], ['ada@shop.example', 'Hi', str_repeat('x', ExtensionEmails::MAX_BODY + 1)]] as [$to, $subject, $body]) {
-            try {
-                ExtensionEmails::checked($to, $subject, $body);
-                self::fail('Taken: ' . $to);
-            } catch (\InvalidArgumentException $e) {
-                self::assertNotSame('', $e->getMessage());
-            }
-        }
-    }
-
     /** @return iterable<string, array{string, string}> a needs block, and the finding */
     public static function hosts(): iterable
     {
@@ -121,7 +107,7 @@ final class HostStrictnessTest extends TestCase
     {
         $catalog = HostCatalog::of(new Builtins()->functions());
         $result = new Scripts(new Compiler($catalog, new ExtensionDeclarations()), $catalog, new InMemoryScriptStore())->compile("extension \"x\" { name: \"X\", needs: { {$needs} } }\n", 'needs_' . md5($needs));
-        self::assertStringContainsString($finding, implode("\n", array_map(static fn(\OrillaCart\Scripting\Application\Dto\Finding $found): string => $found->message, $result->findings)));
+        self::assertStringContainsString($finding, implode("\n", array_map(static fn(\OrillaCartExtensions\Scripting\Application\Dto\Finding $found): string => $found->message, $result->findings)));
     }
 
     public function testAScriptsOwnTestRefusesWhatTheShopRefuses(): void

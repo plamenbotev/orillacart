@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
-use OrillaCart\Packages\Domain\ExtensionRecording;
+use OrillaCartExtensions\Packages\Domain\ExtensionRecording;
 
 /**
  * The recordings an extension's runs left for its debugger (design 71): a test or console run debugged, or a

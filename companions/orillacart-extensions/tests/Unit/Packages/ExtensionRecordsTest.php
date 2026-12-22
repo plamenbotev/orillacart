@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages;
+namespace OrillaCartExtensions\Tests\Unit\Packages;
 
 use OrillaCart\Extension\Data\ShopRecord;
 use OrillaCart\Extension\Data\StorePart;
-use OrillaCart\Packages\Application\ObjectDefinitions;
-use OrillaCart\Scripting\Domain\Money;
-use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Scripting\Domain\ScriptError;
-use OrillaCart\Tests\Fixtures\Packages\ScriptStoreShop;
+use OrillaCartExtensions\Packages\Application\ObjectDefinitions;
+use OrillaCartExtensions\Scripting\Domain\Money;
+use OrillaCartExtensions\Scripting\Domain\Ops;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Tests\Fixtures\Packages\ScriptStoreShop;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 

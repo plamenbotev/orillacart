@@ -32,4 +32,18 @@ enum Access: string
     case ViewSettings = 'view_settings';
     case Extensions = 'extensions';
     case ViewExtensions = 'view_extensions';
+
+    /**
+     * WordPress's name of the right, for current_user_can(), where the add-on asks for itself; null for Anyone, who needs
+     * none. Since version 42.
+     */
+    public function capability(): ?string
+    {
+        return match ($this) {
+            self::Anyone => null,
+            self::Customer => 'read',
+            self::FullManager => 'manage_orillacart',
+            default => 'orillacart_' . $this->value,
+        };
+    }
 }

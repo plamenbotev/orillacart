@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\Database;
+namespace OrillaCartExtensions\Packages\Infrastructure\Database;
 
 /** A row of the extensions' tables, each column read as what it holds. */
 final readonly class Row

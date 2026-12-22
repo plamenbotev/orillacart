@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Dto;
+namespace OrillaCartExtensions\Packages\Application\Dto;
 
 use OrillaCart\Extension\Setting;
-use OrillaCart\Scripting\Application\Program;
+use OrillaCartExtensions\Scripting\Application\Program;
 
 /**
  * Reads a compiled extension's declarations: what the `extension` block says, the `settings` it declares as the

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Domain;
+namespace OrillaCartExtensions\Packages\Domain;
 
 /** One file of an extension: a script (`.ocs`), a template (`templates/….html`), a note, an asset or a pattern. */
 final readonly class PackageFile

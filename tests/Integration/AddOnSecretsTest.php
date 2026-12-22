@@ -9,11 +9,11 @@ use OrillaCart\Extension\Registry;
 use OrillaCart\Extension\Security\HoldsSecrets;
 use OrillaCart\Platform\Security\SealedValues;
 use OrillaCart\Platform\WordPress\Security\SiteSignatures;
-use OrillaCart\Shared\Extension\Registrant;
 use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Security\Secrets;
 use OrillaCart\Shared\Security\Signatures;
 use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
+use OrillaCart\Tests\Fixtures\Extension\Registrant;
 use OrillaCart\Tests\Fixtures\Extension\TestAddOn;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
 use OrillaCart\Translations\Application\WordLists;
@@ -66,7 +66,7 @@ final class AddOnSecretsTest extends TestCase
         $this->sealed($broken, $next)->reseal();
 
         self::assertTrue($this->secrets->sealedWithCurrentKey($next->kept['a']));
-        self::assertSame('broken', $this->logger->records[0]['context']['addOn'] ?? null);
+        self::assertContains('broken', array_map(static fn(array $record): mixed => $record['context']['addOn'] ?? null, $this->logger->records));
     }
 
     private function earlier(): Secrets

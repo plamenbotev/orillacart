@@ -2,17 +2,20 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Integration;
+namespace OrillaCartExtensions\Tests\Integration;
 
 use OrillaCart\Assistant\Application\AssistantTools;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Extension\Shop;
-use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Domain\Package;
 use OrillaCart\Platform\I18n\ShopMoneyText;
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Http\Routing\Tool;
+use OrillaCart\Tests\Integration\RestTestCase;
+use OrillaCart\Tests\Integration\SiteWiring;
+use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
 
 /**
  * Design 56: an extension's routes through the shop's REST pipeline, its pages on a block, its templates in
@@ -228,8 +231,7 @@ final class ScriptedRoutesTest extends RestTestCase
         $message = $this->data($answer)['message'] ?? null;
         self::assertIsString($message);
         self::assertStringContainsString('stopped', $message);
-        $packages = self::kernel()->container()->get(PackageService::class);
-        \assert($packages instanceof PackageService);
+        $packages = OnTheSite::get(PackageService::class);
         self::assertSame('stopped', $packages->package('pages')->state);
     }
 
@@ -333,8 +335,7 @@ final class ScriptedRoutesTest extends RestTestCase
         // Design 59: its files are still served from the uploads folder under a name that carries the content's
         // hash, for its frames.
         $uploads = wp_upload_dir(null, false);
-        $assets = self::kernel()->container()->get(\OrillaCart\Packages\Application\ExtensionAssets::class);
-        self::assertInstanceOf(\OrillaCart\Packages\Application\ExtensionAssets::class, $assets);
+        $assets = OnTheSite::get(\OrillaCartExtensions\Packages\Application\ExtensionAssets::class);
         self::assertSame($uploads['baseurl'] . '/orillacart/extensions/pages/', substr((string) $assets->url('pages', 'note.css'), 0, \strlen($uploads['baseurl'] . '/orillacart/extensions/pages/')));
         $css = glob($uploads['basedir'] . '/orillacart/extensions/pages/note-*.css');
         self::assertIsArray($css);
@@ -389,7 +390,7 @@ final class ScriptedRoutesTest extends RestTestCase
 
     public function testARouteKeepsNoMoreAnswersHoweverItsAddressVaries(): void
     {
-        $answers = new \OrillaCart\Packages\Infrastructure\WordPress\WordPressRouteAnswers(SiteWiring::get(Shop::class), new \Symfony\Component\Clock\NativeClock());
+        $answers = new \OrillaCartExtensions\Packages\Infrastructure\WordPress\WordPressRouteAnswers(SiteWiring::get(Shop::class), new \Symfony\Component\Clock\NativeClock());
         $path = static fn(int $id): string => '/addons/x/capped/items/{id}|' . serialize(['id' => (string) $id]);
         // Every other {id} a visitor writes is the same route's: 500 answers of it are kept, not 500 for each.
         for ($id = 1; $id <= 501; ++$id) {

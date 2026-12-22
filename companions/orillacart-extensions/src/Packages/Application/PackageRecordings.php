@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
-use OrillaCart\Packages\Domain\ExtensionRecording;
-use OrillaCart\Packages\Domain\PackageNotFound;
-use OrillaCart\Packages\Domain\PackageRepository;
-use OrillaCart\Scripting\Domain\Refusal;
-use OrillaCart\Shared\Persistence\Transactions;
+use OrillaCart\Extension\Data\Transactions;
+use OrillaCartExtensions\Packages\Domain\ExtensionRecording;
+use OrillaCartExtensions\Packages\Domain\PackageNotFound;
+use OrillaCartExtensions\Packages\Domain\PackageRepository;
+use OrillaCartExtensions\Scripting\Domain\Refusal;
 use Psr\Clock\ClockInterface;
 
 /**

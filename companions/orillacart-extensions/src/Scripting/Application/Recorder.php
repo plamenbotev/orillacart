@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application;
+namespace OrillaCartExtensions\Scripting\Application;
 
-use OrillaCart\Scripting\Domain\Money;
+use OrillaCartExtensions\Scripting\Domain\Money;
 
 /**
  * Records one run of a script for its debugger (design 71): every line it reached with the variables there, the
@@ -238,7 +238,7 @@ final class Recorder
 
             return mb_strlen($value) > self::MAX_TEXT ? ['$text' => mb_substr($value, 0, self::MAX_TEXT), 'length' => mb_strlen($value)] : $value;
         }
-        $numbered = $value instanceof \OrillaCart\Scripting\Domain\NumberedMap;
+        $numbered = $value instanceof \OrillaCartExtensions\Scripting\Domain\NumberedMap;
         $value = $numbered ? $value->items : $value;
         if (\is_array($value)) {
             $list = !$numbered && array_is_list($value);

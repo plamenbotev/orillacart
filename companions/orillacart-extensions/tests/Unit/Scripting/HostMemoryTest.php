@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Scripting;
+namespace OrillaCartExtensions\Tests\Unit\Scripting;
 
-use OrillaCart\Packages\Application\Host\ContractFunctions;
-use OrillaCart\Scripting\Application\Host\Builtins;
-use OrillaCart\Scripting\Application\Host\CryptoFunctions;
-use OrillaCart\Scripting\Application\Host\EncodingFunctions;
-use OrillaCart\Scripting\Application\Host\RegexFunctions;
-use OrillaCart\Scripting\Application\Host\TimeFunctions;
-use OrillaCart\Scripting\Application\Host\WebhookFunctions;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Tests\Fixtures\Scripting\HostMemory;
+use OrillaCartExtensions\Packages\Application\Host\ContractFunctions;
+use OrillaCartExtensions\Scripting\Application\Host\Builtins;
+use OrillaCartExtensions\Scripting\Application\Host\CryptoFunctions;
+use OrillaCartExtensions\Scripting\Application\Host\EncodingFunctions;
+use OrillaCartExtensions\Scripting\Application\Host\RegexFunctions;
+use OrillaCartExtensions\Scripting\Application\Host\TimeFunctions;
+use OrillaCartExtensions\Scripting\Application\Host\WebhookFunctions;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\HostMemory;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 
@@ -58,7 +58,7 @@ final class HostMemoryTest extends TestCase
     {
         $clock = new MockClock('2026-12-19 10:00:00', 'Europe/Sofia');
 
-        return new HostCatalog([new Builtins(), new RegexFunctions(), new TimeFunctions($clock), new EncodingFunctions(), new CryptoFunctions(), new WebhookFunctions($clock), new class implements \OrillaCart\Scripting\Application\Host\HostNamespace {
+        return new HostCatalog([new Builtins(), new RegexFunctions(), new TimeFunctions($clock), new EncodingFunctions(), new CryptoFunctions(), new WebhookFunctions($clock), new class implements \OrillaCartExtensions\Scripting\Application\Host\HostNamespace {
             public function functions(): array
             {
                 return new ContractFunctions()->functions();

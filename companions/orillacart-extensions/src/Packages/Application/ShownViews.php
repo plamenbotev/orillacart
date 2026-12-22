@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
-use OrillaCart\Packages\Application\Dto\LoadedPackage;
-use OrillaCart\Scripting\Application\Views;
-use OrillaCart\Scripting\Domain\Ops;
+use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
+use OrillaCartExtensions\Scripting\Application\Views;
+use OrillaCartExtensions\Scripting\Domain\Ops;
 
 /**
  * How an extension's slot, page or block shows on the shop's pages (design 83): its template with what its handler

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Unit\Extension;
 
 use OrillaCart\Extension\Setting;
-use OrillaCart\Packages\Application\Dto\PackageManifest;
+use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
 use PHPUnit\Framework\TestCase;
 
 /** API 28: a block's own kinds of settings, and a list's fields. */

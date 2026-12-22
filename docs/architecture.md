@@ -106,19 +106,14 @@ orillacart.php → Plugin::boot()
   changes the mark too: activating or upgrading the plugin does.
 - **Attributes are the registration.** A new hook, route or listener is a class with its attribute; there is no
   list to keep.
-- **Companion plugins** ([design 81](designs/81-extensions-as-a-companion-plugin.md)) are plugins built from this
-  repository and released with the core, for what the WordPress.org directory does not take in it. The core finds
-  each active one as it boots, by the manifest in its folder (`ActiveCompanions`), and lists them on the
-  `PluginContext` (`Companions`): its `Module` adds its services after the core's, and its entities, migrations,
-  templates, admin scripts and words are read from its folder. A companion runs on the core's minor series it was
-  built for; the core holds back its own automatic update to another series while one is active. The release's
-  compiled container is the core's alone; each companion's release ships the core's with it, used when the versions
-  match, else the site compiles one, once per build. The
-  extensions and their script language are such a companion, in `companions/orillacart-extensions` (the core uses
-  none of it: `deptrac.companions.yaml`), and the only one a site loads: other companies' plugins use the public API
-  and never join the core's container ([design 84](designs/84-plugins-on-the-public-api.md)).
-  It hooks itself into WordPress in one class (`Platform\WordPress\OnWordPress`), and gives the shop its jobs, events
-  and Home line through the registry (`OnTheShop`), as any plugin does (design 84).
+- **OrillaCart Extensions** (`companions/orillacart-extensions`) is a plugin of its own, released with the shop, for what the
+  WordPress.org directory does not take in it: the extensions and their script language. It is built as any company's
+  plugin is ([design 84](designs/84-plugins-on-the-public-api.md)): of the shop it names the public API alone
+  (`deptrac.extensions.yaml`, and `bin/check-build.php` in the release). It has a container of its own
+  (`Platform\Services`), made with the registry WordPress's action passes; its tables, its libraries under
+  `OrillaCartExtensions\Vendor`, its text domain and its uninstall. `OnTheShop` says what it puts on the registry, and
+  `OnWordPress` is where it hooks itself into WordPress. While its tables are not ready it is left out of the request
+  whole, and the shop goes on. The shop's container holds the shop's services alone.
 - **Multisite**: each site has its own container (`SiteKernels`), its own tables, pages and roles; sharded
   networks work too (design 54).
 - **Add-ons' own tables** ([design 84](designs/84-plugins-on-the-public-api.md)) are made and changed by `AddOnTables` as an
@@ -210,12 +205,12 @@ log, go in a daily schedule of their own, which asks `Registry::shop()->historyD
    plugins register providers there through `Registry`: payment, shipping, tax, the catalogue, and more. The
    closed Platform plugin (`../orillacart-platform`) may use only this API and WordPress, as its own Deptrac rules
    hold. See [extensions.md](extensions.md).
-2. **Extension scripts** (`src/Scripting`): a sandboxed language whose compiler writes plain data, which the
+2. **Extension scripts** (OrillaCart Extensions, `src/Scripting`): a sandboxed language whose compiler writes plain data, which the
    `Engine` makes into objects of known operations (design 82): no PHP is made from a script, written or
    evaluated. Scripts reach the shop only through host functions, each behind a
    permission the extension declares: routes, admin pages, blocks, templates, tests, and a debugger. See
-   [extension-scripts.md](extension-scripts.md) and [the guide](extension-scripts-guide.md).
-3. **Packages** (`src/Packages`): installing, versioning, uploading and exporting extensions as zips; their routes
+   [extension-scripts.md](extension-scripts.md) and [the guide](../companions/orillacart-extensions/docs/extension-scripts-guide.md).
+3. **Packages** (its `src/Packages`): installing, versioning, uploading and exporting extensions as zips; their routes
    (limits, cache) and files. Their code in the browser runs in a worker inside a sandboxed frame, and draws there through the shop's script (design 83).
 
 4. **Records** (`src/Records`): the one store of what add-ons keep, PHP plugins and their parts: objects

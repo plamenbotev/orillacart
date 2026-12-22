@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Scripting;
+namespace OrillaCartExtensions\Tests\Unit\Scripting;
 
-use OrillaCart\Packages\Application\ObjectDefinitions;
-use OrillaCart\Scripting\Application\Compiler;
-use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Application\Dto\Grant;
-use OrillaCart\Scripting\Application\Dto\HostFunction;
-use OrillaCart\Scripting\Application\Host\Builtins;
-use OrillaCart\Scripting\Application\Host\HostRules;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Application\Scripts;
-use OrillaCart\Scripting\Application\ScriptTests;
-use OrillaCart\Scripting\Domain\ScriptError;
-use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use OrillaCartExtensions\Packages\Application\ObjectDefinitions;
+use OrillaCartExtensions\Scripting\Application\Compiler;
+use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Dto\Grant;
+use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
+use OrillaCartExtensions\Scripting\Application\Host\Builtins;
+use OrillaCartExtensions\Scripting\Application\Host\HostRules;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Scripting\Application\ScriptTests;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -120,7 +120,7 @@ final class HostRulesTest extends TestCase
         ObjectDefinitions::check(['on' => ['boolean', []]], ['on' => [1]], false, new \DateTimeImmutable());
     }
 
-    /** @return list<\OrillaCart\Scripting\Application\Dto\TestResult> */
+    /** @return list<\OrillaCartExtensions\Scripting\Application\Dto\TestResult> */
     private static function tests(string $tests): array
     {
         $never = static fn(): never => throw new \LogicException('The shop is not reached from a test.');

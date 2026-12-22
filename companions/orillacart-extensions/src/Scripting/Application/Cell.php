@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application;
+namespace OrillaCartExtensions\Scripting\Application;
 
 /**
  * One variable of a running script: the functions that see it share the cell, so a change one makes the others

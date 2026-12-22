@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Dto;
+namespace OrillaCartExtensions\Packages\Application\Dto;
 
 /** A zip installed: the extension as it is now, and the zip's files that are not an extension's. */
 final readonly class ArchiveInstalled

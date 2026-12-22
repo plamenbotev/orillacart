@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Domain;
+namespace OrillaCartExtensions\Packages\Domain;
 
-use OrillaCart\Scripting\Domain\Refusal;
+use OrillaCartExtensions\Scripting\Domain\Refusal;
 
 /** A new file was asked for at a path the extension has: the file there is kept as it is (PLAN 1107). */
 final class PackageFileExists extends Refusal

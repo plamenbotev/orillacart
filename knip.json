@@ -10,6 +10,7 @@
 		"tests/e2e/**/*.{ts,js}",
 		"bin/*.mjs",
 		"webpack.config.js",
+		"webpack.extensions.config.js",
 		"eslint.config.cjs",
 		"jest.config.js"
 	],

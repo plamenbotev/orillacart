@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Platform\Scripting;
+namespace OrillaCartExtensions\Platform\Scripting;
 
-use OrillaCart\Platform\OwnPlugin;
-use OrillaCart\Scripting\Application\ScriptStore;
+use OrillaCartExtensions\Platform\OwnPlugin;
+use OrillaCartExtensions\Scripting\Application\ScriptStore;
 
 /**
  * Prepared programs as JSON files under a cache folder of the plugin's own (PreparedFolder, `<build>/<key>.json`, design 82); a new

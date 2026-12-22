@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\WordPress;
+namespace OrillaCartExtensions\Packages\Infrastructure\WordPress;
 
-use OrillaCart\Packages\Application\CacheRoom;
-use OrillaCart\Packages\Application\ExtensionCache;
-use OrillaCart\Shared\Privacy\HeldEmail;
+use OrillaCart\Extension\Privacy\HeldEmail;
+use OrillaCartExtensions\Packages\Application\CacheRoom;
+use OrillaCartExtensions\Packages\Application\ExtensionCache;
 use Psr\Clock\ClockInterface;
 
 /**

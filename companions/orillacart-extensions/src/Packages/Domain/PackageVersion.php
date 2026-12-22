@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Domain;
+namespace OrillaCartExtensions\Packages\Domain;
 
 /**
  * The files of an extension as they stood after one save: kept on every write, delete, import and restore, so a

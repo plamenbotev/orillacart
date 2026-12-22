@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application;
+namespace OrillaCartExtensions\Scripting\Application;
 
 /**
  * Finds an extension's secrets in text, for every place that shows what a run did: the debugger's recordings, the

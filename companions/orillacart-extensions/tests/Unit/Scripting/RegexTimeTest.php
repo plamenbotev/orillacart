@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Scripting;
+namespace OrillaCartExtensions\Tests\Unit\Scripting;
 
-use OrillaCart\Scripting\Application\CompiledScript;
-use OrillaCart\Scripting\Application\Compiler;
-use OrillaCart\Scripting\Application\Dto\Budget;
-use OrillaCart\Scripting\Application\Dto\RunSetup;
-use OrillaCart\Scripting\Application\Host\Builtins;
-use OrillaCart\Scripting\Application\Host\RegexFunctions;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Application\Scripts;
-use OrillaCart\Scripting\Domain\BudgetExceeded;
-use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use OrillaCartExtensions\Scripting\Application\CompiledScript;
+use OrillaCartExtensions\Scripting\Application\Compiler;
+use OrillaCartExtensions\Scripting\Application\Dto\Budget;
+use OrillaCartExtensions\Scripting\Application\Dto\RunSetup;
+use OrillaCartExtensions\Scripting\Application\Host\Builtins;
+use OrillaCartExtensions\Scripting\Application\Host\RegexFunctions;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Scripting\Domain\BudgetExceeded;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

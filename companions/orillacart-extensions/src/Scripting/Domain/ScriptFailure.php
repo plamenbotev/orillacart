@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Domain;
+namespace OrillaCartExtensions\Scripting\Domain;
 
 /**
  * `fail unavailable("…")`: the script says it cannot go on, and why. The kind decides what the shop does with it:

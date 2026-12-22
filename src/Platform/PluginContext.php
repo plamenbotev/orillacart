@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform;
 
-use OrillaCart\Platform\Companion\Companions;
-
 /**
  * Where and which version of the plugin is running. Set at runtime, never compiled into the container,
  * because the container is compiled on the build machine.
@@ -17,23 +15,16 @@ final readonly class PluginContext
     /**
      * The version and the newest migration of these files, "2.0.0+20261024082543": what upgrades and the compiled
      * caches go by, so files rebuilt under the same version (a fixed release, a development build) still bring
-     * their schema and drop the mapping cached for the old one. With companions (design 81) theirs follow, as in
-     * "2.0.0+20261024082543 extensions-2.0.0+20261101120000": one installed, removed or updated is a new build too.
+     * their schema and drop the mapping cached for the old one.
      */
     public string $build;
-
-    public Companions $companions;
 
     public function __construct(
         public string $pluginFile,
         public string $version,
-        ?Companions $companions = null,
     ) {
         $this->dir = \dirname($pluginFile);
-        $this->companions = $companions ?? Companions::none();
-        $own = self::buildOf($this->dir, $version);
-        $theirs = $this->companions->build();
-        $this->build = $theirs === '' ? $own : $own . ' ' . $theirs;
+        $this->build = self::buildOf($this->dir, $version);
     }
 
     /**
@@ -43,10 +34,8 @@ final readonly class PluginContext
     public function filesBuild(): string
     {
         clearstatcache();
-        $own = self::buildOf($this->dir, self::headerVersion($this->pluginFile) ?? $this->version);
-        $theirs = implode(' ', array_map(static fn($companion): string => $companion->name . '-' . $companion->filesBuild(), $this->companions->loaded));
 
-        return $theirs === '' ? $own : $own . ' ' . $theirs;
+        return self::buildOf($this->dir, self::headerVersion($this->pluginFile) ?? $this->version);
     }
 
     /** The Version: line of a plugin file's header, as WordPress reads it; null without one. */
@@ -60,8 +49,7 @@ final readonly class PluginContext
         return trim($match[1]);
     }
 
-    /** A plugin's build: its version and its newest migration, the core's or a companion's. */
-    public static function buildOf(string $dir, string $version): string
+    private static function buildOf(string $dir, string $version): string
     {
         $migrations = glob($dir . '/migrations/Version*.php');
         $migrations = $migrations === false ? [] : $migrations;

@@ -2,23 +2,23 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages;
+namespace OrillaCartExtensions\Tests\Unit\Packages;
 
-use OrillaCart\Packages\Application\Dto\RunFunction;
-use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Packages\Domain\PackageRepository;
-use OrillaCart\Scripting\Application\Compiler;
-use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Application\Dto\HostFunction;
-use OrillaCart\Scripting\Application\Host\Builtins;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Application\Scripts;
-use OrillaCart\Scripting\Domain\LimitReached;
-use OrillaCart\Scripting\Domain\Ops;
 use OrillaCart\Tests\Fixtures\Extension\PlainSettingRules;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
-use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use OrillaCartExtensions\Packages\Application\Dto\RunFunction;
+use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\PackageRepository;
+use OrillaCartExtensions\Scripting\Application\Compiler;
+use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
+use OrillaCartExtensions\Scripting\Application\Host\Builtins;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Scripting\Domain\LimitReached;
+use OrillaCartExtensions\Scripting\Domain\Ops;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\Clock\MockClock;

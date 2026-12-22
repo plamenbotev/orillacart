@@ -2,32 +2,32 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Data\ShopRecord;
 use OrillaCart\Extension\Registry;
-use OrillaCart\Packages\Application\Adapters\ScriptedAssistantTool;
-use OrillaCart\Packages\Application\Adapters\ScriptedBlockPattern;
-use OrillaCart\Packages\Application\Adapters\ScriptedCartRule;
-use OrillaCart\Packages\Application\Adapters\ScriptedColumn;
-use OrillaCart\Packages\Application\Adapters\ScriptedCourier;
-use OrillaCart\Packages\Application\Adapters\ScriptedFieldCheck;
-use OrillaCart\Packages\Application\Adapters\ScriptedFieldColumn;
-use OrillaCart\Packages\Application\Adapters\ScriptedFilter;
-use OrillaCart\Packages\Application\Adapters\ScriptedHomeContributor;
-use OrillaCart\Packages\Application\Adapters\ScriptedMailingList;
-use OrillaCart\Packages\Application\Adapters\ScriptedOrderAction;
-use OrillaCart\Packages\Application\Adapters\ScriptedOrderAdjuster;
-use OrillaCart\Packages\Application\Adapters\ScriptedOrderFee;
-use OrillaCart\Packages\Application\Adapters\ScriptedPaymentGateway;
-use OrillaCart\Packages\Application\Adapters\ScriptedPriceAdjuster;
-use OrillaCart\Packages\Application\Adapters\ScriptedProductBlock;
-use OrillaCart\Packages\Application\Adapters\ScriptedProvider;
-use OrillaCart\Packages\Application\Adapters\ScriptedRefundingGateway;
-use OrillaCart\Packages\Application\Adapters\ScriptedShippingMethod;
-use OrillaCart\Packages\Application\Adapters\ScriptedSiteBlock;
-use OrillaCart\Packages\Application\Dto\LoadedPackage;
-use OrillaCart\Scripting\Application\ExtensionMarkup;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedAssistantTool;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedBlockPattern;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedCartRule;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedColumn;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedCourier;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedFieldCheck;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedFieldColumn;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedFilter;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedHomeContributor;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedMailingList;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedOrderAction;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedOrderAdjuster;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedOrderFee;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedPaymentGateway;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedPriceAdjuster;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedProductBlock;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedProvider;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedRefundingGateway;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedShippingMethod;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedSiteBlock;
+use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
+use OrillaCartExtensions\Scripting\Application\ExtensionMarkup;
 use Psr\Log\LoggerInterface;
 
 /**

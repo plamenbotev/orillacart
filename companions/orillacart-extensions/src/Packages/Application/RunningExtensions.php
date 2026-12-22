@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
-use OrillaCart\Packages\Application\Dto\ListedExtension;
+use OrillaCartExtensions\Packages\Application\Dto\ListedExtension;
 
 /**
  * The list of installed extensions, kept where every request reads it without asking the database (PLAN 1027), as

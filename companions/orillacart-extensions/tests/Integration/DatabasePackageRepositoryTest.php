@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Integration;
+namespace OrillaCartExtensions\Tests\Integration;
 
-use OrillaCart\Packages\Domain\PackageRepository;
-use OrillaCart\Packages\Infrastructure\Database\DatabasePackageRepository;
 use OrillaCart\Platform\WordPress\Security\SiteSignatures;
 use OrillaCart\Shared\Security\Secrets;
 use OrillaCart\Shared\Security\Signatures;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
-use OrillaCart\Tests\Fixtures\Packages\PackageRepositoryContract;
+use OrillaCartExtensions\Packages\Domain\PackageRepository;
+use OrillaCartExtensions\Packages\Infrastructure\Database\DatabasePackageRepository;
+use OrillaCartExtensions\Tests\Fixtures\Packages\PackageRepositoryContract;
 use Psr\Log\NullLogger;
 
 /** The extensions in MySQL, to the same contract as the tests' (InMemoryPackageRepositoryTest). */

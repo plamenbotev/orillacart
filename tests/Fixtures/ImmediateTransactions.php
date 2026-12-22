@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Fixtures;
 
 use Doctrine\DBAL\Exception\RetryableException;
+use OrillaCart\Extension\Data\Transactions as AddOnTransactions;
 use OrillaCart\Shared\Persistence\Contention;
 use OrillaCart\Shared\Persistence\OnceKept;
 use OrillaCart\Shared\Persistence\Transactions;
@@ -15,7 +16,7 @@ use OrillaCart\Shared\Persistence\Transactions;
  * database rolls back (PLAN 1144): what they held when a transaction or savepoint began is put back when its work
  * throws, so a test sees what MySQL would keep. Other stores keep their writes.
  */
-final class ImmediateTransactions implements Transactions, OnceKept
+final class ImmediateTransactions implements Transactions, OnceKept, AddOnTransactions
 {
     public int $runs = 0;
     /** How many transactions were begun outside any other: what the database would commit. */
@@ -127,6 +128,11 @@ final class ImmediateTransactions implements Transactions, OnceKept
             return;
         }
         $this->ended[array_key_last($this->ended)][] = $work;
+    }
+
+    public function onceSaved(\Closure $work): void
+    {
+        $this->whenKept($work);
     }
 
     /** As the shop's OnceKept: run once the outermost transaction is kept. */

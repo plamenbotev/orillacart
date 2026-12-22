@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages;
+namespace OrillaCartExtensions\Tests\Unit\Packages;
 
-use OrillaCart\Packages\Application\Recordings;
-use OrillaCart\Tests\Fixtures\Packages\InMemoryRecordings;
-use OrillaCart\Tests\Fixtures\Packages\RecordingsContract;
+use OrillaCartExtensions\Packages\Application\Recordings;
+use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryRecordings;
+use OrillaCartExtensions\Tests\Fixtures\Packages\RecordingsContract;
 
 /** The tests' own, to the same contract as the database's (DatabaseRecordingsTest). */
 final class InMemoryRecordingsTest extends RecordingsContract

@@ -206,7 +206,7 @@ counted against you.
 | `create_shipment(request, settings)` | makes the method a *courier*: the order screen gets a **Book** button |
 | `label`, `track`, `cancel_shipment` | **Label**, **Track** and **Cancel** on the order, each offered only when its handler exists |
 
-They are listed in full in the [reference guide](../../extension-scripts-guide.md#shipping-methods-and-couriers),
+They are listed in full in the [reference guide](../../../companions/orillacart-extensions/docs/extension-scripts-guide.md#shipping-methods-and-couriers),
 and Part II builds a whole courier in *A courier the shop does not know*.
 
 ## What you have learned

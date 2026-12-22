@@ -25,10 +25,6 @@ final class AddedAccess
                 : throw new \LogicException(\sprintf('%s names the staff right "%s", which no add-on brought: register it first, with Registry::staffRight().', $what, $access));
         }
 
-        return match ($access) {
-            Access::Anyone => ShopRoute::PUBLIC,
-            Access::Customer => Capability::ACCOUNT,
-            default => Capability::named($access->value) ?? Capability::MANAGE_SHOP,
-        };
+        return $access->capability() ?? ShopRoute::PUBLIC;
     }
 }

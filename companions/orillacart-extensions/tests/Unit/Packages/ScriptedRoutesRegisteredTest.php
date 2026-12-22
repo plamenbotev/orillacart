@@ -2,27 +2,27 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages;
+namespace OrillaCartExtensions\Tests\Unit\Packages;
 
-use OrillaCart\Packages\Application\CallerRights;
-use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Application\ScriptedRouteHandler;
-use OrillaCart\Packages\Application\ScriptedRoutes;
-use OrillaCart\Packages\Application\ScriptRunner;
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Packages\Domain\PackageRepository;
-use OrillaCart\Packages\Http\ScriptedRouteRegistrant;
 use OrillaCart\Platform\WordPress\Extensions\AddedRoute;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
-use OrillaCart\Scripting\Application\Compiler;
-use OrillaCart\Scripting\Application\Host\Builtins;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
-use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use OrillaCartExtensions\Packages\Application\CallerRights;
+use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Application\ScriptedRouteHandler;
+use OrillaCartExtensions\Packages\Application\ScriptedRoutes;
+use OrillaCartExtensions\Packages\Application\ScriptRunner;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\PackageRepository;
+use OrillaCartExtensions\Packages\Http\ScriptedRouteRegistrant;
+use OrillaCartExtensions\Scripting\Application\Compiler;
+use OrillaCartExtensions\Scripting\Application\Host\Builtins;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 
@@ -120,6 +120,6 @@ final class ScriptedRoutesRegisteredTest extends TestCase
         $scripted = new ScriptedRoutes($service);
         $handler = new ScriptedRouteHandler($scripted, new ScriptRunner($scripts, $service, $this->logger, new ImmediateTransactions(), $clock));
 
-        return LoneRegistry::with($this->logger, [new ScriptedRouteRegistrant($scripted, $handler, self::createStub(CallerRights::class), $service, static fn(): never => throw new \LogicException('No route is called.'))]);
+        return LoneRegistry::with($this->logger, [new ScriptedRouteRegistrant($scripted, $handler, self::createStub(CallerRights::class), $service, static fn(): never => throw new \LogicException('No route is called.'))->register(...)]);
     }
 }

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\Database;
+namespace OrillaCartExtensions\Packages\Infrastructure\Database;
 
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Packages\Domain\PackageVersion;
-use OrillaCart\Packages\Domain\PackageVersions;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\PackageVersion;
+use OrillaCartExtensions\Packages\Domain\PackageVersions;
 
 final readonly class DatabasePackageVersions implements PackageVersions
 {

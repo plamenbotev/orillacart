@@ -96,7 +96,7 @@ final class CatalogListTest extends RestTestCase
 
     public function testTheGuidesLandingRoutePassesTheCheck(): void
     {
-        $guide = (string) file_get_contents(\dirname(__DIR__, 2) . '/docs/extension-scripts-guide.md');
+        $guide = (string) file_get_contents(\dirname(__DIR__, 2) . '/companions/orillacart-extensions/docs/extension-scripts-guide.md');
         $start = strpos($guide, 'route GET "/products" { who: public, cache: 300 }');
         self::assertIsInt($start);
         $end = strpos($guide, '```', $start);

@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Setting;
-use OrillaCart\Packages\Application\Dto\PackageManifest;
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Scripting\Application\Recorder;
+use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Scripting\Application\Recorder;
 
 /**
  * An extension's runs for its debugger (design 71): a recording as the debugger reads it, every line told by its

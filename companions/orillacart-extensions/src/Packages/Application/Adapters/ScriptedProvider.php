@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Adapters;
+namespace OrillaCartExtensions\Packages\Application\Adapters;
 
 use OrillaCart\Extension\ProviderUnavailable;
 use OrillaCart\Extension\Setting;
 use OrillaCart\Extension\Settings;
-use OrillaCart\Packages\Application\Dto\LoadedPackage;
-use OrillaCart\Packages\Application\Dto\PackageManifest;
-use OrillaCart\Packages\Application\ScriptRunner;
-use OrillaCart\Packages\Application\Values;
-use OrillaCart\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
+use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
+use OrillaCartExtensions\Packages\Application\ScriptRunner;
+use OrillaCartExtensions\Packages\Application\Values;
+use OrillaCartExtensions\Packages\Domain\HandlerFailed;
 
 /**
  * What the scripted providers share: the declaration they stand for, its settings, and running one of its
@@ -95,7 +95,7 @@ abstract class ScriptedProvider
     protected function expect(mixed $value, string $class, string $function): object
     {
         if (!$value instanceof $class) {
-            throw new ProviderUnavailable($this->title(), \sprintf('"%s" answered %s where %s was expected.', $function, \OrillaCart\Scripting\Domain\Ops::kind($value), new \ReflectionClass($class)->getShortName()));
+            throw new ProviderUnavailable($this->title(), \sprintf('"%s" answered %s where %s was expected.', $function, \OrillaCartExtensions\Scripting\Domain\Ops::kind($value), new \ReflectionClass($class)->getShortName()));
         }
 
         return $value;

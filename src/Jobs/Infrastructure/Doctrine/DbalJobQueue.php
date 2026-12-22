@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Jobs\Infrastructure\Doctrine;
 
 use Doctrine\DBAL\ArrayParameterType;
+use OrillaCart\Extension\Privacy\HeldEmail;
 use OrillaCart\Jobs\Application\Dto\JobCounts;
 use OrillaCart\Jobs\Application\Dto\NewJob;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
@@ -13,7 +14,6 @@ use OrillaCart\Jobs\Application\Dto\WaitingJobs;
 use OrillaCart\Jobs\Application\JobQueue;
 use OrillaCart\Shared\Persistence\Doctrine\UtcDateTimeType;
 use OrillaCart\Shared\Persistence\Transactions;
-use OrillaCart\Shared\Privacy\HeldEmail;
 
 /**
  * The queue in the jobs table (MySQL 8.0, MariaDB 10.6). Unique jobs upsert one row per type and key and count

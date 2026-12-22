@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages;
+namespace OrillaCartExtensions\Tests\Unit\Packages;
 
-use OrillaCart\Packages\Application\ObjectDefinitions;
 use OrillaCart\Records\Domain\AddOnField;
 use OrillaCart\Records\Domain\RecordOwner;
-use OrillaCart\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Packages\Application\ObjectDefinitions;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
 use PHPUnit\Framework\TestCase;
 
 /**

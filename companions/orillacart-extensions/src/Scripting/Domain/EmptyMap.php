@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Domain;
+namespace OrillaCartExtensions\Scripting\Domain;
 
 /**
  * `{}`: a map with nothing in it yet. PHP has one array for lists and maps, and an empty one is a list, which JSON

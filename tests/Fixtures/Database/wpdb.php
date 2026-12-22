@@ -9,6 +9,7 @@ declare(strict_types=1);
 class wpdb
 {
     public string $prefix = 'wp_3_';
+    public int $num_queries = 0;
     protected mixed $dbh = null;
 
     public function __construct() {}

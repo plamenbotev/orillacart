@@ -5,6 +5,9 @@
 # Build output
 /build/
 /companions/*/build/
+/companions/*/generated/
+/companions/*/var/
+/companions/*/vendor/
 /dist/
 /generated/
 

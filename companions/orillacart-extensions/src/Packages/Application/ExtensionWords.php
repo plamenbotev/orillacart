@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
-use OrillaCart\Packages\Application\Dto\ExtensionWord;
-use OrillaCart\Packages\Application\Dto\PackageManifest;
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Scripting\Application\Dto\Finding;
-use OrillaCart\Scripting\Application\Scripts;
+use OrillaCartExtensions\Packages\Application\Dto\ExtensionWord;
+use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Scripting\Application\Dto\Finding;
+use OrillaCartExtensions\Scripting\Application\Scripts;
 
 /**
  * The words an extension shows people, to translate (design 57): those its declarations hold where a person reads

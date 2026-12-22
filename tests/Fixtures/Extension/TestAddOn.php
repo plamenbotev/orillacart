@@ -180,6 +180,7 @@ final class TestAddOn
             $registry->assistantText(new AssistantText('test-shop://guide', 'test_shop_guide', 'How bookings work', 'Read before moving bookings.', static fn(): string => '# Bookings'));
             $registry->add(AskedAddOn::class, static fn(): AskedAddOn => new AskedAddOn());
             $registry->adminScreen(new AdminScreen('test_bookings', 'Bookings & <b>tables</b>', 'test_bookings', plugins_url('test-shop/bookings.js'), ['wp-element', 'wp-api-fetch'], '1.2', plugins_url('test-shop/bookings.css'), 'Tables <3'));
+            $registry->adminScreen(new AdminScreen('test_rates', 'Rates of the test', Access::ViewSettings, plugins_url('test-shop/rates.js'), menuTitle: 'Rates', settings: true));
         }
         if ($registry->version() >= 24) {
             $registry->siteBlock(new class implements \OrillaCart\Extension\Storefront\SiteBlock {

@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Adapters;
+namespace OrillaCartExtensions\Packages\Application\Adapters;
 
 use OrillaCart\Extension\Catalog\FindsProducts;
 use OrillaCart\Extension\Catalog\ProductFilter;
 use OrillaCart\Extension\Order\FindsOrders;
 use OrillaCart\Extension\Order\OrderFilter;
-use OrillaCart\Packages\Domain\HandlerFailed;
-use OrillaCart\Scripting\Domain\Ops;
+use OrillaCartExtensions\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Scripting\Domain\Ops;
 
 /**
  * `order_filter "id" { label; fn find(text) }` and `product_filter "id" { label; fn find(text) }`: a filter of the

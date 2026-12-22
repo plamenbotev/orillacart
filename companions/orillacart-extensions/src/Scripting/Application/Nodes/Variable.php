@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application\Nodes;
+namespace OrillaCartExtensions\Scripting\Application\Nodes;
 
-use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Application\Frame;
+use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Frame;
 
 /** A variable read: the value of its cell in the function's frame. */
 final readonly class Variable implements Expression

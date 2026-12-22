@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages;
+namespace OrillaCartExtensions\Tests\Unit\Packages;
 
-use OrillaCart\Packages\Application\Dto\ScriptResponse;
-use OrillaCart\Packages\Application\Host\RespondFunctions;
-use OrillaCart\Packages\Application\RedirectTargets;
-use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Application\Dto\Budget;
-use OrillaCart\Scripting\Application\Dto\Grant;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Application\Views;
-use OrillaCart\Scripting\Domain\ScriptError;
-use OrillaCart\Tests\Fixtures\Scripting\MarkupInMemory;
-use OrillaCart\Tests\Fixtures\Scripting\TemplatesInMemory;
+use OrillaCartExtensions\Packages\Application\Dto\ScriptResponse;
+use OrillaCartExtensions\Packages\Application\Host\RespondFunctions;
+use OrillaCartExtensions\Packages\Application\RedirectTargets;
+use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Dto\Budget;
+use OrillaCartExtensions\Scripting\Application\Dto\Grant;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\Views;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\MarkupInMemory;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\TemplatesInMemory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

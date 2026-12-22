@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application\Dto;
+namespace OrillaCartExtensions\Scripting\Application\Dto;
 
 /**
  * One function the host offers a script: its dotted name (`http.post`, `objects.*.query` with `*` for a segment

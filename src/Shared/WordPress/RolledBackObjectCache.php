@@ -13,7 +13,7 @@ namespace OrillaCart\Shared\WordPress;
  * So when the outermost transaction rolls back after WordPress ran a query in it, the groups such writes keep are
  * let go: this request's copies, and the stored ones group by group where the cache can, the whole cache where it
  * cannot. A rollback in which WordPress ran nothing lets go of nothing, so the shop's expected refusals (stock run
- * out at checkout) cost no cache. Extension tests let go of the same groups after each test (design 69).
+ * out at checkout) cost no cache.
  */
 final class RolledBackObjectCache
 {
@@ -40,7 +40,7 @@ final class RolledBackObjectCache
     }
 
     /** Lets go of the groups: this request's copies, and the stored ones of a persistent cache. */
-    public static function letGo(): void
+    private static function letGo(): void
     {
         if (wp_using_ext_object_cache()) {
             if (\function_exists('wp_cache_supports') && wp_cache_supports('flush_group')) {

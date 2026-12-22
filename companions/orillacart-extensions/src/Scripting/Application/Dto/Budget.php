@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application\Dto;
+namespace OrillaCartExtensions\Scripting\Application\Dto;
 
 /** What one run may use. The shop's ceiling; an extension's manager may tighten it, never loosen it beyond. */
 final readonly class Budget

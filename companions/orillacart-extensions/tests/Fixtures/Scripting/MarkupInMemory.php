@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Fixtures\Scripting;
+namespace OrillaCartExtensions\Tests\Fixtures\Scripting;
 
 use OrillaCart\Extension\Registry;
 use OrillaCart\Platform\WordPress\Extensions\AddOnMarkups;
-use OrillaCart\Scripting\Application\ExtensionMarkup;
 use OrillaCart\Shared\View\HtmlCleaner;
 use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
 use OrillaCart\Tests\Fixtures\Extension\PlainTranslations;
+use OrillaCartExtensions\Scripting\Application\ExtensionMarkup;
 use Psr\Log\NullLogger;
 
 /** The extensions' cleaning as the shop gives it, over a cleaner that needs no WordPress. */

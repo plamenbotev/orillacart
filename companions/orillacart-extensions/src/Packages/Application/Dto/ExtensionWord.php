@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Dto;
+namespace OrillaCartExtensions\Packages\Application\Dto;
 
 /**
  * One of an extension's words to translate (design 57): what it says, its plural when it has one, its context

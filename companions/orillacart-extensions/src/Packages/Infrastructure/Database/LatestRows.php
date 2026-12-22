@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\Database;
+namespace OrillaCartExtensions\Packages\Infrastructure\Database;
 
 use OrillaCart\Extension\Data\Database;
 

@@ -15,11 +15,12 @@ declare(strict_types=1);
  * Warns on stderr of a message with several placeholders that are not numbered (%1$s), which translators cannot
  * reorder.
  *
- *   php bin/message-strings.php src > var/i18n/messages.php
+ *   php bin/message-strings.php src [text domain] > var/i18n/messages.php
  */
 
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\Http\HttpException;
+use OrillaCartExtensions\Scripting\Domain\Refusal;
 use PhpParser\Node;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
@@ -27,7 +28,8 @@ use PhpParser\NodeVisitorAbstract;
 use PhpParser\ParserFactory;
 use Symfony\Component\Validator\Constraint;
 
-$root = $argv[1] ?? throw new InvalidArgumentException('Usage: php bin/message-strings.php <src folder>');
+$root = $argv[1] ?? throw new InvalidArgumentException('Usage: php bin/message-strings.php <src folder> [text domain]');
+$domain = $argv[2] ?? 'orillacart';
 require __DIR__ . '/../vendor/autoload.php';
 
 $collector = new class extends NodeVisitorAbstract {
@@ -122,7 +124,7 @@ $collector = new class extends NodeVisitorAbstract {
 
     private static function violation(string $class): bool
     {
-        return self::exists($class) && ($class === RuleViolation::class || is_subclass_of($class, RuleViolation::class) || $class === HttpException::class);
+        return self::exists($class) && ($class === RuleViolation::class || is_subclass_of($class, RuleViolation::class) || $class === HttpException::class || is_a($class, Refusal::class, true));
     }
 
     /** Whether the class loads here: one that extends WordPress's does not, outside WordPress. */
@@ -165,7 +167,7 @@ foreach (array_keys($collector->constraints) as $class) {
 // here would only be a second, different note.
 $elsewhere = '';
 foreach (['assets', 'templates'] as $folder) {
-    $found = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(\dirname($root) . '/' . $folder, FilesystemIterator::SKIP_DOTS));
+    $found = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . '/../' . $folder, FilesystemIterator::SKIP_DOTS));
     foreach ($found as $file) {
         if ($file->isFile() && preg_match('/\.(tsx?|twig)$/', $file->getFilename()) === 1 && !str_contains($file->getPathname(), '/test/')) {
             $elsewhere .= (string) file_get_contents($file->getPathname());
@@ -186,6 +188,6 @@ foreach ($messages as $message => $where) {
     }
     $forms = explode('|', $message);
     echo \count($forms) === 2
-        ? \sprintf("_n(%s, %s, 1, 'orillacart');\n", var_export($forms[0], true), var_export($forms[1], true))
-        : \sprintf("__(%s, 'orillacart');\n", var_export($message, true));
+        ? \sprintf("_n(%s, %s, 1, '%s');\n", var_export($forms[0], true), var_export($forms[1], true), $domain)
+        : \sprintf("__(%s, '%s');\n", var_export($message, true), $domain);
 }

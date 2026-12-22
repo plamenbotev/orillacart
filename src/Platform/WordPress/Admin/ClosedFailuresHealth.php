@@ -47,8 +47,8 @@ final readonly class ClosedFailuresHealth implements HealthCheck
                 \count($failed),
             ),
             __('While one fails, shoppers are refused until it answers again.', 'orillacart') . ' ' . implode(' ', array_column($failed, 'what')),
-            admin_url('admin.php?page=orillacart-extensions'),
-            __('Open Extensions', 'orillacart'),
+            admin_url('plugins.php'),
+            __('Open Plugins', 'orillacart'),
         );
     }
 

@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Event\EventDeclaration;
 use OrillaCart\Extension\Event\Events;
-use OrillaCart\Scripting\Application\ExtensionDeclarations;
-use OrillaCart\Scripting\Application\ScriptReference;
+use OrillaCartExtensions\Scripting\Application\ExtensionDeclarations;
+use OrillaCartExtensions\Scripting\Application\ScriptReference;
 
 /** The script language's reference with the events this shop's add-ons declare, which an extension may hear too. */
 final readonly class AddOnEventReference

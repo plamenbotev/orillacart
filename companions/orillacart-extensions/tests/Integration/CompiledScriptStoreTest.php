@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Integration;
+namespace OrillaCartExtensions\Tests\Integration;
 
-use OrillaCart\Platform\OwnPlugin;
-use OrillaCart\Platform\Scripting\CompiledScriptStore;
-use OrillaCart\Platform\Scripting\PreparedFolder;
-use OrillaCart\Scripting\Application\Scripts;
+use OrillaCart\Tests\Integration\RestTestCase;
+use OrillaCartExtensions\Platform\OwnPlugin;
+use OrillaCartExtensions\Platform\Scripting\CompiledScriptStore;
+use OrillaCartExtensions\Platform\Scripting\PreparedFolder;
+use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
 
 /**
  * Prepared programs as files under the cache folder (design 82): plain JSON, signed when written, checked before
@@ -19,8 +21,7 @@ final class CompiledScriptStoreTest extends RestTestCase
     public function testAFileIsSignedDataAndAnEditedOrPlantedOneIsNotRead(): void
     {
         $container = self::kernel()->container();
-        $scripts = $container->get(Scripts::class);
-        \assert($scripts instanceof Scripts);
+        $scripts = OnTheSite::get(Scripts::class, $container);
         $plugin = new OwnPlugin();
         $kept = new PreparedFolder($plugin);
         $store = new CompiledScriptStore($plugin, $kept);

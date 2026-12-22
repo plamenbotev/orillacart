@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application;
+namespace OrillaCartExtensions\Scripting\Application;
 
-use OrillaCart\Scripting\Application\Nodes\Body;
+use OrillaCartExtensions\Scripting\Application\Nodes\Body;
 
 /**
  * A package made ready to run (design 82): its declarations as data, and its functions as the Engine made them,

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Domain\Ast;
+namespace OrillaCartExtensions\Scripting\Domain\Ast;
 
 /** A piece of a script, with where it starts. */
 abstract readonly class Node

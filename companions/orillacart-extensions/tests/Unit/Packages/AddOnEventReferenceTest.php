@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages;
+namespace OrillaCartExtensions\Tests\Unit\Packages;
 
 use OrillaCart\Extension\Event\EventDeclaration;
 use OrillaCart\Extension\Event\Events;
-use OrillaCart\Packages\Application\AddOnEventReference;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Application\ScriptReference;
+use OrillaCartExtensions\Packages\Application\AddOnEventReference;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\ScriptReference;
 use PHPUnit\Framework\TestCase;
 
 /** What the assistant and the editor read of the events this shop's add-ons declare (PLAN 1300). */

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # Builds the release zips: admin assets, production dependencies, compiled container,
-# libraries prefixed under OrillaCart\Vendor, authoritative class map; and the companions' (design 81), prefixed
-# with the core, each with the container compiled for the core and it.
+# libraries prefixed under OrillaCart\Vendor, authoritative class map; and OrillaCart Extensions', a plugin of its own
+# (design 84), with its own libraries under OrillaCartExtensions\Vendor and its own compiled container.
 #
 #   bin/build            -> dist/orillacart-<version>.zip, dist/orillacart-extensions-<version>.zip
 #   COMPOSER_BIN=... bin/build   (when composer is not on PATH)
@@ -21,7 +21,9 @@ SCOPER="$ROOT/var/tools/php-scoper-$SCOPER_VERSION.phar"
 WORK="$ROOT/var/build"
 STAGE="$WORK/stage"
 OUT="$WORK/orillacart"
-COMPANIONS=(orillacart-extensions)
+EXTENSIONS="$ROOT/companions/orillacart-extensions"
+EXTENSIONS_STAGE="$WORK/extensions-stage"
+EXTENSIONS_OUT="$WORK/orillacart-extensions"
 VERSION="$(sed -n "s/^defined('ORILLACART_VERSION') || define('ORILLACART_VERSION', '\(.*\)');/\1/p" "$ROOT/orillacart.php")"
 
 step() { printf '\n==> %s\n' "$1"; }
@@ -50,21 +52,18 @@ cp -R "$ROOT/orillacart.php" "$ROOT/network.php" "$ROOT/uninstall.php" "$ROOT/wp
 mkdir -p "$STAGE/build" && cp -R "$ROOT/build/admin" "$ROOT/build/storefront" "$STAGE/build/"
 [ -d "$ROOT/templates" ] && cp -R "$ROOT/templates" "$STAGE/"
 cp -R "$ROOT/languages" "$STAGE/"
-# The guide to extension scripts travels with the plugin: the assistant hands it out (orillacart://extensions/guide).
-mkdir -p "$STAGE/docs" && cp "$ROOT/docs/extension-scripts-guide.md" "$ROOT/docs/rest-api.md" "$STAGE/docs/"
-# The companions are staged inside the core's folder, so they are prefixed with it and their containers compiled
-# with it; they leave it before the core is zipped.
-for companion in "${COMPANIONS[@]}"; do
-    from="$ROOT/companions/$companion"
-    to="$STAGE/companions/$companion"
-    mkdir -p "$to/build"
-    cp -R "$from/$companion.php" "$from/orillacart-companion.php" "$from/uninstall.php" "$from/LICENSE" "$from/src" "$from/config" "$from/blocks" "$to/"
-    cp -R "$from/build/admin" "$to/build/"
-done
+# The REST reference travels with the plugin, and the guide to scripts with Extensions: the assistant hands them out.
+mkdir -p "$STAGE/docs" && cp "$ROOT/docs/rest-api.md" "$STAGE/docs/"
+mkdir -p "$EXTENSIONS_STAGE/build"
+cp -R "$EXTENSIONS/orillacart-extensions.php" "$EXTENSIONS/uninstall.php" "$EXTENSIONS/LICENSE" "$EXTENSIONS/composer.json" "$EXTENSIONS/composer.lock" \
+    "$EXTENSIONS/src" "$EXTENSIONS/config" "$EXTENSIONS/blocks" "$EXTENSIONS/bin" "$EXTENSIONS/docs" "$EXTENSIONS/languages" "$EXTENSIONS_STAGE/"
+cp -R "$EXTENSIONS/build/admin" "$EXTENSIONS_STAGE/build/"
 $COMPOSER_BIN install --working-dir="$STAGE" --no-dev --no-scripts --no-plugins --prefer-dist --no-interaction --no-progress --quiet
+$COMPOSER_BIN install --working-dir="$EXTENSIONS_STAGE" --no-dev --no-scripts --no-plugins --prefer-dist --no-interaction --no-progress --quiet
 
-step "Compiling the service container"
+step "Compiling the service containers"
 php "$ROOT/bin/compile-container.php" "$STAGE"
+php "$EXTENSIONS_STAGE/bin/compile" "$STAGE"
 
 step "Prefixing libraries with PHP-Scoper $SCOPER_VERSION"
 if [ ! -f "$SCOPER" ]; then
@@ -75,30 +74,27 @@ if [ ! -f "$SCOPER" ]; then
 fi
 verify "$SCOPER" "$SCOPER_SHA256"
 php "$SCOPER" add-prefix --config="$ROOT/scoper.inc.php" --working-dir="$STAGE" --output-dir="$OUT" --force --no-interaction --quiet
+php "$SCOPER" add-prefix --config="$EXTENSIONS/scoper.inc.php" --working-dir="$EXTENSIONS_STAGE" --output-dir="$EXTENSIONS_OUT" --force --no-interaction --quiet
 
 # PHP-Scoper only writes the files its finders select; the rest ships unchanged.
 cp -R "$STAGE/build" "$STAGE/blocks" "$STAGE/languages" "$STAGE/readme.txt" "$STAGE/LICENSE" "$STAGE/wpml-config.xml" "$STAGE/composer.json" "$OUT/"
 [ -d "$STAGE/templates" ] && cp -R "$STAGE/templates" "$OUT/"
 cp -R "$STAGE/docs" "$OUT/"
 mkdir -p "$OUT/migrations"
-for companion in "${COMPANIONS[@]}"; do
-    rm -rf "${WORK:?}/$companion"
-    mv "$OUT/companions/$companion" "$WORK/$companion"
-    cp -R "$STAGE/companions/$companion/build" "$STAGE/companions/$companion/LICENSE" "$STAGE/companions/$companion/blocks" "$WORK/$companion/"
-done
-rmdir "$OUT/companions"
+cp -R "$EXTENSIONS_STAGE/build" "$EXTENSIONS_STAGE/blocks" "$EXTENSIONS_STAGE/docs" "$EXTENSIONS_STAGE/languages" "$EXTENSIONS_STAGE/LICENSE" "$EXTENSIONS_STAGE/composer.json" "$EXTENSIONS_OUT/"
 
 step "Class map"
 $COMPOSER_BIN dump-autoload --working-dir="$OUT" --no-dev --classmap-authoritative --no-scripts --no-plugins --quiet
-rm -f "$OUT/composer.json"
+$COMPOSER_BIN dump-autoload --working-dir="$EXTENSIONS_OUT" --no-dev --classmap-authoritative --no-scripts --no-plugins --quiet
+rm -f "$OUT/composer.json" "$EXTENSIONS_OUT/composer.json"
 
 step "Checking the result"
-for dir in "$OUT/vendor" "$OUT/generated" "$OUT/src"; do
+for dir in "$OUT/vendor" "$OUT/generated" "$OUT/src" "$EXTENSIONS_OUT/vendor" "$EXTENSIONS_OUT/generated" "$EXTENSIONS_OUT/src"; do
     [ -d "$dir" ] || { echo "Missing $dir in the build" >&2; exit 1; }
 done
-find "$OUT" -name '*.php' -print0 | xargs -0 -n 50 -P 4 php -l > /dev/null
+find "$OUT" "$EXTENSIONS_OUT" -name '*.php' -print0 | xargs -0 -n 50 -P 4 php -l > /dev/null
 # grep exits 1 when nothing matches and 2 on errors; only "no match" may pass here.
-status=0; grep -rlE '^namespace (Symfony|Doctrine|Psr)\\' "$OUT/vendor" "$OUT/generated" > "$WORK/unprefixed.txt" || status=$?
+status=0; grep -rlE '^namespace (Symfony|Doctrine|Psr)\\' "$OUT/vendor" "$OUT/generated" "$EXTENSIONS_OUT/vendor" "$EXTENSIONS_OUT/generated" > "$WORK/unprefixed.txt" || status=$?
 if [ "$status" -ne 1 ]; then
     echo "Unprefixed library namespaces left in the build (or grep failed):" >&2
     head "$WORK/unprefixed.txt" >&2
@@ -125,10 +121,10 @@ if [ "$status" -ne 1 ]; then
     exit 1
 fi
 
-php "$ROOT/bin/check-build.php" "$OUT" "${COMPANIONS[@]/#/$WORK/}"
+php "$ROOT/bin/check-build.php" "$OUT" "$EXTENSIONS_OUT"
 
 step "Zip"
-for plugin in orillacart "${COMPANIONS[@]}"; do
+for plugin in orillacart orillacart-extensions; do
     ZIP="$ROOT/dist/$plugin-$VERSION.zip"
     rm -f "$ZIP"
     (cd "$WORK" && zip -qr "$ZIP" "$plugin")

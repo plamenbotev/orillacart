@@ -2,14 +2,13 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
-use OrillaCart\Packages\Domain\ExtensionsNotReady;
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Packages\Domain\PackageRepository;
-use OrillaCart\Packages\Domain\PackageState;
-use OrillaCart\Packages\Domain\PackageStates;
-use OrillaCart\Scripting\Application\ExtensionMarkup;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\PackageRepository;
+use OrillaCartExtensions\Packages\Domain\PackageState;
+use OrillaCartExtensions\Packages\Domain\PackageStates;
+use OrillaCartExtensions\Scripting\Application\ExtensionMarkup;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -122,13 +121,7 @@ final class ExtensionAssets
     public function publishAll(): array
     {
         $left = [];
-        try {
-            $packages = $this->packages->all();
-        } catch (ExtensionsNotReady) {
-            // The files stay as they are: which extensions the shop has is not known. Site Health says what is wrong.
-            return [];
-        }
-        foreach ($packages as $package) {
+        foreach ($this->packages->all() as $package) {
             array_push($left, ...$this->publish($package->slug()));
         }
         // Which extensions the shop has is read under the lock: one installed meanwhile keeps its folder (PLAN 998).

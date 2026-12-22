@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 /**
  * An extension's HTML on one of the shop's pages (a slot, its page, its block) inside a box of the shop's, which

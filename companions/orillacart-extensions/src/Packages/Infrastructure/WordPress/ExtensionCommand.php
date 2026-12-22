@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\WordPress;
+namespace OrillaCartExtensions\Packages\Infrastructure\WordPress;
 
-use OrillaCart\Packages\Application\PackageAlreadyInstalled;
-use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Scripting\Domain\Refusal;
+use OrillaCartExtensions\Packages\Application\PackageAlreadyInstalled;
+use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Scripting\Domain\Refusal;
 
 /**
  * `wp orillacart extension install <file.zip> [--replace] [--keep-secrets]`: installs an extension from a zip

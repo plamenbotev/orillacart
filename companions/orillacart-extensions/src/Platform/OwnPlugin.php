@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Platform;
+namespace OrillaCartExtensions\Platform;
 
-use OrillaCart\Packages\Application\MainFile;
-use OrillaCart\Packages\Infrastructure\Database\ExtensionTables;
+use OrillaCartExtensions\Packages\Application\MainFile;
+use OrillaCartExtensions\Packages\Infrastructure\Database\ExtensionTables;
 
 /** This plugin's own files: where they are and which build of it they are. */
 final class OwnPlugin implements MainFile
@@ -39,6 +39,32 @@ final class OwnPlugin implements MainFile
     public function build(): string
     {
         return $this->build ??= $this->version() . '+' . array_key_last(ExtensionTables::STEPS);
+    }
+
+    /**
+     * One of its scripts, as the build describes it beside the file.
+     *
+     * @param non-empty-string $name such as "extension-frame"
+     *
+     * @return array{url: string, dependencies: list<non-empty-string>, version: string}
+     */
+    public function script(string $name): array
+    {
+        $path = 'build/admin/' . $name;
+        $file = $this->path($path . '.asset.php');
+        $meta = is_file($file) ? require $file : [];
+        $dependencies = [];
+        foreach (\is_array($meta) && \is_array($meta['dependencies'] ?? null) ? $meta['dependencies'] : [] as $handle) {
+            if (\is_string($handle) && $handle !== '') {
+                $dependencies[] = $handle;
+            }
+        }
+
+        return [
+            'url' => plugins_url($path . '.js', $this->file),
+            'dependencies' => $dependencies,
+            'version' => \is_array($meta) && \is_string($meta['version'] ?? null) ? $meta['version'] : $this->version(),
+        ];
     }
 
     public function version(): string

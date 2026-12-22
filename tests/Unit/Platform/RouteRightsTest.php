@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Unit\Platform;
 
 use OrillaCart\Platform\Http\RouteDocumentation;
+use OrillaCartExtensions\Tests\Fixtures\OwnServices;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -42,7 +43,7 @@ final class RouteRightsTest extends TestCase
     public function testOnlyTheListedRoutesAreAFullManagersAlone(): void
     {
         $whole = [];
-        foreach (RouteDocumentation::ofPlugin(\dirname(__DIR__, 3))->routes() as $route) {
+        foreach (RouteDocumentation::ofPlugin(\dirname(__DIR__, 3), OwnServices::routes(...))->routes() as $route) {
             if ($route['access'] === 'full shop managers only') {
                 $whole[] = "{$route['method']} {$route['path']}";
             }
@@ -54,7 +55,7 @@ final class RouteRightsTest extends TestCase
     public function testLookingNeverAsksForTheRightToChange(): void
     {
         $seenByChangers = [];
-        foreach (RouteDocumentation::ofPlugin(\dirname(__DIR__, 3))->routes() as $route) {
+        foreach (RouteDocumentation::ofPlugin(\dirname(__DIR__, 3), OwnServices::routes(...))->routes() as $route) {
             if ($route['method'] === 'GET') {
                 if (isset(self::SEEN_BY_CHANGERS["GET {$route['path']}"])) {
                     $seenByChangers[] = "GET {$route['path']}";

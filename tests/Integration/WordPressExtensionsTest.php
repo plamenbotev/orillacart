@@ -6,8 +6,8 @@ namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Extension\Registry;
 use OrillaCart\Shared\Extension\InstalledExtensions;
-use OrillaCart\Shared\Extension\Registrant;
 use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
+use OrillaCart\Tests\Fixtures\Extension\Registrant;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
 use OrillaCart\Tests\Fixtures\Shared\InstalledExtensionsContract;
 

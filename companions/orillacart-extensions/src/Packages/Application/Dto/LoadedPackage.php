@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Dto;
+namespace OrillaCartExtensions\Packages\Application\Dto;
 
-use OrillaCart\Packages\Application\ExtensionTranslations;
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Packages\Domain\PackageState;
-use OrillaCart\Scripting\Application\Program;
+use OrillaCartExtensions\Packages\Application\ExtensionTranslations;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\PackageState;
+use OrillaCartExtensions\Scripting\Application\Program;
 
 /**
  * An enabled extension ready to run: its id, name and state as the list of extensions has them, its compiled

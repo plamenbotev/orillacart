@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Domain;
+namespace OrillaCartExtensions\Scripting\Domain;
 
 /**
  * HTML a host function cleaned (`html.clean()`) or a template made (`view()`): the one value a template prints as

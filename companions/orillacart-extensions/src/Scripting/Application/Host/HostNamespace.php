@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application\Host;
+namespace OrillaCartExtensions\Scripting\Application\Host;
 
-use OrillaCart\Scripting\Application\Dto\HostFunction;
+use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
 
 /**
  * A group of functions the host offers scripts (`time`, `http`, `shop.orders`). Each area of the shop adds its own

@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
-use OrillaCart\Packages\Application\Dto\LoadedPackage;
-use OrillaCart\Packages\Application\Dto\PreviewExtension;
-use OrillaCart\Packages\Application\Dto\PreviewView;
-use OrillaCart\Packages\Application\Dto\ScriptResponse;
-use OrillaCart\Packages\Domain\HandlerFailed;
-use OrillaCart\Packages\Domain\PackageNotFound;
-use OrillaCart\Packages\Domain\PackageRuleViolation;
-use OrillaCart\Scripting\Application\ScriptReference;
-use OrillaCart\Scripting\Application\Views;
-use OrillaCart\Scripting\Domain\Ops;
+use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
+use OrillaCartExtensions\Packages\Application\Dto\PreviewExtension;
+use OrillaCartExtensions\Packages\Application\Dto\PreviewView;
+use OrillaCartExtensions\Packages\Application\Dto\ScriptResponse;
+use OrillaCartExtensions\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Packages\Domain\PackageNotFound;
+use OrillaCartExtensions\Packages\Domain\PackageRuleViolation;
+use OrillaCartExtensions\Scripting\Application\ScriptReference;
+use OrillaCartExtensions\Scripting\Application\Views;
+use OrillaCartExtensions\Scripting\Domain\Ops;
 
 /**
  * An extension's views rendered on demand (`POST /addons/extensions/{id}/preview`, the assistant's extensions_preview):
@@ -57,7 +57,7 @@ final readonly class PackagePreview
     {
         if ($command->kind === PreviewExtension::SLOT) {
             if (!isset(ScriptReference::SLOTS[$command->name])) {
-                throw new PackageRuleViolation('There is no slot "%s"; the slots are %s.', 'orillacart_extension_no_such_view', values: [$command->name, implode(', ', array_keys(ScriptReference::SLOTS))]);
+                throw new PackageRuleViolation('There is no slot "%1$s"; the slots are %2$s.', 'orillacart_extension_no_such_view', values: [$command->name, implode(', ', array_keys(ScriptReference::SLOTS))]);
             }
 
             return new PreviewView($this->slots->render($command->name, $command->arguments), null);
@@ -72,7 +72,7 @@ final readonly class PackagePreview
             }
             $template = $declaration['props']['template'] ?? null;
             if (!\is_string($template)) {
-                throw new PackageRuleViolation('The %s "%s" names no template.', 'orillacart_extension_no_such_view', values: [$command->kind, $path]);
+                throw new PackageRuleViolation('The %1$s "%2$s" names no template.', 'orillacart_extension_no_such_view', values: [$command->kind, $path]);
             }
             $data = $declaration['handler'] === null ? [] : $this->handled($loaded, (string) $declaration['handler'], [self::request($path, $command->query)]);
 
@@ -83,7 +83,7 @@ final readonly class PackagePreview
             return new PreviewView($html, $data);
         }
 
-        throw new PackageRuleViolation('The extension declares no %s "%s".', 'orillacart_extension_no_such_view', values: [$command->kind, $path]);
+        throw new PackageRuleViolation('The extension declares no %1$s "%2$s".', 'orillacart_extension_no_such_view', values: [$command->kind, $path]);
     }
 
     private function route(LoadedPackage $loaded, PreviewExtension $command): PreviewView
@@ -103,7 +103,7 @@ final readonly class PackagePreview
             try {
                 $answer = $this->runner->run($loaded, (string) $declaration['handler'], [$request], onlyReads: true);
             } catch (HandlerFailed $e) {
-                throw new PackageRuleViolation('The handler %s: %s', 'orillacart_extension_view_failed', values: [$e->kind === HandlerFailed::REFUSED ? 'refused' : 'failed', $e->getMessage()]);
+                throw new PackageRuleViolation('The handler %1$s: %2$s', 'orillacart_extension_view_failed', values: [$e->kind === HandlerFailed::REFUSED ? 'refused' : 'failed', $e->getMessage()]);
             }
             if ($answer instanceof ScriptResponse) {
                 if ($answer->kind === ScriptResponse::HTML && $answer->html !== null) {
@@ -117,7 +117,7 @@ final readonly class PackagePreview
             return new PreviewView('', \is_array($plain) ? self::map($plain) : ['result' => $plain]);
         }
 
-        throw new PackageRuleViolation('The extension declares no route "%s %s" (a path is written as declared, {id} and all; a route with parameters is called as a tool instead).', 'orillacart_extension_no_such_view', values: [$method, $path]);
+        throw new PackageRuleViolation('The extension declares no route "%1$s %2$s" (a path is written as declared, {id} and all; a route with parameters is called as a tool instead).', 'orillacart_extension_no_such_view', values: [$method, $path]);
     }
 
     /**

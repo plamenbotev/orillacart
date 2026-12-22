@@ -234,7 +234,7 @@ reach the page around it. Lesson 19 builds one. A video or a map goes there too,
 ordinary `<iframe>`, once `needs: { embed: ["its.host"] }` names its site. No frame shows on the checkout or the
 account page.
 
-The full list is in the [reference guide](../../extension-scripts-guide.md#10-templates-and-slots), under "What
+The full list is in the [reference guide](../../../companions/orillacart-extensions/docs/extension-scripts-guide.md#10-templates-and-slots), under "What
 a template may print".
 
 ## A template has a budget too

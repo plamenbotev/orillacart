@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Domain\Ast;
+namespace OrillaCartExtensions\Scripting\Domain\Ast;
 
 /** A variable, a package function, or the root of a host namespace: which, the compiler decides. */
 final readonly class Name extends Expr

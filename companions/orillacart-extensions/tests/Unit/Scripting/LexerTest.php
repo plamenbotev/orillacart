@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Scripting;
+namespace OrillaCartExtensions\Tests\Unit\Scripting;
 
-use OrillaCart\Scripting\Domain\Lexer;
-use OrillaCart\Scripting\Domain\SyntaxError;
-use OrillaCart\Scripting\Domain\TokenKind;
+use OrillaCartExtensions\Scripting\Domain\Lexer;
+use OrillaCartExtensions\Scripting\Domain\SyntaxError;
+use OrillaCartExtensions\Scripting\Domain\TokenKind;
 use PHPUnit\Framework\TestCase;
 
 final class LexerTest extends TestCase

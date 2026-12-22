@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\WordPress;
+namespace OrillaCartExtensions\Packages\Infrastructure\WordPress;
 
-use OrillaCart\Packages\Application\Dto\LoadedPackage;
-use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Application\ScriptRunner;
-use OrillaCart\Packages\Application\ShownSlots;
-use OrillaCart\Packages\Application\ShownViews;
-use OrillaCart\Packages\Application\Values;
-use OrillaCart\Packages\Domain\HandlerFailed;
-use OrillaCart\Scripting\Domain\Ops;
+use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
+use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Application\ScriptRunner;
+use OrillaCartExtensions\Packages\Application\ShownSlots;
+use OrillaCartExtensions\Packages\Application\ShownViews;
+use OrillaCartExtensions\Packages\Application\Values;
+use OrillaCartExtensions\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Scripting\Domain\Ops;
 use Psr\Log\LoggerInterface;
 
 /**

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Dto;
+namespace OrillaCartExtensions\Packages\Application\Dto;
 
-use OrillaCart\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\Package;
 
 /** A new extension: its id, a name, and its files, or none to start empty. */
 final readonly class InstallPackage

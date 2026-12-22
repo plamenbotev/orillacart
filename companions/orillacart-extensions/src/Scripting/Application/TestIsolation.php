@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application;
+namespace OrillaCartExtensions\Scripting\Application;
 
-use OrillaCart\Scripting\Application\Dto\TestResult;
+use OrillaCartExtensions\Scripting\Application\Dto\TestResult;
 
 /**
  * Runs a script's tests so that what each one wrote in the shop is undone after it: the records, products,

@@ -97,6 +97,9 @@ final class Version
      * 42: parts of an add-on that keep something each apart (Data\StorePart, Data\StoreParts, Store::part), days and money
      * (Data\Kind::Day, Kind::Money), objects held while they are changed (Objects::locked), and what an add-on says of a
      * field on the shop's records: help, a default, a check of its own (Data\RecordField).
+     * 42: a screen among the tabs of Settings, or one that draws its own heading (Admin\AdminScreen), WordPress's name of
+     * a right (Rest\Access::capability), whether a request may only read (Shop::isReadOnly), an email checked and not
+     * sent (Notifications\Emails::check), and finding a person's email in what the add-on keeps (Privacy\HeldEmail).
      */
     public const int CURRENT = 42;
 }

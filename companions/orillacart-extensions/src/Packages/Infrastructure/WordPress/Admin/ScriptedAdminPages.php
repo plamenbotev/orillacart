@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\WordPress\Admin;
+namespace OrillaCartExtensions\Packages\Infrastructure\WordPress\Admin;
 
-use OrillaCart\Packages\Application\Dto\LoadedPackage;
-use OrillaCart\Packages\Application\ExtensionFrames;
-use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Application\ScriptedRoutes;
-use OrillaCart\Packages\Application\ScriptRunner;
-use OrillaCart\Packages\Application\ShownViews;
-use OrillaCart\Packages\Domain\HandlerFailed;
-use OrillaCart\Scripting\Application\Views;
+use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
+use OrillaCartExtensions\Packages\Application\ExtensionFrames;
+use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Application\ScriptedRoutes;
+use OrillaCartExtensions\Packages\Application\ScriptRunner;
+use OrillaCartExtensions\Packages\Application\ShownViews;
+use OrillaCartExtensions\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Scripting\Application\Views;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -109,7 +109,7 @@ final class ScriptedAdminPages
             try {
                 $answer = $this->runner->run($loaded, (string) $declaration['handler'], [self::request($path)]);
             } catch (HandlerFailed $e) {
-                printf('<div class="notice notice-%s inline"><p>%s</p></div></div>', $e->kind === HandlerFailed::REFUSED ? 'warning' : 'error', esc_html($e->kind === HandlerFailed::REFUSED ? $e->getMessage() : __('The extension could not show this page; the Extensions screen says why.', 'orillacart')));
+                printf('<div class="notice notice-%s inline"><p>%s</p></div></div>', $e->kind === HandlerFailed::REFUSED ? 'warning' : 'error', esc_html($e->kind === HandlerFailed::REFUSED ? $e->getMessage() : __('The extension could not show this page; the Extensions screen says why.', 'orillacart-extensions')));
 
                 return;
             }
@@ -122,7 +122,7 @@ final class ScriptedAdminPages
             echo $this->frame->render($loaded->slug, $html, $title, $loaded->name, ShownViews::files($declaration)); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the frame's document is escaped into srcdoc
         } catch (\Throwable $e) {
             $this->logger->warning('The extension "{extension}" could not render its admin page {page}: {message}', ['extension' => $loaded->slug, 'page' => $path, 'message' => $e->getMessage()]);
-            printf('<div class="notice notice-error inline"><p>%s</p></div>', esc_html__('The extension could not show this page; the Extensions screen says why.', 'orillacart'));
+            printf('<div class="notice notice-error inline"><p>%s</p></div>', esc_html__('The extension could not show this page; the Extensions screen says why.', 'orillacart-extensions'));
         }
         echo '</div>';
     }

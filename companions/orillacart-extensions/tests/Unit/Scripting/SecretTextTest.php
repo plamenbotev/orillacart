@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Scripting;
+namespace OrillaCartExtensions\Tests\Unit\Scripting;
 
-use OrillaCart\Scripting\Application\SecretText;
+use OrillaCartExtensions\Scripting\Application\SecretText;
 use PHPUnit\Framework\TestCase;
 
 /** PLAN 1012: a secret is found however a script wrote it, so a log line, an error or a recording never shows it. */

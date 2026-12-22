@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Fixtures\Packages;
+namespace OrillaCartExtensions\Tests\Fixtures\Packages;
 
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Packages\Domain\PackageVersion;
-use OrillaCart\Packages\Domain\PackageVersions;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\PackageVersion;
+use OrillaCartExtensions\Packages\Domain\PackageVersions;
 use PHPUnit\Framework\TestCase;
 
 /** What every keeper of an extension's versions does, the site's and the tests' alike (PLAN 1314). */

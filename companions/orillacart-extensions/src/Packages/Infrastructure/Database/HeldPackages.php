@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\Database;
+namespace OrillaCartExtensions\Packages\Infrastructure\Database;
 
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Packages\Domain\PackageFile;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\PackageFile;
 
 /**
  * One object for each extension in a request: whoever read one earlier sees what is saved of it since. What someone

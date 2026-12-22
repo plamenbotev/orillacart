@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Dto;
+namespace OrillaCartExtensions\Packages\Application\Dto;
 
 /** What a zip of an extension holds (design 58): its files, its extension.json when it has one, and what was left out. */
 final readonly class PackageArchive

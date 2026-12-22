@@ -2,41 +2,25 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Platform;
+namespace OrillaCartExtensions\Tests\Unit\Platform;
 
-use OrillaCart\Platform\Companion\Companions;
-use OrillaCart\Platform\Kernel;
-use OrillaCart\Scripting\Application\ScriptDocumentation;
-use OrillaCart\Scripting\Application\ScriptReference;
-use OrillaCart\Scripting\Domain\Language;
-use OrillaCart\Tests\Fixtures\Scripting\LanguageSurface;
+use OrillaCartExtensions\Scripting\Application\ScriptDocumentation;
+use OrillaCartExtensions\Scripting\Application\ScriptReference;
+use OrillaCartExtensions\Scripting\Domain\Language;
+use OrillaCartExtensions\Tests\Fixtures\OwnServices;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\LanguageSurface;
 use PHPUnit\Framework\TestCase;
 
 final class ScriptDocsTest extends TestCase
 {
     public function testTheDocumentationIsCurrent(): void
     {
-        // The container holds services built on the database's settings; nothing here connects.
-        foreach (['DB_NAME' => 'docs', 'DB_USER' => 'docs', 'DB_PASSWORD' => '', 'DB_HOST' => 'localhost'] as $constant => $value) {
-            \defined($constant) || \define($constant, $value);
-        }
-        if (!class_exists(\wpdb::class, false)) {
-            require \dirname(__DIR__, 5) . '/tests/Fixtures/Database/wpdb.php';
-        }
-        $GLOBALS['wpdb'] = new \wpdb('docs', '', 'docs', 'localhost');
-        $builder = Kernel::buildContainer(\dirname(__DIR__, 5), Companions::inSource(\dirname(__DIR__, 5)));
-        $builder->getDefinition(ScriptDocumentation::class)->setPublic(true);
-        $builder->getDefinition(ScriptReference::class)->setPublic(true);
-        $builder->compile();
-        $builder->set(\OrillaCart\Platform\PluginContext::class, new \OrillaCart\Platform\PluginContext(\dirname(__DIR__, 5) . '/orillacart.php', 'docs'));
-        $docs = $builder->get(ScriptDocumentation::class);
-        self::assertInstanceOf(ScriptDocumentation::class, $docs);
+        $docs = OwnServices::get(ScriptDocumentation::class);
 
         self::assertSame($docs->markdown(), file_get_contents(\dirname(__DIR__, 5) . '/docs/extension-scripts.md'), 'Run bin/script-docs and commit docs/extension-scripts.md.');
 
         // The language is frozen: what a script can use is kept a line each, and changes only by adding.
-        $reference = $builder->get(ScriptReference::class);
-        self::assertInstanceOf(ScriptReference::class, $reference);
+        $reference = OwnServices::get(ScriptReference::class);
         self::assertSame(LanguageSurface::text($reference->reference()), file_get_contents(LanguageSurface::FILE), 'Run bin/script-docs and commit tests/Fixtures/Scripting/language.txt.');
         // What it says, not how it is laid out: the scripts' formatter lays it out its own way.
         self::assertSame(json_decode(LanguageSurface::forEditors(), true), json_decode((string) file_get_contents(LanguageSurface::EDITORS), true), 'Run bin/script-docs and commit assets/admin/extensions/editor/declarations.json.');

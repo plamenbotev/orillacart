@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application;
+namespace OrillaCartExtensions\Scripting\Application;
 
 /**
  * The secrets one run hides wherever it leaves text: its log lines, its errors, its recording. It starts with the

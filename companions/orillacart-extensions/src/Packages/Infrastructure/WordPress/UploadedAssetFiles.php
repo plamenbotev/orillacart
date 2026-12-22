@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\WordPress;
+namespace OrillaCartExtensions\Packages\Infrastructure\WordPress;
 
-use OrillaCart\Packages\Application\AssetFiles;
+use OrillaCartExtensions\Packages\Application\AssetFiles;
 use Psr\Log\LoggerInterface;
 
 /**

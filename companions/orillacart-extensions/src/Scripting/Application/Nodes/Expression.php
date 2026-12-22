@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application\Nodes;
+namespace OrillaCartExtensions\Scripting\Application\Nodes;
 
-use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Application\Frame;
+use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Frame;
 
 /**
  * An expression of a prepared program, as the Engine made it (design 82): an object of one of the operations the

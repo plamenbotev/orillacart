@@ -2,19 +2,18 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\Database;
+namespace OrillaCartExtensions\Packages\Infrastructure\Database;
 
 use OrillaCart\Extension\Data\Database;
-use OrillaCart\Packages\Application\Dto\ListedExtension;
-use OrillaCart\Packages\Application\ListedExtensions;
-use OrillaCart\Packages\Application\RunningExtensions;
-use OrillaCart\Packages\Domain\ExtensionsNotReady;
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Packages\Domain\PackageChangedMeanwhile;
-use OrillaCart\Packages\Domain\PackageFile;
-use OrillaCart\Packages\Domain\PackageRepository;
-use OrillaCart\Packages\Domain\PackageStates;
-use OrillaCart\Scripting\Application\Scripts;
+use OrillaCartExtensions\Packages\Application\Dto\ListedExtension;
+use OrillaCartExtensions\Packages\Application\ListedExtensions;
+use OrillaCartExtensions\Packages\Application\RunningExtensions;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\PackageChangedMeanwhile;
+use OrillaCartExtensions\Packages\Domain\PackageFile;
+use OrillaCartExtensions\Packages\Domain\PackageRepository;
+use OrillaCartExtensions\Packages\Domain\PackageStates;
+use OrillaCartExtensions\Scripting\Application\Scripts;
 use Psr\Log\LoggerInterface;
 
 /** @phpstan-import-type PackageValues from Package */
@@ -35,25 +34,16 @@ final readonly class DatabasePackageRepository implements PackageRepository, Pac
 
     /**
      * From the list where one is kept; else from the rows, and kept for the next request: once what this request does
-     * is saved, as the rows may hold its own unsaved word. None while the tables are not ready: the shop goes on
-     * without extensions.
+     * is saved, as the rows may hold its own unsaved word.
      */
     public function listed(): array
     {
-        if ($this->tables->areOut()) {
-            return [];
-        }
         $listed = $this->running?->listed();
         if ($listed !== null) {
             return $listed;
         }
         $mark = $this->running?->mark();
-        try {
-            $packages = $this->read('ORDER BY slug');
-        } catch (ExtensionsNotReady) {
-            return [];
-        }
-        $entries = array_map(static fn(Package $package): ListedExtension => new ListedExtension($package->slug(), $package->name(), $package->state(), Scripts::checksum($package->runningSource())), $packages);
+        $entries = array_map(static fn(Package $package): ListedExtension => new ListedExtension($package->slug(), $package->name(), $package->state(), Scripts::checksum($package->runningSource())), $this->read('ORDER BY slug'));
         if ($mark !== null) {
             $this->tables->transactions()->onceSaved(fn() => $this->running?->keep($mark, $entries));
         }

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Domain\View;
+namespace OrillaCartExtensions\Scripting\Domain\View;
 
 /**
  * One part of a template, as ViewParser reads it: text, a value, words, a partial or a section. Nothing else a

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Dto;
+namespace OrillaCartExtensions\Packages\Application\Dto;
 
 /** What a preview rendered: the HTML, and the data the handler answered (null when it answered none). */
 final readonly class PreviewView

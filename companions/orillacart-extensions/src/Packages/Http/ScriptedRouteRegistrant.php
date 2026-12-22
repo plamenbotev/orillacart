@@ -2,20 +2,19 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Http;
+namespace OrillaCartExtensions\Packages\Http;
 
 use OrillaCart\Extension\Registry;
 use OrillaCart\Extension\Rest\Answer;
 use OrillaCart\Extension\Rest\Request;
-use OrillaCart\Packages\Application\Adapters\ScriptedRouteTool;
-use OrillaCart\Packages\Application\CallerRights;
-use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Application\ScriptedRouteHandler;
-use OrillaCart\Packages\Application\ScriptedRoutes;
-use OrillaCart\Shared\Extension\Registrant;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedRouteTool;
+use OrillaCartExtensions\Packages\Application\CallerRights;
+use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Application\ScriptedRouteHandler;
+use OrillaCartExtensions\Packages\Application\ScriptedRoutes;
 
 /** Gives the shop the routes the extensions declare, and those of managers as tools of the assistant's. */
-final readonly class ScriptedRouteRegistrant implements Registrant
+final readonly class ScriptedRouteRegistrant
 {
     /** @param \Closure(): ScriptedRouteAnswers $answers made when a route is called */
     public function __construct(

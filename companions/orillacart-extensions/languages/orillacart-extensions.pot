@@ -1,0 +1,1367 @@
+# Copyright (C) 2026 
+# This file is distributed under the GPL-3.0-or-later.
+msgid ""
+msgstr ""
+"Project-Id-Version: OrillaCart Extensions 2.0.0-dev\n"
+"Report-Msgid-Bugs-To: https://github.com/plamenbotev/orillacart/issues\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-12-22T20:12:54+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
+"X-Domain: orillacart-extensions\n"
+
+#. Plugin Name of the plugin
+#: orillacart-extensions.php
+msgid "OrillaCart Extensions"
+msgstr ""
+
+#. Description of the plugin
+#: orillacart-extensions.php
+msgid "Extensions for OrillaCart, written in its script language: shipping methods, slots, columns, jobs, screens and more, made in the shop's admin."
+msgstr ""
+
+#: src/Packages/Infrastructure/WordPress/Admin/ExtensionFilesHealth.php:23
+msgid "Extension files on the web"
+msgstr ""
+
+#: src/Packages/Infrastructure/WordPress/Admin/ExtensionFilesHealth.php:34
+msgid "The extensions’ files on the web are not as they should be"
+msgstr ""
+
+#. translators: %s: files and folders on the server
+#: src/Packages/Infrastructure/WordPress/Admin/ExtensionFilesHealth.php:37
+#, php-format
+msgid "The shop could not change these, so the web server may still serve files of extensions that are switched off, or miss files of ones that are on. Let PHP write to these files and folders, or remove the files of switched-off extensions by hand: %s"
+msgstr ""
+
+#: src/Packages/Infrastructure/WordPress/Admin/ExtensionFilesHealth.php:46
+msgid "The web server serves any file in the extensions’ folder"
+msgstr ""
+
+#. translators: %s: the web server's rule
+#: src/Packages/Infrastructure/WordPress/Admin/ExtensionFilesHealth.php:49
+#, php-format
+msgid "It should serve only the scripts, stylesheets and pictures the shop writes there, and refuse everything else, PHP included. Your server does not read the folder’s .htaccess (nginx, or Apache with AllowOverride None). Add this to the site’s nginx configuration, or allow the .htaccess on Apache: %s"
+msgstr ""
+
+#: src/Packages/Infrastructure/WordPress/Admin/ExtensionFilesHealth.php:57
+msgid "The web server sends extension files without their protections"
+msgstr ""
+
+#. translators: %s: the web server's rule
+#: src/Packages/Infrastructure/WordPress/Admin/ExtensionFilesHealth.php:60
+#, php-format
+msgid "It should send them with the headers that keep a browser from reading a file as something else and a picture from running script. On Apache, turn on mod_headers. On nginx, use this rule: %s"
+msgstr ""
+
+#: src/Packages/Infrastructure/WordPress/Admin/ExtensionFilesHealth.php:68
+msgid "The shop could not test how extension files are served"
+msgstr ""
+
+#. translators: %s: the web server's rule
+#: src/Packages/Infrastructure/WordPress/Admin/ExtensionFilesHealth.php:71
+#, php-format
+msgid "The site did not answer the shop’s request for a test file. If the site runs on nginx, make sure its configuration has this rule: %s"
+msgstr ""
+
+#: src/Packages/Infrastructure/WordPress/Admin/ExtensionFilesHealth.php:79
+msgid "Extension files are served safely"
+msgstr ""
+
+#: src/Packages/Infrastructure/WordPress/Admin/ExtensionFilesHealth.php:80
+msgid "The web server serves only the files the shop writes, with their protections."
+msgstr ""
+
+#: src/Packages/Infrastructure/WordPress/Admin/ExtensionFilesHealth.php:89
+msgid "yes"
+msgstr ""
+
+#: src/Packages/Infrastructure/WordPress/Admin/ExtensionFilesHealth.php:90
+msgid "no"
+msgstr ""
+
+#: src/Packages/Infrastructure/WordPress/Admin/ExtensionFilesHealth.php:91
+msgid "not tested"
+msgstr ""
+
+#: src/Packages/Infrastructure/WordPress/Admin/ExtensionFilesHealth.php:95
+msgid "Refuses other files"
+msgstr ""
+
+#: src/Packages/Infrastructure/WordPress/Admin/ExtensionFilesHealth.php:96
+msgid "Sends the protections"
+msgstr ""
+
+#: src/Packages/Infrastructure/WordPress/Admin/ScriptedAdminPages.php:112
+#: src/Packages/Infrastructure/WordPress/Admin/ScriptedAdminPages.php:125
+msgid "The extension could not show this page; the Extensions screen says why."
+msgstr ""
+
+#. translators: %s: the name of an extension's block
+#: src/Platform/WordPress/Extensions/WordPressExtensionFrames.php:57
+#, php-format
+msgid "%s shows here on the shop’s pages."
+msgstr ""
+
+#: src/Platform/WordPress/Extensions/WordPressExtensionFrames.php:76
+msgid "This part of the page could not be loaded."
+msgstr ""
+
+#: src/Platform/WordPress/Extensions/WordPressExtensionFrames.php:229
+msgid "The extension’s script has a mistake and did not start:"
+msgstr ""
+
+#: src/Platform/WordPress/ExtensionsScreen.php:26
+#: var/i18n/messages.php:45
+#: build/admin/extensions.js:27
+msgid "Extensions"
+msgstr ""
+
+#: src/Platform/WordPress/OnWordPress.php:165
+msgid "A check of the extensions could not run"
+msgstr ""
+
+#: src/Platform/WordPress/OnWordPress.php:167
+msgid "The shop is not on here"
+msgstr ""
+
+#: src/Platform/WordPress/OnWordPress.php:172
+msgid "Shop"
+msgstr ""
+
+#: src/Platform/WordPress/PreparedProgramsHealth.php:16
+msgid "Prepared extensions"
+msgstr ""
+
+#: src/Platform/WordPress/PreparedProgramsHealth.php:25
+msgid "Extensions are prepared anew for every page"
+msgstr ""
+
+#: src/Platform/WordPress/PreparedProgramsHealth.php:26
+msgid "The shop works, but slower: it has no safe folder to keep prepared extensions in. Let PHP write to wp-content/cache/orillacart-extensions, and let no other user of the server write there."
+msgstr ""
+
+#: src/Platform/WordPress/PreparedProgramsHealth.php:30
+msgid "Extensions are kept prepared"
+msgstr ""
+
+#: src/Platform/WordPress/PreparedProgramsHealth.php:31
+msgid "Pages run them without preparing them again."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:5
+#, php-format
+msgid "\"%1$s\" and \"%2$s\" would be the same file of the extension: rename one of them."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:7
+#, php-format
+msgid "\"%1$s\" is larger than a file of an extension may be (%2$d KB)."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:9
+#, php-format
+msgid "\"%1$s\" is not a setting of %2$s."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:11
+#, php-format
+msgid "\"%1$s\" is not an amount; use a number up to %2$s with up to %3$d decimals."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:13
+#, php-format
+msgid "\"%s\" is a link; a zip of an extension holds the files themselves."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:15
+#, php-format
+msgid "\"%s\" is encrypted; a zip of an extension is not."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:17
+#, php-format
+msgid "\"%s\" is not text in UTF-8."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:19
+#, php-format
+msgid "\"%s\" is required."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:21
+#, php-format
+msgid "%1$s is at most %2$d MB."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:23
+#, php-format
+msgid "%s"
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:25
+#, php-format
+msgid "%s holds an object: { \"id\", \"name\", \"version\", \"translations\" }."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:27
+#, php-format
+msgid "%s is not JSON."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:29
+#, php-format
+msgid "A file holds at most %d KB."
+msgstr ""
+
+#: var/i18n/messages.php:30
+msgid "A file is named like \"main.ocs\", \"templates/support.html\" or \"assets/portal.js\": lowercase letters, digits, dashes, underscores and dots, in folders, ending in .ocs or .md; a template (.html) under templates/; a script, a stylesheet or an SVG (.js, .css, .svg) under assets/, with no other dot in its name; a block pattern (.html) under patterns/."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:32
+#, php-format
+msgid "A preview shows what a GET route answers; a %s route changes something, so call it as its own tool, which asks first when the owner said so."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:34
+#, php-format
+msgid "A zip has at most %d entries."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:36
+#, php-format
+msgid "A zip is at most %d MB."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:38
+#, php-format
+msgid "An extension has a name of up to %d characters."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:40
+#, php-format
+msgid "An extension has at most %d files."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:42
+#, php-format
+msgid "An extension with the id \"%1$s\" is installed: %2$s. Its files are replaced only when you ask for that: import the file again and choose to replace it."
+msgstr ""
+
+#: var/i18n/messages.php:43
+msgid "An extension's id is up to 40 lowercase letters, digits and underscores, starting with a letter: \"support_tickets\"."
+msgstr ""
+
+#. translators: 1: an extension's name, 2: its id, 3: what its screen says
+#: var/i18n/messages.php:44
+#: build/admin/extension-frame.js:2
+#, php-format,js-format
+msgid "Extension “%1$s” (%2$s): %3$s"
+msgstr ""
+
+#: var/i18n/messages.php:46
+msgid "Extensions cannot be read from zips here."
+msgstr ""
+
+#: var/i18n/messages.php:47
+msgid "It was changed meanwhile: look again, then make your change once more."
+msgstr ""
+
+#: var/i18n/messages.php:48
+msgid "Not found."
+msgstr ""
+
+#: var/i18n/messages.php:49
+msgid "Required."
+msgstr ""
+
+#: var/i18n/messages.php:50
+msgid "Say what to debug: a test by its name, or a recording by its id."
+msgstr ""
+
+#: var/i18n/messages.php:51
+msgid "Some fields are not valid."
+msgstr ""
+
+#: var/i18n/messages.php:52
+msgid "That was a lot at once. Wait a little, then try again."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:54
+#, php-format
+msgid "The \"%1$s\" of %2$s is text."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:56
+#, php-format
+msgid "The \"translations\" of %s are an object by word."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:58
+#, php-format
+msgid "The %1$s \"%2$s\" names no template."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:60
+#, php-format
+msgid "The amount is larger than %s."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:62
+#, php-format
+msgid "The extension declares no %1$s \"%2$s\"."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:64
+#, php-format
+msgid "The extension declares no route \"%1$s %2$s\" (a path is written as declared, {id} and all; a route with parameters is called as a tool instead)."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:66
+#, php-format
+msgid "The extension does not compile: %s"
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:68
+#, php-format
+msgid "The extension has a file %s already. Open it to change it, or give the new file another name."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:70
+#, php-format
+msgid "The extension has no file \"%s\"."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:72
+#, php-format
+msgid "The extension has no recording %d: recordings are kept a day."
+msgstr ""
+
+#: var/i18n/messages.php:73
+msgid "The extension has no script to run: add a file ending in .ocs."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:75
+#, php-format
+msgid "The extension has no test \"%s\"."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:77
+#, php-format
+msgid "The extension has no top-level function \"%s\"."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:79
+#, php-format
+msgid "The extension has no version %d."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:81
+#, php-format
+msgid "The extension has templates or browser files (%s): they run as script for whoever views the page, so only a user who may publish raw HTML (an administrator; a super admin on a network) enables it."
+msgstr ""
+
+#: var/i18n/messages.php:82
+msgid "The extension is not enabled: enable it to preview its views."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:84
+#, php-format
+msgid "The extension needs permissions it was not granted: %s."
+msgstr ""
+
+#: var/i18n/messages.php:85
+msgid "The file is not a zip that opens."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:87
+#, php-format
+msgid "The handler %1$s: %2$s"
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:89
+#, php-format
+msgid "The handler %s: %s"
+msgstr ""
+
+#: var/i18n/messages.php:90
+msgid "The zip is damaged."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:92
+#, php-format
+msgid "The zip is the extension \"%1$s\", not \"%2$s\": it replaces only the extension it names."
+msgstr ""
+
+#: var/i18n/messages.php:93
+msgid "The zip names no extension: its scripts need an `extension \"id\" { name: \"…\" }` block, or the zip an extension.json with the id."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:95
+#, php-format
+msgid "The zip unpacks to more than %d MB."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:97
+#, php-format
+msgid "There is an extension \"%s\" already."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:99
+#, php-format
+msgid "There is no extension \"%s\"."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:101
+#, php-format
+msgid "There is no slot \"%1$s\"; the slots are %2$s."
+msgstr ""
+
+#: var/i18n/messages.php:102
+msgid "This API key only reads: it tests the saved files, not files sent with the request."
+msgstr ""
+
+#: var/i18n/messages.php:103
+msgid "This field is not expected."
+msgstr ""
+
+#: var/i18n/messages.php:104
+msgid "This server's PHP has no zip extension: import the extension's JSON file instead, or ask the host to enable zip."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:106
+#, php-format
+msgid "This value should be of type %s."
+msgstr ""
+
+#: var/i18n/messages.php:107
+msgid "checksum"
+msgstr ""
+
+#: var/i18n/messages.php:108
+msgid "content"
+msgstr ""
+
+#: var/i18n/messages.php:109
+msgid "created_at"
+msgstr ""
+
+#: var/i18n/messages.php:110
+msgid "enabled_checksum"
+msgstr ""
+
+#: var/i18n/messages.php:111
+msgid "extension"
+msgstr ""
+
+#: var/i18n/messages.php:112
+msgid "format"
+msgstr ""
+
+#: var/i18n/messages.php:113
+msgid "function"
+msgstr ""
+
+#: var/i18n/messages.php:114
+msgid "id"
+msgstr ""
+
+#: var/i18n/messages.php:115
+msgid "kind"
+msgstr ""
+
+#: var/i18n/messages.php:116
+msgid "name"
+msgstr ""
+
+#: var/i18n/messages.php:117
+msgid "note"
+msgstr ""
+
+#: var/i18n/messages.php:118
+msgid "outcome"
+msgstr ""
+
+#: var/i18n/messages.php:119
+msgid "path"
+msgstr ""
+
+#: var/i18n/messages.php:120
+msgid "settings"
+msgstr ""
+
+#: var/i18n/messages.php:121
+msgid "slug"
+msgstr ""
+
+#: var/i18n/messages.php:122
+msgid "source"
+msgstr ""
+
+#: var/i18n/messages.php:123
+msgid "state"
+msgstr ""
+
+#: var/i18n/messages.php:124
+msgid "updated_at"
+msgstr ""
+
+#: var/i18n/messages.php:125
+msgid "version"
+msgstr ""
+
+#: var/i18n/messages.php:126
+msgid "what"
+msgstr ""
+
+#: build/admin/extensions.js:1
+msgid "The shop answered nothing. Reload the page."
+msgstr ""
+
+#: build/admin/extensions.js:1
+msgid "The request failed. Check the connection and try again."
+msgstr ""
+
+#: build/admin/extensions.js:1
+msgid "Your role lets you look at this screen, not change it."
+msgstr ""
+
+#: build/admin/extensions.js:1
+msgid "Loading"
+msgstr ""
+
+#. translators: 1: a field's label, such as "Option"; 2: a language, such as "Deutsch"
+#: build/admin/extensions.js:2
+#, js-format
+msgid "%1$s in %2$s"
+msgstr ""
+
+#. translators: 1: words, such as "%d items"; 2: the number of one of a language's plural forms
+#: build/admin/extensions.js:3
+#, js-format
+msgid "%1$s, form %2$d"
+msgstr ""
+
+#: build/admin/extensions.js:3
+msgid "Translations saved."
+msgstr ""
+
+#: build/admin/extensions.js:3
+msgid "Save translations"
+msgstr ""
+
+#: build/admin/extensions.js:3
+msgid "To start"
+msgstr ""
+
+#: build/admin/extensions.js:3
+msgid "Reverse continue"
+msgstr ""
+
+#: build/admin/extensions.js:3
+msgid "Step back over"
+msgstr ""
+
+#: build/admin/extensions.js:3
+msgid "Step back"
+msgstr ""
+
+#: build/admin/extensions.js:3
+msgid "Step in"
+msgstr ""
+
+#: build/admin/extensions.js:3
+msgid "Step over"
+msgstr ""
+
+#: build/admin/extensions.js:3
+msgid "Step out"
+msgstr ""
+
+#: build/admin/extensions.js:3
+msgid "Continue"
+msgstr ""
+
+#: build/admin/extensions.js:3
+msgid "To end"
+msgstr ""
+
+#: build/admin/extensions.js:3
+msgid "Debugger"
+msgstr ""
+
+#: build/admin/extensions.js:3
+msgid "Close the debugger"
+msgstr ""
+
+#. translators: 1: a file and line, such as "main.ocs:6"; 2: the step's number; 3: how many
+#: build/admin/extensions.js:4
+#, js-format
+msgid "At %1$s, step %2$d of %3$d."
+msgstr ""
+
+#: build/admin/extensions.js:4
+msgid "The run made more steps than a recording keeps: its end is missing, and the outcome is what the run ended with."
+msgstr ""
+
+#: build/admin/extensions.js:4
+msgid "The run reached no line of a script: there is nothing to step through, only what it asked the shop."
+msgstr ""
+
+#: build/admin/extensions.js:4
+msgid "Stepping"
+msgstr ""
+
+#: build/admin/extensions.js:4
+msgid "Remove the breakpoint here"
+msgstr ""
+
+#: build/admin/extensions.js:4
+msgid "Add a breakpoint here"
+msgstr ""
+
+#: build/admin/extensions.js:4
+msgid "Step"
+msgstr ""
+
+#. translators: 1: the step's number; 2: how many; 3: a file and line
+#: build/admin/extensions.js:5
+#, js-format
+msgid "Step %1$d of %2$d, %3$s"
+msgstr ""
+
+#. translators: 1: the step's number; 2: how many
+#: build/admin/extensions.js:6
+#, js-format
+msgid "Step %1$d of %2$d"
+msgstr ""
+
+#. translators: %s: the error
+#: build/admin/extensions.js:7
+#, js-format
+msgid "The run ended here: %s"
+msgstr ""
+
+#: build/admin/extensions.js:7
+msgid "The files as they ran"
+msgstr ""
+
+#. translators: %s: a file's path
+#: build/admin/extensions.js:8
+#, js-format
+msgid "%s as it ran"
+msgstr ""
+
+#: build/admin/extensions.js:8
+msgid "The recording holds no files."
+msgstr ""
+
+#. translators: %s: a file's path
+#: build/admin/extensions.js:9
+#, js-format
+msgid "The recording holds no source of %s."
+msgstr ""
+
+#: build/admin/extensions.js:9
+msgid "Breakpoints"
+msgstr ""
+
+#. translators: %s: a file and line, such as "main.ocs:6"
+#: build/admin/extensions.js:10
+#, js-format
+msgid "Remove the breakpoint at %s"
+msgstr ""
+
+#: build/admin/extensions.js:10
+msgid "Remove"
+msgstr ""
+
+#: build/admin/extensions.js:10
+msgid "Call stack"
+msgstr ""
+
+#: build/admin/extensions.js:10
+msgid "Variables"
+msgstr ""
+
+#: build/admin/extensions.js:10
+msgid "None here."
+msgstr ""
+
+#: build/admin/extensions.js:10
+msgid "Output"
+msgstr ""
+
+#: build/admin/extensions.js:10
+msgid "What the run asked the shop, with the answers, and the values given to debug(), up to this step."
+msgstr ""
+
+#: build/admin/extensions.js:10
+msgid "Nothing yet."
+msgstr ""
+
+#: build/admin/extensions.js:10
+msgid "Keys and help"
+msgstr ""
+
+#: build/admin/extensions.js:10
+msgid "The run already happened: the debugger moves over its recording, forwards and backwards, and changes nothing in the shop. The keys work while the debugger has focus: F10 steps over, F11 steps in, Shift+F11 steps out, F8 steps back, Shift+F8 steps back over, F5 continues to the next breakpoint, Shift+F5 goes back to the one before, F9 adds or removes a breakpoint at the line the run is at. Click a line’s number to add or remove a breakpoint there. The timeline goes to any step; Home and End on it go to the start and the end."
+msgstr ""
+
+#: build/admin/extensions.js:10
+msgid "The files are the ones the run ran, which may differ from the files in the editor now."
+msgstr ""
+
+#: build/admin/extensions.js:10
+msgid "Draft"
+msgstr ""
+
+#: build/admin/extensions.js:10
+msgid "Enabled"
+msgstr ""
+
+#: build/admin/extensions.js:10
+msgid "Disabled"
+msgstr ""
+
+#: build/admin/extensions.js:10
+msgid "Stopped"
+msgstr ""
+
+#: build/admin/extensions.js:10
+#: build/admin/extensions.js:27
+msgid "New extension"
+msgstr ""
+
+#: build/admin/extensions.js:10
+msgid "Name"
+msgstr ""
+
+#: build/admin/extensions.js:10
+#: build/admin/extensions.js:27
+msgid "Id"
+msgstr ""
+
+#: build/admin/extensions.js:10
+msgid "Lowercase letters, digits and underscores; names its routes, objects and settings. It cannot change later."
+msgstr ""
+
+#: build/admin/extensions.js:10
+msgid "Create"
+msgstr ""
+
+#: build/admin/extensions.js:10
+#: build/admin/extensions.js:13
+#: build/admin/extensions.js:16
+msgid "Cancel"
+msgstr ""
+
+#. translators: %s: the extension's name
+#: build/admin/extensions.js:11
+#, js-format
+msgid "Imported %s."
+msgstr ""
+
+#. translators: 1: the extension's name; 2: files of the zip, such as "LICENSE, package.json"
+#: build/admin/extensions.js:12
+#, js-format
+msgid "Imported %1$s. Left out what is not an extension’s file: %2$s."
+msgstr ""
+
+#: build/admin/extensions.js:12
+msgid "Import"
+msgstr ""
+
+#: build/admin/extensions.js:12
+msgid "Import an extension file"
+msgstr ""
+
+#: build/admin/extensions.js:12
+msgid "Replace an installed extension?"
+msgstr ""
+
+#. translators: 1: the installed extension's name; 2: its id
+#: build/admin/extensions.js:13
+#, js-format
+msgid "%1$s (%2$s) is installed, and this file has its id. Replacing it puts the file’s scripts and templates in its place: they get its settings, its records and its scheduled jobs. It keeps running its old files until you enable it again."
+msgstr ""
+
+#: build/admin/extensions.js:13
+msgid "This file is a new version of the same extension, from the same author: keep its secret settings (keys and passwords)"
+msgstr ""
+
+#: build/admin/extensions.js:13
+msgid "Otherwise they are forgotten, and you type them again before enabling it."
+msgstr ""
+
+#: build/admin/extensions.js:13
+msgid "Replace it"
+msgstr ""
+
+#: build/admin/extensions.js:13
+#: build/admin/extensions.js:26
+msgid "Delete"
+msgstr ""
+
+#: build/admin/extensions.js:13
+msgid "Are you sure?"
+msgstr ""
+
+#: build/admin/extensions.js:13
+msgid "The changes you made are not saved. Leave them?"
+msgstr ""
+
+#: build/admin/extensions.js:13
+msgid "Leave without saving"
+msgstr ""
+
+#: build/admin/extensions.js:13
+msgid "All extensions"
+msgstr ""
+
+#: build/admin/extensions.js:13
+msgid "Export"
+msgstr ""
+
+#: build/admin/extensions.js:13
+msgid "Extension disabled."
+msgstr ""
+
+#: build/admin/extensions.js:13
+msgid "Disable"
+msgstr ""
+
+#: build/admin/extensions.js:13
+msgid "Enable again"
+msgstr ""
+
+#: build/admin/extensions.js:13
+#: build/admin/extensions.js:16
+msgid "Enable"
+msgstr ""
+
+#: build/admin/extensions.js:13
+msgid "Enable the new files"
+msgstr ""
+
+#: build/admin/extensions.js:13
+msgid "Granted:"
+msgstr ""
+
+#: build/admin/extensions.js:13
+msgid "nothing"
+msgstr ""
+
+#. translators: %s: files and folders on the server
+#: build/admin/extensions.js:14
+#, js-format
+msgid "Its files on the web could not all be changed, so old ones may still be served or new ones missing. Let PHP write there; Tools → Site Health then puts them right. %s"
+msgstr ""
+
+#. translators: 1: how many times, 2: the problem
+#: build/admin/extensions.js:15
+#, js-format
+msgid "Stopped after failing %1$d times in a row: %2$s"
+msgstr ""
+
+#. translators: %s: the problem
+#: build/admin/extensions.js:16
+#, js-format
+msgid "Last problem: %s"
+msgstr ""
+
+#: build/admin/extensions.js:16
+#: build/admin/extensions.js:22
+msgid "Files"
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "Scripts end in .ocs and compile together; templates go under templates/, and scripts, styles and SVGs for the browser under assets/. A change to an enabled extension runs once it is enabled again."
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "File"
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "New file"
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "Add file"
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "Contents"
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "File saved."
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "Save file"
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "Check"
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "Delete file"
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "Uninstall"
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "Removes the extension with its files and settings. Export it first to keep a copy."
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "Extension uninstalled."
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "Yes, uninstall it"
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "Keep it"
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "Extension enabled."
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "The scripts compile as edited."
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "The scripts compile."
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "Enable the extension"
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "It asks for no permissions: it can read nothing of the shop and call nothing outside it."
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "It asks for these permissions. It will have them, and nothing more, as long as it runs:"
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "(its pages, pictures and videos show in the extension; that site learns your visitors’ network addresses)"
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "I grant these permissions"
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "Settings"
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "What the extension declares; secrets are kept sealed and never shown again."
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "Settings saved."
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "Save settings"
+msgstr ""
+
+#. translators: %s: the setting's help text
+#: build/admin/extensions.js:17
+#, js-format
+msgid "%s Set; leave empty to keep it."
+msgstr ""
+
+#: build/admin/extensions.js:17
+msgid "The arguments are a JSON list, such as [\"Ada\", 3]."
+msgstr ""
+
+#: build/admin/extensions.js:17
+msgid "The function ran but left no recording to debug."
+msgstr ""
+
+#: build/admin/extensions.js:17
+#: build/admin/extensions.js:24
+msgid "Console"
+msgstr ""
+
+#: build/admin/extensions.js:17
+msgid "Runs one top-level function of the extension and shows what it returned and what the run used. An enabled extension runs the files it was enabled with, under its granted permissions; a draft or a disabled one runs its saved files with nothing granted."
+msgstr ""
+
+#: build/admin/extensions.js:17
+msgid "Function"
+msgstr ""
+
+#: build/admin/extensions.js:17
+msgid "Arguments (JSON list)"
+msgstr ""
+
+#: build/admin/extensions.js:17
+msgid "Run"
+msgstr ""
+
+#: build/admin/extensions.js:17
+msgid "Run the function recorded, and open the recording in the debugger"
+msgstr ""
+
+#: build/admin/extensions.js:17
+#: build/admin/extensions.js:22
+msgid "Debug"
+msgstr ""
+
+#. translators: 1: steps, 2: calls, 3: seconds
+#: build/admin/extensions.js:18
+#, js-format
+msgid "Used %1$d steps, %2$d calls, %3$s s."
+msgstr ""
+
+#: build/admin/extensions.js:18
+msgid "Run tests"
+msgstr ""
+
+#: build/admin/extensions.js:18
+msgid "Runs the test declarations of the files as edited, with HTTP answered from each test's map and what it writes rolled back."
+msgstr ""
+
+#: build/admin/extensions.js:18
+msgid "The test ran but left no recording to debug."
+msgstr ""
+
+#: build/admin/extensions.js:18
+msgid "The extension declares no tests. Add test \"name\" { } fn() { assert … } to a script."
+msgstr ""
+
+#. translators: %d: how many tests
+#: build/admin/extensions.js:19
+#, js-format
+msgid "%d test passed."
+msgid_plural "%d tests passed."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: how many failed, 2: how many tests
+#: build/admin/extensions.js:20
+#, js-format
+msgid "%1$d of %2$d tests failed."
+msgstr ""
+
+#: build/admin/extensions.js:20
+msgid "ok"
+msgstr ""
+
+#: build/admin/extensions.js:20
+msgid "failed"
+msgstr ""
+
+#. translators: %d: a line number
+#: build/admin/extensions.js:21
+#, js-format
+msgid "line %d"
+msgstr ""
+
+#. translators: %s: a test's name
+#: build/admin/extensions.js:22
+#, js-format
+msgid "Debug the test %s: run it again recorded"
+msgstr ""
+
+#: build/admin/extensions.js:22
+msgid "Versions"
+msgstr ""
+
+#: build/admin/extensions.js:22
+msgid "The files as they stood after each save, delete, import and restore; the last thirty are kept. Restoring makes a version the newest; an enabled extension runs what it was enabled with until enabled again."
+msgstr ""
+
+#: build/admin/extensions.js:22
+#: build/admin/extensions.js:27
+msgid "Version"
+msgstr ""
+
+#: build/admin/extensions.js:22
+msgid "current"
+msgstr ""
+
+#: build/admin/extensions.js:22
+msgid "Change"
+msgstr ""
+
+#: build/admin/extensions.js:22
+#: build/admin/extensions.js:23
+#: build/admin/extensions.js:24
+msgid "When"
+msgstr ""
+
+#. translators: %d: a version's number
+#: build/admin/extensions.js:23
+#, js-format
+msgid "Version %d restored."
+msgstr ""
+
+#: build/admin/extensions.js:23
+msgid "Restore"
+msgstr ""
+
+#: build/admin/extensions.js:23
+msgid "No versions kept yet."
+msgstr ""
+
+#: build/admin/extensions.js:23
+msgid "Translations"
+msgstr ""
+
+#: build/admin/extensions.js:23
+msgid "The words the extension shows people, from its declarations and its __() calls, in the site’s other languages. A word left empty shows the shop’s own translation of it, or the words as written."
+msgstr ""
+
+#: build/admin/extensions.js:23
+msgid "Recent runs"
+msgstr ""
+
+#: build/admin/extensions.js:23
+msgid "What the extension ran lately, how each run ended and the budget it used. Kept for as long as the shop keeps its history."
+msgstr ""
+
+#: build/admin/extensions.js:23
+#: build/admin/extensions.js:24
+msgid "Refresh"
+msgstr ""
+
+#: build/admin/extensions.js:23
+#: build/admin/extensions.js:24
+msgid "What ran"
+msgstr ""
+
+#: build/admin/extensions.js:23
+#: build/admin/extensions.js:24
+msgid "Outcome"
+msgstr ""
+
+#: build/admin/extensions.js:23
+msgid "Used"
+msgstr ""
+
+#. translators: 1: steps, 2: calls, 3: seconds
+#: build/admin/extensions.js:24
+#, js-format
+msgid "%1$d steps, %2$d calls, %3$s s"
+msgstr ""
+
+#: build/admin/extensions.js:24
+msgid "Nothing has run yet."
+msgstr ""
+
+#: build/admin/extensions.js:24
+msgid "Test"
+msgstr ""
+
+#: build/admin/extensions.js:24
+msgid "Live"
+msgstr ""
+
+#: build/admin/extensions.js:24
+msgid "Recordings"
+msgstr ""
+
+#: build/admin/extensions.js:24
+msgid "Runs recorded for the debugger: a test or a console run debugged, and the real runs recorded live. Open one to step through it, forwards and backwards. Each is kept 24 hours."
+msgstr ""
+
+#: build/admin/extensions.js:24
+msgid "From"
+msgstr ""
+
+#: build/admin/extensions.js:24
+msgid "Steps"
+msgstr ""
+
+#. translators: %s: what ran, such as "fn total"
+#: build/admin/extensions.js:25
+#, js-format
+msgid "Open the recording of %s in the debugger"
+msgstr ""
+
+#: build/admin/extensions.js:25
+msgid "Open"
+msgstr ""
+
+#. translators: %s: what ran, such as "fn total"
+#: build/admin/extensions.js:26
+#, js-format
+msgid "Delete the recording of %s"
+msgstr ""
+
+#: build/admin/extensions.js:26
+msgid "Recording deleted."
+msgstr ""
+
+#: build/admin/extensions.js:26
+msgid "No recordings. Debug a test or a console run, or record the next real runs below."
+msgstr ""
+
+#: build/admin/extensions.js:26
+msgid "Record the next real runs"
+msgstr ""
+
+#: build/admin/extensions.js:26
+msgid "A live recording holds everything those runs saw, customers’ data among it: names, addresses, orders. Recordings are deleted after 24 hours; delete one sooner once it has served."
+msgstr ""
+
+#. translators: 1: how many runs are left; 2: what is recorded, such as "on order_paid", or "every handler"; 3: a date and time
+#: build/admin/extensions.js:27
+#, js-format
+msgid "Recording %1$d more runs of %2$s, until %3$s."
+msgstr ""
+
+#: build/admin/extensions.js:27
+msgid "every handler"
+msgstr ""
+
+#: build/admin/extensions.js:27
+msgid "Live recording stopped."
+msgstr ""
+
+#: build/admin/extensions.js:27
+msgid "Stop recording"
+msgstr ""
+
+#: build/admin/extensions.js:27
+msgid "Handlers"
+msgstr ""
+
+#: build/admin/extensions.js:27
+msgid "Only the handlers whose name starts with this, such as on order_paid; every handler when empty."
+msgstr ""
+
+#: build/admin/extensions.js:27
+msgid "Runs"
+msgstr ""
+
+#: build/admin/extensions.js:27
+msgid "1 to 20"
+msgstr ""
+
+#: build/admin/extensions.js:27
+msgid "Minutes"
+msgstr ""
+
+#: build/admin/extensions.js:27
+msgid "1 to 60"
+msgstr ""
+
+#: build/admin/extensions.js:27
+msgid "Recording the next runs."
+msgstr ""
+
+#: build/admin/extensions.js:27
+msgid "Start recording"
+msgstr ""
+
+#: build/admin/extensions.js:27
+msgid "No extensions yet"
+msgstr ""
+
+#: build/admin/extensions.js:27
+msgid "An extension adds to this shop in its script language: a payment or shipping provider, endpoints and pages, records and fields, templates. Write one here, or import one."
+msgstr ""
+
+#: build/admin/extensions.js:27
+msgid "Extension"
+msgstr ""
+
+#: build/admin/extensions.js:27
+msgid "State"
+msgstr ""
+
+#: build/admin/extensions.js:27
+msgid "Changed since enabled"
+msgstr ""
+
+#: build/admin/extensions.js:27
+msgid "Last problem"
+msgstr ""
+
+#: blocks/extension-page/block.json
+msgctxt "block title"
+msgid "Extension page"
+msgstr ""
+
+#: blocks/extension-page/block.json
+msgctxt "block description"
+msgid "A page one of the shop’s extensions declares, rendered here: choose the extension and the page."
+msgstr ""
+
+#: blocks/extension-page/block.json
+msgctxt "block keyword"
+msgid "shop"
+msgstr ""
+
+#: blocks/extension-page/block.json
+msgctxt "block keyword"
+msgid "extension"
+msgstr ""
+
+#: blocks/extension-page/block.json
+msgctxt "block keyword"
+msgid "page"
+msgstr ""

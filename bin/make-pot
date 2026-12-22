@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# Writes languages/orillacart.pot from the PHP code, the built scripts and the Twig templates, with WP-CLI's
+# Writes languages/orillacart.pot, and OrillaCart Extensions' own .pot in its folder, from the PHP code, the built
+# scripts and the Twig templates, with WP-CLI's
 # i18n command. It needs no WordPress site: a `wp` on PATH is used, otherwise the WP-CLI phar is downloaded
 # once into var/tools. Build the scripts first (npm run build): their strings are read from build/. The words
 # the code keeps in English (rule violations, validation messages) come from bin/message-strings.php; the
@@ -43,6 +44,14 @@ mkdir -p "$ROOT/var/i18n" "$ROOT/languages"
 php "$ROOT/bin/twig-strings.php" templates > "$ROOT/var/i18n/templates.php"
 php "$ROOT/bin/message-strings.php" "$ROOT/src" > "$ROOT/var/i18n/messages.php"
 (cd "$ROOT" && "${WP[@]}" i18n make-pot . languages/orillacart.pot --slug=orillacart --domain=orillacart \
-    --include=orillacart.php,network.php,src,config,blocks,companions/orillacart-extensions/blocks,build/admin,build/storefront,var/i18n --exclude=var/build,var/cache,dist \
+    --include=orillacart.php,network.php,src,config,blocks,build/admin,build/storefront,var/i18n --exclude=var/build,var/cache,dist \
     --headers='{"Report-Msgid-Bugs-To":"https://github.com/plamenbotev/orillacart/issues"}')
 rm -r "$ROOT/var/i18n"
+
+EXTENSIONS="$ROOT/companions/orillacart-extensions"
+mkdir -p "$EXTENSIONS/var/i18n" "$EXTENSIONS/languages"
+php "$ROOT/bin/message-strings.php" "$EXTENSIONS/src" orillacart-extensions > "$EXTENSIONS/var/i18n/messages.php"
+(cd "$EXTENSIONS" && "${WP[@]}" i18n make-pot . languages/orillacart-extensions.pot --slug=orillacart-extensions --domain=orillacart-extensions \
+    --include=orillacart-extensions.php,src,config,blocks,build/admin,var/i18n --exclude=var/cache,tests,vendor \
+    --headers='{"Report-Msgid-Bugs-To":"https://github.com/plamenbotev/orillacart/issues"}')
+rm -r "$EXTENSIONS/var/i18n"

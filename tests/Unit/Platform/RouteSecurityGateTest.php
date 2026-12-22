@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Unit\Platform;
 
 use Nyholm\Psr7\ServerRequest;
-use OrillaCart\Platform\Companion\Companions;
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\WordPress\Extensions\AddOnRoutes;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
@@ -19,10 +18,12 @@ use OrillaCart\Shared\Http\Security\Authorization;
 use OrillaCart\Shared\Http\Security\CsrfProtection;
 use OrillaCart\Tests\Fixtures\Http\FakeAuthorization;
 use OrillaCart\Tests\Fixtures\Http\FakeCsrfProtection;
+use OrillaCartExtensions\Tests\Fixtures\OwnServices;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Reference;
 
 /**
  * Phase 1 gate: every route the plugin declares passes the capability and nonce middleware.
@@ -148,7 +149,9 @@ final class RouteSecurityGateTest extends TestCase
 
     public static function setUpBeforeClass(): void
     {
-        $builder = Kernel::buildContainer(\dirname(__DIR__, 3), Companions::inSource(\dirname(__DIR__, 3)));
+        $builder = Kernel::buildContainer(\dirname(__DIR__, 3));
+        $builder->register('test.add_ons')->setSynthetic(true);
+        $builder->getDefinition(WordPressExtensions::class)->setArgument('$besides', new Reference('test.add_ons'));
         foreach ([HttpKernel::class, RouteCollection::class] as $id) {
             $builder->getDefinition($id)->setPublic(true);
         }
@@ -161,6 +164,7 @@ final class RouteSecurityGateTest extends TestCase
         $builder->register(NullLogger::class);
         $builder->setAlias(LoggerInterface::class, NullLogger::class);
         $builder->compile();
+        $builder->set('test.add_ons', new \ArrayObject([OwnServices::routes(...)]));
 
         // Services built once hold these instances; tests change their state, never replace them.
         self::$authorization = new FakeAuthorization();
@@ -325,7 +329,7 @@ final class RouteSecurityGateTest extends TestCase
         $extensions = self::$container->get(WordPressExtensions::class);
         self::assertInstanceOf(WordPressExtensions::class, $extensions);
         $added = new AddOnRoutes($extensions)->routes();
-        self::assertNotEmpty($added, 'the companions\' routes, which go through the public API');
+        self::assertNotEmpty($added, 'OrillaCart Extensions\' routes, which go through the public API');
 
         return [...$routes->all(), ...$added];
     }

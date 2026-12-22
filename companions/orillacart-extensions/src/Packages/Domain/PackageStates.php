@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Domain;
+namespace OrillaCartExtensions\Packages\Domain;
 
 /**
  * What a package is now, read from the database past whatever this request holds of it: whether a file written

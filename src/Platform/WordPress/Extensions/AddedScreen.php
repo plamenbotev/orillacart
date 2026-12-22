@@ -12,7 +12,9 @@ use OrillaCart\Shared\WordPress\ShopMenu;
 final readonly class AddedScreen
 {
     /** Apart from the shop's own pages and the script extensions' (orillacart-x-). */
-    private const string PREFIX = ShopMenu::SLUG . '-addon-';
+    private const string PREFIX = self::SHOP . 'addon-';
+    /** What every page of the shop's in the admin starts with. */
+    public const string SHOP = ShopMenu::SLUG . '-';
 
     private function __construct(
         public AdminScreen $screen,

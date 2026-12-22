@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 /**
  * A test's writes are rolled back, but a cache outside the database keeps what they put in it: a product a test made,

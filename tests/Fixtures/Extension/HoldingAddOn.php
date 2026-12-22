@@ -7,7 +7,6 @@ namespace OrillaCart\Tests\Fixtures\Extension;
 use OrillaCart\Extension\Privacy\HoldsPersonalData;
 use OrillaCart\Extension\Privacy\PersonalRecord;
 use OrillaCart\Extension\Registry;
-use OrillaCart\Shared\Extension\Registrant;
 
 /** An add-on that keeps something of people, and says what it was asked. It fails when a test says so. */
 final class HoldingAddOn implements HoldsPersonalData, Registrant

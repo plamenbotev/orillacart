@@ -27,31 +27,9 @@ final readonly class ExtensionEmails implements Emails
         private LoggerInterface $logger,
     ) {}
 
-    /**
-     * What an email must be before it is written: the shop refuses the rest, and so does a test that sends none.
-     *
-     * @return array{string, string} the address and the subject, as they are sent
-     *
-     * @throws \InvalidArgumentException for an address that is none, a subject of no or too many characters, a body too large
-     */
-    public static function checked(string $to, string $subject, string $html, ?string $replyTo = null): array
+    public function check(string $to, string $subject, string $html, ?string $replyTo = null): void
     {
-        $to = trim($to);
-        if (filter_var($to, \FILTER_VALIDATE_EMAIL) === false) {
-            throw new \InvalidArgumentException(\sprintf('"%s" is not an email address.', $to));
-        }
-        $subject = trim(preg_replace('/\s+/', ' ', $subject) ?? $subject);
-        if ($subject === '' || mb_strlen($subject) > self::MAX_SUBJECT) {
-            throw new \InvalidArgumentException(\sprintf('An email\'s subject is one line, up to %d characters.', self::MAX_SUBJECT));
-        }
-        if (\strlen($html) > self::MAX_BODY) {
-            throw new \InvalidArgumentException(\sprintf('An email\'s body is at most %d KB.', intdiv(self::MAX_BODY, 1024)));
-        }
-        if ($replyTo !== null && filter_var(trim($replyTo), \FILTER_VALIDATE_EMAIL) === false) {
-            throw new \InvalidArgumentException(\sprintf('"%s" is not an email address to reply to.', $replyTo));
-        }
-
-        return [$to, $subject];
+        self::checked($to, $subject, $html, $replyTo);
     }
 
     public function send(string $to, string $subject, string $html, ?string $replyTo = null): bool
@@ -72,5 +50,32 @@ final readonly class ExtensionEmails implements Emails
         }
 
         return true;
+    }
+
+    /**
+     * What an email must be before it is written.
+     *
+     * @return array{string, string} the address and the subject, as they are sent
+     *
+     * @throws \InvalidArgumentException for an address that is none, a subject of no or too many characters, a body too large
+     */
+    private static function checked(string $to, string $subject, string $html, ?string $replyTo = null): array
+    {
+        $to = trim($to);
+        if (filter_var($to, \FILTER_VALIDATE_EMAIL) === false) {
+            throw new \InvalidArgumentException(\sprintf('"%s" is not an email address.', $to));
+        }
+        $subject = trim(preg_replace('/\s+/', ' ', $subject) ?? $subject);
+        if ($subject === '' || mb_strlen($subject) > self::MAX_SUBJECT) {
+            throw new \InvalidArgumentException(\sprintf('An email\'s subject is one line, up to %d characters.', self::MAX_SUBJECT));
+        }
+        if (\strlen($html) > self::MAX_BODY) {
+            throw new \InvalidArgumentException(\sprintf('An email\'s body is at most %d KB.', intdiv(self::MAX_BODY, 1024)));
+        }
+        if ($replyTo !== null && filter_var(trim($replyTo), \FILTER_VALIDATE_EMAIL) === false) {
+            throw new \InvalidArgumentException(\sprintf('"%s" is not an email address to reply to.', $replyTo));
+        }
+
+        return [$to, $subject];
     }
 }

@@ -10,17 +10,22 @@ parameters:
         - migrations
         # The starter plugin others copy (PLAN 1304).
         - examples/orillacart-bookings
-        # The companions the repository carries (design 81), held to the same rules.
+        # OrillaCart Extensions, a plugin of its own in this repository, held to the same rules (design 84).
         - companions/orillacart-extensions
         - bin/compile-container.php
         - bin/check-build.php
         - bin/make-migration.php
     excludePaths:
-        # What the builds write into a companion's folder: the scripts' asset lists, the containers of a release.
-        - companions/*/build
-        - companions/*/generated
-        - examples/*/generated (?)
-        - examples/*/vendor (?)
+        # What the builds write into its folder: the scripts' asset lists, the container.
+        - companions/*/build/*
+        - companions/*/generated/*
+        - companions/*/var/*
+        - companions/*/vendor/*
+        # The configurations of its release build and of its libraries' check, as the shop's own are left out.
+        - companions/*/scoper.inc.php
+        - companions/*/composer-dependency-analyser.php
+        - examples/*/generated/*
+        - examples/*/vendor/*
         # Run inside a WordPress with the old plugin, against its classes; see the files.
         - tests/Fixtures/Tax/record-legacy-tax.php
         - tests/Fixtures/Catalog/record-legacy-catalog.php
@@ -30,8 +35,6 @@ parameters:
         # What the tests of our own PHPStan rules analyse: each breaks the rule it is for.
         - tests/Fixtures/PHPStan
     tmpDir: var/phpstan
-    bootstrapFiles:
-        - tools/phpstan/companions.php
     scanFiles:
         - tools/phpstan/polylang.stub.php
         - tools/phpstan/wp-cli.stub.php
@@ -54,6 +57,7 @@ parameters:
                 - src/Platform/WordPress/*
                 - src/*/Infrastructure/WordPress/Hooks/*
                 - examples/*/*.php
+                - companions/*/orillacart-extensions.php
                 # A plugin on the public API hooks itself, in one place (PLAN 1305).
                 - companions/*/src/Platform/WordPress/*
                 - tests/*

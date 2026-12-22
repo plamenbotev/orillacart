@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\WordPress;
+namespace OrillaCartExtensions\Packages\Infrastructure\WordPress;
 
 use OrillaCart\Extension\Background\Jobs;
 use OrillaCart\Extension\Event\OnAddOnEvent;
 use OrillaCart\Extension\Event\OnEvent;
 use OrillaCart\Extension\Event\ShopEvent;
-use OrillaCart\Packages\Application\AddOnEventReference;
-use OrillaCart\Packages\Application\ExtensionWork;
-use OrillaCart\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Application\AddOnEventReference;
+use OrillaCartExtensions\Packages\Application\ExtensionWork;
+use OrillaCartExtensions\Packages\Application\PackageService;
 
 /**
  * `on order_placed fn(event)`: the shop's public events, told after the commit, each push a job per extension that

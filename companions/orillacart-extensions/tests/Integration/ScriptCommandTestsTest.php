@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Integration;
+namespace OrillaCartExtensions\Tests\Integration;
 
-use OrillaCart\Scripting\Application\Scripts;
-use OrillaCart\Scripting\Application\ScriptTests;
-use OrillaCart\Scripting\Application\TestIsolation;
-use OrillaCart\Scripting\Infrastructure\WordPress\ScriptCommand;
+use OrillaCart\Tests\Integration\RestTestCase;
+use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Scripting\Application\ScriptTests;
+use OrillaCartExtensions\Scripting\Application\TestIsolation;
+use OrillaCartExtensions\Scripting\Infrastructure\WordPress\ScriptCommand;
+use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
 
 /**
  * `wp orillacart script test file.ocs` leaves in the shop nothing its tests made (PLAN 1039): a test's product
@@ -18,10 +20,8 @@ final class ScriptCommandTestsTest extends RestTestCase
     public function testWhatATestMadeIsUndoneWhenTheCommandRunsIt(): void
     {
         $container = self::kernel()->container();
-        $scripts = $container->get(Scripts::class);
-        $isolation = $container->get(TestIsolation::class);
-        self::assertInstanceOf(Scripts::class, $scripts);
-        self::assertInstanceOf(TestIsolation::class, $isolation);
+        $scripts = OnTheSite::get(Scripts::class, $container);
+        $isolation = OnTheSite::get(TestIsolation::class, $container);
         $command = new ScriptCommand($scripts, new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock()), $isolation);
         $source = <<<'OCS'
             extension "undone" { name: "Undone" }

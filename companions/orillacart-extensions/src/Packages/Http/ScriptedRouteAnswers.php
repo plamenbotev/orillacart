@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Http;
+namespace OrillaCartExtensions\Packages\Http;
 
 use OrillaCart\Extension\Limit\Limits;
 use OrillaCart\Extension\Rest\Answer;
 use OrillaCart\Extension\Rest\Refused;
 use OrillaCart\Extension\Rest\Request;
-use OrillaCart\Packages\Application\CallerRights;
-use OrillaCart\Packages\Application\Dto\ScriptResponse;
-use OrillaCart\Packages\Application\PackageRefusals;
-use OrillaCart\Packages\Application\RouteAnswers;
-use OrillaCart\Packages\Application\ScriptedRouteHandler;
-use OrillaCart\Packages\Application\ScriptedRoutes;
+use OrillaCartExtensions\Packages\Application\CallerRights;
+use OrillaCartExtensions\Packages\Application\Dto\ScriptResponse;
+use OrillaCartExtensions\Packages\Application\PackageRefusals;
+use OrillaCartExtensions\Packages\Application\RouteAnswers;
+use OrillaCartExtensions\Packages\Application\ScriptedRouteHandler;
+use OrillaCartExtensions\Packages\Application\ScriptedRoutes;
 
 /**
  * What a scripted route answers: the request as a map to the handler, what `respond` made as the answer. A visitor's

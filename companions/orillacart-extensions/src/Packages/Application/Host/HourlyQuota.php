@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Host;
+namespace OrillaCartExtensions\Packages\Application\Host;
 
 use OrillaCart\Extension\Limit\Limits;
-use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Domain\LimitReached;
+use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Domain\LimitReached;
 
 /**
  * What an extension may do in an hour across all its runs, where a run's own budget is not enough: a public

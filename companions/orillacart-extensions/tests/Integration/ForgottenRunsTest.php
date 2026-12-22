@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Integration;
+namespace OrillaCartExtensions\Tests\Integration;
 
 use OrillaCart\Extension\Background\Interval;
-use OrillaCart\Packages\Application\ForgetExtensionRuns;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
+use OrillaCart\Tests\Integration\RestTestCase;
+use OrillaCartExtensions\Packages\Application\ForgetExtensionRuns;
 
 /** The extensions' run log goes once a day after as many days as the shop keeps history (design 55), as a schedule of an add-on's does. */
 final class ForgottenRunsTest extends RestTestCase

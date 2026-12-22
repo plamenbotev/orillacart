@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application;
+namespace OrillaCartExtensions\Scripting\Application;
 
-use OrillaCart\Scripting\Application\Dto\Finding;
-use OrillaCart\Scripting\Domain\Ast\Program;
+use OrillaCartExtensions\Scripting\Application\Dto\Finding;
+use OrillaCartExtensions\Scripting\Domain\Ast\Program;
 
 /**
  * What a package's declarations may say: the kinds there are, the name and words each takes, its options, the

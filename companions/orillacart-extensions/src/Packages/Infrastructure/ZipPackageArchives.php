@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure;
+namespace OrillaCartExtensions\Packages\Infrastructure;
 
-use OrillaCart\Packages\Application\Dto\PackageArchive;
-use OrillaCart\Packages\Application\Dto\PackageExport;
-use OrillaCart\Packages\Application\PackageArchives;
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Packages\Domain\PackageFile;
-use OrillaCart\Packages\Domain\PackageRuleViolation;
+use OrillaCartExtensions\Packages\Application\Dto\PackageArchive;
+use OrillaCartExtensions\Packages\Application\Dto\PackageExport;
+use OrillaCartExtensions\Packages\Application\PackageArchives;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\PackageFile;
+use OrillaCartExtensions\Packages\Domain\PackageRuleViolation;
 
 /**
  * Zips of extensions with PHP's zip extension (design 58). Every entry is read into memory, never unpacked to
@@ -93,7 +93,7 @@ final readonly class ZipPackageArchives implements PackageArchives
                 $content = self::content($zip, $index, $limit);
                 if ($content === null) {
                     throw $isManifest
-                        ? new PackageRuleViolation('%s is at most %d MB.', 'orillacart_extension_zip_too_large', values: [self::MANIFEST, intdiv(self::MAX_MANIFEST, 1024 * 1024)])
+                        ? new PackageRuleViolation('%1$s is at most %2$d MB.', 'orillacart_extension_zip_too_large', values: [self::MANIFEST, intdiv(self::MAX_MANIFEST, 1024 * 1024)])
                         : new PackageRuleViolation('"%1$s" is larger than a file of an extension may be (%2$d KB).', 'orillacart_extension_file_too_large', values: [$name, intdiv(PackageFile::MAX_CONTENT_LENGTH, 1024)]);
                 }
                 $total += \strlen($content);

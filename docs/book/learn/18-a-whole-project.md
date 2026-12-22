@@ -342,7 +342,7 @@ Look back at the order of work, because it is the real lesson:
 
 ## Where to go from here
 
-You can now read every example in the [reference guide](../../extension-scripts-guide.md), and the
+You can now read every example in the [reference guide](../../../companions/orillacart-extensions/docs/extension-scripts-guide.md), and the
 [catalogue](../../extension-scripts.md) of everything a script can call will make sense line by line. Part II of
 this book takes up whole needs, a loyalty programme among them, and shows more than one way to meet each.
 

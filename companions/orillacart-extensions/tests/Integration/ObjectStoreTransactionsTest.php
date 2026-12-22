@@ -2,16 +2,18 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Integration;
+namespace OrillaCartExtensions\Tests\Integration;
 
-use OrillaCart\Packages\Application\RolledBackTests;
 use OrillaCart\Platform\Doctrine\AfterCommit;
 use OrillaCart\Platform\Doctrine\DoctrineLoadedEntities;
 use OrillaCart\Platform\Doctrine\DoctrineTransactions;
+use OrillaCart\Platform\WordPress\Extensions\AddOnTransactions;
 use OrillaCart\Records\Domain\AddOnField;
 use OrillaCart\Records\Domain\RecordOwner;
 use OrillaCart\Records\Infrastructure\Doctrine\DoctrineObjectStore;
-use OrillaCart\Scripting\Application\Dto\TestResult;
+use OrillaCart\Tests\Integration\ShopDatabase;
+use OrillaCartExtensions\Packages\Application\RolledBackTests;
+use OrillaCartExtensions\Scripting\Application\Dto\TestResult;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 
@@ -30,7 +32,7 @@ final class ObjectStoreTransactionsTest extends TestCase
         self::assertInstanceOf(AfterCommit::class, $afterCommit);
         $done = false;
 
-        $answer = new RolledBackTests($transactions)->forARun()(static function () use ($transactions, $afterCommit, &$done): TestResult {
+        $answer = new RolledBackTests(new AddOnTransactions($transactions, $afterCommit))->forARun()(static function () use ($transactions, $afterCommit, &$done): TestResult {
             $transactions->run(static function () use ($afterCommit, &$done): void {
                 $afterCommit->defer(static function () use (&$done): void {
                     $done = true;

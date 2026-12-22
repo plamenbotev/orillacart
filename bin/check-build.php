@@ -7,40 +7,42 @@ declare(strict_types=1);
  * classes and the plugin's own, and the libraries that generate or reflect code at runtime (Twig compiles
  * templates, the serializer, validator and Doctrine read attributes) must still find their prefixed classes,
  * and every shipped template must compile to code that names only prefixed classes.
- * The core's build holds no companion's code, and each companion's ships the container compiled with the core.
- * Runs without WordPress. Usage: php bin/check-build.php <built-plugin-dir> [<built-companion-dir> …]
+ * OrillaCart Extensions' build names nothing of the shop's but its public API, and its own container gives its services.
+ * Runs without WordPress. Usage: php bin/check-build.php <built-plugin-dir> <built-extensions-dir>
  */
 
 use OrillaCart\Cart\Domain\Cart;
 use OrillaCart\Catalog\Application\Dto\SaveAttribute;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Catalog\Domain\Product;
+use OrillaCart\Extension\Registry;
 use OrillaCart\Ordering\Domain\DownloadGrant;
 use OrillaCart\Ordering\Domain\Order;
-use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Platform\Companion\Companion;
-use OrillaCart\Platform\Companion\Companions;
 use OrillaCart\Platform\Doctrine\DatabaseConfig;
 use OrillaCart\Platform\Doctrine\EntityManagerFactory;
 use OrillaCart\Platform\I18n\GettextTranslations;
 use OrillaCart\Platform\Kernel;
-use OrillaCart\Platform\Lifecycle\PluginLifecycle;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\Serialization\SerializerFactory;
 use OrillaCart\Platform\Serialization\ValidatorFactory;
 use OrillaCart\Platform\Twig\ShopExtension;
 use OrillaCart\Platform\Twig\TwigFactory;
 use OrillaCart\Platform\Twig\TwigRenderer;
-use OrillaCart\Scripting\Application\HostCatalog;
+use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Settings\Application\Dto\UpdateSettings;
 use OrillaCart\Shared\Http\HttpException;
 use OrillaCart\Shared\Http\Input\RequestMapper;
 use OrillaCart\Shipping\Domain\ShippingRate;
 use OrillaCart\Tax\Domain\TaxGroup;
+use OrillaCartExtensions\Platform\Services;
+use OrillaCartExtensions\Platform\WordPress\OnTheShop;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\ScriptReference;
 
 $pluginDir = $argv[1] ?? '';
-if ($pluginDir === '' || !is_file($pluginDir . '/vendor/autoload.php')) {
-    fwrite(STDERR, "Usage: php bin/check-build.php <built-plugin-dir> [<built-companion-dir> …]\n");
+$extensionsDir = $argv[2] ?? '';
+if ($pluginDir === '' || !is_file($pluginDir . '/vendor/autoload.php') || !is_file($extensionsDir . '/vendor/scoper-autoload.php')) {
+    fwrite(STDERR, "Usage: php bin/check-build.php <built-plugin-dir> <built-extensions-dir>\n");
     exit(1);
 }
 
@@ -265,15 +267,14 @@ foreach (['dompdf/dompdf/lib/res/html.css', 'dompdf/dompdf/lib/fonts/mustRead.ht
 }
 echo "The libraries ship only their code and the data they read ({$shipped} files)\n";
 
-// The companions' releases (design 81): the core's holds none of their code, and each ships the container compiled
-// for the core and it, which loads from the prefixed libraries and gives the services of both.
+// OrillaCart Extensions is a plugin of its own (design 84): the shop's build holds none of its code.
 foreach (['companions', 'src/Scripting', 'src/Packages', 'src/Platform/Scripting'] as $theirs) {
     if (file_exists($pluginDir . '/' . $theirs)) {
-        $fail("The core's build holds {$theirs}, which is a companion's.");
+        $fail("The shop's build holds {$theirs}, which is OrillaCart Extensions'.");
     }
 }
 // Each copy goes with its licence, and with the notices of the libraries built into its scripts.
-foreach (array_slice($argv ?? [], 1) as $dir) {
+foreach ([$pluginDir, $extensionsDir] as $dir) {
     if (!is_file($dir . '/LICENSE') || !str_contains((string) file_get_contents($dir . '/LICENSE'), 'GNU GENERAL PUBLIC LICENSE')) {
         $fail("{$dir} ships without its licence.");
     }
@@ -285,35 +286,44 @@ foreach (array_slice($argv ?? [], 1) as $dir) {
         }
     }
 }
-/** @var array{packages: list<array{name: string}>} $installed */
-$installed = json_decode((string) file_get_contents($vendor . '/composer/installed.json'), true, 512, JSON_THROW_ON_ERROR);
-foreach ($installed['packages'] as $library) {
-    $its = scandir($vendor . '/' . $library['name']);
-    if ($its === false || preg_grep('/^(LICEN[CS]E|COPYING)(\.[A-Za-z]+)?$/', $its) === []) {
-        $fail("vendor/{$library['name']} ships without its licence.");
+foreach ([$vendor, $extensionsDir . '/vendor'] as $libraries) {
+    /** @var array{packages: list<array{name: string}>} $installed */
+    $installed = json_decode((string) file_get_contents($libraries . '/composer/installed.json'), true, 512, JSON_THROW_ON_ERROR);
+    foreach ($installed['packages'] as $library) {
+        $its = scandir($libraries . '/' . $library['name']);
+        if ($its === false || preg_grep('/^(LICEN[CS]E|COPYING)(\.[A-Za-z]+)?$/', $its) === []) {
+            $fail("vendor/{$library['name']} ships without its licence.");
+        }
     }
 }
 echo "Each plugin ships its licence and the notices of what it includes\n";
-defined('ABSPATH') || define('ABSPATH', $pluginDir . '/');
-foreach (array_slice($argv ?? [], 2) as $companionDir) {
-    $companionDir = (string) realpath($companionDir);
-    $companion = Companion::of($companionDir . '/' . basename($companionDir) . '.php');
-    if ($companion === null) {
-        $fail("{$companionDir} is not a companion.");
+
+// Of the shop it names the public API alone, and of the libraries its own copies alone.
+$read = 0;
+foreach (['src', 'config', 'generated'] as $folder) {
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($extensionsDir . '/' . $folder, FilesystemIterator::SKIP_DOTS)) as $file) {
+        if (!$file instanceof SplFileInfo || $file->getExtension() !== 'php') {
+            continue;
+        }
+        ++$read;
+        if (preg_match('/(?<![A-Za-z0-9_\\\\])\\\\{0,2}(OrillaCart\\\\{1,2}(?!Extension\\\\)[A-Z]\w*|(?:Symfony|Psr)\\\\{1,2}[A-Z]\w*)/', (string) file_get_contents($file->getPathname()), $named) === 1) {
+            $fail("{$file->getPathname()} names {$named[1]}, which is neither the shop's public API nor its own.");
+        }
     }
-    $version = PluginContext::headerVersion($pluginDir . '/orillacart.php') ?? '';
-    $companions = Companions::load([$companion], $version);
-    if ($companions->loaded === []) {
-        $fail($companions->refused[0]->getMessage());
-    }
-    $context = new PluginContext($pluginDir . '/orillacart.php', $version, $companions);
-    $container = Kernel::prebuilt($companions, $context->build) ?? $fail("{$companion->name} ships no container for the build {$context->build}.");
-    $container->set(PluginContext::class, $context);
-    if (!$container->has(PackageService::class) || !$container->get(HostCatalog::class) instanceof HostCatalog) {
-        $fail("{$companion->name}'s container does not give its services.");
-    }
-    if (!$container->get(PluginLifecycle::class) instanceof PluginLifecycle) {
-        $fail("{$companion->name}'s container does not give the core's services.");
-    }
-    echo "{$companion->name} ships the container compiled with the core, which gives the services of both\n";
 }
+echo "OrillaCart Extensions names only the shop's public API and its own libraries ({$read} files)\n";
+
+// Its container loads beside the shop's, and gives its services.
+defined('ABSPATH') || define('ABSPATH', $pluginDir . '/');
+require $extensionsDir . '/vendor/scoper-autoload.php';
+$context = new PluginContext($pluginDir . '/orillacart.php', PluginContext::headerVersion($pluginDir . '/orillacart.php') ?? '');
+$shop = new Kernel($context)->container();
+$container = require $extensionsDir . '/' . Services::COMPILED;
+if (!is_object($container) || !method_exists($container, 'get') || !method_exists($container, 'set') || !method_exists($container, 'has')) {
+    $fail('OrillaCart Extensions ships no container.');
+}
+$container->set(Registry::class, $shop->get(WordPressExtensions::class));
+if ($container->has(OnTheShop::class) !== true || !$container->get(HostCatalog::class) instanceof HostCatalog || !$container->get(ScriptReference::class) instanceof ScriptReference) {
+    $fail('OrillaCart Extensions\' container does not give its services.');
+}
+echo "OrillaCart Extensions' own container gives its services beside the shop's\n";

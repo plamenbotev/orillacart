@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Domain;
+namespace OrillaCartExtensions\Packages\Domain;
 
 /** Where an extension's versions are kept: the last PackageVersion::KEPT of each, newest first. */
 interface PackageVersions

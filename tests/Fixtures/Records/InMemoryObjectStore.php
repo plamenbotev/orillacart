@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Fixtures\Records;
 
+use OrillaCart\Extension\Privacy\HeldEmail;
 use OrillaCart\Records\Application\Dto\ObjectQuery;
 use OrillaCart\Records\Application\Dto\StoredRecord;
 use OrillaCart\Records\Application\ObjectStore;
@@ -13,7 +14,6 @@ use OrillaCart\Records\Domain\RecordChanged;
 use OrillaCart\Records\Domain\RecordOwner;
 use OrillaCart\Records\Domain\RecordRefused;
 use OrillaCart\Shared\Domain\Contract;
-use OrillaCart\Shared\Privacy\HeldEmail;
 use OrillaCart\Tests\Fixtures\MappedKeys;
 use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 use Psr\Clock\ClockInterface;

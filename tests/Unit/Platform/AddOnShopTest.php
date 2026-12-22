@@ -47,6 +47,12 @@ final class AddOnShopTest extends TestCase
         self::assertSame('fr_FR', ShopInMemory::with(languages: new FakeLanguages('fr_FR'))->language());
     }
 
+    public function testItSaysWhetherTheRequestMayOnlyRead(): void
+    {
+        self::assertTrue(ShopInMemory::with(readOnly: true)->isReadOnly());
+        self::assertFalse(ShopInMemory::with()->isReadOnly());
+    }
+
     public function testWhatIsNoAmountOrCurrencyIsRefused(): void
     {
         $shop = ShopInMemory::with();

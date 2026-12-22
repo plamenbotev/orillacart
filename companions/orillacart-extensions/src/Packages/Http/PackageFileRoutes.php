@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Http;
+namespace OrillaCartExtensions\Packages\Http;
 
 use OrillaCart\Extension\Assistant\Tool;
 use OrillaCart\Extension\Rest\Access;
 use OrillaCart\Extension\Rest\Answer;
 use OrillaCart\Extension\Rest\Request;
 use OrillaCart\Extension\Rest\Route;
-use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Application\PackageTranslations;
+use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Application\PackageTranslations;
 
 /** What an extension is made of: its files with their check and their versions, and its words' translations. */
 final readonly class PackageFileRoutes

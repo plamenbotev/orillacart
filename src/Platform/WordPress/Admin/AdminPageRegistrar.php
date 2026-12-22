@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\WordPress\Admin;
 
+use OrillaCart\Platform\WordPress\Extensions\AddedSettingsPage;
+use OrillaCart\Platform\WordPress\Extensions\AddOnScreens;
 use OrillaCart\Platform\WordPress\Registrar;
 use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\WordPress\AdminPage;
@@ -35,6 +37,7 @@ final class AdminPageRegistrar implements Registrar
         #[AutowireIterator(AdminPage::TAG)]
         private readonly iterable $pages,
         private readonly AdminScripts $scripts,
+        private readonly AddOnScreens $addOns,
     ) {}
 
     public function register(): void
@@ -48,10 +51,10 @@ final class AdminPageRegistrar implements Registrar
         add_filter('submenu_file', $this->submenuFile(...));
     }
 
-    /** @return list<AdminPage> in menu order: by group, then within it */
+    /** @return list<AdminPage> in menu order: by group, then within it; the add-ons' among the settings */
     public function pages(): array
     {
-        $pages = [...$this->pages];
+        $pages = [...$this->pages, ...$this->addOns->settings()];
         usort($pages, static fn(AdminPage $a, AdminPage $b): int => [$a->group()->order(), $a->menuOrder(), $a->slug()] <=> [$b->group()->order(), $b->menuOrder(), $b->slug()]);
 
         return $pages;
@@ -112,7 +115,12 @@ final class AdminPageRegistrar implements Registrar
             // right they lack still shows, by the page they have.
             $entry = array_find($pages, static fn(AdminPage $page): bool => current_user_can($page->capability())) ?? $pages[0];
             foreach ($pages as $page) {
-                $render = static function () use ($page): void {
+                $render = function () use ($page): void {
+                    if ($page instanceof AddedSettingsPage) {
+                        AddOnScreens::show($page->added, $page->group()->label(), $this->tabs($page), $page->slug());
+
+                        return;
+                    }
                     printf('<div class="wrap" id="%s"></div>', esc_attr(self::ELEMENT_PREFIX . $page->slug()));
                 };
                 // The rest of a group is reached by the tabs, and hidden pages by links.
@@ -162,8 +170,13 @@ final class AdminPageRegistrar implements Registrar
             return;
         }
 
+        if ($page instanceof AddedSettingsPage) {
+            AddOnScreens::load($page->added, $this->navigation($page));
+
+            return;
+        }
         $this->scripts->enqueue($page->script());
-        wp_add_inline_script('orillacart-' . $page->script(), 'window.orillacartAdmin = ' . wp_json_encode($this->navigation($page)) . ';', 'before');
+        wp_add_inline_script('orillacart-' . $page->script(), self::told($this->navigation($page)), 'before');
     }
 
     /**
@@ -173,6 +186,37 @@ final class AdminPageRegistrar implements Registrar
      * @return array{page: string, group: string, tabs: list<array{id: string, label: string, href: string}>, hosts: list<string>, rights: list<string>, read_only: bool}
      */
     public function navigation(AdminPage $current): array
+    {
+        return self::facts($current->slug(), $current->group()->label(), $this->tabs($current), $current->capability());
+    }
+
+    /**
+     * What the script of any screen is told of its page.
+     *
+     * @param list<array{id: string, label: string, href: string}> $tabs
+     *
+     * @return array{page: string, group: string, tabs: list<array{id: string, label: string, href: string}>, hosts: list<string>, rights: list<string>, read_only: bool}
+     */
+    public static function facts(string $page, string $group, array $tabs, string $capability): array
+    {
+        // The screen says so when its user may look and not change: what it still offers would be refused.
+        $changing = Capability::changing($capability);
+
+        return ['page' => $page, 'group' => $group, 'tabs' => $tabs, 'hosts' => self::hosts(), 'rights' => array_values(array_filter(Capability::all(), current_user_can(...))), 'read_only' => $changing !== null && !current_user_can($changing)];
+    }
+
+    /** @param array<string, mixed> $facts */
+    public static function told(array $facts): string
+    {
+        return 'window.orillacartAdmin = ' . wp_json_encode($facts) . ';';
+    }
+
+    /**
+     * The tabs of the page's group that its user may open; none for a page alone in its group.
+     *
+     * @return list<array{id: string, label: string, href: string}>
+     */
+    private function tabs(AdminPage $current): array
     {
         $tabs = [];
         foreach ($this->groups() as ['group' => $group, 'pages' => $pages]) {
@@ -187,10 +231,7 @@ final class AdminPageRegistrar implements Registrar
             }
         }
 
-        // The screen says so when its user may look and not change: what it still offers would be refused.
-        $changing = Capability::changing($current->capability());
-
-        return ['page' => $current->slug(), 'group' => $current->group()->label(), 'tabs' => \count($tabs) > 1 ? $tabs : [], 'hosts' => self::hosts(), 'rights' => array_values(array_filter(Capability::all(), current_user_can(...))), 'read_only' => $changing !== null && !current_user_can($changing)];
+        return \count($tabs) > 1 ? $tabs : [];
     }
 
     /**

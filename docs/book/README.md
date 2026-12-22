@@ -20,7 +20,7 @@ The book has three parts. Read the one you need; none assumes the others.
   matches the language fails the build.
 - **The book teaches; the references list.** For the one-line catalogue of everything a script can call, see
   [extension-scripts.md](../extension-scripts.md); for every rule of the language,
-  [extension-scripts-guide.md](../extension-scripts-guide.md); for the REST API, [rest-api.md](../rest-api.md).
+  [extension-scripts-guide.md](../../companions/orillacart-extensions/docs/extension-scripts-guide.md); for the REST API, [rest-api.md](../rest-api.md).
   The book links to them instead of repeating them.
 
 ## Contents

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\Database;
+namespace OrillaCartExtensions\Packages\Infrastructure\Database;
 
 use OrillaCart\Extension\Data\Database;
-use OrillaCart\Shared\Privacy\HeldEmail;
+use OrillaCart\Extension\Privacy\HeldEmail;
 
 /**
  * Deletes the rows of a table that hold a person's email in one of the columns: the address whole, in any case and

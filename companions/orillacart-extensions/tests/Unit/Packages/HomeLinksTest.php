@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages;
+namespace OrillaCartExtensions\Tests\Unit\Packages;
 
 use OrillaCart\Extension\Home\HomeLine;
 use OrillaCart\Extension\Home\HomeTile;
 use OrillaCart\Extension\Home\HomeUrl;
-use OrillaCart\Packages\Application\Host\ContractFunctions;
-use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Application\Dto\Budget;
-use OrillaCart\Scripting\Application\Dto\Grant;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Packages\Application\Host\ContractFunctions;
+use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Dto\Budget;
+use OrillaCartExtensions\Scripting\Application\Dto\Grant;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

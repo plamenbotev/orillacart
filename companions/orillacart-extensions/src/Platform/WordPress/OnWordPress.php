@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Platform\WordPress;
+namespace OrillaCartExtensions\Platform\WordPress;
 
-use OrillaCart\Packages\Application\ShownSlots;
-use OrillaCart\Packages\Infrastructure\WordPress\Admin\ExtensionFilesHealth;
-use OrillaCart\Packages\Infrastructure\WordPress\Admin\ScriptedAdminPages;
-use OrillaCart\Packages\Infrastructure\WordPress\Blocks\ExtensionPageBlock;
-use OrillaCart\Packages\Infrastructure\WordPress\ExtensionCommand;
-use OrillaCart\Platform\OwnPlugin;
-use OrillaCart\Scripting\Application\ScriptReference;
-use OrillaCart\Scripting\Infrastructure\WordPress\ScriptCommand;
+use OrillaCartExtensions\Packages\Application\ShownSlots;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\Admin\ExtensionFilesHealth;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\Admin\ScriptedAdminPages;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\Blocks\ExtensionPageBlock;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\ExtensionCommand;
+use OrillaCartExtensions\Platform\OwnPlugin;
+use OrillaCartExtensions\Scripting\Application\ScriptReference;
+use OrillaCartExtensions\Scripting\Infrastructure\WordPress\ScriptCommand;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
 
@@ -33,7 +33,7 @@ final class OnWordPress
     private static array $sites = [];
 
     public function __construct(
-        #[AutowireLocator([ShownSlots::class, ScriptedAdminPages::class, ExtensionPageBlock::class, ExtensionFilesHealth::class, PreparedProgramsHealth::class, OwnLifecycle::class, ExtensionCommand::class, ScriptCommand::class])]
+        #[AutowireLocator([ShownSlots::class, ScriptedAdminPages::class, ExtensionsScreen::class, ExtensionPageBlock::class, ExtensionFilesHealth::class, PreparedProgramsHealth::class, OwnLifecycle::class, ExtensionCommand::class, ScriptCommand::class])]
         private readonly ContainerInterface $services,
         private readonly OwnPlugin $plugin,
     ) {}
@@ -56,6 +56,10 @@ final class OnWordPress
         add_action('admin_enqueue_scripts', static function (string $screen): void {
             self::here(ScriptedAdminPages::class)?->enqueue($screen);
         });
+        // After the shop loaded the screen's own files.
+        add_action('admin_enqueue_scripts', static function (): void {
+            self::here(ExtensionsScreen::class)?->finish();
+        }, 20);
         add_filter('site_status_tests', self::tests(...));
         add_filter('debug_information', self::info(...));
         // After the shop brought its tables up to date (init), before anything is shown.
@@ -158,14 +162,14 @@ final class OnWordPress
         try {
             $found = $check?->check();
         } catch (\Throwable $e) {
-            $found = ['status' => 'recommended', 'label' => __('A check of the extensions could not run', 'orillacart'), 'description' => $e->getMessage()];
+            $found = ['status' => 'recommended', 'label' => __('A check of the extensions could not run', 'orillacart-extensions'), 'description' => $e->getMessage()];
         }
-        $found ??= ['status' => 'good', 'label' => __('The shop is not on here', 'orillacart'), 'description' => ''];
+        $found ??= ['status' => 'good', 'label' => __('The shop is not on here', 'orillacart-extensions'), 'description' => ''];
 
         return [
             'label' => $found['label'],
             'status' => $found['status'],
-            'badge' => ['label' => __('Shop', 'orillacart'), 'color' => ['good' => 'blue', 'critical' => 'red'][$found['status']] ?? 'orange'],
+            'badge' => ['label' => __('Shop', 'orillacart-extensions'), 'color' => ['good' => 'blue', 'critical' => 'red'][$found['status']] ?? 'orange'],
             'description' => $found['description'] === '' ? '' : '<p>' . esc_html($found['description']) . '</p>',
             'actions' => '',
             'test' => $id,

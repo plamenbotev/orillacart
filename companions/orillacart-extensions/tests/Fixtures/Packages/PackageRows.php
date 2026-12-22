@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Fixtures\Packages;
+namespace OrillaCartExtensions\Tests\Fixtures\Packages;
 
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Packages\Domain\PackageFile;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\PackageFile;
 
 /**
  * What InMemoryPackageRepository keeps, for the repositories of several requests to share.

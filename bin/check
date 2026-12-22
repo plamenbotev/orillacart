@@ -87,16 +87,26 @@ node_() {
     [ "$(node -v 2> /dev/null | sed 's/^v\([0-9]*\).*/\1/')" = "$wanted" ] || { echo "Node $wanted is needed (.nvmrc), this is $(node -v 2> /dev/null || echo none)" >&2; return 1; }
 }
 
+# The analyser reads the libraries where the plugin's own composer.json puts them.
+extensions_libraries_() {
+    local extensions=companions/orillacart-extensions
+    composer_ install --working-dir="$extensions" --no-dev --no-interaction --no-progress --quiet \
+        && vendor/bin/composer-dependency-analyser --composer-json="$extensions/composer.json" --config="$extensions/composer-dependency-analyser.php"
+}
+
 php_group() {
     step 'composer.json is valid' composer_ validate --strict
     step 'Known vulnerabilities in the libraries the plugin ships' composer_ audit --locked --no-dev
+    step 'composer.json of OrillaCart Extensions is valid' composer_ validate --strict --working-dir=companions/orillacart-extensions
+    step 'Known vulnerabilities in the libraries it ships' composer_ audit --locked --no-dev --working-dir=companions/orillacart-extensions
+    step 'Its libraries used against those it names (composer-dependency-analyser)' extensions_libraries_
     step 'Libraries used against libraries named (composer-dependency-analyser)' vendor/bin/composer-dependency-analyser
     step 'Code style (php-cs-fixer)' vendor/bin/php-cs-fixer fix --dry-run --diff
     step 'Templates (twig-cs-fixer)' vendor/bin/twig-cs-fixer lint
     step 'Static analysis and dead code (PHPStan)' vendor/bin/phpstan analyse --no-progress --memory-limit=2G
     step 'Architecture rules (Deptrac)' vendor/bin/deptrac analyse --no-progress --no-cache --fail-on-uncovered
     step 'Module rules (Deptrac)' vendor/bin/deptrac analyse --config-file=deptrac.modules.yaml --no-progress --no-cache
-    step 'The core without its companions (Deptrac)' vendor/bin/deptrac analyse --config-file=deptrac.companions.yaml --no-progress --no-cache
+    step 'OrillaCart Extensions on the public API alone (Deptrac)' vendor/bin/deptrac analyse --config-file=deptrac.extensions.yaml --no-progress --no-cache --fail-on-uncovered
     step 'Unit tests (PHPUnit)' vendor/bin/phpunit --testsuite unit
 }
 
@@ -143,8 +153,8 @@ site_group() {
 # The files a group judges: while none of them changes, its verdict stands (var/check/<group>.passed).
 files_of() {
     case "$1" in
-        php) echo 'src companions examples tests docs config migrations templates tools/phpstan bin orillacart.php uninstall.php network.php composer.json composer.lock phpstan.neon.dist deptrac.yaml deptrac.modules.yaml deptrac.companions.yaml phpunit.xml.dist .php-cs-fixer.dist.php .twig-cs-fixer.dist.php composer-dependency-analyser.php' ;;
-        js) echo 'assets blocks tests/e2e src companions examples tools/eslint tools/webpack tools/jest tools/code-graph .jscpd.json package.json package-lock.json tsconfig.json eslint.config.cjs jest.config.js webpack.config.js playwright.config.js knip.json .dependency-cruiser.cjs .stylelintrc.json .nvmrc' ;;
+        php) echo 'src companions examples tests docs config migrations templates tools/phpstan bin orillacart.php uninstall.php network.php composer.json composer.lock phpstan.neon.dist deptrac.yaml deptrac.modules.yaml deptrac.extensions.yaml phpunit.xml.dist .php-cs-fixer.dist.php .twig-cs-fixer.dist.php composer-dependency-analyser.php' ;;
+        js) echo 'assets blocks tests/e2e src companions examples tools/eslint tools/webpack tools/jest tools/code-graph .jscpd.json package.json package-lock.json tsconfig.json eslint.config.cjs jest.config.js webpack.config.js webpack.extensions.config.js playwright.config.js knip.json .dependency-cruiser.cjs .stylelintrc.json .nvmrc' ;;
         repo) echo '.github bin' ;;
     esac
 }

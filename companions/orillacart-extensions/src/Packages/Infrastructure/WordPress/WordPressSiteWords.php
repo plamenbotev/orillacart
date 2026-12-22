@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\WordPress;
+namespace OrillaCartExtensions\Packages\Infrastructure\WordPress;
 
-use OrillaCart\Packages\Application\SiteWords;
-use OrillaCart\Scripting\Domain\Refusal;
+use OrillaCartExtensions\Packages\Application\SiteWords;
+use OrillaCartExtensions\Scripting\Domain\Refusal;
 
 /** WordPress's gettext, in the text domain the plugin's words are in. */
 final readonly class WordPressSiteWords implements SiteWords
@@ -26,14 +26,14 @@ final readonly class WordPressSiteWords implements SiteWords
         return match (true) {
             // WordPress answers the empty text with the translations' own header.
             $text === '' => '',
-            $context === '' => __($text, 'orillacart'),
-            default => _x($text, $context, 'orillacart'),
+            $context === '' => __($text, 'orillacart-extensions'),
+            default => _x($text, $context, 'orillacart-extensions'),
         };
     }
 
     public function plural(string $single, string $plural, int $count, string $context = ''): string
     {
-        return $context === '' ? _n($single, $plural, $count, 'orillacart') : _nx($single, $plural, $count, $context, 'orillacart');
+        return $context === '' ? _n($single, $plural, $count, 'orillacart-extensions') : _nx($single, $plural, $count, $context, 'orillacart-extensions');
     }
     // phpcs:enable
 }

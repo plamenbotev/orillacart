@@ -2,22 +2,28 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Platform\WordPress;
+namespace OrillaCartExtensions\Platform\WordPress;
 
 use OrillaCart\Extension\Registry;
-use OrillaCart\Packages\Application\ExtensionWork;
-use OrillaCart\Packages\Application\ForgetExtensionRuns;
-use OrillaCart\Packages\Application\ScriptedRegistrant;
-use OrillaCart\Packages\Application\StoppedExtensions;
-use OrillaCart\Packages\Infrastructure\WordPress\ScriptedEvents;
-use OrillaCart\Shared\Extension\Registrant;
+use OrillaCartExtensions\Packages\Application\AssistantGuides;
+use OrillaCartExtensions\Packages\Application\ExtensionStore;
+use OrillaCartExtensions\Packages\Application\ExtensionWordHolder;
+use OrillaCartExtensions\Packages\Application\ExtensionWork;
+use OrillaCartExtensions\Packages\Application\ForgetExtensionRuns;
+use OrillaCartExtensions\Packages\Application\PersonalDataInExtensions;
+use OrillaCartExtensions\Packages\Application\ScriptedRegistrant;
+use OrillaCartExtensions\Packages\Application\StoppedExtensions;
+use OrillaCartExtensions\Packages\Http\RouteRegistrant;
+use OrillaCartExtensions\Packages\Http\ScriptedRouteRegistrant;
+use OrillaCartExtensions\Packages\Infrastructure\Database\ExtensionTables;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\ScriptedEvents;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 
 /**
  * What this plugin puts on the shop's registry: its own work, events and Home line, then what the extensions declare.
  * The shop asks for it once per site and request, before WordPress shows anything: its own hooks begin then too.
  */
-final readonly class OnTheShop implements Registrant
+final readonly class OnTheShop
 {
     /**
      * @param \Closure(): ExtensionWork       $work
@@ -31,18 +37,35 @@ final readonly class OnTheShop implements Registrant
         private \Closure $events,
         #[AutowireServiceClosure(ForgetExtensionRuns::class)]
         private \Closure $forgetting,
+        private ExtensionTables $tables,
+        private ExtensionStore $store,
+        private ExtensionWordHolder $words,
+        private RouteRegistrant $routes,
+        private ScriptedRouteRegistrant $scriptedRoutes,
+        private AssistantGuides $guides,
+        private PersonalDataInExtensions $personalData,
+        private ExtensionsScreen $screen,
         private StoppedExtensions $stopped,
         private ScriptedRegistrant $extensions,
         private OnWordPress $wordpress,
     ) {}
 
+    /** What the extensions are read with goes first: their store, and their words, which their names are shown in. */
     public function register(Registry $registry): void
     {
+        $registry->holdsSecrets($this->tables);
+        $this->store->register($registry);
+        $this->words->register($registry);
+        $registry->personalData($this->personalData);
+        $registry->adminScreen($this->screen->screen());
+        $this->routes->register($registry);
+        $this->guides->register($registry);
         $registry->add(ExtensionWork::class, $this->work);
         $registry->add(ScriptedEvents::class, $this->events);
         $registry->add(ForgetExtensionRuns::class, $this->forgetting);
         $registry->homeContributor($this->stopped);
         $this->extensions->register($registry);
+        $this->scriptedRoutes->register($registry);
         $this->wordpress->start();
     }
 }

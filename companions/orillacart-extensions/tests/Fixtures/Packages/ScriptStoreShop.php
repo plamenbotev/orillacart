@@ -2,30 +2,29 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Fixtures\Packages;
+namespace OrillaCartExtensions\Tests\Fixtures\Packages;
 
 use OrillaCart\Extension\Data\Store;
 use OrillaCart\Extension\Data\StorePart;
-use OrillaCart\Packages\Application\ExtensionFields;
-use OrillaCart\Packages\Application\ExtensionRecords;
-use OrillaCart\Packages\Application\ExtensionStore;
-use OrillaCart\Packages\Application\ObjectDefinitions;
-use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Platform\OwnPlugin;
 use OrillaCart\Records\Application\Plugin\PluginStore;
 use OrillaCart\Records\Application\RecordFieldWriting;
 use OrillaCart\Records\Domain\RecordOwner;
-use OrillaCart\Scripting\Application\Compiler;
-use OrillaCart\Scripting\Application\Host\Builtins;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Tests\Fixtures\Customers\InMemoryAccounts;
 use OrillaCart\Tests\Fixtures\Extension\PlainSettingRules;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
-use OrillaCart\Tests\Fixtures\Payment\FixedExtensions;
 use OrillaCart\Tests\Fixtures\Records\InMemoryObjectStore;
-use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use OrillaCartExtensions\Packages\Application\ExtensionFields;
+use OrillaCartExtensions\Packages\Application\ExtensionRecords;
+use OrillaCartExtensions\Packages\Application\ExtensionStore;
+use OrillaCartExtensions\Packages\Application\ObjectDefinitions;
+use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Platform\OwnPlugin;
+use OrillaCartExtensions\Scripting\Application\Compiler;
+use OrillaCartExtensions\Scripting\Application\Host\Builtins;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use Psr\Clock\ClockInterface;
 use Psr\Log\NullLogger;
 
@@ -65,7 +64,7 @@ final class ScriptStoreShop
         $this->kept->shop = ['order' => [71, 72], 'product' => [12]];
         $words = new FakeSiteWords();
         $this->fields = new ExtensionFields($packages, $clock, $words);
-        $this->store = new ExtensionStore(new FixedExtensions(), new OwnPlugin(), $words, static fn(): PackageService => $packages, fn(): ExtensionFields => $this->fields);
+        $this->store = new ExtensionStore(new OwnPlugin(), $words, static fn(): PackageService => $packages, fn(): ExtensionFields => $this->fields);
         // As the registry does when the extensions register.
         new \ReflectionProperty(ExtensionStore::class, 'store')->setValue($this->store, $this->plugin(new StorePart('extensions', 'Extensions')));
         $this->definitions = new ObjectDefinitions($packages);

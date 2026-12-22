@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Fixtures\Jobs;
 
+use OrillaCart\Extension\Privacy\HeldEmail;
 use OrillaCart\Jobs\Application\Dto\FailedJobView;
 use OrillaCart\Jobs\Application\Dto\JobCounts;
 use OrillaCart\Jobs\Application\Dto\NewJob;
@@ -11,7 +12,6 @@ use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\Dto\ScheduledJobView;
 use OrillaCart\Jobs\Application\Dto\WaitingJobs;
 use OrillaCart\Jobs\Application\JobQueue;
-use OrillaCart\Shared\Privacy\HeldEmail;
 use OrillaCart\Tests\Fixtures\RolledBackWithTransactions;
 
 /**

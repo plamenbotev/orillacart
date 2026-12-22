@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Http;
+namespace OrillaCartExtensions\Packages\Http;
 
 use OrillaCart\Extension\Assistant\AssistantTool;
 use OrillaCart\Extension\Assistant\Tool;
@@ -10,13 +10,13 @@ use OrillaCart\Extension\Rest\Access;
 use OrillaCart\Extension\Rest\Answer;
 use OrillaCart\Extension\Rest\Request;
 use OrillaCart\Extension\Rest\Route;
-use OrillaCart\Packages\Application\Captures;
-use OrillaCart\Packages\Application\Dto\PreviewExtension;
-use OrillaCart\Packages\Application\Dto\RunFunction;
-use OrillaCart\Packages\Application\PackagePreview;
-use OrillaCart\Packages\Application\PackageRecordings;
-use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Application\PackageTests;
+use OrillaCartExtensions\Packages\Application\Captures;
+use OrillaCartExtensions\Packages\Application\Dto\PreviewExtension;
+use OrillaCartExtensions\Packages\Application\Dto\RunFunction;
+use OrillaCartExtensions\Packages\Application\PackagePreview;
+use OrillaCartExtensions\Packages\Application\PackageRecordings;
+use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Application\PackageTests;
 
 /** An extension run by whoever writes it: its tests, its console, a preview of its screens, its runs and their recordings. */
 final readonly class PackageRunRoutes

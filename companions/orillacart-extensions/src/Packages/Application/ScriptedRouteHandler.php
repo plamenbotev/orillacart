@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Limit\Limits;
-use OrillaCart\Packages\Application\Dto\ScriptResponse;
-use OrillaCart\Packages\Domain\HandlerFailed;
-use OrillaCart\Packages\Domain\PackageState;
-use OrillaCart\Scripting\Application\Scripts;
-use OrillaCart\Scripting\Domain\LimitReached;
-use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Scripting\Domain\Refusal;
+use OrillaCartExtensions\Packages\Application\Dto\ScriptResponse;
+use OrillaCartExtensions\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Packages\Domain\PackageState;
+use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Scripting\Domain\LimitReached;
+use OrillaCartExtensions\Scripting\Domain\Ops;
+use OrillaCartExtensions\Scripting\Domain\Refusal;
 
 /**
  * Answers a scripted route: finds the extension and declaration a method and path are for, runs the handler with

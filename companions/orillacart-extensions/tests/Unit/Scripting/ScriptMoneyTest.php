@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Scripting;
+namespace OrillaCartExtensions\Tests\Unit\Scripting;
 
-use OrillaCart\Scripting\Domain\Money;
-use OrillaCart\Scripting\Domain\Refusal;
 use OrillaCart\Shared\Domain\Money as ShopMoney;
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Tests\Fixtures\MoneyCases;
+use OrillaCartExtensions\Scripting\Domain\Money;
+use OrillaCartExtensions\Scripting\Domain\Refusal;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
 

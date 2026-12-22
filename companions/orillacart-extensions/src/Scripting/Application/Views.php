@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application;
+namespace OrillaCartExtensions\Scripting\Application;
 
 use OrillaCart\Extension\Shop;
-use OrillaCart\Scripting\Domain\BudgetExceeded;
-use OrillaCart\Scripting\Domain\CleanHtml;
-use OrillaCart\Scripting\Domain\EmptyMap;
-use OrillaCart\Scripting\Domain\Money;
-use OrillaCart\Scripting\Domain\NumberedMap;
-use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Scripting\Domain\ScriptError;
-use OrillaCart\Scripting\Domain\View\ViewNode;
-use OrillaCart\Scripting\Domain\View\ViewParser;
-use OrillaCart\Scripting\Domain\View\ViewSyntaxError;
+use OrillaCartExtensions\Scripting\Domain\BudgetExceeded;
+use OrillaCartExtensions\Scripting\Domain\CleanHtml;
+use OrillaCartExtensions\Scripting\Domain\EmptyMap;
+use OrillaCartExtensions\Scripting\Domain\Money;
+use OrillaCartExtensions\Scripting\Domain\NumberedMap;
+use OrillaCartExtensions\Scripting\Domain\Ops;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Scripting\Domain\View\ViewNode;
+use OrillaCartExtensions\Scripting\Domain\View\ViewParser;
+use OrillaCartExtensions\Scripting\Domain\View\ViewSyntaxError;
 
 /**
  * Renders an extension's templates (design 83): the one owner of what a template prints. A template is read into

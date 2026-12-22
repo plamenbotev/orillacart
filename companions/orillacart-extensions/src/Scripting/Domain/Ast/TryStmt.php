@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Domain\Ast;
+namespace OrillaCartExtensions\Scripting\Domain\Ast;
 
 /** `try { … } catch e { … }`: catches failures and errors, never a budget that ran out. */
 final readonly class TryStmt extends Stmt

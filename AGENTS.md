@@ -40,7 +40,7 @@ one file. Fix what it found, or change the rule for everyone and say why in the 
 | --- | --- |
 | `src/<Module>/{Domain,Application,Http,Infrastructure}` | The plugin, a folder per module, each in the same four layers |
 | `src/Extension` | The extension API: the only classes add-ons may use |
-| `companions/orillacart-extensions` | The extensions and their script language, a plugin of its own on the core ([design 81](docs/designs/81-extensions-as-a-companion-plugin.md)): the same folders and rules inside; the core uses none of it |
+| `companions/orillacart-extensions` | OrillaCart Extensions: the extensions and their script language, a plugin of its own built on the public API alone, as another company's would be ([design 84](docs/designs/84-plugins-on-the-public-api.md)): the same layers and rules inside, a container, tables and libraries of its own |
 | `examples/orillacart-bookings` | The starter plugin for other companies: the public API used from outside, tested with the shop |
 | `config/services.php` | The container's wiring |
 | `migrations/` | Database migrations (`npm run db:diff` writes one from the mappings) |

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Integration;
+namespace OrillaCartExtensions\Tests\Integration;
 
 use OrillaCart\Catalog\Application\ShopCatalog;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
@@ -12,16 +12,18 @@ use OrillaCart\Exchange\Application\ProductsExport;
 use OrillaCart\Extension\Catalog\ProductDraft;
 use OrillaCart\Extension\Catalog\ProductItem;
 use OrillaCart\Jobs\Application\JobRunner;
-use OrillaCart\Packages\Application\Adapters\ScriptedFieldColumn;
-use OrillaCart\Packages\Application\ExtensionWork;
-use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Application\ScriptedRegistrant;
 use OrillaCart\Platform\WordPress\Extensions\RunAddOnWork;
 use OrillaCart\Records\Application\RecordFields;
 use OrillaCart\Records\Application\RecordFieldsContext;
 use OrillaCart\Search\Application\DocumentBuilder;
 use OrillaCart\Search\Application\Dto\DocumentOption;
 use OrillaCart\Shared\Files\CsvFile;
+use OrillaCart\Tests\Integration\RestTestCase;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedFieldColumn;
+use OrillaCartExtensions\Packages\Application\ExtensionWork;
+use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Application\ScriptedRegistrant;
+use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
 
 /**
  * Design 56: an extension's own records and its fields on the shop's, queried on indexed fields; its handlers
@@ -230,8 +232,7 @@ final class ScriptedObjectsTest extends RestTestCase
     {
         $this->call('later', ['Ada']);
         do_action('orillacart_order_placed', 4242);
-        $work = self::kernel()->container()->get(ExtensionWork::class);
-        self::assertInstanceOf(ExtensionWork::class, $work);
+        $work = OnTheSite::get(ExtensionWork::class);
         $work->schedules();
         $work->schedules();
         self::assertSame(0, $this->call('count_open'), 'nothing ran yet: the handlers wait for the queue');
@@ -328,11 +329,9 @@ final class ScriptedObjectsTest extends RestTestCase
             self::assertContains("{$id},5,wool", $lines, 'the fields as cells of the file');
 
             $container = self::kernel()->container();
-            $packages = $container->get(PackageService::class);
-            $registrant = $container->get(ScriptedRegistrant::class);
+            $packages = OnTheSite::get(PackageService::class, $container);
+            $registrant = OnTheSite::get(ScriptedRegistrant::class, $container);
             $fields = $container->get(RecordFields::class);
-            self::assertInstanceOf(PackageService::class, $packages);
-            self::assertInstanceOf(ScriptedRegistrant::class, $registrant);
             self::assertInstanceOf(RecordFields::class, $fields);
             $column = null;
             foreach ($packages->loaded() as $loaded) {

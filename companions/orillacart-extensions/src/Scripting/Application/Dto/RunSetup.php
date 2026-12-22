@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application\Dto;
+namespace OrillaCartExtensions\Scripting\Application\Dto;
 
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Application\Recorder;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\Recorder;
 
 /**
  * What a loaded script runs with (Scripts::load): its budget and grant, the host it calls, a recording of the run,

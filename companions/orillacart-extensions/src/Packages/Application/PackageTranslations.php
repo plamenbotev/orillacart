@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Rest\Refused;
 use OrillaCart\Extension\Translation\Language;
-use OrillaCart\Packages\Application\Dto\ExtensionWord;
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Packages\Domain\PackageNotFound;
-use OrillaCart\Packages\Domain\PackageRepository;
-use OrillaCart\Packages\Domain\PackageRuleViolation;
+use OrillaCartExtensions\Packages\Application\Dto\ExtensionWord;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\PackageNotFound;
+use OrillaCartExtensions\Packages\Domain\PackageRepository;
+use OrillaCartExtensions\Packages\Domain\PackageRuleViolation;
 
 /**
  * An extension's words and their translations, for the Extensions screen, the assistant and an export (design

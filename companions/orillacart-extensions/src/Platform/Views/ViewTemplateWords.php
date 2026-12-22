@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Platform\Views;
+namespace OrillaCartExtensions\Platform\Views;
 
-use OrillaCart\Packages\Application\TemplateWords;
-use OrillaCart\Scripting\Application\ExtensionMarkup;
-use OrillaCart\Scripting\Domain\ScriptError;
-use OrillaCart\Scripting\Domain\View\ViewNode;
-use OrillaCart\Scripting\Domain\View\ViewParser;
-use OrillaCart\Scripting\Domain\View\ViewSyntaxError;
+use OrillaCartExtensions\Packages\Application\TemplateWords;
+use OrillaCartExtensions\Scripting\Application\ExtensionMarkup;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Scripting\Domain\View\ViewNode;
+use OrillaCartExtensions\Scripting\Domain\View\ViewParser;
+use OrillaCartExtensions\Scripting\Domain\View\ViewSyntaxError;
 
 /**
  * An extension's templates read as the shop renders them (design 83): their words for translators (design 57),

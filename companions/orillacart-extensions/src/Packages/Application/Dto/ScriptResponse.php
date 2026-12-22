@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Dto;
+namespace OrillaCartExtensions\Packages\Application\Dto;
 
 /** What a route's or a page's handler answers with, made by the `respond` namespace. */
 final readonly class ScriptResponse

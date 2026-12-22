@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Integration;
 
-use OrillaCart\Packages\Infrastructure\WordPress\Admin\ExtensionFilesHealth;
-use OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles;
 use OrillaCart\Platform\WordPress\Logging\DebugLogHealth;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\Admin\ExtensionFilesHealth;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\UploadedAssetFiles;
+use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
 
 /**
  * Tools → Site Health on the wp-env site: each of the shop's checks runs and says something, and Info lists
@@ -62,8 +63,7 @@ final class SiteHealthTest extends RestTestCase
         $route = static fn(mixed $pre, array $args, string $url): mixed => str_starts_with($url, $home . '/') ? self::fetch('http://tests-wordpress' . substr($url, \strlen($home))) : $pre;
         add_filter('pre_http_request', $route, 10, 3);
         $files = new UploadedAssetFiles();
-        $assets = self::kernel()->container()->get(\OrillaCart\Packages\Application\ExtensionAssets::class);
-        self::assertInstanceOf(\OrillaCart\Packages\Application\ExtensionAssets::class, $assets);
+        $assets = OnTheSite::get(\OrillaCartExtensions\Packages\Application\ExtensionAssets::class);
         try {
             $serving = $files->serving(true);
         } finally {

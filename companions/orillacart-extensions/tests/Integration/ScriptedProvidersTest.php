@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Integration;
+namespace OrillaCartExtensions\Tests\Integration;
 
 use OrillaCart\Extension\Payment\Notification;
 use OrillaCart\Extension\Payment\PaymentReturn;
@@ -13,12 +13,14 @@ use OrillaCart\Extension\Settings;
 use OrillaCart\Extension\Shipping\PickupQuery;
 use OrillaCart\Extension\Shipping\Shipment;
 use OrillaCart\Extension\Shipping\ShipmentItem;
-use OrillaCart\Packages\Application\Adapters\ScriptedCourier;
-use OrillaCart\Packages\Application\Adapters\ScriptedPaymentGateway;
-use OrillaCart\Packages\Application\Adapters\ScriptedRefundingGateway;
-use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Application\ScriptedRegistrant;
-use OrillaCart\Packages\Domain\Package;
+use OrillaCart\Tests\Integration\RestTestCase;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedCourier;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedPaymentGateway;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedRefundingGateway;
+use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Application\ScriptedRegistrant;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
 
 /**
  * Design 56: a payment gateway and a shipping method written as scripts answer the add-on API's contracts through
@@ -92,11 +94,9 @@ final class ScriptedProvidersTest extends RestTestCase
         $this->actAs('administrator');
         // One container: the registrant's runner and the test read the same entities.
         $container = self::kernel()->container();
-        $packages = $container->get(PackageService::class);
-        \assert($packages instanceof PackageService);
+        $packages = OnTheSite::get(PackageService::class, $container);
         $this->packages = $packages;
-        $registrant = $container->get(ScriptedRegistrant::class);
-        \assert($registrant instanceof ScriptedRegistrant);
+        $registrant = OnTheSite::get(ScriptedRegistrant::class, $container);
         $this->registrant = $registrant;
         foreach ($this->packages->all() as $existing) {
             $this->packages->uninstall($existing->id);
@@ -277,28 +277,28 @@ final class ScriptedProvidersTest extends RestTestCase
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
 
         $rule = $this->provider('no_thirteen');
-        self::assertInstanceOf(\OrillaCart\Packages\Application\Adapters\ScriptedCartRule::class, $rule);
+        self::assertInstanceOf(\OrillaCartExtensions\Packages\Application\Adapters\ScriptedCartRule::class, $rule);
         $refusals = $rule->check(new \OrillaCart\Extension\Cart\CheckedCart(null, [new \OrillaCart\Extension\Cart\CheckedLine(3, 10, null, null, 'Lamp', 13, '5.00')], 'EUR'));
         self::assertSame([[3, 'Not thirteen of Lamp.']], array_map(static fn($r): array => [$r->lineId, $r->message], $refusals));
 
         $fee = $this->provider('handling');
-        self::assertInstanceOf(\OrillaCart\Packages\Application\Adapters\ScriptedOrderFee::class, $fee);
+        self::assertInstanceOf(\OrillaCartExtensions\Packages\Application\Adapters\ScriptedOrderFee::class, $fee);
         $query = new \OrillaCart\Extension\Checkout\FeeQuery([], '15.00', '0', null, null, 'BG', null, 'EUR');
         self::assertSame(['Small order', '2.5000'], [$fee->fee($query)?->label, $fee->fee($query)?->amount]);
         self::assertNull($fee->fee(new \OrillaCart\Extension\Checkout\FeeQuery([], '25.00', '0', null, null, 'BG', null, 'EUR')));
 
         $bulk = $this->provider('bulk');
-        self::assertInstanceOf(\OrillaCart\Packages\Application\Adapters\ScriptedPriceAdjuster::class, $bulk);
+        self::assertInstanceOf(\OrillaCartExtensions\Packages\Application\Adapters\ScriptedPriceAdjuster::class, $bulk);
         self::assertSame('9.0000', $bulk->adjust(new \OrillaCart\Extension\Pricing\PriceQuery(1, null, 10, null, '10.00', '10.00', 'EUR')));
         self::assertNull($bulk->adjust(new \OrillaCart\Extension\Pricing\PriceQuery(1, null, 2, null, '10.00', '10.00', 'EUR')));
 
         $loyalty = $this->provider('loyalty');
-        self::assertInstanceOf(\OrillaCart\Packages\Application\Adapters\ScriptedOrderAdjuster::class, $loyalty);
+        self::assertInstanceOf(\OrillaCartExtensions\Packages\Application\Adapters\ScriptedOrderAdjuster::class, $loyalty);
         self::assertSame([['Loyalty', '-1.0000', 'a regular']], array_map(static fn($a): array => [$a->label, $a->amount, $a->reason], $loyalty->adjust(new \OrillaCart\Extension\Pricing\AdjustmentQuery([], 'EUR', 7))));
         self::assertSame([['Points', '-2.0000', '200 points']], array_map(static fn($a): array => [$a->label, $a->amount, $a->reason], $loyalty->adjust(new \OrillaCart\Extension\Pricing\AdjustmentQuery([], 'EUR', null, fields: ['use_points' => '1']))), 'the checkout answers reach the adjuster (PLAN 351)');
 
         $field = $this->provider('vat_office');
-        self::assertInstanceOf(\OrillaCart\Packages\Application\Adapters\ScriptedFieldCheck::class, $field);
+        self::assertInstanceOf(\OrillaCartExtensions\Packages\Application\Adapters\ScriptedFieldCheck::class, $field);
         $declared = $field->field();
         self::assertSame(['vat_office', 'VAT office', 'choice', 'billing', ['sofia' => 'Sofia', 'varna' => 'Varna']], [$declared->id, $declared->label, $declared->kind, $declared->section, $declared->choices]);
         $check = $declared->check;
@@ -308,28 +308,28 @@ final class ScriptedProvidersTest extends RestTestCase
 
         $order = new \OrillaCart\Extension\Order\OrderSummary(100, 'processing', new \DateTimeImmutable('2026-11-07'), null, 'ada@example.com', 7, new \OrillaCart\Extension\Order\OrderAddress('Ada', 'L', '1 St', 'Sofia', '1000', 'BG', null, ''), null, [new \OrillaCart\Extension\Order\OrderLine(10, null, null, 'Lamp', 1, '5.00', '5.00', '0.83')], '5.00', '0', '0', '0.83', '5.00', '0', 'EUR', null, null, null, '', []);
         $action = $this->provider('ping_warehouse');
-        self::assertInstanceOf(\OrillaCart\Packages\Application\Adapters\ScriptedOrderAction::class, $action);
+        self::assertInstanceOf(\OrillaCartExtensions\Packages\Application\Adapters\ScriptedOrderAction::class, $action);
         self::assertSame(['Ping the warehouse', true, 'Pinged for #100 (1 lines)'], [$action->label(), $action->isAvailable($order), $action->run($order)]);
 
         $column = $this->provider('warehouse_ref');
-        self::assertInstanceOf(\OrillaCart\Packages\Application\Adapters\ScriptedColumn::class, $column);
+        self::assertInstanceOf(\OrillaCartExtensions\Packages\Application\Adapters\ScriptedColumn::class, $column);
         self::assertSame(['Warehouse', 'W-100'], [$column->label(), $column->value($order)]);
         $shelf = $this->provider('shelf');
-        self::assertInstanceOf(\OrillaCart\Packages\Application\Adapters\ScriptedColumn::class, $shelf);
+        self::assertInstanceOf(\OrillaCartExtensions\Packages\Application\Adapters\ScriptedColumn::class, $shelf);
         self::assertSame('S-10', $shelf->value(new \OrillaCart\Extension\Catalog\ProductItem(10, null, 'Lamp', null, '5.00')));
 
         $filter = $this->provider('warehouse_sent');
-        self::assertInstanceOf(\OrillaCart\Packages\Application\Adapters\ScriptedFilter::class, $filter);
+        self::assertInstanceOf(\OrillaCartExtensions\Packages\Application\Adapters\ScriptedFilter::class, $filter);
         self::assertSame(['Sent to the warehouse', true, [100], []], [$filter->label(), $filter->searches(), $filter->findOrders('W-100'), $filter->findOrders('nope')]);
 
         $home = $this->provider('warehouse_home');
-        self::assertInstanceOf(\OrillaCart\Packages\Application\Adapters\ScriptedHomeContributor::class, $home);
+        self::assertInstanceOf(\OrillaCartExtensions\Packages\Application\Adapters\ScriptedHomeContributor::class, $home);
         // Each begins with whose it is, in the shop's words, so none reads as the shop's own (PLAN 969, 975).
         self::assertSame(['Extension “Scripted providers” (scripted): Pallets', '12'], [$home->tiles()[0]->label ?? null, $home->tiles()[0]->value ?? null]);
         self::assertSame(['Extension “Scripted providers” (scripted): A pallet waits', 'info'], [$home->needsYou()[0]->text ?? null, $home->needsYou()[0]->tone ?? null]);
 
         $banner = $this->provider('store_banner');
-        self::assertInstanceOf(\OrillaCart\Packages\Application\Adapters\ScriptedSiteBlock::class, $banner);
+        self::assertInstanceOf(\OrillaCartExtensions\Packages\Application\Adapters\ScriptedSiteBlock::class, $banner);
         self::assertSame(['Store banner', 'A line for every page.'], [$banner->title(), $banner->description()]);
         self::assertSame([['heading', 'text', 'Heading'], ['size', 'choice', 'Size'], ['loud', 'boolean', 'Loud']], array_map(static fn($s): array => [$s->key, $s->type, $s->label], $banner->settings()));
         self::assertSame(['small' => 'Small', 'big' => 'Big'], $banner->settings()[1]->choices);
@@ -337,10 +337,10 @@ final class ScriptedProvidersTest extends RestTestCase
         self::assertMatchesRegularExpression('~^<div class="orillacart-extension" data-orillacart-extension="scripted" style="contain: paint; isolation: isolate"><p class="banner big">Hi &amp; welcome(alert\(1\))?</p></div>$~', $banner->render(['heading' => 'Hi & welcome', 'size' => 'big']), 'cleaned as a post: the script tag goes');
 
         $tool = $this->provider('warehouse_lookup');
-        self::assertInstanceOf(\OrillaCart\Packages\Application\Adapters\ScriptedAssistantTool::class, $tool);
+        self::assertInstanceOf(\OrillaCartExtensions\Packages\Application\Adapters\ScriptedAssistantTool::class, $tool);
         self::assertSame(['warehouse_lookup', 'scripted', 'Look up a pallet', true, null, ['pallet']], [$tool->name(), $tool->addOn(), $tool->title(), $tool->readOnly(), $tool->risk(), $tool->inputSchema()['required'] ?? null]);
         $short = $this->provider('warehouse_count');
-        self::assertInstanceOf(\OrillaCart\Packages\Application\Adapters\ScriptedAssistantTool::class, $short);
+        self::assertInstanceOf(\OrillaCartExtensions\Packages\Application\Adapters\ScriptedAssistantTool::class, $short);
         self::assertSame(['type' => 'object', 'properties' => ['bay' => ['type' => 'string', 'description' => 'The bay\'s letter'], 'limit' => ['type' => 'number'], 'kinds' => ['type' => 'string', 'enum' => ['euro', 'half']]], 'required' => ['bay']], $short->inputSchema(), 'the short form of the object fields is a JSON schema (PLAN 372)');
         self::assertSame(['pallet' => 'P1', 'bay' => 4, 'by' => 5], $tool->run(['pallet' => 'P1'], new \OrillaCart\Extension\Assistant\ToolCall(5, null)));
         try {
@@ -351,13 +351,13 @@ final class ScriptedProvidersTest extends RestTestCase
         }
 
         $block = $this->provider('shelf_note');
-        self::assertInstanceOf(\OrillaCart\Packages\Application\Adapters\ScriptedProductBlock::class, $block);
+        self::assertInstanceOf(\OrillaCartExtensions\Packages\Application\Adapters\ScriptedProductBlock::class, $block);
         $html = $block->render(new \OrillaCart\Extension\Storefront\ShownProduct(10, 'Lamp <3', '/lamp', null, '5.00', null, true, 3, null, 0), []);
         self::assertStringContainsString('Lamp &lt;3', $html);
         self::assertStringNotContainsString('<script', $html, 'cleaned as a post is');
 
         $list = $this->provider('crm');
-        self::assertInstanceOf(\OrillaCart\Packages\Application\Adapters\ScriptedMailingList::class, $list);
+        self::assertInstanceOf(\OrillaCartExtensions\Packages\Application\Adapters\ScriptedMailingList::class, $list);
         $list->subscribe(new \OrillaCart\Extension\Marketing\Subscriber('ada@example.com', 'Ada', 'L', 'yes', new \DateTimeImmutable(), 'checkout'));
         try {
             $list->subscribe(new \OrillaCart\Extension\Marketing\Subscriber('x@bounce.example', 'X', 'Y', 'yes', new \DateTimeImmutable(), 'checkout'));
@@ -368,7 +368,7 @@ final class ScriptedProvidersTest extends RestTestCase
         self::assertSame(0, $this->packages->package('scripted')->failures, 'none of these counted as a failure');
     }
 
-    private function provider(string $id): \OrillaCart\Packages\Application\Adapters\ScriptedProvider
+    private function provider(string $id): \OrillaCartExtensions\Packages\Application\Adapters\ScriptedProvider
     {
         foreach ($this->packages->loaded() as $loaded) {
             foreach ($this->registrant->providers($loaded) as $provider) {

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application\Nodes;
+namespace OrillaCartExtensions\Scripting\Application\Nodes;
 
-use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Application\Frame;
-use OrillaCart\Scripting\Domain\Catchable;
+use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Frame;
+use OrillaCartExtensions\Scripting\Domain\Catchable;
 
 /** `try … catch e`: what the script may catch (Catchable); a limit of the host is never one of them. */
 final readonly class TryCatch extends Line

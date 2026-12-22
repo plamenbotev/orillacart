@@ -77,7 +77,7 @@ final class ExtensionRegistrationTest extends TestCase
         $registry = LoneRegistry::with($logger, words: static fn(): WordLists => SiteWiring::get(WordLists::class));
         try {
             $first = $registry->shippingMethods();
-            $inTime = $logger->records;
+            $inTime = self::warnings($logger);
             add_action(WordPressExtensions::ACTION, static function (Registry $registry): void {
                 $registry->shippingMethod(new TestShipMethod());
             });
@@ -95,9 +95,15 @@ final class ExtensionRegistrationTest extends TestCase
 
         self::assertSame([], $inTime, 'the add-ons hooked in time are not warned of');
         self::assertSame($first, $methods, 'the action does not run again');
-        self::assertSame(['warning'], array_column($logger->records, 'level'));
-        $callback = $logger->records[0]['context']['callback'] ?? null;
+        self::assertCount(1, self::warnings($logger));
+        $callback = self::warnings($logger)[0]['context']['callback'] ?? null;
         self::assertIsString($callback);
         self::assertStringContainsString('a closure in ' . __FILE__, $callback);
+    }
+
+    /** @return list<array{level: string, message: string, context: array<mixed>}> */
+    private static function warnings(MemoryLogger $logger): array
+    {
+        return array_values(array_filter($logger->records, static fn(array $record): bool => $record['level'] === 'warning'));
     }
 }

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 /**
  * Visitors' answers from public GET routes that declare `cache: seconds` (design 74), kept by the request and

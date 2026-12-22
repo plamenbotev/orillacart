@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Scripting;
+namespace OrillaCartExtensions\Tests\Unit\Scripting;
 
-use OrillaCart\Scripting\Application\CompiledScript;
-use OrillaCart\Scripting\Application\Compiler;
-use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Application\Dto\Grant;
-use OrillaCart\Scripting\Application\Dto\HostFunction;
-use OrillaCart\Scripting\Application\Host\Builtins;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Application\Recorder;
-use OrillaCart\Scripting\Application\Scripts;
-use OrillaCart\Scripting\Domain\Parser;
-use OrillaCart\Scripting\Domain\ScriptError;
-use OrillaCart\Scripting\Domain\ScriptFailure;
-use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use OrillaCartExtensions\Scripting\Application\CompiledScript;
+use OrillaCartExtensions\Scripting\Application\Compiler;
+use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Dto\Grant;
+use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
+use OrillaCartExtensions\Scripting\Application\Host\Builtins;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\Recorder;
+use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Scripting\Domain\Parser;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Scripting\Domain\ScriptFailure;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -172,7 +172,7 @@ final class DebuggerTest extends TestCase
 
     private function load(?Recorder $recorder = null): CompiledScript
     {
-        return $this->scripts->load(self::SCRIPT, 'dbg', \OrillaCart\Scripting\Application\Dto\RunSetup::granted(new Grant('dbg', ['http'], ['api.example']))->recordedBy($recorder));
+        return $this->scripts->load(self::SCRIPT, 'dbg', \OrillaCartExtensions\Scripting\Application\Dto\RunSetup::granted(new Grant('dbg', ['http'], ['api.example']))->recordedBy($recorder));
     }
 
     private function compilerOf(): Compiler

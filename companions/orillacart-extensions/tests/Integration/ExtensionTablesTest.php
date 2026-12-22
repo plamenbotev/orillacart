@@ -2,17 +2,19 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Integration;
+namespace OrillaCartExtensions\Tests\Integration;
 
-use OrillaCart\Packages\Application\ExtensionAssets;
-use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Domain\ExtensionsNotReady;
-use OrillaCart\Packages\Infrastructure\Database\ExtensionTables;
 use OrillaCart\Platform\Doctrine\DatabaseConfig;
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\Lifecycle\PluginLifecycle;
+use OrillaCart\Platform\WordPress\Extensions\AddedRoute;
 use OrillaCart\Platform\WordPress\Extensions\AddOnTables;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
+use OrillaCart\Tests\Integration\AddOnTablesAgain;
+use OrillaCart\Tests\Integration\SiteContext;
+use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Infrastructure\Database\ExtensionTables;
+use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -41,20 +43,15 @@ final class ExtensionTablesTest extends TestCase
         AddOnTablesAgain::make();
     }
 
-    public function testBeforeTheShopsOwnTablesThereAreNoExtensionsAndTheShopGoesOn(): void
+    public function testBeforeTheShopsOwnTablesThePluginIsLeftOutAndTheShopGoesOn(): void
     {
         $container = new Kernel(SiteContext::now())->container();
-        $packages = $container->get(PackageService::class);
-        self::assertInstanceOf(PackageService::class, $packages);
+        $shop = $container->get(WordPressExtensions::class);
+        self::assertInstanceOf(WordPressExtensions::class, $shop);
 
-        self::assertSame([], $packages->loaded());
-        self::assertSame(0, $packages->stopped());
-        $assets = $container->get(ExtensionAssets::class);
-        self::assertInstanceOf(ExtensionAssets::class, $assets);
-        self::assertSame([], $assets->publishAll(), 'what is on the web stays');
-
-        $this->expectException(ExtensionsNotReady::class);
-        $packages->all();
+        $shop->collected();
+        self::assertSame([], array_filter($shop->routes(), static fn(AddedRoute $route): bool => str_contains($route->definition->path, '/extensions')), 'none of its routes');
+        self::assertNotSame([], $shop->paymentGateways(), 'what others registered works');
     }
 
     public function testTheRequestThatUpgradesTheShopMakesThem(): void
@@ -71,8 +68,7 @@ final class ExtensionTablesTest extends TestCase
 
         self::assertSame(\count(ExtensionTables::STEPS), AddOnTables::stepsDone(get_option(AddOnTables::OPTION), ExtensionTables::NAME));
         self::assertSame(self::table('packages'), $this->found(self::table('packages')));
-        $packages = new Kernel(SiteContext::now())->container()->get(PackageService::class);
-        self::assertInstanceOf(PackageService::class, $packages);
+        $packages = OnTheSite::get(PackageService::class);
         self::assertSame([], $packages->all());
     }
 

@@ -2,25 +2,25 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Scripting;
+namespace OrillaCartExtensions\Tests\Unit\Scripting;
 
-use OrillaCart\Platform\Views\ViewTemplateWords;
-use OrillaCart\Scripting\Application\Views;
-use OrillaCart\Scripting\Domain\BudgetExceeded;
-use OrillaCart\Scripting\Domain\CleanHtml;
-use OrillaCart\Scripting\Domain\Money;
-use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Scripting\Domain\ScriptError;
-use OrillaCart\Scripting\Domain\View\ViewParser;
-use OrillaCart\Scripting\Domain\View\ViewSyntaxError;
 use OrillaCart\Settings\Domain\DimensionUnit;
 use OrillaCart\Settings\Domain\StoreSettings;
 use OrillaCart\Settings\Domain\WeightUnit;
 use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Tests\Fixtures\Extension\ShopInMemory;
-use OrillaCart\Tests\Fixtures\Scripting\AllowListHtmlCleaner;
-use OrillaCart\Tests\Fixtures\Scripting\MarkupInMemory;
-use OrillaCart\Tests\Fixtures\Scripting\TemplatesInMemory;
+use OrillaCartExtensions\Platform\Views\ViewTemplateWords;
+use OrillaCartExtensions\Scripting\Application\Views;
+use OrillaCartExtensions\Scripting\Domain\BudgetExceeded;
+use OrillaCartExtensions\Scripting\Domain\CleanHtml;
+use OrillaCartExtensions\Scripting\Domain\Money;
+use OrillaCartExtensions\Scripting\Domain\Ops;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Scripting\Domain\View\ViewParser;
+use OrillaCartExtensions\Scripting\Domain\View\ViewSyntaxError;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\AllowListHtmlCleaner;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\MarkupInMemory;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\TemplatesInMemory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

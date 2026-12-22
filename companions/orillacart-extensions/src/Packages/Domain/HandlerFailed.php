@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Domain;
+namespace OrillaCartExtensions\Packages\Domain;
 
 /**
  * A handler of an extension did not answer: it failed on purpose (`fail unavailable(…)`, `fail refused(…)`), or

@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application\Host;
+namespace OrillaCartExtensions\Scripting\Application\Host;
 
-use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Application\Dto\HostFunction;
-use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
+use OrillaCartExtensions\Scripting\Domain\Ops;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
 
 /**
  * `crypto`: what a script needs to tell a provider's signed message from a made-up one: the HMAC a provider signs

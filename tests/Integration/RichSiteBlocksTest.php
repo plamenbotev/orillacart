@@ -8,13 +8,14 @@ use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Extension\Setting;
 use OrillaCart\Extension\Storefront\BlockPlace;
-use OrillaCart\Packages\Application\Adapters\ScriptedBlockPattern;
-use OrillaCart\Packages\Application\Adapters\ScriptedProvider;
-use OrillaCart\Packages\Application\Adapters\ScriptedSiteBlock;
-use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Application\ScriptedRegistrant;
 use OrillaCart\Platform\WordPress\Storefront\AddOnBlockPatterns;
 use OrillaCart\Storefront\Infrastructure\WordPress\Hooks\AddOnSiteBlocks;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedBlockPattern;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedProvider;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedSiteBlock;
+use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Application\ScriptedRegistrant;
+use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
 
 /**
  * Design 73: blocks for complex layouts. A site block's own kinds of settings, checked as the block gets them; blocks
@@ -71,11 +72,9 @@ final class RichSiteBlocksTest extends RestTestCase
         parent::setUp();
         $this->actAs('administrator');
         $container = self::kernel()->container();
-        $packages = $container->get(PackageService::class);
-        \assert($packages instanceof PackageService);
+        $packages = OnTheSite::get(PackageService::class, $container);
         $this->packages = $packages;
-        $registrant = $container->get(ScriptedRegistrant::class);
-        \assert($registrant instanceof ScriptedRegistrant);
+        $registrant = OnTheSite::get(ScriptedRegistrant::class, $container);
         $this->registrant = $registrant;
         $this->request('DELETE', '/addons/extensions/blocks', nonce: true);
         $installed = $this->request('POST', '/addons/extensions', ['id' => 'blocks', 'name' => 'Blocks', 'files' => [
@@ -279,7 +278,7 @@ final class RichSiteBlocksTest extends RestTestCase
 
     public function testTheGuidesLayoutBlockPassesTheCheck(): void
     {
-        $guide = (string) file_get_contents(\dirname(__DIR__, 2) . '/docs/extension-scripts-guide.md');
+        $guide = (string) file_get_contents(\dirname(__DIR__, 2) . '/companions/orillacart-extensions/docs/extension-scripts-guide.md');
         $start = strpos($guide, "site_block \"tabs\" {\n  title: \"Tabs\"\n");
         self::assertIsInt($start);
         $end = strpos($guide, '```', $start);

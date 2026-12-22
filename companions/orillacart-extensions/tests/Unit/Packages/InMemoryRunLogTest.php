@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages;
+namespace OrillaCartExtensions\Tests\Unit\Packages;
 
-use OrillaCart\Packages\Application\RunLog;
-use OrillaCart\Tests\Fixtures\Packages\InMemoryRunLog;
-use OrillaCart\Tests\Fixtures\Packages\RunLogContract;
+use OrillaCartExtensions\Packages\Application\RunLog;
+use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryRunLog;
+use OrillaCartExtensions\Tests\Fixtures\Packages\RunLogContract;
 
 /** The tests' own, to the same contract as the database's (DatabaseRunLogTest). */
 final class InMemoryRunLogTest extends RunLogContract

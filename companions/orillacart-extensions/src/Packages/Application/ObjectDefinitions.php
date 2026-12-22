@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Data\ObjectQuery;
 use OrillaCart\Extension\Data\ShopRecord;
 use OrillaCart\Extension\Data\StorePart;
-use OrillaCart\Packages\Application\Dto\PackageManifest;
-use OrillaCart\Scripting\Application\Host\TimeFunctions;
-use OrillaCart\Scripting\Domain\EmptyMap;
-use OrillaCart\Scripting\Domain\Money;
-use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
+use OrillaCartExtensions\Scripting\Application\Host\TimeFunctions;
+use OrillaCartExtensions\Scripting\Domain\EmptyMap;
+use OrillaCartExtensions\Scripting\Domain\Money;
+use OrillaCartExtensions\Scripting\Domain\Ops;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
 
 /**
  * What an extension declared about its objects and fields, read from its manifest: the fields of each object

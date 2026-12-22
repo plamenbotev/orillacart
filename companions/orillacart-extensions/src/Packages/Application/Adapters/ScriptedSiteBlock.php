@@ -2,22 +2,22 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Adapters;
+namespace OrillaCartExtensions\Packages\Application\Adapters;
 
 use OrillaCart\Extension\Markup\Markup;
 use OrillaCart\Extension\Setting;
 use OrillaCart\Extension\Storefront\BlockEditor;
 use OrillaCart\Extension\Storefront\BlockPlace;
 use OrillaCart\Extension\Storefront\PlacedSiteBlock;
-use OrillaCart\Packages\Application\Dto\LoadedPackage;
-use OrillaCart\Packages\Application\Dto\PackageManifest;
-use OrillaCart\Packages\Application\ExtensionAssets;
-use OrillaCart\Packages\Application\ExtensionBox;
-use OrillaCart\Packages\Application\ExtensionFrames;
-use OrillaCart\Packages\Application\ScriptRunner;
-use OrillaCart\Packages\Application\ShownViews;
-use OrillaCart\Packages\Application\Values;
-use OrillaCart\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
+use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
+use OrillaCartExtensions\Packages\Application\ExtensionAssets;
+use OrillaCartExtensions\Packages\Application\ExtensionBox;
+use OrillaCartExtensions\Packages\Application\ExtensionFrames;
+use OrillaCartExtensions\Packages\Application\ScriptRunner;
+use OrillaCartExtensions\Packages\Application\ShownViews;
+use OrillaCartExtensions\Packages\Application\Values;
+use OrillaCartExtensions\Packages\Domain\HandlerFailed;
 
 /**
  * `site_block "id" { title, description, settings: { heading: text { label: "Heading" } },

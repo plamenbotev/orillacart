@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages;
+namespace OrillaCartExtensions\Tests\Unit\Packages;
 
 use OrillaCart\Extension\Event\OnEvent;
 use OrillaCart\Extension\Event\ShopEvent;
-use OrillaCart\Packages\Application\ErasureNotices;
-use OrillaCart\Packages\Infrastructure\WordPress\ScriptedEvents;
-use OrillaCart\Scripting\Application\ScriptReference;
+use OrillaCartExtensions\Packages\Application\ErasureNotices;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\ScriptedEvents;
+use OrillaCartExtensions\Scripting\Application\ScriptReference;
 use PHPUnit\Framework\TestCase;
 
 /** The events `on` hears of are the shop's (Extension\Event\ShopEvent), written once more for the language. */

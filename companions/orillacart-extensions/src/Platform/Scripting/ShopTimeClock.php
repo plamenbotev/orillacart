@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Platform\Scripting;
+namespace OrillaCartExtensions\Platform\Scripting;
 
 use Psr\Clock\ClockInterface;
 

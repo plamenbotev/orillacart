@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application\Nodes;
+namespace OrillaCartExtensions\Scripting\Application\Nodes;
 
 /** The program's own functions by name, for the calls among them: filled once the Engine has made them all. */
 final class Functions

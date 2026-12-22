@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\WordPress;
+namespace OrillaCartExtensions\Packages\Infrastructure\WordPress;
 
-use OrillaCart\Packages\Application\Dto\ListedExtension;
-use OrillaCart\Packages\Application\RunningExtensions;
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Packages\Domain\PackageState;
+use OrillaCartExtensions\Packages\Application\Dto\ListedExtension;
+use OrillaCartExtensions\Packages\Application\RunningExtensions;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\PackageState;
 
 /**
  * The list and its mark as two options of the site, read with the options every request reads anyway. The mark

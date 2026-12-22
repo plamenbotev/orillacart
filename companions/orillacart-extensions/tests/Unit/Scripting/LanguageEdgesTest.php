@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Scripting;
+namespace OrillaCartExtensions\Tests\Unit\Scripting;
 
-use OrillaCart\Scripting\Application\Compiler;
-use OrillaCart\Scripting\Application\Host\Builtins;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Application\Scripts;
-use OrillaCart\Scripting\Domain\Parser;
-use OrillaCart\Scripting\Domain\ScriptFailure;
-use OrillaCart\Scripting\Domain\SyntaxError;
-use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use OrillaCartExtensions\Scripting\Application\Compiler;
+use OrillaCartExtensions\Scripting\Application\Host\Builtins;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Scripting\Domain\Parser;
+use OrillaCartExtensions\Scripting\Domain\ScriptFailure;
+use OrillaCartExtensions\Scripting\Domain\SyntaxError;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
 
 /** The edges smoothed after the first extensions were written: separators, `fail` as a value, `assert`. */
@@ -85,7 +85,7 @@ final class LanguageEdgesTest extends TestCase
         }
     }
 
-    private static function load(string $source): \OrillaCart\Scripting\Application\CompiledScript
+    private static function load(string $source): \OrillaCartExtensions\Scripting\Application\CompiledScript
     {
         $catalog = HostCatalog::of(new Builtins()->functions());
 
@@ -95,11 +95,11 @@ final class LanguageEdgesTest extends TestCase
     /** Design 61: money formats as a number does, and |amount writes it for an API. */
     public function testMoneyIsFormattedAsANumberAndWrittenAsAnAmount(): void
     {
-        $price = \OrillaCart\Scripting\Domain\Money::of('1450.5');
-        self::assertSame('1,450.50', \OrillaCart\Scripting\Domain\Ops::filter('number', $price, [2]));
-        self::assertSame('1450.50', \OrillaCart\Scripting\Domain\Ops::filter('amount', $price, []));
-        self::assertSame('1450.5000', \OrillaCart\Scripting\Domain\Ops::filter('amount', $price, [4]));
-        self::assertSame('3.00', \OrillaCart\Scripting\Domain\Ops::filter('amount', 3, []));
+        $price = \OrillaCartExtensions\Scripting\Domain\Money::of('1450.5');
+        self::assertSame('1,450.50', \OrillaCartExtensions\Scripting\Domain\Ops::filter('number', $price, [2]));
+        self::assertSame('1450.50', \OrillaCartExtensions\Scripting\Domain\Ops::filter('amount', $price, []));
+        self::assertSame('1450.5000', \OrillaCartExtensions\Scripting\Domain\Ops::filter('amount', $price, [4]));
+        self::assertSame('3.00', \OrillaCartExtensions\Scripting\Domain\Ops::filter('amount', 3, []));
     }
 
 }

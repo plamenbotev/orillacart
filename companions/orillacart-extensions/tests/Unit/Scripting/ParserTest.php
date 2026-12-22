@@ -2,27 +2,27 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Scripting;
+namespace OrillaCartExtensions\Tests\Unit\Scripting;
 
-use OrillaCart\Scripting\Domain\Ast\AssignStmt;
-use OrillaCart\Scripting\Domain\Ast\Binary;
-use OrillaCart\Scripting\Domain\Ast\Call;
-use OrillaCart\Scripting\Domain\Ast\Filter;
-use OrillaCart\Scripting\Domain\Ast\ForStmt;
-use OrillaCart\Scripting\Domain\Ast\IfStmt;
-use OrillaCart\Scripting\Domain\Ast\LetStmt;
-use OrillaCart\Scripting\Domain\Ast\Literal;
-use OrillaCart\Scripting\Domain\Ast\MapLit;
-use OrillaCart\Scripting\Domain\Ast\Member;
-use OrillaCart\Scripting\Domain\Ast\Name;
-use OrillaCart\Scripting\Domain\Ast\ReturnStmt;
-use OrillaCart\Scripting\Domain\Ast\Spec;
-use OrillaCart\Scripting\Domain\Ast\Str;
-use OrillaCart\Scripting\Domain\Ast\Ternary;
-use OrillaCart\Scripting\Domain\Ast\Test;
-use OrillaCart\Scripting\Domain\Ast\Unary;
-use OrillaCart\Scripting\Domain\Parser;
-use OrillaCart\Scripting\Domain\SyntaxError;
+use OrillaCartExtensions\Scripting\Domain\Ast\AssignStmt;
+use OrillaCartExtensions\Scripting\Domain\Ast\Binary;
+use OrillaCartExtensions\Scripting\Domain\Ast\Call;
+use OrillaCartExtensions\Scripting\Domain\Ast\Filter;
+use OrillaCartExtensions\Scripting\Domain\Ast\ForStmt;
+use OrillaCartExtensions\Scripting\Domain\Ast\IfStmt;
+use OrillaCartExtensions\Scripting\Domain\Ast\LetStmt;
+use OrillaCartExtensions\Scripting\Domain\Ast\Literal;
+use OrillaCartExtensions\Scripting\Domain\Ast\MapLit;
+use OrillaCartExtensions\Scripting\Domain\Ast\Member;
+use OrillaCartExtensions\Scripting\Domain\Ast\Name;
+use OrillaCartExtensions\Scripting\Domain\Ast\ReturnStmt;
+use OrillaCartExtensions\Scripting\Domain\Ast\Spec;
+use OrillaCartExtensions\Scripting\Domain\Ast\Str;
+use OrillaCartExtensions\Scripting\Domain\Ast\Ternary;
+use OrillaCartExtensions\Scripting\Domain\Ast\Test;
+use OrillaCartExtensions\Scripting\Domain\Ast\Unary;
+use OrillaCartExtensions\Scripting\Domain\Parser;
+use OrillaCartExtensions\Scripting\Domain\SyntaxError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

@@ -670,7 +670,7 @@ final class McpServerTest extends TestCase
             }
         };
 
-        $guide = new class implements \OrillaCart\Scripting\Application\ScriptGuide {
+        $guide = new class implements \OrillaCartExtensions\Scripting\Application\ScriptGuide {
             public function markdown(): string
             {
                 return "# Writing extension scripts\n";
@@ -683,9 +683,9 @@ final class McpServerTest extends TestCase
                 return "# REST API\n";
             }
         };
-        $guides = new \OrillaCart\Packages\Application\AssistantGuides(new \OrillaCart\Packages\Application\AddOnEventReference(new \OrillaCart\Scripting\Application\ScriptReference(\OrillaCart\Scripting\Application\HostCatalog::of([])), self::createStub(\OrillaCart\Extension\Event\Events::class)), $guide);
+        $guides = new \OrillaCartExtensions\Packages\Application\AssistantGuides(new \OrillaCartExtensions\Packages\Application\AddOnEventReference(new \OrillaCartExtensions\Scripting\Application\ScriptReference(\OrillaCartExtensions\Scripting\Application\HostCatalog::of([])), self::createStub(\OrillaCart\Extension\Event\Events::class)), $guide);
 
-        return new McpServer(new AssistantTools($sources, $authorization, $descriptions), $context, $this->states, $this->approvals, $restApi, LoneRegistry::with(new MemoryLogger(), [$guides]))->handle($message, $headers, $caller ?? new Caller(1, 7, false, new AssistantChoices(answer: AssistantChoices::IN_APP)));
+        return new McpServer(new AssistantTools($sources, $authorization, $descriptions), $context, $this->states, $this->approvals, $restApi, LoneRegistry::with(new MemoryLogger(), [$guides->register(...)]))->handle($message, $headers, $caller ?? new Caller(1, 7, false, new AssistantChoices(answer: AssistantChoices::IN_APP)));
     }
 
     /**

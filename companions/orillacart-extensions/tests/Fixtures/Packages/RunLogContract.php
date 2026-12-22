@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Fixtures\Packages;
+namespace OrillaCartExtensions\Tests\Fixtures\Packages;
 
-use OrillaCart\Packages\Application\RunLog;
-use OrillaCart\Packages\Domain\ExtensionRun;
+use OrillaCartExtensions\Packages\Application\RunLog;
+use OrillaCartExtensions\Packages\Domain\ExtensionRun;
 use PHPUnit\Framework\TestCase;
 
 /** What every log of the extensions' runs does, the site's and the tests' alike (PLAN 1314). */

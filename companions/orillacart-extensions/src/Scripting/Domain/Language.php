@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Domain;
+namespace OrillaCartExtensions\Scripting\Domain;
 
 /**
  * The version of the script language. It is frozen: a script written for a version reads the same, means the same

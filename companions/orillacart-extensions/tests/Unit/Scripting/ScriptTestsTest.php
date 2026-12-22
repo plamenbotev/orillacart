@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Scripting;
+namespace OrillaCartExtensions\Tests\Unit\Scripting;
 
-use OrillaCart\Packages\Application\ExtensionCache;
-use OrillaCart\Packages\Application\Host\ExtensionFunctions;
-use OrillaCart\Scripting\Application\Compiler;
-use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Application\Dto\Grant;
-use OrillaCart\Scripting\Application\Dto\HostFunction;
-use OrillaCart\Scripting\Application\Host\Builtins;
-use OrillaCart\Scripting\Application\Host\TimeFunctions;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Application\Scripts;
-use OrillaCart\Scripting\Application\ScriptTests;
-use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use OrillaCartExtensions\Packages\Application\ExtensionCache;
+use OrillaCartExtensions\Packages\Application\Host\ExtensionFunctions;
+use OrillaCartExtensions\Scripting\Application\Compiler;
+use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Dto\Grant;
+use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
+use OrillaCartExtensions\Scripting\Application\Host\Builtins;
+use OrillaCartExtensions\Scripting\Application\Host\TimeFunctions;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Scripting\Application\ScriptTests;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\Clock\MockClock;
@@ -90,7 +90,7 @@ final class ScriptTestsTest extends TestCase
         ]);
         $scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
         $isolated = 0;
-        $results = new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock())->run(self::SCRIPT . "\n", 'courier_tests', new Grant('courier', ['http'], ['api.courier.test'], ['api_key' => 'saved']), \OrillaCart\Scripting\Application\Dto\TestRun::isolated(static function (callable $one) use (&$isolated) {
+        $results = new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock())->run(self::SCRIPT . "\n", 'courier_tests', new Grant('courier', ['http'], ['api.courier.test'], ['api_key' => 'saved']), \OrillaCartExtensions\Scripting\Application\Dto\TestRun::isolated(static function (callable $one) use (&$isolated) {
             ++$isolated;
 
             return $one();
@@ -257,10 +257,10 @@ final class ScriptTestsTest extends TestCase
               assert shop.things.create("mug") == "declared mug"
             }
             OCS;
-        $results = new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock())->run($declared . "\n", 'maker_declared', new Grant('maker', ['things:create']), \OrillaCart\Scripting\Application\Dto\TestRun::plain()->declaring(['things:create']));
+        $results = new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock())->run($declared . "\n", 'maker_declared', new Grant('maker', ['things:create']), \OrillaCartExtensions\Scripting\Application\Dto\TestRun::plain()->declaring(['things:create']));
         self::assertTrue($results[0]->ok, (string) $results[0]->message);
         // Declared and not granted, it is the extension's word alone: the stand-in answers, which touches only what the test made.
-        $results = new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock())->run(str_replace('declared mug', 'made mug', $declared) . "\n", 'maker_ungranted', new Grant('maker'), \OrillaCart\Scripting\Application\Dto\TestRun::plain()->declaring(['things:create']));
+        $results = new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock())->run(str_replace('declared mug', 'made mug', $declared) . "\n", 'maker_ungranted', new Grant('maker'), \OrillaCartExtensions\Scripting\Application\Dto\TestRun::plain()->declaring(['things:create']));
         self::assertTrue($results[0]->ok, (string) $results[0]->message);
 
         $outside = <<<'OCS'
@@ -328,7 +328,7 @@ final class ScriptTestsTest extends TestCase
             OCS;
         self::assertSame([], $scripts->compile($source, 'trade')->findings);
 
-        $results = new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock())->run($source . "\n", 'trade_tests', new Grant('trade', ['customers:read', 'products:read', 'orders:read', 'orders:write']), \OrillaCart\Scripting\Application\Dto\TestRun::plain()->declaring(['customers:read', 'products:read', 'orders:read', 'orders:write']));
+        $results = new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock())->run($source . "\n", 'trade_tests', new Grant('trade', ['customers:read', 'products:read', 'orders:read', 'orders:write']), \OrillaCartExtensions\Scripting\Application\Dto\TestRun::plain()->declaring(['customers:read', 'products:read', 'orders:read', 'orders:write']));
 
         self::assertTrue($results[0]->ok, (string) $results[0]->message);
         self::assertSame([], $real, 'the mocked function never reached the shop');

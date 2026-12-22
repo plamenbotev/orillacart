@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application;
+namespace OrillaCartExtensions\Scripting\Application;
 
-use OrillaCart\Scripting\Application\Dto\Compiled;
-use OrillaCart\Scripting\Application\Dto\RunSetup;
-use OrillaCart\Scripting\Domain\Parser;
-use OrillaCart\Scripting\Domain\SyntaxError;
+use OrillaCartExtensions\Scripting\Application\Dto\Compiled;
+use OrillaCartExtensions\Scripting\Application\Dto\RunSetup;
+use OrillaCartExtensions\Scripting\Domain\Parser;
+use OrillaCartExtensions\Scripting\Domain\SyntaxError;
 
 /**
  * The language's door: checks a source, prepares its program (design 82), keeps the program in the store under the
@@ -139,7 +139,7 @@ final class Scripts
      */
     public static function vocabulary(): array
     {
-        return ['filters' => \OrillaCart\Scripting\Domain\Ops::FILTERS, 'tests' => \OrillaCart\Scripting\Domain\Ops::TESTS];
+        return ['filters' => \OrillaCartExtensions\Scripting\Domain\Ops::FILTERS, 'tests' => \OrillaCartExtensions\Scripting\Domain\Ops::TESTS];
     }
 
     /** The whole SHA-256 of the source: the program and the store's key go by it, so two sources never share one. */

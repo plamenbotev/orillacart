@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Fixtures\Packages;
+namespace OrillaCartExtensions\Tests\Fixtures\Packages;
 
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Packages\Domain\PackageChangedMeanwhile;
-use OrillaCart\Packages\Domain\PackageRepository;
-use OrillaCart\Packages\Infrastructure\Database\HeldPackages;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\WrittenInTransactions;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\PackageChangedMeanwhile;
+use OrillaCartExtensions\Packages\Domain\PackageRepository;
+use OrillaCartExtensions\Packages\Infrastructure\Database\HeldPackages;
 
 /** Held to PackageRepositoryContract with the database's. */
 final class InMemoryPackageRepository implements PackageRepository

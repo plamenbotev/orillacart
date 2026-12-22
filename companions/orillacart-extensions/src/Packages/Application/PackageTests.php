@@ -2,24 +2,24 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
-use OrillaCart\Packages\Application\Dto\PackageManifest;
-use OrillaCart\Packages\Domain\ExtensionRecording;
-use OrillaCart\Packages\Domain\ExtensionRun;
-use OrillaCart\Packages\Domain\PackageNotFound;
-use OrillaCart\Packages\Domain\PackageRepository;
-use OrillaCart\Packages\Domain\PackageRuleViolation;
-use OrillaCart\Scripting\Application\Dto\Finding;
-use OrillaCart\Scripting\Application\Dto\Grant;
-use OrillaCart\Scripting\Application\Dto\TestResult;
-use OrillaCart\Scripting\Application\Dto\TestRun;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Application\Scripts;
-use OrillaCart\Scripting\Application\ScriptTests;
-use OrillaCart\Scripting\Domain\Refusal;
-use OrillaCart\Shared\Persistence\Transactions;
-use OrillaCart\Shared\Security\ReadOnlyRequest;
+use OrillaCart\Extension\Data\Transactions;
+use OrillaCart\Extension\Shop;
+use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
+use OrillaCartExtensions\Packages\Domain\ExtensionRecording;
+use OrillaCartExtensions\Packages\Domain\ExtensionRun;
+use OrillaCartExtensions\Packages\Domain\PackageNotFound;
+use OrillaCartExtensions\Packages\Domain\PackageRepository;
+use OrillaCartExtensions\Packages\Domain\PackageRuleViolation;
+use OrillaCartExtensions\Scripting\Application\Dto\Finding;
+use OrillaCartExtensions\Scripting\Application\Dto\Grant;
+use OrillaCartExtensions\Scripting\Application\Dto\TestResult;
+use OrillaCartExtensions\Scripting\Application\Dto\TestRun;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Scripting\Application\ScriptTests;
+use OrillaCartExtensions\Scripting\Domain\Refusal;
 
 /**
  * An extension's own tests, run against the shop whether or not the extension is enabled. The shop's own functions
@@ -42,7 +42,7 @@ final readonly class PackageTests
         private ObjectDefinitions $definitions,
         private Transactions $transactions,
         private \Psr\Clock\ClockInterface $clock,
-        private ?ReadOnlyRequest $readOnly = null,
+        private ?Shop $shop = null,
         private ?RolledBackCaches $caches = null,
         private ?Recordings $recordings = null,
     ) {}
@@ -58,7 +58,7 @@ final readonly class PackageTests
     public function run(string $slug, ?array $files = null, ?string $debug = null): array
     {
         $package = $this->packages->find($slug) ?? throw new PackageNotFound($slug);
-        $readOnly = $this->readOnly?->readOnly() === true;
+        $readOnly = $this->shop?->isReadOnly() === true;
         if ($readOnly && $files !== null) {
             throw new Refusal('This API key only reads: it tests the saved files, not files sent with the request.', 'orillacart_read_only_key', status: 403);
         }
@@ -130,7 +130,7 @@ final readonly class PackageTests
      */
     private function keep(string $slug, string $what, string $outcome, ?string $message, array $recording): ?int
     {
-        if ($this->recordings === null || $this->readOnly?->readOnly() === true || !RolledBackTests::writes($this->transactions)) {
+        if ($this->recordings === null || $this->shop?->isReadOnly() === true || !RolledBackTests::writes($this->transactions)) {
             return null;
         }
         $saved = new ExtensionRecording($slug, ExtensionRecording::TEST, mb_substr($what, 0, ExtensionRun::MAX_WHAT_LENGTH), $outcome, $message, $recording, $this->clock->now());

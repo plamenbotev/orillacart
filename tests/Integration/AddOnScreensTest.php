@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Platform\WordPress\Admin\AdminPageRegistrar;
+use OrillaCart\Platform\WordPress\Extensions\AddedScreen;
 use OrillaCart\Platform\WordPress\Security\ShopCapabilities;
 use OrillaCart\Shared\Security\Capability;
 
@@ -122,6 +123,35 @@ final class AddOnScreensTest extends RestTestCase
         self::assertSame(plugins_url('test-shop/bookings.js'), $script->src);
         self::assertSame(['wp-element', 'wp-api-fetch'], $script->deps);
         self::assertSame('1.2', $script->ver);
+    }
+
+    public function testOneThatIsSettingsIsATabOfTheShopsSettingsAndNoEntryOfItsOwn(): void
+    {
+        $this->actAs('administrator');
+        $entries = $this->entries();
+        $slug = AddedScreen::SHOP . 'addon-test_rates';
+        $own = array_find($entries, static fn(array $entry): bool => $entry[2] === $slug);
+        self::assertNotNull($own);
+        self::assertSame(AdminPageRegistrar::HIDDEN_CLASS, $own[4] ?? null, 'reached by the tabs');
+
+        $hook = 'shop_page_' . $slug;
+        set_current_screen($hook);
+        try {
+            do_action('admin_enqueue_scripts', $hook);
+            ob_start();
+            do_action($hook);
+            $page = (string) ob_get_clean();
+            self::assertStringContainsString('<a class="nav-tab nav-tab-active" href="' . esc_url(admin_url('admin.php?page=' . $slug)) . '" aria-current="page">Rates</a>', $page);
+            self::assertStringContainsString('page=orillacart-payments', $page, 'beside the shop\'s own');
+            self::assertStringContainsString('<div id="' . $slug . '"></div>', $page);
+            $told = wp_scripts()->get_data($slug, 'before');
+            self::assertIsArray($told);
+            self::assertStringContainsString('"page":"addon-test_rates"', implode("\n", array_filter($told, \is_string(...))));
+        } finally {
+            remove_all_actions($hook);
+            wp_dequeue_script($slug);
+            wp_deregister_script($slug);
+        }
     }
 
     /** @return list<array<mixed>> the entries of the Shop menu, as this user has them */

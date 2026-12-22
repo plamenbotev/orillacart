@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application;
+namespace OrillaCartExtensions\Scripting\Application;
 
 /**
  * docs/extension-scripts.md: the guide to the script language with the reference generated from the host
@@ -25,7 +25,7 @@ final readonly class ScriptDocumentation
             manager granted it (design 56). Write one on Settings › Extensions, or let an agent write it through the
             assistant's `extensions_*` tools; the same reference is the MCP resource `orillacart://extensions/reference`.
             This is the catalogue: every declaration, function, filter and test in a line. The guide to writing one,
-            with what each handler receives and answers and how a script fails, is `docs/extension-scripts-guide.md`.
+            with what each handler receives and answers and how a script fails, is `companions/orillacart-extensions/docs/extension-scripts-guide.md`.
             Editors: Settings › Extensions checks and completes as you type; VS Code does the same through
             `tools/vscode`, a language server that asks the site.
 

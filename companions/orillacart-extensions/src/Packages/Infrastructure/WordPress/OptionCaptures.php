@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\WordPress;
+namespace OrillaCartExtensions\Packages\Infrastructure\WordPress;
 
-use OrillaCart\Packages\Application\Captures;
+use OrillaCartExtensions\Packages\Application\Captures;
 
 /**
  * The live captures in one option, read with the rest of the site's options: a handler of an extension with no

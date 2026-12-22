@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Domain;
+namespace OrillaCartExtensions\Scripting\Domain;
 
 /** An error a value or the host raised in a script's run: its message is the script's to read, and a log's. */
 final class ScriptError extends \RuntimeException implements Catchable

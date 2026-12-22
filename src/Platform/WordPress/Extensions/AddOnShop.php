@@ -13,6 +13,7 @@ use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\I18n\ContentLanguages;
 use OrillaCart\Shared\Lifecycle\Languages;
+use OrillaCart\Shared\Security\ReadOnlyRequest;
 use OrillaCart\Shared\View\MoneyText;
 
 /** The shop's facts as add-ons ask for them, each from its owner in the shop (design 84, PLAN 1309). */
@@ -24,6 +25,7 @@ final readonly class AddOnShop implements Shop
         private ContentLanguages $content,
         private Languages $languages,
         private MoneyText $money,
+        private ReadOnlyRequest $request,
     ) {}
 
     public function currency(): string
@@ -59,6 +61,11 @@ final readonly class AddOnShop implements Shop
     public function catalogVersion(): string
     {
         return (string) IndexChanges::generation();
+    }
+
+    public function isReadOnly(): bool
+    {
+        return $this->request->readOnly();
     }
 
     /**

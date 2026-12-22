@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Extension\Registry;
-use OrillaCart\Packages\Application\Dto\ListedExtension;
-use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Application\ScriptedRegistrant;
-use OrillaCart\Packages\Domain\PackageState;
-use OrillaCart\Packages\Infrastructure\WordPress\OptionRunningExtensions;
 use OrillaCart\Platform\Doctrine\DoctrineLoadedEntities;
 use OrillaCart\Shared\Persistence\LoadedEntities;
+use OrillaCartExtensions\Packages\Application\Dto\ListedExtension;
+use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Application\ScriptedRegistrant;
+use OrillaCartExtensions\Packages\Domain\PackageState;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionRunningExtensions;
+use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
 use Psr\Container\ContainerInterface;
 
 /**
@@ -42,8 +43,7 @@ final class StartUpTest extends RestTestCase
     {
         parent::setUp();
         $this->administrator = $this->actAs('administrator');
-        $packages = self::kernel()->container()->get(PackageService::class);
-        \assert($packages instanceof PackageService);
+        $packages = OnTheSite::get(PackageService::class);
         $this->packages = $packages;
         $this->running = new OptionRunningExtensions();
         foreach ($this->packages->all() as $existing) {
@@ -83,8 +83,7 @@ final class StartUpTest extends RestTestCase
         self::assertFalse($this->databaseStarted($container), 'registered from the list and the compiled class alone');
 
         // Its row is read when something of it is used.
-        $packages = $container->get(PackageService::class);
-        self::assertInstanceOf(PackageService::class, $packages);
+        $packages = OnTheSite::get(PackageService::class, $container);
         self::assertSame('start_up', $packages->loaded()[0]->package->slug());
         self::assertTrue($this->databaseStarted($container));
     }
@@ -183,8 +182,7 @@ final class StartUpTest extends RestTestCase
     private function start(int $fees): ContainerInterface
     {
         $container = self::kernel()->container();
-        $registrant = $container->get(ScriptedRegistrant::class);
-        self::assertInstanceOf(ScriptedRegistrant::class, $registrant);
+        $registrant = OnTheSite::get(ScriptedRegistrant::class, $container);
         $registry = $this->createMock(Registry::class);
         $registry->expects(self::exactly($fees))->method('orderFee');
         $registrant->register($registry);

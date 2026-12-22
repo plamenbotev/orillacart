@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Domain\Ast;
+namespace OrillaCartExtensions\Scripting\Domain\Ast;
 
 /**
  * A declarative word with options: `text { longest: 200 }`, `choice { of: ["a"] }`, or a bare `read`. Only in

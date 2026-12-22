@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Data\Field;
 use OrillaCart\Extension\Data\Kind;
 use OrillaCart\Extension\Data\ObjectType;
-use OrillaCart\Scripting\Domain\Ops;
+use OrillaCartExtensions\Scripting\Domain\Ops;
 
 /**
  * An extension's objects and fields as the shop's store has them. The store knows no reference to another of the

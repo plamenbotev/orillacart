@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages;
+namespace OrillaCartExtensions\Tests\Unit\Packages;
 
-use OrillaCart\Packages\Application\ExtensionLimits;
-use OrillaCart\Packages\Application\Host\HourlyQuota;
-use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Application\Dto\Budget;
-use OrillaCart\Scripting\Application\Dto\Grant;
-use OrillaCart\Scripting\Application\Dto\HostFunction;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Domain\BudgetExceeded;
-use OrillaCart\Scripting\Domain\LimitReached;
 use OrillaCart\Shared\Http\Security\RateLimiter;
 use OrillaCart\Tests\Fixtures\Extension\LimitsInMemory;
+use OrillaCartExtensions\Packages\Application\ExtensionLimits;
+use OrillaCartExtensions\Packages\Application\Host\HourlyQuota;
+use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Dto\Budget;
+use OrillaCartExtensions\Scripting\Application\Dto\Grant;
+use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Domain\BudgetExceeded;
+use OrillaCartExtensions\Scripting\Domain\LimitReached;
 use PHPUnit\Framework\TestCase;
 
 /** An extension's mail and HTTP calls are capped per hour across its runs; a run's host time counts against it. */
@@ -46,7 +46,7 @@ final class HourlyQuotaTest extends TestCase
             self::fail('over the cap');
         } catch (LimitReached $e) {
             // A limit of the host's: the script cannot catch it (PLAN 1085).
-            self::assertNotContains(\OrillaCart\Scripting\Domain\Catchable::class, class_implements($e));
+            self::assertNotContains(\OrillaCartExtensions\Scripting\Domain\Catchable::class, class_implements($e));
             self::assertSame('The extension made its emails for this hour; try again in 10 minutes', $e->getMessage());
             self::assertSame(['retry_after' => 600], $e->data);
         }

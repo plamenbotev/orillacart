@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 /**
  * What an extension's scripts keep for a while (`cache.*`): a provider's token until it expires, a rate table for
@@ -16,7 +16,7 @@ interface ExtensionCache
     /**
      * Keeps the value for at most so many seconds.
      *
-     * @throws \OrillaCart\Scripting\Domain\ScriptError when the extension keeps as much as it may already (CacheRoom)
+     * @throws \OrillaCartExtensions\Scripting\Domain\ScriptError when the extension keeps as much as it may already (CacheRoom)
      */
     public function put(string $extension, string $key, mixed $value, int $seconds): void;
 

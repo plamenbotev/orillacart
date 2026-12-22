@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Fixtures\Scripting;
+namespace OrillaCartExtensions\Tests\Fixtures\Scripting;
 
 use OrillaCart\Shared\View\HtmlCleaner;
 

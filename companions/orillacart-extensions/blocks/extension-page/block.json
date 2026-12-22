@@ -7,7 +7,7 @@
 	"icon": "admin-plugins",
 	"description": "A page one of the shop’s extensions declares, rendered here: choose the extension and the page.",
 	"keywords": [ "shop", "extension", "page" ],
-	"textdomain": "orillacart",
+	"textdomain": "orillacart-extensions",
 	"attributes": {
 		"extension": { "type": "string", "default": "" },
 		"path": { "type": "string", "default": "/" }

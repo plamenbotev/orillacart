@@ -13,11 +13,11 @@ use OrillaCart\Platform\WordPress\Extensions\AddOnHolders;
 use OrillaCart\Platform\WordPress\Extensions\AddOnPersonalData;
 use OrillaCart\Platform\WordPress\Extensions\AddOnPrivacyFailed;
 use OrillaCart\Platform\WordPress\Extensions\TablesNotReady;
-use OrillaCart\Shared\Extension\Registrant;
 use OrillaCart\Shared\Privacy\PersonalDataErasers;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use OrillaCart\Tests\Fixtures\Extension\HoldingAddOn;
 use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
+use OrillaCart\Tests\Fixtures\Extension\Registrant;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
 use PHPUnit\Framework\TestCase;
 

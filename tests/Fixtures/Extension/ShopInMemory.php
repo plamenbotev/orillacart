@@ -11,6 +11,7 @@ use OrillaCart\Settings\Application\Currencies;
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Settings\Domain\CurrencySettings;
 use OrillaCart\Settings\Domain\StoreSettings;
+use OrillaCart\Shared\Security\ReadOnlyRequest;
 use OrillaCart\Tests\Fixtures\FakeLanguages;
 use OrillaCart\Tests\Fixtures\Geography\InMemoryCountryRepository;
 use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
@@ -29,12 +30,20 @@ final class ShopInMemory
         ChosenCurrency $chosen = new ChosenCurrency(),
         FakeContentLanguages $content = new FakeContentLanguages([]),
         FakeLanguages $languages = new FakeLanguages(),
+        bool $readOnly = false,
     ): AddOnShop {
         $shop = new SettingsService(new InMemorySettingsRepository($settings), new RecordingDispatcher(), new GeographyService(new InMemoryCountryRepository()), new ImmediateTransactions());
 
         $currencies = new MemoryCurrencySettings();
         $currencies->settings = $offered;
 
-        return new AddOnShop($shop, new Currencies($currencies, $shop, $chosen), $content, $languages, new ShopMoneyText($shop));
+        return new AddOnShop($shop, new Currencies($currencies, $shop, $chosen), $content, $languages, new ShopMoneyText($shop), new readonly class ($readOnly) implements ReadOnlyRequest {
+            public function __construct(private bool $readOnly) {}
+
+            public function readOnly(): bool
+            {
+                return $this->readOnly;
+            }
+        });
     }
 }

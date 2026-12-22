@@ -2,25 +2,20 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\Database;
+namespace OrillaCartExtensions\Packages\Infrastructure\Database;
 
 use OrillaCart\Extension\Data\Database;
-use OrillaCart\Extension\Data\Tables;
 use OrillaCart\Extension\Data\Transactions;
 use OrillaCart\Extension\Registry;
 use OrillaCart\Extension\Security\HoldsSecrets;
 use OrillaCart\Extension\Security\Secrets;
-use OrillaCart\Packages\Application\MainFile;
-use OrillaCart\Packages\Domain\ExtensionsNotReady;
-use OrillaCart\Shared\Extension\InstalledExtensions;
-use OrillaCart\Shared\Extension\Registrant;
 
 /**
  * The tables extensions are kept in, given to the shop as any plugin's are (Registry::tables()), with the secrets in
  * them. Registered before everything that reads an extension (config/services.php): while they are not ready the shop
  * goes on without extensions, and Site Health says why.
  */
-final class ExtensionTables implements Registrant, HoldsSecrets
+final readonly class ExtensionTables implements HoldsSecrets
 {
     /** The tables are found by it, so it never changes. */
     public const string NAME = 'extensions';
@@ -92,41 +87,11 @@ final class ExtensionTables implements Registrant, HoldsSecrets
         )',
     ];
 
-    private bool $given = false;
-    private ?Database $database = null;
+    public function __construct(private Database $database, private Registry $registry) {}
 
-    public function __construct(
-        private readonly InstalledExtensions $shop,
-        private readonly Registry $registry,
-        private readonly MainFile $plugin,
-    ) {}
-
-    public function register(Registry $registry): void
-    {
-        $this->given = true;
-        $database = $registry->tables(new Tables(self::NAME, $this->plugin->file(), self::STEPS));
-        $registry->holdsSecrets($this);
-        $this->database = $database;
-    }
-
-    /**
-     * Whether the shop was given the tables and they are not ready: it goes on without extensions. False before it was
-     * given them, which asking for database() has it do.
-     */
-    public function areOut(): bool
-    {
-        return $this->given && $this->database === null;
-    }
-
-    /** @throws ExtensionsNotReady while the tables are not there, or not at their last step */
     public function database(): Database
     {
-        if ($this->database === null && !$this->given) {
-            // Asking for one thing registered has the shop read them all.
-            $this->shop->stores();
-        }
-
-        return $this->database ?? throw new ExtensionsNotReady();
+        return $this->database;
     }
 
     public function transactions(): Transactions

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Domain;
+namespace OrillaCartExtensions\Packages\Domain;
 
 /**
  * A recording of one run of an extension for its debugger (design 71): what ran, how it ended, the files it ran

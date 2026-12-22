@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Data\KeptObject;
 use OrillaCart\Extension\Data\ObjectQuery;
 use OrillaCart\Extension\Data\Objects;
 use OrillaCart\Extension\Data\ShopRecord;
 use OrillaCart\Extension\Data\Store;
-use OrillaCart\Scripting\Domain\ScriptError;
-use OrillaCart\Shared\Persistence\Transactions;
+use OrillaCart\Extension\Data\Transactions;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
 use Psr\Clock\ClockInterface;
 
 /**

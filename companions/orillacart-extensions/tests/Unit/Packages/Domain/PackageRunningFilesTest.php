@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages\Domain;
+namespace OrillaCartExtensions\Tests\Unit\Packages\Domain;
 
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Packages\Domain\PackageState;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\PackageState;
 use PHPUnit\Framework\TestCase;
 
 /** An enabled extension runs the files it was enabled with: an edit waits for a manager to enable it again. */

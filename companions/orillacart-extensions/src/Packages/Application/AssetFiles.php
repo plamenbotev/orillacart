@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 /**
  * Where an extension's scripts, stylesheets and SVGs are served from (design 59): files the web server hands out

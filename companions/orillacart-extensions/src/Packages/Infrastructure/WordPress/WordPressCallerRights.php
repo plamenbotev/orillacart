@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\WordPress;
+namespace OrillaCartExtensions\Packages\Infrastructure\WordPress;
 
-use OrillaCart\Packages\Application\CallerRights;
+use OrillaCartExtensions\Packages\Application\CallerRights;
 
 final readonly class WordPressCallerRights implements CallerRights
 {

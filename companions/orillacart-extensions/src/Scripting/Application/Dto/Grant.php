@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application\Dto;
+namespace OrillaCartExtensions\Scripting\Application\Dto;
 
-use OrillaCart\Scripting\Application\RunSecrets;
-use OrillaCart\Scripting\Application\SecretText;
+use OrillaCartExtensions\Scripting\Application\RunSecrets;
+use OrillaCartExtensions\Scripting\Application\SecretText;
 
 /**
  * What one run is allowed and knows about the extension it runs for: the permissions a manager granted, the
@@ -39,7 +39,7 @@ final readonly class Grant
     /** Whether a value kept under the setting's name is a secret: declared one, or named as one. */
     public function namesASecret(string $key): bool
     {
-        return \in_array($key, $this->secretKeys, true) || \OrillaCart\Scripting\Application\Recorder::namesASecret($key);
+        return \in_array($key, $this->secretKeys, true) || \OrillaCartExtensions\Scripting\Application\Recorder::namesASecret($key);
     }
 
     /** The text with every secret it holds, written out or encoded, shown as dots (SecretText). */

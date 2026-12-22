@@ -7,8 +7,8 @@ and changes without notice. The release build also renames the libraries the plu
 even the PSR interfaces), so an add-on never sees them.
 
 An add-on does not join the shop's service container: it makes its own objects, with `new` or a container of its own,
-and takes what it needs of the shop from the registry below (["A container of your own"](#a-container-of-your-own)). A plugin with an `orillacart-companion.php` that is not
-OrillaCart's own is refused, and the admin is told.
+and takes what it needs of the shop from the registry below (["A container of your own"](#a-container-of-your-own)). OrillaCart's own
+plugin of script extensions is built so too.
 
 **Start from [`examples/orillacart-bookings`](../examples/orillacart-bookings/README.md)**: a small working plugin that keeps
 appointments, and uses the store, a table, routes, a screen, events, jobs and a container of its own. It is tested with
@@ -138,6 +138,7 @@ add_action('wp_enqueue_scripts', static function () use ($registry): void {
   schedule (below).
 - **`catalogVersion()`** changes whenever a product or category shoppers find does. In a cache's key it makes yesterday's
   answer about products a miss.
+- **`isReadOnly()`** is whether this request may only look, as with an API key that may only read: change nothing then.
 - **`isPrivate()`** is a safeguard, so it also says yes when the shop cannot tell: before WordPress's `wp` action, in the
   admin and in the REST API. `product()` and `category()` are null there.
 - **`Page::SCRIPT`** is the handle of the storefront's script and stylesheet, for the dependencies of your own.
@@ -596,6 +597,8 @@ if ($registry->version() >= 5) {
 which the order's history records with the button's label. Throw `ProviderUnavailable` when it could not: the
 shop manager sees the message and nothing is recorded.
 
+`$registry->emails()->check(…)`, with what `send()` takes, throws what is wrong with an email and sends none (version 42).
+
 From API 22, `$registry->products()->find($id)` gives a `ProductSummary` (today's price, sale, stock,
 variations), `$registry->customers()->find($id)` a `CustomerSummary`, `$registry->emails()->send($to, $subject,
 $html)` sends in the shop's layout, and `$registry->orderCreation()->create(new NewOrderRequest(…))` places an
@@ -1039,7 +1042,7 @@ if ($registry->version() >= 28) {
   block's sidebar (no cookies, no nonce, no network). Its script runs in a worker (design 83), reads the block's
   settings with `orillacart.block.get()`, sets them with `block.set({ … })` (only the declared ones are kept), and
   calls the routes of the scripted extension `extension` names; what else it may do is in the
-  [guide to extension scripts](extension-scripts-guide.md), §9. Its notices begin with "Extension", `name` (API 33,
+  [guide to extension scripts](../companions/orillacart-extensions/docs/extension-scripts-guide.md), §9. Its notices begin with "Extension", `name` (API 33,
   else `extension`) and `extension`. The document loads `build/admin/extension-runtime.js` of the extensions plugin
   after an element that gives it what to run:
   `<script type="application/json" id="orillacart-frame">{"screen": "<HTML>", "worker": "<address of extension-worker.js>", "scripts": [{"name": "editor.js", "code": "…"}], "broken": "<said when it does not start>"}</script>`,
@@ -1569,6 +1572,10 @@ $registry->adminScreen(new AdminScreen(
 ));
 ```
 
+With `settings: true` the screen is a tab of Shop › Settings instead, after the shop's own, under the right it names; with
+`ownHeading: true` its script draws the heading and the tabs itself, from `window.orillacartAdmin` (`page`, `group`,
+`tabs`, `hosts`, `rights`, `read_only`).
+
 `BOOKINGS_FILE` is the plugin's main file (`__FILE__` there). The shop prints the heading and an empty element,
 `orillacart-addon-` and the screen's id; the script fills it and calls the add-on's own routes, here a GET
 that lists the appointments and the DELETE above:
@@ -1604,6 +1611,7 @@ createRoot( document.getElementById( 'orillacart-addon-bookings_calendar' ) ).re
 - **Who may open it** is said as a route's is: one of the shop's rights (`Access::ViewOrders`…), `Access::FullManager`, or
   a staff right of the add-on's, registered first. `Access::Anyone` and `Access::Customer` are refused. Staff who hold only
   that right see the Shop menu with this screen alone. The screen's right does not guard the data: each route names its own.
+- **A right by WordPress's name**, to ask `current_user_can()` yourself: `Access::ViewOrders->capability()`.
 - **The files** are on this site, by the address `plugins_url()` gives. They load on this screen only, with the styles of
   WordPress's components; `style:` adds a stylesheet of the add-on's. A script built with `@wordpress/scripts` has its
   `dependencies` and `version` in the `.asset.php` beside it. `wp-api-fetch` sends the nonce by itself.
@@ -1878,6 +1886,8 @@ $registry->personalData(new BookedPeople($db));
   told which add-on it was, the log says why, and the request stays open to be tried again. An add-on left out because
   its tables are not ready holds a request up in the same way, since nobody could say what it holds. So both methods may
   be called again for the same person or order.
+- **To find a person in free text**, such as a log you keep, `Privacy\HeldEmail` says whether it holds their email, however JSON,
+  a URL, HTML or base64 wrote it, and gives the SQL condition that leaves few rows to read.
 - There is no way to refuse an erasure. What the law makes you keep, keep without the person's details.
 - An add-on that is switched off is not asked: what it holds stays until it is on again and the request is made anew.
 

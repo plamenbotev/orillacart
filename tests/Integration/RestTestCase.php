@@ -6,10 +6,6 @@ namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Extension\Assistant\AssistantTool;
 use OrillaCart\Jobs\Application\JobRunner;
-use OrillaCart\Packages\Application\Adapters\ScriptedRouteTool;
-use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Application\ScriptedRoutes;
-use OrillaCart\Packages\Http\ScriptedRouteRegistrant;
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\Lifecycle\PluginLifecycle;
 use OrillaCart\Platform\WordPress\Extensions\AddedRoute;
@@ -19,6 +15,12 @@ use OrillaCart\Platform\WordPress\Plugin;
 use OrillaCart\Platform\WordPress\Security\WordPressCsrfProtection;
 use OrillaCart\Shared\Persistence\LoadedEntities;
 use OrillaCart\Shared\Persistence\Transactions;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedRouteTool;
+use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Application\ScriptedRoutes;
+use OrillaCartExtensions\Packages\Http\ScriptedRouteRegistrant;
+use OrillaCartExtensions\Platform\Services;
+use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 
@@ -43,8 +45,7 @@ abstract class RestTestCase extends TestCase
      */
     public static function tearDownAfterClass(): void
     {
-        $packages = self::kernel()->container()->get(PackageService::class);
-        self::assertInstanceOf(PackageService::class, $packages);
+        $packages = OnTheSite::get(PackageService::class);
         foreach ($packages->all() as $package) {
             $packages->uninstall($package->id);
         }
@@ -222,15 +223,9 @@ abstract class RestTestCase extends TestCase
         self::assertInstanceOf(RegisteredParts::class, $parts);
         $parts->routes = array_filter($parts->routes, static fn(AddedRoute $route): bool => !str_starts_with($route->definition->path, AddedRoute::PREFIX . ScriptedRoutes::PREFIX));
         $parts->assistantTools = array_filter($parts->assistantTools, static fn(AssistantTool $tool): bool => !$tool instanceof ScriptedRouteTool);
-        $registrants = $held('registrants')->getValue($extensions);
-        self::assertIsIterable($registrants);
         $held('collecting')->setValue($extensions, true);
         try {
-            foreach ($registrants as $registrant) {
-                if ($registrant instanceof ScriptedRouteRegistrant) {
-                    $registrant->register($extensions);
-                }
-            }
+            Services::on($extensions)->get(ScriptedRouteRegistrant::class)->register($extensions);
         } finally {
             $held('collecting')->setValue($extensions, false);
         }

@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Background\Every;
 use OrillaCart\Extension\Background\GiveUp;
 use OrillaCart\Extension\Background\Interval;
 use OrillaCart\Extension\Background\Job;
 use OrillaCart\Extension\Background\Jobs;
-use OrillaCart\Packages\Application\Dto\LoadedPackage;
-use OrillaCart\Packages\Application\Dto\PackageManifest;
-use OrillaCart\Packages\Domain\HandlerFailed;
-use OrillaCart\Packages\Domain\PackageState;
-use OrillaCart\Scripting\Domain\Ops;
+use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
+use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
+use OrillaCartExtensions\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Packages\Domain\PackageState;
+use OrillaCartExtensions\Scripting\Domain\Ops;
 use Psr\Clock\ClockInterface;
 
 /**

@@ -2,29 +2,29 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages;
+namespace OrillaCartExtensions\Tests\Unit\Packages;
 
-use OrillaCart\Packages\Application\Dto\EnablePackage;
-use OrillaCart\Packages\Application\Dto\InstallPackage;
-use OrillaCart\Packages\Application\Dto\PackageExport;
-use OrillaCart\Packages\Application\Dto\RunFunction;
-use OrillaCart\Packages\Application\Dto\SavePackageSettings;
-use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Application\RolledBackTests;
-use OrillaCart\Packages\Application\RunLog;
-use OrillaCart\Packages\Application\ScriptRunner;
-use OrillaCart\Packages\Domain\HandlerFailed;
-use OrillaCart\Packages\Domain\PackageRepository;
-use OrillaCart\Scripting\Application\Compiler;
-use OrillaCart\Scripting\Application\Dto\TestResult;
-use OrillaCart\Scripting\Application\Host\Builtins;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Application\Scripts;
 use OrillaCart\Tests\Fixtures\Extension\PlainSettingRules;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
-use OrillaCart\Tests\Fixtures\Packages\InMemoryPackageRepository;
-use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use OrillaCart\Tests\Fixtures\WrittenInTransactions;
+use OrillaCartExtensions\Packages\Application\Dto\EnablePackage;
+use OrillaCartExtensions\Packages\Application\Dto\InstallPackage;
+use OrillaCartExtensions\Packages\Application\Dto\PackageExport;
+use OrillaCartExtensions\Packages\Application\Dto\RunFunction;
+use OrillaCartExtensions\Packages\Application\Dto\SavePackageSettings;
+use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Application\RolledBackTests;
+use OrillaCartExtensions\Packages\Application\RunLog;
+use OrillaCartExtensions\Packages\Application\ScriptRunner;
+use OrillaCartExtensions\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Packages\Domain\PackageRepository;
+use OrillaCartExtensions\Scripting\Application\Compiler;
+use OrillaCartExtensions\Scripting\Application\Dto\TestResult;
+use OrillaCartExtensions\Scripting\Application\Host\Builtins;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryPackageRepository;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 use Psr\Log\NullLogger;

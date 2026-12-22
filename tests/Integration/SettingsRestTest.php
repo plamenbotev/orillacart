@@ -213,7 +213,7 @@ final class SettingsRestTest extends RestTestCase
         self::assertSame('tax', $navigation['page']);
         self::assertSame('Settings', $navigation['group']);
         self::assertIsArray($navigation['tabs']);
-        self::assertSame(['settings', 'pages', 'invoices', 'storefront', 'tax', 'shipping', 'payments', 'emails', 'forms', 'integrations', 'advanced', 'extensions'], array_column($navigation['tabs'], 'id'));
+        self::assertSame(['settings', 'pages', 'invoices', 'storefront', 'tax', 'shipping', 'payments', 'emails', 'forms', 'integrations', 'advanced', 'addon-extensions', 'addon-test_rates'], array_column($navigation['tabs'], 'id'));
         $first = $navigation['tabs'][0];
         self::assertIsArray($first);
         self::assertIsString($first['href']);

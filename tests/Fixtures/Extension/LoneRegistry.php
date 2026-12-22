@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Fixtures\Extension;
 
 use OrillaCart\Extension\Payment\PaymentGateway;
+use OrillaCart\Extension\Registry;
 use OrillaCart\Platform\WordPress\Extensions\AddOnListeners;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Platform\WordPress\HookRegistrar;
-use OrillaCart\Shared\Extension\Registrant;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 
@@ -16,13 +16,13 @@ use Symfony\Component\DependencyInjection\ServiceLocator;
 final class LoneRegistry
 {
     /**
-     * @param iterable<Registrant> $registrants
+     * @param iterable<Registrant|\Closure(Registry): void> $registrants
      * @param iterable<PaymentGateway> $gateways
      * @param \Closure(): mixed ...$parts
      */
     public static function with(LoggerInterface $logger, iterable $registrants = [], iterable $gateways = [], \Closure ...$parts): WordPressExtensions
     {
-        $given = ['builtInGateways' => $gateways, 'logger' => $logger, 'registrants' => $registrants] + $parts;
+        $given = ['builtInGateways' => $gateways, 'logger' => $logger, 'besides' => array_map(static fn(Registrant|\Closure $registrant): \Closure => $registrant instanceof Registrant ? $registrant->register(...) : $registrant, [...$registrants])] + $parts;
         /** @var list<WordPressExtensions> $made */
         $made = [];
         $given['hooks'] ??= static function () use (&$made): HookRegistrar {

@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Integration;
+namespace OrillaCartExtensions\Tests\Integration;
 
-use OrillaCart\Platform\OwnPlugin;
-use OrillaCart\Platform\Scripting\CompiledScriptStore;
-use OrillaCart\Platform\Scripting\PreparedFolder;
-use OrillaCart\Scripting\Application\ScriptStore;
-use OrillaCart\Tests\Fixtures\Scripting\ScriptStoreContract;
+use OrillaCartExtensions\Platform\OwnPlugin;
+use OrillaCartExtensions\Platform\Scripting\CompiledScriptStore;
+use OrillaCartExtensions\Platform\Scripting\PreparedFolder;
+use OrillaCartExtensions\Scripting\Application\ScriptStore;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\ScriptStoreContract;
 
 /** The prepared programs as the site keeps them, in its cache folder, to the same contract as the tests' (InMemoryScriptStoreTest). */
 final class CompiledScriptStoreContractTest extends ScriptStoreContract

@@ -17,4 +17,11 @@ interface Emails
      * @return bool whether the mail system accepted it
      */
     public function send(string $to, string $subject, string $html, ?string $replyTo = null): bool;
+
+    /**
+     * Refuses what send() would, and sends nothing: for a preview or a trial run. Since version 42.
+     *
+     * @throws \InvalidArgumentException for an address that is none, a subject of no or too many characters, or too long a body
+     */
+    public function check(string $to, string $subject, string $html, ?string $replyTo = null): void;
 }

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Domain;
+namespace OrillaCartExtensions\Scripting\Domain;
 
 /**
  * A map whose keys happen to be 0, 1, 2… in that order. PHP has one array for lists and maps and would take this

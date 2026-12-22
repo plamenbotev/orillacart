@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages;
+namespace OrillaCartExtensions\Tests\Unit\Packages;
 
-use OrillaCart\Packages\Application\AssetFiles;
-use OrillaCart\Packages\Application\ExtensionAssets;
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Packages\Domain\PackageRepository;
-use OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles;
-use OrillaCart\Tests\Fixtures\Scripting\MarkupInMemory;
+use OrillaCartExtensions\Packages\Application\AssetFiles;
+use OrillaCartExtensions\Packages\Application\ExtensionAssets;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\PackageRepository;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\UploadedAssetFiles;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\MarkupInMemory;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 
@@ -260,7 +260,7 @@ final class ExtensionAssetsTest extends TestCase
             try {
                 Package::checkPath($wrong);
                 self::fail($wrong);
-            } catch (\OrillaCart\Packages\Domain\PackageRuleViolation $e) {
+            } catch (\OrillaCartExtensions\Packages\Domain\PackageRuleViolation $e) {
                 self::assertSame('orillacart_invalid_extension_file', $e->errorCode, $wrong);
             }
         }

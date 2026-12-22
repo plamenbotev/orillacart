@@ -6,7 +6,6 @@ namespace OrillaCart\Tests\Fixtures\Extension;
 
 use OrillaCart\Extension\Registry;
 use OrillaCart\Platform\WordPress\Extensions\AddOnLimits;
-use OrillaCart\Shared\Extension\Registrant;
 use OrillaCart\Shared\Http\Security\CallerKeys;
 use OrillaCart\Shared\Http\Security\RateLimiter;
 use OrillaCart\Shared\Security\Signatures;

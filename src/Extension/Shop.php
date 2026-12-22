@@ -41,4 +41,10 @@ interface Shop
      * cache about products. Compare it only with itself.
      */
     public function catalogVersion(): string;
+
+    /**
+     * Whether this request came with an API key that may only read: change nothing in it, whatever it asks. A route is told
+     * the same (Rest\Request::$readOnly); this is for work reached another way, such as by a tool of the assistant.
+     */
+    public function isReadOnly(): bool;
 }

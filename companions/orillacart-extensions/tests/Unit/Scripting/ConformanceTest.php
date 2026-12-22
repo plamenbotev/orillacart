@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Scripting;
+namespace OrillaCartExtensions\Tests\Unit\Scripting;
 
-use OrillaCart\Scripting\Application\Compiler;
-use OrillaCart\Scripting\Application\Dto\Budget;
-use OrillaCart\Scripting\Application\Dto\HostFunction;
-use OrillaCart\Scripting\Application\Host\Builtins;
-use OrillaCart\Scripting\Application\Host\TimeFunctions;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Application\Scripts;
-use OrillaCart\Scripting\Domain\BudgetExceeded;
-use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Scripting\Domain\ScriptError;
-use OrillaCart\Scripting\Domain\ScriptFailure;
-use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use OrillaCartExtensions\Scripting\Application\Compiler;
+use OrillaCartExtensions\Scripting\Application\Dto\Budget;
+use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
+use OrillaCartExtensions\Scripting\Application\Host\Builtins;
+use OrillaCartExtensions\Scripting\Application\Host\TimeFunctions;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Scripting\Domain\BudgetExceeded;
+use OrillaCartExtensions\Scripting\Domain\Ops;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Scripting\Domain\ScriptFailure;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
@@ -109,10 +109,10 @@ final class ConformanceTest extends TestCase
     /**
      * @param list<string> $permissions
      */
-    private static function script(array $permissions = []): \OrillaCart\Scripting\Application\CompiledScript
+    private static function script(array $permissions = []): \OrillaCartExtensions\Scripting\Application\CompiledScript
     {
         if (self::$scripts === null) {
-            $stub = static fn(\OrillaCart\Scripting\Application\Context $c, mixed ...$args): mixed => $args;
+            $stub = static fn(\OrillaCartExtensions\Scripting\Application\Context $c, mixed ...$args): mixed => $args;
             $functions = [...new Builtins()->functions(), ...new TimeFunctions(new MockClock('2026-11-07 10:00:00', 'Europe/Sofia'))->functions()];
             $functions[] = new HostFunction('shop.orders.find', $stub, 1, 1, '', 'orders:read', HostFunction::QUERY);
             $catalog = HostCatalog::of($functions);
@@ -120,7 +120,7 @@ final class ConformanceTest extends TestCase
             self::$scripts = new Scripts(new Compiler($catalog), $catalog, self::$store);
         }
 
-        return self::$scripts->load(self::source(), 'conformance', \OrillaCart\Scripting\Application\Dto\RunSetup::granted(new \OrillaCart\Scripting\Application\Dto\Grant('conformance', $permissions), new Budget(bytes: 16 * 1024 * 1024)));
+        return self::$scripts->load(self::source(), 'conformance', \OrillaCartExtensions\Scripting\Application\Dto\RunSetup::granted(new \OrillaCartExtensions\Scripting\Application\Dto\Grant('conformance', $permissions), new Budget(bytes: 16 * 1024 * 1024)));
     }
 
     private static function source(): string

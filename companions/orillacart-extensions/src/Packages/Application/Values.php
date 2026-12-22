@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Cart\CheckedCart;
 use OrillaCart\Extension\Cart\CheckedLine;
@@ -39,9 +39,9 @@ use OrillaCart\Extension\Shipping\PickupQuery;
 use OrillaCart\Extension\Shipping\Shipment;
 use OrillaCart\Extension\Shipping\ShipmentItem;
 use OrillaCart\Extension\Shipping\ShipmentRequest;
-use OrillaCart\Scripting\Domain\Money;
-use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Scripting\Domain\Money;
+use OrillaCartExtensions\Scripting\Domain\Ops;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
 
 /**
  * The add-on API's records as a script sees them: maps with snake_case keys, amounts as money. Read-only by
@@ -657,19 +657,19 @@ final class Values
             $value = is_finite($value) ? number_format(round($value, Money::DECIMALS), Money::DECIMALS, '.', '') : 'not a number';
         }
         try {
-            return Money::of(\OrillaCart\Scripting\Domain\Ops::text($value))->toFixed();
-        } catch (\OrillaCart\Scripting\Domain\Refusal $e) {
-            throw new \OrillaCart\Scripting\Domain\ScriptError($e->getMessage());
+            return Money::of(\OrillaCartExtensions\Scripting\Domain\Ops::text($value))->toFixed();
+        } catch (\OrillaCartExtensions\Scripting\Domain\Refusal $e) {
+            throw new \OrillaCartExtensions\Scripting\Domain\ScriptError($e->getMessage());
         }
     }
 
     public static function text(mixed $value): string
     {
-        return \OrillaCart\Scripting\Domain\Ops::text($value);
+        return \OrillaCartExtensions\Scripting\Domain\Ops::text($value);
     }
 
     public static function optionalText(mixed $value): ?string
     {
-        return $value === null ? null : \OrillaCart\Scripting\Domain\Ops::text($value);
+        return $value === null ? null : \OrillaCartExtensions\Scripting\Domain\Ops::text($value);
     }
 }

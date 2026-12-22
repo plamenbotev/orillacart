@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
-use OrillaCart\Packages\Application\Dto\PackageArchive;
-use OrillaCart\Packages\Application\Dto\PackageExport;
-use OrillaCart\Packages\Domain\PackageRuleViolation;
+use OrillaCartExtensions\Packages\Application\Dto\PackageArchive;
+use OrillaCartExtensions\Packages\Application\Dto\PackageExport;
+use OrillaCartExtensions\Packages\Domain\PackageRuleViolation;
 
 /**
  * Extensions as zip files (design 58): the files at the zip's root or in one folder around them, with an

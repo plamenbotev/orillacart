@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Host;
+namespace OrillaCartExtensions\Packages\Application\Host;
 
-use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Application\Dto\HostFunction;
-use OrillaCart\Scripting\Application\ExtensionMarkup;
-use OrillaCart\Scripting\Application\Host\HostNamespace;
-use OrillaCart\Scripting\Application\Views;
-use OrillaCart\Scripting\Domain\CleanHtml;
-use OrillaCart\Scripting\Domain\Money;
-use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
+use OrillaCartExtensions\Scripting\Application\ExtensionMarkup;
+use OrillaCartExtensions\Scripting\Application\Host\HostNamespace;
+use OrillaCartExtensions\Scripting\Application\Views;
+use OrillaCartExtensions\Scripting\Domain\CleanHtml;
+use OrillaCartExtensions\Scripting\Domain\Money;
+use OrillaCartExtensions\Scripting\Domain\Ops;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
 
 /**
  * What an extension shows (design 83): `view()` renders one of its templates with the values the script prepared,

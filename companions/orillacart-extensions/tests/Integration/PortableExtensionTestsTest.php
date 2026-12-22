@@ -2,15 +2,17 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Integration;
+namespace OrillaCartExtensions\Tests\Integration;
 
 use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Catalog\Application\ProductLookup;
 use OrillaCart\Exchange\Application\AddOnProductWriting;
 use OrillaCart\Exchange\Application\ProductRows;
 use OrillaCart\Extension\Catalog\ProductDraft;
-use OrillaCart\Packages\Application\PackageTests;
 use OrillaCart\Platform\WordPress\Plugin;
+use OrillaCart\Tests\Integration\RestTestCase;
+use OrillaCartExtensions\Packages\Application\PackageTests;
+use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
 
 /**
  * An extension's tests that run on any shop: they make the customers, products and orders they need, in the
@@ -177,8 +179,7 @@ final class PortableExtensionTestsTest extends RestTestCase
         // container of the test's own beside it could not hold their writes.
         $container = Plugin::booted()?->container();
         self::assertNotNull($container);
-        $tests = $container->get(PackageTests::class);
-        self::assertInstanceOf(PackageTests::class, $tests);
+        $tests = OnTheSite::get(PackageTests::class, $container);
         // The connection the tests' own transactions are begun on, so that they nest in this one.
         $store = $container->get(\OrillaCart\Records\Application\ObjectStore::class);
         $entities = \is_object($store) ? new \ReflectionProperty($store, 'entityManager')->getValue($store) : null;

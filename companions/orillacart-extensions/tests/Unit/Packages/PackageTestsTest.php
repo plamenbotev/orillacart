@@ -2,25 +2,25 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages;
+namespace OrillaCartExtensions\Tests\Unit\Packages;
 
-use OrillaCart\Packages\Application\ObjectDefinitions;
-use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Application\PackageTests;
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Packages\Domain\PackageRepository;
-use OrillaCart\Scripting\Application\Compiler;
-use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Application\Dto\HostFunction;
-use OrillaCart\Scripting\Application\Host\Builtins;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Application\Scripts;
-use OrillaCart\Scripting\Application\ScriptTests;
-use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Scripting\Domain\Refusal;
-use OrillaCart\Shared\Persistence\Transactions;
-use OrillaCart\Shared\Security\ReadOnlyRequest;
-use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use OrillaCart\Extension\Data\Transactions;
+use OrillaCart\Extension\Shop;
+use OrillaCartExtensions\Packages\Application\ObjectDefinitions;
+use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Application\PackageTests;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\PackageRepository;
+use OrillaCartExtensions\Scripting\Application\Compiler;
+use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
+use OrillaCartExtensions\Scripting\Application\Host\Builtins;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Scripting\Application\ScriptTests;
+use OrillaCartExtensions\Scripting\Domain\Ops;
+use OrillaCartExtensions\Scripting\Domain\Refusal;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -199,21 +199,15 @@ final class PackageTestsTest extends TestCase
                 $work();
             }
 
-            public function isOpen(): bool
+            public function onceSaved(\Closure $work): void
             {
-                return false;
+                $work();
             }
         };
         $definitions = new ObjectDefinitions(new \ReflectionClass(PackageService::class)->newInstanceWithoutConstructor());
-        $readOnly = $this->readOnly;
+        $shop = self::createStub(Shop::class);
+        $shop->method('isReadOnly')->willReturn($this->readOnly);
 
-        return new PackageTests($repository, $scripts, new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock()), $definitions, $transactions, new \Symfony\Component\Clock\NativeClock(), new readonly class ($readOnly) implements ReadOnlyRequest {
-            public function __construct(private bool $readOnly) {}
-
-            public function readOnly(): bool
-            {
-                return $this->readOnly;
-            }
-        });
+        return new PackageTests($repository, $scripts, new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock()), $definitions, $transactions, new \Symfony\Component\Clock\NativeClock(), $shop);
     }
 }

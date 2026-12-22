@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Infrastructure\WordPress;
+namespace OrillaCartExtensions\Scripting\Infrastructure\WordPress;
 
-use OrillaCart\Scripting\Application\Scripts;
-use OrillaCart\Scripting\Application\ScriptTests;
-use OrillaCart\Scripting\Application\TestIsolation;
-use OrillaCart\Scripting\Domain\BudgetExceeded;
-use OrillaCart\Scripting\Domain\Catchable;
-use OrillaCart\Scripting\Domain\LimitReached;
-use OrillaCart\Scripting\Domain\Ops;
+use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Scripting\Application\ScriptTests;
+use OrillaCartExtensions\Scripting\Application\TestIsolation;
+use OrillaCartExtensions\Scripting\Domain\BudgetExceeded;
+use OrillaCartExtensions\Scripting\Domain\Catchable;
+use OrillaCartExtensions\Scripting\Domain\LimitReached;
+use OrillaCartExtensions\Scripting\Domain\Ops;
 
 /**
  * `wp orillacart script check <file>`: the static check's findings. `wp orillacart script run <file> <function>
@@ -57,7 +57,7 @@ final readonly class ScriptCommand
         }
         $permissions = array_values(array_filter(explode(',', $options['grant'] ?? ''), static fn(string $permission): bool => $permission !== ''));
         try {
-            $script = $this->scripts->load($source, 'cli', \OrillaCart\Scripting\Application\Dto\RunSetup::granted(new \OrillaCart\Scripting\Application\Dto\Grant('cli', $permissions)));
+            $script = $this->scripts->load($source, 'cli', \OrillaCartExtensions\Scripting\Application\Dto\RunSetup::granted(new \OrillaCartExtensions\Scripting\Application\Dto\Grant('cli', $permissions)));
         } catch (\InvalidArgumentException $e) {
             \WP_CLI::error($e->getMessage());
         }
@@ -76,7 +76,7 @@ final readonly class ScriptCommand
             \WP_CLI::warning('The script was stopped: ' . $e->getMessage());
         }
         $used = new \ReflectionProperty($script, 'c')->getValue($script);
-        if ($used instanceof \OrillaCart\Scripting\Application\Context) {
+        if ($used instanceof \OrillaCartExtensions\Scripting\Application\Context) {
             \WP_CLI::log('Used: ' . (string) json_encode($used->used()));
         }
     }
@@ -119,11 +119,11 @@ final readonly class ScriptCommand
      *
      * @param list<string> $permissions
      *
-     * @return list<\OrillaCart\Scripting\Application\Dto\TestResult>
+     * @return list<\OrillaCartExtensions\Scripting\Application\Dto\TestResult>
      */
     public function results(string $source, array $permissions): array
     {
-        return $this->tests->run($source, 'cli', new \OrillaCart\Scripting\Application\Dto\Grant('cli', $permissions), \OrillaCart\Scripting\Application\Dto\TestRun::isolated($this->isolation->forARun()));
+        return $this->tests->run($source, 'cli', new \OrillaCartExtensions\Scripting\Application\Dto\Grant('cli', $permissions), \OrillaCartExtensions\Scripting\Application\Dto\TestRun::isolated($this->isolation->forARun()));
     }
 
     /**

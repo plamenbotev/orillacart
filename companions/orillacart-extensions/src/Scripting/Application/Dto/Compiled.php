@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application\Dto;
+namespace OrillaCartExtensions\Scripting\Application\Dto;
 
 /**
  * What compiling a package gave: its prepared program (plain data the Engine makes into closures, design 82), or

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Rest\Refused;
-use OrillaCart\Scripting\Domain\Refusal;
+use OrillaCartExtensions\Scripting\Domain\Refusal;
 
 /**
  * The one place where a rule of the extensions that refuses becomes a route's answer: its status and code, its words in the site's

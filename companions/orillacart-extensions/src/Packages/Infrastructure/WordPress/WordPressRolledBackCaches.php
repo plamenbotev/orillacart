@@ -2,16 +2,13 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\WordPress;
+namespace OrillaCartExtensions\Packages\Infrastructure\WordPress;
 
-use OrillaCart\Packages\Application\RolledBackCaches;
-use OrillaCart\Shared\WordPress\RolledBackObjectCache;
+use OrillaCartExtensions\Packages\Application\RolledBackCaches;
 
 /**
- * WordPress's object cache around an extension's test (design 69). While it runs, nothing new is added (what a
- * query reads is not kept); afterwards the groups a test can write to are let go, as after any rolled-back
- * transaction of the shop's (RolledBackObjectCache). Tests are run by hand, rarely: the cost is the next requests
- * reading from the database again.
+ * WordPress's object cache around an extension's test (design 69): while it runs, nothing new is added (what a query reads
+ * is not kept). What a test's changes left in it the shop lets go, as after any transaction it rolls back.
  */
 final readonly class WordPressRolledBackCaches implements RolledBackCaches
 {
@@ -23,7 +20,6 @@ final readonly class WordPressRolledBackCaches implements RolledBackCaches
             return $work();
         } finally {
             wp_suspend_cache_addition($suspended);
-            RolledBackObjectCache::letGo();
         }
     }
 }

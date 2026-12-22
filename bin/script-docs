@@ -9,27 +9,11 @@ declare(strict_types=1);
 // it is meant, and a new line needs a higher Language::VERSION.
 require dirname(__DIR__) . '/vendor/autoload.php';
 
-// The container holds services built on the database's settings; nothing here connects.
-foreach (['DB_NAME' => 'docs', 'DB_USER' => 'docs', 'DB_PASSWORD' => '', 'DB_HOST' => 'localhost'] as $constant => $value) {
-    defined($constant) || define($constant, $value);
-}
-if (!class_exists(wpdb::class, false)) {
-    require dirname(__DIR__) . '/tests/Fixtures/Database/wpdb.php';
-}
-$GLOBALS['wpdb'] = new wpdb();
+$docs = OrillaCartExtensions\Tests\Fixtures\OwnServices::get(OrillaCartExtensions\Scripting\Application\ScriptDocumentation::class);
+$reference = OrillaCartExtensions\Tests\Fixtures\OwnServices::get(OrillaCartExtensions\Scripting\Application\ScriptReference::class);
 
-$builder = OrillaCart\Platform\Kernel::buildContainer(dirname(__DIR__), OrillaCart\Platform\Companion\Companions::inSource(dirname(__DIR__)));
-$builder->getDefinition(OrillaCart\Scripting\Application\ScriptDocumentation::class)->setPublic(true);
-$builder->getDefinition(OrillaCart\Scripting\Application\ScriptReference::class)->setPublic(true);
-$builder->compile();
-$builder->set(OrillaCart\Platform\PluginContext::class, new OrillaCart\Platform\PluginContext(dirname(__DIR__) . '/orillacart.php', 'docs'));
-$docs = $builder->get(OrillaCart\Scripting\Application\ScriptDocumentation::class);
-assert($docs instanceof OrillaCart\Scripting\Application\ScriptDocumentation);
-$reference = $builder->get(OrillaCart\Scripting\Application\ScriptReference::class);
-assert($reference instanceof OrillaCart\Scripting\Application\ScriptReference);
-
-use OrillaCart\Scripting\Domain\Language;
-use OrillaCart\Tests\Fixtures\Scripting\LanguageSurface;
+use OrillaCartExtensions\Scripting\Domain\Language;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\LanguageSurface;
 
 [$keptVersion, $kept] = LanguageSurface::kept();
 $changes = LanguageSurface::changes($kept, LanguageSurface::lines($reference->reference()));
@@ -48,7 +32,7 @@ if ($changes['breaking'] !== [] && !in_array('--breaking', $argv, true)) {
     exit(1);
 }
 if (($changes['added'] !== [] || $changes['breaking'] !== []) && $kept !== [] && Language::VERSION <= $keptVersion) {
-    fwrite(STDERR, "The language changed but Language::VERSION is still $keptVersion. Raise it in src/Scripting/Domain/Language.php and say there what version " . ($keptVersion + 1) . " adds:\n  + "
+    fwrite(STDERR, "The language changed but Language::VERSION is still $keptVersion. Raise it in companions/orillacart-extensions/src/Scripting/Domain/Language.php and say there what version " . ($keptVersion + 1) . " adds:\n  + "
         . implode("\n  + ", $changes['added']) . "\n");
     exit(1);
 }

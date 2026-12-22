@@ -86,8 +86,8 @@ What a product holds:
 `billing`, `shipping_address`, `group_ids`, `orders` (the number of orders they placed) and `test`, `true` for one
 made to try the shop out. Nothing about their password or login is ever given.
 
-The reference guide lists every key of [the order](../../extension-scripts-guide.md#checkout-fields-order-actions-columns-and-filters)
-and of [the product and the customer](../../extension-scripts-guide.md#14-reading-the-shop).
+The reference guide lists every key of [the order](../../../companions/orillacart-extensions/docs/extension-scripts-guide.md#checkout-fields-order-actions-columns-and-filters)
+and of [the product and the customer](../../../companions/orillacart-extensions/docs/extension-scripts-guide.md#14-reading-the-shop).
 
 ## Searching
 
@@ -178,7 +178,7 @@ fn shelf(words) {
 On our test shop, `shelf` with `["mug"]` gives a total of 5 and the first three names. Use it for anything shown
 to shoppers: a landing page, a "you may also like", a search of your own. It takes the shop's filters, sorting
 and pages; the reference guide has
-[the whole list](../../extension-scripts-guide.md#a-landing-page-that-lists-products).
+[the whole list](../../../companions/orillacart-extensions/docs/extension-scripts-guide.md#a-landing-page-that-lists-products).
 
 The rule of thumb: **for a page shoppers see, `shop.catalog.list`; for the staff's work, `shop.products.search`**,
 which also finds drafts and shows prices before tax.

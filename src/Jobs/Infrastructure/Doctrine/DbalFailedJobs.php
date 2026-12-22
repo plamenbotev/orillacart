@@ -6,11 +6,11 @@ namespace OrillaCart\Jobs\Infrastructure\Doctrine;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
+use OrillaCart\Extension\Privacy\HeldEmail;
 use OrillaCart\Jobs\Application\Dto\FailedJobView;
 use OrillaCart\Jobs\Application\FailedJobs;
 use OrillaCart\Shared\Persistence\Doctrine\UtcDateTimeType;
 use OrillaCart\Shared\Persistence\Transactions;
-use OrillaCart\Shared\Privacy\HeldEmail;
 
 /**
  * Failed jobs in the failed_jobs table. A retry moves them back in one transaction; a unique job whose key is

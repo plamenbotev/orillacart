@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Domain;
+namespace OrillaCartExtensions\Scripting\Domain;
 
 /**
  * A limit the shop holds across runs was reached: the extension's emails, HTTP calls, jobs or orders of the hour, or

@@ -2,19 +2,18 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Host;
+namespace OrillaCartExtensions\Packages\Application\Host;
 
-use OrillaCart\Customers\Application\Accounts;
 use OrillaCart\Extension\Data\ObjectQuery;
 use OrillaCart\Extension\Data\ShopRecord;
-use OrillaCart\Packages\Application\ExtensionRecords;
-use OrillaCart\Packages\Application\ObjectDefinitions;
-use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Application\Dto\HostFunction;
-use OrillaCart\Scripting\Application\Host\HostNamespace;
-use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Scripting\Domain\ScriptError;
-use OrillaCart\Shared\Persistence\Transactions;
+use OrillaCart\Extension\Data\Transactions;
+use OrillaCartExtensions\Packages\Application\ExtensionRecords;
+use OrillaCartExtensions\Packages\Application\ObjectDefinitions;
+use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
+use OrillaCartExtensions\Scripting\Application\Host\HostNamespace;
+use OrillaCartExtensions\Scripting\Domain\Ops;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -28,7 +27,7 @@ use Psr\Clock\ClockInterface;
 final readonly class ObjectFunctions implements HostNamespace
 {
     /** @param ClockInterface $clock the shop's (ShopTimeClock): its zone is what a date without one is read in */
-    public function __construct(private ExtensionRecords $records, private ObjectDefinitions $definitions, private Accounts $accounts, private Transactions $transactions, private ClockInterface $clock) {}
+    public function __construct(private ExtensionRecords $records, private ObjectDefinitions $definitions, private Transactions $transactions, private ClockInterface $clock) {}
 
     /** The most records one delete_where or update_where changes: more is a job's work, page by page. */
     public const int MOST_CHANGED = 200;
@@ -119,7 +118,7 @@ final readonly class ObjectFunctions implements HostNamespace
             new HostFunction('fields.set', function (Context $c, mixed $kind, mixed $id, mixed $field, mixed $value): null {
                 $record = $this->owner($c, $kind, Ops::text($field));
                 $declared = $this->definitions->fields($c->grant->extension, $record->value);
-                $checked = $this->customersExist($declared, ObjectDefinitions::check($declared, [Ops::text($field) => $value], false, $this->clock->now()));
+                $checked = ObjectDefinitions::check($declared, [Ops::text($field) => $value], false, $this->clock->now());
                 // A value is written on a record of the shop's; clearing one where there is none does nothing.
                 $this->records->setField($c->grant->extension, $record, Ops::integer($id), Ops::text($field), $checked[Ops::text($field)]);
 
@@ -131,9 +130,7 @@ final readonly class ObjectFunctions implements HostNamespace
     /** @return array<string, mixed> */
     private function checked(Context $c, string $type, mixed $data, bool $whole): array
     {
-        $declared = $this->definitions->object($c->grant->extension, $type);
-
-        return $this->customersExist($declared, ObjectDefinitions::check($declared, self::map($data), $whole, $this->clock->now()));
+        return ObjectDefinitions::check($this->definitions->object($c->grant->extension, $type), self::map($data), $whole, $this->clock->now());
     }
 
     private function query(Context $c, string $type, mixed $query): ObjectQuery
@@ -167,28 +164,6 @@ final readonly class ObjectFunctions implements HostNamespace
     private function ids(Context $c, string $type, array $query): array
     {
         return $this->records->ids($c->grant->extension, $type, $this->query($c, $type, $query));
-    }
-
-    /**
-     * The customers the values name are the shop's (not its staff, not another site's user). Products and orders the
-     * store checks; a reference to an object is the id as given, and reading it (objects.<type>.find) finds only the
-     * extension's own.
-     *
-     * @param array<string, array{string, array<string, mixed>}> $declared
-     * @param array<string, mixed>                                $checked
-     *
-     * @return array<string, mixed>
-     */
-    private function customersExist(array $declared, array $checked): array
-    {
-        foreach ($checked as $name => $value) {
-            $id = \is_array($value) && $declared[$name][0] === 'customer' ? $value['id'] ?? null : null;
-            if (\is_int($id) && !$this->accounts->isShopCustomer($id)) {
-                throw new ScriptError(\sprintf('There is no customer %d in this shop: "%s" is one of the shop\'s customers.', $id, $name));
-            }
-        }
-
-        return $checked;
     }
 
     /** @return array<mixed> */

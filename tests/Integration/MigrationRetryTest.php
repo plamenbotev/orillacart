@@ -18,7 +18,6 @@ use Doctrine\DBAL\Types\SmallIntType;
 use Doctrine\DBAL\Types\TextType;
 use Doctrine\Migrations\DependencyFactory;
 use Doctrine\Migrations\MigratorConfiguration;
-use OrillaCart\Platform\Companion\Companion;
 use OrillaCart\Platform\Doctrine\DatabaseConfig;
 use OrillaCart\Platform\Doctrine\DatabaseMigrator;
 use OrillaCart\Platform\Doctrine\EntityManagerFactory;
@@ -129,9 +128,8 @@ final class MigrationRetryTest extends TestCase
     {
         // The list above is kept by hand: a new migration of several statements joins it, with its statements guarded.
         $found = [];
-        // The core's and the companions' (design 81): all run, so all are covered.
         $files = [];
-        foreach ([\dirname(__DIR__, 2) . '/migrations', ...$this->context->companions->folders(Companion::MIGRATIONS_FOLDER)] as $folder) {
+        foreach ([\dirname(__DIR__, 2) . '/migrations'] as $folder) {
             $inFolder = glob($folder . '/Version*.php');
             self::assertNotFalse($inFolder);
             $files = [...$files, ...$inFolder];

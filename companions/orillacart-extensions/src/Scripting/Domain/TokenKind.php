@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Domain;
+namespace OrillaCartExtensions\Scripting\Domain;
 
 /** What a token is. Words are keywords only where the parser expects one: `in`, `is`, `and` are words too. */
 enum TokenKind: string

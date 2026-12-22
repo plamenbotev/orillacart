@@ -3,76 +3,77 @@
 declare(strict_types=1);
 
 use OrillaCart\Extension\Registry;
-use OrillaCart\Packages\Application\AnonymousCaller;
-use OrillaCart\Packages\Application\AssetFiles;
-use OrillaCart\Packages\Application\CallerRights;
-use OrillaCart\Packages\Application\Captures;
-use OrillaCart\Packages\Application\ExtensionCache;
-use OrillaCart\Packages\Application\ExtensionFields;
-use OrillaCart\Packages\Application\ExtensionFrames;
-use OrillaCart\Packages\Application\ExtensionRecords;
-use OrillaCart\Packages\Application\ExtensionStore;
-use OrillaCart\Packages\Application\ExtensionWordHolder;
-use OrillaCart\Packages\Application\Host\ExtensionFunctions;
-use OrillaCart\Packages\Application\Host\JobFunctions;
-use OrillaCart\Packages\Application\Host\ObjectFunctions;
-use OrillaCart\Packages\Application\ListedExtensions;
-use OrillaCart\Packages\Application\MainFile;
-use OrillaCart\Packages\Application\PackageArchives;
-use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Application\Recordings;
-use OrillaCart\Packages\Application\RedirectTargets;
-use OrillaCart\Packages\Application\RolledBackCaches;
-use OrillaCart\Packages\Application\RolledBackTests;
-use OrillaCart\Packages\Application\RouteAnswers;
-use OrillaCart\Packages\Application\RunLog;
-use OrillaCart\Packages\Application\RunningExtensions;
-use OrillaCart\Packages\Application\ShownSlots;
-use OrillaCart\Packages\Application\SiteWords;
-use OrillaCart\Packages\Application\TemplateWords;
-use OrillaCart\Packages\Domain\PackageRepository;
-use OrillaCart\Packages\Domain\PackageStates;
-use OrillaCart\Packages\Domain\PackageVersions;
-use OrillaCart\Packages\Http\PackageFileRoutes;
-use OrillaCart\Packages\Http\PackageRoutes;
-use OrillaCart\Packages\Http\PackageRunRoutes;
-use OrillaCart\Packages\Http\RouteRegistrant;
-use OrillaCart\Packages\Http\ScriptedRouteAnswers;
-use OrillaCart\Packages\Http\ScriptedRouteRegistrant;
-use OrillaCart\Packages\Http\ScriptRoutes;
-use OrillaCart\Packages\Infrastructure\Database\DatabasePackageRepository;
-use OrillaCart\Packages\Infrastructure\Database\DatabasePackageVersions;
-use OrillaCart\Packages\Infrastructure\Database\DatabaseRecordings;
-use OrillaCart\Packages\Infrastructure\Database\DatabaseRunLog;
-use OrillaCart\Packages\Infrastructure\Database\ExtensionTables;
-use OrillaCart\Packages\Infrastructure\PackageViewSources;
-use OrillaCart\Packages\Infrastructure\WordPress\OptionCaptures;
-use OrillaCart\Packages\Infrastructure\WordPress\OptionRunningExtensions;
-use OrillaCart\Packages\Infrastructure\WordPress\ScriptedSlots;
-use OrillaCart\Packages\Infrastructure\WordPress\TransientExtensionCache;
-use OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles;
-use OrillaCart\Packages\Infrastructure\WordPress\WordPressAnonymousCaller;
-use OrillaCart\Packages\Infrastructure\WordPress\WordPressCallerRights;
-use OrillaCart\Packages\Infrastructure\WordPress\WordPressRedirectTargets;
-use OrillaCart\Packages\Infrastructure\WordPress\WordPressRolledBackCaches;
-use OrillaCart\Packages\Infrastructure\WordPress\WordPressRouteAnswers;
-use OrillaCart\Packages\Infrastructure\WordPress\WordPressSiteWords;
-use OrillaCart\Packages\Infrastructure\ZipPackageArchives;
-use OrillaCart\Platform\OwnPlugin;
-use OrillaCart\Platform\Scripting\PluginScriptGuide;
-use OrillaCart\Platform\Scripting\ShopTimeClock;
-use OrillaCart\Platform\Views\ViewTemplateWords;
-use OrillaCart\Platform\WordPress\Extensions\WordPressExtensionFrames;
-use OrillaCart\Scripting\Application\ExtensionMarkup;
-use OrillaCart\Scripting\Application\Host\HostNamespace;
-use OrillaCart\Scripting\Application\Host\TimeFunctions;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Application\ScriptGuide;
-use OrillaCart\Scripting\Application\ScriptTests;
-use OrillaCart\Scripting\Application\TestIsolation;
-use OrillaCart\Scripting\Application\ViewSources;
-use OrillaCart\Shared\Extension\Registrant;
+use OrillaCartExtensions\Packages\Application\AnonymousCaller;
+use OrillaCartExtensions\Packages\Application\AssetFiles;
+use OrillaCartExtensions\Packages\Application\CallerRights;
+use OrillaCartExtensions\Packages\Application\Captures;
+use OrillaCartExtensions\Packages\Application\ExtensionCache;
+use OrillaCartExtensions\Packages\Application\ExtensionFields;
+use OrillaCartExtensions\Packages\Application\ExtensionFrames;
+use OrillaCartExtensions\Packages\Application\ExtensionRecords;
+use OrillaCartExtensions\Packages\Application\ExtensionStore;
+use OrillaCartExtensions\Packages\Application\Host\ExtensionFunctions;
+use OrillaCartExtensions\Packages\Application\Host\JobFunctions;
+use OrillaCartExtensions\Packages\Application\Host\ObjectFunctions;
+use OrillaCartExtensions\Packages\Application\ListedExtensions;
+use OrillaCartExtensions\Packages\Application\MainFile;
+use OrillaCartExtensions\Packages\Application\PackageArchives;
+use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Application\Recordings;
+use OrillaCartExtensions\Packages\Application\RedirectTargets;
+use OrillaCartExtensions\Packages\Application\RolledBackCaches;
+use OrillaCartExtensions\Packages\Application\RolledBackTests;
+use OrillaCartExtensions\Packages\Application\RouteAnswers;
+use OrillaCartExtensions\Packages\Application\RunLog;
+use OrillaCartExtensions\Packages\Application\RunningExtensions;
+use OrillaCartExtensions\Packages\Application\ShownSlots;
+use OrillaCartExtensions\Packages\Application\SiteWords;
+use OrillaCartExtensions\Packages\Application\TemplateWords;
+use OrillaCartExtensions\Packages\Domain\PackageRepository;
+use OrillaCartExtensions\Packages\Domain\PackageStates;
+use OrillaCartExtensions\Packages\Domain\PackageVersions;
+use OrillaCartExtensions\Packages\Http\PackageFileRoutes;
+use OrillaCartExtensions\Packages\Http\PackageRoutes;
+use OrillaCartExtensions\Packages\Http\PackageRunRoutes;
+use OrillaCartExtensions\Packages\Http\RouteRegistrant;
+use OrillaCartExtensions\Packages\Http\ScriptedRouteAnswers;
+use OrillaCartExtensions\Packages\Http\ScriptedRouteRegistrant;
+use OrillaCartExtensions\Packages\Http\ScriptRoutes;
+use OrillaCartExtensions\Packages\Infrastructure\Database\DatabasePackageRepository;
+use OrillaCartExtensions\Packages\Infrastructure\Database\DatabasePackageVersions;
+use OrillaCartExtensions\Packages\Infrastructure\Database\DatabaseRecordings;
+use OrillaCartExtensions\Packages\Infrastructure\Database\DatabaseRunLog;
+use OrillaCartExtensions\Packages\Infrastructure\PackageViewSources;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionCaptures;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionRunningExtensions;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\ScriptedSlots;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\TransientExtensionCache;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\UploadedAssetFiles;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\WordPressAnonymousCaller;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\WordPressCallerRights;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\WordPressRedirectTargets;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\WordPressRolledBackCaches;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\WordPressRouteAnswers;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\WordPressSiteWords;
+use OrillaCartExtensions\Packages\Infrastructure\ZipPackageArchives;
+use OrillaCartExtensions\Platform\OwnPlugin;
+use OrillaCartExtensions\Platform\Scripting\PluginScriptGuide;
+use OrillaCartExtensions\Platform\Scripting\ShopTimeClock;
+use OrillaCartExtensions\Platform\ShopLogger;
+use OrillaCartExtensions\Platform\Views\ViewTemplateWords;
+use OrillaCartExtensions\Platform\WordPress\Extensions\WordPressExtensionFrames;
+use OrillaCartExtensions\Platform\WordPress\OnTheShop;
+use OrillaCartExtensions\Scripting\Application\ExtensionMarkup;
+use OrillaCartExtensions\Scripting\Application\Host\HostNamespace;
+use OrillaCartExtensions\Scripting\Application\Host\TimeFunctions;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\ScriptGuide;
+use OrillaCartExtensions\Scripting\Application\ScriptTests;
+use OrillaCartExtensions\Scripting\Application\TestIsolation;
+use OrillaCartExtensions\Scripting\Application\ViewSources;
 use Psr\Clock\ClockInterface;
+use Psr\Log\LoggerInterface;
+use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
@@ -80,8 +81,8 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service_c
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
 
 /**
- * The extensions companion's services (design 81), after the core's: its classes keep the core's namespaces and
- * the core's rules (config/services.php) hold for them as for the core's own.
+ * This plugin's own services (design 84). The shop's public parts and its registry join them by their types
+ * (Platform\Services), so a class asks for either in its constructor.
  */
 return static function (ContainerConfigurator $container): void {
     $services = $container->services()
@@ -90,11 +91,11 @@ return static function (ContainerConfigurator $container): void {
         ->autoconfigure();
 
     // Every class is a service unless it is data: entities, value objects and events (Domain), DTOs and the like.
-    $services->load('OrillaCart\\', '../src/')
+    $services->load('OrillaCartExtensions\\', '../src/')
         ->exclude([
             '../src/*/Domain/',
             '../src/*/Application/Dto/',
-            '../src/Platform/Companion/ExtensionsModule.php',
+            '../src/Platform/Services.php',
             '../src/Scripting/Application/{Scope,Context,CompiledScript,ScriptSession,Engine,Program,Frame,Cell,ViewRender}.php',
             '../src/Scripting/Application/Nodes/',
             '../src/Packages/Application/Adapters/',
@@ -102,26 +103,25 @@ return static function (ContainerConfigurator $container): void {
         ]);
 
     // Application services are each area's API, as the core's are.
-    $services->load('OrillaCart\\', '../src/*/Application/')
+    $services->load('OrillaCartExtensions\\', '../src/*/Application/')
         ->exclude(['../src/*/Application/Dto/', '../src/Scripting/Application/Nodes/', '../src/Scripting/Application/{Scope,Context,CompiledScript,ScriptSession,Engine,Program,Frame,Cell,ViewRender}.php', '../src/Packages/Application/Adapters/', '../src/Packages/Application/{PackageAlreadyInstalled,DeclaredField,TestDone}.php'])
         ->public();
 
-    // Before everything that reads an extension: with their tables not ready there are none.
-    $services->set(ExtensionTables::class)->tag(Registrant::TAG, ['priority' => 20]);
+    // Built when first asked for: the package service needs it.
+    $services->get(ExtensionStore::class)->args(['$packages' => service_closure(PackageService::class), '$fields' => service_closure(ExtensionFields::class)]);
 
-    // What they keep, before they register themselves; built when first asked for: the package service needs it.
-    $services->set(ExtensionStore::class)
-        ->args(['$packages' => service_closure(PackageService::class), '$fields' => service_closure(ExtensionFields::class)])
-        ->tag(Registrant::TAG, ['priority' => 15]);
+    // Asked for from outside by the plugin's file.
+    $services->get(OnTheShop::class)->public();
 
-    // Before the extensions themselves (ScriptedRegistrant): their names and labels are read translated as they register.
-    $services->set(ExtensionWordHolder::class)->tag(Registrant::TAG, ['priority' => 10])->public();
+    // The shop's log, and the time, as the libraries' interfaces name them.
+    $services->alias(LoggerInterface::class, ShopLogger::class);
+    $services->set(ClockInterface::class, NativeClock::class);
 
     // The host functions scripts may call: every tagged namespace, gathered once.
     $services->set(HostCatalog::class)->args(['$namespaces' => tagged_iterator(HostNamespace::TAG)])->public();
     // Each class of routes is made when one of its routes is called.
-    $services->get(RouteRegistrant::class)->arg('$routes', array_combine($routes = [PackageRoutes::class, PackageFileRoutes::class, PackageRunRoutes::class, ScriptRoutes::class], array_map(service_closure(...), $routes)));
-    $services->get(ScriptedRouteRegistrant::class)->arg('$answers', service_closure(ScriptedRouteAnswers::class));
+    $services->get(RouteRegistrant::class)->arg('$routes', array_combine($routes = [PackageRoutes::class, PackageFileRoutes::class, PackageRunRoutes::class, ScriptRoutes::class], array_map(service_closure(...), $routes)))->public();
+    $services->get(ScriptedRouteRegistrant::class)->arg('$answers', service_closure(ScriptedRouteAnswers::class))->public();
 
     $services->alias(ShownSlots::class, ScriptedSlots::class);
     $services->alias(RolledBackCaches::class, WordPressRolledBackCaches::class);
@@ -147,8 +147,6 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(Recordings::class, DatabaseRecordings::class);
     $services->alias(Captures::class, OptionCaptures::class);
     $services->alias(ExtensionCache::class, TransientExtensionCache::class);
-    // What the core answers alone, the extensions answer once they are here.
-
     // What scripts read as the time is in the shop's timezone (PLAN 851): time.*, a job's "at", a test's "now",
     // and the dates of the extensions' records and fields, read in the shop's zone when they name none (PLAN 1087).
     $services->set(ShopTimeClock::class)->args(['$clock' => service(ClockInterface::class)]);

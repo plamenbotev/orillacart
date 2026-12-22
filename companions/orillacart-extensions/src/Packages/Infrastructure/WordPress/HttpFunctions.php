@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\WordPress;
+namespace OrillaCartExtensions\Packages\Infrastructure\WordPress;
 
 use OrillaCart\Extension\ProviderUnavailable;
 use OrillaCart\Extension\Web\Requests;
-use OrillaCart\Packages\Application\Host\HourlyQuota;
-use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Application\Dto\HostFunction;
-use OrillaCart\Scripting\Application\Host\EncodingFunctions;
-use OrillaCart\Scripting\Application\Host\HostNamespace;
-use OrillaCart\Scripting\Application\Host\HostRules;
-use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Scripting\Domain\ScriptError;
-use OrillaCart\Scripting\Domain\ScriptFailure;
+use OrillaCartExtensions\Packages\Application\Host\HourlyQuota;
+use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
+use OrillaCartExtensions\Scripting\Application\Host\EncodingFunctions;
+use OrillaCartExtensions\Scripting\Application\Host\HostNamespace;
+use OrillaCartExtensions\Scripting\Application\Host\HostRules;
+use OrillaCartExtensions\Scripting\Domain\Ops;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Scripting\Domain\ScriptFailure;
 
 /**
  * `http`: calls out of the shop, to the hosts the extension declared and a manager granted, over HTTPS, with a

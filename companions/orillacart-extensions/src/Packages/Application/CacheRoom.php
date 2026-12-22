@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
-use OrillaCart\Scripting\Application\Host\HostRules;
-use OrillaCart\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Scripting\Application\Host\HostRules;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
 
 /**
  * How much one extension keeps in the cache at a time: a key is bounded by its size and its 30 days, and all of

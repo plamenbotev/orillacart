@@ -2,13 +2,12 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Platform\WordPress\Extensions;
+namespace OrillaCartExtensions\Platform\WordPress\Extensions;
 
 use OrillaCart\Extension\Storefront\Page;
-use OrillaCart\Packages\Application\ExtensionAssets;
-use OrillaCart\Packages\Application\ExtensionFrames;
-use OrillaCart\Platform\OwnPlugin;
-use OrillaCart\Platform\PluginContext;
+use OrillaCartExtensions\Packages\Application\ExtensionAssets;
+use OrillaCartExtensions\Packages\Application\ExtensionFrames;
+use OrillaCartExtensions\Platform\OwnPlugin;
 
 /**
  * An extension's screen in the admin, in a frame of its own (design 83): a sandboxed iframe with no
@@ -37,11 +36,11 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
     /** WordPress's admin styles the screen wears, by handle. */
     private const array STYLES = ['dashicons', 'buttons', 'forms', 'common', 'list-tables', 'edit'];
 
-    public function __construct(private PluginContext $context, private OwnPlugin $plugin, private ExtensionAssets $assets, private Page $page) {}
+    public function __construct(private OwnPlugin $plugin, private ExtensionAssets $assets, private Page $page) {}
 
     public function enqueue(): void
     {
-        $this->side(self::HOST, 'build/admin/extension-frame', []);
+        $this->side(self::HOST, 'extension-frame', []);
         wp_add_inline_script(self::HOST, 'window.orillacartFrames = ' . wp_json_encode(['admin' => admin_url()]) . ';', 'before');
         wp_enqueue_media();
     }
@@ -55,13 +54,13 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
     {
         if (\defined('REST_REQUEST') && REST_REQUEST) {
             /* translators: %s: the name of an extension's block */
-            return '<p>' . esc_html(\sprintf(__('%s shows here on the shop’s pages.', 'orillacart'), $title)) . '</p>';
+            return '<p>' . esc_html(\sprintf(__('%s shows here on the shop’s pages.', 'orillacart-extensions'), $title)) . '</p>';
         }
         // No frame of an extension's shows where the shop asks for an address, a payment or a password.
         if ($this->page->isPrivate()) {
             return '';
         }
-        $this->side(self::SHOP, 'build/admin/extension-storefront', [Page::SCRIPT]);
+        $this->side(self::SHOP, 'extension-storefront', [Page::SCRIPT]);
         // Printed once for the page, however many frames it has.
         if (wp_scripts()->get_data(self::SHOP, 'before') === false) {
             wp_add_inline_script(self::SHOP, 'window.orillacartShopFrames = ' . wp_json_encode(['home' => home_url('/'), 'closed' => [admin_url(), wp_login_url()], 'sheets' => $this->themeSheets()]) . ';', 'before');
@@ -74,7 +73,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
 
         // The page names the scripts and its script fetches them, so the browser keeps them for the next page.
         $fetched = $this->fetched($extension, $files);
-        $given = ['page' => $page] + ($fetched === [] ? ['scripts' => array_values($this->scripts($extension, $files))] : ['missing' => __('This part of the page could not be loaded.', 'orillacart')]);
+        $given = ['page' => $page] + ($fetched === [] ? ['scripts' => array_values($this->scripts($extension, $files))] : ['missing' => __('This part of the page could not be loaded.', 'orillacart-extensions')]);
 
         return $this->frame($extension, $this->page($extension, $html, $files, ($fetched === [] ? '' : self::SCRIPTS_PLACE) . $styles, '', $given), $title, $name, '', $fetched, $themed);
     }
@@ -142,16 +141,17 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
     }
 
     /**
-     * One side's script of the wire. Its words are still the core's, in the core's translations.
+     * One side's script of the wire.
      *
      * @param non-empty-string       $handle
+     * @param non-empty-string       $name
      * @param list<non-empty-string> $after  what it needs besides
      */
-    private function side(string $handle, string $path, array $after): void
+    private function side(string $handle, string $name, array $after): void
     {
-        $meta = $this->meta($path);
-        wp_enqueue_script($handle, plugins_url($path . '.js', $this->plugin->file), [...$meta['dependencies'], ...$after], $meta['version'], ['in_footer' => true, 'strategy' => 'defer']);
-        wp_set_script_translations($handle, 'orillacart', $this->context->path('languages'));
+        $script = $this->plugin->script($name);
+        wp_enqueue_script($handle, $script['url'], [...$script['dependencies'], ...$after], $script['version'], ['in_footer' => true, 'strategy' => 'defer']);
+        wp_set_script_translations($handle, 'orillacart-extensions', $this->plugin->path('languages'));
     }
 
     /**
@@ -202,8 +202,8 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
             $sheets .= $url === null ? '' : \sprintf('<link rel="stylesheet" href="%s">', esc_url($url));
         }
         $folder = $this->assets->folderUrl($extension);
-        $runtime = $this->script('build/admin/extension-runtime');
-        $worker = $this->script('build/admin/extension-worker');
+        $runtime = $this->script('extension-runtime');
+        $worker = $this->script('extension-worker');
         $site = self::origin(home_url('/'));
         // The uploads may be another host's (a CDN); named once when they are the site's.
         $uploads = self::origin($folder) === $site ? '' : ' ' . self::origin($folder);
@@ -226,7 +226,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         $given = $more + [
             'screen' => $html,
             'worker' => $worker,
-            'broken' => __('The extension’s script has a mistake and did not start:', 'orillacart'),
+            'broken' => __('The extension’s script has a mistake and did not start:', 'orillacart-extensions'),
         ];
 
         return '<!doctype html><html lang="' . esc_attr(get_bloginfo('language')) . '"><head><meta charset="utf-8">'
@@ -241,10 +241,16 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
             . '<script src="' . esc_url($runtime) . '"></script></body></html>';
     }
 
-    /** The address of one of the shop's own scripts for the frame, with its version. */
-    private function script(string $path): string
+    /**
+     * The address of one of the shop's own scripts for the frame, with its version.
+     *
+     * @param non-empty-string $name
+     */
+    private function script(string $name): string
     {
-        return plugins_url($path . '.js', $this->plugin->file) . '?ver=' . rawurlencode($this->meta($path)['version']);
+        $script = $this->plugin->script($name);
+
+        return $script['url'] . '?ver=' . rawurlencode($script['version']);
     }
 
     /** A URL as a policy names one file: no query string, which a policy never matches against. */
@@ -279,22 +285,5 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         $version = \is_string($style->ver) ? $style->ver : get_bloginfo('version');
 
         return add_query_arg('ver', $version, $src);
-    }
-
-    /**
-     * @return array{dependencies: list<non-empty-string>, version: string}
-     */
-    private function meta(string $path): array
-    {
-        $file = $this->plugin->path($path . '.asset.php');
-        $meta = is_file($file) ? require $file : [];
-        $dependencies = [];
-        foreach (\is_array($meta) && \is_array($meta['dependencies'] ?? null) ? $meta['dependencies'] : [] as $handle) {
-            if (\is_string($handle) && $handle !== '') {
-                $dependencies[] = $handle;
-            }
-        }
-
-        return ['dependencies' => $dependencies, 'version' => \is_array($meta) && \is_string($meta['version'] ?? null) ? $meta['version'] : $this->plugin->version()];
     }
 }

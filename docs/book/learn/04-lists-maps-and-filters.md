@@ -153,7 +153,7 @@ fn by_kind() {
 | `unique`, `reverse`, `slice(start, length)` | what they say |
 | `keys`, `values` | a map's names, or its values, as a list |
 
-The full list is in the [reference](../../extension-scripts-guide.md), section 5.
+The full list is in the [reference](../../../companions/orillacart-extensions/docs/extension-scripts-guide.md), section 5.
 
 ## Loop or filter?
 

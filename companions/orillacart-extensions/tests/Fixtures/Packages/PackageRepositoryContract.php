@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Fixtures\Packages;
+namespace OrillaCartExtensions\Tests\Fixtures\Packages;
 
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Packages\Domain\PackageChangedMeanwhile;
-use OrillaCart\Packages\Domain\PackageFile;
-use OrillaCart\Packages\Domain\PackageRepository;
-use OrillaCart\Packages\Domain\PackageState;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\PackageChangedMeanwhile;
+use OrillaCartExtensions\Packages\Domain\PackageFile;
+use OrillaCartExtensions\Packages\Domain\PackageRepository;
+use OrillaCartExtensions\Packages\Domain\PackageState;
 use PHPUnit\Framework\TestCase;
 
 /** What every keeper of extensions does, the site's and the tests' alike (PLAN 1314). */

@@ -36,8 +36,7 @@ return [
     'prefix' => rtrim(PluginClasses::LIBRARIES, '\\'),
 
     'finders' => [
-        // The companions staged with the core (design 81) are prefixed with it: they use the same libraries.
-        Finder::create()->files()->in(['src', 'config', 'migrations', 'generated', ...(is_dir('companions') ? ['companions'] : [])])->name('*.php'),
+        Finder::create()->files()->in(['src', 'config', 'migrations', 'generated'])->name('*.php'),
         // The libraries' files by allowlist (bin/vendor-files.php): their PHP, and the data files they read.
         Finder::create()
             ->files()
@@ -59,10 +58,6 @@ return [
         static fn(string $file): string => getcwd() . '/' . $file,
         [
             'orillacart.php', 'network.php', 'uninstall.php', 'generated/container.php',
-            // A companion's plugin file, manifest and uninstall.php, and the loaders of the containers compiled with it.
-            ...(glob('companions/*/orillacart-*.php') ?: []),
-            ...(glob('companions/*/uninstall.php') ?: []),
-            ...(glob('companions/*/generated/*/container.php') ?: []),
         ],
     ),
 
@@ -134,7 +129,7 @@ return [
         },
         // Symfony writes the code of a lazy service's proxy, and parts of the container, from templates that name its
         // own classes in text ('use \\Symfony\\Component\\VarExporter\\Internal\\LazyDecoratorTrait'). The release's
-        // container is written before the prefix is added, but a site with companions writes its own as it runs (design 81):
+        // container is written before the prefix is added, but these two files' code is prefixed for whoever dumps one at run time:
         // prefix every "\Symfony\" in those two files, as for Twig.
         static function (string $filePath, string $prefix, string $contents) use ($prefixNamedInText): string {
             if (!str_ends_with($filePath, '/symfony/var-exporter/ProxyHelper.php') && !str_ends_with($filePath, '/symfony/dependency-injection/Dumper/PhpDumper.php')) {

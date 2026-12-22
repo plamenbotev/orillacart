@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application\Nodes;
+namespace OrillaCartExtensions\Scripting\Application\Nodes;
 
-use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Application\Frame;
-use OrillaCart\Scripting\Domain\Ops;
+use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Frame;
+use OrillaCartExtensions\Scripting\Domain\Ops;
 
 /** `fail error` as a value: the script's failure, which its `try` may catch. */
 final readonly class FailExpression implements Expression

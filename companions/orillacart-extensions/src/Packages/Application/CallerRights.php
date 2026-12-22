@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 /** What the user who sent this request may do: a key held to a role may do what that role does. */
 interface CallerRights

@@ -101,7 +101,7 @@ interface ObjectStore
 
     /**
      * The owner's records that hold the email in one of their fields, the address whole and in any form
-     * (Shared\Privacy\HeldEmail): a record that refers to nobody and still is about a person, for the export.
+     * (Extension\Privacy\HeldEmail): a record that refers to nobody and still is about a person, for the export.
      *
      * @return list<array<string, mixed>>
      */

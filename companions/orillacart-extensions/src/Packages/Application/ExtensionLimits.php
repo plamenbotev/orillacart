@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Limit\RateLimit;
 use OrillaCart\Extension\Registry;
-use OrillaCart\Packages\Application\Host\HourlyQuota;
+use OrillaCartExtensions\Packages\Application\Host\HourlyQuota;
 
 /**
  * How often extensions may do what costs the shop or others something (design 74). A site changes each with the filter

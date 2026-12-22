@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Unit\Platform;
 
 use OrillaCart\Platform\Http\RouteDocumentation;
+use OrillaCartExtensions\Tests\Fixtures\OwnServices;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -16,6 +17,6 @@ final class RestApiDocsTest extends TestCase
     {
         $root = \dirname(__DIR__, 3);
 
-        self::assertSame(RouteDocumentation::ofPlugin($root)->markdown(), (string) file_get_contents($root . '/docs/rest-api.md'), 'Run bin/rest-docs and commit docs/rest-api.md.');
+        self::assertSame(RouteDocumentation::ofPlugin($root, OwnServices::routes(...))->markdown(), (string) file_get_contents($root . '/docs/rest-api.md'), 'Run bin/rest-docs and commit docs/rest-api.md.');
     }
 }

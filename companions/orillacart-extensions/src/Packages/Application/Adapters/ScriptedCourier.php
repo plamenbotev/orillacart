@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Adapters;
+namespace OrillaCartExtensions\Packages\Application\Adapters;
 
 use OrillaCart\Extension\ProviderUnavailable;
 use OrillaCart\Extension\Settings;
@@ -13,8 +13,8 @@ use OrillaCart\Extension\Shipping\ShipmentRefused;
 use OrillaCart\Extension\Shipping\ShipmentRequest;
 use OrillaCart\Extension\Shipping\Tracking;
 use OrillaCart\Extension\Shipping\TracksShipments;
-use OrillaCart\Packages\Application\Values;
-use OrillaCart\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Packages\Application\Values;
+use OrillaCartExtensions\Packages\Domain\HandlerFailed;
 
 /**
  * A scripted shipping method with `create_shipment(request, settings)`: it books shipments, and with `label`,

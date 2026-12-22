@@ -4,11 +4,13 @@ OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Acces
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
 OrillaCart\Extension\Admin\AdminScreen::$id: string readonly
 OrillaCart\Extension\Admin\AdminScreen::$menuTitle: ?string readonly
+OrillaCart\Extension\Admin\AdminScreen::$ownHeading: bool readonly
 OrillaCart\Extension\Admin\AdminScreen::$script: string readonly
+OrillaCart\Extension\Admin\AdminScreen::$settings: bool readonly
 OrillaCart\Extension\Admin\AdminScreen::$style: ?string readonly
 OrillaCart\Extension\Admin\AdminScreen::$title: string readonly
 OrillaCart\Extension\Admin\AdminScreen::$version: string readonly
-OrillaCart\Extension\Admin\AdminScreen::__construct(string $id, string $title, OrillaCart\Extension\Rest\Access|string $access, string $script, array $dependencies = optional, string $version = optional, ?string $style = optional, ?string $menuTitle = optional): mixed
+OrillaCart\Extension\Admin\AdminScreen::__construct(string $id, string $title, OrillaCart\Extension\Rest\Access|string $access, string $script, array $dependencies = optional, string $version = optional, ?string $style = optional, ?string $menuTitle = optional, bool $settings = optional, bool $ownHeading = optional): mixed
 OrillaCart\Extension\Assistant\AssistantText is final readonly class
 OrillaCart\Extension\Assistant\AssistantText::$description: string readonly
 OrillaCart\Extension\Assistant\AssistantText::$name: string readonly
@@ -670,6 +672,7 @@ OrillaCart\Extension\Markup\TakenOut::$runs: bool readonly
 OrillaCart\Extension\Markup\TakenOut::$why: string readonly
 OrillaCart\Extension\Markup\TakenOut::__construct(int $line, string $why, bool $runs = optional): mixed
 OrillaCart\Extension\Notifications\Emails is interface
+OrillaCart\Extension\Notifications\Emails::check(string $to, string $subject, string $html, ?string $replyTo = optional): void
 OrillaCart\Extension\Notifications\Emails::send(string $to, string $subject, string $html, ?string $replyTo = optional): bool
 OrillaCart\Extension\Order\CreatesOrders is interface
 OrillaCart\Extension\Order\CreatesOrders::create(OrillaCart\Extension\Order\NewOrderRequest $request): OrillaCart\Extension\Order\OrderSummary
@@ -958,6 +961,9 @@ OrillaCart\Extension\Pricing\PriceQuery::$quantity: int readonly
 OrillaCart\Extension\Pricing\PriceQuery::$regularPrice: string readonly
 OrillaCart\Extension\Pricing\PriceQuery::$variationId: ?int readonly
 OrillaCart\Extension\Pricing\PriceQuery::__construct(int $productId, ?int $variationId, int $quantity, ?int $customerId, string $price, string $regularPrice, string $currency): mixed
+OrillaCart\Extension\Privacy\HeldEmail is final class
+OrillaCart\Extension\Privacy\HeldEmail::in(string $text, string $email): bool static
+OrillaCart\Extension\Privacy\HeldEmail::where(string $text, string $email): array static
 OrillaCart\Extension\Privacy\HoldsPersonalData is interface
 OrillaCart\Extension\Privacy\HoldsPersonalData::eraseOrder(int $order, string $email): void
 OrillaCart\Extension\Privacy\HoldsPersonalData::erasePerson(string $email, ?int $customerId): void
@@ -1054,6 +1060,7 @@ OrillaCart\Extension\Rest\Access::ViewMarketing case = "view_marketing"
 OrillaCart\Extension\Rest\Access::ViewOrders case = "view_orders"
 OrillaCart\Extension\Rest\Access::ViewReports case = "view_reports"
 OrillaCart\Extension\Rest\Access::ViewSettings case = "view_settings"
+OrillaCart\Extension\Rest\Access::capability(): ?string
 OrillaCart\Extension\Rest\Access::cases(): array static
 OrillaCart\Extension\Rest\Access::from(string|int $value): static static
 OrillaCart\Extension\Rest\Access::tryFrom(string|int $value): ?static static
@@ -1242,6 +1249,7 @@ OrillaCart\Extension\Shop::catalogVersion(): string
 OrillaCart\Extension\Shop::currency(): string
 OrillaCart\Extension\Shop::decimals(?string $currency = optional): int
 OrillaCart\Extension\Shop::historyDays(): int
+OrillaCart\Extension\Shop::isReadOnly(): bool
 OrillaCart\Extension\Shop::language(): string
 OrillaCart\Extension\Shop::money(string $amount, ?string $currency = optional): string
 OrillaCart\Extension\Shop::shopperCurrency(): string

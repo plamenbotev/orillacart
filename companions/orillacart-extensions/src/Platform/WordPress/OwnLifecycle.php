@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Platform\WordPress;
+namespace OrillaCartExtensions\Platform\WordPress;
 
-use OrillaCart\Packages\Application\ExtensionAssets;
-use OrillaCart\Packages\Application\RunningExtensions;
-use OrillaCart\Packages\Infrastructure\WordPress\KeptAWhile;
-use OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles;
-use OrillaCart\Platform\OwnPlugin;
-use OrillaCart\Platform\Scripting\PreparedFolder;
+use OrillaCartExtensions\Packages\Application\ExtensionAssets;
+use OrillaCartExtensions\Packages\Application\RunningExtensions;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\KeptAWhile;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\UploadedAssetFiles;
+use OrillaCartExtensions\Platform\OwnPlugin;
+use OrillaCartExtensions\Platform\Scripting\PreparedFolder;
 use Psr\Log\LoggerInterface;
 
 /**

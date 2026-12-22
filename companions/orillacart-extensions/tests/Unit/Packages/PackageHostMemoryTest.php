@@ -2,39 +2,11 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages;
+namespace OrillaCartExtensions\Tests\Unit\Packages;
 
 use OrillaCart\Extension\Background\Jobs;
-use OrillaCart\Packages\Application\ExtensionCache;
-use OrillaCart\Packages\Application\ExtensionLimits;
-use OrillaCart\Packages\Application\ExtensionTranslations;
-use OrillaCart\Packages\Application\ExtensionWordHolder;
-use OrillaCart\Packages\Application\ExtensionWords;
-use OrillaCart\Packages\Application\Host\ExtensionFunctions;
-use OrillaCart\Packages\Application\Host\HourlyQuota;
-use OrillaCart\Packages\Application\Host\JobFunctions;
-use OrillaCart\Packages\Application\Host\ObjectFunctions;
-use OrillaCart\Packages\Application\Host\PaymentFunctions;
-use OrillaCart\Packages\Application\Host\RespondFunctions;
-use OrillaCart\Packages\Application\Host\ShippingFunctions;
-use OrillaCart\Packages\Application\Host\TextFunctions;
-use OrillaCart\Packages\Application\Host\ViewFunctions;
-use OrillaCart\Packages\Application\PackageService;
-use OrillaCart\Packages\Application\RedirectTargets;
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Packages\Domain\PackageRepository;
-use OrillaCart\Packages\Infrastructure\WordPress\HttpFunctions;
-use OrillaCart\Packages\Infrastructure\WordPress\ShopFunctions;
 use OrillaCart\Platform\WordPress\Extensions\AddOnLimits;
 use OrillaCart\Platform\WordPress\Extensions\AddOnRequests;
-use OrillaCart\Scripting\Application\Compiler;
-use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Application\Dto\Budget;
-use OrillaCart\Scripting\Application\Dto\Grant;
-use OrillaCart\Scripting\Application\Host\Builtins;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Application\Scripts;
-use OrillaCart\Scripting\Application\Views;
 use OrillaCart\Shared\I18n\Language;
 use OrillaCart\Tests\Fixtures\Extension\KeptWords;
 use OrillaCart\Tests\Fixtures\Extension\LimitsInMemory;
@@ -44,15 +16,42 @@ use OrillaCart\Tests\Fixtures\Extension\ShopInMemory;
 use OrillaCart\Tests\Fixtures\FakeLanguages;
 use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
-use OrillaCart\Tests\Fixtures\Packages\FakeSiteWords;
-use OrillaCart\Tests\Fixtures\Packages\ScriptStoreShop;
-use OrillaCart\Tests\Fixtures\Payment\FixedExtensions;
-use OrillaCart\Tests\Fixtures\Scripting\HostMemory;
-use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
-use OrillaCart\Tests\Fixtures\Scripting\MarkupInMemory;
-use OrillaCart\Tests\Fixtures\Scripting\TemplatesInMemory;
 use OrillaCart\Tests\Fixtures\Shared\CountingRateLimiter;
 use OrillaCart\Translations\Application\WordLists;
+use OrillaCartExtensions\Packages\Application\ExtensionCache;
+use OrillaCartExtensions\Packages\Application\ExtensionLimits;
+use OrillaCartExtensions\Packages\Application\ExtensionTranslations;
+use OrillaCartExtensions\Packages\Application\ExtensionWordHolder;
+use OrillaCartExtensions\Packages\Application\ExtensionWords;
+use OrillaCartExtensions\Packages\Application\Host\ExtensionFunctions;
+use OrillaCartExtensions\Packages\Application\Host\HourlyQuota;
+use OrillaCartExtensions\Packages\Application\Host\JobFunctions;
+use OrillaCartExtensions\Packages\Application\Host\ObjectFunctions;
+use OrillaCartExtensions\Packages\Application\Host\PaymentFunctions;
+use OrillaCartExtensions\Packages\Application\Host\RespondFunctions;
+use OrillaCartExtensions\Packages\Application\Host\ShippingFunctions;
+use OrillaCartExtensions\Packages\Application\Host\TextFunctions;
+use OrillaCartExtensions\Packages\Application\Host\ViewFunctions;
+use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Application\RedirectTargets;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\PackageRepository;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\HttpFunctions;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\ShopFunctions;
+use OrillaCartExtensions\Scripting\Application\Compiler;
+use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Dto\Budget;
+use OrillaCartExtensions\Scripting\Application\Dto\Grant;
+use OrillaCartExtensions\Scripting\Application\Host\Builtins;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Scripting\Application\Views;
+use OrillaCartExtensions\Tests\Fixtures\Packages\FakeSiteWords;
+use OrillaCartExtensions\Tests\Fixtures\Packages\ScriptStoreShop;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\HostMemory;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\MarkupInMemory;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\TemplatesInMemory;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\Clock\MockClock;
@@ -144,7 +143,7 @@ final class PackageHostMemoryTest extends TestCase
         $shop = static fn(): never => throw new \LogicException(HostMemory::REACHED . 'the catalogue');
         $jobs = self::createStub(Jobs::class);
         $namespaces = [
-            new ObjectFunctions($kept->records, $kept->definitions, $kept->accounts, $kept->transactions, $clock),
+            new ObjectFunctions($kept->records, $kept->definitions, $kept->transactions, $clock),
             new ExtensionFunctions(self::cache(), new NullLogger(), static fn(): PackageService => $packages),
             new JobFunctions($jobs, $packages, $quota, $clock),
             new PaymentFunctions(),
@@ -223,7 +222,7 @@ final class PackageHostMemoryTest extends TestCase
             'view of a long list' => ['view', static fn(int $size): array => ['list.html', ['items' => $values($size)]]],
             'view of a long list printed many times' => ['view', static fn(int $size): array => ['many.html', ['items' => $values(intdiv($size, 8))]]],
             'html.clean of long HTML' => ['html.clean', static fn(int $size): array => [str_repeat('<b>x</b>', intdiv($size, 8))]],
-            'price.text of the largest money' => ['price.text', static fn(int $size): array => [\OrillaCart\Scripting\Domain\Money::of('-99999999999.9999')]],
+            'price.text of the largest money' => ['price.text', static fn(int $size): array => [\OrillaCartExtensions\Scripting\Domain\Money::of('-99999999999.9999')]],
             'respond.redirect of a long address' => ['respond.redirect', static fn(int $size): array => ['/' . $a($size)]],
             'respond.error of a long message' => ['respond.error', static fn(int $size): array => [400, $a($size)]],
             '__ of a long text' => ['__', static fn(int $size): array => [$a($size)]],
@@ -325,8 +324,8 @@ final class PackageHostMemoryTest extends TestCase
     private static function words(PackageRepository $repository): ExtensionTranslations
     {
         $locale = new FakeLanguages('en_US');
-        $holder = new ExtensionWordHolder($repository, new ExtensionWords(new Scripts(new Compiler(HostCatalog::of([])), HostCatalog::of([]), new InMemoryScriptStore())), new FixedExtensions());
-        LoneRegistry::with(new NullLogger(), [$holder], words: static fn(): WordLists => new KeptWords(new FakeContentLanguages([new Language('en', 'en_US', 'English')]), $locale)->lists)->heldWords();
+        $holder = new ExtensionWordHolder($repository, new ExtensionWords(new Scripts(new Compiler(HostCatalog::of([])), HostCatalog::of([]), new InMemoryScriptStore())));
+        LoneRegistry::with(new NullLogger(), [$holder->register(...)], words: static fn(): WordLists => new KeptWords(new FakeContentLanguages([new Language('en', 'en_US', 'English')]), $locale)->lists)->heldWords();
 
         return new ExtensionTranslations($holder, new FakeSiteWords($locale));
     }

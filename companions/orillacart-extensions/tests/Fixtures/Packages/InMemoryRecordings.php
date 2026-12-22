@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Fixtures\Packages;
+namespace OrillaCartExtensions\Tests\Fixtures\Packages;
 
-use OrillaCart\Packages\Application\Recordings;
-use OrillaCart\Packages\Domain\ExtensionRecording;
-use OrillaCart\Shared\Privacy\HeldEmail;
+use OrillaCart\Extension\Privacy\HeldEmail;
+use OrillaCartExtensions\Packages\Application\Recordings;
+use OrillaCartExtensions\Packages\Domain\ExtensionRecording;
 
 /** Held to RecordingsContract with the database's. */
 final class InMemoryRecordings implements Recordings

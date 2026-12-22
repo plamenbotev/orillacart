@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\Database;
+namespace OrillaCartExtensions\Packages\Infrastructure\Database;
 
-use OrillaCart\Packages\Application\RunLog;
-use OrillaCart\Packages\Domain\ExtensionRun;
+use OrillaCartExtensions\Packages\Application\RunLog;
+use OrillaCartExtensions\Packages\Domain\ExtensionRun;
 
 final readonly class DatabaseRunLog implements RunLog
 {

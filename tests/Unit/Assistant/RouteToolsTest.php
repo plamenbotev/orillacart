@@ -7,7 +7,6 @@ namespace OrillaCart\Tests\Unit\Assistant;
 use OrillaCart\Assistant\Application\Dto\RouteTool;
 use OrillaCart\Assistant\Application\RouteTools;
 use OrillaCart\Extension\Assistant\Tool as ExtensionTool;
-use OrillaCart\Platform\Companion\Companions;
 use OrillaCart\Platform\Kernel;
 use OrillaCart\Platform\WordPress\Extensions\AddedRoute;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
@@ -16,10 +15,12 @@ use OrillaCart\Shared\Http\Routing\RouteCollection;
 use OrillaCart\Shared\Http\Routing\RouteInputs;
 use OrillaCart\Shared\Http\Routing\Tool;
 use OrillaCart\Shared\Security\Capability;
+use OrillaCartExtensions\Tests\Fixtures\OwnServices;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use Symfony\Component\DependencyInjection\Reference;
 
 /**
  * Every shop manager's route is one of the assistant's tools, or its action says why not: the assistant covers
@@ -29,7 +30,7 @@ final class RouteToolsTest extends TestCase
 {
     private static ?RouteTools $tools = null;
     private static ?RouteCollection $routes = null;
-    /** @var array<string, AddedRoute> the companions' routes, by their tool's name, else by method and path */
+    /** @var array<string, AddedRoute> OrillaCart Extensions' routes, by their tool's name, else by method and path */
     private static array $added = [];
 
     public function testEveryManagersRouteIsAToolOrSaysWhyNot(): void
@@ -62,7 +63,7 @@ final class RouteToolsTest extends TestCase
         self::assertSame([], $missing, 'These routes are neither tools nor left out with #[Tool(leftOut: …)].');
     }
 
-    /** The companions' routes that are no tool, and why. */
+    /** OrillaCart Extensions' routes that are no tool, and why. */
     private const array NO_TOOL = [
         'GET /addons/extensions/{id}/recordings/{recording}' => 'every step of a run with its variables, for a debugger to step through: the assistant reads it summed up with extensions_debug',
     ];
@@ -261,7 +262,7 @@ final class RouteToolsTest extends TestCase
     #[DataProvider('tools')]
     public function testAnActionThatReadsTheBodyHasADtoTheSchemaComesFrom(RouteTool $tool): void
     {
-        // A companion's route is read by its tool's schema itself (Packages\Http\Input).
+        // A route of its is read by its tool's schema itself (Packages\Http\Input).
         if (isset(self::$added[$tool->name]) || $tool->readOnly || $tool->input !== null || $tool->wholeBody !== null) {
             $this->addToAssertionCount(1);
 
@@ -314,7 +315,7 @@ final class RouteToolsTest extends TestCase
         self::assertSame(RouteInputs::summary('OrillaCart\Ordering\Http\ChangeOrderStatusAction'), self::catalogue()->get('change_order_status')->description);
     }
 
-    /** @return list<RouteTool> the shop's own and its companions', which come through the public API */
+    /** @return list<RouteTool> the shop's own and OrillaCart Extensions', which come through the public API */
     private static function everyTool(): array
     {
         return [...self::catalogue()->all(), ...array_values(array_filter(array_map(static fn(AddedRoute $route): ?RouteTool => $route->tool?->tool, self::$added)))];
@@ -363,12 +364,15 @@ final class RouteToolsTest extends TestCase
         if (self::$tools !== null) {
             return;
         }
-        $builder = Kernel::buildContainer(\dirname(__DIR__, 3), Companions::inSource(\dirname(__DIR__, 3)));
+        $builder = Kernel::buildContainer(\dirname(__DIR__, 3));
+        $builder->register('test.add_ons')->setSynthetic(true);
+        $builder->getDefinition(WordPressExtensions::class)->setArgument('$besides', new Reference('test.add_ons'));
         $builder->getDefinition(RouteCollection::class)->setPublic(true);
         // What reads the site to register (the routes scripts declare) cannot here, and says so in the log.
         $builder->register(NullLogger::class);
         $builder->setAlias(LoggerInterface::class, NullLogger::class);
         $builder->compile();
+        $builder->set('test.add_ons', new \ArrayObject([OwnServices::routes(...)]));
         $tools = $builder->get(RouteTools::class);
         $routes = $builder->get(RouteCollection::class);
         \assert($tools instanceof RouteTools && $routes instanceof RouteCollection);

@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Fixtures\Scripting;
+namespace OrillaCartExtensions\Tests\Fixtures\Scripting;
 
-use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Application\Dto\Budget;
-use OrillaCart\Scripting\Application\Dto\Grant;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Domain\BudgetExceeded;
-use OrillaCart\Scripting\Domain\Catchable;
-use OrillaCart\Scripting\Domain\LimitReached;
+use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Dto\Budget;
+use OrillaCartExtensions\Scripting\Application\Dto\Grant;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Domain\BudgetExceeded;
+use OrillaCartExtensions\Scripting\Domain\Catchable;
+use OrillaCartExtensions\Scripting\Domain\LimitReached;
 use PHPUnit\Framework\Assert;
 
 /**
@@ -35,9 +35,8 @@ final class HostMemory
      */
     public static function check(array $child, array $stopped): void
     {
-        // Composer's autoloader and the companions' own, as the tests' bootstrap loads them.
         $root = \dirname(__DIR__, 5);
-        $code = 'require ' . var_export($root . '/vendor/autoload.php', true) . '; \\OrillaCart\\Platform\\Companion\\Companions::inSource(' . var_export($root, true) . '); \\' . $child[0] . '::' . $child[1] . '();';
+        $code = 'require ' . var_export($root . '/vendor/autoload.php', true) . '; \\' . $child[0] . '::' . $child[1] . '();';
         // What PHP says as it ends goes to a file: a pipe left unread while the other is read would fill and stop it.
         $errors = tmpfile();
         Assert::assertIsResource($errors);

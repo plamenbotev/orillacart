@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Integration;
+namespace OrillaCartExtensions\Tests\Integration;
 
-use OrillaCart\Packages\Infrastructure\WordPress\TransientExtensionCache;
+use OrillaCart\Tests\Integration\RestTestCase;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\TransientExtensionCache;
+use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
 use Symfony\Component\Clock\NativeClock;
 
 /**
@@ -345,9 +347,8 @@ final class PackagesRestTest extends RestTestCase
         $this->request('POST', '/addons/extensions', ['id' => 'shelf', 'name' => 'Shelf', 'files' => ['main.ocs' => $script, 'assets/a.css' => '.a{}', 'assets/b.css' => '.b{}']], nonce: true);
         self::assertSame(200, $this->request('POST', '/addons/extensions/shelf/enable', ['grant' => ['assets']], nonce: true)->get_status());
         // A fresh container each time, as each request has: one kept would remember the extension as it was.
-        $assets = static function (): \OrillaCart\Packages\Application\ExtensionAssets {
-            $assets = self::kernel()->container()->get(\OrillaCart\Packages\Application\ExtensionAssets::class);
-            self::assertInstanceOf(\OrillaCart\Packages\Application\ExtensionAssets::class, $assets);
+        $assets = static function (): \OrillaCartExtensions\Packages\Application\ExtensionAssets {
+            $assets = OnTheSite::get(\OrillaCartExtensions\Packages\Application\ExtensionAssets::class);
 
             return $assets;
         };
@@ -410,9 +411,9 @@ final class PackagesRestTest extends RestTestCase
         $this->lifecycle($assets)->end();
 
         // Updated: the files are made right in the same request, before it renders (PLAN 992).
-        $mark = get_option(\OrillaCart\Packages\Infrastructure\WordPress\OptionRunningExtensions::MARK);
+        $mark = get_option(\OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionRunningExtensions::MARK);
         $this->lifecycle($assets)->begin();
-        self::assertNotSame($mark, get_option(\OrillaCart\Packages\Infrastructure\WordPress\OptionRunningExtensions::MARK), 'the list of the running ones is made again');
+        self::assertNotSame($mark, get_option(\OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionRunningExtensions::MARK), 'the list of the running ones is made again');
         $url = $assets->url('updated', 'a.css');
         self::assertIsString($url);
         self::assertFileExists(wp_upload_dir(null, false)['basedir'] . '/orillacart/extensions/updated/' . basename($url));
@@ -536,22 +537,22 @@ final class PackagesRestTest extends RestTestCase
 
     public function testAStartThatFailsLeavesTheSiteUpAndIsTriedAgainLater(): void
     {
-        $plugin = new \OrillaCart\Platform\OwnPlugin();
-        $running = self::createStub(\OrillaCart\Packages\Application\RunningExtensions::class);
+        $plugin = new \OrillaCartExtensions\Platform\OwnPlugin();
+        $running = self::createStub(\OrillaCartExtensions\Packages\Application\RunningExtensions::class);
         $tries = 0;
         $running->method('changed')->willReturnCallback(static function () use (&$tries): void {
             ++$tries;
             throw new \RuntimeException('no table');
         });
         $logger = new \OrillaCart\Tests\Fixtures\Http\MemoryLogger();
-        $lifecycle = new \OrillaCart\Platform\WordPress\OwnLifecycle($this->assets(), new \OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles(), $running, new \OrillaCart\Platform\Scripting\PreparedFolder($plugin), $plugin, $logger);
-        delete_option(\OrillaCart\Platform\WordPress\OwnLifecycle::BUILD_OPTION);
+        $lifecycle = new \OrillaCartExtensions\Platform\WordPress\OwnLifecycle($this->assets(), new \OrillaCartExtensions\Packages\Infrastructure\WordPress\UploadedAssetFiles(), $running, new \OrillaCartExtensions\Platform\Scripting\PreparedFolder($plugin), $plugin, $logger);
+        delete_option(\OrillaCartExtensions\Platform\WordPress\OwnLifecycle::BUILD_OPTION);
         try {
             $lifecycle->begin();
             $lifecycle->begin();
             self::assertSame(1, $tries, 'not on every request');
             self::assertCount(1, $logger->records);
-            self::assertFalse(get_option(\OrillaCart\Platform\WordPress\OwnLifecycle::BUILD_OPTION));
+            self::assertFalse(get_option(\OrillaCartExtensions\Platform\WordPress\OwnLifecycle::BUILD_OPTION));
         } finally {
             delete_transient('orillacart_extensions_not_ready');
             $this->takeDown();
@@ -683,27 +684,27 @@ final class PackagesRestTest extends RestTestCase
     /** Takes every extension's files down and switches writing them on again, as the suite found it. */
     private function takeDown(): void
     {
-        $files = new \OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles();
+        $files = new \OrillaCartExtensions\Packages\Infrastructure\WordPress\UploadedAssetFiles();
         $files->clear();
         $files->switchOn();
-        update_option(\OrillaCart\Platform\WordPress\OwnLifecycle::BUILD_OPTION, new \OrillaCart\Platform\OwnPlugin()->build(), true);
+        update_option(\OrillaCartExtensions\Platform\WordPress\OwnLifecycle::BUILD_OPTION, new \OrillaCartExtensions\Platform\OwnPlugin()->build(), true);
     }
 
-    private function lifecycle(?\OrillaCart\Packages\Application\ExtensionAssets $assets = null): \OrillaCart\Platform\WordPress\OwnLifecycle
+    private function lifecycle(?\OrillaCartExtensions\Packages\Application\ExtensionAssets $assets = null): \OrillaCartExtensions\Platform\WordPress\OwnLifecycle
     {
-        $plugin = new \OrillaCart\Platform\OwnPlugin();
+        $plugin = new \OrillaCartExtensions\Platform\OwnPlugin();
 
-        return new \OrillaCart\Platform\WordPress\OwnLifecycle($assets ?? $this->assets(), new \OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles(), new \OrillaCart\Packages\Infrastructure\WordPress\OptionRunningExtensions(), new \OrillaCart\Platform\Scripting\PreparedFolder($plugin), $plugin, new \Psr\Log\NullLogger());
+        return new \OrillaCartExtensions\Platform\WordPress\OwnLifecycle($assets ?? $this->assets(), new \OrillaCartExtensions\Packages\Infrastructure\WordPress\UploadedAssetFiles(), new \OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionRunningExtensions(), new \OrillaCartExtensions\Platform\Scripting\PreparedFolder($plugin), $plugin, new \Psr\Log\NullLogger());
     }
 
-    private function health(): \OrillaCart\Packages\Infrastructure\WordPress\Admin\ExtensionFilesHealth
+    private function health(): \OrillaCartExtensions\Packages\Infrastructure\WordPress\Admin\ExtensionFilesHealth
     {
-        return new \OrillaCart\Packages\Infrastructure\WordPress\Admin\ExtensionFilesHealth(new \OrillaCart\Packages\Infrastructure\WordPress\UploadedAssetFiles(), $this->assets());
+        return new \OrillaCartExtensions\Packages\Infrastructure\WordPress\Admin\ExtensionFilesHealth(new \OrillaCartExtensions\Packages\Infrastructure\WordPress\UploadedAssetFiles(), $this->assets());
     }
 
     /** An extension with one asset, enabled with `assets` granted; the assets as a page reads them. */
     /** @param array<string, string> $more other files */
-    private function servingExtension(string $id, string $asset = 'assets/a.css', array $more = []): \OrillaCart\Packages\Application\ExtensionAssets
+    private function servingExtension(string $id, string $asset = 'assets/a.css', array $more = []): \OrillaCartExtensions\Packages\Application\ExtensionAssets
     {
         $script = 'extension "' . $id . '" { name: "' . ucfirst($id) . "\", needs: { assets: serve } }\n";
         $this->request('POST', '/addons/extensions', ['id' => $id, 'name' => ucfirst($id), 'files' => ['main.ocs' => $script, $asset => '.a{}', ...$more]], nonce: true);
@@ -713,10 +714,9 @@ final class PackagesRestTest extends RestTestCase
     }
 
     /** As a fresh request has them: a container kept would remember the extensions as they were. */
-    private function assets(): \OrillaCart\Packages\Application\ExtensionAssets
+    private function assets(): \OrillaCartExtensions\Packages\Application\ExtensionAssets
     {
-        $assets = self::kernel()->container()->get(\OrillaCart\Packages\Application\ExtensionAssets::class);
-        self::assertInstanceOf(\OrillaCart\Packages\Application\ExtensionAssets::class, $assets);
+        $assets = OnTheSite::get(\OrillaCartExtensions\Packages\Application\ExtensionAssets::class);
 
         return $assets;
     }

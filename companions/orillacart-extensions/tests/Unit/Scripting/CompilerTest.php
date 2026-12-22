@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Scripting;
+namespace OrillaCartExtensions\Tests\Unit\Scripting;
 
-use OrillaCart\Scripting\Application\Compiler;
-use OrillaCart\Scripting\Application\Dto\HostFunction;
-use OrillaCart\Scripting\Application\Host\Builtins;
-use OrillaCart\Scripting\Application\Host\TimeFunctions;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Domain\Parser;
+use OrillaCartExtensions\Scripting\Application\Compiler;
+use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
+use OrillaCartExtensions\Scripting\Application\Host\Builtins;
+use OrillaCartExtensions\Scripting\Application\Host\TimeFunctions;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Domain\Parser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -116,7 +116,7 @@ final class CompilerTest extends TestCase
         self::assertDoesNotMatchRegularExpression('/<\?php|\beval\b/', $json);
     }
 
-    private static function compile(string $source): \OrillaCart\Scripting\Application\Dto\Compiled
+    private static function compile(string $source): \OrillaCartExtensions\Scripting\Application\Dto\Compiled
     {
         $stub = static fn(mixed ...$args): mixed => $args;
         $functions = [...new Builtins()->functions(), ...new TimeFunctions(new \Symfony\Component\Clock\MockClock())->functions()];
@@ -127,8 +127,8 @@ final class CompilerTest extends TestCase
 
         try {
             $program = Parser::parse($source . "\n");
-        } catch (\OrillaCart\Scripting\Domain\SyntaxError $e) {
-            return new \OrillaCart\Scripting\Application\Dto\Compiled(null, [new \OrillaCart\Scripting\Application\Dto\Finding($e->sourceLine, $e->sourceColumn, $e->getMessage())]);
+        } catch (\OrillaCartExtensions\Scripting\Domain\SyntaxError $e) {
+            return new \OrillaCartExtensions\Scripting\Application\Dto\Compiled(null, [new \OrillaCartExtensions\Scripting\Application\Dto\Finding($e->sourceLine, $e->sourceColumn, $e->getMessage())]);
         }
 
         // The compiler's own checks: what declarations may say is ExtensionDeclarationsTest's.

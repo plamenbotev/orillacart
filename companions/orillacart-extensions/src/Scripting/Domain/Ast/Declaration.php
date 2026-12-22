@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Domain\Ast;
+namespace OrillaCartExtensions\Scripting\Domain\Ast;
 
 /**
  * `kind word… "name" { props… } fn(…) {…}`: a payment gateway, a route, a setting block, an event handler. The

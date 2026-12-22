@@ -46,8 +46,9 @@
     "autoload-dev": {
         "psr-4": {
             "Acme\\Bookings\\": "examples/orillacart-bookings/src/",
-            "CompanionExample\\": "tests/Fixtures/Companions/example/src/",
-            "OrillaCart\\Tests\\": ["tests/", "companions/orillacart-extensions/tests/"],
+            "OrillaCartExtensions\\": "companions/orillacart-extensions/src/",
+            "OrillaCartExtensions\\Tests\\": "companions/orillacart-extensions/tests/",
+            "OrillaCart\\Tests\\": "tests/",
             "OrillaCart\\Vendor\\Example\\": "tests/Fixtures/Vendor/",
             "OrillaCart\\Tools\\PHPStan\\": "tools/phpstan/"
         }

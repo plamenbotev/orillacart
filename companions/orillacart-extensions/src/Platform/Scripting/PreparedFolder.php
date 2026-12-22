@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Platform\Scripting;
+namespace OrillaCartExtensions\Platform\Scripting;
 
-use OrillaCart\Platform\OwnPlugin;
+use OrillaCartExtensions\Platform\OwnPlugin;
 
 /**
  * Where the prepared programs are kept: wp-content/cache/orillacart-extensions/<build>. All of it can be made again.

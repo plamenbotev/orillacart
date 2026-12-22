@@ -110,7 +110,7 @@ So the habit is: an event decides *that* something must be done, and a job does 
 The first argument also has a name of its own: `event.order` for the events of orders, parcels, returns and
 invoices, `event.customer` for the customers', `event.product` for the
 product and stock events, `event.cart` for the cart's. The whole list is in the
-[reference guide](../../extension-scripts-guide.md#12-background-work).
+[reference guide](../../../companions/orillacart-extensions/docs/extension-scripts-guide.md#12-background-work).
 
 A plugin on your shop, such as one for bookings, may have events of its own. They begin with `addon_`:
 `on addon_bookings_appointment_made fn(event)`. Its values have the names the plugin gave them, such as

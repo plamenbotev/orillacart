@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application\Dto;
+namespace OrillaCartExtensions\Scripting\Application\Dto;
 
-use OrillaCart\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
 
 /**
  * How a script's tests run (ScriptTests::run): undone after each or not, against which host, answering for which

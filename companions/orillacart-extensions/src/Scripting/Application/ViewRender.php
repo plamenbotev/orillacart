@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Application;
+namespace OrillaCartExtensions\Scripting\Application;
 
-use OrillaCart\Scripting\Domain\BudgetExceeded;
+use OrillaCartExtensions\Scripting\Domain\BudgetExceeded;
 
 /**
  * One rendering of a template (Views): whose it is, and what it may take. In a run each node is a step of the run

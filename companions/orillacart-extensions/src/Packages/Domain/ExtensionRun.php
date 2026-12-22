@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Domain;
+namespace OrillaCartExtensions\Packages\Domain;
 
 /** One run of an extension's handler or console function: what ran, how it ended and what it used. */
 final readonly class ExtensionRun

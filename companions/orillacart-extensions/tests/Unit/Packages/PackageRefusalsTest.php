@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages;
+namespace OrillaCartExtensions\Tests\Unit\Packages;
 
 use OrillaCart\Extension\Rest\Refused;
-use OrillaCart\Packages\Application\PackageAlreadyInstalled;
-use OrillaCart\Packages\Application\PackageRefusals;
-use OrillaCart\Packages\Domain\PackageFileExists;
-use OrillaCart\Packages\Domain\PackageNotFound;
-use OrillaCart\Packages\Domain\PackageRuleViolation;
-use OrillaCart\Scripting\Domain\Refusal;
 use OrillaCart\Tests\Fixtures\FakeLanguages;
-use OrillaCart\Tests\Fixtures\Packages\FakeSiteWords;
+use OrillaCartExtensions\Packages\Application\PackageAlreadyInstalled;
+use OrillaCartExtensions\Packages\Application\PackageRefusals;
+use OrillaCartExtensions\Packages\Domain\PackageFileExists;
+use OrillaCartExtensions\Packages\Domain\PackageNotFound;
+use OrillaCartExtensions\Packages\Domain\PackageRuleViolation;
+use OrillaCartExtensions\Scripting\Domain\Refusal;
+use OrillaCartExtensions\Tests\Fixtures\Packages\FakeSiteWords;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

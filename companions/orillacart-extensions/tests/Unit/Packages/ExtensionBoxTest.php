@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages;
+namespace OrillaCartExtensions\Tests\Unit\Packages;
 
-use OrillaCart\Packages\Application\ExtensionBox;
+use OrillaCartExtensions\Packages\Application\ExtensionBox;
 use PHPUnit\Framework\TestCase;
 
 /**

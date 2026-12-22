@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Adapters;
+namespace OrillaCartExtensions\Packages\Application\Adapters;
 
 use OrillaCart\Extension\Pricing\Adjustment;
 use OrillaCart\Extension\Pricing\AdjustmentQuery;
 use OrillaCart\Extension\Pricing\OrderAdjuster;
-use OrillaCart\Packages\Application\Values;
-use OrillaCart\Packages\Domain\HandlerFailed;
-use OrillaCart\Scripting\Domain\Ops;
+use OrillaCartExtensions\Packages\Application\Values;
+use OrillaCartExtensions\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Scripting\Domain\Ops;
 
 /** `order_adjuster "id" { fn adjust(query) }`: answers a list of price.adjustment(). */
 final class ScriptedOrderAdjuster extends ScriptedProvider implements OrderAdjuster

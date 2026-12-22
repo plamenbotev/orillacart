@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Dto;
+namespace OrillaCartExtensions\Packages\Application\Dto;
 
 /** The permissions the manager grants when switching the extension on; those it declared must be among them. */
 final readonly class EnablePackage

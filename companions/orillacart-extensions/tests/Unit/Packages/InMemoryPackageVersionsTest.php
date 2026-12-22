@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages;
+namespace OrillaCartExtensions\Tests\Unit\Packages;
 
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Packages\Domain\PackageVersions;
-use OrillaCart\Tests\Fixtures\Packages\InMemoryPackageVersions;
-use OrillaCart\Tests\Fixtures\Packages\PackageVersionsContract;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\PackageVersions;
+use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryPackageVersions;
+use OrillaCartExtensions\Tests\Fixtures\Packages\PackageVersionsContract;
 
 /** The tests' versions, to the same contract as the database's (DatabasePackageVersionsTest). */
 final class InMemoryPackageVersionsTest extends PackageVersionsContract

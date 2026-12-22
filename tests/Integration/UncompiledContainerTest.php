@@ -21,7 +21,7 @@ final class UncompiledContainerTest extends TestCase
     public function testThePluginActivatesAndKnowsItsJobsOnTheContainerAsBuilt(): void
     {
         $context = SiteContext::now();
-        $built = Kernel::buildContainer($context->dir, $context->companions);
+        $built = Kernel::buildContainer($context->dir);
         $built->compile();
         $built->set(PluginContext::class, $context);
         $compiled = new Kernel($context)->container();

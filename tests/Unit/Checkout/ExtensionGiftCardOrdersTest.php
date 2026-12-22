@@ -8,8 +8,8 @@ use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Checkout\Application\ExtensionOrders;
 use OrillaCart\GiftCards\Application\GiftCardProducts;
 use OrillaCart\GiftCards\Domain\GiftCardSettings;
-use OrillaCart\Packages\Application\Values;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
+use OrillaCartExtensions\Packages\Application\Values;
 use PHPUnit\Framework\TestCase;
 
 /**

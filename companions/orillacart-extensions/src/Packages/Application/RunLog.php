@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
-use OrillaCart\Packages\Domain\ExtensionRun;
+use OrillaCartExtensions\Packages\Domain\ExtensionRun;
 
 /**
  * The log of an extension's runs: every handler call and console run, with how it ended and the budget it used.

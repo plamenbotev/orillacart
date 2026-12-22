@@ -93,7 +93,6 @@ use OrillaCart\Platform\WordPress\HookRegistrar;
 use OrillaCart\Shared\Domain\Event\AddOnEvent;
 use OrillaCart\Shared\Extension\HeldWords;
 use OrillaCart\Shared\Extension\InstalledExtensions;
-use OrillaCart\Shared\Extension\Registrant;
 use OrillaCart\Storefront\Infrastructure\WordPress\AddOnCatalog;
 use OrillaCart\Storefront\Infrastructure\WordPress\ShownPage;
 use OrillaCart\Translations\Application\WordLists;
@@ -202,9 +201,8 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         private readonly \Closure $words,
         #[AutowireServiceClosure(HookRegistrar::class)]
         private readonly \Closure $hooks,
-        /** @var iterable<Registrant> */
-        #[AutowireIterator(Registrant::TAG)]
-        private readonly iterable $registrants = [],
+        /** @var iterable<\Closure(Registry): void> what registers without WordPress, which passes the action: the docs' generator, and tests */
+        private readonly iterable $besides = [],
     ) {
         $this->parts = new RegisteredParts();
     }
@@ -1120,9 +1118,8 @@ final class WordPressExtensions implements Registry, InstalledExtensions
             foreach ($this->builtInGateways as $gateway) {
                 $this->paymentGateway($gateway);
             }
-            // The plugin's own registrants (scripted extensions) go before the PHP add-ons, each on its own.
-            foreach ($this->registrants as $registrant) {
-                $this->whole(fn() => $registrant->register($this), $registrant::class);
+            foreach ($this->besides as $registers) {
+                $this->whole(fn() => $registers($this), 'besides');
             }
             if (\function_exists('do_action')) {
                 // By the registry the action passes: a callback guarded once may register with another site's later.

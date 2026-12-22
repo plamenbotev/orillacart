@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
-use OrillaCart\Scripting\Domain\Refusal;
+use OrillaCartExtensions\Scripting\Domain\Refusal;
 
 /**
  * An import or a zip names the id of an installed extension, and the request did not ask to replace it (PLAN 965). The

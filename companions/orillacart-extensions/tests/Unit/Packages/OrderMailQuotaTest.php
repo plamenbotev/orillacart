@@ -2,25 +2,25 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages;
+namespace OrillaCartExtensions\Tests\Unit\Packages;
 
 use OrillaCart\Extension\Order\CreatesOrders;
 use OrillaCart\Extension\Order\NewOrderRequest;
 use OrillaCart\Extension\Order\OrderSummary;
 use OrillaCart\Extension\Registry;
-use OrillaCart\Packages\Application\ExtensionLimits;
-use OrillaCart\Packages\Application\Host\HourlyQuota;
-use OrillaCart\Packages\Infrastructure\WordPress\ShopFunctions;
 use OrillaCart\Platform\WordPress\Extensions\AddOnLimits;
-use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Application\Dto\Budget;
-use OrillaCart\Scripting\Application\Dto\Grant;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Domain\BudgetExceeded;
-use OrillaCart\Scripting\Domain\ScriptError;
-use OrillaCart\Scripting\Domain\ScriptFailure;
 use OrillaCart\Shared\Http\Security\RateLimiter;
 use OrillaCart\Tests\Fixtures\Extension\LimitsInMemory;
+use OrillaCartExtensions\Packages\Application\ExtensionLimits;
+use OrillaCartExtensions\Packages\Application\Host\HourlyQuota;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\ShopFunctions;
+use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Dto\Budget;
+use OrillaCartExtensions\Scripting\Application\Dto\Grant;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Domain\BudgetExceeded;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Scripting\Domain\ScriptFailure;
 use PHPUnit\Framework\TestCase;
 
 /** An order an extension places with the customer emailed sends mail as shop.email.send does, and is held to the same caps. */

@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Adapters;
+namespace OrillaCartExtensions\Packages\Application\Adapters;
 
 use OrillaCart\Extension\Assistant\AssistantTool;
 use OrillaCart\Extension\Assistant\ToolCall;
 use OrillaCart\Extension\Assistant\ToolRefused;
-use OrillaCart\Packages\Application\CallerRights;
-use OrillaCart\Packages\Application\Dto\LoadedPackage;
-use OrillaCart\Packages\Application\Dto\ScriptResponse;
-use OrillaCart\Packages\Application\ScriptedRouteHandler;
-use OrillaCart\Packages\Application\ScriptedRoutes;
+use OrillaCartExtensions\Packages\Application\CallerRights;
+use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
+use OrillaCartExtensions\Packages\Application\Dto\ScriptResponse;
+use OrillaCartExtensions\Packages\Application\ScriptedRouteHandler;
+use OrillaCartExtensions\Packages\Application\ScriptedRoutes;
 
 /**
  * An extension's manager route as a tool of the assistant's: `route POST "/refunds" { who: manager }` of the extension

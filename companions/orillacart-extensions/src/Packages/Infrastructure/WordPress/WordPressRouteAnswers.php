@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Infrastructure\WordPress;
+namespace OrillaCartExtensions\Packages\Infrastructure\WordPress;
 
 use OrillaCart\Extension\Shop;
-use OrillaCart\Packages\Application\RouteAnswers;
+use OrillaCartExtensions\Packages\Application\RouteAnswers;
 use Psr\Clock\ClockInterface;
 
 /**

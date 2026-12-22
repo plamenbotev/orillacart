@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Dto;
+namespace OrillaCartExtensions\Packages\Application\Dto;
 
-use OrillaCart\Packages\Domain\PackageState;
+use OrillaCartExtensions\Packages\Domain\PackageState;
 
 /**
  * One line of the list of installed extensions (PLAN 1027): enough to load an extension's compiled class and

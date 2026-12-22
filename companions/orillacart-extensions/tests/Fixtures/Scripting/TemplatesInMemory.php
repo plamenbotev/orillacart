@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Fixtures\Scripting;
+namespace OrillaCartExtensions\Tests\Fixtures\Scripting;
 
-use OrillaCart\Scripting\Application\ViewSources;
+use OrillaCartExtensions\Scripting\Application\ViewSources;
 
 /** One extension's templates in unit tests, by path, and its words as the test gives them. */
 final readonly class TemplatesInMemory implements ViewSources

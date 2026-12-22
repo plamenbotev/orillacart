@@ -2,28 +2,8 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages;
+namespace OrillaCartExtensions\Tests\Unit\Packages;
 
-use OrillaCart\Packages\Application\Dto\ExtensionWord;
-use OrillaCart\Packages\Application\Dto\LoadedPackage;
-use OrillaCart\Packages\Application\Dto\PackageManifest;
-use OrillaCart\Packages\Application\ExtensionTranslations;
-use OrillaCart\Packages\Application\ExtensionWordHolder;
-use OrillaCart\Packages\Application\ExtensionWords;
-use OrillaCart\Packages\Application\Host\TextFunctions;
-use OrillaCart\Packages\Application\PackageTranslations;
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Packages\Domain\PackageRepository;
-use OrillaCart\Packages\Domain\PackageRuleViolation;
-use OrillaCart\Packages\Infrastructure\PackageViewSources;
-use OrillaCart\Platform\Views\ViewTemplateWords;
-use OrillaCart\Scripting\Application\Compiler;
-use OrillaCart\Scripting\Application\Dto\Grant;
-use OrillaCart\Scripting\Application\Dto\RunSetup;
-use OrillaCart\Scripting\Application\Host\Builtins;
-use OrillaCart\Scripting\Application\HostCatalog;
-use OrillaCart\Scripting\Application\Scripts;
-use OrillaCart\Scripting\Application\Views;
 use OrillaCart\Shared\I18n\Language;
 use OrillaCart\Shared\I18n\PluralForms;
 use OrillaCart\Shared\I18n\Translations;
@@ -32,10 +12,30 @@ use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
 use OrillaCart\Tests\Fixtures\FakeLanguages;
 use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
 use OrillaCart\Tests\Fixtures\I18n\FakeTranslationService;
-use OrillaCart\Tests\Fixtures\Packages\FakeSiteWords;
-use OrillaCart\Tests\Fixtures\Scripting\InMemoryScriptStore;
-use OrillaCart\Tests\Fixtures\Scripting\MarkupInMemory;
 use OrillaCart\Translations\Application\WordLists;
+use OrillaCartExtensions\Packages\Application\Dto\ExtensionWord;
+use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
+use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
+use OrillaCartExtensions\Packages\Application\ExtensionTranslations;
+use OrillaCartExtensions\Packages\Application\ExtensionWordHolder;
+use OrillaCartExtensions\Packages\Application\ExtensionWords;
+use OrillaCartExtensions\Packages\Application\Host\TextFunctions;
+use OrillaCartExtensions\Packages\Application\PackageTranslations;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\PackageRepository;
+use OrillaCartExtensions\Packages\Domain\PackageRuleViolation;
+use OrillaCartExtensions\Packages\Infrastructure\PackageViewSources;
+use OrillaCartExtensions\Platform\Views\ViewTemplateWords;
+use OrillaCartExtensions\Scripting\Application\Compiler;
+use OrillaCartExtensions\Scripting\Application\Dto\Grant;
+use OrillaCartExtensions\Scripting\Application\Dto\RunSetup;
+use OrillaCartExtensions\Scripting\Application\Host\Builtins;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Scripting\Application\Views;
+use OrillaCartExtensions\Tests\Fixtures\Packages\FakeSiteWords;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\MarkupInMemory;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 
@@ -115,8 +115,8 @@ final class ExtensionTranslationsTest extends TestCase
             yield new TextFunctions($this->translations);
         })());
         $this->scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
-        $this->holder = new ExtensionWordHolder($this->repository, new ExtensionWords($this->scripts, new ViewTemplateWords(MarkupInMemory::with())), $this->kept->extensions);
-        $this->kept->extensions->heldWords = LoneRegistry::with(new NullLogger(), [$this->holder], words: fn(): WordLists => $this->kept->lists)->heldWords();
+        $this->holder = new ExtensionWordHolder($this->repository, new ExtensionWords($this->scripts, new ViewTemplateWords(MarkupInMemory::with())));
+        $this->kept->extensions->heldWords = LoneRegistry::with(new NullLogger(), [$this->holder->register(...)], words: fn(): WordLists => $this->kept->lists)->heldWords();
         $this->translations = new ExtensionTranslations($this->holder, new FakeSiteWords($this->locale, ['de_DE' => ['Free shipping' => 'Kostenloser Versand', '%d item' => '%d Stück']]));
     }
 

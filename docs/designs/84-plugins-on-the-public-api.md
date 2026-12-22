@@ -1,29 +1,6 @@
 # 84. Other companies' plugins: the core stays closed, the public API is the way in
 
-Status: agreed in outline 2026-12-22, being built (PLAN 1293–1315). Built: only OrillaCart's own companion joins the core (1293); one
-plugin's failure stays its own (1295); `add()` and the attribute for events (1294);
-background work (1296);
-routes and staff rights (1297);
-"May I?" questions (1299);
-more events of the shop's (1298);
-admin screens (1301);
-a plugin's own tables, and saving together with the shop (1302);
-personal data (1303);
-events of a plugin's own (1300);
-facts of the shop and of the page shown (1309);
-jobs that give up, limits, safe calls out, sealed settings (1310);
-the shop's cleaning of HTML and SVG, with word of what it took out (1311);
-routes finished, and the assistant (1312);
-words the owner translates (1313);
-a plugin's own event as a webhook (1315);
-the store for what plugins keep (1308);
-the starter plugin, with a container of its own (1304);
-the routes of OrillaCart Extensions and of scripts (1305, in part);
-of Extensions' move, the small things it now has of its own: its refusals, amounts, words, signatures and cache folder (1305);
-of Extensions' move, the small things it now has of its own: its refusals, amounts, words, signatures and cache folder, and its work in the background, the events it hears and its line on Home, by the public API (1305);
-of Extensions' move, the small things it now has of its own: its refusals, amounts, words, signatures and cache folder, and its work in the background, the events it hears and its line on Home, by the public API;
-and its own hooks, slots, block, commands, health checks and uninstall.php, by WordPress (1305);
-the extensions' own data in tables of their own and in the public store (1314).
+Status: built, 2026-12-22 (PLAN 1293–1316). Left: Loyalty Points and Trade Accounts are to be made plugins on this API.
 
 ## Why
 
@@ -34,9 +11,8 @@ that may use any class of the core breaks when the core changes inside.
 
 ## The rules
 
-1. **The core's container is for the core and OrillaCart Extensions only.** A release compiles two: the core alone,
-   and the core with Extensions. No other plugin registers a service in it or takes one from it. In the end not even
-   Extensions does ("The companion goes last", below), and one container is left.
+1. **The core's container is for the core only.** No plugin registers a service in it or takes one from it, OrillaCart
+   Extensions included ("The companion goes last", below).
 2. **Other plugins give and take only through the public API**, `OrillaCart\Extension`: versioned, and changed only
    by adding. What the registry hands out (`orders()`, `emails()`…) is made by the core's container behind it.
 3. **How a plugin makes its own objects is its own business**: with `new`, or with a container of its own, built and
@@ -56,7 +32,7 @@ installs it, and PHP can reach anything. Only script extensions are locked in.
 | --- | --- | --- |
 | The shop's owner, the AI assistant | Script extensions | A sandbox |
 | Other companies | PHP plugins on the public API | Trusted by whoever installs them |
-| OrillaCart | The Extensions companion, until it moves to the public API | Part of the shop |
+| OrillaCart | Extensions, a plugin on the same public API | Trusted as any plugin |
 
 ## What the API has, and what it lacks
 
@@ -240,6 +216,13 @@ then the container of its own.
    An extension is one object with its files, held once in a request; a save of a copy changed meanwhile is refused.
 4. **The container of its own** (1305), and the companion mechanism is removed: the manifest, the module, the
    second compiled container, and the building of containers on a site.
+   As built: the plugin's file waits for `orillacart_extensions`; `Services` asks for its tables first, so that the
+   whole plugin is left out of a request where they are not ready, then makes its container, with the registry and
+   the shop's parts (`Parts::all()`) in it. Its release has its own copies of its few libraries, renamed, and its
+   container compiled. For it the API got a screen among the tabs of Settings that draws its own heading
+   (`AdminScreen`), the name of a right (`Access::capability()`), whether a request may only read
+   (`Shop::isReadOnly()`), whether an email would be taken (`Emails::check()`) and whether a text holds a person's email
+   (`Privacy\HeldEmail`). `deptrac.extensions.yaml` holds it to the public API, and so does the check of the release.
 
 Settled with it:
 

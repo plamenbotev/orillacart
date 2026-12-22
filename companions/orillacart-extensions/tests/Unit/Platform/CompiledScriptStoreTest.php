@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Platform;
+namespace OrillaCartExtensions\Tests\Unit\Platform;
 
-use OrillaCart\Platform\OwnPlugin;
-use OrillaCart\Platform\Scripting\CompiledScriptStore;
-use OrillaCart\Platform\Scripting\PreparedFolder;
-use OrillaCart\Scripting\Application\Scripts;
+use OrillaCartExtensions\Platform\OwnPlugin;
+use OrillaCartExtensions\Platform\Scripting\CompiledScriptStore;
+use OrillaCartExtensions\Platform\Scripting\PreparedFolder;
+use OrillaCartExtensions\Scripting\Application\Scripts;
 use PHPUnit\Framework\TestCase;
 
 /**

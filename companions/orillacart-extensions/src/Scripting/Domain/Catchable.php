@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Scripting\Domain;
+namespace OrillaCartExtensions\Scripting\Domain;
 
 /** What a script's `try` catches: a failure it raised, or an error a value or the host raised. Never a budget. */
 interface Catchable extends \Throwable

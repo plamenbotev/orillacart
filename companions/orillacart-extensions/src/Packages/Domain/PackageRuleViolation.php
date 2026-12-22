@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Domain;
+namespace OrillaCartExtensions\Packages\Domain;
 
-use OrillaCart\Scripting\Domain\Refusal;
+use OrillaCartExtensions\Scripting\Domain\Refusal;
 
 final class PackageRuleViolation extends Refusal {}

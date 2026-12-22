@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Data\ShopRecord;
 use OrillaCart\Extension\Data\StorePart;
-use OrillaCart\Packages\Application\Dto\LoadedPackage;
-use OrillaCart\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
 use Psr\Clock\ClockInterface;
 
 /**

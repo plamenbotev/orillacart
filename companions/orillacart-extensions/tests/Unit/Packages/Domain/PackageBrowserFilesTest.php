@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Tests\Unit\Packages\Domain;
+namespace OrillaCartExtensions\Tests\Unit\Packages\Domain;
 
-use OrillaCart\Packages\Domain\Package;
-use OrillaCart\Packages\Domain\PackageRuleViolation;
+use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Domain\PackageRuleViolation;
 use PHPUnit\Framework\TestCase;
 
 /** A package's paths are lowercase; every file a browser could get as HTML is a browser file, and a template is an .html file under templates/. */

@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application\Host;
+namespace OrillaCartExtensions\Packages\Application\Host;
 
 use OrillaCart\Extension\Shipping\BookedShipment;
 use OrillaCart\Extension\Shipping\Label;
 use OrillaCart\Extension\Shipping\PickupPoint;
 use OrillaCart\Extension\Shipping\Rate;
 use OrillaCart\Extension\Shipping\Tracking;
-use OrillaCart\Packages\Application\Values;
-use OrillaCart\Scripting\Application\Context;
-use OrillaCart\Scripting\Application\Dto\HostFunction;
-use OrillaCart\Scripting\Application\Host\HostNamespace;
-use OrillaCart\Scripting\Domain\Ops;
-use OrillaCart\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Packages\Application\Values;
+use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
+use OrillaCartExtensions\Scripting\Application\Host\HostNamespace;
+use OrillaCartExtensions\Scripting\Domain\Ops;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
 
 /** `shipping`: what a scripted shipping method answers with, the add-on API's own records. */
 final readonly class ShippingFunctions implements HostNamespace

@@ -2,11 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OrillaCart\Packages\Application;
+namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Setting;
-use OrillaCart\Packages\Application\Dto\ExtensionWord;
-use OrillaCart\Shared\I18n\Translations;
+use OrillaCartExtensions\Packages\Application\Dto\ExtensionWord;
 
 /**
  * An extension's words in the language the shop shows (design 57): its own translation from the translations
