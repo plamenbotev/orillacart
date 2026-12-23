@@ -10,8 +10,8 @@ use OrillaCart\Shared\WordPress\AsHook;
 use OrillaCart\Storefront\Infrastructure\WordPress\ShopLinks;
 
 /**
- * Patterns for landing pages, in the editor's "Shop" category: a hero with featured products, the categories, a
- * sale banner, new arrivals, one product in the spotlight, a gift card (while the shop sells one), and a launch
+ * Patterns for landing pages, in the editor's "Shop" category: the shop with its filters at the side, a hero with
+ * featured products, the categories, a sale banner, new arrivals, one product in the spotlight, a gift card (while the shop sells one), and a launch
  * page made of them. Core blocks and the shop's own, so the owner changes them as any block; the products come
  * from the shop as it is when the page is shown.
  */
@@ -19,9 +19,6 @@ use OrillaCart\Storefront\Infrastructure\WordPress\ShopLinks;
 final readonly class ShopPatterns
 {
     public const string CATEGORY = 'orillacart';
-
-    /** The Products block as a plain row of products, without the shop's search, links and pages. */
-    private const string ROW = '"filters":false,"showCategories":false,"showSearch":false,"showSort":false,"showLayouts":false,"showCount":false,"showPagination":false';
 
     public function __construct(
         private ShopLinks $links,
@@ -55,6 +52,7 @@ final readonly class ShopPatterns
             'category-showcase' => [__('Shop by category', 'orillacart'), __('The shop’s top categories with their pictures.', 'orillacart'), $this->categories()],
             'sale-banner' => [__('Sale banner', 'orillacart'), __('A banner for the sale, with the products on sale.', 'orillacart'), $this->sale()],
             'new-arrivals' => [__('New arrivals', 'orillacart'), __('The newest products.', 'orillacart'), $this->newest()],
+            'shop-sidebar' => [__('Shop with filters at the side', 'orillacart'), __('The shop’s products, with the filters in a column beside them.', 'orillacart'), self::sidebar()],
             'product-spotlight' => [__('Product spotlight', 'orillacart'), __('One product with its pictures, price and buying form: choose it in the Single product block.', 'orillacart'), $this->spotlight(0)],
         ];
         $giftCard = $this->giftCard();
@@ -85,12 +83,11 @@ final readonly class ShopPatterns
                 %s
                 </div></div>
                 <!-- /wp:cover -->
-                <!-- wp:orillacart/products {"perPage":4,"columns":4,"featured":true,%s,"align":"wide"} /-->
+                <!-- wp:orillacart/products {"perPage":4,"columns":4,"featured":true,"align":"wide"} --><!-- wp:orillacart/products-list /--><!-- /wp:orillacart/products -->
                 HTML,
             esc_html__('Made to be used every day', 'orillacart'),
             esc_html__('Our favourites, chosen for you.', 'orillacart'),
             $this->button(__('Shop now', 'orillacart')),
-            self::ROW,
         );
     }
 
@@ -119,13 +116,12 @@ final readonly class ShopPatterns
                 <!-- wp:paragraph {"align":"center"} -->
                 <p class="has-text-align-center">%s</p>
                 <!-- /wp:paragraph -->
-                <!-- wp:orillacart/products {"perPage":8,"columns":4,"onSale":true,%s,"align":"wide"} /-->
+                <!-- wp:orillacart/products {"perPage":8,"columns":4,"onSale":true,"align":"wide"} --><!-- wp:orillacart/products-list /--><!-- /wp:orillacart/products -->
                 </div>
                 <!-- /wp:group -->
                 HTML,
             esc_html__('On sale now', 'orillacart'),
             esc_html__('While the sale lasts.', 'orillacart'),
-            self::ROW,
         );
     }
 
@@ -136,13 +132,38 @@ final readonly class ShopPatterns
                 <!-- wp:heading {"textAlign":"center"} -->
                 <h2 class="wp-block-heading has-text-align-center">%s</h2>
                 <!-- /wp:heading -->
-                <!-- wp:orillacart/products {"perPage":4,"columns":4,"sort":"newest",%s,"align":"wide"} /-->
+                <!-- wp:orillacart/products {"perPage":4,"columns":4,"sort":"newest","align":"wide"} --><!-- wp:orillacart/products-list /--><!-- /wp:orillacart/products -->
                 %s
                 HTML,
             esc_html__('New arrivals', 'orillacart'),
-            self::ROW,
             $this->button(__('See all products', 'orillacart')),
         );
+    }
+
+    /** The whole shop, the filters in a column of their own. */
+    private static function sidebar(): string
+    {
+        return <<<'HTML'
+            <!-- wp:orillacart/products {"align":"wide"} -->
+            <!-- wp:columns -->
+            <div class="wp-block-columns"><!-- wp:column {"width":"26%"} -->
+            <div class="wp-block-column" style="flex-basis:26%"><!-- wp:orillacart/product-filters /--></div>
+            <!-- /wp:column -->
+            <!-- wp:column {"width":"74%"} -->
+            <div class="wp-block-column" style="flex-basis:74%"><!-- wp:orillacart/products-categories /-->
+            <!-- wp:group {"className":"orillacart-products__choices"} -->
+            <div class="wp-block-group orillacart-products__choices"><!-- wp:orillacart/product-search /-->
+            <!-- wp:orillacart/products-sort /--></div>
+            <!-- /wp:group -->
+            <!-- wp:orillacart/products-count /-->
+            <!-- wp:orillacart/products-layouts /-->
+            <!-- wp:orillacart/products-list /-->
+            <!-- wp:orillacart/products-none /-->
+            <!-- wp:orillacart/products-pagination /--></div>
+            <!-- /wp:column --></div>
+            <!-- /wp:columns -->
+            <!-- /wp:orillacart/products -->
+            HTML;
     }
 
     /** One product: the pictures beside its name, stars, price and buying form. */

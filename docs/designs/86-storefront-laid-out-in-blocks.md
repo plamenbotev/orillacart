@@ -99,7 +99,8 @@ template deleted.
    itself.
 3. **The checkout** (1343, done), with the parts that cannot be removed and the server's check of them.
 4. **The account** (1344, done): a block for visitors and one for customers, which holds a block for each section.
-5. **The product list** (1345): the list's row as blocks, the settings gone.
+5. **The product list** (1345, done): its card and its row as blocks, the settings gone. A choice, such as the
+   sorting, may stand in the Products block or elsewhere on the page.
 6. **The buying box and classic themes** (1346).
 7. **Add-ons** (1347): blocks placed by themselves, the guides.
 8. **The rule is checked** (1348): a check refuses a storefront template that includes another part or a slot

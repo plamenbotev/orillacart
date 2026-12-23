@@ -253,7 +253,7 @@ final class StorefrontTest extends RestTestCase
         wp_set_current_user(0);
 
         $names = static function (string $html): array {
-            preg_match_all('#class="orillacart-product-card__name">([^<]+)<#', $html, $found);
+            preg_match_all('#class="orillacart-product-title"><a [^>]+>([^<]+)<#', $html, $found);
 
             return $found[1];
         };

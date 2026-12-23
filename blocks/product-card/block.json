@@ -5,7 +5,7 @@
 	"title": "Product card",
 	"category": "theme",
 	"icon": "id-alt",
-	"description": "What each product of the list shows: the blocks inside, with the product as theirs.",
+	"description": "What each product of the grid shows: the blocks inside, with the product as theirs.",
 	"keywords": [
 		"shop",
 		"product",
@@ -13,7 +13,7 @@
 	],
 	"textdomain": "orillacart",
 	"parent": [
-		"orillacart/products"
+		"orillacart/products-list"
 	],
 	"usesContext": [
 		"postId",

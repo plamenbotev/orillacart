@@ -7,6 +7,7 @@ namespace OrillaCart\Storefront\Infrastructure\WordPress;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductTagTaxonomy;
+use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\CategoryLayout;
 use OrillaCart\Search\Application\Dto\SearchResult;
 
 /**
@@ -29,8 +30,8 @@ final readonly class ListingScope
         public string $sort = 'order',
         public bool $featured = false,
         public bool $onSale = false,
-        /** The Products block shows the filters itself. */
-        public bool $filters = true,
+        /** The block's way to show them, grid or list; shownAs() says which holds. */
+        public string $layout = 'grid',
         /** A block on the page counts the filters' values: searches made for it count them too, once. */
         public bool $facets = true,
     ) {}
@@ -40,9 +41,9 @@ final readonly class ListingScope
      * none lists that one's products.
      *
      * @param array<mixed> $attributes the block's
-     * @param bool         $facets     another block on the page counts the filters' values
+     * @param bool         $facets     a block in it, or elsewhere on the page, counts the filters' values
      */
-    public static function of(array $attributes, bool $facets = false): self
+    public static function of(array $attributes, bool $facets): self
     {
         $category = \is_string($attributes['category'] ?? null) ? sanitize_title($attributes['category']) : '';
         $tag = \is_string($attributes['tag'] ?? null) ? sanitize_title($attributes['tag']) : '';
@@ -57,7 +58,6 @@ final readonly class ListingScope
                 default => null,
             };
         }
-        $filters = ($attributes['filters'] ?? true) !== false;
 
         return new self(
             category: $category,
@@ -68,8 +68,8 @@ final readonly class ListingScope
             sort: \is_string($attributes['sort'] ?? null) ? $attributes['sort'] : 'order',
             featured: ($attributes['featured'] ?? false) === true,
             onSale: ($attributes['onSale'] ?? false) === true,
-            filters: $filters,
-            facets: $filters || $facets,
+            layout: ($attributes['layout'] ?? 'grid') === 'list' ? 'list' : 'grid',
+            facets: $facets,
         );
     }
 
@@ -93,5 +93,35 @@ final readonly class ListingScope
     public function search(ShopListing $listing, array $choices, int $offset = 0, int $limit = 0, ?bool $facets = null): SearchResult
     {
         return $listing->search($choices, $offset, $limit, $facets ?? $this->facets, $this->featured, $this->onSale);
+    }
+
+    /**
+     * The shopper's way to see the products, else the category's (or one above it), else the block's.
+     *
+     * @param Choices $choices
+     */
+    public function shownAs(array $choices): string
+    {
+        if ($choices['view'] !== '') {
+            return $choices['view'];
+        }
+
+        return ((int) $choices['category_id'] > 0 ? CategoryLayout::of((int) $choices['category_id']) : null) ?? $this->layout;
+    }
+
+    /**
+     * The choices a form of one choice keeps as hidden fields: the others, but not a category, tag or brand the
+     * page fixes, which its own address holds.
+     *
+     * @param Choices $choices
+     * @param string  $own     the name of the form's own field
+     *
+     * @return list<array{name: string, value: string}>
+     */
+    public function kept(ShopListing $listing, array $choices, string $own): array
+    {
+        $fields = [...$listing->hidden($choices, false, $this->category === '' && $this->tag === ''), ...$listing->hidden($choices, true)];
+
+        return array_values(array_filter($fields, fn(array $field): bool => $field['name'] !== $own && !($field['name'] === 'brand[]' && $field['value'] === (string) $this->brand)));
     }
 }

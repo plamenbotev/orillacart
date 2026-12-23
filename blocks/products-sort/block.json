@@ -5,7 +5,7 @@
 	"title": "Products sort",
 	"category": "widgets",
 	"icon": "sort",
-	"description": "How shoppers sort the products of the page’s Products block. Place it anywhere on the page; turn off the Products block’s own.",
+	"description": "How shoppers sort the products of the Products block it is in, or of the page’s.",
 	"keywords": [
 		"sort",
 		"order",
@@ -16,6 +16,10 @@
 		"showLabel": {
 			"type": "boolean",
 			"default": true
+		},
+		"preview": {
+			"type": "boolean",
+			"default": false
 		}
 	},
 	"supports": {

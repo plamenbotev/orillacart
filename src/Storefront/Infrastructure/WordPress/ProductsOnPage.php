@@ -10,26 +10,62 @@ use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductTagTaxonomy;
 use OrillaCart\Storefront\Domain\ShopPagesRepository;
 
 /**
- * The Products block of the page being shown, for the blocks placed apart from it (filters, sort, count, pages,
- * active filters): the first one in the page's own blocks, also inside columns and groups, else in the block
+ * The Products block that the filters, sort, count, pages and the like follow: the one they are in, while it draws
+ * them; for those placed apart from it, the first one in the page's own blocks, also inside columns and groups, else in the block
  * theme's template; on a category's, tag's or brand's page, the shop page's (which ProductArchives lays out
  * there). Blocks render in order, so one above the grid cannot wait for it to say what it lists.
  */
-final readonly class ProductsOnPage
+final class ProductsOnPage
 {
     public const string PRODUCTS = 'orillacart/products';
     /** The blocks that count the filters' values: a search for the page counts them for all of them. */
     private const array COUNTING = ['orillacart/product-filters', 'orillacart/active-filters'];
     private const string CACHE_GROUP = 'orillacart_request';
 
+    private ?ShownListing $listing = null;
+
     public function __construct(
-        private ShopPagesRepository $pages,
-        private ShopLinks $links,
+        private readonly ShopPagesRepository $pages,
+        private readonly ShopLinks $links,
     ) {}
+
+    /**
+     * @param \Closure(): string $draw draws the blocks inside a Products block, which read the listing with listing()
+     */
+    public function during(ShownListing $listing, \Closure $draw): string
+    {
+        $before = $this->listing;
+        $this->listing = $listing;
+        try {
+            return $draw();
+        } finally {
+            $this->listing = $before;
+        }
+    }
+
+    /** The listing of the Products block being drawn; null outside one. */
+    public function listing(): ?ShownListing
+    {
+        return $this->listing;
+    }
+
+    /**
+     * What the Products block a block follows lists; null when the page has none. In the editor, which may not have
+     * saved the page yet, the whole shop.
+     *
+     * @param array<string, mixed> $attributes the block's
+     */
+    public function scopeFor(array $attributes): ?ListingScope
+    {
+        return $this->scope() ?? (($attributes['preview'] ?? false) === true ? new ListingScope() : null);
+    }
 
     /** What the page's Products block lists; null when the page has none. */
     public function scope(): ?ListingScope
     {
+        if ($this->listing !== null) {
+            return $this->listing->scope;
+        }
         foreach ($this->sources() as $content) {
             $found = self::find($content);
             if ($found !== null) {
@@ -38,7 +74,27 @@ final readonly class ProductsOnPage
         }
 
         // A category's page without the shop page's blocks shows the Products block on its own (ProductArchives).
-        return is_tax([ProductCategoryTaxonomy::NAME, ProductTagTaxonomy::NAME, ProductBrandTaxonomy::NAME]) ? ListingScope::of([]) : null;
+        return is_tax([ProductCategoryTaxonomy::NAME, ProductTagTaxonomy::NAME, ProductBrandTaxonomy::NAME]) ? ListingScope::of([], true) : null;
+    }
+
+    /**
+     * Whether a Products block with these blocks inside counts the filters' values; one with none has its default
+     * layout, which does.
+     *
+     * @param array<mixed> $inside
+     */
+    public static function counts(array $inside): bool
+    {
+        return $inside === [] || self::holdsCounting($inside);
+    }
+
+    /**
+     * @param array<mixed> $blocks
+     */
+    private static function holdsCounting(array $blocks): bool
+    {
+        return array_any($blocks, static fn(mixed $block): bool => \is_array($block)
+            && (\in_array($block['blockName'] ?? null, self::COUNTING, true) || (\is_array($block['innerBlocks'] ?? null) && self::holdsCounting($block['innerBlocks']))));
     }
 
     /**
@@ -89,30 +145,37 @@ final readonly class ProductsOnPage
         if (\is_array($known) && \is_array($known['attributes'] ?? null) && \is_bool($known['facets'] ?? null)) {
             return ['attributes' => $known['attributes'], 'facets' => $known['facets']];
         }
-        $attributes = null;
-        $facets = false;
-        $walk = static function (array $blocks) use (&$walk, &$attributes, &$facets): void {
-            foreach ($blocks as $block) {
-                if (!\is_array($block)) {
-                    continue;
-                }
-                $name = $block['blockName'] ?? null;
-                if ($name === self::PRODUCTS && $attributes === null) {
-                    $attributes = \is_array($block['attrs'] ?? null) ? $block['attrs'] : [];
-                }
-                $facets = $facets || \in_array($name, self::COUNTING, true);
-                if (\is_array($block['innerBlocks'] ?? null)) {
-                    $walk($block['innerBlocks']);
-                }
-            }
-        };
-        $walk(parse_blocks($content));
-        if ($attributes === null) {
+        $blocks = parse_blocks($content);
+        $products = self::products($blocks);
+        if ($products === null) {
             return null;
         }
-        $found = ['attributes' => $attributes, 'facets' => $facets];
+        $facets = self::holdsCounting($blocks) || self::counts(\is_array($products['innerBlocks'] ?? null) ? $products['innerBlocks'] : []);
+        $found = ['attributes' => \is_array($products['attrs'] ?? null) ? $products['attrs'] : [], 'facets' => $facets];
         wp_cache_set($key, $found, self::CACHE_GROUP);
 
         return $found;
+    }
+
+    /**
+     * The first Products block among them and those inside them.
+     *
+     * @param array<mixed> $blocks
+     *
+     * @return array<mixed>|null
+     */
+    private static function products(array $blocks): ?array
+    {
+        foreach ($blocks as $block) {
+            if (!\is_array($block)) {
+                continue;
+            }
+            $found = ($block['blockName'] ?? null) === self::PRODUCTS ? $block : self::products(\is_array($block['innerBlocks'] ?? null) ? $block['innerBlocks'] : []);
+            if ($found !== null) {
+                return $found;
+            }
+        }
+
+        return null;
     }
 }

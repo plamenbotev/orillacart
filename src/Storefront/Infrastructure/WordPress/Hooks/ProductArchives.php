@@ -28,7 +28,7 @@ final readonly class ProductArchives
     public const string CONTENT = 'orillacart_product_archive';
     private const array TAXONOMIES = [ProductCategoryTaxonomy::NAME, ProductTagTaxonomy::NAME, ProductBrandTaxonomy::NAME];
     /** The blocks of the listing: the products, and those placed around them that read the same choices. */
-    private const array LISTING = ['orillacart/products', 'orillacart/product-filters', 'orillacart/products-sort', 'orillacart/products-count', 'orillacart/products-pagination', 'orillacart/active-filters'];
+    private const array LISTING = ['orillacart/products', 'orillacart/product-filters', 'orillacart/products-sort', 'orillacart/products-count', 'orillacart/products-pagination', 'orillacart/products-categories', 'orillacart/products-layouts', 'orillacart/active-filters'];
 
     public function __construct(
         private ShopPagesRepository $pages,

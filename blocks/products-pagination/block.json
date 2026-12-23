@@ -5,13 +5,19 @@
 	"title": "Products pagination",
 	"category": "widgets",
 	"icon": "controls-forward",
-	"description": "The links to the pages of the page’s Products block. Place it anywhere on the page; turn off the Products block’s own.",
+	"description": "The links to the pages of the Products block it is in, or of the page’s.",
 	"keywords": [
 		"pages",
 		"pagination",
 		"shop"
 	],
 	"textdomain": "orillacart",
+	"attributes": {
+		"preview": {
+			"type": "boolean",
+			"default": false
+		}
+	},
 	"supports": {
 		"html": false,
 		"align": [

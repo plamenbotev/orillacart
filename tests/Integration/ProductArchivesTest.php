@@ -100,7 +100,7 @@ final class ProductArchivesTest extends RestTestCase
      */
     private static function names(string $html): array
     {
-        preg_match_all('#class="orillacart-product-card__name">([^<]+)<#', $html, $matches);
+        preg_match_all('#class="orillacart-product-title"><a [^>]+>([^<]+)<#', $html, $matches);
 
         return $matches[1];
     }

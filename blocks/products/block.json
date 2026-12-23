@@ -5,12 +5,16 @@
 	"title": "Products",
 	"category": "widgets",
 	"icon": "products",
-	"description": "The shop: products with their prices, by category, with search.",
+	"description": "The shop: products with their prices, with search, filters and sorting, arranged as you like.",
 	"keywords": [
 		"shop",
 		"catalog"
 	],
 	"textdomain": "orillacart",
+	"usesContext": [
+		"postId",
+		"postType"
+	],
 	"attributes": {
 		"perPage": {
 			"type": "integer",
@@ -47,34 +51,6 @@
 		"onSale": {
 			"type": "boolean",
 			"default": false
-		},
-		"filters": {
-			"type": "boolean",
-			"default": true
-		},
-		"showCategories": {
-			"type": "boolean",
-			"default": true
-		},
-		"showSearch": {
-			"type": "boolean",
-			"default": true
-		},
-		"showSort": {
-			"type": "boolean",
-			"default": true
-		},
-		"showLayouts": {
-			"type": "boolean",
-			"default": true
-		},
-		"showCount": {
-			"type": "boolean",
-			"default": true
-		},
-		"showPagination": {
-			"type": "boolean",
-			"default": true
 		}
 	},
 	"supports": {
@@ -86,8 +62,5 @@
 	},
 	"editorScript": "orillacart-blocks",
 	"viewScript": "orillacart-storefront",
-	"style": "orillacart-storefront",
-	"allowedBlocks": [
-		"orillacart/product-card"
-	]
+	"style": "orillacart-storefront"
 }

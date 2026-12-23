@@ -5,13 +5,19 @@
 	"title": "Active filters",
 	"category": "widgets",
 	"icon": "filter",
-	"description": "The choices narrowing the page’s Products block, each removable, and a link that clears them all.",
+	"description": "The choices that narrow the products, each one removable.",
 	"keywords": [
 		"filter",
 		"chips",
 		"shop"
 	],
 	"textdomain": "orillacart",
+	"attributes": {
+		"preview": {
+			"type": "boolean",
+			"default": false
+		}
+	},
 	"supports": {
 		"html": false,
 		"align": [

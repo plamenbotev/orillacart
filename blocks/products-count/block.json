@@ -5,13 +5,19 @@
 	"title": "Products count",
 	"category": "widgets",
 	"icon": "editor-ol",
-	"description": "How many products the page’s Products block lists: “Showing 13–24 of 57”. Place it anywhere on the page.",
+	"description": "How many products are shown, of the Products block it is in, or of the page’s.",
 	"keywords": [
 		"count",
 		"results",
 		"shop"
 	],
 	"textdomain": "orillacart",
+	"attributes": {
+		"preview": {
+			"type": "boolean",
+			"default": false
+		}
+	},
 	"supports": {
 		"html": false,
 		"align": [

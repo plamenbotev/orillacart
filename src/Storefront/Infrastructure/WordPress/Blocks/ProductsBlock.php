@@ -4,194 +4,65 @@ declare(strict_types=1);
 
 namespace OrillaCart\Storefront\Infrastructure\WordPress\Blocks;
 
-use OrillaCart\Catalog\Application\Dto\ProductOffer;
-use OrillaCart\Catalog\Application\ProductTranslations;
-use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
-use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
-use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\CategoryLayout;
-use OrillaCart\Catalog\Infrastructure\WordPress\ProductCategories;
-use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Shared\WordPress\BlockContext;
-use OrillaCart\Shared\WordPress\BlockDefinition;
+use OrillaCart\Shared\WordPress\BlockMarkup;
+use OrillaCart\Shared\WordPress\HoldsBlocks;
 use OrillaCart\Storefront\Infrastructure\WordPress\ListingScope;
-use OrillaCart\Storefront\Infrastructure\WordPress\PageWindow;
-use OrillaCart\Storefront\Infrastructure\WordPress\ProductCards;
 use OrillaCart\Storefront\Infrastructure\WordPress\ProductParts;
 use OrillaCart\Storefront\Infrastructure\WordPress\ProductsOnPage;
-use OrillaCart\Storefront\Infrastructure\WordPress\ShopLinks;
 use OrillaCart\Storefront\Infrastructure\WordPress\ShopListing;
+use OrillaCart\Storefront\Infrastructure\WordPress\ShownListing;
 
 /**
- * The shop: published products in a grid, which visitors narrow by category, tag, words, brand, the shop's
- * filters, price and stock, and sort; on a category's, tag's or brand's own page, that one's products. The
- * products and the counts come from the search index; their cards show the catalog's offers as they are now.
- * The query string carries the choices (ShopListing), so pages can be linked and work without the script. The
- * filters show here, or (filters off) in a Product filters block elsewhere; the sort, count and pages here, or
- * (turned off) in their own blocks around it.
+ * The shop: published products, which visitors narrow by category, tag, words, brand, the shop's filters, price and
+ * stock, and sort; on a category's, tag's or brand's own page, that one's products. It finds them in the search
+ * index, and the blocks inside it show them and the choices, as the owner arranged them (design 86). The query string
+ * carries the choices (ShopListing), so pages can be linked and work without the script.
  */
-final readonly class ProductsBlock implements BlockDefinition
+final readonly class ProductsBlock implements HoldsBlocks
 {
     public function __construct(
         private ShopListing $listing,
-        private ProductCategories $categories,
-        private ShopLinks $links,
-        private TemplateRenderer $templates,
-        private ProductCards $cards,
         private ProductParts $parts,
-        private ProductTranslations $translations,
         private ProductsOnPage $page,
     ) {}
 
     public static function name(): string
     {
-        return 'orillacart/products';
+        return ProductsOnPage::PRODUCTS;
+    }
+
+    public function layout(): string
+    {
+        return implode("\n", [
+            BlockMarkup::of(ProductsCategoriesBlock::name()),
+            BlockMarkup::group('orillacart-products__choices', BlockMarkup::of(ProductSearchBlock::name(), ProductsSortBlock::name())),
+            BlockMarkup::of(
+                ProductFiltersBlock::name(),
+                ProductsCountBlock::name(),
+                ProductsLayoutsBlock::name(),
+                ProductsListBlock::name(),
+                ProductsNoneBlock::name(),
+                ProductsPaginationBlock::name(),
+            ),
+        ]);
     }
 
     public function render(array $attributes, BlockContext $context): string
     {
-        $columns = max(1, min(6, \is_int($attributes['columns'] ?? null) ? $attributes['columns'] : 3));
-        // A filters block elsewhere on the page counts the filters' values in this one search.
-        $scope = ListingScope::of($attributes, $this->page->scope()->facets ?? false);
-        $perPage = $scope->perPage;
-        // A block that always shows one category has no links to the others.
-        $ownCategory = $scope->ownCategory;
-        $showFilters = $scope->filters;
-
+        // A block elsewhere on the page that counts the filters' values does so in this one search.
+        $scope = ListingScope::of($attributes, ProductsOnPage::counts($context->innerBlocks) || ($this->page->scope()->facets ?? false));
         $choices = $scope->choices($this->listing);
-        $result = $scope->search($this->listing, $choices, ($choices['page'] - 1) * $perPage, $perPage);
-        $panel = $this->listing->panel($choices, $result);
-        // The shopper's way to see them, else the category's (or one above it), else the block's.
-        $categoryLayout = (int) $choices['category_id'] > 0 ? CategoryLayout::of((int) $choices['category_id']) : null;
-        $layout = $choices['view'] !== '' ? $choices['view'] : ($categoryLayout ?? (($attributes['layout'] ?? 'grid') === 'list' ? 'list' : 'grid'));
-        $products = $this->cards->cards($result->ids, $layout === 'list');
-        $card = $layout === 'grid' ? self::card($context) : null;
+        $found = $scope->search($this->listing, $choices, ($choices['page'] - 1) * $scope->perPage, $scope->perPage)->ids;
+        // Their cards are read at once; one not for show, such as a draft, has none.
+        $this->parts->warm($found);
+        $products = array_values(array_filter($found, fn(int $id): bool => $this->parts->card($id) !== null));
+        $columns = max(1, min(6, \is_int($attributes['columns'] ?? null) ? $attributes['columns'] : 3));
 
-        $base = ShopListing::formUrl();
-        $pages = (int) ceil($result->total / $perPage);
-        // The first, the last and those around this one: not a link to every page of a large shop.
-        $pageLinks = PageWindow::links($choices['page'], $pages, ShopListing::pageUrl(...));
-        $steps = PageWindow::steps($choices['page'], $pages, ShopListing::pageUrl(...));
-        // A category's link is its own page, keeping only how the shopper sees the products.
-        $keep = static fn(string $url): string => $choices['view'] === '' ? $url : add_query_arg('view', $choices['view'], $url);
-
-        // The category chosen, the one above it, and those below it or beside it: the second row of links.
-        $chosen = !$ownCategory && (int) $choices['category_id'] > 0 ? (int) $choices['category_id'] : null;
-        $path = $chosen === null ? [] : [$chosen, ...array_map(intval(...), get_ancestors($chosen, ProductCategoryTaxonomy::NAME, 'taxonomy'))];
-        $below = $chosen === null ? [] : $this->categories->childrenOf($chosen);
-        // A category's own page shows those below it as tiles (ProductArchives); the row then repeats nothing.
-        if ($below !== [] && is_tax(ProductCategoryTaxonomy::NAME)) {
-            $below = [];
-        } elseif ($chosen !== null && $below === [] && \count($path) > 1) {
-            $below = $this->categories->childrenOf($path[1]);
-        }
-
-        $on = static fn(string $name): bool => ($attributes[$name] ?? true) !== false;
-
-        return $this->templates->render('storefront/products.html.twig', [
-            'products' => $products,
-            // The shop's own card design: each product's blocks, rendered with the product as theirs.
-            'card_html' => $card === null ? null : $this->cardHtml($card, $products),
-            'show' => [
-                'categories' => $on('showCategories'),
-                'search' => $on('showSearch'),
-                'sort' => $on('showSort'),
-                'layouts' => $on('showLayouts'),
-                'count' => $on('showCount'),
-                'pagination' => $on('showPagination'),
-            ],
-            'first' => ($choices['page'] - 1) * $perPage + 1,
-            'last' => ($choices['page'] - 1) * $perPage + \count($products),
-            'total' => $result->total,
-            'categories' => $ownCategory ? [] : array_map(static fn(array $term): array => $term + [
-                'url' => $keep($term['url']),
-                // The one chosen is this page; the one above it holds it.
-                'current' => $term['id'] === $chosen ? 'page' : (\in_array($term['id'], $path, true) ? 'true' : ''),
-            ], $this->categories->ordered()),
-            'subcategories' => array_map(static fn(array $term): array => [
-                'name' => $term['name'],
-                'url' => $keep($term['url']),
-                'current' => $term['id'] === $chosen,
-            ], $below),
-            'current_category' => $scope->category !== '' ? '' : $choices['category'],
-            'all_url' => $keep($this->links->pages()['shop'] ?? $base),
-            // The whole shop is this page when no category, tag or brand narrows it.
-            'all_current' => $chosen === null && $scope->tag === '' && $scope->brand === null && $choices['tag'] === '',
-            'base_url' => $base,
-            'search' => $choices['search'],
-            'sort' => $choices['sort'],
-            'sorts' => ShopListing::sortLabels($choices['search'] !== ''),
-            // Without the choice shown, the form keeps the sort only if the shopper chose one.
-            'sort_chosen' => \in_array('sort', array_column($this->listing->hidden($choices, false), 'name'), true),
-            'page' => $choices['page'],
-            'pages' => $pages,
-            'page_links' => $pageLinks,
-            'previous_url' => $steps['previous'],
-            'next_url' => $steps['next'],
-            'columns' => $columns,
-            'layout' => $layout,
-            'layout_urls' => [
-                'grid' => add_query_arg('view', 'grid', ShopListing::pageUrl(1)),
-                'list' => add_query_arg('view', 'list', ShopListing::pageUrl(1)),
-            ],
-            'view' => $choices['view'],
-            'cart_url' => $this->links->pages()['cart'],
-            'show_filters' => $showFilters,
-            'panel' => $panel,
-            // Without its own panel, the form keeps what a Product filters block chose.
-            'hidden' => $showFilters ? [] : $this->listing->hidden($choices, true),
-            'filtered' => $panel['filtered'],
-        ]);
-    }
-
-    /**
-     * The Product card block inside, if the shop designed its card.
-     *
-     * @return array{blockName: string, attrs: array<mixed>, innerBlocks: array<mixed>, innerHTML: string, innerContent: array<mixed>}|null
-     */
-    private static function card(BlockContext $context): ?array
-    {
-        foreach ($context->innerBlocks as $block) {
-            if (($block['blockName'] ?? null) === ProductCardBlock::NAME) {
-                return [
-                    'blockName' => ProductCardBlock::NAME,
-                    'attrs' => \is_array($block['attrs'] ?? null) ? $block['attrs'] : [],
-                    'innerBlocks' => \is_array($block['innerBlocks'] ?? null) ? $block['innerBlocks'] : [],
-                    'innerHTML' => \is_string($block['innerHTML'] ?? null) ? $block['innerHTML'] : '',
-                    'innerContent' => \is_array($block['innerContent'] ?? null) ? $block['innerContent'] : [],
-                ];
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Each product's card from the card's blocks, with the product as their context.
-     *
-     * @param array{blockName: string, attrs: array<mixed>, innerBlocks: array<mixed>, innerHTML: string, innerContent: array<mixed>} $card
-     * @param list<array<string, mixed>>                                                                                             $products
-     *
-     * @return list<array{id: int, html: string}>
-     */
-    private function cardHtml(array $card, array $products): array
-    {
-        $ids = array_values(array_map(static fn(array $product): int => $product['offer'] instanceof ProductOffer ? $product['offer']->id : 0, $products));
-        $this->parts->warm($ids);
-        $html = [];
-        // Core blocks such as Post title read the global post, as WordPress's Query Loop sets it for each.
-        global $post;
-        foreach ($ids as $id) {
-            // The card shows the product's translation in the shopper's language; its blocks sell the original.
-            $shown = $this->translations->shown($id);
-            $post = get_post($shown);
-            if (!$post instanceof \WP_Post) {
-                continue;
-            }
-            setup_postdata($post);
-            $html[] = ['id' => $id, 'html' => new \WP_Block($card, ['postId' => $shown, 'postType' => ProductPostType::NAME])->render()];
-        }
-        wp_reset_postdata();
-
-        return $html;
+        return $this->page->during(new ShownListing($scope, $choices, $products), fn(): string => \sprintf(
+            '<div class="orillacart-products" style="--orillacart-columns: %d">%s</div>',
+            $columns,
+            $context->inside($this->layout()),
+        ));
     }
 }

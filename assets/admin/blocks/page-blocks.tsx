@@ -98,6 +98,11 @@ const seen = ( blocks: BlockInstance[] ): string[] =>
 		)
 		.flatMap( ( block ) => [ block.name, ...seen( block.innerBlocks ) ] );
 
+type PartProps = {
+	attributes: Record< string, unknown >;
+	setAttributes: ( next: Record< string, unknown > ) => void;
+};
+
 /** With more states than these, the toolbar lists them in a menu. */
 const MOST_BUTTONS = 3;
 
@@ -197,10 +202,16 @@ export function registerPage(
  *
  * @param name The block's name.
  * @param look The class the site gives it.
+ * @param own  Its settings.
  */
-export function registerState( name: string, look = '' ): void {
+export function registerState(
+	name: string,
+	look = '',
+	own?: ( props: PartProps ) => ReactNode
+): void {
 	registerBlockType( name, {
-		edit: function StateEdit( { clientId }: { clientId: string } ) {
+		edit: function StateEdit( props: PartProps & { clientId: string } ) {
+			const { clientId } = props;
 			const shown = useContext( ShownState );
 			const { replaceInnerBlocks } = useDispatch(
 				blockEditorStore
@@ -235,6 +246,11 @@ export function registerState( name: string, look = '' ): void {
 			return (
 				<>
 					<InspectorControls>
+						{ own && (
+							<PanelBody title={ __( 'Settings', 'orillacart' ) }>
+								{ own( props ) }
+							</PanelBody>
+						) }
 						<PanelBody title={ __( 'Layout', 'orillacart' ) }>
 							<p>
 								{ __(
@@ -279,11 +295,6 @@ export function registerState( name: string, look = '' ): void {
 		save: () => <InnerBlocks.Content />,
 	} as never );
 }
-
-type PartProps = {
-	attributes: Record< string, unknown >;
-	setAttributes: ( next: Record< string, unknown > ) => void;
-};
 
 /**
  * One part of a page, drawn by the server from an example.

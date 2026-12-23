@@ -1,14 +1,14 @@
 import { bindShop, filtersUrl } from '../shop';
 
 const page = ( grid: string ) => `
-	<div class="orillacart-products" data-orillacart-region="products">
+	<div class="orillacart-products">
 		<form method="get" action="http://localhost/shop/" data-orillacart-filters>
 			<input type="search" name="q" value="lamp">
 			<input type="checkbox" name="f[size][]" value="m">
 			<input type="checkbox" name="in_stock" value="1">
 			<input type="number" name="price_min" value="">
 		</form>
-		<ul class="orillacart-products__grid">${ grid }</ul>
+		<div data-orillacart-region="products-list"><ul class="orillacart-products__grid">${ grid }</ul></div>
 	</div>`;
 
 const flush = () => new Promise( ( resolve ) => setTimeout( resolve, 0 ) );

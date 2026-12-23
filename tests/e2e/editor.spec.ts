@@ -96,24 +96,22 @@ test.describe( 'The editor', () => {
 		} );
 		await editor.insertBlock( { name: 'orillacart/products' } );
 
-		// Only a card goes in the block: its appender adds one, with the shop's picture, name, stars, price and button.
-		await editor.canvas
-			.locator( '[data-type="orillacart/products"]' )
-			.getByRole( 'button', { name: /^Add/ } )
-			.click();
-		const card = editor.canvas.locator(
-			'[data-type="orillacart/product-card"]'
-		);
-		await expect( card ).toBeVisible();
+		const block = ( name: string ) =>
+			editor.canvas.locator( `[data-type="orillacart/${ name }"]` );
+		const card = block( 'product-card' );
 		await expect(
-			card.locator( '[data-type="orillacart/product-image"]' )
-		).toBeVisible();
-		await expect(
-			card.locator( '[data-type="core/post-title"]' )
+			card.locator( '[data-type="orillacart/product-title"]' )
 		).toBeVisible();
 		await expect(
 			card.locator( '[data-type="orillacart/product-button"]' )
 		).toBeVisible();
+		await expect( block( 'product-row' ) ).toBeHidden();
+		await expect( block( 'products-sort' ) ).toContainText( 'Sort by' );
+
+		// Each part around the products is a block: the sort goes, the search stays.
+		await block( 'products-sort' ).click();
+		await editor.clickBlockOptionsMenuItem( 'Delete' );
+		await expect( block( 'products-sort' ) ).toHaveCount( 0 );
 
 		// The owner leaves the price out of the card.
 		await card.locator( '[data-type="orillacart/product-price"]' ).click();
@@ -124,7 +122,9 @@ test.describe( 'The editor', () => {
 
 		const link = await publish( editor, page );
 		await page.goto( link );
-		const designed = page.locator( '.orillacart-product-card--designed' );
+		const designed = page.locator( '.orillacart-product-card' );
+		await expect( page.getByLabel( 'Sort by' ) ).toHaveCount( 0 );
+		await expect( page.getByLabel( 'Search products' ) ).toBeVisible();
 		await expect( designed.first() ).toBeVisible();
 		await expect( designed.filter( { hasText: 'E2E Lamp' } ) ).toHaveCount(
 			1

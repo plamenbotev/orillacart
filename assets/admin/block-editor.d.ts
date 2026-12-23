@@ -2,6 +2,12 @@
 declare module '@wordpress/block-editor' {
 	import type { ReactNode } from 'react';
 
+	// Gives the blocks inside this context, beside what is around them.
+	export function BlockContextProvider( props: {
+		value: Record< string, unknown >;
+		children?: ReactNode;
+	} ): ReactNode;
+
 	export function useBlockProps(
 		props?: Record< string, unknown >
 	): Record< string, unknown >;

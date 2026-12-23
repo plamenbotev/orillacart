@@ -64,13 +64,15 @@
 
 /* A part of a page with nothing to show takes no room, nor does the block around it. */
 .orillacart-part:empty,
-:has(> .orillacart-part:only-child:empty) {
+:has(> .orillacart-part:only-child:empty),
+:has(> [data-orillacart-region]:only-child:empty) {
 	display: none;
 }
 
 /* The blocks of a page stand apart by its gap, whatever margins the theme gives blocks that follow each other. */
 .wp-block-orillacart-filled-cart > *,
 .wp-block-orillacart-empty-cart > *,
+.orillacart-products > *,
 .wp-block-orillacart-account-customer > *,
 .orillacart-account .orillacart-account__entry > * {
 	margin-block: 0;
@@ -252,19 +254,39 @@ fieldset[aria-invalid="true"] {
 	font-weight: 600;
 }
 
-.orillacart-products__filters {
+.orillacart-products__choices {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: flex-end;
-	gap: 0 1rem;
+	gap: 1rem;
 }
 
-.orillacart-products__filters .orillacart-field {
+.orillacart-products__choices > * {
 	flex: 1 1 12rem;
+	margin-block: 0;
 }
 
-.orillacart-products__filters button {
-	margin-bottom: 1rem;
+.orillacart-products-search,
+.orillacart-products-sort form {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 0.5rem;
+}
+
+.orillacart-products-search label,
+.orillacart-products-sort label {
+	flex: 1 0 100%;
+}
+
+.orillacart-products-search input[type="search"],
+.orillacart-products-sort select {
+	box-sizing: border-box;
+	flex: 1 1 8rem;
+	min-width: 0;
+	padding: 0.5rem 0.625rem;
+	border: 1px solid var(--orillacart-border);
+	border-radius: var(--orillacart-radius);
+	font: inherit;
 }
 
 .orillacart-facets {
@@ -276,14 +298,22 @@ fieldset[aria-invalid="true"] {
 	margin-bottom: 1rem;
 }
 
-.orillacart-product-filters .orillacart-facets {
-	flex-direction: column;
-	gap: 1rem;
+/* Side by side across a page, one below the other in a column. */
+.orillacart-product-filters {
+	container-type: inline-size;
 }
 
-.orillacart-product-filters .orillacart-facet {
-	width: 100%;
-	box-sizing: border-box;
+@container (max-width: 40rem) {
+
+	.orillacart-product-filters .orillacart-facets {
+		flex-direction: column;
+		gap: 1rem;
+	}
+
+	.orillacart-product-filters .orillacart-facet {
+		width: 100%;
+		box-sizing: border-box;
+	}
 }
 
 .orillacart-facet {
@@ -322,7 +352,7 @@ fieldset[aria-invalid="true"] {
 	font: inherit;
 }
 
-.orillacart-products[aria-busy="true"] .orillacart-products__grid {
+.orillacart-products-list[aria-busy="true"] {
 	opacity: 0.5;
 }
 
@@ -432,10 +462,6 @@ fieldset[aria-invalid="true"] {
 }
 
 .orillacart-product-row-item {
-	display: grid;
-	grid-template-columns: 7rem minmax(0, 1fr) auto;
-	gap: var(--orillacart-gap);
-	align-items: start;
 	padding-block: 1rem;
 	border-top: 1px solid color-mix(in srgb, currentcolor 12%, transparent);
 }
@@ -444,25 +470,56 @@ fieldset[aria-invalid="true"] {
 	border-top: 0;
 }
 
-.orillacart-product-row-item__image img,
-.orillacart-product-row-item__image .orillacart-product-card__no-image {
-	display: block;
-	width: 100%;
-	height: auto;
-	aspect-ratio: 1;
-	object-fit: cover;
-	border-radius: var(--orillacart-radius);
+.wp-block-orillacart-product-row {
+	display: grid;
+	grid-template-columns: 7rem minmax(0, 1fr) auto;
+	gap: var(--orillacart-gap);
+	align-items: start;
 }
 
-.orillacart-product-row-item__text > * {
-	margin: 0 0 0.375rem;
+.wp-block-orillacart-product-row > * {
+	margin-block: 0;
 }
 
-.orillacart-product-row-item__text a {
+.wp-block-orillacart-product-row .orillacart-product-row-item__text > * {
+	margin: 0;
+}
+
+.orillacart-product-row-item__text .orillacart-product-title,
+.orillacart-product-card .orillacart-product-title {
+	margin: 0;
+	font-size: 1.125em;
+}
+
+.orillacart-product-row-item__text .orillacart-product-title {
+	margin-top: 0.5rem;
+}
+
+.orillacart-product-row-item__text .orillacart-product-rating {
+	margin-bottom: 0.375rem;
+}
+
+/* The button fills a card and keeps its own width in a row. */
+.orillacart-products .wp-block-orillacart-product-button {
+	display: flex;
+	flex-direction: column;
+}
+
+.orillacart-products .wp-block-orillacart-product-button > * {
+	margin: 0;
+}
+
+.orillacart-product-row-item__text .orillacart-product-title a,
+.orillacart-product-card .orillacart-product-title a {
 	color: inherit;
 }
 
-.orillacart-product-row-item__excerpt {
+.orillacart-product-card .orillacart-product-title a {
+	text-decoration: none;
+}
+
+.orillacart-product-excerpt__summary {
+	margin: 0;
 	color: var(--orillacart-muted);
 }
 
@@ -474,13 +531,15 @@ fieldset[aria-invalid="true"] {
 	text-align: right;
 }
 
-.orillacart-product-row-item__buy > p {
+.wp-block-orillacart-product-row .orillacart-product-row-item__buy > *,
+.orillacart-product-row-item__buy .orillacart-product__price {
 	margin: 0;
+	font-size: inherit;
 }
 
 @media (max-width: 600px) {
 
-	.orillacart-product-row-item {
+	.wp-block-orillacart-product-row {
 		grid-template-columns: 5rem minmax(0, 1fr);
 	}
 
@@ -1121,20 +1180,25 @@ fieldset[aria-invalid="true"] {
 	color: var(--orillacart-muted);
 }
 
-.orillacart-products__count {
+.orillacart-products-count {
 	margin: 0;
 	color: var(--orillacart-muted);
 }
 
-/* A card the shop designed: its blocks one below the other, the last one at the bottom */
-.orillacart-product-card--designed > .wp-block-orillacart-product-card {
+/* The editor shows one card, about as wide as in a grid. */
+.orillacart-product-card[data-type] {
+	max-width: 20rem;
+}
+
+/* The blocks of a card one below the other, the last one at the bottom */
+.orillacart-product-card > .wp-block-orillacart-product-card {
 	display: flex;
 	flex-direction: column;
 	gap: 0.5rem;
 	height: 100%;
 }
 
-.orillacart-product-card--designed > .wp-block-orillacart-product-card > :last-child {
+.orillacart-product-card > .wp-block-orillacart-product-card > :last-child {
 	margin-top: auto;
 }
 

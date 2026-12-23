@@ -1,0 +1,10 @@
+{# The products found: layout, grid or list; products: [{id, html}], each one's card or row as its blocks drew it. #}
+<div class="orillacart-products-list" data-orillacart-region="products-list">
+    {%- if products -%}
+        <ul class="{{ layout == 'list' ? 'orillacart-products__list' : 'orillacart-products__grid' }}">
+            {% for product in products %}
+                <li class="{{ layout == 'list' ? 'orillacart-product-row-item' : 'orillacart-product-card' }}" data-product="{{ product.id }}">{{ product.html|raw }}</li>
+            {% endfor %}
+        </ul>
+    {%- endif -%}
+</div>

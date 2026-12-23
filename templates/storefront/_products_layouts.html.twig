@@ -1,0 +1,9 @@
+{# Grid or list: layout, the one shown; urls: {grid, list}; any: whether there are products to show so. #}
+<div data-orillacart-region="products-layouts">
+    {%- if any -%}
+        <nav class="orillacart-layouts" aria-label="{{ __('Show products as') }}">
+            <a href="{{ urls.grid }}"{{ layout == 'grid' ? ' aria-current="true"' }}>{{ __('Grid') }}</a>
+            <a href="{{ urls.list }}"{{ layout == 'list' ? ' aria-current="true"' }}>{{ __('List') }}</a>
+        </nav>
+    {%- endif -%}
+</div>

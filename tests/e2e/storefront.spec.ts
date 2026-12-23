@@ -58,7 +58,9 @@ test.describe( 'A visitor', () => {
 		} );
 		try {
 			await page.goto( shop.urls.shop );
-			const cards = page.locator( '.orillacart-product-card__name' );
+			const cards = page.locator(
+				'.orillacart-products-list .orillacart-product-title'
+			);
 			await expect( cards.filter( { hasText: 'E2E Lamp' } ) ).toHaveCount(
 				1
 			);
@@ -102,7 +104,7 @@ test.describe( 'A visitor', () => {
 					status: 'publish',
 					content:
 						'<!-- wp:orillacart/active-filters /--><!-- wp:orillacart/products-sort /--><!-- wp:orillacart/products-count /-->' +
-						'<!-- wp:orillacart/products {"showSort":false,"showCount":false} /--><!-- wp:orillacart/products-pagination /-->',
+						'<!-- wp:orillacart/products --><!-- wp:orillacart/product-filters /--><!-- wp:orillacart/products-list /--><!-- /wp:orillacart/products --><!-- wp:orillacart/products-pagination /-->',
 				},
 			}
 		);
@@ -110,7 +112,7 @@ test.describe( 'A visitor', () => {
 			await page.goto( listing.link );
 			const count = page.locator( '.orillacart-products-count' );
 			await expect( count ).toHaveText( /\d+ products?|Showing/ );
-			// The Products block's own sort is off: one choice of the order.
+			// The Products block has no sort of its own: one choice of the order.
 			await expect( page.getByLabel( 'Sort by' ) ).toHaveCount( 1 );
 			await expect(
 				page.getByRole( 'button', { name: 'Sort', exact: true } )

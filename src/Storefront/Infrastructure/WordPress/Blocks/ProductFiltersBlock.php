@@ -16,8 +16,7 @@ use OrillaCart\Storefront\Infrastructure\WordPress\ShopLinks;
 use OrillaCart\Storefront\Infrastructure\WordPress\ShopListing;
 
 /**
- * The shop's filters on their own, for a sidebar or a column beside a Products block (with its own filters
- * off): brands, the shop's filters, price and stock, with how many products each choice leaves. It reads and
+ * The shop's filters on their own, in a Products block or beside one: brands, the shop's filters, price and stock, with how many products each choice leaves. It reads and
  * writes the same address as the Products block, and counts within what that block always shows (its category,
  * featured or sale products), so the numbers match the grid; on a page without one, it sends the choices to the
  * shop page and counts the whole shop. On a category's, tag's or brand's own page it counts that one's products,
@@ -39,12 +38,14 @@ final readonly class ProductFiltersBlock implements BlockDefinition
 
     public function render(array $attributes, BlockContext $context): string
     {
-        $scope = $this->page->scope();
+        $scope = $this->page->scopeFor($attributes);
         // A category's, tag's or brand's own page lists its products, as its Products block does.
         $term = is_tax([ProductCategoryTaxonomy::NAME, ProductTagTaxonomy::NAME, ProductBrandTaxonomy::NAME]) ? get_queried_object() : null;
         // The products on this page, or the shop page's.
         $action = match (true) {
+            ($attributes['preview'] ?? false) === true => '#',
             $term instanceof \WP_Term => get_term_link($term),
+            $this->page->listing() !== null => ShopListing::formUrl(),
             $scope !== null => get_permalink(),
             default => $this->links->pages()['shop'],
         };

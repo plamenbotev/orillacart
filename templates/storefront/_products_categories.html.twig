@@ -1,0 +1,20 @@
+{#
+ # Links to the shop's categories. categories: [{name, url, current, image (HTML or empty)}], the top ones, current
+ # "page" for the one chosen, "true" above it; subcategories: [{name, url, current}], below the one chosen or beside
+ # it; all_url; all_current.
+ #}
+<nav class="orillacart-categories" data-orillacart-region="products-categories" aria-label="{{ __('Product categories') }}">
+    <ul>
+        <li><a href="{{ all_url }}"{{ all_current ? ' aria-current="page"' }}>{{ __('All products') }}</a></li>
+        {% for category in categories %}
+            <li><a href="{{ category.url }}"{% if category.current %} aria-current="{{ category.current }}"{% endif %}>{{ category.image|raw }}{{ category.name }}</a></li>
+        {% endfor %}
+    </ul>
+    {% if subcategories %}
+        <ul class="orillacart-categories__below">
+            {% for category in subcategories %}
+                <li><a href="{{ category.url }}"{{ category.current ? ' aria-current="page"' }}>{{ category.name }}</a></li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+</nav>

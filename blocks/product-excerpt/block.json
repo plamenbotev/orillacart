@@ -21,6 +21,10 @@
 		"preview": {
 			"type": "boolean",
 			"default": false
+		},
+		"words": {
+			"type": "integer",
+			"default": 0
 		}
 	},
 	"usesContext": [

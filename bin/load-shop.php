@@ -182,10 +182,10 @@ for ($i = 1; $i <= $wanted['orders']; ++$i) {
     load_forget();
 }
 $placing = microtime(true) - $started;
-// The shop page, with the filters beside the products: the costliest listing a shopper asks for.
+// The shop page, with its filters: the costliest listing a shopper asks for.
 wp_set_current_user($admin);
 $pages = get_option('orillacart_shop_pages');
-$content = '<!-- wp:orillacart/product-filters /--><!-- wp:orillacart/products {"filters":false,"columns":3,"perPage":12} /-->';
+$content = '<!-- wp:orillacart/products {"columns":3,"perPage":12} /-->';
 if (is_array($pages) && is_int($pages['shop'] ?? null) && $pages['shop'] > 0) {
     wp_update_post(['ID' => $pages['shop'], 'post_content' => $content]);
     $shop = $pages['shop'];

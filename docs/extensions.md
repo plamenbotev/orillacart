@@ -1234,6 +1234,11 @@ The account's parts are `storefront/_account_login.html.twig`, `_account_registe
 `_account_menu`, `_account_order_list`, `_account_order_heading`, `_account_files`, `_account_address_book`,
 `_account_email_choices`, `_account_assistant_list` and `_account_tax_certificates`; `account_after` is under them all.
 
+The product list's are `storefront/_products_search.html.twig`, `_products_categories`, `products-sort`,
+`product-filters`, `active-filters`, `products-count`, `_products_layouts`, `_products_list` and
+`products-pagination`. A product's card and row are blocks, so an add-on's product block goes in them; the rows of
+products beside another (related products, the cart's products to add) use `_product_card.html.twig`.
+
 Escape what you print. A theme that overrides a template keeps the slots it copies. `slot()` in a template
 reaches these and no other action: `{{ slot('order_paid', 7) }}` is an error, not an order paid.
 

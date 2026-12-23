@@ -98,7 +98,7 @@ final class ListingCountsKeptTest extends RestTestCase
     {
         wp_cache_flush();
         $html = do_blocks('<!-- wp:orillacart/products {"perPage":12} /-->');
-        self::assertSame(1, preg_match('~orillacart-products__count" role="status">(?:Showing \d+–\d+ of )?(\d+)~u', $html, $found), $html);
+        self::assertSame(1, preg_match('~orillacart-products-count" role="status"[^>]*>(?:Showing \d+–\d+ of )?(\d+)~u', $html, $found), $html);
 
         return (int) $found[1];
     }

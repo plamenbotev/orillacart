@@ -28,11 +28,12 @@ you reach for when you want a page to be different.
 
 | Block | Shows |
 | --- | --- |
-| **Products** | The shop: products with their prices, by category, with search |
+| **Products** | The shop: products with their prices, with the blocks below arranged in and around it |
 | **Product filters** | Brands, the shop's filters, price and stock, with how many products each choice leaves |
 | **Active filters** | The choices narrowing the list, each removable |
-| **Products sort**, **Products count**, **Products pagination** | Sorting, "Showing 13–24 of 57", and the page links. Place them anywhere on the page. |
-| **Product search** | A search box |
+| **Products sort**, **Products count**, **Products pagination** | Sorting, "Showing 13–24 of 57", and the page links |
+| **Category links**, **Grid or list switch** | The categories in a row; the choice between cards and rows |
+| **Product search** | A search box: in the Products block it searches those products, elsewhere it leads to the shop page |
 | **Product categories**, **Product brands** | The categories as pictures, the brands as tiles or a list |
 | **Breadcrumbs** | The way to the page: Home › Shop › category › product |
 
@@ -40,7 +41,7 @@ you reach for when you want a page to be different.
 
 | Block | Shows |
 | --- | --- |
-| **Product card** | What each product in a list shows; the blocks inside it are yours to arrange |
+| **Product card**, **Product row** | What each product shows in a grid, and in a list; the blocks inside are yours to arrange |
 | **Single product** | One product anywhere, such as on a landing page |
 | **Product title**, **image**, **gallery**, **price**, **short description**, **SKU**, **stock**, **rating** | Each one thing about the product |
 | **Add to cart**, **Product button** | The way to buy: choices, quantity and button |
@@ -69,6 +70,23 @@ you reach for when you want a page to be different.
 | **Currency switcher** | Prices in another currency the shop offers (Chapter 18) |
 | **Shipping and payment**, **Legal notice**, **Withdraw from contract** | Pages the law asks for, kept up to date from your settings (Chapter 17) |
 | **Extension page** | A page that an extension brings (Chapter 21) |
+
+### Arranging the product list
+
+Edit the shop page and click the Products block. Its settings say which products it lists, how many to a page, how
+many columns, and whether they start as a grid or a list. Everything you see is a block inside it: the category
+links, the search, the sorting, the filters, how many there are, the grid or list switch and the page links. Move
+them, put them in columns, or delete the ones you do not want.
+
+1. **Products found** holds the **Product card**, for the grid, and the **Product row**, for the list. Its toolbar
+   chooses which one you arrange. Every product is shown the same way: change one, and all change.
+2. **Nothing found** is what shoppers see when nothing matches. Put any blocks in it, such as your best sellers or a
+   way to reach you.
+3. For filters in a column at the side, add the pattern *Shop with filters at the side*, in the category *Shop*.
+
+The sorting, the filters and the other choices also work outside the Products block, in a sidebar of your theme for
+example. They then follow the first Products block of the page. The pages of categories, brands and tags show their
+products as your shop page does.
 
 ### Arranging the cart
 

@@ -140,25 +140,26 @@ final class ProductBlocksTest extends RestTestCase
     public function testTheCardTheShopDesignsShowsEachProduct(): void
     {
         $html = do_blocks(<<<'HTML'
-            <!-- wp:orillacart/products {"showSearch":false,"showLayouts":false} -->
+            <!-- wp:orillacart/products -->
+            <!-- wp:orillacart/products-count /-->
+            <!-- wp:orillacart/products-list -->
             <!-- wp:orillacart/product-card -->
             <!-- wp:orillacart/product-image /-->
             <!-- wp:post-title {"isLink":true} /-->
             <!-- wp:orillacart/product-price {"showTiers":false} /-->
             <!-- wp:orillacart/product-button /-->
             <!-- /wp:orillacart/product-card -->
+            <!-- /wp:orillacart/products-list -->
             <!-- /wp:orillacart/products -->
             HTML);
 
-        self::assertStringContainsString('orillacart-product-card--designed', $html);
         self::assertMatchesRegularExpression('#<a href="[^"]+"[^>]*>Brass lamp</a>#', $html, 'the core title block, with the card\'s product');
         self::assertStringContainsString('class="orillacart-sale-badge"', $html);
         self::assertStringContainsString('name="product_id" value="' . $this->lamp . '"', $html, 'the button adds it');
-        self::assertStringNotContainsString('orillacart-product-search', $html, 'search turned off');
+        self::assertStringNotContainsString('type="search"', $html, 'no search where the owner put none');
         self::assertStringNotContainsString('orillacart-layouts', $html);
-        self::assertStringContainsString('orillacart-products__count', $html);
-        self::assertStringNotContainsString('orillacart-products__count', do_blocks('<!-- wp:orillacart/products {"showCount":false} /-->'));
-        self::assertStringContainsString('orillacart-product-card__name', do_blocks('<!-- wp:orillacart/products /-->'), 'without a card, the shop\'s own');
+        self::assertStringContainsString('orillacart-products-count', $html);
+        self::assertStringContainsString('orillacart-product-title', do_blocks('<!-- wp:orillacart/products /-->'), 'without a card, the shop\'s own');
     }
 
     public function testTheShopsListReadsAsManyTimesForTwelveCardsAsForThree(): void
@@ -185,7 +186,7 @@ final class ProductBlocksTest extends RestTestCase
             $before = $wpdb->num_queries;
             $html = do_blocks('<!-- wp:orillacart/products {"perPage":12} /-->');
             $queries[] = $wpdb->num_queries - $before;
-            self::assertSame($more + 1, substr_count($html, 'orillacart-product-card__name'), (string) $more);
+            self::assertSame($more + 1, substr_count($html, 'class="orillacart-product-title"'), (string) $more);
             $this->actAs('administrator');
         }
         // A card reads nothing of its own: the posts, fields, terms and pictures are read for the whole list.
@@ -203,7 +204,7 @@ final class ProductBlocksTest extends RestTestCase
                 $patterns[$pattern['name']] = $pattern['content'];
             }
         }
-        foreach (['shop-hero', 'category-showcase', 'sale-banner', 'new-arrivals', 'product-spotlight', 'launch-page'] as $name) {
+        foreach (['shop-hero', 'category-showcase', 'sale-banner', 'new-arrivals', 'shop-sidebar', 'product-spotlight', 'launch-page'] as $name) {
             self::assertArrayHasKey('orillacart/' . $name, $patterns);
         }
         foreach ($patterns as $name => $content) {
@@ -229,7 +230,7 @@ final class ProductBlocksTest extends RestTestCase
         self::assertTrue(\WP_Block_Type_Registry::get_instance()->is_registered('orillacart-addon/e2e-savings'));
         self::assertStringContainsString('<p class="e2e-savings">Brass lamp saves 5.00</p>', do_blocks('<!-- wp:orillacart-addon/e2e-savings {"productId":' . $this->lamp . '} /-->'));
         self::assertSame('', trim(do_blocks('<!-- wp:orillacart-addon/e2e-savings /-->')), 'no product, nothing');
-        $card = do_blocks('<!-- wp:orillacart/products --><!-- wp:orillacart/product-card --><!-- wp:orillacart-addon/e2e-savings /--><!-- /wp:orillacart/product-card --><!-- /wp:orillacart/products -->');
+        $card = do_blocks('<!-- wp:orillacart/products --><!-- wp:orillacart/products-list --><!-- wp:orillacart/product-card --><!-- wp:orillacart-addon/e2e-savings /--><!-- /wp:orillacart/product-card --><!-- /wp:orillacart/products-list --><!-- /wp:orillacart/products -->');
         self::assertStringContainsString('Brass lamp saves 5.00', $card, 'in the shop\'s card');
     }
 

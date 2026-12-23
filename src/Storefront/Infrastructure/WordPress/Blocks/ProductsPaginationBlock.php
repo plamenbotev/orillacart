@@ -31,12 +31,16 @@ final readonly class ProductsPaginationBlock implements BlockDefinition
 
     public function render(array $attributes, BlockContext $context): string
     {
-        $scope = $this->page->scope();
+        $scope = $this->page->scopeFor($attributes);
         if ($scope === null) {
             return '';
         }
         $choices = $scope->choices($this->listing);
         $pages = (int) ceil($scope->search($this->listing, $choices)->total / $scope->perPage);
+        if (($attributes['preview'] ?? false) === true) {
+            // The editor shows what they look like, whatever the shop has.
+            $pages = max(3, $pages);
+        }
         $steps = PageWindow::steps($choices['page'], $pages, ShopListing::pageUrl(...));
 
         return $this->templates->render('storefront/products-pagination.html.twig', [

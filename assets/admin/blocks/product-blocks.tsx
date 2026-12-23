@@ -4,11 +4,12 @@
  * them on the server (ProductParts); nothing here reaches the storefront.
  */
 import {
+	BlockContextProvider,
 	InnerBlocks,
 	InspectorControls,
 	useBlockProps,
 } from '@wordpress/block-editor';
-import { registerBlockType } from '@wordpress/blocks';
+import { getBlockType, registerBlockType } from '@wordpress/blocks';
 import {
 	CheckboxControl,
 	PanelBody,
@@ -200,6 +201,19 @@ const settings: Record< string, Settings > = {
 			) }
 		</>
 	),
+	'orillacart/product-excerpt': ( props ) => (
+		<RangeControl
+			__next40pxDefaultSize
+			label={ __( 'Only the first words', 'orillacart' ) }
+			help={ __( '0: all of it.', 'orillacart' ) }
+			value={ Number( props.attributes.words ?? 0 ) }
+			min={ 0 }
+			max={ 100 }
+			onChange={ ( words ) =>
+				props.setAttributes( { words: words ?? 0 } )
+			}
+		/>
+	),
 	'orillacart/product-share': ( props ) => {
 		const services = Array.isArray( props.attributes.services )
 			? ( props.attributes.services as string[] )
@@ -328,12 +342,18 @@ function ProductPartEdit( props: EditProps ) {
 				block={ name }
 				attributes={ {
 					...attributes,
-					productId: attributes.productId || context.postId || 0,
+					// Any product where the block is on a page that is not a product's.
+					productId:
+						attributes.productId ||
+						( context.postType === 'orillacart_product'
+							? context.postId
+							: 0 ) ||
+						0,
 					preview: true,
 				} }
 				EmptyResponsePlaceholder={ () => (
 					<Placeholder
-						label={ name.replace( 'orillacart/', '' ) }
+						label={ getBlockType( name )?.title ?? name }
 						instructions={ descriptions[ name ] ?? '' }
 					/>
 				) }
@@ -372,23 +392,6 @@ function BreadcrumbsEdit( {
 					<li>{ __( 'Product', 'orillacart' ) }</li>
 				</ol>
 			</nav>
-		</div>
-	);
-}
-
-/** The card the shop designs: the product's picture, name, stars, price and button, which the owner changes. */
-export const CARD_TEMPLATE: [ string, Record< string, unknown > ][] = [
-	[ 'orillacart/product-image', {} ],
-	[ 'core/post-title', { level: 2, isLink: true } ],
-	[ 'orillacart/product-rating', {} ],
-	[ 'orillacart/product-price', { showTiers: false } ],
-	[ 'orillacart/product-button', {} ],
-];
-
-function CardEdit() {
-	return (
-		<div { ...useBlockProps( { className: 'orillacart-product-card' } ) }>
-			<InnerBlocks template={ CARD_TEMPLATE } templateLock={ false } />
 		</div>
 	);
 }
@@ -451,7 +454,15 @@ function SingleProductEdit( {
 					/>
 				</Placeholder>
 			) }
-			<InnerBlocks template={ SPOTLIGHT } templateLock={ false } />
+			{ /* The blocks inside are given the product's id, and with it what it is the id of. */ }
+			<BlockContextProvider
+				value={ {
+					postId: attributes.productId,
+					postType: 'orillacart_product',
+				} }
+			>
+				<InnerBlocks template={ SPOTLIGHT } templateLock={ false } />
+			</BlockContextProvider>
 		</div>
 	);
 }
@@ -478,9 +489,5 @@ registerBlockType( 'orillacart/breadcrumbs', {
 } as never );
 registerBlockType( 'orillacart/product', {
 	edit: SingleProductEdit,
-	save: () => <InnerBlocks.Content />,
-} as never );
-registerBlockType( 'orillacart/product-card', {
-	edit: CardEdit,
 	save: () => <InnerBlocks.Content />,
 } as never );

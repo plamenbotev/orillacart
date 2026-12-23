@@ -109,6 +109,8 @@ final class ProductParts
         foreach ($this->productCards->cards($ids) as $card) {
             if ($card['offer'] instanceof ProductOffer) {
                 $this->cards[$card['offer']->id] = $card;
+                // The blocks of its card ask for the offer too.
+                $this->offers[$card['offer']->id] ??= $card['offer'];
             }
         }
     }
@@ -237,6 +239,16 @@ final class ProductParts
     }
 
     /**
+     * The first words of its short description, or of its text, without any HTML: for lists.
+     */
+    public function summary(int $id, int $words): string
+    {
+        $text = $this->offer($id) === null ? '' : ProductCards::excerpt($this->translations->shown($id), $words);
+
+        return $text === '' ? '' : \sprintf('<p class="orillacart-product-excerpt__summary">%s</p>', esc_html($text));
+    }
+
+    /**
      * The way to buy it. On the product's own page it marks the product viewed (recently viewed, analytics).
      *
      * @param array{contents?: bool, sku?: bool, stock?: bool, wishlist?: bool, downloads?: bool} $show
@@ -323,7 +335,10 @@ final class ProductParts
      */
     public function rating(int $id): string
     {
-        $rating = $this->offer($id) === null || !$this->reviews->shown() ? null : ($this->reviews->ratings([$id])[$id] ?? null);
+        if ($this->offer($id) === null) {
+            return '';
+        }
+        $rating = isset($this->cards[$id]) ? $this->cards[$id]['rating'] : ($this->reviews->ratings([$id])[$id] ?? null);
         if ($rating === null) {
             return '';
         }

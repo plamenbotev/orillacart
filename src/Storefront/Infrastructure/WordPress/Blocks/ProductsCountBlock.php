@@ -30,7 +30,7 @@ final readonly class ProductsCountBlock implements BlockDefinition
 
     public function render(array $attributes, BlockContext $context): string
     {
-        $scope = $this->page->scope();
+        $scope = $this->page->scopeFor($attributes);
         if ($scope === null) {
             return '';
         }

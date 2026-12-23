@@ -1,70 +1,172 @@
 /**
- * The blocks placed around a page's Products block in the editor: its sort, count, pages and active filters.
- * The sort and the count show the server's own rendering for the page being edited, once the page with its
- * Products block is saved; the pages and the active filters, which are often empty until a shopper chooses, a
- * note on what they show. The site renders them on the server (ProductsOnPage finds the Products block they
- * follow).
+ * The Products block in the editor (design 86): the listing's settings, and inside it the choices, the card and the
+ * row of a product, and what shows when nothing is found, as the owner arranges them. The sort, the count and the like
+ * may also stand elsewhere on the page: they then follow its first Products block.
  */
-import { InspectorControls, useBlockProps } from '@wordpress/block-editor';
-import { registerBlockType } from '@wordpress/blocks';
 import {
-	Disabled,
-	PanelBody,
-	Placeholder,
+	RangeControl,
+	SelectControl,
+	TextControl,
 	ToggleControl,
 } from '@wordpress/components';
-import type { ReactNode } from 'react';
 import { __ } from '@wordpress/i18n';
-import ServerSideRender from '@wordpress/server-side-render';
 
-type Attributes = Record< string, unknown >;
+import { registerPage, registerPart, registerState } from './page-blocks';
 
-type EditProps = {
-	name: string;
-	attributes: Attributes;
-	setAttributes: ( next: Partial< Attributes > ) => void;
+type ProductsAttributes = {
+	perPage: number;
+	columns: number;
+	layout: 'grid' | 'list';
+	category: string;
+	tag: string;
+	sort: 'order' | 'newest' | 'name' | 'price_asc' | 'price_desc';
+	featured: boolean;
+	onSale: boolean;
 };
 
-/** Each block's label and what it shows where there is no Products block to follow. */
-const blocks: Record<
-	string,
-	{ label: string; note: string; preview?: boolean }
-> = {
-	'orillacart/products-sort': {
-		label: __( 'Products sort', 'orillacart' ),
-		preview: true,
-		note: __(
-			'Shoppers choose how the products of this page’s Products block are sorted here. Place it on a page or template with a Products block, and turn off that block’s own sorting.',
-			'orillacart'
-		),
-	},
-	'orillacart/products-count': {
-		label: __( 'Products count', 'orillacart' ),
-		preview: true,
-		note: __(
-			'Says how many products this page’s Products block lists: “Showing 13–24 of 57”. Place it on a page or template with a Products block, and turn off that block’s own count.',
-			'orillacart'
-		),
-	},
-	'orillacart/products-pagination': {
-		label: __( 'Products pagination', 'orillacart' ),
-		note: __(
-			'The links to the pages of this page’s Products block, when it has more than one. Place it on a page or template with a Products block, and turn off that block’s own pages.',
-			'orillacart'
-		),
-	},
-	'orillacart/active-filters': {
-		label: __( 'Active filters', 'orillacart' ),
-		note: __(
-			'The choices narrowing this page’s Products block (words, categories, brands, filters, price, stock), each one removable, with a link that clears them all. It shows nothing until a shopper chooses.',
-			'orillacart'
-		),
-	},
-};
+function ProductsSettings( {
+	attributes,
+	setAttributes,
+}: {
+	attributes: ProductsAttributes;
+	setAttributes: ( next: Partial< ProductsAttributes > ) => void;
+} ) {
+	return (
+		<>
+			<RangeControl
+				__next40pxDefaultSize
+				label={ __( 'Products per page', 'orillacart' ) }
+				value={ attributes.perPage }
+				min={ 1 }
+				max={ 60 }
+				onChange={ ( perPage ) =>
+					setAttributes( { perPage: perPage ?? 12 } )
+				}
+			/>
+			<SelectControl
+				__next40pxDefaultSize
+				label={ __( 'Shown as', 'orillacart' ) }
+				help={ __(
+					'A category can choose its own on its edit screen, and shoppers can switch.',
+					'orillacart'
+				) }
+				value={ attributes.layout }
+				options={ [
+					{
+						label: __( 'A grid of cards', 'orillacart' ),
+						value: 'grid',
+					},
+					{
+						label: __( 'A list of rows', 'orillacart' ),
+						value: 'list',
+					},
+				] }
+				onChange={ ( layout ) =>
+					setAttributes( {
+						layout,
+					} )
+				}
+			/>
+			<RangeControl
+				__next40pxDefaultSize
+				label={ __( 'Columns', 'orillacart' ) }
+				value={ attributes.columns }
+				min={ 1 }
+				max={ 6 }
+				onChange={ ( columns ) =>
+					setAttributes( { columns: columns ?? 3 } )
+				}
+			/>
+			<TextControl
+				__next40pxDefaultSize
+				label={ __( 'Only this category (slug)', 'orillacart' ) }
+				help={ __(
+					'Empty: every category, with links to choose one.',
+					'orillacart'
+				) }
+				value={ attributes.category }
+				onChange={ ( category ) => setAttributes( { category } ) }
+			/>
+			<TextControl
+				__next40pxDefaultSize
+				label={ __( 'Only this tag (slug)', 'orillacart' ) }
+				help={ __( 'Empty: products with any tag.', 'orillacart' ) }
+				value={ attributes.tag }
+				onChange={ ( tag ) => setAttributes( { tag } ) }
+			/>
+			<SelectControl
+				__next40pxDefaultSize
+				label={ __( 'First sorted by', 'orillacart' ) }
+				help={ __( 'Shoppers can sort differently.', 'orillacart' ) }
+				value={ attributes.sort }
+				options={ [
+					{
+						label: __(
+							'Recommended (the products’ Order)',
+							'orillacart'
+						),
+						value: 'order',
+					},
+					{
+						label: __( 'Newest', 'orillacart' ),
+						value: 'newest',
+					},
+					{
+						label: __( 'Name', 'orillacart' ),
+						value: 'name',
+					},
+					{
+						label: __( 'Price: low to high', 'orillacart' ),
+						value: 'price_asc',
+					},
+					{
+						label: __( 'Price: high to low', 'orillacart' ),
+						value: 'price_desc',
+					},
+				] }
+				onChange={ ( sort ) =>
+					setAttributes( {
+						sort,
+					} )
+				}
+			/>
+			<ToggleControl
+				label={ __( 'Featured products only', 'orillacart' ) }
+				checked={ attributes.featured }
+				onChange={ ( featured ) => setAttributes( { featured } ) }
+			/>
+			<ToggleControl
+				label={ __( 'Products on sale only', 'orillacart' ) }
+				checked={ attributes.onSale }
+				onChange={ ( onSale ) => setAttributes( { onSale } ) }
+			/>
+		</>
+	);
+}
 
-/** A block's own settings. */
-const settings: Record< string, ( props: EditProps ) => ReactNode > = {
-	'orillacart/products-sort': ( { attributes, setAttributes } ) => (
+registerState(
+	'orillacart/products',
+	'orillacart-products',
+	( { attributes, setAttributes } ) => (
+		<ProductsSettings
+			attributes={ attributes as ProductsAttributes }
+			setAttributes={ setAttributes }
+		/>
+	)
+);
+registerPage( 'orillacart/products-list', {
+	'orillacart/product-card': __( 'Card of the grid', 'orillacart' ),
+	'orillacart/product-row': __( 'Row of the list', 'orillacart' ),
+} );
+registerState( 'orillacart/product-card', 'orillacart-product-card' );
+registerState( 'orillacart/product-row' );
+registerState( 'orillacart/products-none' );
+
+registerPart(
+	'orillacart/products-sort',
+	__( 'Products sort', 'orillacart' ),
+	__( 'Shoppers choose here how the products are sorted.', 'orillacart' ),
+	( { attributes, setAttributes } ) => (
 		<ToggleControl
 			label={ __( 'Show the label', 'orillacart' ) }
 			help={ __(
@@ -74,48 +176,50 @@ const settings: Record< string, ( props: EditProps ) => ReactNode > = {
 			checked={ attributes.showLabel !== false }
 			onChange={ ( showLabel ) => setAttributes( { showLabel } ) }
 		/>
-	),
-};
-
-function ListingEdit( props: EditProps ) {
-	const { name, attributes } = props;
-	const block = blocks[ name ];
-	const own = settings[ name ];
-	const note = () => (
-		<Placeholder
-			label={ block?.label ?? name }
-			instructions={ block?.note ?? '' }
-		/>
-	);
-	return (
-		<div { ...useBlockProps() }>
-			{ own && (
-				<InspectorControls>
-					<PanelBody title={ __( 'Settings', 'orillacart' ) }>
-						{ own( props ) }
-					</PanelBody>
-				</InspectorControls>
-			) }
-			{ block?.preview ? (
-				<Disabled>
-					<ServerSideRender
-						block={ name }
-						attributes={ attributes }
-						EmptyResponsePlaceholder={ note }
-						ErrorResponsePlaceholder={ note }
-					/>
-				</Disabled>
-			) : (
-				note()
-			) }
-		</div>
-	);
-}
-
-// Title, icon and attributes come from the server's registration.
-for ( const name of Object.keys( blocks ) ) {
-	registerBlockType( name, {
-		edit: ListingEdit,
-		save: () => null,
-	} as never );
-}
+	)
+);
+registerPart(
+	'orillacart/products-count',
+	__( 'Products count', 'orillacart' ),
+	__(
+		'Says how many products are shown: “Showing 13–24 of 57”.',
+		'orillacart'
+	)
+);
+registerPart(
+	'orillacart/products-pagination',
+	__( 'Products pagination', 'orillacart' ),
+	__(
+		'The links to the pages of the products, when they fill more than one.',
+		'orillacart'
+	)
+);
+registerPart(
+	'orillacart/active-filters',
+	__( 'Active filters', 'orillacart' ),
+	__(
+		'The choices that narrow the products, each one removable, with a link that clears them all. Shoppers see it once they choose something.',
+		'orillacart'
+	)
+);
+registerPart(
+	'orillacart/product-filters',
+	__( 'Product filters', 'orillacart' ),
+	__(
+		'Shoppers narrow the products here by brand, the shop’s filters, price and stock, with how many products each choice leaves.',
+		'orillacart'
+	)
+);
+registerPart(
+	'orillacart/products-categories',
+	__( 'Category links', 'orillacart' ),
+	__( 'Links to the shop’s categories, once it has some.', 'orillacart' )
+);
+registerPart(
+	'orillacart/products-layouts',
+	__( 'Grid or list switch', 'orillacart' ),
+	__(
+		'Shoppers choose here whether they see the products in a grid or a list.',
+		'orillacart'
+	)
+);

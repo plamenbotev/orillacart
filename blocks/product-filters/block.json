@@ -5,13 +5,19 @@
 	"title": "Product filters",
 	"category": "widgets",
 	"icon": "filter",
-	"description": "Brands, the shop’s filters, price and stock, with how many products each leaves. Place it beside a Products block.",
+	"description": "Brands, the shop’s filters, price and stock, with how many products each leaves. Place it in a Products block or beside one.",
 	"keywords": [
 		"filter",
 		"facets",
 		"shop"
 	],
 	"textdomain": "orillacart",
+	"attributes": {
+		"preview": {
+			"type": "boolean",
+			"default": false
+		}
+	},
 	"supports": {
 		"html": false,
 		"align": [

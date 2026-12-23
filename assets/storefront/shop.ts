@@ -1,15 +1,19 @@
 /**
  * The shop page's search, filters and sort: plain GET forms and links that work without this script. With it,
- * a change shows the matching products at once: the products region, and those of the blocks placed around it
- * (filters, sort, count, pages, active filters), are rendered anew on the server for the new address, which the
+ * a change shows the matching products at once: the products, and the blocks in or around them that show the choices
+ * (search, filters, sort, count, pages, active filters), are rendered anew on the server for the new address, which the
  * browser's history keeps.
  */
 import { reloadRegions } from './dom';
 import { bindAddToCart } from './product';
 
-/** The regions a change renders anew: the products, and the blocks of their own that show the same choices. */
+/** The regions a change renders anew: the products, and the blocks that show the same choices. */
 const REGIONS = [
-	'products',
+	'products-list',
+	'products-none',
+	'products-search',
+	'products-categories',
+	'products-layouts',
 	'filters',
 	'products-sort',
 	'products-count',
@@ -51,7 +55,7 @@ async function show( url: string ): Promise< void > {
 	const asked = new AbortController();
 	latest = asked;
 	document
-		.querySelectorAll( '[data-orillacart-region="products"]' )
+		.querySelectorAll( '[data-orillacart-region="products-list"]' )
 		.forEach( ( region ) => region.setAttribute( 'aria-busy', 'true' ) );
 	try {
 		await reloadRegions( REGIONS, url, asked.signal );
@@ -67,7 +71,7 @@ async function show( url: string ): Promise< void > {
 	hideApplyButtons();
 	document
 		.querySelectorAll< HTMLFormElement >(
-			'[data-orillacart-region="products"] form[data-orillacart-add-to-cart]'
+			'[data-orillacart-region="products-list"] form[data-orillacart-add-to-cart]'
 		)
 		.forEach( bindAddToCart );
 }
@@ -97,7 +101,9 @@ export function bindShop(): void {
 		// A filters block on a page without products sends the shopper to the shop page.
 		if (
 			target.pathname !== window.location.pathname ||
-			! document.querySelector( '[data-orillacart-region="products"]' )
+			! document.querySelector(
+				'[data-orillacart-region="products-list"]'
+			)
 		) {
 			window.location.assign( url );
 			return;

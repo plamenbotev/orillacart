@@ -17,7 +17,7 @@ final class ListingBlocksTest extends RestTestCase
 {
     private const array TABLES = ['jobs', 'failed_jobs', 'search_values', 'search_variants', 'search_documents', 'stock_levels', 'products'];
     private const string PAGE = '<!-- wp:orillacart/products-sort /--><!-- wp:orillacart/products-count /--><!-- wp:orillacart/active-filters /-->'
-        . '<!-- wp:orillacart/products {"perPage":1,"showSort":false,"showCount":false,"showPagination":false} /--><!-- wp:orillacart/products-pagination /-->';
+        . '<!-- wp:orillacart/products {"perPage":1} --><!-- wp:orillacart/products-list /--><!-- /wp:orillacart/products --><!-- wp:orillacart/products-pagination /-->';
 
     /** @var list<int> */
     private array $posts = [];
@@ -82,8 +82,7 @@ final class ListingBlocksTest extends RestTestCase
         self::assertStringContainsString('Showing 1–1 of 2', $html, 'the Products block\'s page of one');
         self::assertStringContainsString('<option value="name" selected>', $html, 'the sort chosen');
         self::assertStringContainsString('<input type="hidden" name="in_stock" value="1">', $html, 'sorting keeps the filters');
-        self::assertStringNotContainsString('id="orillacart-product-sort"', $html, 'the Products block\'s own sort is off');
-        self::assertStringNotContainsString('orillacart-products__count', $html);
+        self::assertSame(1, substr_count($html, 'name="sort"') - substr_count($html, 'type="hidden" name="sort"'), 'one sort');
         self::assertSame(1, substr_count($html, 'class="orillacart-pagination"'), 'only the pagination block\'s pages');
         self::assertStringContainsString('href="' . htmlspecialchars(ShopListing::pageUrl(2)) . '" rel="next"', $html);
         self::assertStringContainsString('aria-label="Remove In stock only"', $html);
@@ -135,7 +134,7 @@ final class ListingBlocksTest extends RestTestCase
     public function testNothingWithoutAProductsBlock(): void
     {
         $this->show(new \WP_Query());
-        foreach (['products-sort', 'products-count', 'products-pagination', 'active-filters'] as $block) {
+        foreach (['products-sort', 'products-count', 'products-pagination', 'active-filters', 'products-categories', 'products-layouts', 'products-list', 'products-none'] as $block) {
             self::assertSame('', do_blocks("<!-- wp:orillacart/{$block} /-->"), $block);
         }
     }

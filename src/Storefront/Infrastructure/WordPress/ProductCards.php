@@ -113,7 +113,7 @@ final readonly class ProductCards
      * The product's excerpt, or the start of its text: its own words, not what the page adds to them (WordPress's
      * own excerpt runs the text through the page's filters, which add the product's price and buttons).
      */
-    private static function excerpt(int $id): string
+    public static function excerpt(int $id, int $words = 30): string
     {
         $post = get_post($id);
         if (!$post instanceof \WP_Post) {
@@ -121,6 +121,6 @@ final readonly class ProductCards
         }
         $text = trim($post->post_excerpt) !== '' ? $post->post_excerpt : excerpt_remove_blocks(strip_shortcodes($post->post_content));
 
-        return wp_trim_words(wp_strip_all_tags($text), 30);
+        return wp_trim_words(wp_strip_all_tags($text), $words);
     }
 }

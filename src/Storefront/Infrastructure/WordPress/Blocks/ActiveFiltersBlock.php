@@ -32,7 +32,7 @@ final readonly class ActiveFiltersBlock implements BlockDefinition
 
     public function render(array $attributes, BlockContext $context): string
     {
-        $scope = $this->page->scope();
+        $scope = $this->page->scopeFor($attributes);
         if ($scope === null) {
             return '';
         }
@@ -46,7 +46,8 @@ final readonly class ActiveFiltersBlock implements BlockDefinition
         ];
 
         return $this->templates->render('storefront/active-filters.html.twig', [
-            'chips' => ActiveFilters::chips($choices, $panel, $url, $names, $scope->brand),
+            // The editor shows what one looks like.
+            'chips' => ($attributes['preview'] ?? false) === true ? [['kind' => 'in_stock', 'url' => $url]] : ActiveFilters::chips($choices, $panel, $url, $names, $scope->brand),
             'clear_url' => ActiveFilters::clearUrl($url, $scope->category === '' && $scope->tag === ''),
         ]);
     }

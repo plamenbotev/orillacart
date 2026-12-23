@@ -198,17 +198,8 @@ demo_api('POST', '/search-filters', ['label' => 'Colour', 'key' => 'colour', 'at
 $pages = get_option('orillacart_shop_pages');
 $shop = is_array($pages) && is_int($pages['shop'] ?? null) ? $pages['shop'] : 0;
 if ($shop > 0) {
-    wp_update_post(['ID' => $shop, 'post_content' => <<<'BLOCKS'
-        <!-- wp:columns {"align":"wide"} -->
-        <div class="wp-block-columns alignwide"><!-- wp:column {"width":"26%"} -->
-        <div class="wp-block-column" style="flex-basis:26%"><!-- wp:orillacart/product-filters /--></div>
-        <!-- /wp:column -->
-
-        <!-- wp:column {"width":"74%"} -->
-        <div class="wp-block-column" style="flex-basis:74%"><!-- wp:orillacart/products {"filters":false,"columns":3,"perPage":12} /--></div>
-        <!-- /wp:column --></div>
-        <!-- /wp:columns -->
-        BLOCKS]);
+    $pattern = WP_Block_Patterns_Registry::get_instance()->get_registered('orillacart/shop-sidebar');
+    wp_update_post(['ID' => $shop, 'post_content' => is_array($pattern) ? $pattern['content'] : '']);
 }
 
 WP_CLI::success('The demo shop is ready: build its search index with `wp orillacart jobs work`, then open ' . ($shop > 0 ? get_permalink($shop) : 'the shop page') . '.');

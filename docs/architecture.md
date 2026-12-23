@@ -229,7 +229,7 @@ log, go in a daily schedule of their own, which asks `Registry::shop()->historyD
   what screens share is in `assets/admin/shared`.
 - `assets/storefront`: the shop's own script. The shop's pages are blocks (`blocks/`), whose PHP in Storefront
   renders Twig templates (`templates/`). A page in blocks ([design 86](designs/86-storefront-laid-out-in-blocks.md);
-  the cart, the checkout, an order's page and the account so far) is a block that `HoldsBlocks`: it reads the data once for
+  the cart, the checkout, an order's page, the account and the product list so far) is a block that `HoldsBlocks`: it reads the data once for
   the parts inside (`PageData`: `CartOnPage`, `CheckoutOnPage`, `OrderOnPage`, `AccountOnPage`; what one part alone shows, that part
   reads), draws only the state that holds, and
   owns the default layout. What an order needs and the page left out, `CheckoutOnPage` puts back above the order

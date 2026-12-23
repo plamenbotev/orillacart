@@ -10,7 +10,8 @@ use OrillaCart\Storefront\Infrastructure\WordPress\ProductForBlock;
 use OrillaCart\Storefront\Infrastructure\WordPress\ProductParts;
 
 /**
- * The product's short description in the shopper's language, and the chosen variation's text below it.
+ * The product's short description in the shopper's language, and the chosen variation's text below it; or only its first
+ * words, for lists.
  */
 final readonly class ProductExcerptBlock implements BlockDefinition
 {
@@ -25,6 +26,11 @@ final readonly class ProductExcerptBlock implements BlockDefinition
     {
         $id = ProductForBlock::id($attributes, $context);
 
-        return $id === null ? '' : $this->parts->excerpt($id);
+        if ($id === null) {
+            return '';
+        }
+        $words = $attributes['words'] ?? 0;
+
+        return \is_int($words) && $words > 0 ? $this->parts->summary($id, min(100, $words)) : $this->parts->excerpt($id);
     }
 }

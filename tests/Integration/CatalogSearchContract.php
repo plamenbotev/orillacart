@@ -265,7 +265,7 @@ abstract class CatalogSearchContract extends RestTestCase
         self::assertSame(['Brass desk lamp'], self::names($branded));
         self::assertStringContainsString('Clear the filters', $branded);
         $_GET = [];
-        self::assertStringNotContainsString('orillacart-facets', do_blocks('<!-- wp:orillacart/products {"filters":false} /-->'));
+        self::assertStringNotContainsString('orillacart-facets', do_blocks('<!-- wp:orillacart/products --><!-- wp:orillacart/products-list /--><!-- /wp:orillacart/products -->'));
 
         $_GET = ['q' => 'lamp'];
         self::assertStringContainsString('value="lamp"', do_blocks('<!-- wp:orillacart/product-search /-->'), 'the search box keeps the words');
@@ -276,7 +276,7 @@ abstract class CatalogSearchContract extends RestTestCase
     {
         $this->actAs('administrator');
         $this->request('POST', '/search-filters', ['label' => 'Size', 'key' => 'size', 'attributes' => ['Size', 'Размер']], nonce: true);
-        $page = wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Clothes', 'post_content' => '<!-- wp:columns --><div class="wp-block-columns"><!-- wp:column --><div class="wp-block-column"><!-- wp:orillacart/product-filters /--></div><!-- /wp:column --><!-- wp:column --><div class="wp-block-column"><!-- wp:orillacart/products {"filters":false,"onSale":false,"category":"lighting"} /--></div><!-- /wp:column --></div><!-- /wp:columns -->']);
+        $page = wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Clothes', 'post_content' => '<!-- wp:columns --><div class="wp-block-columns"><!-- wp:column --><div class="wp-block-column"><!-- wp:orillacart/product-filters /--></div><!-- /wp:column --><!-- wp:column --><div class="wp-block-column"><!-- wp:orillacart/products {"onSale":false,"category":"lighting"} --><!-- wp:orillacart/product-search /--><!-- wp:orillacart/products-list /--><!-- /wp:orillacart/products --></div><!-- /wp:column --></div><!-- /wp:columns -->']);
         self::assertIsInt($page);
         $this->posts[] = $page;
         wp_set_current_user(0);
@@ -493,7 +493,7 @@ abstract class CatalogSearchContract extends RestTestCase
      */
     private static function names(string $html): array
     {
-        preg_match_all('#class="orillacart-product-card__name">([^<]+)<#', $html, $found);
+        preg_match_all('#class="orillacart-product-title"><a [^>]+>([^<]+)<#', $html, $found);
 
         return $found[1];
     }

@@ -2,12 +2,7 @@
  * Puts the shop's blocks in the editor's inserter. The server registers them and renders them on the site
  * (BlockDefinition); in the editor they show a placeholder, since they display one shopper's cart or account.
  */
-import {
-	InnerBlocks,
-	InspectorControls,
-	store as blockEditorStore,
-	useBlockProps,
-} from '@wordpress/block-editor';
+import { InspectorControls, useBlockProps } from '@wordpress/block-editor';
 import { registerBlockType } from '@wordpress/blocks';
 import {
 	PanelBody,
@@ -17,7 +12,6 @@ import {
 	TextControl,
 	ToggleControl,
 } from '@wordpress/components';
-import { useSelect } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import ServerSideRender from '@wordpress/server-side-render';
 
@@ -30,24 +24,6 @@ import './site-blocks';
 import './cart-blocks';
 import './checkout-blocks';
 import './account-blocks';
-
-type ProductsAttributes = {
-	perPage: number;
-	columns: number;
-	layout: 'grid' | 'list';
-	category: string;
-	tag: string;
-	sort: 'order' | 'newest' | 'name' | 'price_asc' | 'price_desc';
-	featured: boolean;
-	onSale: boolean;
-	filters: boolean;
-	showCategories: boolean;
-	showSearch: boolean;
-	showSort: boolean;
-	showLayouts: boolean;
-	showCount: boolean;
-	showPagination: boolean;
-};
 
 type SearchAttributes = { placeholder: string };
 
@@ -83,10 +59,6 @@ const notes: Record< string, string > = {
 		'Shows where the shop ships and what it costs, and the ways to pay, as the shop has them now.',
 		'orillacart'
 	),
-	'orillacart/product-filters': __(
-		'Shoppers narrow the products by brand, the shop’s filters, price and stock here, with how many products each choice leaves. Place it beside a Products block whose own filters are off; it counts within that block’s category, featured or sale products.',
-		'orillacart'
-	),
 };
 
 function Note( { name }: { name: string } ) {
@@ -95,209 +67,6 @@ function Note( { name }: { name: string } ) {
 			<Placeholder
 				label={ name.replace( 'orillacart/', '' ) }
 				instructions={ notes[ name ] ?? '' }
-			/>
-		</div>
-	);
-}
-
-/** The parts around the grid, each on unless turned off. */
-const listingParts: [ keyof ProductsAttributes, string ][] = [
-	[ 'showCategories', __( 'Category links', 'orillacart' ) ],
-	[ 'showSearch', __( 'Search', 'orillacart' ) ],
-	[ 'showSort', __( 'Sorting', 'orillacart' ) ],
-	[ 'showLayouts', __( 'Grid or list switch', 'orillacart' ) ],
-	[ 'showCount', __( 'How many products', 'orillacart' ) ],
-	[ 'showPagination', __( 'Pages', 'orillacart' ) ],
-];
-
-function ProductsEdit( {
-	clientId,
-	attributes,
-	setAttributes,
-}: {
-	clientId: string;
-	attributes: ProductsAttributes;
-	setAttributes: ( next: Partial< ProductsAttributes > ) => void;
-} ) {
-	const designed = useSelect(
-		( select ) =>
-			(
-				select( blockEditorStore ) as {
-					getBlockCount: ( id: string ) => number;
-				}
-			 ).getBlockCount( clientId ) > 0,
-		[ clientId ]
-	);
-	return (
-		<div { ...useBlockProps() }>
-			<InspectorControls>
-				<PanelBody title={ __( 'Products', 'orillacart' ) }>
-					<RangeControl
-						__next40pxDefaultSize
-						label={ __( 'Products per page', 'orillacart' ) }
-						value={ attributes.perPage }
-						min={ 1 }
-						max={ 60 }
-						onChange={ ( perPage ) =>
-							setAttributes( { perPage: perPage ?? 12 } )
-						}
-					/>
-					<SelectControl
-						__next40pxDefaultSize
-						label={ __( 'Shown as', 'orillacart' ) }
-						help={ __(
-							'A category can choose its own on its edit screen, and shoppers can switch.',
-							'orillacart'
-						) }
-						value={ attributes.layout }
-						options={ [
-							{
-								label: __( 'A grid of cards', 'orillacart' ),
-								value: 'grid',
-							},
-							{
-								label: __( 'A list of rows', 'orillacart' ),
-								value: 'list',
-							},
-						] }
-						onChange={ ( layout ) =>
-							setAttributes( {
-								layout,
-							} )
-						}
-					/>
-					<RangeControl
-						__next40pxDefaultSize
-						label={ __( 'Columns', 'orillacart' ) }
-						value={ attributes.columns }
-						min={ 1 }
-						max={ 6 }
-						onChange={ ( columns ) =>
-							setAttributes( { columns: columns ?? 3 } )
-						}
-					/>
-					<TextControl
-						__next40pxDefaultSize
-						label={ __(
-							'Only this category (slug)',
-							'orillacart'
-						) }
-						help={ __(
-							'Empty: every category, with links to choose one.',
-							'orillacart'
-						) }
-						value={ attributes.category }
-						onChange={ ( category ) =>
-							setAttributes( { category } )
-						}
-					/>
-					<TextControl
-						__next40pxDefaultSize
-						label={ __( 'Only this tag (slug)', 'orillacart' ) }
-						help={ __(
-							'Empty: products with any tag.',
-							'orillacart'
-						) }
-						value={ attributes.tag }
-						onChange={ ( tag ) => setAttributes( { tag } ) }
-					/>
-					<SelectControl
-						__next40pxDefaultSize
-						label={ __( 'First sorted by', 'orillacart' ) }
-						help={ __(
-							'Shoppers can sort differently.',
-							'orillacart'
-						) }
-						value={ attributes.sort }
-						options={ [
-							{
-								label: __(
-									'Recommended (the products’ Order)',
-									'orillacart'
-								),
-								value: 'order',
-							},
-							{
-								label: __( 'Newest', 'orillacart' ),
-								value: 'newest',
-							},
-							{
-								label: __( 'Name', 'orillacart' ),
-								value: 'name',
-							},
-							{
-								label: __( 'Price: low to high', 'orillacart' ),
-								value: 'price_asc',
-							},
-							{
-								label: __( 'Price: high to low', 'orillacart' ),
-								value: 'price_desc',
-							},
-						] }
-						onChange={ ( sort ) =>
-							setAttributes( {
-								sort,
-							} )
-						}
-					/>
-					<ToggleControl
-						label={ __( 'Featured products only', 'orillacart' ) }
-						checked={ attributes.featured }
-						onChange={ ( featured ) =>
-							setAttributes( { featured } )
-						}
-					/>
-					<ToggleControl
-						label={ __( 'Products on sale only', 'orillacart' ) }
-						checked={ attributes.onSale }
-						onChange={ ( onSale ) => setAttributes( { onSale } ) }
-					/>
-					<ToggleControl
-						label={ __( 'Show filters', 'orillacart' ) }
-						help={ __(
-							'Brands, the shop’s filters, price and stock, with how many products each leaves.',
-							'orillacart'
-						) }
-						checked={ attributes.filters }
-						onChange={ ( filters ) => setAttributes( { filters } ) }
-					/>
-				</PanelBody>
-				<PanelBody
-					title={ __( 'Around the products', 'orillacart' ) }
-					initialOpen={ false }
-				>
-					{ listingParts.map( ( [ key, label ] ) => (
-						<ToggleControl
-							key={ key }
-							label={ label }
-							checked={ attributes[ key ] !== false }
-							onChange={ ( checked ) =>
-								setAttributes( { [ key ]: checked } )
-							}
-						/>
-					) ) }
-				</PanelBody>
-			</InspectorControls>
-			<Placeholder
-				label={ __( 'Products', 'orillacart' ) }
-				instructions={
-					designed
-						? __(
-								'The shop: published products with their prices, by category, with search and sorting. Each product in the grid shows the card below.',
-								'orillacart'
-							)
-						: __(
-								'The shop: published products with their prices, by category, with search and sorting. Add a product card to design what each product shows.',
-								'orillacart'
-							)
-				}
-			/>
-			<InnerBlocks
-				allowedBlocks={ [ 'orillacart/product-card' ] }
-				template={ [] }
-				renderAppender={
-					designed ? false : InnerBlocks.ButtonBlockAppender
-				}
 			/>
 		</div>
 	);
@@ -530,11 +299,6 @@ function CategoriesEdit( {
 registerBlockType( 'orillacart/mini-cart', {
 	edit: MiniCartEdit,
 	save: () => null,
-} as never );
-registerBlockType< ProductsAttributes >( 'orillacart/products', {
-	edit: ProductsEdit,
-	// The card the shop designs is kept inside the block.
-	save: () => <InnerBlocks.Content />,
 } as never );
 registerBlockType< CategoriesAttributes >( 'orillacart/product-categories', {
 	edit: CategoriesEdit,
