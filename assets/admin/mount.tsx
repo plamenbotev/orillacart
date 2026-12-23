@@ -25,6 +25,8 @@ export function mountAdminApp(
 		return null;
 	}
 
+	// What the screens' styles hold to, whichever plugin's page the element is on.
+	container.classList.add( 'oc-screen' );
 	const root = createRoot( container );
 	root.render(
 		<ServerData>

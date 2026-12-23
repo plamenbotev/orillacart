@@ -32,7 +32,7 @@ final readonly class StockroomsPage implements AdminPage
 
     public function group(): MenuGroup
     {
-        return MenuGroup::Catalog;
+        return MenuGroup::Stock;
     }
 
     public function menuOrder(): int

@@ -5,7 +5,7 @@ the shop's settings to another site.
 
 ## The products file
 
-**Shop › Catalog › Import and export** has two halves.
+**Products › Import and export** has two halves.
 
 **Export products** downloads a CSV file with a row for each product and a row for each of its variations. Its
 first row names the columns.

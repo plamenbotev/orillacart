@@ -36,6 +36,12 @@ step ends with **Save and go on**; **Back** returns to the one before. A step yo
 The answers are ordinary settings. Everything you say here can be changed later on the screens under
 **Shop › Settings**, where **Set up the shop** brings you back to these steps.
 
+The settings are a list at the side, grouped by what they are about: your shop, selling, messages and forms,
+connections and tools. Not sure where something is? Type a word of it in **Find a setting** above the list, such as
+“stock” or “invoice”: a result opens the right screen at that setting. **Save** appears at the bottom of the window
+once you change something. Everything about your products, from stock to price rules, filters and imports, is under
+**Products**.
+
 ## While you build: "Opening soon"
 
 With the switch on the **Review** step on, visitors see an *Opening soon* notice instead of the shop. You,

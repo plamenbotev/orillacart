@@ -10,6 +10,7 @@ use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductTagTaxonomy;
+use OrillaCart\Shared\WordPress\ShopMenu;
 
 /**
  * Products, attribute sets, variations and stock through the REST routes, with product posts in WordPress and
@@ -236,7 +237,7 @@ final class CatalogRestTest extends RestTestCase
         }
     }
 
-    public function testTheCatalogScreensAreInTheShopMenu(): void
+    public function testTheCatalogScreensAreInTheProductsMenu(): void
     {
         global $submenu;
         require_once ABSPATH . 'wp-admin/includes/plugin.php';
@@ -245,7 +246,7 @@ final class CatalogRestTest extends RestTestCase
         do_action('admin_menu');
 
         self::assertIsArray($submenu);
-        $items = $submenu['orillacart'] ?? [];
+        $items = $submenu[ShopMenu::PRODUCTS] ?? [];
         self::assertIsArray($items);
         self::assertContains('Attribute sets', array_column($items, 0));
         self::assertContains('Stockrooms', array_column($items, 0));

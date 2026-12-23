@@ -8,6 +8,8 @@ namespace OrillaCart\Shared\WordPress;
 final class ShopMenu
 {
     public const string SLUG = 'orillacart';
+    /** WordPress's menu of the shop's products. */
+    public const string PRODUCTS = 'edit.php?post_type=orillacart_product';
     private const string SYSTEM = self::SLUG . '-status';
 
     /**

@@ -1671,8 +1671,8 @@ $registry->adminScreen(new AdminScreen(
 ));
 ```
 
-With `settings: true` the screen is a tab of Shop › Settings instead, after the shop's own, under the right it names; with
-`ownHeading: true` its script draws the heading and the tabs itself, from `window.orillacartAdmin` (`page`, `group`,
+With `settings: true` the screen is one of Shop › Settings instead, in the last group of the list beside them, under the
+right it names; the shop prints its heading and that list. With `ownHeading: true` its script draws both itself, from `window.orillacartAdmin` (`page`, `group`,
 `tabs`, `hosts`, `rights`, `read_only`).
 
 `BOOKINGS_FILE` is the plugin's main file (`__FILE__` there). The shop prints the heading and an empty element,

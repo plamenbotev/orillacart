@@ -52,25 +52,21 @@ final class AddOnScreens
     }
 
     /**
-     * Prints the screen: its heading, the tabs it is one of, and the element its script fills. Where that script draws
-     * the first two itself, the element alone.
-     *
-     * @param list<array{id: string, label: string, href: string}> $tabs
+     * Prints the screen: its heading and the element its script fills; beside them, for one of the settings, the list
+     * of the others (the settings-nav script). Where its script draws all that itself, the element alone.
      */
-    public static function show(AddedScreen $added, string $heading, array $tabs = [], string $current = ''): void
+    public static function show(AddedScreen $added, string $heading): void
     {
-        echo '<div class="wrap">';
-        if (!$added->screen->ownHeading) {
-            printf('<h1>%s</h1>', esc_html($heading));
-            if ($tabs !== []) {
-                echo '<nav class="nav-tab-wrapper">';
-                foreach ($tabs as $tab) {
-                    printf('<a class="nav-tab%s" href="%s"%s>%s</a>', $tab['id'] === $current ? ' nav-tab-active' : '', esc_url($tab['href']), $tab['id'] === $current ? ' aria-current="page"' : '', esc_html($tab['label']));
-                }
-                echo '</nav>';
-            }
-        }
-        printf('<div id="%s"></div></div>', esc_attr($added->slug()));
+        $own = $added->screen->ownHeading;
+        $listed = $added->screen->settings && !$own;
+        printf(
+            '<div class="wrap%s">%s%s<div id="%s"></div>%s</div>',
+            $listed ? ' oc-settings' : '',
+            $listed ? '<div id="' . esc_attr(AdminPageRegistrar::ELEMENT_PREFIX . AdminPageRegistrar::SETTINGS_NAV) . '"></div><div>' : '',
+            $own ? '' : '<h1>' . esc_html($heading) . '</h1>',
+            esc_attr($added->slug()),
+            $listed ? '</div>' : '',
+        );
     }
 
     /**

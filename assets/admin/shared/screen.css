@@ -2,109 +2,109 @@
  * Layout shared by the shop's admin screens. The WordPress components no longer space form fields themselves,
  * and stretched to the full screen width forms are hard to read.
  */
-[id^="orillacart-admin-"] {
+.oc-screen {
 	max-width: 1280px;
 }
 
-[id^="orillacart-admin-"] .components-card-body .components-base-control,
-[id^="orillacart-admin-"] .components-card-body .components-checkbox-control,
-[id^="orillacart-admin-"] .components-card-body .components-toggle-control,
-[id^="orillacart-admin-"] .components-card-body .components-form-token-field {
+.oc-screen .components-card-body .components-base-control,
+.oc-screen .components-card-body .components-checkbox-control,
+.oc-screen .components-card-body .components-toggle-control,
+.oc-screen .components-card-body .components-form-token-field {
 	margin-bottom: 16px;
 }
 
 /* Fields side by side line up at the bottom; nested controls keep their own spacing. */
-[id^="orillacart-admin-"]
+.oc-screen
 .components-card-body
 .components-flex
 .components-base-control,
-[id^="orillacart-admin-"]
+.oc-screen
 .components-card-body
 .components-base-control
 .components-base-control {
 	margin-bottom: 0;
 }
 
-[id^="orillacart-admin-"] .components-card-body > .components-flex {
+.oc-screen .components-card-body > .components-flex {
 	margin-bottom: 16px;
 }
 
-[id^="orillacart-admin-"] .components-card + .components-card,
-[id^="orillacart-admin-"] .components-card + .components-notice,
-[id^="orillacart-admin-"] .components-notice + .components-card {
+.oc-screen .components-card + .components-card,
+.oc-screen .components-card + .components-notice,
+.oc-screen .components-notice + .components-card {
 	margin-top: 24px;
 }
 
-[id^="orillacart-admin-"] .components-card form {
+.oc-screen .components-card form {
 	max-width: 760px;
 }
 
-[id^="orillacart-admin-"] .components-card-header h2 {
+.oc-screen .components-card-header h2 {
 	margin: 0;
 	font-size: 1.1em;
 }
 
-[id^="orillacart-admin-"] > .components-notice {
+.oc-screen > .components-notice {
 	margin: 0 0 16px;
 }
 
-[id^="orillacart-admin-"] .components-card + .dataviews-wrapper {
+.oc-screen .components-card + .dataviews-wrapper {
 	margin-top: 24px;
 }
 
 /* The stock sheet */
-[id^="orillacart-admin-"] .orillacart-stock__filters {
+.oc-screen .orillacart-stock__filters {
 	margin-bottom: 16px;
 }
 
-[id^="orillacart-admin-"] .orillacart-stock__amount {
+.oc-screen .orillacart-stock__amount {
 	width: 9em;
 }
 
-[id^="orillacart-admin-"] .orillacart-stock__amount input {
+.oc-screen .orillacart-stock__amount input {
 	width: 100%;
 }
 
-[id^="orillacart-admin-"] .orillacart-stock__amount input.is-changed {
+.oc-screen .orillacart-stock__amount input.is-changed {
 	border-color: var(--wp-admin-theme-color, #3858e9);
 	box-shadow: 0 0 0 1px var(--wp-admin-theme-color, #3858e9);
 }
 
-[id^="orillacart-admin-"] .orillacart-stock__footer {
+.oc-screen .orillacart-stock__footer {
 	margin-top: 16px;
 }
 
-[id^="orillacart-admin-"] .orillacart-stock__invalid {
+.oc-screen .orillacart-stock__invalid {
 	color: #cc1818;
 }
 
-[id^="orillacart-admin-"] .orillacart-stock__id {
+.oc-screen .orillacart-stock__id {
 	width: 5em;
 }
 
 /* An order's refunds */
-[id^="orillacart-admin-"] .orillacart-refunds {
+.oc-screen .orillacart-refunds {
 	margin: 0 0 16px;
 }
 
-[id^="orillacart-admin-"] .orillacart-refunds > li {
+.oc-screen .orillacart-refunds > li {
 	padding: 8px 0;
 	border-bottom: 1px solid #e0e0e0;
 }
 
-[id^="orillacart-admin-"] .orillacart-refunds__pending {
+.oc-screen .orillacart-refunds__pending {
 	color: #996800;
 }
 
-[id^="orillacart-admin-"] .orillacart-refunds__failed {
+.oc-screen .orillacart-refunds__failed {
 	color: #cc1818;
 }
 
-[id^="orillacart-admin-"] .orillacart-orders__attention {
+.oc-screen .orillacart-orders__attention {
 	color: #cc1818;
 }
 
-[id^="orillacart-admin-"] .orillacart-orders__attention-reason {
+.oc-screen .orillacart-orders__attention-reason {
 	white-space: pre-line;
 }
 
@@ -132,36 +132,36 @@
 }
 
 /* A few facts as label and value side by side, such as a customer's lifetime value. */
-[id^="orillacart-admin-"] .orillacart-facts {
+.oc-screen .orillacart-facts {
 	display: grid;
 	grid-template-columns: max-content 1fr;
 	gap: 4px 16px;
 	margin: 0 0 16px;
 }
 
-[id^="orillacart-admin-"] .orillacart-facts dd {
+.oc-screen .orillacart-facts dd {
 	margin: 0;
 	font-weight: 600;
 }
 
-[id^="orillacart-admin-"] .orillacart-notes li {
+.oc-screen .orillacart-notes li {
 	padding: 8px 0;
 	border-bottom: 1px solid #ddd;
 }
 
-[id^="orillacart-admin-"] .orillacart-notes p {
+.oc-screen .orillacart-notes p {
 	margin: 0 0 4px;
 	white-space: pre-wrap;
 }
 
 /* Status: the shop's checks */
-[id^="orillacart-admin-"] .orillacart-checks {
+.oc-screen .orillacart-checks {
 	display: grid;
 	gap: 12px;
 	margin: 0;
 }
 
-[id^="orillacart-admin-"] .orillacart-check {
+.oc-screen .orillacart-check {
 	display: grid;
 	grid-template-columns: 8em 1fr;
 	gap: 2px 12px;
@@ -171,32 +171,32 @@
 	background: #f6f7f7;
 }
 
-[id^="orillacart-admin-"] .orillacart-check > :not(.orillacart-check__status) {
+.oc-screen .orillacart-check > :not(.orillacart-check__status) {
 	grid-column: 2;
 }
 
-[id^="orillacart-admin-"] .orillacart-check p {
+.oc-screen .orillacart-check p {
 	margin: 4px 0 0;
 }
 
-[id^="orillacart-admin-"] .orillacart-check--recommended {
+.oc-screen .orillacart-check--recommended {
 	border-left-color: #dba617;
 }
 
-[id^="orillacart-admin-"] .orillacart-check--critical {
+.oc-screen .orillacart-check--critical {
 	border-left-color: #d63638;
 }
 
-[id^="orillacart-admin-"] .orillacart-check__status {
+.oc-screen .orillacart-check__status {
 	grid-row: 1 / span 4;
 	font-weight: 600;
 }
 
-[id^="orillacart-admin-"] .orillacart-card table th {
+.oc-screen .orillacart-card table th {
 	width: 30%;
 }
 
-[id^="orillacart-admin-"] .orillacart-change__values {
+.oc-screen .orillacart-change__values {
 	max-width: 40em;
 	max-height: 20em;
 	overflow: auto;
@@ -204,7 +204,7 @@
 }
 
 /* Setup: the steps */
-[id^="orillacart-admin-"] .orillacart-setup__steps {
+.oc-screen .orillacart-setup__steps {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px 24px;
@@ -214,78 +214,78 @@
 	counter-reset: step;
 }
 
-[id^="orillacart-admin-"] .orillacart-setup__steps li {
+.oc-screen .orillacart-setup__steps li {
 	color: #646970;
 	counter-increment: step;
 }
 
-[id^="orillacart-admin-"] .orillacart-setup__steps li::before {
+.oc-screen .orillacart-setup__steps li::before {
 	content: counter(step) ". ";
 }
 
-[id^="orillacart-admin-"] .orillacart-setup__steps [aria-current] {
+.oc-screen .orillacart-setup__steps [aria-current] {
 	color: #1d2327;
 	font-weight: 600;
 	text-decoration: none;
 }
 
 /* Setup: the steps' forms */
-[id^="orillacart-admin-"] .orillacart-setup__row {
+.oc-screen .orillacart-setup__row {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(10em, 1fr));
 	gap: 0 16px;
 }
 
-[id^="orillacart-admin-"] .orillacart-setup__columns {
+.oc-screen .orillacart-setup__columns {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(8em, 1fr));
 	gap: 0 16px;
 }
 
-[id^="orillacart-admin-"] .orillacart-setup__zone {
+.oc-screen .orillacart-setup__zone {
 	margin: 0 0 16px;
 	padding: 12px 16px;
 	border: 1px solid #dcdcde;
 	border-radius: 2px;
 }
 
-[id^="orillacart-admin-"] .orillacart-setup__zone legend {
+.oc-screen .orillacart-setup__zone legend {
 	padding: 0 4px;
 	font-weight: 600;
 }
 
-[id^="orillacart-admin-"] .orillacart-setup__facts,
-[id^="orillacart-admin-"] .orillacart-setup__plan ul ul {
+.oc-screen .orillacart-setup__facts,
+.oc-screen .orillacart-setup__plan ul ul {
 	list-style: disc;
 	margin-left: 1.5em;
 }
 
-[id^="orillacart-admin-"] .orillacart-setup__plan > ul > li {
+.oc-screen .orillacart-setup__plan > ul > li {
 	margin-bottom: 12px;
 }
 
-[id^="orillacart-admin-"] .orillacart-setup__plan p {
+.oc-screen .orillacart-setup__plan p {
 	margin: 0 0 4px;
 }
 
-[id^="orillacart-admin-"] .orillacart-setup__stops li {
+.oc-screen .orillacart-setup__stops li {
 	color: #b32d2e;
 }
 
-[id^="orillacart-admin-"] .orillacart-filters td {
+.oc-screen .orillacart-filters td {
 	vertical-align: top;
 }
 
-[id^="orillacart-admin-"] .orillacart-filters .num {
+.oc-screen .orillacart-filters .num {
 	text-align: right;
 }
 
-[id^="orillacart-admin-"] .orillacart-filters__actions {
+.oc-screen .orillacart-filters__actions {
 	text-align: right;
 	white-space: nowrap;
 }
 
-[id^="orillacart-admin-"] .orillacart-filters__actions .components-button + .components-button {
+.oc-screen .orillacart-filters__actions .components-button + .components-button {
 	margin-left: 12px;
 }
 
@@ -301,6 +301,6 @@
 	margin-bottom: 0;
 }
 
-[id^="orillacart-admin-"] .orillacart-card table.orillacart-filters th {
+.oc-screen .orillacart-card table.orillacart-filters th {
 	width: auto;
 }

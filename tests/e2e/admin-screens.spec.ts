@@ -69,7 +69,6 @@ test.describe( 'The admin', () => {
 			'Home',
 			'Orders',
 			'Customers',
-			'Catalog',
 			'Marketing',
 			'Reports',
 			'Settings',

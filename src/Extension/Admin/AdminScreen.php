@@ -25,10 +25,10 @@ final readonly class AdminScreen
      * @param list<non-empty-string> $dependencies the handles of WordPress's scripts it needs, such as wp-element and wp-api-fetch
      * @param string        $version      changes when the files do, so browsers load them anew
      * @param string|null   $style        the stylesheet's address on this site
-     * @param string|null   $menuTitle    what the menu, or its tab, says, translated, where the heading is too long for it
-     * @param bool          $settings     whether it is one of the tabs of Shop › Settings, after the shop's own, and no entry
-     *                                    of the menu: then that is the heading the shop prints, with the tabs under it
-     * @param bool          $ownHeading   whether its script draws the heading, and the tabs: the shop prints the element alone
+     * @param string|null   $menuTitle    what the menu, or the settings' list, says, translated, where the heading is too long for it
+     * @param bool          $settings     whether it is one of Shop › Settings, in the last group of the list beside them, and no
+     *                                    entry of the menu
+     * @param bool          $ownHeading   whether its script draws the heading, and the settings' list: the shop prints the element alone
      */
     public function __construct(
         public string $id,

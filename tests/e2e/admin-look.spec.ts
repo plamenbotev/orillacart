@@ -5,17 +5,27 @@
  */
 import { expect, test } from '@wordpress/e2e-test-utils-playwright';
 
-const SCREENS: { slug: string; group: string }[] = [
+/** What is about products is in WordPress's menu of them (design 88), the rest in the Shop menu. */
+const PRODUCTS = '#menu-posts-orillacart_product';
+const SCREENS: { slug: string; group: string; menu?: string }[] = [
 	{ slug: 'orillacart', group: 'Home' },
 	{ slug: 'orillacart-orders', group: 'Orders' },
 	{ slug: 'orillacart-customers', group: 'Customers' },
 	{ slug: 'orillacart-customer-settings', group: 'Customers' },
-	{ slug: 'orillacart-stock', group: 'Catalog' },
-	{ slug: 'orillacart-stockrooms', group: 'Catalog' },
-	{ slug: 'orillacart-attribute-sets', group: 'Catalog' },
-	{ slug: 'orillacart-price-rules', group: 'Catalog' },
-	{ slug: 'orillacart-exchange', group: 'Catalog' },
-	{ slug: 'orillacart-filters', group: 'Catalog' },
+	{ slug: 'orillacart-stock', group: 'Stock', menu: PRODUCTS },
+	{ slug: 'orillacart-stockrooms', group: 'Stock', menu: PRODUCTS },
+	{
+		slug: 'orillacart-attribute-sets',
+		group: 'Attributes and filters',
+		menu: PRODUCTS,
+	},
+	{ slug: 'orillacart-price-rules', group: 'Price rules', menu: PRODUCTS },
+	{ slug: 'orillacart-exchange', group: 'Import and export', menu: PRODUCTS },
+	{
+		slug: 'orillacart-filters',
+		group: 'Attributes and filters',
+		menu: PRODUCTS,
+	},
 	{ slug: 'orillacart-coupons', group: 'Marketing' },
 	{ slug: 'orillacart-automatic-discounts', group: 'Marketing' },
 	{ slug: 'orillacart-gift-cards', group: 'Marketing' },
@@ -38,7 +48,11 @@ const SCREENS: { slug: string; group: string }[] = [
 ];
 
 test.describe( 'The admin screens', () => {
-	for ( const { slug, group } of SCREENS ) {
+	for ( const {
+		slug,
+		group,
+		menu = '#toplevel_page_orillacart',
+	} of SCREENS ) {
 		test( `${ slug } opens in its frame`, async ( {
 			admin,
 			page,
@@ -56,7 +70,9 @@ test.describe( 'The admin screens', () => {
 			).toHaveCount( 0 );
 			if ( group !== '' ) {
 				await expect(
-					page.locator( '#toplevel_page_orillacart li.current' )
+					page.locator(
+						`${ menu }.wp-has-current-submenu li.current`
+					)
 				).toHaveText( group );
 			}
 			await testInfo.attach( slug, {

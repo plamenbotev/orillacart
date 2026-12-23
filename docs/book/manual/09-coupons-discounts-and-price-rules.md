@@ -9,7 +9,7 @@ the same cart.
 | --- | --- | --- | --- |
 | **Coupon** | **Shop › Marketing › Coupons** | types a code | A campaign, a newsletter offer, an apology |
 | **Automatic discount** | **Shop › Marketing › Automatic discounts** | does nothing: it applies where it holds | "10 % off orders over 100", "free shipping over 50" |
-| **Price rule** | **Shop › Catalog › Price rules** | sees a lower price on the product itself | Trade prices for a group, quantity prices |
+| **Price rule** | **Products › Price rules** | sees a lower price on the product itself | Trade prices for a group, quantity prices |
 
 The difference that matters: **a coupon and an automatic discount take something off an order. A price rule
 changes what a product costs**, for some customers or from some quantity, everywhere the price is shown.

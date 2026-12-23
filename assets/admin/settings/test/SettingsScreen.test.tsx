@@ -99,6 +99,13 @@ describe( 'SettingsScreen', () => {
 		render( <SettingsScreen /> );
 
 		await screen.findByLabelText( 'Currency' );
+		expect(
+			screen.queryByRole( 'button', { name: 'Save settings' } )
+		).toBeNull();
+		await user.selectOptions(
+			screen.getByLabelText( 'Price decimals' ),
+			'0'
+		);
 		await user.click(
 			screen.getByRole( 'button', { name: 'Save settings' } )
 		);
@@ -235,6 +242,13 @@ describe( 'SettingsScreen', () => {
 		render( <SettingsScreen /> );
 
 		await screen.findByLabelText( 'Currency' );
+		expect(
+			screen.queryByRole( 'button', { name: 'Save settings' } )
+		).toBeNull();
+		await user.selectOptions(
+			screen.getByLabelText( 'Price decimals' ),
+			'0'
+		);
 		await user.click(
 			screen.getByRole( 'button', { name: 'Save settings' } )
 		);

@@ -2,6 +2,8 @@ import { Notice } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import type { ReactNode } from 'react';
 
+import { SettingsNav } from './SettingsNav';
+import type { Tab } from './tab';
 import { Toasts } from './toasts';
 
 declare global {
@@ -35,13 +37,6 @@ export function adminNavigation(): {
 	return navigation;
 }
 
-export interface Tab {
-	id: string;
-	label: string;
-	/** Where it leads: a link; without one, the tab calls onSelect. */
-	href?: string;
-}
-
 export interface PageProps {
 	title: string;
 	/** One line about the screen; a paragraph goes in a Section's description or a Hint. */
@@ -67,8 +62,9 @@ export interface PageProps {
  * The frame of every admin screen (design 52): a title, one line about it, the actions on the right, the tabs of
  * a grouped screen, and the toasts. Screens put their content inside it.
  *
- * A screen that is one tab of its menu group (Catalog, Settings…) shows the group's name as its title and the
- * tabs under it, unless it brought tabs of its own or a back link: a detail view keeps its own title.
+ * A screen that is one of several of its menu entry (Stock, Marketing…) is titled by its own name, with the others as
+ * tabs under it, unless it brought tabs of its own or a back link: a detail view keeps its own title. The settings
+ * have a list beside them in place of tabs (design 88).
  *
  * @param props
  * @param props.title          The screen's title.
@@ -100,13 +96,20 @@ export function Page( {
 }: PageProps ) {
 	const navigation =
 		tabs === undefined && back === undefined ? adminNavigation() : null;
+	let tabsLabel = title;
 	if ( navigation ) {
 		tabs = navigation.tabs;
 		selectedTab = navigation.page;
-		title = navigation.group;
+		tabsLabel = navigation.group;
+		title = tabs.find( ( tab ) => tab.id === selectedTab )?.label ?? title;
 	}
+	// The settings are known by their first screen, whatever their name in the user's language.
+	const settings =
+		navigation?.tabs.some( ( tab ) => tab.id === 'settings' ) === true
+			? navigation
+			: null;
 
-	return (
+	const page = (
 		<div className="oc-page">
 			<header
 				className={
@@ -151,8 +154,8 @@ export function Page( {
 					<div className="oc-page__actions">{ actions }</div>
 				) }
 			</header>
-			{ tabs && tabs.length > 0 && (
-				<nav className="oc-tabs" aria-label={ title }>
+			{ settings === null && tabs && tabs.length > 0 && (
+				<nav className="oc-tabs" aria-label={ tabsLabel }>
 					{ tabs.map( ( tab ) =>
 						tab.href !== undefined ? (
 							<a
@@ -205,6 +208,15 @@ export function Page( {
 			) }
 			{ children }
 			<Toasts />
+		</div>
+	);
+
+	return settings === null ? (
+		page
+	) : (
+		<div className="oc-settings">
+			<SettingsNav tabs={ settings.tabs } current={ settings.page } />
+			{ page }
 		</div>
 	);
 }

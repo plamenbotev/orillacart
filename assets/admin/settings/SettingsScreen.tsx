@@ -505,252 +505,243 @@ export function SettingsScreen() {
 						/>
 					</Section>
 					<Section title={ __( 'Orders and returns', 'orillacart' ) }>
-						<Row>
-							<Field size="xs">
-								<TextControl
-									__next40pxDefaultSize
-									type="number"
-									min={ 0 }
-									label={ __( 'Low stock at', 'orillacart' ) }
-									help={ __(
-										'The shop hears daily of items a stockroom holds this many of or fewer. A stockroom or product can say otherwise.',
-										'orillacart'
-									) }
-									value={ String( form.low_stock_threshold ) }
-									onChange={ ( value ) =>
-										update(
-											'low_stock_threshold',
-											Math.max( 0, Number( value ) || 0 )
-										)
-									}
-								/>
-							</Field>
-							<Field size="xs">
-								<TextControl
-									__next40pxDefaultSize
-									type="number"
-									min={ 1 }
-									max={ 365 }
-									label={ __(
-										'Cancel unpaid orders after (days)',
-										'orillacart'
-									) }
-									help={ __(
-										'Orders on hold for a bank transfer or cheque; their stock sells again and the customer hears of it. Empty: never. Cash on delivery waits.',
-										'orillacart'
-									) }
-									value={ form.unpaid_hold_days ?? '' }
-									onChange={ ( value ) =>
-										update(
-											'unpaid_hold_days',
-											value === ''
-												? null
-												: Number( value )
-										)
-									}
-								/>
-							</Field>
-							<Field size="xs">
-								<TextControl
-									__next40pxDefaultSize
-									type="number"
-									min={ 1 }
-									max={ 100 }
-									label={ __(
-										'Unpaid orders a shopper may have at once',
-										'orillacart'
-									) }
-									help={ __(
-										'Orders on hold for a bank transfer, cheque or cash on delivery hold their stock. A shopper (by account; a guest by where they order from) with this many waits for them to be paid or cancelled before ordering again. Empty: any number.',
-										'orillacart'
-									) }
-									value={
-										form.unpaid_orders_each === null
-											? ''
-											: String( form.unpaid_orders_each )
-									}
-									onChange={ ( value ) =>
-										update(
-											'unpaid_orders_each',
-											value === ''
-												? null
-												: Math.max( 1, Number( value ) )
-										)
-									}
-								/>
-							</Field>
-							{ form.unpaid_orders_each !== null && (
-								<Field size="m">
-									<SelectControl
-										__next40pxDefaultSize
-										label={ __(
-											'A guest ordering from where that many wait',
-											'orillacart'
-										) }
-										help={ __(
-											'Guests who share an address (an office, a campus) fill it between them. Asked to confirm their email by a link sent to it, each is then counted by their own mailbox.',
-											'orillacart'
-										) }
-										value={ form.guests_at_unpaid_limit }
-										options={ [
-											{
-												value: 'confirm_email',
-												label: __(
-													'Is asked to confirm their email',
-													'orillacart'
-												),
-											},
-											{
-												value: 'refuse',
-												label: __(
-													'Is refused',
-													'orillacart'
-												),
-											},
-										] }
-										onChange={ ( value ) =>
-											update(
-												'guests_at_unpaid_limit',
-												value
-											)
-										}
-									/>
-								</Field>
-							) }
-							<Field size="xs">
-								<TextControl
-									__next40pxDefaultSize
-									type="number"
-									min={ 1 }
-									max={ 365 }
-									label={ __(
-										'Customers may return items within (days)',
-										'orillacart'
-									) }
-									help={ __(
-										'Counted from when the order shipped; customers ask from their order page, and you approve or refuse. Empty: you take no returns.',
-										'orillacart'
-									) }
-									value={ form.return_days ?? '' }
-									onChange={ ( value ) =>
-										update(
-											'return_days',
-											value === ''
-												? null
-												: Number( value )
-										)
-									}
-								/>
-							</Field>
-							<Field size="xs">
-								<TextControl
-									__next40pxDefaultSize
-									type="number"
-									min={ 90 }
-									max={ 3650 }
-									label={ __(
-										'Keep history for (days)',
-										'orillacart'
-									) }
-									help={ __(
-										'Stock movements, past prices and the record of carts left at checkout older than this are deleted daily. Orders are kept.',
-										'orillacart'
-									) }
-									value={ String( form.history_days ) }
-									onChange={ ( value ) =>
-										update(
-											'history_days',
-											Math.max(
-												90,
-												Number( value ) || 90
-											)
-										)
-									}
-								/>
-							</Field>
-						</Row>
-						<Row>
+						<Field size="xs">
+							<TextControl
+								__next40pxDefaultSize
+								type="number"
+								min={ 0 }
+								label={ __( 'Low stock at', 'orillacart' ) }
+								help={ __(
+									'The shop hears daily of items a stockroom holds this many of or fewer. A stockroom or product can say otherwise.',
+									'orillacart'
+								) }
+								value={ String( form.low_stock_threshold ) }
+								onChange={ ( value ) =>
+									update(
+										'low_stock_threshold',
+										Math.max( 0, Number( value ) || 0 )
+									)
+								}
+							/>
+						</Field>
+						<Field size="xs">
+							<TextControl
+								__next40pxDefaultSize
+								type="number"
+								min={ 1 }
+								max={ 365 }
+								label={ __(
+									'Cancel unpaid orders after (days)',
+									'orillacart'
+								) }
+								help={ __(
+									'Orders on hold for a bank transfer or cheque; their stock sells again and the customer hears of it. Empty: never. Cash on delivery waits.',
+									'orillacart'
+								) }
+								value={ form.unpaid_hold_days ?? '' }
+								onChange={ ( value ) =>
+									update(
+										'unpaid_hold_days',
+										value === '' ? null : Number( value )
+									)
+								}
+							/>
+						</Field>
+						<Field size="xs">
+							<TextControl
+								__next40pxDefaultSize
+								type="number"
+								min={ 1 }
+								max={ 100 }
+								label={ __(
+									'Unpaid orders a shopper may have at once',
+									'orillacart'
+								) }
+								help={ __(
+									'Orders on hold for a bank transfer, cheque or cash on delivery hold their stock. A shopper (by account; a guest by where they order from) with this many waits for them to be paid or cancelled before ordering again. Empty: any number.',
+									'orillacart'
+								) }
+								value={
+									form.unpaid_orders_each === null
+										? ''
+										: String( form.unpaid_orders_each )
+								}
+								onChange={ ( value ) =>
+									update(
+										'unpaid_orders_each',
+										value === ''
+											? null
+											: Math.max( 1, Number( value ) )
+									)
+								}
+							/>
+						</Field>
+						{ form.unpaid_orders_each !== null && (
 							<Field size="m">
 								<SelectControl
 									__next40pxDefaultSize
 									label={ __(
-										'Returns from a deal that gave free items',
+										'A guest ordering from where that many wait',
 										'orillacart'
 									) }
 									help={ __(
-										'Two lamps bought and a third given, one sent back. Spread: each lamp refunds its share of the deal (20 of 60). The others apply once what is kept no longer earns the free lamp; the lamp sent back then refunds what it cost.',
+										'Guests who share an address (an office, a campus) fill it between them. Asked to confirm their email by a link sent to it, each is then counted by their own mailbox.',
 										'orillacart'
 									) }
-									value={ form.free_items_on_return }
+									value={ form.guests_at_unpaid_limit }
 									options={ [
 										{
-											value: 'spread',
+											value: 'confirm_email',
 											label: __(
-												'Each item refunds its share of the deal',
+												'Is asked to confirm their email',
 												'orillacart'
 											),
 										},
 										{
-											value: 'charged',
+											value: 'refuse',
 											label: __(
-												'Keep its price from the refund',
-												'orillacart'
-											),
-										},
-										{
-											value: 'come_back',
-											label: __(
-												'It comes back with them',
-												'orillacart'
-											),
-										},
-										{
-											value: 'stay_free',
-											label: __(
-												'It stays free',
+												'Is refused',
 												'orillacart'
 											),
 										},
 									] }
 									onChange={ ( value ) =>
-										update( 'free_items_on_return', value )
+										update(
+											'guests_at_unpaid_limit',
+											value
+										)
 									}
 								/>
 							</Field>
-							<Field size="m">
-								<SelectControl
-									__next40pxDefaultSize
-									label={ __(
-										'Reports count an order on',
-										'orillacart'
-									) }
-									help={ __(
-										'The day its money came suits periods you file; the day it was placed shows when customers ordered. Changing it counts every order again.',
-										'orillacart'
-									) }
-									value={ form.report_day }
-									options={ [
-										{
-											value: 'paid',
-											label: __(
-												'The day it was paid',
-												'orillacart'
-											),
-										},
-										{
-											value: 'placed',
-											label: __(
-												'The day it was placed',
-												'orillacart'
-											),
-										},
-									] }
-									onChange={ ( value ) =>
-										update( 'report_day', value )
-									}
-								/>
-							</Field>
-						</Row>
+						) }
+						<Field size="xs">
+							<TextControl
+								__next40pxDefaultSize
+								type="number"
+								min={ 1 }
+								max={ 365 }
+								label={ __(
+									'Customers may return items within (days)',
+									'orillacart'
+								) }
+								help={ __(
+									'Counted from when the order shipped; customers ask from their order page, and you approve or refuse. Empty: you take no returns.',
+									'orillacart'
+								) }
+								value={ form.return_days ?? '' }
+								onChange={ ( value ) =>
+									update(
+										'return_days',
+										value === '' ? null : Number( value )
+									)
+								}
+							/>
+						</Field>
+						<Field size="xs">
+							<TextControl
+								__next40pxDefaultSize
+								type="number"
+								min={ 90 }
+								max={ 3650 }
+								label={ __(
+									'Keep history for (days)',
+									'orillacart'
+								) }
+								help={ __(
+									'Stock movements, past prices and the record of carts left at checkout older than this are deleted daily. Orders are kept.',
+									'orillacart'
+								) }
+								value={ String( form.history_days ) }
+								onChange={ ( value ) =>
+									update(
+										'history_days',
+										Math.max( 90, Number( value ) || 90 )
+									)
+								}
+							/>
+						</Field>
+
+						<Field size="m">
+							<SelectControl
+								__next40pxDefaultSize
+								label={ __(
+									'Returns from a deal that gave free items',
+									'orillacart'
+								) }
+								help={ __(
+									'Two lamps bought and a third given, one sent back. Spread: each lamp refunds its share of the deal (20 of 60). The others apply once what is kept no longer earns the free lamp; the lamp sent back then refunds what it cost.',
+									'orillacart'
+								) }
+								value={ form.free_items_on_return }
+								options={ [
+									{
+										value: 'spread',
+										label: __(
+											'Each item refunds its share of the deal',
+											'orillacart'
+										),
+									},
+									{
+										value: 'charged',
+										label: __(
+											'Keep its price from the refund',
+											'orillacart'
+										),
+									},
+									{
+										value: 'come_back',
+										label: __(
+											'It comes back with them',
+											'orillacart'
+										),
+									},
+									{
+										value: 'stay_free',
+										label: __(
+											'It stays free',
+											'orillacart'
+										),
+									},
+								] }
+								onChange={ ( value ) =>
+									update( 'free_items_on_return', value )
+								}
+							/>
+						</Field>
+						<Field size="m">
+							<SelectControl
+								__next40pxDefaultSize
+								label={ __(
+									'Reports count an order on',
+									'orillacart'
+								) }
+								help={ __(
+									'The day its money came suits periods you file; the day it was placed shows when customers ordered. Changing it counts every order again.',
+									'orillacart'
+								) }
+								value={ form.report_day }
+								options={ [
+									{
+										value: 'paid',
+										label: __(
+											'The day it was paid',
+											'orillacart'
+										),
+									},
+									{
+										value: 'placed',
+										label: __(
+											'The day it was placed',
+											'orillacart'
+										),
+									},
+								] }
+								onChange={ ( value ) =>
+									update( 'report_day', value )
+								}
+							/>
+						</Field>
+
 						<More>
 							<CheckboxControl
 								label={ __(

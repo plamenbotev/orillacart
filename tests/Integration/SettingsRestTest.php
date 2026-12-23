@@ -8,6 +8,7 @@ use OrillaCart\Platform\WordPress\Admin\AdminPageRegistrar;
 use OrillaCart\Settings\Infrastructure\WordPress\OptionSettingsRepository;
 use OrillaCart\Shared\Http\Routing\RouteCollection;
 use OrillaCart\Shared\Security\Capability;
+use OrillaCart\Shared\WordPress\ShopMenu;
 
 /**
  * The settings routes through the real WordPress REST server: registration, permission callback,
@@ -186,10 +187,46 @@ final class SettingsRestTest extends RestTestCase
         $isHidden = static fn(mixed $item): bool => \is_array($item) && ($item[4] ?? '') === AdminPageRegistrar::HIDDEN_CLASS;
         // An extension's own screens (design 60) sit before System; a test extension left by another test is not this test's business.
         $shown = array_values(array_filter($items, static fn(mixed $item): bool => !$isHidden($item) && !(\is_array($item) && \is_string($item[2] ?? null) && preg_match('/^orillacart-(x|addon)-/', $item[2]) === 1)));
-        self::assertSame(['Home', 'Orders', 'Customers', 'Catalog', 'Marketing', 'Reports', 'Settings', 'System'], array_column($shown, 0));
+        self::assertSame(['Home', 'Orders', 'Customers', 'Marketing', 'Reports', 'Settings', 'System'], array_column($shown, 0));
         $hidden = array_column(array_filter($items, $isHidden), 2);
         self::assertContains('orillacart-tax', $hidden, 'Tax is a tab of Settings');
         self::assertContains('orillacart-setup', $hidden, 'the setup is reached by its links');
+        // Design 88: what is about products is in the Products menu, by the address every screen of the shop has.
+        $products = $submenu[ShopMenu::PRODUCTS] ?? [];
+        self::assertIsArray($products);
+        self::assertSame([
+            'Stock' => 'admin.php?page=orillacart-stock',
+            'Price rules' => 'admin.php?page=orillacart-price-rules',
+            'Attributes and filters' => 'admin.php?page=orillacart-attribute-sets',
+            'Import and export' => 'admin.php?page=orillacart-exchange',
+        ], array_column(array_filter($products, static fn(mixed $item): bool => !$isHidden($item)), 2, 0));
+        self::assertNotContains('orillacart-stock', array_column($items, 2));
+    }
+
+    public function testWhoLooksAfterTheProductsAloneFindsThemUnderProductsAndHasNoShopMenu(): void
+    {
+        global $submenu, $menu;
+        require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        $this->actAs('subscriber');
+        $user = wp_get_current_user();
+        $user->add_cap(Capability::STAFF);
+        $user->add_cap(Capability::VIEW_CATALOG);
+        $GLOBALS['menu'] = [];
+        $GLOBALS['submenu'] = [];
+
+        try {
+            do_action('admin_menu');
+
+            self::assertIsArray($menu);
+            self::assertIsArray($submenu);
+            self::assertNotContains(AdminPageRegistrar::MENU_SLUG, array_column($menu, 2));
+            $products = $submenu[ShopMenu::PRODUCTS] ?? [];
+            self::assertIsArray($products);
+            self::assertContains('admin.php?page=orillacart-stock', array_column($products, 2));
+        } finally {
+            $user->remove_cap(Capability::STAFF);
+            $user->remove_cap(Capability::VIEW_CATALOG);
+        }
     }
 
     public function testASettingsTabKnowsItsGroupAndTheOtherTabs(): void

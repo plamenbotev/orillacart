@@ -33,7 +33,7 @@ final readonly class FiltersPage implements AdminPage
 
     public function group(): MenuGroup
     {
-        return MenuGroup::Catalog;
+        return MenuGroup::Attributes;
     }
 
     public function menuOrder(): int

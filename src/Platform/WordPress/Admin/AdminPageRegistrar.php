@@ -19,11 +19,16 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
  * Design 52: the menu has one entry per MenuGroup, which opens the group's first page; the group's other pages
  * are reached by the tabs the screen shows (the group and its tabs are handed to the script as
  * window.orillacartAdmin) and stay out of the menu. Hidden pages, such as the setup, have no entry at all.
+ *
+ * Design 88: the groups about products have their entries in the Products menu, as links: their pages keep the address
+ * every screen of the shop has (admin.php?page=…), whichever menu they show in.
  */
 final class AdminPageRegistrar implements Registrar
 {
     public const string MENU_SLUG = ShopMenu::SLUG;
     public const string ELEMENT_PREFIX = 'orillacart-admin-';
+    /** The script of the settings' list, for a screen of theirs that another plugin draws. */
+    public const string SETTINGS_NAV = 'settings-nav';
     /** The class of a submenu entry that is not shown: a tab's page, or a hidden one. */
     public const string HIDDEN_CLASS = 'orillacart-menu-hidden';
 
@@ -88,10 +93,26 @@ final class AdminPageRegistrar implements Registrar
         return $page === $this->first() ? self::MENU_SLUG : self::MENU_SLUG . '-' . $page->slug();
     }
 
+    /** The page's address within the admin, which the Products menu links to. */
+    private function address(AdminPage $page): string
+    {
+        return 'admin.php?page=' . $this->pageSlug($page);
+    }
+
+    /**
+     * The page a group's entry opens: the first its user may.
+     *
+     * @param non-empty-list<AdminPage> $pages
+     */
+    private static function entry(array $pages): AdminPage
+    {
+        return array_find($pages, static fn(AdminPage $page): bool => current_user_can($page->capability())) ?? $pages[0];
+    }
+
     private function first(): ?AdminPage
     {
         foreach ($this->groups() as ['group' => $group, 'pages' => $pages]) {
-            if ($group !== MenuGroup::Hidden) {
+            if ($group !== MenuGroup::Hidden && !$group->isAboutProducts()) {
                 return $pages[0];
             }
         }
@@ -113,23 +134,27 @@ final class AdminPageRegistrar implements Registrar
         foreach ($this->groups() as ['group' => $group, 'pages' => $pages]) {
             // The group's entry is the first of its pages the user may open: a group whose first page asks for a
             // right they lack still shows, by the page they have.
-            $entry = array_find($pages, static fn(AdminPage $page): bool => current_user_can($page->capability())) ?? $pages[0];
+            $entry = self::entry($pages);
+            $menu = $group->isAboutProducts() ? ShopMenu::PRODUCTS : self::MENU_SLUG;
+            if ($group->isAboutProducts()) {
+                add_submenu_page($menu, $group->label(), $group->label(), $entry->capability(), $this->address($entry));
+            }
             foreach ($pages as $page) {
                 $render = function () use ($page): void {
                     if ($page instanceof AddedSettingsPage) {
-                        AddOnScreens::show($page->added, $page->group()->label(), $this->tabs($page), $page->slug());
+                        AddOnScreens::show($page->added, $page->added->screen->title);
 
                         return;
                     }
                     printf('<div class="wrap" id="%s"></div>', esc_attr(self::ELEMENT_PREFIX . $page->slug()));
                 };
                 // The rest of a group is reached by the tabs, and hidden pages by links.
-                // They stay in the Shop submenu, unseen: WordPress opens the menu of the page it finds there.
-                $shown = $page === $entry && $group !== MenuGroup::Hidden;
+                // They stay in the submenu, unseen: WordPress opens the menu of the page it finds there.
+                $shown = $page === $entry && $group !== MenuGroup::Hidden && !$group->isAboutProducts();
                 $slug = $this->pageSlug($page);
-                $hook = add_submenu_page(self::MENU_SLUG, $page->title(), $shown ? $group->label() : $page->title(), $page->capability(), $slug, $render);
+                $hook = add_submenu_page($menu, $page->title(), $shown ? $group->label() : $page->title(), $page->capability(), $slug, $render);
                 if (!$shown) {
-                    $this->hide($slug);
+                    self::hide($menu, $slug);
                 }
                 if (\is_string($hook)) {
                     $this->screens[$hook] = $page;
@@ -140,23 +165,28 @@ final class AdminPageRegistrar implements Registrar
 
     /**
      * For staff who may not open the first page, WordPress puts a link to it before the first page they may: "Shop"
-     * would open a refusal. Without that link it opens the first of theirs, an add-on's screen too.
+     * would open a refusal. Without that link it opens the first of theirs, an add-on's screen too. Whoever looks after
+     * the products alone has no Shop menu: theirs is Products.
      */
     private function openWhatTheyMay(): void
     {
         $first = $this->first();
         if ($first !== null && !current_user_can($first->capability())) {
             remove_submenu_page(self::MENU_SLUG, self::MENU_SLUG);
+            $submenu = $GLOBALS['submenu'] ?? null;
+            if (!\is_array($submenu) || ($submenu[self::MENU_SLUG] ?? []) === []) {
+                remove_menu_page(self::MENU_SLUG);
+            }
         }
     }
 
-    private function hide(string $slug): void
+    private static function hide(string $menu, string $slug): void
     {
         $submenu = &$GLOBALS['submenu'];
-        if (!\is_array($submenu) || !\is_array($submenu[self::MENU_SLUG] ?? null)) {
+        if (!\is_array($submenu) || !\is_array($submenu[$menu] ?? null)) {
             return;
         }
-        foreach ($submenu[self::MENU_SLUG] as &$item) {
+        foreach ($submenu[$menu] as &$item) {
             if (\is_array($item) && ($item[2] ?? null) === $slug) {
                 $item[4] = self::HIDDEN_CLASS;
             }
@@ -172,6 +202,10 @@ final class AdminPageRegistrar implements Registrar
 
         if ($page instanceof AddedSettingsPage) {
             AddOnScreens::load($page->added, $this->navigation($page));
+            if (!$page->added->screen->ownHeading) {
+                $this->scripts->enqueue(self::SETTINGS_NAV);
+                wp_add_inline_script('orillacart-' . self::SETTINGS_NAV, self::told($this->navigation($page)), 'before');
+            }
 
             return;
         }
@@ -227,7 +261,7 @@ final class AdminPageRegistrar implements Registrar
                 if (!current_user_can($page->capability())) {
                     continue;
                 }
-                $tabs[] = ['id' => $page->slug(), 'label' => $page->title(), 'href' => admin_url('admin.php?page=' . $this->pageSlug($page))];
+                $tabs[] = ['id' => $page->slug(), 'label' => $page->title(), 'href' => admin_url($this->address($page))];
             }
         }
 
@@ -257,7 +291,9 @@ final class AdminPageRegistrar implements Registrar
         }
         foreach ($this->groups() as ['group' => $group, 'pages' => $pages]) {
             if ($group === $current->group()) {
-                return $this->pageSlug(array_find($pages, static fn(AdminPage $page): bool => current_user_can($page->capability())) ?? $pages[0]);
+                $entry = self::entry($pages);
+
+                return $group->isAboutProducts() ? $this->address($entry) : $this->pageSlug($entry);
             }
         }
 

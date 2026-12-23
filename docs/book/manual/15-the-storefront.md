@@ -173,7 +173,7 @@ Keep *Log in* and the *Account menu*: without them customers get neither in nor 
 
 ## Filters
 
-**Shop › Catalog › Filters and search** decides what shoppers can narrow the shop by.
+**Products › Attributes and filters › Filters and search** decides what shoppers can narrow the shop by.
 
 A **shop filter** covers one or more attributes: a filter *Size* that covers the attribute *Size* of every set
 that has one. **Add filter**, name it, choose the attributes it covers, and give it its place in the order.

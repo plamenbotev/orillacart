@@ -46,7 +46,7 @@ between visitors, and are refreshed when the catalogue changes. Of all the steps
 
 ### 3. Search with OpenSearch
 
-**Catalog › Filters and search › Search with: OpenSearch.** It needs a search server of your own. In return:
+**Products › Attributes and filters › Filters and search › Search with: OpenSearch.** It needs a search server of your own. In return:
 typos are forgiven, words are matched as their language forms them (*lamps* finds *lamp*), and search stays
 quick at any size.
 

@@ -32,7 +32,7 @@ final readonly class PriceRulesPage implements AdminPage
 
     public function group(): MenuGroup
     {
-        return MenuGroup::Catalog;
+        return MenuGroup::PriceRules;
     }
 
     public function menuOrder(): int

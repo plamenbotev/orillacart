@@ -1,8 +1,9 @@
 /*
  * The admin's design system (design 52): the tokens, and the parts every screen is built from. Screen-specific
- * rules still live in screen.css until their screens move onto these parts.
+ * rules still live in screen.css until their screens move onto these parts. The tokens are the whole page's: a window
+ * a screen opens stands outside its element.
  */
-[id^="orillacart-admin-"] {
+body.wp-admin {
 	--oc-space-1: 4px;
 	--oc-space-2: 8px;
 	--oc-space-3: 12px;
@@ -11,7 +12,7 @@
 	--oc-space-6: 32px;
 	--oc-radius: 4px;
 	--oc-text: #1e1e1e;
-	--oc-text-muted: #757575;
+	--oc-text-muted: #646970;
 	--oc-border: #e0e0e0;
 	--oc-border-strong: #949494;
 	--oc-surface: #fff;
@@ -29,6 +30,29 @@
 	--oc-field-s: 12rem;
 	--oc-field-m: 20rem;
 	--oc-field-l: 32rem;
+}
+
+/*
+ * Names read as words (design 88): the components' small capitals are louder than what was typed under them. Also in
+ * the windows a screen opens, which are outside its element.
+ */
+body.wp-admin.wp-core-ui :is(
+.components-base-control__label,
+.components-input-control__label,
+.components-custom-select-control__label,
+.components-radio-control legend,
+.dataviews-view-table th,
+.dataviews-view-table-header-button,
+.dataviews-pagination
+) {
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 1.4;
+	text-transform: none;
+}
+
+body.wp-admin.wp-core-ui :is(.dataviews-view-table th, .dataviews-view-table-header-button) {
+	color: var(--oc-text-muted, #646970);
 }
 
 /* The page: title, one line about it, the actions, the tabs */
@@ -132,6 +156,109 @@
 	color: var(--oc-accent);
 }
 
+/* The settings: their list beside the one shown */
+.oc-settings {
+	display: grid;
+	grid-template-columns: 13rem minmax(0, 1fr);
+	gap: 0 32px;
+	align-items: start;
+}
+
+.oc-settings__nav {
+	position: sticky;
+	top: calc(32px + var(--oc-space-4));
+	max-height: calc(100vh - 32px - var(--oc-space-6));
+	padding: var(--oc-space-1) 2px;
+	overflow-y: auto;
+}
+
+.oc-settings__toggle.components-button {
+	display: none;
+}
+
+.oc-settings__area {
+	margin: var(--oc-space-4) 0 0;
+}
+
+.oc-settings__area h2 {
+	margin: 0 0 var(--oc-space-1);
+	padding: 0 var(--oc-space-3);
+	color: var(--oc-text-muted);
+	font-size: 12px;
+	font-weight: 500;
+}
+
+.oc-settings__area ul {
+	margin: 0;
+}
+
+.oc-settings__area li {
+	margin: 0;
+}
+
+.oc-settings__area a {
+	display: block;
+	padding: 6px var(--oc-space-3);
+	border-radius: var(--oc-radius);
+	color: var(--oc-text);
+	line-height: 1.4;
+	text-decoration: none;
+}
+
+.oc-settings__area a:hover {
+	color: var(--oc-accent);
+}
+
+.oc-settings__area a:focus-visible {
+	outline: 2px solid var(--oc-accent);
+	outline-offset: -2px;
+}
+
+.oc-settings__area a[aria-current] {
+	background: var(--oc-surface);
+	box-shadow: inset 0 0 0 1px var(--oc-border);
+	color: var(--oc-accent);
+	font-weight: 600;
+}
+
+.oc-settings__area .oc-settings__page {
+	font-weight: 600;
+}
+
+.oc-found {
+	width: fit-content;
+	outline: 3px solid var(--oc-accent);
+	outline-offset: 4px;
+	border-radius: 1px;
+}
+
+@media (max-width: 960px) {
+
+	.oc-settings {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.oc-settings__nav {
+		position: static;
+		max-height: none;
+		margin: var(--oc-space-2) 0 var(--oc-space-4);
+		overflow: visible;
+	}
+
+	.oc-settings__toggle.components-button {
+		display: inline-flex;
+	}
+
+	.oc-settings__list {
+		display: none;
+		margin-top: var(--oc-space-3);
+	}
+
+	.oc-settings__list--open {
+		display: block;
+	}
+}
+
 /* A section: a card with a title, one line about it, an action, and a footer for its button */
 .oc-section {
 	margin: 0 0 var(--oc-space-5);
@@ -154,7 +281,7 @@
 
 .oc-section__title h2 {
 	margin: 0;
-	font-size: 14px;
+	font-size: 15px;
 	font-weight: 600;
 	line-height: 1.4;
 }
@@ -457,11 +584,9 @@ body.folded .oc-toasts {
 }
 
 .oc-table th {
-	color: var(--oc-text);
-	font-size: 11px;
+	color: var(--oc-text-muted);
+	font-size: 13px;
 	font-weight: 500;
-	letter-spacing: 0.02em;
-	text-transform: uppercase;
 	white-space: nowrap;
 }
 
@@ -835,14 +960,9 @@ body.folded .oc-toasts {
 	gap: var(--oc-space-4);
 	margin: 0 0 var(--oc-space-5);
 	padding: var(--oc-space-3) var(--oc-space-4);
-	border: 1px solid var(--oc-border);
+	border: 1px solid var(--oc-accent);
 	border-radius: var(--oc-radius);
 	background: var(--oc-surface);
-	box-shadow: 0 -4px 16px rgb(0 0 0 / 6%);
-}
-
-.oc-save-bar--dirty {
-	border-color: var(--oc-accent);
 }
 
 .oc-save-bar__hint {

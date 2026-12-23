@@ -8,7 +8,7 @@ use OrillaCart\Shared\WordPress\AdminPage;
 use OrillaCart\Shared\WordPress\MenuGroup;
 use Symfony\Component\DependencyInjection\Attribute\Exclude;
 
-/** An add-on's screen among the tabs of Shop › Settings (Admin\AdminScreen::$settings), after the shop's own. */
+/** An add-on's screen among those of Shop › Settings (Admin\AdminScreen::$settings), last in their list. */
 #[Exclude]
 final readonly class AddedSettingsPage implements AdminPage
 {

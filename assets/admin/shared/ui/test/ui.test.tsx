@@ -96,7 +96,7 @@ describe( 'The design system', () => {
 		);
 
 		expect(
-			screen.getByRole( 'heading', { level: 1, name: 'Settings' } )
+			screen.getByRole( 'heading', { level: 1, name: 'Tax' } )
 		).toBeVisible();
 		expect( screen.getByRole( 'link', { name: 'Tax' } ) ).toHaveAttribute(
 			'aria-current',

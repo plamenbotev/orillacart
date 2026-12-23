@@ -1888,9 +1888,9 @@ What is wrong and why, screen by screen: [design 88](docs/designs/88-an-admin-th
 |---|---|---|---|---|
 | ✅ | 1350 | P1 | Plain faults of the admin: a customer’s name and email run together in the orders list, the payment column is cut off, an order’s amounts stand under their labels, the status screen links to itself | |
 | ✅ | 1351 | P1 | An order reads before it edits: its items once, its amounts at the right, the customer and the addresses as text, each part with one Edit | |
-| ⬜ | 1352 | P1 | Everything about products in one place, under Products: stock, prices, attributes, filters, import and export; “Catalog” leaves the Shop menu | |
-| ⬜ | 1353 | P1 | The settings have a grouped list at the side and a search that finds a setting by its name, in place of twelve tabs | |
-| ⬜ | 1354 | P2 | Quieter forms on every screen: labels in sentence case, a page titled by its own name, a save bar that comes only with a change | |
+| ✅ | 1352 | P1 | Everything about products in one place, under Products: stock, prices, attributes, filters, import and export; “Catalog” leaves the Shop menu | |
+| ✅ | 1353 | P1 | The settings have a grouped list at the side and a search that finds a setting by its name, in place of twelve tabs | |
+| ✅ | 1354 | P2 | Quieter forms on every screen: labels in sentence case, a page titled by its own name, a save bar that comes only with a change | |
 | ⬜ | 1355 | P2 | Home says what needs the owner in plain words, then how the week goes | |
 | ⬜ | 1356 | P2 | The lists: how many orders each quick view holds, columns that fit, lists that can be read on a phone, a clearer stock sheet | |
 | ⬜ | 1357 | P2 | The status screen shows problems first and folds what is well | |

@@ -35,7 +35,7 @@ final readonly class ExchangePage implements AdminPage
 
     public function group(): MenuGroup
     {
-        return MenuGroup::Catalog;
+        return MenuGroup::Exchange;
     }
 
     public function menuOrder(): int

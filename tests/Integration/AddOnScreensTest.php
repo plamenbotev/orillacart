@@ -141,8 +141,8 @@ final class AddOnScreensTest extends RestTestCase
             ob_start();
             do_action($hook);
             $page = (string) ob_get_clean();
-            self::assertStringContainsString('<a class="nav-tab nav-tab-active" href="' . esc_url(admin_url('admin.php?page=' . $slug)) . '" aria-current="page">Rates</a>', $page);
-            self::assertStringContainsString('page=orillacart-payments', $page, 'beside the shop\'s own');
+            self::assertStringContainsString('<div id="orillacart-admin-settings-nav"></div><div><h1>', $page, 'the settings\' list beside it');
+            self::assertTrue(wp_script_is('orillacart-settings-nav'));
             self::assertStringContainsString('<div id="' . $slug . '"></div>', $page);
             $told = wp_scripts()->get_data($slug, 'before');
             self::assertIsArray($told);
@@ -151,6 +151,8 @@ final class AddOnScreensTest extends RestTestCase
             remove_all_actions($hook);
             wp_dequeue_script($slug);
             wp_deregister_script($slug);
+            wp_dequeue_script('orillacart-settings-nav');
+            wp_deregister_script('orillacart-settings-nav');
         }
     }
 

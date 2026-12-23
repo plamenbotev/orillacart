@@ -18,7 +18,7 @@ A product with variations has no stock of its own: each variation has its own.
 ## Stockrooms
 
 A stockroom is a place that holds stock: a warehouse, the back room of a shop, a supplier who ships for you.
-Every shop has at least one. **Shop › Catalog › Stockrooms** lists them, and **Add a stockroom** makes
+Every shop has at least one. **Products › Stock › Stockrooms** lists them, and **Add a stockroom** makes
 another.
 
 | Field | Says |
@@ -38,7 +38,7 @@ Two rules, both stated on the screen:
 
 ## The stock sheet
 
-**Shop › Catalog › Stock**, under **Levels**, is one table for all of it: a row for each product and each
+**Products › Stock**, under **Levels**, is one table for all of it: a row for each product and each
 variation, and a column for each stockroom.
 
 - Type the number a stockroom holds into its field and press **Save changes**.

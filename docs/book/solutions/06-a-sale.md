@@ -30,7 +30,7 @@ ends**.
 
 **For many**, with a file (Manual, Chapter 5):
 
-1. **Catalog › Import and export › Export products.**
+1. **Products › Import and export › Export products.**
 2. Keep the columns `sku`, `sale_price`, `sale_from`, `sale_until`. Fill them in for the products on sale;
    delete the other rows.
 3. Import. Read what the shop says it will change (*SKU, Sale price, Sale from, Sale until*), then start.
@@ -41,7 +41,7 @@ Find what is on sale at any time: **Products**, filter **What is shown › On sa
 
 ## Steps: a price rule
 
-**Catalog › Price rules › Add a rule**: a name, **Percentage off**, the categories or brands, **Starts** and
+**Products › Price rules › Add a rule**: a name, **Percentage off**, the categories or brands, **Starts** and
 **Ends**. Leave **Who gets it** empty for everyone.
 
 Decide two switches on purpose:

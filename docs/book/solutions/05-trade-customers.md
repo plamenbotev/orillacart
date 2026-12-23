@@ -37,7 +37,7 @@ you, and you put them in the group after checking who they are.
 
 ### 2. The prices
 
-**Catalog › Price rules › Add a rule**:
+**Products › Price rules › Add a rule**:
 
 - **Name**: *Trade*.
 - **Prices**: from 1 item, **Percentage off**, 20. Add steps for quantity: from 10, 25; from 50, 30.

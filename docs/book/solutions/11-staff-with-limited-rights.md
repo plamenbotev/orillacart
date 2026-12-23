@@ -29,7 +29,7 @@ The rights behind the roles, each with a way to look and a way to change:
 | Catalog | Products, stock, price rules, attribute sets, filters, imports |
 | Marketing | Coupons, automatic discounts, gift cards |
 | Reports | Home's figures and the reports |
-| Settings | Every settings tab, payment methods and their keys, Status, background jobs |
+| Settings | Every settings page, payment methods and their keys, Status, background jobs |
 | Extensions | Extensions, API keys, webhooks, the assistant's setup |
 
 Three things to know:

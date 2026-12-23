@@ -65,7 +65,7 @@ Each attribute can be:
 
 ### Attribute sets
 
-When many products share attributes, do not type them again on each. **Shop › Catalog › Attribute sets** holds
+When many products share attributes, do not type them again on each. **Products › Attributes and filters › Attribute sets** holds
 them once: a set named *Clothing* with the attribute *Size* and its options. On a product's **Attributes** tab
 you tick the sets it uses. Change the set, and every product using it follows.
 
