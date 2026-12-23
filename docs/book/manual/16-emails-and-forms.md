@@ -19,7 +19,8 @@ this, and **Send a test email** there shows whether mail leaves the site at all 
 
 ## The emails
 
-Each can be switched on or off under **Emails sent**.
+**Emails sent** lists them. The switch says whether an email is sent, and **Edit** opens what it says (below);
+one you wrote yourself is marked **The shop's own**. The switches are saved with **Save**.
 
 **To the customer, about an order**
 
@@ -82,8 +83,9 @@ failed, or the mail system did not take it.
 
 ## Changing what an email says
 
-Below the settings, **Templates** lists every email and every part the emails share (the address block, the
-list of items, the totals). **Edit** opens one.
+**Edit** beside an email opens its template. **Other templates**, at the end of the page, holds the parts the
+emails share (the frame, the address, the order's details) and the emails that are always sent, such as the link to
+confirm an address.
 
 - What you see first is **the file's template**: the one that comes with the shop.
 - Saving keeps **your own** in its place. From then on a theme's file of the same name no longer applies.

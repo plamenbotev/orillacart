@@ -23,6 +23,23 @@ final class DatabasePackageRepositoryTest extends PackageRepositoryContract
         return new DatabasePackageRepository($this->tables(), new NullLogger());
     }
 
+    /** Two pages opened together each count a failure (PLAN 1363): the second reads what the first saved. */
+    public function testOneReadToBeChangedKeepsOthersWaiting(): void
+    {
+        $this->saved();
+        $packages = $this->packages();
+        $setting = static fn(string $name): string => \is_string($value = \constant($name)) ? $value : '';
+        $another = new \wpdb($setting('DB_USER'), $setting('DB_PASSWORD'), $setting('DB_NAME'), $setting('DB_HOST'));
+        $free = (string) $another->prepare('SELECT slug FROM %i WHERE slug = %s FOR UPDATE SKIP LOCKED', $this->tables()->database()->table('packages'), self::SLUG);
+
+        $this->inTransaction(function () use ($packages, $another, $free): void {
+            self::assertNotNull($packages->locked(self::SLUG));
+            self::assertSame([], $another->get_col($free), 'held by the one who changes it');
+        });
+
+        self::assertSame([self::SLUG], $another->get_col($free), 'free once that ends');
+    }
+
     public function testSettingsAreSealedAndFollowTheSitesKey(): void
     {
         $package = $this->saved();

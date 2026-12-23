@@ -5,8 +5,9 @@ changes when the shop grows.
 
 ## Status
 
-**Shop › System › Status** is a list of checks. Each says what it looked at, in plain words, and carries one
-of three marks:
+**Shop › System › Status** checks the shop. What needs a look comes first, what is broken before the rest; the
+checks that found nothing wrong are folded under them. Each says what it looked at, in plain words, and carries
+one of three marks:
 
 | Mark | Means |
 | --- | --- |
@@ -36,12 +37,12 @@ Some of what it checks:
 
 Below the checks, the same screen holds:
 
-- what the shop, WordPress and the server are;
 - **Problems**: what went wrong that you should hear of, each once, with how often; kept for a month;
 - **Test data**: how many test orders and test customers the shop has, and **Remove the test data**
   (Chapter 6);
 - **Changes**: what shop managers changed in the shop's screens and through its API; kept for a year.
-  Passwords and keys are not kept in it.
+  Passwords and keys are not kept in it;
+- **What the shop runs on**: the versions of the shop, WordPress and the server, folded until you ask to see them.
 
 Look at this screen after installing, after moving to a new server, after every update, and whenever
 something feels wrong.

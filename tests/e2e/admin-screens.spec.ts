@@ -213,11 +213,13 @@ test.describe( 'The admin', () => {
 		page,
 	} ) => {
 		await admin.visitAdminPage( 'admin.php', 'page=orillacart-payments' );
-		await page.getByRole( 'button', { name: 'Cash on delivery' } ).click();
+		await page
+			.getByRole( 'button', { name: 'Cash on delivery', exact: true } )
+			.click();
 		const card = page.locator( '.orillacart-card', {
 			has: page.getByRole( 'heading', { name: 'Cash on delivery' } ),
 		} );
-		await card.getByLabel( 'Billing countries' ).fill( 'bg, ro' );
+		await card.getByLabel( 'Billing countries' ).fill( 'bg,Romania,' );
 		await card
 			.getByRole( 'button', { name: 'Save Cash on delivery' } )
 			.click();
@@ -226,7 +228,9 @@ test.describe( 'The admin', () => {
 		).toBeVisible();
 
 		await page.reload();
-		await page.getByRole( 'button', { name: 'Cash on delivery' } ).click();
+		await page
+			.getByRole( 'button', { name: 'Cash on delivery', exact: true } )
+			.click();
 		await expect(
 			page
 				.locator( '.orillacart-card', {
@@ -234,9 +238,16 @@ test.describe( 'The admin', () => {
 						name: 'Cash on delivery',
 					} ),
 				} )
-				.getByLabel( 'Billing countries' )
-		).toHaveValue( /BG, RO/i );
-		await card.getByLabel( 'Billing countries' ).fill( '' );
+				.locator( '.components-form-token-field__token' )
+		).toHaveText( [ /Bulgaria/, /Romania/ ] );
+		await card
+			.getByRole( 'button', { name: /Remove/ } )
+			.first()
+			.click();
+		await card
+			.getByRole( 'button', { name: /Remove/ } )
+			.first()
+			.click();
 		await card
 			.getByRole( 'button', { name: 'Save Cash on delivery' } )
 			.click();
@@ -454,9 +465,13 @@ test.describe( 'The admin', () => {
 
 	test( 'checks the shop on the Status screen', async ( { admin, page } ) => {
 		await admin.visitAdminPage( 'admin.php', 'page=orillacart-status' );
+		await page
+			.getByRole( 'button', { name: /found nothing wrong/ } )
+			.click();
 		await expect(
 			page.getByText( 'The shop’s tables are up to date' )
 		).toBeVisible();
+		await page.getByRole( 'button', { name: 'Show them' } ).click();
 		await expect(
 			page.getByRole( 'heading', { name: 'Server' } )
 		).toBeVisible();
@@ -477,7 +492,7 @@ test.describe( 'The admin', () => {
 		await admin.visitAdminPage( 'admin.php', 'page=orillacart-emails' );
 		await page
 			.getByRole( 'row', { name: /Welcome to a new account/ } )
-			.getByRole( 'button', { name: 'Edit' } )
+			.getByRole( 'button', { name: /^Edit/ } )
 			.click();
 		const source = page.getByLabel( 'Template (Twig)' );
 		await expect( source ).toHaveValue( /Your account is ready/ );

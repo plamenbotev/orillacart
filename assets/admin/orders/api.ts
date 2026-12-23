@@ -344,6 +344,8 @@ export interface OrderQuery {
 	/** One status or several, comma-separated. */
 	status?: string | undefined;
 	search?: string | undefined;
+	/** One customer's orders. */
+	customer_id?: number | undefined;
 	/** Only orders the shop has to look at. */
 	attention?: boolean | undefined;
 	/** Moments, as the shop's days begin: placed from the first, before the second. */

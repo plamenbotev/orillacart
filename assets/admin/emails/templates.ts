@@ -11,6 +11,17 @@ const PARTS: Record< string, string > = {
 		'Sign-up with an email that has an account',
 		'orillacart'
 	),
+	'email-confirmation': __(
+		'Link to confirm an email before ordering',
+		'orillacart'
+	),
+	'newsletter-confirm': __(
+		'Link to confirm a newsletter sign-up',
+		'orillacart'
+	),
+	'withdrawal-link': __( 'Link to withdraw from an order', 'orillacart' ),
+	'withdrawal-received': __( 'Withdrawal received', 'orillacart' ),
+	extension: __( 'Emails extensions send', 'orillacart' ),
 };
 
 /**

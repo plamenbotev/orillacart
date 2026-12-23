@@ -94,6 +94,27 @@ final class CheckoutRestTest extends RestTestCase
         parent::tearDown();
     }
 
+    /** Design 88, PLAN 1358: the lists are put in order by moving, and a save that names no place keeps it. */
+    public function testWaysToPayAndCarriersGoInTheOrderGiven(): void
+    {
+        $this->actAs('administrator');
+        $first = fn(string $route, string $field): mixed => array_column(array_filter($this->data($this->request('GET', $route)), \is_array(...)), $field)[0] ?? null;
+
+        self::assertSame(200, $this->request('PUT', '/payment-method-order', ['gateways' => ['paypal']], nonce: true)->get_status());
+        self::assertSame('paypal', $first('/payment-methods', 'gateway'));
+        self::assertSame(200, $this->request('PUT', '/payment-methods/paypal', ['name' => 'PayPal', 'active' => false], nonce: true)->get_status());
+        self::assertSame('paypal', $first('/payment-methods', 'gateway'));
+        self::assertSame(404, $this->request('PUT', '/payment-method-order', ['gateways' => ['bitcoin']], nonce: true)->get_status());
+
+        $last = $this->id($this->request('POST', '/carriers', ['name' => 'Second'], nonce: true));
+        self::assertNotSame($last, $first('/carriers', 'id'), 'a new one goes last');
+        self::assertSame(200, $this->request('PUT', '/carrier-order', ['carrier_ids' => [$last]], nonce: true)->get_status());
+        self::assertSame($last, $first('/carriers', 'id'));
+
+        $this->actAs('subscriber');
+        self::assertSame(403, $this->request('PUT', '/carrier-order', ['carrier_ids' => [$last]], nonce: true)->get_status());
+    }
+
     public function testOnlyShopManagersSetUpShippingAndPayments(): void
     {
         $routes = [['GET', '/carriers'], ['POST', '/carriers'], ['GET', '/carriers/1'], ['PUT', '/carriers/1'], ['DELETE', '/carriers/1'],

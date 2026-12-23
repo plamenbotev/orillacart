@@ -61,6 +61,11 @@ final readonly class DatabasePackageRepository implements PackageRepository, Pac
         return $this->read('WHERE slug = ?', [$slug])[0] ?? null;
     }
 
+    public function locked(string $slug): ?Package
+    {
+        return $this->read('WHERE slug = ? FOR UPDATE', [$slug])[0] ?? null;
+    }
+
     /** Read with a query of its own, not from the extension this request holds, which may be older (PLAN 978). */
     public function servedStamp(string $slug): ?string
     {

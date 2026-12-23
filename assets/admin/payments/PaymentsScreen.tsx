@@ -16,9 +16,11 @@ import {
 	type Column,
 	DataTable,
 	Field,
+	OnOff,
 	Page,
 	Row,
 	Section,
+	useSortedByMoving,
 } from '../shared/ui';
 import {
 	fetchPaymentMethods,
@@ -27,11 +29,16 @@ import {
 	type PaymentMethodInput,
 	type PaymentTranslations,
 	savePaymentMethod,
+	sortPaymentMethods,
 } from './api';
+import { CountriesControl } from '../shared/CountriesControl';
+import { countryName } from '../shared/countryName';
 import { useForm } from '../shared/useForm';
 import { DecimalControl, MoneyControl } from '../shared/MoneyControl';
 import { remember, useServer } from '../shared/query';
 import { TranslationFields, useOtherLanguages } from '../shared/Translations';
+
+const NO_METHODS: PaymentMethod[] = [];
 
 /**
  * The Shop → Payments screen: the ways customers can pay, each turned on and set up here.
@@ -44,6 +51,22 @@ export function PaymentsScreen() {
 	const methods =
 		useServer( paymentMethodsKey, fetchPaymentMethods, { onError: fail } )
 			.data ?? null;
+	const { rows: shown, column: position } = useSortedByMoving(
+		methods ?? NO_METHODS,
+		( list ) =>
+			sortPaymentMethods( list.map( ( method ) => method.gateway ) ),
+		( method ) => method.name,
+		{
+			onSaved: ( list ) => remember( paymentMethodsKey, list ),
+			onError: fail,
+		}
+	);
+	const keep = ( saved: PaymentMethod ) =>
+		remember< PaymentMethod[] >( paymentMethodsKey, ( list ) =>
+			list?.map( ( current ) =>
+				current.gateway === saved.gateway ? saved : current
+			)
+		);
 
 	const open = methods?.find( ( method ) => method.gateway === editing );
 	const columns: Column< PaymentMethod >[] = [
@@ -61,19 +84,31 @@ export function PaymentsScreen() {
 		},
 		{
 			id: 'active',
-			label: __( 'Status', 'orillacart' ),
-			render: ( method ) =>
-				method.active && method.not_ready !== null ? (
-					<Badge tone="warning">
-						{ __( 'Not ready', 'orillacart' ) }
-					</Badge>
-				) : (
-					<Badge tone={ method.active ? 'success' : 'neutral' }>
-						{ method.active
-							? __( 'Active', 'orillacart' )
-							: __( 'Off', 'orillacart' ) }
-					</Badge>
-				),
+			label: __( 'Offered', 'orillacart' ),
+			nowrap: true,
+			render: ( method ) => (
+				<div className="oc-badges">
+					<OnOff
+						name={ method.name }
+						on={ method.active }
+						save={ ( active ) =>
+							savePaymentMethod( method.gateway, {
+								...inputOf( method ),
+								active,
+							} ).then( ( saved ) => {
+								keep( saved );
+								return saved.active;
+							} )
+						}
+						onError={ fail }
+					/>
+					{ method.active && method.not_ready !== null && (
+						<Badge tone="warning">
+							{ __( 'Not ready', 'orillacart' ) }
+						</Badge>
+					) }
+				</div>
+			),
 		},
 		{
 			id: 'countries',
@@ -81,7 +116,7 @@ export function PaymentsScreen() {
 			render: ( method ) =>
 				method.countries.length === 0
 					? __( 'Every country', 'orillacart' )
-					: method.countries.join( ', ' ),
+					: method.countries.map( countryName ).join( ', ' ),
 		},
 		{
 			id: 'fee',
@@ -99,19 +134,14 @@ export function PaymentsScreen() {
 							.filter( Boolean )
 							.join( ' + ' ),
 		},
-		{
-			id: 'position',
-			label: __( 'Order', 'orillacart' ),
-			align: 'end',
-			render: ( method ) => String( method.position ),
-		},
+		position,
 	];
 
 	return (
 		<Page
 			title={ __( 'Payments', 'orillacart' ) }
 			description={ __(
-				'Checkout offers the active methods that serve the customer’s billing country, in their order. Orders paid offline wait on hold until you have the money.',
+				'Checkout offers the methods that are on and serve the customer’s billing country, in this order. Orders paid offline wait on hold until you have the money.',
 				'orillacart'
 			) }
 			error={ error }
@@ -122,26 +152,14 @@ export function PaymentsScreen() {
 					key={ open.gateway }
 					method={ open }
 					onClose={ () => setEditing( null ) }
-					onSaved={ ( saved ) =>
-						remember< PaymentMethod[] >(
-							paymentMethodsKey,
-							( list ) =>
-								list?.map( ( current ) =>
-									current.gateway === saved.gateway
-										? saved
-										: current
-								)
-						)
-					}
+					onSaved={ keep }
 					onError={ fail }
 				/>
 			) }
 			<Section>
 				<DataTable
 					columns={ columns }
-					rows={ [ ...( methods ?? [] ) ].sort(
-						( a, b ) => a.position - b.position
-					) }
+					rows={ shown }
 					rowKey={ ( method ) => method.gateway }
 					loading={ methods === null && error === null }
 					caption={ __( 'Payment methods', 'orillacart' ) }
@@ -161,7 +179,6 @@ interface MethodCardProps {
 const inputOf = ( method: PaymentMethod ): PaymentMethodInput => ( {
 	name: method.name,
 	active: method.active,
-	position: method.position,
 	countries: method.countries,
 	instructions: method.instructions,
 	receipt_note: method.receipt_note,
@@ -198,9 +215,6 @@ function MethodCard( { method, onClose, onSaved, onError }: MethodCardProps ) {
 				} )
 			}
 		/>
-	);
-	const [ countries, setCountries ] = useState(
-		method.countries.join( ', ' )
 	);
 	const busy = form.busy;
 
@@ -297,25 +311,6 @@ function MethodCard( { method, onClose, onSaved, onError }: MethodCardProps ) {
 							}
 						/>
 					</Field>
-					<Field size="xs">
-						<TextControl
-							__next40pxDefaultSize
-							type="number"
-							min={ 0 }
-							label={ __( 'Order', 'orillacart' ) }
-							help={ __( 'Lowest first.', 'orillacart' ) }
-							value={ String( draft.position ) }
-							onChange={ ( value ) =>
-								setDraft( {
-									...draft,
-									position: Math.max(
-										0,
-										Number.parseInt( value, 10 ) || 0
-									),
-								} )
-							}
-						/>
-					</Field>
 				</Row>
 				{ translate( 'name', __( 'Name at checkout', 'orillacart' ) ) }
 				<CheckboxControl
@@ -325,26 +320,14 @@ function MethodCard( { method, onClose, onSaved, onError }: MethodCardProps ) {
 					onChange={ ( active ) => setDraft( { ...draft, active } ) }
 				/>
 				<Field size="m">
-					<TextControl
-						__next40pxDefaultSize
+					<CountriesControl
 						label={ __( 'Billing countries', 'orillacart' ) }
-						help={ __(
-							'Country codes such as BG, separated by commas. Empty for every country.',
-							'orillacart'
-						) }
-						value={ countries }
-						onChange={ ( value ) => {
-							setCountries( value );
-							setDraft( {
-								...draft,
-								countries: value
-									.split( ',' )
-									.map( ( code ) =>
-										code.trim().toUpperCase()
-									)
-									.filter( ( code ) => code !== '' ),
-							} );
-						} }
+						help={ __( 'Empty for every country.', 'orillacart' ) }
+						value={ draft.countries }
+						onChange={ ( countries ) =>
+							setDraft( { ...draft, countries } )
+						}
+						onError={ onError }
 					/>
 				</Field>
 				<Field size="l">

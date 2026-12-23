@@ -188,14 +188,6 @@ export function CustomersScreen() {
 				searchLabel={ __( 'Search by email or name', 'orillacart' ) }
 				onClickItem={ setSelected }
 				isItemClickable={ () => true }
-				actions={ [
-					{
-						id: 'edit',
-						label: __( 'Edit addresses', 'orillacart' ),
-						isPrimary: true,
-						callback: ( [ item ] ) => setSelected( item ?? null ),
-					},
-				] }
 				empty={
 					<EmptyState
 						title={ __(

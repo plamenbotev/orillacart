@@ -1,12 +1,6 @@
-import {
-	Button,
-	Card,
-	CardBody,
-	CardHeader,
-	Notice,
-} from '@wordpress/components';
+import { Button, Notice } from '@wordpress/components';
 import { useState } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { getQueryArg } from '@wordpress/url';
 
 import { errorMessage } from '../shared/api';
@@ -16,7 +10,7 @@ import { DownloadsFolderAnswer } from './DownloadsFolderAnswer';
 import { ProblemsCard } from './ProblemsCard';
 import { TestDataCard } from './TestDataCard';
 import { useServer } from '../shared/query';
-import { Page, Skeleton } from '../shared/ui';
+import { More, Page, Section, Skeleton } from '../shared/ui';
 
 const LABELS: Record< Check[ 'status' ], string > = {
 	good: __( 'Good', 'orillacart' ),
@@ -38,9 +32,48 @@ function leadsElsewhere( check: Check ): boolean {
 }
 
 /**
- * Shop → Status: the shop's checks (as Site Health and `wp orillacart doctor` run them), then what the shop,
- * WordPress and the server are, with a report to copy into a support request, the test data to remove, and the
- * changes shop managers made.
+ * Checks, each with what it found and where to act.
+ *
+ * @param props
+ * @param props.checks   The checks.
+ * @param props.onAnswer What a check asked was answered: read them again.
+ */
+function Checks( {
+	checks,
+	onAnswer,
+}: {
+	checks: Check[];
+	onAnswer: () => void;
+} ) {
+	return (
+		<ul className="orillacart-checks">
+			{ checks.map( ( check ) => (
+				<li
+					key={ check.id }
+					className={ `orillacart-check orillacart-check--${ check.status }` }
+				>
+					<span className="orillacart-check__status">
+						{ LABELS[ check.status ] }
+					</span>
+					<strong>{ check.finding }</strong>
+					{ check.description !== '' && <p>{ check.description }</p> }
+					{ check.id === 'downloads' &&
+						check.status === 'critical' && (
+							<DownloadsFolderAnswer onAnswer={ onAnswer } />
+						) }
+					{ leadsElsewhere( check ) && (
+						<a href={ check.action_url }>{ check.action_label }</a>
+					) }
+				</li>
+			) ) }
+		</ul>
+	);
+}
+
+/**
+ * Shop → Status (design 88): what is wrong with the shop first, then what could be better; the checks that are well
+ * and what the shop runs on are folded. Then what the shop logged, the test data to remove, and the changes shop
+ * managers made. The report for a support request has it all.
  */
 export function StatusScreen() {
 	const read = useServer( statusKeys.status, fetchStatus );
@@ -57,8 +90,28 @@ export function StatusScreen() {
 		setCopied( true );
 	};
 
+	const checks = status?.checks ?? [];
+	const broken = checks.filter( ( check ) => check.status === 'critical' );
+	const better = checks.filter( ( check ) => check.status === 'recommended' );
+	const well = checks.filter( ( check ) => check.status === 'good' );
+	const open = broken.length + better.length;
+
 	return (
-		<Page title={ __( 'Status', 'orillacart' ) }>
+		<Page
+			title={ __( 'Status', 'orillacart' ) }
+			actions={
+				status !== null && (
+					<Button variant="secondary" onClick={ copy }>
+						{ copied
+							? __( 'Copied', 'orillacart' )
+							: __(
+									'Copy the report for support',
+									'orillacart'
+								) }
+					</Button>
+				)
+			}
+		>
 			{ error !== null && (
 				<Notice status="error" isDismissible={ false }>
 					{ error }
@@ -69,73 +122,87 @@ export function StatusScreen() {
 			) }
 			{ status !== null && (
 				<>
-					<Card className="orillacart-card">
-						<CardHeader>
-							<h2>{ __( 'Checks', 'orillacart' ) }</h2>
-							<Button variant="secondary" onClick={ copy }>
-								{ copied
-									? __( 'Copied', 'orillacart' )
-									: __(
-											'Copy the report for support',
+					<Section
+						title={
+							open === 0
+								? __( 'The shop is well', 'orillacart' )
+								: sprintf(
+										/* translators: %d: how many of the shop's checks found something */
+										_n(
+											'%d thing to look at',
+											'%d things to look at',
+											open,
 											'orillacart'
-										) }
-							</Button>
-						</CardHeader>
-						<CardBody>
-							<ul className="orillacart-checks">
-								{ status.checks.map( ( check ) => (
-									<li
-										key={ check.id }
-										className={ `orillacart-check orillacart-check--${ check.status }` }
-									>
-										<span className="orillacart-check__status">
-											{ LABELS[ check.status ] }
-										</span>
-										<strong>{ check.finding }</strong>
-										<small>{ check.check }</small>
-										{ check.description !== '' && (
-											<p>{ check.description }</p>
-										) }
-										{ check.id === 'downloads' &&
-											check.status === 'critical' && (
-												<DownloadsFolderAnswer
-													onAnswer={ read.reload }
-												/>
-											) }
-										{ leadsElsewhere( check ) && (
-											<a href={ check.action_url }>
-												{ check.action_label }
-											</a>
-										) }
-									</li>
-								) ) }
-							</ul>
-						</CardBody>
-					</Card>
-					{ status.sections.map( ( section ) => (
-						<Card key={ section.title } className="orillacart-card">
-							<CardHeader>
-								<h2>{ section.title }</h2>
-							</CardHeader>
-							<CardBody>
-								<table className="oc-table">
-									<tbody>
-										{ section.fields.map( ( field ) => (
-											<tr key={ field.label }>
-												<th scope="row">
-													{ field.label }
-												</th>
-												<td>{ field.value }</td>
-											</tr>
-										) ) }
-									</tbody>
-								</table>
-							</CardBody>
-						</Card>
-					) ) }
+										),
+										open
+									)
+						}
+					>
+						{ open > 0 && (
+							<Checks
+								checks={ [ ...broken, ...better ] }
+								onAnswer={ read.reload }
+							/>
+						) }
+						{ well.length > 0 && (
+							<More
+								label={ sprintf(
+									/* translators: %d: how many of the shop's checks found nothing wrong */
+									_n(
+										'%d check found nothing wrong',
+										'%d checks found nothing wrong',
+										well.length,
+										'orillacart'
+									),
+									well.length
+								) }
+							>
+								<Checks
+									checks={ well }
+									onAnswer={ read.reload }
+								/>
+							</More>
+						) }
+					</Section>
 					<ProblemsCard />
 					<TestDataCard />
 					<ChangeLogCard />
+					{ status.sections.length > 0 && (
+						<Section
+							title={ __(
+								'What the shop runs on',
+								'orillacart'
+							) }
+							description={ __(
+								'Versions and limits of the shop, WordPress and the server, for whoever helps you. The report for support has them too.',
+								'orillacart'
+							) }
+						>
+							<More label={ __( 'Show them', 'orillacart' ) }>
+								{ status.sections.map( ( section ) => (
+									<div key={ section.title }>
+										<h3>{ section.title }</h3>
+										<table className="oc-table">
+											<tbody>
+												{ section.fields.map(
+													( field ) => (
+														<tr key={ field.label }>
+															<th scope="row">
+																{ field.label }
+															</th>
+															<td>
+																{ field.value }
+															</td>
+														</tr>
+													)
+												) }
+											</tbody>
+										</table>
+									</div>
+								) ) }
+							</More>
+						</Section>
+					) }
 				</>
 			) }
 		</Page>

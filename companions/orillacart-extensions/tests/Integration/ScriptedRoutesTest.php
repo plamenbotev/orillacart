@@ -11,6 +11,7 @@ use OrillaCart\Platform\I18n\ShopMoneyText;
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Http\Routing\Tool;
+use OrillaCart\Tests\Integration\AtOnce;
 use OrillaCart\Tests\Integration\RestTestCase;
 use OrillaCart\Tests\Integration\SiteWiring;
 use OrillaCartExtensions\Packages\Application\PackageService;
@@ -78,6 +79,16 @@ final class ScriptedRoutesTest extends RestTestCase
         $enabled = $this->request('POST', '/addons/extensions/pages/enable', ['grant' => ['assets']], nonce: true);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
         self::readScriptedRoutes();
+    }
+
+    /** PLAN 1363: pages opened together while an extension fails; none lost its extensions, each failure counts. */
+    public function testFailuresAtTheSameMomentEachCount(): void
+    {
+        $answers = AtOnce::together(...array_fill(0, 4, AtOnce::request('GET', '/addons/x/pages/broken', user: get_current_user_id())));
+
+        self::assertStringNotContainsString('changed meanwhile', (string) wp_json_encode($answers));
+        $package = $this->data($this->request('GET', '/addons/extensions/pages'));
+        self::assertSame(4, $package['failures'] ?? null, (string) wp_json_encode($answers));
     }
 
     public function testManagerRoutesAreTheAssistantsTools(): void

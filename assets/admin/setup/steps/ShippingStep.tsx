@@ -391,7 +391,6 @@ function CourierSetup( { method }: { method: ShippingMethod } ) {
 					void saveCarrier( null, {
 						name: method.name,
 						active: true,
-						position: 0,
 						rates: [],
 						method: method.id,
 						method_settings: values,

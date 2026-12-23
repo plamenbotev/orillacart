@@ -33,6 +33,7 @@ import {
 	type ShippingMethod,
 	type ShippingRateInput,
 	shippingKeys,
+	sortCarriers,
 	WITHOUT_CLASS,
 } from './api';
 import { DeliveryScheduleFields } from './DeliveryScheduleFields';
@@ -46,13 +47,14 @@ import {
 	type ContentLanguage,
 } from '../shared/Translations';
 import {
-	Badge,
 	type Column,
 	DataTable,
 	EmptyState,
+	OnOff,
 	Page,
 	Section,
 	Skeleton,
+	useSortedByMoving,
 } from '../shared/ui';
 
 type ListField =
@@ -89,6 +91,8 @@ const MEASURE_LABELS: Record< Measure, string > = {
 	subtotal: __( 'Order value', 'orillacart' ),
 	items: __( 'Number of items', 'orillacart' ),
 };
+
+const NO_CARRIERS: Carrier[] = [];
 
 /**
  * The Shop → Shipping screen: carriers and their rates. Checkout offers the rates of active carriers whose
@@ -135,6 +139,15 @@ export function ShippingScreen() {
 	const methods = useServer( shippingKeys.methods, fetchShippingMethods, {
 		onError: fail,
 	} ).data;
+	const { rows: shown, column: position } = useSortedByMoving(
+		loaded ?? NO_CARRIERS,
+		( list ) => sortCarriers( list.map( ( carrier ) => carrier.id ) ),
+		( carrier ) => carrier.name,
+		{
+			onSaved: ( list ) => remember( shippingKeys.carriers, list ),
+			onError: fail,
+		}
+	);
 	const setCarriers = ( list: Carrier[] ) =>
 		remember( shippingKeys.carriers, list );
 	const setClasses = ( list: ShippingClass[] ) =>
@@ -165,16 +178,15 @@ export function ShippingScreen() {
 	}
 
 	const carriers = loaded;
-	const replace = ( saved: Carrier ) =>
-		setCarriers(
-			[
-				...carriers.filter( ( current ) => current.id !== saved.id ),
-				saved,
-			].sort(
-				( a, b ) =>
-					a.position - b.position || a.name.localeCompare( b.name )
-			)
-		);
+	const keep = ( saved: Carrier ) =>
+		remember< Carrier[] >( shippingKeys.carriers, ( list ) => [
+			...( list ?? [] ).map( ( current ) =>
+				current.id === saved.id ? saved : current
+			),
+			...( list?.some( ( current ) => current.id === saved.id )
+				? []
+				: [ saved ] ),
+		] );
 
 	const open =
 		editing === 'new'
@@ -220,13 +232,26 @@ export function ShippingScreen() {
 		},
 		{
 			id: 'active',
-			label: __( 'Status', 'orillacart' ),
+			label: __( 'Offered', 'orillacart' ),
+			nowrap: true,
 			render: ( carrier ) => (
-				<Badge tone={ carrier.active ? 'success' : 'neutral' }>
-					{ carrier.active
-						? __( 'Active', 'orillacart' )
-						: __( 'Off', 'orillacart' ) }
-				</Badge>
+				<OnOff
+					name={ carrier.name }
+					on={ carrier.active }
+					save={ ( active ) =>
+						saveCarrier( carrier.id, {
+							...inputOf(
+								carrier,
+								carrier.pickup_locations.length > 0
+							),
+							active,
+						} ).then( ( saved ) => {
+							keep( saved );
+							return saved.active;
+						} )
+					}
+					onError={ fail }
+				/>
 			),
 		},
 		{
@@ -234,19 +259,14 @@ export function ShippingScreen() {
 			label: __( 'Prices from', 'orillacart' ),
 			render: summary,
 		},
-		{
-			id: 'position',
-			label: __( 'Order', 'orillacart' ),
-			align: 'end',
-			render: ( carrier ) => String( carrier.position ),
-		},
+		position,
 	];
 
 	return (
 		<Page
 			title={ __( 'Shipping', 'orillacart' ) }
 			description={ __(
-				'Checkout offers every rate whose regions include the address and whose limits the order fits, carriers in their order.',
+				'Checkout offers every rate whose regions include the address and whose limits the order fits, carriers in this order.',
 				'orillacart'
 			) }
 			actions={
@@ -272,7 +292,7 @@ export function ShippingScreen() {
 					methods={ methods }
 					onClose={ () => setEditing( null ) }
 					onSaved={ ( saved ) => {
-						replace( saved );
+						keep( saved );
 						setEditing( saved.id );
 						setMessage( {
 							status: 'success',
@@ -296,7 +316,7 @@ export function ShippingScreen() {
 			<Section>
 				<DataTable
 					columns={ columns }
-					rows={ carriers }
+					rows={ shown }
 					rowKey={ ( carrier ) => carrier.id }
 					caption={ __( 'Carriers', 'orillacart' ) }
 					empty={
@@ -343,7 +363,6 @@ interface CarrierCardProps {
 const NEW_CARRIER: CarrierInput = {
 	name: '',
 	active: true,
-	position: 0,
 	rates: [],
 	method: null,
 	method_settings: {},
@@ -377,6 +396,30 @@ const NEW_PLACE: Omit< PickupLocation, 'id' > = {
 const PICKUP = '__pickup';
 
 /** A new place's id: stays the same while it is edited. */
+/**
+ * The fields the API takes, of a form or of a carrier as loaded, which also has its id.
+ *
+ * @param sent   The carrier.
+ * @param pickup Whether it is the shop's own pickup: places, no rates and no method.
+ */
+const inputOf = ( sent: CarrierInput, pickup: boolean ): CarrierInput => ( {
+	name: sent.name,
+	active: sent.active,
+	rates: sent.method === null && ! pickup ? sent.rates : [],
+	method: pickup ? null : sent.method,
+	method_settings: sent.method === null || pickup ? {} : sent.method_settings,
+	method_taxable: sent.method_taxable,
+	method_tax_group_id: sent.method_tax_group_id,
+	pickup_locations: pickup ? sent.pickup_locations : [],
+	delivery_schedule: sent.delivery_schedule,
+	classes_kept_to_their_rates: sent.classes_kept_to_their_rates,
+	delivery_min_days: pickup ? null : sent.delivery_min_days,
+	delivery_max_days: pickup ? null : sent.delivery_max_days,
+	...( sent.translations && {
+		translations: sent.translations,
+	} ),
+} );
+
 const placeId = (): string =>
 	`place-${ Date.now().toString( 36 ) }${ Math.floor(
 		Math.random() * 1296
@@ -412,37 +455,10 @@ function CarrierCard( {
 
 	const submit = ( event: FormEvent ) => {
 		event.preventDefault();
-		// Only the fields the API takes: a loaded carrier also has its id.
 		void form
 			.save(
 				( sent ) =>
-					saveCarrier( carrier?.id ?? null, {
-						name: sent.name,
-						active: sent.active,
-						position: sent.position,
-						rates:
-							sent.method === null && ! pickup ? sent.rates : [],
-						method: pickup ? null : sent.method,
-						method_settings:
-							sent.method === null || pickup
-								? {}
-								: sent.method_settings,
-						method_taxable: sent.method_taxable,
-						method_tax_group_id: sent.method_tax_group_id,
-						pickup_locations: pickup ? sent.pickup_locations : [],
-						delivery_schedule: sent.delivery_schedule,
-						classes_kept_to_their_rates:
-							sent.classes_kept_to_their_rates,
-						delivery_min_days: pickup
-							? null
-							: sent.delivery_min_days,
-						delivery_max_days: pickup
-							? null
-							: sent.delivery_max_days,
-						...( sent.translations && {
-							translations: sent.translations,
-						} ),
-					} ),
+					saveCarrier( carrier?.id ?? null, inputOf( sent, pickup ) ),
 				{ form: ( saved ) => saved }
 			)
 			.then( ( saved ) => saved && onSaved( saved ) );
@@ -516,24 +532,6 @@ function CarrierCard( {
 								value={ draft.translations }
 								onChange={ ( translations ) =>
 									setDraft( { ...draft, translations } )
-								}
-							/>
-						</FlexItem>
-						<FlexItem>
-							<TextControl
-								__next40pxDefaultSize
-								type="number"
-								min={ 0 }
-								label={ __( 'Order', 'orillacart' ) }
-								value={ String( draft.position ) }
-								onChange={ ( value ) =>
-									setDraft( {
-										...draft,
-										position: Math.max(
-											0,
-											Number.parseInt( value, 10 ) || 0
-										),
-									} )
 								}
 							/>
 						</FlexItem>

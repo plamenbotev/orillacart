@@ -50,7 +50,7 @@ export function BalanceEntries( { detail }: { detail: GiftCardDetail } ) {
 								entry.note
 							) : (
 								<a
-									href={ `admin.php?page=orillacart-orders#/orders/${ entry.order_id }` }
+									href={ `admin.php?page=orillacart-orders&order=${ entry.order_id }` }
 								>
 									{ entry.note }
 								</a>

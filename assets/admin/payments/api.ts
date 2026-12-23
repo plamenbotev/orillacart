@@ -44,7 +44,6 @@ export type PaymentTranslations = Partial<
 export interface PaymentMethodInput {
 	name: string;
 	active: boolean;
-	position: number;
 	countries: string[];
 	instructions: string;
 	receipt_note: string;
@@ -62,6 +61,21 @@ export const paymentMethodsKey = [ 'payment-methods' ] as const;
 
 export function fetchPaymentMethods(): Promise< PaymentMethod[] > {
 	return apiFetch< PaymentMethod[] >( { path: `${ BASE }/payment-methods` } );
+}
+
+/**
+ * Puts the ways to pay in the order checkout shows them.
+ *
+ * @param gateways Their ids, in that order.
+ */
+export function sortPaymentMethods(
+	gateways: string[]
+): Promise< PaymentMethod[] > {
+	return apiFetch< PaymentMethod[] >( {
+		path: `${ BASE }/payment-method-order`,
+		method: 'PUT',
+		data: { gateways },
+	} );
 }
 
 export function savePaymentMethod(

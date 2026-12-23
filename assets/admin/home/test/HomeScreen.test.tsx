@@ -16,6 +16,7 @@ const home: Home = {
 		orders: 12,
 		net: '480.00',
 		from_agents: 0,
+		net_before: '310.00',
 		series: [ 1, 2, 3, 4, 5, 6, 7 ].map( ( day ) => ( {
 			date: `2026-11-0${ day }`,
 			net: String( day * 10 ),
@@ -122,7 +123,9 @@ describe( 'HomeScreen', () => {
 		render( <HomeScreen /> );
 
 		expect( await screen.findByText( '$480.00' ) ).toBeVisible();
-		expect( screen.getByText( '12 orders' ) ).toBeVisible();
+		expect(
+			screen.getByText( '12 orders; $310.00 the week before' )
+		).toBeVisible();
 		expect( screen.queryByText( 'Through AI agents' ) ).toBeNull();
 		expect(
 			screen.getByRole( 'link', { name: '2 orders need attention' } )

@@ -421,6 +421,11 @@ body.wp-admin.wp-core-ui :is(.dataviews-view-table th, .dataviews-view-table-hea
 	margin: 0 0 var(--oc-space-4);
 }
 
+/* Clear of what stands before it, such as a list */
+* + .oc-more {
+	margin-top: var(--oc-space-4);
+}
+
 .oc-more__toggle.components-button {
 	padding: 0;
 	height: auto;
@@ -428,6 +433,24 @@ body.wp-admin.wp-core-ui :is(.dataviews-view-table th, .dataviews-view-table-hea
 
 .oc-more__body {
 	padding: var(--oc-space-4) 0 0;
+}
+
+.oc-screen .components-form-toggle.is-checked .components-form-toggle__track {
+	border-color: var(--oc-accent);
+	background-color: var(--oc-accent);
+}
+
+/* A switch in a list, with its word; the buttons that move a row */
+.oc-on-off,
+.oc-move {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--oc-space-2);
+	white-space: nowrap;
+}
+
+.oc-move {
+	gap: 0;
 }
 
 /* A badge: a status one can scan */
@@ -690,7 +713,7 @@ body.folded .oc-toasts {
 /* Home: the figures as tiles, and what needs the shop manager */
 .oc-tiles {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
 	gap: var(--oc-space-4);
 	margin: 0 0 var(--oc-space-5);
 }
@@ -740,12 +763,37 @@ body.folded .oc-toasts {
 	list-style: none;
 }
 
+/* How pressing: red is wrong now, amber will be if left, blue is the day's work */
 .oc-needs__line {
+	--oc-needs-tone: var(--oc-info);
+
 	display: flex;
-	align-items: center;
+	align-items: baseline;
 	gap: var(--oc-space-3);
 	padding: var(--oc-space-3) 0;
 	border-bottom: 1px solid #f0f0f0;
+}
+
+.oc-needs__line--attention {
+	--oc-needs-tone: var(--oc-danger);
+}
+
+.oc-needs__line--warning {
+	--oc-needs-tone: #dba617;
+}
+
+.oc-needs__line::before {
+	flex: none;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--oc-needs-tone);
+	content: "";
+}
+
+.oc-needs__line p {
+	margin: 2px 0 0;
+	color: var(--oc-text-muted);
 }
 
 .oc-needs__line:last-child {
@@ -753,6 +801,7 @@ body.folded .oc-toasts {
 }
 
 .oc-needs__line a {
+	font-weight: 600;
 	text-decoration: none;
 }
 

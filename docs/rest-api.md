@@ -595,6 +595,16 @@ A visitor asks to hear when a sold-out item is back; answered alike whether or n
   - `email` (string): required; not empty; an email; at most 254 characters
   - `variation_id` (int|null): more than 0
 
+## /carrier-order
+
+### `PUT /carrier-order`
+
+Puts the carriers in the order checkout shows them.
+
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
+- Body (JSON):
+  - `carrier_ids` (list<int>): required; 1 to 500 items; unique; each more than 0
+
 ## /carriers
 
 ### `GET /carriers`
@@ -611,7 +621,7 @@ Adds a carrier checkout offers: with its own rates, priced by an add-on's shippi
 - Body (JSON):
   - `name` (string): required; not empty; at most 100 characters
   - `active` (bool): default true
-  - `position` (int): 0 or more; default 0
+  - `position` (int|null): 0 or more; stays when left out
   - `rates` (list<SaveShippingRate>)
   - `method` (string|null): matches `/^[a-z][a-z0-9_]{0,39}$/`
   - `method_settings` (array): stays when left out
@@ -638,7 +648,7 @@ Changes a carrier: its name, whether checkout offers it, its position, and its w
 - Body (JSON):
   - `name` (string): required; not empty; at most 100 characters
   - `active` (bool): default true
-  - `position` (int): 0 or more; default 0
+  - `position` (int|null): 0 or more; stays when left out
   - `rates` (list<SaveShippingRate>)
   - `method` (string|null): matches `/^[a-z][a-z0-9_]{0,39}$/`
   - `method_settings` (array): stays when left out
@@ -1977,6 +1987,16 @@ Moves an order to another status and answers with the order. Cancelling puts the
   - `status` (string): required; one of pending_payment, on_hold, processing, shipped, completed, cancelled, failed, refunded
   - `note` (string): at most 2000 characters
 
+## /payment-method-order
+
+### `PUT /payment-method-order`
+
+Puts the ways to pay in the order checkout shows them.
+
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
+- Body (JSON):
+  - `gateways` (list<string>): required; 1 to 100 items; unique
+
 ## /payment-methods
 
 ### `GET /payment-methods`
@@ -1993,7 +2013,7 @@ Sets up a payment method: its name, whether checkout offers it and where, its fe
 - Body (JSON):
   - `name` (string): required; not empty; at most 100 characters
   - `active` (bool): default false
-  - `position` (int): 0 or more; default 0
+  - `position` (int|null): 0 or more; stays when left out
   - `countries` (list<string>)
   - `instructions` (string): at most 5000 characters
   - `receipt_note` (string): at most 5000 characters

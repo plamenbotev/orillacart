@@ -187,7 +187,6 @@ function GatewaySetup( { method: saved }: { method: PaymentMethod } ) {
 		savePaymentMethod( saved.gateway, {
 			name: saved.name,
 			active,
-			position: saved.position,
 			countries: saved.countries,
 			instructions: saved.instructions,
 			receipt_note: saved.receipt_note,

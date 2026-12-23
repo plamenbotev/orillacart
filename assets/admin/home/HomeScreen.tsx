@@ -9,7 +9,6 @@ import { money } from '../shared/money';
 import { when } from '../shared/dates';
 import type { OrderSummary } from '../orders/api';
 import {
-	Badge,
 	DataTable,
 	EmptyState,
 	Page,
@@ -78,6 +77,17 @@ export function lineText( line: NeedsYouLine ): string {
 				),
 				n
 			);
+		case 'status_critical':
+			return sprintf(
+				/* translators: %d: how many faults */
+				_n(
+					'%d fault of the shop to fix',
+					'%d faults of the shop to fix',
+					n,
+					'orillacart'
+				),
+				n
+			);
 		case 'status':
 			return sprintf(
 				/* translators: %d: how many checks */
@@ -95,7 +105,48 @@ export function lineText( line: NeedsYouLine ): string {
 }
 
 /**
- * The badge's text for a line's tone.
+ * What a line means and what to do about it, in a sentence; an add-on's line has none.
+ *
+ * @param kind What waits.
+ */
+function lineDetail( kind: string ): string {
+	switch ( kind ) {
+		case 'attention':
+			return __(
+				'Something about them went wrong; each says what.',
+				'orillacart'
+			);
+		case 'on_hold':
+			return __(
+				'They wait for their payment: has it come?',
+				'orillacart'
+			);
+		case 'ship':
+			return __( 'Paid or agreed, and ready to pack.', 'orillacart' );
+		case 'low_stock':
+			return __( 'Order more before they sell out.', 'orillacart' );
+		case 'failed_jobs':
+			return __(
+				'Such as an email or a sync that did not run: retry them or delete them.',
+				'orillacart'
+			);
+		case 'status_critical':
+			return __(
+				'Something is wrong now; each says how to fix it.',
+				'orillacart'
+			);
+		case 'status':
+			return __(
+				'Nothing is broken; each says what would be better.',
+				'orillacart'
+			);
+		default:
+			return '';
+	}
+}
+
+/**
+ * How pressing a line is, for those who do not see its colour.
  *
  * @param tone The line's tone.
  */
@@ -186,7 +237,7 @@ function Tile( {
 const ORDERS_URL = 'admin.php?page=orillacart-orders';
 
 /**
- * The Shop → Home screen (design 52): today's and the week's figures, what needs the shop manager, the latest
+ * The Shop → Home screen (design 52): what needs the shop manager, today's and the week's figures, the latest
  * orders, and what add-ons put there.
  */
 export function HomeScreen() {
@@ -282,6 +333,55 @@ export function HomeScreen() {
 							</p>
 						</Section>
 					) }
+					<Section title={ __( 'Needs you', 'orillacart' ) }>
+						{ home.needs_you.length === 0 ? (
+							<EmptyState
+								icon={ check }
+								title={ __(
+									'Nothing needs you.',
+									'orillacart'
+								) }
+								description={ __(
+									'Orders that wait, low stock, failed jobs and status warnings show here.',
+									'orillacart'
+								) }
+							/>
+						) : (
+							<ul className="oc-needs">
+								{ home.needs_you.map( ( line, index ) => (
+									<li
+										key={ index }
+										className={ `oc-needs__line oc-needs__line--${ line.tone }` }
+									>
+										<span className="screen-reader-text">
+											{ toneLabel( line.tone ) }
+										</span>
+										<div>
+											{ adminUrl( line.url ) ? (
+												<a
+													href={ adminUrl(
+														line.url
+													) }
+												>
+													{ lineText( line ) }
+												</a>
+											) : (
+												<strong>
+													{ lineText( line ) }
+												</strong>
+											) }
+											{ lineDetail( line.kind ) !==
+												'' && (
+												<p>
+													{ lineDetail( line.kind ) }
+												</p>
+											) }
+										</div>
+									</li>
+								) ) }
+							</ul>
+						) }
+					</Section>
 					<div className="oc-tiles">
 						<Tile
 							label={ __( 'Today', 'orillacart' ) }
@@ -302,14 +402,15 @@ export function HomeScreen() {
 							label={ __( 'Last 7 days', 'orillacart' ) }
 							value={ money( home.week.net, home.currency ) }
 							detail={ sprintf(
-								/* translators: %d: how many orders */
+								/* translators: 1: how many orders, 2: an amount of money */
 								_n(
-									'%d order',
-									'%d orders',
+									'%1$d order; %2$s the week before',
+									'%1$d orders; %2$s the week before',
 									home.week.orders,
 									'orillacart'
 								),
-								home.week.orders
+								home.week.orders,
+								money( home.week.net_before, home.currency )
 							) }
 							url="admin.php?page=orillacart-reports"
 						>
@@ -358,47 +459,6 @@ export function HomeScreen() {
 							/>
 						) ) }
 					</div>
-					<Section title={ __( 'Needs you', 'orillacart' ) }>
-						{ home.needs_you.length === 0 ? (
-							<EmptyState
-								icon={ check }
-								title={ __(
-									'Nothing needs you.',
-									'orillacart'
-								) }
-								description={ __(
-									'Orders that wait, low stock, failed jobs and status warnings show here.',
-									'orillacart'
-								) }
-							/>
-						) : (
-							<ul className="oc-needs">
-								{ home.needs_you.map( ( line, index ) => (
-									<li
-										key={ index }
-										className={ `oc-needs__line oc-needs__line--${ line.tone }` }
-									>
-										<Badge
-											tone={
-												line.tone === 'attention'
-													? 'danger'
-													: line.tone
-											}
-										>
-											{ toneLabel( line.tone ) }
-										</Badge>
-										{ adminUrl( line.url ) ? (
-											<a href={ adminUrl( line.url ) }>
-												{ lineText( line ) }
-											</a>
-										) : (
-											<span>{ lineText( line ) }</span>
-										) }
-									</li>
-								) ) }
-							</ul>
-						) }
-					</Section>
 					<Section
 						title={ __( 'Latest orders', 'orillacart' ) }
 						action={

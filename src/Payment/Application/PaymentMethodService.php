@@ -10,6 +10,7 @@ use OrillaCart\Extension\Settings;
 use OrillaCart\Extension\TestsSettings;
 use OrillaCart\Payment\Application\Dto\PaymentMethodView;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
+use OrillaCart\Payment\Application\Dto\SortPaymentMethods;
 use OrillaCart\Payment\Application\Dto\TestPaymentSettings;
 use OrillaCart\Payment\Domain\PaymentMethod;
 use OrillaCart\Payment\Domain\PaymentMethodNotFound;
@@ -80,7 +81,7 @@ final readonly class PaymentMethodService
         if ($missing !== null) {
             throw new PaymentRuleViolation('%1$s needs "%2$s" before it can be turned on.', 'orillacart_payment_method_incomplete', values: [$command->name, $missing->label]);
         }
-        $method->change($command->name, $command->active, $command->position, $command->countries, new PaymentMethodTexts($command->instructions, $command->receiptNote), $settings);
+        $method->change($command->name, $command->active, $command->position ?? $method->position(), $command->countries, new PaymentMethodTexts($command->instructions, $command->receiptNote), $settings);
         $method->holdSettingsFor(HeldSettings::holder($found));
         $method->chargeFee(Money::of($command->fee), $command->feePercent, $command->feeLabel);
         // The method and its words' translations together, or neither; a new method has its id once saved.
@@ -91,6 +92,32 @@ final readonly class PaymentMethodService
         $this->packages->changed(PaymentMethodPackages::KIND, $method->id() ?? 0);
 
         return $this->view($found, $method);
+    }
+
+    /**
+     * Puts them in the order given; those it leaves out follow, in theirs.
+     *
+     * @return list<PaymentMethodView> by position
+     *
+     * @throws PaymentMethodNotFound for an unknown gateway
+     */
+    public function sort(SortPaymentMethods $command): array
+    {
+        foreach ($command->gateways as $gateway) {
+            $this->gateways->get($gateway);
+        }
+        $now = array_map(static fn(PaymentMethodView $method): string => $method->gateway, $this->methods());
+        $this->transactions->run(function () use ($command, $now): void {
+            foreach ([...$command->gateways, ...array_values(array_diff($now, $command->gateways))] as $index => $gateway) {
+                $method = $this->method($this->gateways->get($gateway));
+                if ($method->position() !== $index + 1) {
+                    $method->moveTo($index + 1);
+                    $this->methods->save($method);
+                }
+            }
+        });
+
+        return $this->methods();
     }
 
     /**

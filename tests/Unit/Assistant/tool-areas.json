@@ -239,6 +239,8 @@
     "show_tax_settings": "Tax",
     "show_taxes_report": "Reports",
     "show_test_data": "Customers",
+    "sort_carriers": "Shipping",
+    "sort_payment_methods": "Payment",
     "start_product_import": "Exchange",
     "stock_history": "Catalog",
     "test_payment_method": "Payment",

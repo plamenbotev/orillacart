@@ -6,6 +6,7 @@ import { exemptionFileUrl } from '../shared/exports';
 import { useConfirm } from '../shared/useConfirm';
 import { remember, useServer } from '../shared/query';
 import { useForm } from '../shared/useForm';
+import { Badge, Section, type Tone } from '../shared/ui';
 import {
 	addTaxExemption,
 	approveTaxExemption,
@@ -29,6 +30,12 @@ const STATUS_LABELS: Record< TaxExemption[ 'status' ], string > = {
 	pending: __( 'Sent by the customer: check it', 'orillacart' ),
 	approved: __( 'Approved', 'orillacart' ),
 	refused: __( 'Refused', 'orillacart' ),
+};
+
+const STATUS_TONES: Record< TaxExemption[ 'status' ], Tone > = {
+	pending: 'warning',
+	approved: 'success',
+	refused: 'neutral',
 };
 
 /** The form of a new exemption: the regions as typed, separated by commas. */
@@ -67,33 +74,61 @@ export function TaxExemptions( {
 	const form = useForm( EMPTY, { onError } );
 	const { draft, busy } = form;
 	const [ confirmation, confirm ] = useConfirm();
+	const [ adding, setAdding ] = useState( false );
 
 	return (
-		<>
+		<Section
+			title={ __( 'Tax exemptions', 'orillacart' ) }
+			action={
+				<Button
+					variant="tertiary"
+					size="compact"
+					aria-expanded={ adding }
+					onClick={ () => {
+						form.reset( EMPTY );
+						setAdding( ! adding );
+					} }
+				>
+					{ adding
+						? __( 'Cancel', 'orillacart' )
+						: __( 'Add an exemption', 'orillacart' ) }
+				</Button>
+			}
+		>
 			{ confirmation }
+			{ exemptions.length === 0 && ! adding && (
+				<p className="oc-muted">
+					{ __(
+						'None: the customer’s orders are taxed as everyone’s.',
+						'orillacart'
+					) }
+				</p>
+			) }
 			<ul className="orillacart-notes">
 				{ exemptions.map( ( exemption ) => (
 					<li key={ exemption.id }>
 						<p>
-							{ REASON_LABELS[ exemption.reason ] } ·{ ' ' }
-							{ exemption.certificate } ·{ ' ' }
+							<strong>
+								{ REASON_LABELS[ exemption.reason ] }
+							</strong>
+							{ ` ${ exemption.certificate } ` }
+							<Badge tone={ STATUS_TONES[ exemption.status ] }>
+								{ STATUS_LABELS[ exemption.status ] }
+							</Badge>
+						</p>
+						<p>
 							{ exemption.regions.length === 0
 								? __( 'Everywhere', 'orillacart' )
 								: exemption.regions.join( ', ' ) }
 							{ exemption.expires_on !== null &&
-								` · ${ __( 'until', 'orillacart' ) } ${
+								`, ${ __( 'until', 'orillacart' ) } ${
 									exemption.expires_on
 								}` }
-						</p>
-						<p>
-							<strong>
-								{ STATUS_LABELS[ exemption.status ] }
-							</strong>
 							{ exemption.refusal !== null &&
-								` · ${ exemption.refusal }` }
+								`. ${ exemption.refusal }` }
 							{ exemption.file !== null && (
 								<>
-									{ ' · ' }
+									{ ' ' }
 									<a
 										href={ exemptionFileUrl(
 											customerId,
@@ -157,79 +192,88 @@ export function TaxExemptions( {
 					</li>
 				) ) }
 			</ul>
-			<SelectControl
-				__next40pxDefaultSize
-				label={ __( 'Reason', 'orillacart' ) }
-				value={ draft.reason }
-				options={ EXEMPTION_REASONS.map( ( value ) => ( {
-					value,
-					label: REASON_LABELS[ value ],
-				} ) ) }
-				onChange={ ( reason ) => form.edit( 'reason', reason ) }
-			/>
-			<TextControl
-				__next40pxDefaultSize
-				label={ __( 'Certificate number', 'orillacart' ) }
-				value={ draft.certificate }
-				onChange={ ( certificate ) =>
-					form.edit( 'certificate', certificate )
-				}
-			/>
-			<TextControl
-				__next40pxDefaultSize
-				label={ __( 'Where it holds', 'orillacart' ) }
-				help={ __(
-					'Countries and states, such as US-TX, US-CA or DE, separated by commas. Empty for everywhere.',
-					'orillacart'
-				) }
-				value={ draft.regions }
-				onChange={ ( regions ) => form.edit( 'regions', regions ) }
-			/>
-			<TextControl
-				__next40pxDefaultSize
-				type="date"
-				label={ __( 'Expires after', 'orillacart' ) }
-				help={ __(
-					'Its last day; empty when it does not expire.',
-					'orillacart'
-				) }
-				value={ draft.expires_on ?? '' }
-				onChange={ ( day ) =>
-					form.edit( 'expires_on', day === '' ? null : day )
-				}
-			/>
-			<TextControl
-				__next40pxDefaultSize
-				label={ __( 'Note', 'orillacart' ) }
-				value={ draft.note }
-				onChange={ ( note ) => form.edit( 'note', note ) }
-			/>
-			<Button
-				variant="secondary"
-				isBusy={ busy }
-				disabled={ busy || draft.certificate.trim() === '' }
-				onClick={ () =>
-					void form.save(
-						( sent ) =>
-							addTaxExemption( customerId, {
-								...sent,
-								regions: sent.regions
-									.split( ',' )
-									.map( ( region ) =>
-										region.trim().toUpperCase()
-									)
-									.filter( ( region ) => region !== '' ),
-							} ).then( ( added ) => {
-								shown( ( list ) => [ added, ...list ] );
-								return added;
-							} ),
-						{ form: () => EMPTY }
-					)
-				}
-			>
-				{ __( 'Add exemption', 'orillacart' ) }
-			</Button>
-		</>
+			{ adding && (
+				<>
+					<SelectControl
+						__next40pxDefaultSize
+						label={ __( 'Reason', 'orillacart' ) }
+						value={ draft.reason }
+						options={ EXEMPTION_REASONS.map( ( value ) => ( {
+							value,
+							label: REASON_LABELS[ value ],
+						} ) ) }
+						onChange={ ( reason ) => form.edit( 'reason', reason ) }
+					/>
+					<TextControl
+						__next40pxDefaultSize
+						label={ __( 'Certificate number', 'orillacart' ) }
+						value={ draft.certificate }
+						onChange={ ( certificate ) =>
+							form.edit( 'certificate', certificate )
+						}
+					/>
+					<TextControl
+						__next40pxDefaultSize
+						label={ __( 'Where it holds', 'orillacart' ) }
+						help={ __(
+							'Countries and states, such as US-TX, US-CA or DE, separated by commas. Empty for everywhere.',
+							'orillacart'
+						) }
+						value={ draft.regions }
+						onChange={ ( regions ) =>
+							form.edit( 'regions', regions )
+						}
+					/>
+					<TextControl
+						__next40pxDefaultSize
+						type="date"
+						label={ __( 'Expires after', 'orillacart' ) }
+						help={ __(
+							'Its last day; empty when it does not expire.',
+							'orillacart'
+						) }
+						value={ draft.expires_on ?? '' }
+						onChange={ ( day ) =>
+							form.edit( 'expires_on', day === '' ? null : day )
+						}
+					/>
+					<TextControl
+						__next40pxDefaultSize
+						label={ __( 'Note', 'orillacart' ) }
+						value={ draft.note }
+						onChange={ ( note ) => form.edit( 'note', note ) }
+					/>
+					<Button
+						variant="secondary"
+						isBusy={ busy }
+						disabled={ busy || draft.certificate.trim() === '' }
+						onClick={ () =>
+							void form.save(
+								( sent ) =>
+									addTaxExemption( customerId, {
+										...sent,
+										regions: sent.regions
+											.split( ',' )
+											.map( ( region ) =>
+												region.trim().toUpperCase()
+											)
+											.filter(
+												( region ) => region !== ''
+											),
+									} ).then( ( added ) => {
+										shown( ( list ) => [ added, ...list ] );
+										setAdding( false );
+										return added;
+									} ),
+								{ form: () => EMPTY }
+							)
+						}
+					>
+						{ __( 'Add exemption', 'orillacart' ) }
+					</Button>
+				</>
+			) }
+		</Section>
 	);
 }
 

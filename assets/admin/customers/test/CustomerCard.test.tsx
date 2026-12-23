@@ -77,8 +77,77 @@ const CREDIT = {
 	],
 };
 
+const NO_ORDERS = { orders: [], total: 0, page: 1, pages: 1 };
+
 describe( 'CustomerCard', () => {
 	afterEach( () => mockedFetch.mockReset() );
+
+	it( 'shows their orders first, a page at a time, and the credit form only when asked', async () => {
+		const asked: string[] = [];
+		mockedFetch.mockImplementation( ( options ) => {
+			const { path } = options as Request;
+			if ( path.startsWith( '/orillacart/v1/orders?' ) ) {
+				asked.push( path );
+				return Promise.resolve( {
+					orders: [
+						{
+							number: 41,
+							status: 'processing',
+							placed_at: '2026-10-20T10:00:00+00:00',
+							total: '25',
+							currency: 'EUR',
+							needs_attention: true,
+						},
+					],
+					total: 11,
+					page: 1,
+					pages: 2,
+				} );
+			}
+			return Promise.resolve(
+				path.endsWith( '/store-credit' )
+					? {
+							...CREDIT,
+							entries: [
+								{ ...CREDIT.entries[ 0 ], order_id: 41 },
+							],
+						}
+					: []
+			);
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render(
+			<CustomerCard
+				groups={ [] }
+				customer={ ADA }
+				onSaved={ () => undefined }
+				onError={ ( error ) => {
+					throw error;
+				} }
+			/>
+		);
+
+		expect(
+			await screen.findByRole( 'heading', { name: '11 orders' } )
+		).toBeVisible();
+		const link = 'admin.php?page=orillacart-orders&order=41';
+		expect( screen.getByRole( 'link', { name: '#41' } ) ).toHaveAttribute(
+			'href',
+			link
+		);
+		expect( screen.getByText( 'Needs attention' ) ).toBeVisible();
+		await user.click( screen.getByRole( 'button', { name: 'Older' } ) );
+		expect( asked.at( -1 ) ).toContain( 'customer_id=3&page=2' );
+
+		expect(
+			await screen.findByRole( 'link', { name: 'Sorry for the wait' } )
+		).toHaveAttribute( 'href', link );
+		expect( screen.queryByLabelText( 'Why' ) ).toBeNull();
+		await user.click(
+			screen.getByRole( 'button', { name: 'Add or take off' } )
+		);
+		expect( screen.getByLabelText( 'Why' ) ).toBeVisible();
+	} );
 
 	it( 'adds an address for shipping and removes one', async () => {
 		mockedFetch.mockImplementation( ( options ) => {
@@ -94,6 +163,9 @@ describe( 'CustomerCard', () => {
 				request.path.endsWith( '/tax-exemptions' )
 			) {
 				return Promise.resolve( [] );
+			}
+			if ( request.path.startsWith( '/orillacart/v1/orders?' ) ) {
+				return Promise.resolve( NO_ORDERS );
 			}
 			return Promise.resolve( ADA );
 		} );
@@ -111,9 +183,9 @@ describe( 'CustomerCard', () => {
 		);
 
 		expect(
-			screen.getByText(
-				'Ada Lovelace, 1 Vitosha Blvd, 1000 Sofia, BG · Billing · Shipping'
-			)
+			screen.getByText( 'Ada Lovelace, 1 Vitosha Blvd, 1000 Sofia, BG', {
+				exact: false,
+			} )
 		).toBeVisible();
 		await user.click(
 			screen.getByRole( 'button', { name: 'Add an address' } )

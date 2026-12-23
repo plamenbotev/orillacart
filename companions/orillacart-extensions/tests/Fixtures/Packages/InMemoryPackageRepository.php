@@ -39,6 +39,13 @@ final class InMemoryPackageRepository implements PackageRepository
         return $row === null ? null : $this->held->of($slug, $row['id'], $row['revision'], $row['values'], static fn(): array => array_values($row['files']));
     }
 
+    public function locked(string $slug): ?Package
+    {
+        $this->transactions?->locked("package:{$slug}");
+
+        return $this->find($slug);
+    }
+
     public function save(Package $package): void
     {
         $this->written('An extension');

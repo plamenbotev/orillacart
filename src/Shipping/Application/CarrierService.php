@@ -20,6 +20,7 @@ use OrillaCart\Shipping\Application\Dto\SaveCarrier;
 use OrillaCart\Shipping\Application\Dto\SavePickupLocation;
 use OrillaCart\Shipping\Application\Dto\SaveRange;
 use OrillaCart\Shipping\Application\Dto\SaveShippingRate;
+use OrillaCart\Shipping\Application\Dto\SortCarriers;
 use OrillaCart\Shipping\Application\Dto\TestShippingSettings;
 use OrillaCart\Shipping\Domain\Carrier;
 use OrillaCart\Shipping\Domain\CarrierNotFound;
@@ -82,7 +83,7 @@ final readonly class CarrierService
     public function create(SaveCarrier $command): CarrierView
     {
         $texts = $this->texts->check($command);
-        $carrier = new Carrier($command->name, $command->active, $command->position);
+        $carrier = new Carrier($command->name, $command->active, $command->position ?? 1 + max([0, ...array_map(static fn(Carrier $other): int => $other->position(), $this->carriers->all())]));
         $this->price($carrier, $command);
         $carrier->scheduleDeliveries($command->deliverySchedule?->toSchedule());
         $carrier->takeDeliveryDays(self::window($command));
@@ -104,13 +105,36 @@ final readonly class CarrierService
         $placesBefore = ShippingTexts::placeIds($carrier);
         $carrier->rename($command->name);
         $carrier->activate($command->active);
-        $carrier->moveTo($command->position);
+        $carrier->moveTo($command->position ?? $carrier->position());
         $this->price($carrier, $command);
         $carrier->scheduleDeliveries($command->deliverySchedule?->toSchedule());
         $carrier->takeDeliveryDays(self::window($command));
         $carrier->keepClassesToTheirRates($command->classesKeptToTheirRates);
 
         return $this->save($carrier, $texts, $ratesBefore, $placesBefore);
+    }
+
+    /**
+     * Puts them in the order given; those it leaves out follow, in theirs.
+     *
+     * @return list<CarrierView> in checkout order
+     *
+     * @throws CarrierNotFound
+     */
+    public function sort(SortCarriers $command): array
+    {
+        $given = array_map($this->get(...), $command->carrierIds);
+        $rest = array_filter($this->carriers->all(), static fn(Carrier $carrier): bool => !\in_array($carrier->id(), $command->carrierIds, true));
+        $this->transactions->run(function () use ($given, $rest): void {
+            foreach ([...$given, ...array_values($rest)] as $index => $carrier) {
+                if ($carrier->position() !== $index + 1) {
+                    $carrier->moveTo($index + 1);
+                    $this->carriers->save($carrier);
+                }
+            }
+        });
+
+        return $this->carriers();
     }
 
     /**

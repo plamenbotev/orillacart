@@ -2,8 +2,11 @@ import '@testing-library/jest-dom';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
+import { readdirSync } from 'fs';
+import { join } from 'path';
 
 import { EmailsScreen } from '../EmailsScreen';
+import { templateLabel } from '../templates';
 import { lastWrite } from '../../shared/testing';
 import { hasUnsavedChanges } from '../../shared/useUnsavedChanges';
 import { forgetContentLanguages } from '../../shared/Translations';
@@ -42,6 +45,18 @@ function serve( answer: ( request: Request ) => unknown ) {
 }
 
 describe( 'EmailsScreen', () => {
+	it( 'names every template in words', () => {
+		const files = readdirSync(
+			join( __dirname, '../../../../templates/emails' )
+		)
+			.filter( ( file ) => file.endsWith( '.html.twig' ) )
+			.map( ( file ) => file.replace( '.html.twig', '' ) );
+		expect( files ).toContain( 'layout' );
+		expect(
+			files.filter( ( name ) => templateLabel( name ) === name )
+		).toEqual( [] );
+	} );
+
 	afterEach( () => mockedFetch.mockReset() );
 	beforeEach( () => forgetContentLanguages() );
 
@@ -182,7 +197,7 @@ describe( 'EmailsScreen', () => {
 		render( <EmailsScreen /> );
 
 		await user.click(
-			await screen.findByRole( 'button', { name: 'Edit' } )
+			await screen.findByRole( 'button', { name: 'Edit: Order shipped' } )
 		);
 		const source = await screen.findByLabelText( 'Template (Twig)' );
 		expect( screen.getByRole( 'button', { name: 'Save' } ) ).toBeDisabled();
@@ -227,7 +242,7 @@ describe( 'EmailsScreen', () => {
 		const user = userEvent.setup( { delay: null } );
 		render( <EmailsScreen /> );
 		await user.click(
-			await screen.findByRole( 'button', { name: 'Edit' } )
+			await screen.findByRole( 'button', { name: 'Edit: Order shipped' } )
 		);
 		const send = await screen.findByRole( 'button', {
 			name: 'Send me a test',
@@ -270,7 +285,7 @@ describe( 'EmailsScreen', () => {
 		const user = userEvent.setup( { delay: null } );
 		render( <EmailsScreen /> );
 		await user.click(
-			await screen.findByRole( 'button', { name: 'Edit' } )
+			await screen.findByRole( 'button', { name: 'Edit: Order shipped' } )
 		);
 		const source = await screen.findByLabelText( 'Template (Twig)' );
 		const preview = ( html: string ) => ( {
@@ -318,7 +333,7 @@ describe( 'EmailsScreen', () => {
 		render( <EmailsScreen /> );
 
 		await user.click(
-			await screen.findByRole( 'button', { name: 'Edit' } )
+			await screen.findByRole( 'button', { name: 'Edit: Order shipped' } )
 		);
 		await screen.findByLabelText( 'Template (Twig)' );
 		await user.click( screen.getByRole( 'button', { name: 'Preview' } ) );
@@ -381,7 +396,7 @@ describe( 'EmailsScreen', () => {
 		render( <EmailsScreen /> );
 
 		await user.click(
-			await screen.findByRole( 'button', { name: 'Edit' } )
+			await screen.findByRole( 'button', { name: 'Edit: Order shipped' } )
 		);
 		await user.selectOptions(
 			await screen.findByLabelText( 'Language' ),

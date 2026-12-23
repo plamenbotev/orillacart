@@ -22,8 +22,10 @@ final readonly class SavePaymentMethod
         #[Assert\Length(max: PaymentMethod::MAX_NAME_LENGTH)]
         public string $name,
         public bool $active = false,
+        /** Its place at checkout, lowest first; left out, it stays where it is. */
         #[Assert\PositiveOrZero]
-        public int $position = 0,
+        #[StaysWhenLeftOut]
+        public ?int $position = null,
         #[Assert\All([new Assert\Regex(pattern: '/^[A-Z]{2}$/', message: 'Use a country code such as "BG".')])]
         public array $countries = [],
         #[Assert\Length(max: PaymentMethod::MAX_TEXT_LENGTH)]

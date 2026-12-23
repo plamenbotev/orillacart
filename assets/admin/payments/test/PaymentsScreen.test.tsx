@@ -76,6 +76,11 @@ const cash = {
 	notification_url: null,
 };
 
+const COUNTRIES = [
+	{ code: 'BG', name: 'Bulgaria', in_eu: true, has_states: false },
+	{ code: 'RO', name: 'Romania', in_eu: true, has_states: false },
+];
+
 type Request = { path: string; method?: string; data?: unknown };
 
 describe( 'PaymentsScreen', () => {
@@ -84,6 +89,9 @@ describe( 'PaymentsScreen', () => {
 	it( 'sets up a method without ever showing a saved secret', async () => {
 		mockedFetch.mockImplementation( ( options ) => {
 			const request = options as Request;
+			if ( request.path === '/orillacart/v1/countries' ) {
+				return Promise.resolve( COUNTRIES );
+			}
 			return request.method === undefined
 				? Promise.resolve( [ cash, paypal ] )
 				: Promise.resolve( {
@@ -113,7 +121,7 @@ describe( 'PaymentsScreen', () => {
 		);
 		await screen.findByRole( 'heading', { name: 'Cash on delivery' } );
 		const countries = screen.getAllByLabelText( 'Billing countries' )[ 0 ];
-		await user.type( countries as HTMLElement, 'bg, ro' );
+		await user.type( countries as HTMLElement, 'bg,Romania,' );
 		const fee = screen.getAllByLabelText( 'Fixed amount' )[ 0 ];
 		await user.clear( fee as HTMLElement );
 		await user.type( fee as HTMLElement, '2' );
@@ -136,6 +144,49 @@ describe( 'PaymentsScreen', () => {
 				fee_percent: '0',
 			},
 		} );
+	} );
+
+	it( 'turns a way to pay on in the list, and moves one up', async () => {
+		let list = [ cash, paypal ];
+		mockedFetch.mockImplementation( ( options ) => {
+			const request = options as Request;
+			if ( request.path === '/orillacart/v1/payment-method-order' ) {
+				const { gateways } = request.data as { gateways: string[] };
+				list = gateways.map( ( id ) =>
+					list.find( ( one ) => one.gateway === id )!
+				);
+				return Promise.resolve( list );
+			}
+			return Promise.resolve(
+				request.method === undefined
+					? list
+					: { ...cash, ...( request.data as object ) }
+			);
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render( <PaymentsScreen /> );
+
+		await user.click(
+			await screen.findByRole( 'checkbox', { name: 'Cash on delivery' } )
+		);
+		expect( lastWrite( mockedFetch ) ).toMatchObject( {
+			path: '/orillacart/v1/payment-methods/cash_on_delivery',
+			data: { active: ! cash.active, name: 'Cash on delivery' },
+		} );
+
+		await user.click(
+			screen.getByRole( 'button', { name: 'Move PayPal up' } )
+		);
+		expect( lastWrite( mockedFetch ) ).toEqual( {
+			path: '/orillacart/v1/payment-method-order',
+			method: 'PUT',
+			data: { gateways: [ 'paypal', 'cash_on_delivery' ] },
+		} );
+		expect(
+			screen
+				.getAllByRole( 'checkbox' )
+				.map( ( one ) => one.getAttribute( 'aria-label' ) )
+		).toEqual( [ 'PayPal', 'Cash on delivery' ] );
 	} );
 
 	it( 'compares the fees as numbers, so a saved fee is not a change', async () => {

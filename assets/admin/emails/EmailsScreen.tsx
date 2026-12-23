@@ -1,19 +1,15 @@
 import {
 	Button,
-	Card,
-	CardBody,
-	CardHeader,
-	CheckboxControl,
 	ComboboxControl,
+	FormToggle,
 	Notice,
 	TextControl,
 } from '@wordpress/components';
 import { useState } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import type { FormEvent } from 'react';
 
 import { couponKeys, fetchCoupons } from '../coupons/api';
-import { EMAIL_LABELS } from '../orders/labels';
 import { errorMessage } from '../shared/api';
 import { useLeaveGuard } from '../shared/useLeaveGuard';
 import { reload, remember, useSearch, useServer } from '../shared/query';
@@ -29,11 +25,76 @@ import {
 import './emails.css';
 import { TemplateEditor } from './TemplateEditor';
 import { templateLabel } from './templates';
-import { Page, Skeleton } from '../shared/ui';
+import {
+	Badge,
+	DataTable,
+	Field,
+	Page,
+	SaveBar,
+	Section,
+	Skeleton,
+} from '../shared/ui';
 
 type Message = { status: 'success' | 'error'; text: string } | null;
 
 const NO_TEMPLATES: EmailTemplate[] = [];
+
+const FORM = 'orillacart-email-settings';
+
+/** The emails that are sent some time after something, which the shop chooses. */
+const REMINDERS = [ 'payment_reminder', 'cart_reminder' ];
+
+/**
+ * An email's name for the shop: its template's.
+ *
+ * @param kind The email.
+ */
+const emailLabel = ( kind: string ) =>
+	templateLabel( kind.replaceAll( '_', '-' ) );
+
+/**
+ * Says that the shop wrote a template itself.
+ *
+ * @param props
+ * @param props.template The template.
+ */
+function Edited( { template }: { template: EmailTemplate | undefined } ) {
+	return template?.edited ? (
+		<Badge tone="info">{ __( 'The shop’s own', 'orillacart' ) }</Badge>
+	) : null;
+}
+
+/**
+ * Opens a template.
+ *
+ * @param props
+ * @param props.template The template; none for an email without one.
+ * @param props.of       What it is, for those who do not see the row.
+ * @param props.onEdit   Receives its name.
+ */
+function EditTemplate( {
+	template,
+	of,
+	onEdit,
+}: {
+	template: EmailTemplate | undefined;
+	of: string;
+	onEdit: ( name: string ) => void;
+} ) {
+	return template === undefined ? null : (
+		<Button
+			variant="link"
+			aria-label={ sprintf(
+				/* translators: %s: the email whose text is edited, such as Order shipped */
+				__( 'Edit: %s', 'orillacart' ),
+				of
+			) }
+			onClick={ () => onEdit( template.name ) }
+		>
+			{ __( 'Edit', 'orillacart' ) }
+		</Button>
+	);
+}
 
 /**
  * The Shop → Emails screen: who the shop's emails come from, where the shop's own go, which are sent, and the
@@ -73,6 +134,10 @@ export function EmailsScreen() {
 	const templates =
 		useServer( emailKeys.templates, fetchEmailTemplates ).data ??
 		NO_TEMPLATES;
+	const templateOf = ( kind: string ) =>
+		templates.find(
+			( template ) => template.name === kind.replaceAll( '_', '-' )
+		);
 	const closeTemplate = () => {
 		setEditing( null );
 		// The list says which templates the shop has written.
@@ -144,12 +209,9 @@ export function EmailsScreen() {
 	return (
 		<Page title={ __( 'Emails', 'orillacart' ) }>
 			{ notice }
-			<form onSubmit={ submit }>
-				<Card className="orillacart-card">
-					<CardHeader>
-						<h2>{ __( 'Sender', 'orillacart' ) }</h2>
-					</CardHeader>
-					<CardBody>
+			<form id={ FORM } onSubmit={ submit }>
+				<Section title={ __( 'Sender', 'orillacart' ) }>
+					<Field size="l">
 						<TextControl
 							__next40pxDefaultSize
 							label={ __( 'From name', 'orillacart' ) }
@@ -162,6 +224,8 @@ export function EmailsScreen() {
 								} )
 							}
 						/>
+					</Field>
+					<Field size="l">
 						<TextControl
 							__next40pxDefaultSize
 							type="email"
@@ -175,6 +239,8 @@ export function EmailsScreen() {
 								} )
 							}
 						/>
+					</Field>
+					<Field size="l">
 						<TextControl
 							__next40pxDefaultSize
 							type="email"
@@ -191,31 +257,82 @@ export function EmailsScreen() {
 								} )
 							}
 						/>
-					</CardBody>
-				</Card>
-				<Card className="orillacart-card">
-					<CardHeader>
-						<h2>{ __( 'Emails sent', 'orillacart' ) }</h2>
-					</CardHeader>
-					<CardBody>
-						{ settings.kinds.map( ( kind ) => (
-							<CheckboxControl
-								key={ kind }
-								label={ EMAIL_LABELS[ kind ] ?? kind }
-								checked={ ! settings.disabled.includes( kind ) }
-								onChange={ ( on ) =>
-									setSettings( {
-										...settings,
-										disabled: on
-											? settings.disabled.filter(
-													( current ) =>
-														current !== kind
-												)
-											: [ ...settings.disabled, kind ],
-									} )
-								}
-							/>
-						) ) }
+					</Field>
+				</Section>
+				<Section
+					title={ __( 'Emails sent', 'orillacart' ) }
+					description={ __(
+						'Switch off the ones you do not want. Edit opens what the email says.',
+						'orillacart'
+					) }
+				>
+					<DataTable
+						caption={ __( 'Emails sent', 'orillacart' ) }
+						columns={ [
+							{
+								id: 'on',
+								label: __( 'Sent', 'orillacart' ),
+								width: '5rem',
+								render: ( kind ) => (
+									<FormToggle
+										aria-label={ emailLabel( kind ) }
+										checked={
+											! settings.disabled.includes( kind )
+										}
+										onChange={ () =>
+											setSettings( {
+												...settings,
+												disabled:
+													settings.disabled.includes(
+														kind
+													)
+														? settings.disabled.filter(
+																( current ) =>
+																	current !==
+																	kind
+															)
+														: [
+																...settings.disabled,
+																kind,
+															],
+											} )
+										}
+									/>
+								),
+							},
+							{
+								id: 'email',
+								label: __( 'Email', 'orillacart' ),
+								render: ( kind ) => (
+									<>
+										{ emailLabel( kind ) }{ ' ' }
+										<Edited
+											template={ templateOf( kind ) }
+										/>
+									</>
+								),
+							},
+							{
+								id: 'edit',
+								label: '',
+								align: 'end',
+								render: ( kind ) => (
+									<EditTemplate
+										template={ templateOf( kind ) }
+										of={ emailLabel( kind ) }
+										onEdit={ setEditing }
+									/>
+								),
+							},
+						] }
+						rows={ settings.kinds }
+						rowKey={ ( kind ) => kind }
+					/>
+				</Section>
+				{ REMINDERS.some(
+					( kind ) => ! settings.disabled.includes( kind )
+				) && (
+					<Section title={ __( 'Reminders', 'orillacart' ) }>
 						{ ! settings.disabled.includes(
 							'payment_reminder'
 						) && (
@@ -305,49 +422,57 @@ export function EmailsScreen() {
 								/>
 							</>
 						) }
-					</CardBody>
-				</Card>
-				<Button variant="primary" type="submit">
-					{ __( 'Save', 'orillacart' ) }
-				</Button>
+					</Section>
+				) }
+				<SaveBar
+					dirty={ form.dirty }
+					busy={ form.busy }
+					form={ FORM }
+					label={ __( 'Save', 'orillacart' ) }
+				/>
 			</form>
-			<Card className="orillacart-card">
-				<CardHeader>
-					<h2>{ __( 'Templates', 'orillacart' ) }</h2>
-				</CardHeader>
-				<CardBody>
-					<table className="oc-table">
-						<tbody>
-							{ templates.map( ( template ) => (
-								<tr key={ template.name }>
-									<td>
-										{ templateLabel( template.name ) }
-										{ template.edited && (
-											<em>
-												{ ' — ' }
-												{ __(
-													'the shop’s own',
-													'orillacart'
-												) }
-											</em>
-										) }
-									</td>
-									<td>
-										<Button
-											variant="link"
-											onClick={ () =>
-												setEditing( template.name )
-											}
-										>
-											{ __( 'Edit', 'orillacart' ) }
-										</Button>
-									</td>
-								</tr>
-							) ) }
-						</tbody>
-					</table>
-				</CardBody>
-			</Card>
+			<Section
+				title={ __( 'Other templates', 'orillacart' ) }
+				description={ __(
+					'The frame every email shares, and the emails about accounts, which are always sent.',
+					'orillacart'
+				) }
+			>
+				<DataTable
+					caption={ __( 'Other templates', 'orillacart' ) }
+					columns={ [
+						{
+							id: 'name',
+							label: __( 'Template', 'orillacart' ),
+							render: ( template ) => (
+								<>
+									{ templateLabel( template.name ) }{ ' ' }
+									<Edited template={ template } />
+								</>
+							),
+						},
+						{
+							id: 'edit',
+							label: '',
+							align: 'end',
+							render: ( template ) => (
+								<EditTemplate
+									template={ template }
+									of={ templateLabel( template.name ) }
+									onEdit={ setEditing }
+								/>
+							),
+						},
+					] }
+					rows={ templates.filter(
+						( template ) =>
+							! settings.kinds.some(
+								( kind ) => templateOf( kind ) === template
+							)
+					) }
+					rowKey={ ( template ) => template.name }
+				/>
+			</Section>
 		</Page>
 	);
 }

@@ -51,7 +51,7 @@ final readonly class Home
     /**
      * @return array{
      *     today: array{orders: int, net: string, average_order: string, items: int},
-     *     week: array{orders: int, net: string, average_order: string, items: int, from_agents: int, series: list<array{date: string, net: string, orders: int}>},
+     *     week: array{orders: int, net: string, average_order: string, items: int, from_agents: int, net_before: string, series: list<array{date: string, net: string, orders: int}>},
      *     currency: string,
      *     needs_you: list<array{kind: string, text: string, count: int, url: string, tone: string}>,
      *     setup_finished: bool,
@@ -67,7 +67,7 @@ final readonly class Home
         $key = $day->format('Y-m-d');
         $kept = $this->cache?->get($key);
         if ($kept !== null) {
-            /** @var array{today: array{orders: int, net: string, average_order: string, items: int}, week: array{orders: int, net: string, average_order: string, items: int, from_agents: int, series: list<array{date: string, net: string, orders: int}>}, currency: string, needs_you: list<array{kind: string, text: string, count: int, url: string, tone: string}>, setup_finished: bool, recent: list<object>, tiles: list<array{label: string, value: string, detail: string, url: string}>} $kept */
+            /** @var array{today: array{orders: int, net: string, average_order: string, items: int}, week: array{orders: int, net: string, average_order: string, items: int, from_agents: int, net_before: string, series: list<array{date: string, net: string, orders: int}>}, currency: string, needs_you: list<array{kind: string, text: string, count: int, url: string, tone: string}>, setup_finished: bool, recent: list<object>, tiles: list<array{label: string, value: string, detail: string, url: string}>} $kept */
             return $kept;
         }
         $overview = $this->build($day);
@@ -79,7 +79,7 @@ final readonly class Home
     /**
      * @return array{
      *     today: array{orders: int, net: string, average_order: string, items: int},
-     *     week: array{orders: int, net: string, average_order: string, items: int, from_agents: int, series: list<array{date: string, net: string, orders: int}>},
+     *     week: array{orders: int, net: string, average_order: string, items: int, from_agents: int, net_before: string, series: list<array{date: string, net: string, orders: int}>},
      *     currency: string,
      *     needs_you: list<array{kind: string, text: string, count: int, url: string, tone: string}>,
      *     setup_finished: bool,
@@ -92,13 +92,15 @@ final readonly class Home
         $today = $day->format('Y-m-d');
         $weekAgo = $day->modify('-6 days')->format('Y-m-d');
         $todaySales = $this->reports->sales(new ReportQuery($today, $today, interval: 'day', compare: ReportQuery::NONE));
-        $weekSales = $this->reports->sales(new ReportQuery($weekAgo, $today, interval: 'day', compare: ReportQuery::NONE));
+        $weekSales = $this->reports->sales(new ReportQuery($weekAgo, $today, interval: 'day', compare: ReportQuery::PREVIOUS));
 
         return [
             'today' => $this->figures($todaySales->totals->orders, $todaySales->totals->net, $todaySales->totals->averageOrder, $todaySales->totals->items),
             'week' => $this->figures($weekSales->totals->orders, $weekSales->totals->net, $weekSales->totals->averageOrder, $weekSales->totals->items) + [
                 // The orders of the week that shoppers' AI agents prepared (PLAN 669); test orders are not counted.
                 'from_agents' => $this->orders->orders(new OrderQuery(perPage: 1, placedFrom: $day->modify('-6 days')->format(\DATE_ATOM), test: 'no', source: OrderSource::AGENT), true)->total,
+                // The seven days before them, to tell a good week from a slow one.
+                'net_before' => $weekSales->previous->net ?? '0',
                 'series' => array_map(static fn(array $point): array => ['date' => $point['date'], 'net' => $point['net'], 'orders' => $point['orders']], $weekSales->series),
             ],
             'currency' => $weekSales->frame->currency,
@@ -138,9 +140,10 @@ final readonly class Home
         $line('ship', $ship, 'orders to ship', 'orders?status=processing', HomeLine::INFO);
         $line('low_stock', \count($this->lowStock->items()), 'items low in stock', 'stock');
         $line('failed_jobs', $this->jobs->failedCount(), 'background jobs failed', 'jobs');
-        $checks = array_filter($this->status->checks(), static fn(array $check): bool => $check['status'] !== 'good');
-        $critical = array_filter($checks, static fn(array $check): bool => $check['status'] === 'critical');
-        $line('status', \count($checks), 'status checks worth a look', 'status', $critical === [] ? HomeLine::WARNING : HomeLine::ATTENTION);
+        $checks = array_count_values(array_column($this->status->checks(), 'status'));
+        $critical = $checks['critical'] ?? 0;
+        $line('status_critical', $critical, 'faults of the shop to fix', 'status', HomeLine::ATTENTION);
+        $line('status', array_sum($checks) - $critical - ($checks['good'] ?? 0), 'status checks worth a look', 'status');
 
         foreach ($this->extensions->homeContributors() as $contributor) {
             foreach ($this->guarded($contributor, $contributor->needsYou(...)) as $extra) {
@@ -149,6 +152,9 @@ final readonly class Home
                 }
             }
         }
+
+        // What is wrong now comes first; the rest stays as it is above.
+        usort($lines, static fn(array $a, array $b): int => ($b['tone'] === HomeLine::ATTENTION) <=> ($a['tone'] === HomeLine::ATTENTION));
 
         return $lines;
     }

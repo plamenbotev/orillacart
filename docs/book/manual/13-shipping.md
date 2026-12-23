@@ -15,15 +15,16 @@ three places, chosen under **Prices from**:
 | A shipping method of an extension | A courier's own system quotes the price (Part III, Lesson 7) |
 
 The rule at the top of the screen says what checkout shows: **every rate whose regions include the address
-and whose limits the order fits, carriers in their order.**
+and whose limits the order fits, carriers in this order.**
 
 So you do not tell the shop which rate to use. You describe each rate truthfully, and the shop offers every
 one that fits the order in front of it.
 
 ## A carrier
 
-**Add a carrier** asks for its **Name**, where its **Prices** come **from**, whether it is **Active**, and its
-**Order** in the list at checkout.
+**Add a carrier** asks for its **Name**, where its **Prices** come **from**, and whether it is **Active**. A new one goes
+last. In the list, the switch turns a carrier on or off at once, and the arrows at the end of its row move it up or
+down, as checkout shows them.
 
 **How long it takes to deliver**: **Working days, at least** and **at most**. Product pages then tell
 shoppers by when an order arrives. Empty, they are told nothing.

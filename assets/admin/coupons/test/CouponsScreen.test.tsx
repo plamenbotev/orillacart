@@ -43,7 +43,9 @@ describe( 'CouponsScreen', () => {
 		mockedFetch.mockImplementation( ( options ) => {
 			const request = options as Request;
 			requests.push( request );
-			if ( request.path.startsWith( '/wp/v2/' ) ) {
+			if (
+				/^\/(wp\/v2|orillacart\/v1\/countries)/.test( request.path )
+			) {
 				return Promise.resolve( [] );
 			}
 			if ( request.method === 'POST' ) {

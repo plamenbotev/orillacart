@@ -5,8 +5,9 @@ does when a payment is late, fails or is disputed.
 
 ## The methods
 
-**Settings › Payments** lists the payment methods, each with its status, the countries it serves, its
-fee and its place in the order.
+**Settings › Payments** lists the payment methods, in the order checkout shows them, each with the
+countries it serves and its fee. The switch turns a method on or off at once, and the arrows at the end of its
+row move it up or down.
 
 | Method | The customer | The order |
 | --- | --- | --- |
@@ -18,8 +19,8 @@ fee and its place in the order.
 
 Extensions can add methods of their own, such as paying on account (Part II).
 
-The rule at the top of the screen says who sees what: **checkout offers the active methods that serve the
-customer's billing country, in their order.**
+The rule at the top of the screen says who sees what: **checkout offers the methods that are on and serve
+the customer's billing country, in this order.**
 
 ## What every method has
 
@@ -27,14 +28,13 @@ Open a method to set it up. All of them have:
 
 | Field | Says |
 | --- | --- |
-| **Active** | Whether checkout offers it |
+| **Active** | Whether checkout offers it: the same as the switch in the list |
 | **Name at checkout** | What the customer reads |
 | **Instructions at checkout** | Shown when the method is chosen, such as your bank details for a transfer |
 | **Note on the receipt** | Printed on the order's confirmation |
-| **Billing countries** | Country codes such as `BG`, separated by commas. Empty for every country. |
+| **Billing countries** | Picked by name, or by a code such as `BG`. Empty for every country. |
 | **Fee** | A **Fixed amount**, a **Percentage** of the items and shipping, or both. Leave both at 0 for none. |
 | **Name in the totals** | What the fee is called, such as *Cash on delivery fee* |
-| **Order** | Its place in the list at checkout, lowest first |
 
 The fee is what an order paid this way pays besides its items and shipping, and it is taxed at the default
 tax group. Before charging a fee for a way of paying, check that your country allows it; many do not for

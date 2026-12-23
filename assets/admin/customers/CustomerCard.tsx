@@ -34,6 +34,7 @@ import {
 	saveAddress,
 	setCustomerGroups,
 } from './api';
+import { CustomerOrders } from './CustomerOrders';
 import { TaxExemptions } from './TaxExemptions';
 import { shopDateTime, shopDate } from '../shared/dates';
 import { Badge, Columns, Section } from '../shared/ui';
@@ -48,8 +49,8 @@ interface CustomerCardProps {
 }
 
 /**
- * One customer: what they are worth to the shop, its notes about them, their tax exemptions, their groups and
- * their address book.
+ * One customer: what they ordered and are worth to the shop, its notes about them, their store credit and tax
+ * exemptions, their groups and their address book.
  * @param props
  * @param props.groups
  * @param props.customer
@@ -133,15 +134,17 @@ export function CustomerCard( {
 				</>
 			}
 		>
+			{ may( 'orillacart_view_orders' ) && (
+				<CustomerOrders
+					customerId={ customer.id }
+					onError={ onError }
+				/>
+			) }
 			<Section title={ __( 'Notes', 'orillacart' ) }>
 				<Notes customer={ customer } onError={ onError } />
 			</Section>
-			<Section title={ __( 'Tax exemptions', 'orillacart' ) }>
-				<TaxExemptions customerId={ customer.id } onError={ onError } />
-			</Section>
-			<Section>
-				<StoreCredit customer={ customer } onError={ onError } />
-			</Section>
+			<StoreCredit customer={ customer } onError={ onError } />
+			<TaxExemptions customerId={ customer.id } onError={ onError } />
 			<ExtensionFieldsSection
 				kind="customers"
 				id={ customer.id }
@@ -166,29 +169,44 @@ function StoreCredit( {
 	const credit =
 		useServer( key, () => fetchStoreCredit( customer.id ), { onError } )
 			.data ?? null;
+	const [ changing, setChanging ] = useState( false );
 	if ( credit === null ) {
 		return null;
 	}
 	return (
-		<>
-			<h3>
-				{ sprintf(
-					/* translators: %s: an amount of money */
-					__( 'Store credit: %s', 'orillacart' ),
-					money( credit.card.balance, credit.card.currency )
-				) }
-			</h3>
-			<p>
-				{ __(
-					'The customer pays with it at checkout, logged in. Refunds can go to it.',
-					'orillacart'
-				) }
-			</p>
-			{ may( 'orillacart_refunds' ) && (
+		<Section
+			title={ sprintf(
+				/* translators: %s: an amount of money */
+				__( 'Store credit: %s', 'orillacart' ),
+				money( credit.card.balance, credit.card.currency )
+			) }
+			description={ __(
+				'The customer pays with it at checkout, logged in. Refunds can go to it.',
+				'orillacart'
+			) }
+			action={
+				may( 'orillacart_refunds' ) && (
+					<Button
+						variant="tertiary"
+						size="compact"
+						aria-expanded={ changing }
+						onClick={ () => setChanging( ! changing ) }
+					>
+						{ changing
+							? __( 'Cancel', 'orillacart' )
+							: __( 'Add or take off', 'orillacart' ) }
+					</Button>
+				)
+			}
+		>
+			{ changing && (
 				<AdjustForm
 					onAdjust={ ( change ) =>
 						adjustStoreCredit( customer.id, change )
-							.then( ( adjusted ) => remember( key, adjusted ) )
+							.then( ( adjusted ) => {
+								remember( key, adjusted );
+								setChanging( false );
+							} )
 							.catch( ( failure: unknown ) => {
 								onError( failure );
 								throw failure;
@@ -197,7 +215,7 @@ function StoreCredit( {
 				/>
 			) }
 			<BalanceEntries detail={ credit } />
-		</>
+		</Section>
 	);
 }
 
@@ -299,7 +317,7 @@ function Notes( {
 						<small>
 							{ [ shopDateTime( note.created_at ), note.author ]
 								.filter( Boolean )
-								.join( ' · ' ) }
+								.join( ', ' ) }
 						</small>{ ' ' }
 						<Button
 							variant="link"
@@ -384,11 +402,17 @@ function AddressBook( {
 						justify="space-between"
 					>
 						<span>
-							{ oneLine( entry.address ) }
-							{ entry.billing &&
-								` · ${ __( 'Billing', 'orillacart' ) }` }
-							{ entry.shipping &&
-								` · ${ __( 'Shipping', 'orillacart' ) }` }
+							{ oneLine( entry.address ) }{ ' ' }
+							{ entry.billing && (
+								<Badge tone="neutral">
+									{ __( 'Billing', 'orillacart' ) }
+								</Badge>
+							) }{ ' ' }
+							{ entry.shipping && (
+								<Badge tone="neutral">
+									{ __( 'Shipping', 'orillacart' ) }
+								</Badge>
+							) }
 						</span>
 						<span>
 							<Button

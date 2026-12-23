@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-23T16:46:39+00:00\n"
+"POT-Creation-Date: 2026-12-23T17:22:29+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: orillacart\n"
@@ -359,8 +359,8 @@ msgstr ""
 #: build/admin/product-editor.js:12
 #: build/admin/product-editor.js:16
 #: build/admin/setup.js:6
-#: build/admin/shipping.js:10
-#: build/admin/shipping.js:15
+#: build/admin/shipping.js:12
+#: build/admin/shipping.js:17
 msgid "Price"
 msgstr ""
 
@@ -376,14 +376,14 @@ msgstr ""
 #: var/i18n/templates.php:380
 #: var/i18n/templates.php:541
 #: var/i18n/templates.php:591
+#: build/admin/customers.js:6
 #: build/admin/emails.js:4
 #: build/admin/forms.js:5
-#: build/admin/home.js:8
+#: build/admin/home.js:9
 #: build/admin/orders.js:41
 #: build/admin/orders.js:59
-#: build/admin/payments.js:8
+#: build/admin/payments.js:10
 #: build/admin/settings.js:13
-#: build/admin/shipping.js:9
 #: build/admin/shipping.js:19
 msgid "Order"
 msgstr ""
@@ -920,8 +920,8 @@ msgstr ""
 #: var/i18n/templates.php:416
 #: build/admin/blocks.js:4
 #: build/admin/blocks.js:5
-#: build/admin/customers.js:6
-#: build/admin/customers.js:11
+#: build/admin/customers.js:7
+#: build/admin/customers.js:12
 #: build/admin/forms.js:4
 #: build/admin/forms.js:5
 #: build/admin/orders.js:3
@@ -993,13 +993,13 @@ msgid "Coupons"
 msgstr ""
 
 #: src/Customers/Infrastructure/WordPress/Admin/CustomerSettingsPage.php:26
-#: build/admin/customers.js:12
+#: build/admin/customers.js:13
 msgid "Accounts and groups"
 msgstr ""
 
 #: src/Customers/Infrastructure/WordPress/Admin/CustomersPage.php:20
 #: src/Shared/WordPress/MenuGroup.php:41
-#: build/admin/customers.js:12
+#: build/admin/customers.js:13
 #: build/admin/integrations.js:3
 #: build/admin/reports.js:2
 #: build/admin/reports.js:12
@@ -1038,11 +1038,10 @@ msgstr ""
 #: var/i18n/templates.php:396
 #: var/i18n/templates.php:593
 #: build/admin/coupons.js:14
-#: build/admin/home.js:8
+#: build/admin/customers.js:6
+#: build/admin/home.js:9
 #: build/admin/orders.js:59
-#: build/admin/payments.js:8
 #: build/admin/price-rules.js:22
-#: build/admin/shipping.js:17
 #: build/admin/status.js:10
 #: build/admin/tax.js:4
 #: build/admin/tax.js:10
@@ -1064,8 +1063,9 @@ msgstr ""
 #: var/i18n/templates.php:824
 #: var/i18n/templates.php:887
 #: build/admin/blocks.js:2
-#: build/admin/customers.js:11
 #: build/admin/customers.js:12
+#: build/admin/customers.js:13
+#: build/admin/emails.js:8
 #: build/admin/orders.js:5
 #: build/admin/orders.js:56
 msgid "Email"
@@ -1076,9 +1076,9 @@ msgstr ""
 #: src/Storefront/Infrastructure/WordPress/Blocks/AccountAddressBookBlock.php:40
 #: src/Storefront/Infrastructure/WordPress/OrderOnPage.php:64
 #: var/i18n/templates.php:880
-#: build/admin/customers.js:9
-#: build/admin/customers.js:12
-#: build/admin/home.js:8
+#: build/admin/customers.js:10
+#: build/admin/customers.js:13
+#: build/admin/home.js:9
 #: build/admin/orders.js:5
 #: build/admin/orders.js:56
 #: build/admin/orders.js:59
@@ -1173,15 +1173,15 @@ msgstr ""
 #: var/i18n/templates.php:524
 #: var/i18n/templates.php:645
 #: var/i18n/templates.php:894
-#: build/admin/customers.js:11
+#: build/admin/customers.js:12
 #: build/admin/integrations.js:3
 #: build/admin/jobs.js:1
 #: build/admin/orders.js:59
 #: build/admin/reports.js:6
 #: build/admin/setup.js:4
 #: build/admin/setup.js:6
-#: build/admin/shipping.js:17
 #: build/admin/shipping.js:19
+#: build/admin/shipping.js:21
 msgid "Shipping"
 msgstr ""
 
@@ -1215,7 +1215,8 @@ msgstr ""
 #: var/i18n/templates.php:594
 #: var/i18n/templates.php:605
 #: var/i18n/templates.php:646
-#: build/admin/home.js:8
+#: build/admin/customers.js:6
+#: build/admin/home.js:9
 #: build/admin/orders.js:42
 #: build/admin/orders.js:45
 #: build/admin/orders.js:59
@@ -1228,7 +1229,8 @@ msgstr ""
 #: var/i18n/templates.php:595
 #: var/i18n/templates.php:633
 #: var/i18n/templates.php:650
-#: build/admin/emails.js:1
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
 #: build/admin/home.js:1
 #: build/admin/orders.js:2
 #: build/admin/orders.js:16
@@ -1317,7 +1319,7 @@ msgstr ""
 #: var/i18n/messages.php:650
 #: var/i18n/templates.php:886
 #: build/admin/blocks.js:2
-#: build/admin/customers.js:11
+#: build/admin/customers.js:12
 #: build/admin/forms.js:5
 #: build/admin/forms.js:6
 #: build/admin/integrations.js:6
@@ -1327,8 +1329,8 @@ msgstr ""
 #: build/admin/product-editor.js:12
 #: build/admin/product-editor.js:18
 #: build/admin/settings.js:8
-#: build/admin/shipping.js:9
-#: build/admin/shipping.js:13
+#: build/admin/shipping.js:11
+#: build/admin/shipping.js:15
 #: build/admin/stockrooms.js:2
 #: build/admin/tax.js:11
 msgid "Name"
@@ -1403,28 +1405,28 @@ msgstr ""
 #: build/admin/blocks.js:2
 #: build/admin/product-editor.js:12
 #: build/admin/product-editor.js:16
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 msgid "Weight"
 msgstr ""
 
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:78
 #: build/admin/product-editor.js:12
 #: build/admin/product-editor.js:16
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 msgid "Length"
 msgstr ""
 
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:79
 #: build/admin/product-editor.js:12
 #: build/admin/product-editor.js:16
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 msgid "Width"
 msgstr ""
 
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:80
 #: build/admin/product-editor.js:12
 #: build/admin/product-editor.js:16
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 msgid "Height"
 msgstr ""
 
@@ -1659,7 +1661,8 @@ msgid "Order status changed"
 msgstr ""
 
 #: src/Integrations/Infrastructure/WordPress/WordPressWebhookTopics.php:24
-#: build/admin/emails.js:1
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
 #: build/admin/home.js:1
 #: build/admin/orders.js:2
 msgid "Order refunded"
@@ -1790,7 +1793,7 @@ msgstr ""
 #: src/Newsletter/Infrastructure/WordPress/Hooks/ConfirmFromLink.php:48
 #: src/Newsletter/Infrastructure/WordPress/Hooks/ConfirmFromLink.php:56
 #: build/admin/customers.js:2
-#: build/admin/customers.js:10
+#: build/admin/customers.js:11
 #: build/admin/integrations.js:3
 msgid "Newsletter"
 msgstr ""
@@ -1849,7 +1852,7 @@ msgstr ""
 #: src/Notifications/Infrastructure/WordPress/Admin/EmailsPage.php:20
 #: var/i18n/templates.php:367
 #: build/admin/blocks.js:5
-#: build/admin/emails.js:7
+#: build/admin/emails.js:8
 #: build/admin/integrations.js:3
 #: build/admin/orders.js:56
 #: build/admin/setup.js:4
@@ -1864,7 +1867,8 @@ msgstr ""
 #: src/Shared/WordPress/MenuGroup.php:40
 #: var/i18n/templates.php:364
 #: build/admin/blocks.js:5
-#: build/admin/customers.js:12
+#: build/admin/customers.js:7
+#: build/admin/customers.js:13
 #: build/admin/integrations.js:3
 #: build/admin/orders.js:59
 #: build/admin/reports.js:6
@@ -1899,7 +1903,7 @@ msgid "Download not available"
 msgstr ""
 
 #: src/Payment/Infrastructure/WordPress/Admin/PaymentsPage.php:20
-#: build/admin/payments.js:8
+#: build/admin/payments.js:10
 #: build/admin/setup.js:4
 #: build/admin/setup.js:6
 msgid "Payments"
@@ -2535,7 +2539,7 @@ msgstr ""
 #: src/Shared/WordPress/MenuGroup.php:39
 #: src/Storefront/Infrastructure/WordPress/Blocks/BreadcrumbsBlock.php:44
 #: build/admin/blocks.js:2
-#: build/admin/home.js:8
+#: build/admin/home.js:9
 msgid "Home"
 msgstr ""
 
@@ -2725,7 +2729,7 @@ msgid "Say where it sells from, how customers pay and how it ships, and add your
 msgstr ""
 
 #: src/Settings/Infrastructure/WordPress/Hooks/SetupNotice.php:32
-#: build/admin/home.js:8
+#: build/admin/home.js:9
 #: build/admin/settings.js:24
 #: build/admin/setup.js:13
 msgid "Set up the shop"
@@ -5120,9 +5124,9 @@ msgid "Everything of order #%d is in a shipment already."
 msgstr ""
 
 #: var/i18n/messages.php:583
-#: build/admin/payments.js:8
-#: build/admin/shipping.js:9
-#: build/admin/shipping.js:17
+#: build/admin/payments.js:10
+#: build/admin/shipping.js:11
+#: build/admin/shipping.js:19
 msgid "Fee"
 msgstr ""
 
@@ -5330,7 +5334,7 @@ msgid "Line \"%1$s\" has %2$d items to put back in stock."
 msgstr ""
 
 #: var/i18n/messages.php:640
-#: build/admin/customers.js:11
+#: build/admin/customers.js:12
 #: build/admin/settings.js:26
 msgid "Link"
 msgstr ""
@@ -5470,7 +5474,7 @@ msgid "Not a registration."
 msgstr ""
 
 #: var/i18n/messages.php:679
-#: build/admin/payments.js:8
+#: build/admin/payments.js:10
 msgid "Note on the receipt"
 msgstr ""
 
@@ -7539,701 +7543,706 @@ msgid_plural "This collection should contain exactly {{ limit }} elements."
 msgstr[0] ""
 msgstr[1] ""
 
+#: var/i18n/messages.php:1304
+msgid "This collection should contain only unique elements."
+msgstr ""
+
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1305
+#: var/i18n/messages.php:1306
 msgid "This collection should contain {{ limit }} element or less."
 msgid_plural "This collection should contain {{ limit }} elements or less."
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1307
+#: var/i18n/messages.php:1308
 msgid "This collection should contain {{ limit }} element or more."
 msgid_plural "This collection should contain {{ limit }} elements or more."
 msgstr[0] ""
 msgstr[1] ""
 
-#: var/i18n/messages.php:1308
+#: var/i18n/messages.php:1309
 msgid "This download link does not work."
 msgstr ""
 
-#: var/i18n/messages.php:1309
+#: var/i18n/messages.php:1310
 msgid "This email asked to hear of enough items today."
 msgstr ""
 
-#: var/i18n/messages.php:1310
+#: var/i18n/messages.php:1311
 msgid "This email has an account already."
 msgstr ""
 
-#: var/i18n/messages.php:1311
+#: var/i18n/messages.php:1312
 msgid "This email has an account: log in instead."
 msgstr ""
 
-#: var/i18n/messages.php:1312
+#: var/i18n/messages.php:1313
 msgid "This field is missing."
 msgstr ""
 
-#: var/i18n/messages.php:1313
+#: var/i18n/messages.php:1314
 msgid "This field is not expected."
 msgstr ""
 
-#: var/i18n/messages.php:1314
+#: var/i18n/messages.php:1315
 msgid "This field is required."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1316
+#: var/i18n/messages.php:1317
 #, php-format
 msgid "This field takes %s files."
 msgstr ""
 
-#: var/i18n/messages.php:1317
+#: var/i18n/messages.php:1318
 msgid "This field was not expected."
 msgstr ""
 
-#: var/i18n/messages.php:1318
+#: var/i18n/messages.php:1319
 msgid "This file belongs to another order; send it again."
 msgstr ""
 
-#: var/i18n/messages.php:1319
+#: var/i18n/messages.php:1320
 msgid "This file is no longer here; send it again."
 msgstr ""
 
-#: var/i18n/messages.php:1320
+#: var/i18n/messages.php:1321
 msgid "This file is not one this field takes; send another."
 msgstr ""
 
-#: var/i18n/messages.php:1321
+#: var/i18n/messages.php:1322
 msgid "This gift card has been used up."
 msgstr ""
 
-#: var/i18n/messages.php:1322
+#: var/i18n/messages.php:1323
 msgid "This gift card has expired."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1324
+#: var/i18n/messages.php:1325
 #, php-format
 msgid "This gift card is in %1$s and cannot pay for an order in %2$s."
 msgstr ""
 
-#: var/i18n/messages.php:1325
+#: var/i18n/messages.php:1326
 msgid "This gift card is not valid."
 msgstr ""
 
-#: var/i18n/messages.php:1326
+#: var/i18n/messages.php:1327
 msgid "This import has started already."
 msgstr ""
 
-#: var/i18n/messages.php:1327
+#: var/i18n/messages.php:1328
 msgid "This item comes with others in your cart: remove those instead."
 msgstr ""
 
-#: var/i18n/messages.php:1328
+#: var/i18n/messages.php:1329
 msgid "This link does not work any more. Sign up again for a new one."
 msgstr ""
 
-#: var/i18n/messages.php:1329
+#: var/i18n/messages.php:1330
 msgid "This link does not work any more: ask for a new one on the withdrawal page."
 msgstr ""
 
-#: var/i18n/messages.php:1330
+#: var/i18n/messages.php:1331
 #: var/i18n/templates.php:820
 msgid "This link does not work any more: place the order again for a new one."
 msgstr ""
 
-#: var/i18n/messages.php:1331
+#: var/i18n/messages.php:1332
 msgid "This link to your order has expired. We can email you a new one."
 msgstr ""
 
-#: var/i18n/messages.php:1332
+#: var/i18n/messages.php:1333
 msgid "This order cannot be paid now."
 msgstr ""
 
-#: var/i18n/messages.php:1333
+#: var/i18n/messages.php:1334
 msgid "This order cannot be returned now."
 msgstr ""
 
-#: var/i18n/messages.php:1334
+#: var/i18n/messages.php:1335
 msgid "This order is already being placed. Wait a moment, then look at your email or your account."
 msgstr ""
 
-#: var/i18n/messages.php:1335
+#: var/i18n/messages.php:1336
 msgid "This order is being paid right now. Wait a moment, then look at it again."
 msgstr ""
 
-#: var/i18n/messages.php:1336
+#: var/i18n/messages.php:1337
 msgid "This order is closed: there is nothing to withdraw from."
 msgstr ""
 
-#: var/i18n/messages.php:1337
+#: var/i18n/messages.php:1338
 msgid "This order offers no such action."
 msgstr ""
 
-#: var/i18n/messages.php:1338
+#: var/i18n/messages.php:1339
 msgid "This order ships nothing, so it has no shipping address."
 msgstr ""
 
-#: var/i18n/messages.php:1339
+#: var/i18n/messages.php:1340
 msgid "This order ships, so it needs a shipping address."
 msgstr ""
 
-#: var/i18n/messages.php:1340
+#: var/i18n/messages.php:1341
 msgid "This page was open for too long. Open the link in your email again."
 msgstr ""
 
-#: var/i18n/messages.php:1341
+#: var/i18n/messages.php:1342
 msgid "This payment method cannot give money back; record a refund made outside the shop."
 msgstr ""
 
-#: var/i18n/messages.php:1342
+#: var/i18n/messages.php:1343
 msgid "This payment paid the order: give its money back with a refund of the order."
 msgstr ""
 
-#: var/i18n/messages.php:1343
+#: var/i18n/messages.php:1344
 msgid "This picture cannot be read."
 msgstr ""
 
-#: var/i18n/messages.php:1344
+#: var/i18n/messages.php:1345
 msgid "This product asks for no such file."
 msgstr ""
 
-#: var/i18n/messages.php:1345
+#: var/i18n/messages.php:1346
 msgid "This product takes no reviews."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1347
+#: var/i18n/messages.php:1348
 #, php-format
 msgid "This refund was sent to %1$s more than a day ago, and %1$s cannot be asked whether it made it: sent again, it could be paid twice. Look at the payment at %1$s; if the money went back, record it on the order as refunded outside the shop. Then give this refund up."
 msgstr ""
 
-#: var/i18n/messages.php:1348
+#: var/i18n/messages.php:1349
 msgid "This request came from another site."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1350
+#: var/i18n/messages.php:1351
 msgid "This value does not match the expected {{ charset }} charset."
 msgstr ""
 
-#: var/i18n/messages.php:1351
+#: var/i18n/messages.php:1352
 msgid "This value is not a valid URL."
 msgstr ""
 
-#: var/i18n/messages.php:1352
+#: var/i18n/messages.php:1353
 msgid "This value is not a valid date."
 msgstr ""
 
-#: var/i18n/messages.php:1353
+#: var/i18n/messages.php:1354
 msgid "This value is not a valid datetime."
 msgstr ""
 
-#: var/i18n/messages.php:1354
+#: var/i18n/messages.php:1355
 msgid "This value is not a valid email address."
 msgstr ""
 
-#: var/i18n/messages.php:1355
+#: var/i18n/messages.php:1356
 msgid "This value is not valid."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1357
+#: var/i18n/messages.php:1358
 msgid "This value is too long. It should have {{ limit }} character or less."
 msgid_plural "This value is too long. It should have {{ limit }} characters or less."
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1359
+#: var/i18n/messages.php:1360
 msgid "This value is too short. It should have {{ limit }} character or more."
 msgid_plural "This value is too short. It should have {{ limit }} characters or more."
 msgstr[0] ""
 msgstr[1] ""
 
-#: var/i18n/messages.php:1360
+#: var/i18n/messages.php:1361
 msgid "This value should be a valid number."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1362
+#: var/i18n/messages.php:1363
 msgid "This value should be between {{ min }} and {{ max }}."
 msgstr ""
 
-#: var/i18n/messages.php:1363
+#: var/i18n/messages.php:1364
 msgid "This value should be either positive or zero."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1365
+#: var/i18n/messages.php:1366
 #, php-format
 msgid "This value should be of type %s."
 msgstr ""
 
-#: var/i18n/messages.php:1366
+#: var/i18n/messages.php:1367
 msgid "This value should be positive."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1368
+#: var/i18n/messages.php:1369
 msgid "This value should be {{ limit }} or less."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1370
+#: var/i18n/messages.php:1371
 msgid "This value should be {{ limit }} or more."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1372
+#: var/i18n/messages.php:1373
 msgid "This value should have exactly {{ limit }} character."
 msgid_plural "This value should have exactly {{ limit }} characters."
 msgstr[0] ""
 msgstr[1] ""
 
-#: var/i18n/messages.php:1373
+#: var/i18n/messages.php:1374
 msgid "This value should not be blank."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1375
+#: var/i18n/messages.php:1376
 msgid "This value should not be equal to {{ compared_value }}."
 msgstr ""
 
-#: var/i18n/messages.php:1376
+#: var/i18n/messages.php:1377
 msgid "This way to pay is no longer offered. Choose another."
 msgstr ""
 
-#: var/i18n/messages.php:1377
+#: var/i18n/messages.php:1378
 msgid "Tick at least one thing the role may do."
 msgstr ""
 
-#: var/i18n/messages.php:1378
+#: var/i18n/messages.php:1379
 msgid "Tick this to go on."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1380
+#: var/i18n/messages.php:1381
 #, php-format
 msgid "To %s:"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1382
+#: var/i18n/messages.php:1383
 #, php-format
 msgid "To exercise the right of withdrawal, you must inform us (%s) of your decision to withdraw from this contract by an unequivocal statement (e.g. a letter sent by post or email). You may use the model withdrawal form below, but it is not obligatory."
 msgstr ""
 
-#: var/i18n/messages.php:1383
+#: var/i18n/messages.php:1384
 msgid "To meet the withdrawal deadline, it is sufficient for you to send your communication concerning your exercise of the right of withdrawal before the withdrawal period has expired."
 msgstr ""
 
-#: var/i18n/messages.php:1384
+#: var/i18n/messages.php:1385
 msgid "Too many orders wait for a payment like this one. Choose another way to pay, or pay for the orders that wait first."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1386
+#: var/i18n/messages.php:1387
 #, php-format
 msgid "Too many orders wait for a payment like this one. To order this way, confirm your email: we sent a link to %s. Follow it, on any device, then place the order again here; or choose another way to pay."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1388
+#: var/i18n/messages.php:1389
 #, php-format
 msgid "Two choices of \"%s\" have the same value."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1390
+#: var/i18n/messages.php:1391
 #, php-format
 msgid "Two fields have the key \"%s\"."
 msgstr ""
 
-#: var/i18n/messages.php:1391
+#: var/i18n/messages.php:1392
 msgid "Two tiers start at the same quantity."
 msgstr ""
 
-#: var/i18n/messages.php:1392
+#: var/i18n/messages.php:1393
 msgid "Unpaid orders are cancelled after 1 to 365 days, or never."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1394
+#: var/i18n/messages.php:1395
 #, php-format
 msgid "Up to %d characters."
 msgstr ""
 
-#: var/i18n/messages.php:1395
+#: var/i18n/messages.php:1396
 msgid "Use a number from 0 to 999.9999 with up to four decimals, such as 7.25."
 msgstr ""
 
-#: var/i18n/messages.php:1396
+#: var/i18n/messages.php:1397
 msgid "Use a number of zero or more with up to four decimals."
 msgstr ""
 
-#: var/i18n/messages.php:1397
+#: var/i18n/messages.php:1398
 msgid "Use a path such as /orillacart-files/."
 msgstr ""
 
-#: var/i18n/messages.php:1398
+#: var/i18n/messages.php:1399
 msgid "Use a percentage from 0 to 100 with up to four decimals."
 msgstr ""
 
-#: var/i18n/messages.php:1399
+#: var/i18n/messages.php:1400
 msgid "Use a rate such as 1.08, with up to eight decimals."
 msgstr ""
 
-#: var/i18n/messages.php:1400
+#: var/i18n/messages.php:1401
 msgid "Use a state code, such as TX."
 msgstr ""
 
-#: var/i18n/messages.php:1401
+#: var/i18n/messages.php:1402
 msgid "Use a three-letter currency code such as EUR."
 msgstr ""
 
-#: var/i18n/messages.php:1402
+#: var/i18n/messages.php:1403
 msgid "Use a three-letter currency code such as USD."
 msgstr ""
 
-#: var/i18n/messages.php:1403
+#: var/i18n/messages.php:1404
 msgid "Use a time of day such as 09:00."
 msgstr ""
 
-#: var/i18n/messages.php:1404
+#: var/i18n/messages.php:1405
 msgid "Use a time of day such as 12:00."
 msgstr ""
 
-#: var/i18n/messages.php:1405
+#: var/i18n/messages.php:1406
 msgid "Use a time of day such as 14:00."
 msgstr ""
 
-#: var/i18n/messages.php:1406
+#: var/i18n/messages.php:1407
 msgid "Use a two-letter country code such as DE."
 msgstr ""
 
-#: var/i18n/messages.php:1407
+#: var/i18n/messages.php:1408
 msgid "Use an amount of zero or more with up to four decimals."
 msgstr ""
 
-#: var/i18n/messages.php:1408
+#: var/i18n/messages.php:1409
 msgid "Use an amount such as 10000."
 msgstr ""
 
-#: var/i18n/messages.php:1409
+#: var/i18n/messages.php:1410
 msgid "Use an amount such as 150."
 msgstr ""
 
-#: var/i18n/messages.php:1410
+#: var/i18n/messages.php:1411
 msgid "Use an amount such as 20, or -5 to take off."
 msgstr ""
 
-#: var/i18n/messages.php:1411
+#: var/i18n/messages.php:1412
 msgid "Use an amount with up to four decimals, such as 19.90."
 msgstr ""
 
-#: var/i18n/messages.php:1412
+#: var/i18n/messages.php:1413
 msgid "Use an amount with up to four decimals, such as 50."
 msgstr ""
 
-#: var/i18n/messages.php:1413
+#: var/i18n/messages.php:1414
 msgid "Use digits, spaces and + ( ) - . / only."
 msgstr ""
 
-#: var/i18n/messages.php:1414
+#: var/i18n/messages.php:1415
 msgid "Use lowercase letters, digits and dashes, up to 40."
 msgstr ""
 
-#: var/i18n/messages.php:1415
+#: var/i18n/messages.php:1416
 msgid "Use plain text."
 msgstr ""
 
-#: var/i18n/messages.php:1416
+#: var/i18n/messages.php:1417
 msgid "Use the number as the tax office gave it."
 msgstr ""
 
-#: var/i18n/messages.php:1417
+#: var/i18n/messages.php:1418
 msgid "Use the state code, such as CA."
 msgstr ""
 
-#: var/i18n/messages.php:1418
+#: var/i18n/messages.php:1419
 msgid "Use up to 20 letters, digits, dots, dashes, slashes or underscores."
 msgstr ""
 
-#: var/i18n/messages.php:1419
+#: var/i18n/messages.php:1420
 msgid "Use up to 40 letters, digits, dots, dashes or underscores."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1421
+#: var/i18n/messages.php:1422
 #, php-format
 msgid "Variation %1$d is not one of product %2$d."
 msgstr ""
 
-#: var/i18n/messages.php:1422
+#: var/i18n/messages.php:1423
 msgid "Visitors see \"Opening soon\" until you open the shop; you see the real shop, to try it."
 msgstr ""
 
-#: var/i18n/messages.php:1423
+#: var/i18n/messages.php:1424
 msgid "We deliver to the countries checkout offers. The delivery time shows on each product, or at checkout."
 msgstr ""
 
-#: var/i18n/messages.php:1424
+#: var/i18n/messages.php:1425
 msgid "We may withhold reimbursement until we have received the goods back or you have supplied evidence of having sent back the goods, whichever is the earliest."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1426
+#: var/i18n/messages.php:1427
 #, php-format
 msgid "What is left on %s changed. Review your order and place it again."
 msgstr ""
 
-#: var/i18n/messages.php:1427
+#: var/i18n/messages.php:1428
 msgid "Where it ships is required: an address with its country."
 msgstr ""
 
-#: var/i18n/messages.php:1428
+#: var/i18n/messages.php:1429
 msgid "Whether you may withdraw from the contract depends on the law of your country."
 msgstr ""
 
-#: var/i18n/messages.php:1429
+#: var/i18n/messages.php:1430
 msgid "Write the phone number with its digits, spaces, brackets, dots, dashes and a leading +."
 msgstr ""
 
-#: var/i18n/messages.php:1430
+#: var/i18n/messages.php:1431
 msgid "XRechnung needs a phone number for the seller."
 msgstr ""
 
-#: var/i18n/messages.php:1431
+#: var/i18n/messages.php:1432
 msgid "You are logged in already."
 msgstr ""
 
-#: var/i18n/messages.php:1432
+#: var/i18n/messages.php:1433
 msgid "You are only liable for any diminished value of the goods resulting from the handling other than what is necessary to establish the nature, characteristics and functioning of the goods."
 msgstr ""
 
-#: var/i18n/messages.php:1433
+#: var/i18n/messages.php:1434
 msgid "You are reviewing too quickly. Wait a moment and try again."
 msgstr ""
 
-#: var/i18n/messages.php:1434
+#: var/i18n/messages.php:1435
 msgid "You have already used this code."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1436
+#: var/i18n/messages.php:1437
 #, php-format
 msgid "You have the right to withdraw from this contract within %d days without giving any reason."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1438
+#: var/i18n/messages.php:1439
 msgid "You must select at least {{ limit }} choice."
 msgid_plural "You must select at least {{ limit }} choices."
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1440
+#: var/i18n/messages.php:1441
 msgid "You must select at most {{ limit }} choice."
 msgid_plural "You must select at most {{ limit }} choices."
 msgstr[0] ""
 msgstr[1] ""
 
-#: var/i18n/messages.php:1441
+#: var/i18n/messages.php:1442
 msgid "You pay in one of the ways checkout offers. Where you pay in advance, we ship once the payment has reached us."
 msgstr ""
 
-#: var/i18n/messages.php:1442
+#: var/i18n/messages.php:1443
 msgid "You reviewed this product already."
 msgstr ""
 
-#: var/i18n/messages.php:1443
+#: var/i18n/messages.php:1444
 msgid "You shall send back the goods or hand them over to us without undue delay and in any event not later than 14 days from the day on which you communicate your withdrawal from this contract to us. The deadline is met if you send back the goods before the period of 14 days has expired."
 msgstr ""
 
-#: var/i18n/messages.php:1444
+#: var/i18n/messages.php:1445
 msgid "You will have to bear the direct cost of returning the goods."
 msgstr ""
 
-#: var/i18n/messages.php:1445
+#: var/i18n/messages.php:1446
 msgid "You wrote this review already."
 msgstr ""
 
-#: var/i18n/messages.php:1446
+#: var/i18n/messages.php:1447
 msgid "Your cart now also holds what you had left in it before. Look it over, then order."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1448
+#: var/i18n/messages.php:1449
 #, php-format
 msgid "Your return of %1$s is approved. %2$s"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1450
+#: var/i18n/messages.php:1451
 #, php-format
 msgid "Your return of %1$s is refused: %2$s"
 msgstr ""
 
-#: var/i18n/messages.php:1451
+#: var/i18n/messages.php:1452
 msgid "Your user has no email address to send the test to."
 msgstr ""
 
-#: var/i18n/messages.php:1452
+#: var/i18n/messages.php:1453
 msgid "Zero rate"
 msgstr ""
 
-#: var/i18n/messages.php:1453
+#: var/i18n/messages.php:1454
 msgid "a rate needs its country: OrillaCart has no rate for every country."
 msgstr ""
 
-#: var/i18n/messages.php:1454
+#: var/i18n/messages.php:1455
 msgid "businesses"
 msgstr ""
 
-#: var/i18n/messages.php:1455
+#: var/i18n/messages.php:1456
 msgid "cancelled"
 msgstr ""
 
-#: var/i18n/messages.php:1456
+#: var/i18n/messages.php:1457
 msgid "centimetres"
 msgstr ""
 
-#: var/i18n/messages.php:1457
+#: var/i18n/messages.php:1458
 msgid "client_id"
 msgstr ""
 
-#: var/i18n/messages.php:1458
+#: var/i18n/messages.php:1459
 msgid "client_secret"
 msgstr ""
 
-#: var/i18n/messages.php:1459
+#: var/i18n/messages.php:1460
 msgid "completed"
 msgstr ""
 
-#: var/i18n/messages.php:1460
+#: var/i18n/messages.php:1461
 msgid "consumers"
 msgstr ""
 
-#: var/i18n/messages.php:1461
+#: var/i18n/messages.php:1462
 msgid "consumers and businesses"
 msgstr ""
 
-#: var/i18n/messages.php:1462
+#: var/i18n/messages.php:1463
 msgid "failed"
 msgstr ""
 
-#: var/i18n/messages.php:1463
+#: var/i18n/messages.php:1464
 msgid "grams"
 msgstr ""
 
-#: var/i18n/messages.php:1464
+#: var/i18n/messages.php:1465
 msgid "inches"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1466
+#: var/i18n/messages.php:1467
 #, php-format
 msgid "incl. %s, plus shipping"
 msgstr ""
 
-#: var/i18n/messages.php:1467
+#: var/i18n/messages.php:1468
 msgid "kilograms"
 msgstr ""
 
-#: var/i18n/messages.php:1468
+#: var/i18n/messages.php:1469
 msgid "metres"
 msgstr ""
 
-#: var/i18n/messages.php:1469
+#: var/i18n/messages.php:1470
 msgid "millimetres"
 msgstr ""
 
-#: var/i18n/messages.php:1470
+#: var/i18n/messages.php:1471
 msgid "on hold"
 msgstr ""
 
-#: var/i18n/messages.php:1471
+#: var/i18n/messages.php:1472
 msgid "ounces"
 msgstr ""
 
-#: var/i18n/messages.php:1472
+#: var/i18n/messages.php:1473
 msgid "pending payment"
 msgstr ""
 
-#: var/i18n/messages.php:1473
+#: var/i18n/messages.php:1474
 msgid "platforms is any, only or except."
 msgstr ""
 
-#: var/i18n/messages.php:1474
+#: var/i18n/messages.php:1475
 msgid "pounds"
 msgstr ""
 
-#: var/i18n/messages.php:1475
+#: var/i18n/messages.php:1476
 msgid "processing"
 msgstr ""
 
-#: var/i18n/messages.php:1476
+#: var/i18n/messages.php:1477
 msgid "put on hold"
 msgstr ""
 
-#: var/i18n/messages.php:1477
+#: var/i18n/messages.php:1478
 msgid "refunded"
 msgstr ""
 
-#: var/i18n/messages.php:1478
+#: var/i18n/messages.php:1479
 msgid "secret_key"
 msgstr ""
 
-#: var/i18n/messages.php:1479
+#: var/i18n/messages.php:1480
 msgid "shipped"
 msgstr ""
 
-#: var/i18n/messages.php:1480
+#: var/i18n/messages.php:1481
 msgid "the other countries"
 msgstr ""
 
-#: var/i18n/messages.php:1481
+#: var/i18n/messages.php:1482
 msgid "the price would be below zero."
 msgstr ""
 
-#: var/i18n/messages.php:1482
+#: var/i18n/messages.php:1483
 msgid "the rest of Europe"
 msgstr ""
 
-#: var/i18n/messages.php:1483
+#: var/i18n/messages.php:1484
 msgid "the rest of the EU"
 msgstr ""
 
-#: var/i18n/messages.php:1484
+#: var/i18n/messages.php:1485
 msgid "the rest of the world"
 msgstr ""
 
-#: var/i18n/messages.php:1485
+#: var/i18n/messages.php:1486
 msgid "the stock would be below zero."
 msgstr ""
 
-#: var/i18n/messages.php:1486
+#: var/i18n/messages.php:1487
 msgid "webhook_id"
 msgstr ""
 
-#: var/i18n/messages.php:1487
+#: var/i18n/messages.php:1488
 msgid "webhook_secret"
 msgstr ""
 
 #: var/i18n/templates.php:4
-#: build/admin/home.js:8
+#: build/admin/home.js:9
 #: build/admin/orders.js:57
 #: build/admin/reports.js:1
 msgid "Today"
 msgstr ""
 
+#. translators: %d: how many orders the customer placed
 #. translators: %d: how many orders
 #. translators: %d: number of orders
 #: var/i18n/templates.php:5
 #: var/i18n/templates.php:7
-#: build/admin/home.js:9
+#: build/admin/customers.js:7
 #: build/admin/home.js:10
 #: build/admin/reports.js:8
 #, php-format,js-format
@@ -8243,7 +8252,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: var/i18n/templates.php:6
-#: build/admin/home.js:9
+#: build/admin/home.js:10
 #: build/admin/reports.js:1
 msgid "Last 7 days"
 msgstr ""
@@ -9380,7 +9389,7 @@ msgid "Bank details"
 msgstr ""
 
 #: var/i18n/templates.php:327
-#: build/admin/customers.js:11
+#: build/admin/customers.js:12
 msgid "Billing"
 msgstr ""
 
@@ -9400,7 +9409,7 @@ msgid "You have no saved addresses yet: checkout saves the ones you order with."
 msgstr ""
 
 #: var/i18n/templates.php:332
-#: build/admin/customers.js:11
+#: build/admin/customers.js:12
 msgid "Add an address"
 msgstr ""
 
@@ -9411,8 +9420,8 @@ msgstr ""
 #: build/admin/integrations.js:12
 #: build/admin/settings.js:14
 #: build/admin/setup.js:6
-#: build/admin/shipping.js:9
-#: build/admin/shipping.js:17
+#: build/admin/shipping.js:11
+#: build/admin/shipping.js:19
 msgid "Address"
 msgstr ""
 
@@ -9425,7 +9434,7 @@ msgid "Use for shipping"
 msgstr ""
 
 #: var/i18n/templates.php:336
-#: build/admin/customers.js:11
+#: build/admin/customers.js:12
 msgid "Save address"
 msgstr ""
 
@@ -9492,8 +9501,9 @@ msgstr ""
 
 #: var/i18n/templates.php:352
 #: build/admin/customers.js:3
+#: build/admin/emails.js:2
 #: build/admin/emails.js:4
-#: build/admin/emails.js:7
+#: build/admin/emails.js:8
 #: build/admin/gift-cards.js:6
 #: build/admin/integrations.js:6
 #: build/admin/orders.js:10
@@ -9562,7 +9572,7 @@ msgstr ""
 
 #: var/i18n/templates.php:366
 #: build/admin/blocks.js:5
-#: build/admin/customers.js:9
+#: build/admin/customers.js:10
 msgid "Addresses"
 msgstr ""
 
@@ -9589,7 +9599,7 @@ msgid "Log out"
 msgstr ""
 
 #: var/i18n/templates.php:372
-#: build/admin/home.js:10
+#: build/admin/home.js:11
 #: build/admin/orders.js:5
 #: build/admin/orders.js:41
 msgid "All orders"
@@ -9644,7 +9654,7 @@ msgstr ""
 
 #: var/i18n/templates.php:397
 #: var/i18n/templates.php:897
-#: build/admin/customers.js:6
+#: build/admin/customers.js:7
 #: build/admin/setup.js:4
 msgid "Everywhere"
 msgstr ""
@@ -10050,7 +10060,8 @@ msgid "Waiting for payment"
 msgstr ""
 
 #: var/i18n/templates.php:561
-#: build/admin/emails.js:1
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
 #: build/admin/home.js:1
 #: build/admin/orders.js:2
 #: build/admin/orders.js:57
@@ -10058,14 +10069,16 @@ msgid "On hold"
 msgstr ""
 
 #: var/i18n/templates.php:562
-#: build/admin/emails.js:1
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
 #: build/admin/home.js:1
 #: build/admin/orders.js:2
 msgid "Processing"
 msgstr ""
 
 #: var/i18n/templates.php:563
-#: build/admin/emails.js:1
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
 #: build/admin/home.js:1
 #: build/admin/orders.js:2
 #: build/admin/orders.js:59
@@ -10074,14 +10087,16 @@ msgid "Shipped"
 msgstr ""
 
 #: var/i18n/templates.php:564
-#: build/admin/emails.js:1
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
 #: build/admin/home.js:1
 #: build/admin/orders.js:2
 msgid "Completed"
 msgstr ""
 
 #: var/i18n/templates.php:565
-#: build/admin/emails.js:1
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
 #: build/admin/home.js:1
 #: build/admin/orders.js:2
 #: build/admin/orders.js:10
@@ -10089,7 +10104,8 @@ msgid "Cancelled"
 msgstr ""
 
 #: var/i18n/templates.php:566
-#: build/admin/emails.js:1
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
 #: build/admin/home.js:1
 #: build/admin/orders.js:2
 msgid "Payment failed"
@@ -10175,7 +10191,8 @@ msgid "Follow it"
 msgstr ""
 
 #: var/i18n/templates.php:592
-#: build/admin/home.js:8
+#: build/admin/customers.js:6
+#: build/admin/home.js:9
 #: build/admin/orders.js:59
 msgid "Placed"
 msgstr ""
@@ -10215,7 +10232,7 @@ msgid "Approved: send the items back"
 msgstr ""
 
 #: var/i18n/templates.php:631
-#: build/admin/customers.js:6
+#: build/admin/customers.js:7
 #: build/admin/orders.js:16
 msgid "Refused"
 msgstr ""
@@ -10656,7 +10673,7 @@ msgid "Another exemption"
 msgstr ""
 
 #: var/i18n/templates.php:783
-#: build/admin/customers.js:6
+#: build/admin/customers.js:7
 msgid "Certificate number"
 msgstr ""
 
@@ -10807,14 +10824,14 @@ msgstr ""
 #: var/i18n/templates.php:845
 #: build/admin/price-rules.js:19
 #: build/admin/reports.js:12
-#: build/admin/shipping.js:11
+#: build/admin/shipping.js:13
 #: build/admin/stock.js:2
 msgid "From"
 msgstr ""
 
 #: var/i18n/templates.php:846
 #: build/admin/reports.js:12
-#: build/admin/shipping.js:11
+#: build/admin/shipping.js:13
 msgid "To"
 msgstr ""
 
@@ -11227,11 +11244,11 @@ msgstr ""
 #: build/admin/attribute-sets.js:3
 #: build/admin/coupons.js:3
 #: build/admin/forms.js:4
-#: build/admin/payments.js:5
+#: build/admin/payments.js:7
 #: build/admin/price-rules.js:2
 #: build/admin/product-editor.js:3
 #: build/admin/settings.js:3
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 #: build/admin/stock.js:5
 #, js-format
 msgid "%1$s in %2$s"
@@ -11248,15 +11265,21 @@ msgid "Drag to reorder"
 msgstr ""
 
 #. translators: %s: name
+#. translators: %s: what moves in the list, such as a payment method
 #: build/admin/attribute-sets.js:3
+#: build/admin/payments.js:5
 #: build/admin/product-editor.js:3
+#: build/admin/shipping.js:9
 #, js-format
 msgid "Move %s up"
 msgstr ""
 
 #. translators: %s: name
+#. translators: %s: what moves in the list, such as a payment method
 #: build/admin/attribute-sets.js:3
+#: build/admin/payments.js:6
 #: build/admin/product-editor.js:3
+#: build/admin/shipping.js:10
 #, js-format
 msgid "Move %s down"
 msgstr ""
@@ -11332,11 +11355,11 @@ msgstr ""
 #: build/admin/exchange.js:1
 #: build/admin/forms.js:1
 #: build/admin/gift-cards.js:1
-#: build/admin/home.js:8
+#: build/admin/home.js:9
 #: build/admin/integrations.js:1
 #: build/admin/jobs.js:1
 #: build/admin/orders.js:1
-#: build/admin/payments.js:8
+#: build/admin/payments.js:10
 #: build/admin/price-rules.js:1
 #: build/admin/product-editor.js:1
 #: build/admin/reports.js:1
@@ -12369,7 +12392,7 @@ msgstr ""
 #: build/admin/settings.js:1
 #: build/admin/setup.js:1
 #: build/admin/shipping.js:7
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 #: build/admin/status.js:9
 #: build/admin/stock.js:1
 #: build/admin/stockrooms.js:1
@@ -12785,7 +12808,7 @@ msgstr ""
 #: build/admin/coupons.js:1
 #: build/admin/customers.js:1
 #: build/admin/emails.js:1
-#: build/admin/emails.js:7
+#: build/admin/emails.js:8
 #: build/admin/exchange.js:6
 #: build/admin/forms.js:1
 #: build/admin/gift-cards.js:2
@@ -12812,7 +12835,7 @@ msgstr ""
 #: build/admin/coupons.js:1
 #: build/admin/customers.js:1
 #: build/admin/emails.js:1
-#: build/admin/emails.js:7
+#: build/admin/emails.js:8
 #: build/admin/exchange.js:6
 #: build/admin/forms.js:1
 #: build/admin/gift-cards.js:2
@@ -12839,7 +12862,7 @@ msgstr ""
 #: build/admin/coupons.js:1
 #: build/admin/customers.js:1
 #: build/admin/emails.js:1
-#: build/admin/emails.js:7
+#: build/admin/emails.js:8
 #: build/admin/exchange.js:6
 #: build/admin/forms.js:1
 #: build/admin/gift-cards.js:2
@@ -12866,7 +12889,7 @@ msgstr ""
 #: build/admin/coupons.js:1
 #: build/admin/customers.js:1
 #: build/admin/emails.js:1
-#: build/admin/emails.js:7
+#: build/admin/emails.js:8
 #: build/admin/exchange.js:6
 #: build/admin/forms.js:1
 #: build/admin/gift-cards.js:2
@@ -12893,7 +12916,7 @@ msgstr ""
 #: build/admin/coupons.js:1
 #: build/admin/customers.js:1
 #: build/admin/emails.js:1
-#: build/admin/emails.js:7
+#: build/admin/emails.js:8
 #: build/admin/exchange.js:6
 #: build/admin/forms.js:1
 #: build/admin/gift-cards.js:2
@@ -12920,7 +12943,7 @@ msgstr ""
 #: build/admin/coupons.js:1
 #: build/admin/customers.js:1
 #: build/admin/emails.js:1
-#: build/admin/emails.js:7
+#: build/admin/emails.js:8
 #: build/admin/exchange.js:6
 #: build/admin/forms.js:1
 #: build/admin/gift-cards.js:2
@@ -12947,7 +12970,7 @@ msgstr ""
 #: build/admin/coupons.js:1
 #: build/admin/customers.js:1
 #: build/admin/emails.js:1
-#: build/admin/emails.js:7
+#: build/admin/emails.js:8
 #: build/admin/exchange.js:6
 #: build/admin/forms.js:1
 #: build/admin/gift-cards.js:2
@@ -12974,7 +12997,7 @@ msgstr ""
 #: build/admin/coupons.js:1
 #: build/admin/customers.js:1
 #: build/admin/emails.js:1
-#: build/admin/emails.js:7
+#: build/admin/emails.js:8
 #: build/admin/exchange.js:6
 #: build/admin/forms.js:1
 #: build/admin/gift-cards.js:2
@@ -12994,7 +13017,7 @@ msgstr ""
 #: build/admin/stock.js:1
 #: build/admin/stockrooms.js:1
 #: build/admin/tax.js:3
-msgid "Templates"
+msgid "Other templates"
 msgstr ""
 
 #: build/admin/attribute-sets.js:5
@@ -13368,7 +13391,7 @@ msgstr ""
 
 #: build/admin/attribute-sets.js:6
 #: build/admin/forms.js:5
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 #: build/admin/stockrooms.js:2
 #: build/admin/tax.js:11
 msgid "Keep it"
@@ -13384,12 +13407,11 @@ msgstr ""
 
 #: build/admin/attribute-sets.js:6
 #: build/admin/coupons.js:14
-#: build/admin/payments.js:5
-#: build/admin/payments.js:8
+#: build/admin/payments.js:7
+#: build/admin/payments.js:10
 #: build/admin/price-rules.js:17
 #: build/admin/price-rules.js:22
-#: build/admin/shipping.js:9
-#: build/admin/shipping.js:17
+#: build/admin/shipping.js:11
 #: build/admin/stockrooms.js:2
 msgid "Active"
 msgstr ""
@@ -13407,7 +13429,7 @@ msgstr ""
 #: build/admin/coupons.js:15
 #: build/admin/customers.js:1
 #: build/admin/customers.js:5
-#: build/admin/customers.js:11
+#: build/admin/customers.js:12
 #: build/admin/emails.js:1
 #: build/admin/forms.js:5
 #: build/admin/gift-cards.js:2
@@ -13455,7 +13477,9 @@ msgstr ""
 #: build/admin/coupons.js:1
 #: build/admin/customers.js:1
 #: build/admin/customers.js:4
+#: build/admin/customers.js:7
 #: build/admin/customers.js:11
+#: build/admin/customers.js:12
 #: build/admin/emails.js:1
 #: build/admin/exchange.js:1
 #: build/admin/forms.js:5
@@ -13482,8 +13506,8 @@ msgstr ""
 
 #: build/admin/attribute-sets.js:6
 #: build/admin/coupons.js:14
-#: build/admin/customers.js:12
-#: build/admin/emails.js:7
+#: build/admin/customers.js:13
+#: build/admin/emails.js:8
 #: build/admin/forms.js:5
 #: build/admin/gift-cards.js:6
 #: build/admin/integrations.js:9
@@ -13496,8 +13520,8 @@ msgstr ""
 
 #: build/admin/attribute-sets.js:6
 #: build/admin/coupons.js:14
-#: build/admin/customers.js:12
-#: build/admin/emails.js:7
+#: build/admin/customers.js:13
+#: build/admin/emails.js:8
 #: build/admin/forms.js:5
 #: build/admin/gift-cards.js:6
 #: build/admin/integrations.js:9
@@ -14487,7 +14511,7 @@ msgid "Buy X, get Y"
 msgstr ""
 
 #: build/admin/coupons.js:5
-#: build/admin/payments.js:8
+#: build/admin/payments.js:10
 #: build/admin/price-rules.js:5
 #: build/admin/price-rules.js:17
 msgid "Percentage"
@@ -14510,10 +14534,10 @@ msgstr ""
 #: build/admin/jobs.js:18
 #: build/admin/orders.js:8
 #: build/admin/orders.js:53
-#: build/admin/payments.js:5
+#: build/admin/payments.js:7
 #: build/admin/price-rules.js:13
 #: build/admin/price-rules.js:16
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 msgid "Close"
 msgstr ""
 
@@ -14722,7 +14746,13 @@ msgstr ""
 
 #: build/admin/coupons.js:8
 #: build/admin/price-rules.js:14
-msgid "Only for orders shipped to (country codes, such as BG)"
+msgid "Only for orders shipped to"
+msgstr ""
+
+#: build/admin/coupons.js:8
+#: build/admin/payments.js:10
+#: build/admin/price-rules.js:14
+msgid "Empty for every country."
 msgstr ""
 
 #: build/admin/coupons.js:8
@@ -14826,11 +14856,11 @@ msgstr ""
 #: build/admin/coupons.js:14
 #: build/admin/forms.js:6
 #: build/admin/gift-cards.js:3
-#: build/admin/payments.js:5
-#: build/admin/payments.js:8
+#: build/admin/payments.js:4
+#: build/admin/payments.js:7
 #: build/admin/price-rules.js:15
 #: build/admin/price-rules.js:22
-#: build/admin/shipping.js:17
+#: build/admin/shipping.js:8
 msgid "Off"
 msgstr ""
 
@@ -14853,8 +14883,8 @@ msgid "Search codes"
 msgstr ""
 
 #: build/admin/coupons.js:15
-#: build/admin/customers.js:11
-#: build/admin/emails.js:7
+#: build/admin/customers.js:12
+#: build/admin/emails.js:8
 #: build/admin/forms.js:4
 #: build/admin/forms.js:6
 #: build/admin/integrations.js:11
@@ -14938,8 +14968,8 @@ msgid "Everyone orders as a guest"
 msgstr ""
 
 #: build/admin/customers.js:3
-#: build/admin/customers.js:8
-#: build/admin/customers.js:12
+#: build/admin/customers.js:9
+#: build/admin/customers.js:13
 #: build/admin/orders.js:36
 #: build/admin/product-editor.js:14
 msgid "Saved."
@@ -14966,7 +14996,7 @@ msgid "A user of the site is one of the shop’s customers when every role they 
 msgstr ""
 
 #: build/admin/customers.js:3
-#: build/admin/customers.js:9
+#: build/admin/customers.js:10
 msgid "Customer groups"
 msgstr ""
 
@@ -15046,97 +15076,317 @@ msgid "Change the balance"
 msgstr ""
 
 #: build/admin/customers.js:6
+#: build/admin/emails.js:2
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "Pending payment"
+msgstr ""
+
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
+#: build/admin/home.js:1
+#: build/admin/jobs.js:17
+#: build/admin/jobs.js:19
+#: build/admin/orders.js:2
+msgid "Failed"
+msgstr ""
+
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "Order received (awaiting payment)"
+msgstr ""
+
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "Order confirmed"
+msgstr ""
+
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "Items on backorder"
+msgstr ""
+
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "Shipment booked, with its tracking"
+msgstr ""
+
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "Order shipped"
+msgstr ""
+
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "Ready to collect"
+msgstr ""
+
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "Order completed"
+msgstr ""
+
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "Reminder to pay"
+msgstr ""
+
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "Order cancelled"
+msgstr ""
+
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "Note to the customer"
+msgstr ""
+
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "New link to the order (when the customer’s expired)"
+msgstr ""
+
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "Welcome to a new account"
+msgstr ""
+
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "Back in stock, to those who asked"
+msgstr ""
+
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "A gift card, to whom it is for"
+msgstr ""
+
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "Cart reminder, to those who asked"
+msgstr ""
+
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "New order (to the shop)"
+msgstr ""
+
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "An order needs attention (to the shop)"
+msgstr ""
+
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "Payment failed (to the shop)"
+msgstr ""
+
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "Refund made (to the shop)"
+msgstr ""
+
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "Stock runs low (to the shop, daily)"
+msgstr ""
+
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "Tax exemption certificate to check (to the shop)"
+msgstr ""
+
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "Tax exemption certificate approved or refused"
+msgstr ""
+
+#: build/admin/customers.js:6
+#: build/admin/emails.js:2
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "Tax exemption certificate runs out in a month"
+msgstr ""
+
+#: build/admin/customers.js:6
+#: build/admin/orders.js:57
+#: build/admin/orders.js:59
+msgid "Needs attention"
+msgstr ""
+
+#: build/admin/customers.js:7
+#: build/admin/gift-cards.js:4
+#: build/admin/status.js:3
+#: build/admin/status.js:4
+#: build/admin/stock.js:3
+msgid "Newer"
+msgstr ""
+
+#: build/admin/customers.js:7
+#: build/admin/gift-cards.js:4
+#: build/admin/status.js:4
+#: build/admin/status.js:5
+#: build/admin/stock.js:3
+msgid "Older"
+msgstr ""
+
+#: build/admin/customers.js:7
+msgid "The customer’s orders"
+msgstr ""
+
+#: build/admin/customers.js:7
+#: build/admin/home.js:11
+msgid "No orders yet."
+msgstr ""
+
+#: build/admin/customers.js:7
 msgid "Resale"
 msgstr ""
 
-#: build/admin/customers.js:6
+#: build/admin/customers.js:7
 msgid "Nonprofit"
 msgstr ""
 
-#: build/admin/customers.js:6
+#: build/admin/customers.js:7
 msgid "Government"
 msgstr ""
 
-#: build/admin/customers.js:6
+#: build/admin/customers.js:7
 msgid "Other"
 msgstr ""
 
-#: build/admin/customers.js:6
+#: build/admin/customers.js:7
 msgid "Sent by the customer: check it"
 msgstr ""
 
-#: build/admin/customers.js:6
+#: build/admin/customers.js:7
 msgid "Approved"
 msgstr ""
 
-#: build/admin/customers.js:6
+#: build/admin/customers.js:7
+msgid "Tax exemptions"
+msgstr ""
+
+#: build/admin/customers.js:7
+msgid "Add an exemption"
+msgstr ""
+
+#: build/admin/customers.js:7
+msgid "None: the customer’s orders are taxed as everyone’s."
+msgstr ""
+
+#: build/admin/customers.js:7
 msgid "until"
 msgstr ""
 
-#: build/admin/customers.js:6
+#: build/admin/customers.js:7
 msgid "Remove this exemption? Orders it covered keep it."
 msgstr ""
 
-#: build/admin/customers.js:6
+#: build/admin/customers.js:7
 msgid "Reason"
 msgstr ""
 
-#: build/admin/customers.js:6
+#: build/admin/customers.js:7
 msgid "Where it holds"
 msgstr ""
 
-#: build/admin/customers.js:6
+#: build/admin/customers.js:7
 msgid "Countries and states, such as US-TX, US-CA or DE, separated by commas. Empty for everywhere."
 msgstr ""
 
-#: build/admin/customers.js:6
+#: build/admin/customers.js:7
 msgid "Expires after"
 msgstr ""
 
-#: build/admin/customers.js:6
+#: build/admin/customers.js:7
 msgid "Its last day; empty when it does not expire."
 msgstr ""
 
-#: build/admin/customers.js:6
+#: build/admin/customers.js:7
 msgid "Note"
 msgstr ""
 
-#: build/admin/customers.js:6
+#: build/admin/customers.js:7
 msgid "Add exemption"
 msgstr ""
 
-#: build/admin/customers.js:6
+#: build/admin/customers.js:7
 msgid "Where it holds, as the copy says"
 msgstr ""
 
-#: build/admin/customers.js:6
+#: build/admin/customers.js:7
 msgid "Countries and states, such as US-TX, separated by commas."
 msgstr ""
 
-#: build/admin/customers.js:6
+#: build/admin/customers.js:7
 msgid "Its last day, as the copy says"
 msgstr ""
 
-#: build/admin/customers.js:6
+#: build/admin/customers.js:7
 msgid "Empty when it does not expire."
 msgstr ""
 
-#: build/admin/customers.js:6
+#: build/admin/customers.js:7
 #: build/admin/orders.js:16
 msgid "Approve"
 msgstr ""
 
-#: build/admin/customers.js:6
+#: build/admin/customers.js:7
 msgid "Or refuse it, telling the customer why"
 msgstr ""
 
-#: build/admin/customers.js:6
+#: build/admin/customers.js:7
 #: build/admin/orders.js:16
 msgid "Refuse"
 msgstr ""
 
 #. translators: %s: the field's label
-#: build/admin/customers.js:7
+#: build/admin/customers.js:8
 #: build/admin/orders.js:35
 #: build/admin/product-editor.js:13
 #, js-format
@@ -15144,20 +15394,20 @@ msgid "%s takes a number."
 msgstr ""
 
 #. translators: %s: the field's label
-#: build/admin/customers.js:8
+#: build/admin/customers.js:9
 #: build/admin/orders.js:36
 #: build/admin/product-editor.js:14
 #, js-format
 msgid "%s takes JSON of a map."
 msgstr ""
 
-#: build/admin/customers.js:8
+#: build/admin/customers.js:9
 #: build/admin/orders.js:36
 #: build/admin/product-editor.js:14
 msgid "One item per line."
 msgstr ""
 
-#: build/admin/customers.js:8
+#: build/admin/customers.js:9
 #: build/admin/orders.js:36
 #: build/admin/product-editor.js:14
 msgid "As JSON."
@@ -15165,139 +15415,139 @@ msgstr ""
 
 #. translators: %s: the extension's name
 #. translators: %s: what is saved: a payment method, a carrier or a stockroom
-#: build/admin/customers.js:9
+#: build/admin/customers.js:10
 #: build/admin/orders.js:37
-#: build/admin/payments.js:6
+#: build/admin/payments.js:8
 #: build/admin/product-editor.js:15
-#: build/admin/shipping.js:10
+#: build/admin/shipping.js:12
 #: build/admin/stockrooms.js:3
 #, js-format
 msgid "Save %s"
 msgstr ""
 
-#: build/admin/customers.js:9
+#: build/admin/customers.js:10
 #: build/admin/orders.js:37
 #: build/admin/product-editor.js:16
 msgid "Extensions"
 msgstr ""
 
-#: build/admin/customers.js:9
+#: build/admin/customers.js:10
 msgid "Test customer"
 msgstr ""
 
-#: build/admin/customers.js:9
+#: build/admin/customers.js:10
 msgid "Notes"
 msgstr ""
 
-#: build/admin/customers.js:9
-msgid "Tax exemptions"
-msgstr ""
-
 #. translators: %s: an amount of money
-#: build/admin/customers.js:10
+#: build/admin/customers.js:11
 #, js-format
 msgid "Store credit: %s"
 msgstr ""
 
-#: build/admin/customers.js:10
+#: build/admin/customers.js:11
 msgid "The customer pays with it at checkout, logged in. Refunds can go to it."
 msgstr ""
 
-#: build/admin/customers.js:10
-#: build/admin/customers.js:12
+#: build/admin/customers.js:11
+msgid "Add or take off"
+msgstr ""
+
+#: build/admin/customers.js:11
+#: build/admin/customers.js:13
 #: build/admin/reports.js:12
 msgid "Spent"
 msgstr ""
 
-#: build/admin/customers.js:10
+#: build/admin/customers.js:11
 #: build/admin/integrations.js:3
 msgid "Paid orders"
 msgstr ""
 
-#: build/admin/customers.js:10
-#: build/admin/home.js:10
+#: build/admin/customers.js:11
+#: build/admin/home.js:11
 #: build/admin/reports.js:6
 msgid "Average order"
 msgstr ""
 
-#: build/admin/customers.js:10
+#: build/admin/customers.js:11
 msgid "First order"
 msgstr ""
 
-#: build/admin/customers.js:10
+#: build/admin/customers.js:11
 msgid "Last order"
 msgstr ""
 
 #. translators: %s: the day they signed up
-#: build/admin/customers.js:11
+#: build/admin/customers.js:12
 #, js-format
 msgid "Subscribed since %s"
 msgstr ""
 
-#: build/admin/customers.js:11
+#: build/admin/customers.js:12
 msgid "Not subscribed"
 msgstr ""
 
-#: build/admin/customers.js:11
+#: build/admin/customers.js:12
 msgid "Note for the shop"
 msgstr ""
 
-#: build/admin/customers.js:11
+#: build/admin/customers.js:12
 msgid "The customer does not see it."
 msgstr ""
 
-#: build/admin/customers.js:11
+#: build/admin/customers.js:12
 #: build/admin/orders.js:56
 msgid "Add note"
 msgstr ""
 
-#: build/admin/customers.js:11
+#: build/admin/customers.js:12
 msgid "Delete this note?"
 msgstr ""
 
-#: build/admin/customers.js:11
+#: build/admin/customers.js:12
 msgid "Checkout fills these in for the customer and saves the addresses they order with."
 msgstr ""
 
-#: build/admin/customers.js:11
+#: build/admin/customers.js:12
 msgid "No saved addresses."
 msgstr ""
 
-#: build/admin/customers.js:11
+#: build/admin/customers.js:12
 msgid "Remove this address from the customer’s address book?"
 msgstr ""
 
-#: build/admin/customers.js:11
+#: build/admin/customers.js:12
 msgid "Checkout uses it for billing"
 msgstr ""
 
-#: build/admin/customers.js:11
+#: build/admin/customers.js:12
 msgid "Checkout uses it for shipping"
 msgstr ""
 
-#: build/admin/customers.js:11
+#: build/admin/customers.js:12
 msgid "Invited"
 msgstr ""
 
-#: build/admin/customers.js:11
+#: build/admin/customers.js:12
 msgid "Customers the shop invited to make an account. They join their groups once they follow the link."
 msgstr ""
 
-#: build/admin/customers.js:11
+#: build/admin/customers.js:12
 msgid "Invitations"
 msgstr ""
 
-#: build/admin/customers.js:11
+#: build/admin/customers.js:12
 msgid "Stopped working"
 msgstr ""
 
 #. translators: %s: date
-#: build/admin/customers.js:12
+#: build/admin/customers.js:13
 #, js-format
 msgid "Waiting, until %s"
 msgstr ""
 
-#: build/admin/customers.js:12
+#: build/admin/customers.js:13
 #: build/admin/forms.js:6
 #: build/admin/integrations.js:6
 #: build/admin/integrations.js:10
@@ -15308,202 +15558,51 @@ msgstr ""
 msgid "Actions"
 msgstr ""
 
-#: build/admin/customers.js:12
+#: build/admin/customers.js:13
 msgid "An invitation goes again once a day at most."
 msgstr ""
 
-#: build/admin/customers.js:12
+#: build/admin/customers.js:13
 msgid "The invitation went again."
 msgstr ""
 
-#: build/admin/customers.js:12
+#: build/admin/customers.js:13
 #: build/admin/orders.js:56
 msgid "Send again"
 msgstr ""
 
-#: build/admin/customers.js:12
+#: build/admin/customers.js:13
 msgid "Invitation withdrawn."
 msgstr ""
 
-#: build/admin/customers.js:12
+#: build/admin/customers.js:13
 msgid "Withdraw"
 msgstr ""
 
-#: build/admin/customers.js:12
+#: build/admin/customers.js:13
 #: build/admin/reports.js:11
 msgid "Since"
 msgstr ""
 
-#: build/admin/customers.js:12
+#: build/admin/customers.js:13
 msgid "All customers"
 msgstr ""
 
-#: build/admin/customers.js:12
+#: build/admin/customers.js:13
 msgid "Search by email or name"
 msgstr ""
 
-#: build/admin/customers.js:12
-msgid "Edit addresses"
-msgstr ""
-
-#: build/admin/customers.js:12
+#: build/admin/customers.js:13
 msgid "No customers have made an account yet."
 msgstr ""
 
-#: build/admin/customers.js:12
+#: build/admin/customers.js:13
 msgid "Customers who make an account at checkout or in the shop show here; guests are on their orders."
 msgstr ""
 
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "Pending payment"
-msgstr ""
-
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/jobs.js:17
-#: build/admin/jobs.js:19
-#: build/admin/orders.js:2
-msgid "Failed"
-msgstr ""
-
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "Order received (awaiting payment)"
-msgstr ""
-
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "Order confirmed"
-msgstr ""
-
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "Items on backorder"
-msgstr ""
-
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "Shipment booked, with its tracking"
-msgstr ""
-
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "Order shipped"
-msgstr ""
-
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "Ready to collect"
-msgstr ""
-
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "Order completed"
-msgstr ""
-
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "Reminder to pay"
-msgstr ""
-
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "Order cancelled"
-msgstr ""
-
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "Note to the customer"
-msgstr ""
-
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "New link to the order (when the customer’s expired)"
-msgstr ""
-
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "Welcome to a new account"
-msgstr ""
-
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "Back in stock, to those who asked"
-msgstr ""
-
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "A gift card, to whom it is for"
-msgstr ""
-
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "Cart reminder, to those who asked"
-msgstr ""
-
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "New order (to the shop)"
-msgstr ""
-
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "An order needs attention (to the shop)"
-msgstr ""
-
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "Payment failed (to the shop)"
-msgstr ""
-
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "Refund made (to the shop)"
-msgstr ""
-
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "Stock runs low (to the shop, daily)"
-msgstr ""
-
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "Tax exemption certificate to check (to the shop)"
-msgstr ""
-
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "Tax exemption certificate approved or refused"
-msgstr ""
-
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "Tax exemption certificate runs out in a month"
+#: build/admin/emails.js:2
+#: build/admin/settings.js:2
+msgid "You have unsaved changes."
 msgstr ""
 
 #: build/admin/emails.js:2
@@ -15524,6 +15623,26 @@ msgstr ""
 
 #: build/admin/emails.js:2
 msgid "Sign-up with an email that has an account"
+msgstr ""
+
+#: build/admin/emails.js:2
+msgid "Link to confirm an email before ordering"
+msgstr ""
+
+#: build/admin/emails.js:2
+msgid "Link to confirm a newsletter sign-up"
+msgstr ""
+
+#: build/admin/emails.js:2
+msgid "Link to withdraw from an order"
+msgstr ""
+
+#: build/admin/emails.js:2
+msgid "Withdrawal received"
+msgstr ""
+
+#: build/admin/emails.js:2
+msgid "Emails extensions send"
 msgstr ""
 
 #: build/admin/emails.js:2
@@ -15630,27 +15749,54 @@ msgid "to %s"
 msgstr ""
 
 #: build/admin/emails.js:7
+msgid "The shop’s own"
+msgstr ""
+
+#. translators: %s: the email whose text is edited, such as Order shipped
+#: build/admin/emails.js:8
+#, js-format
+msgid "Edit: %s"
+msgstr ""
+
+#: build/admin/emails.js:8
 msgid "Email settings saved."
 msgstr ""
 
-#: build/admin/emails.js:7
+#: build/admin/emails.js:8
+msgid "Switch off the ones you do not want. Edit opens what the email says."
+msgstr ""
+
+#: build/admin/emails.js:8
+#: build/admin/status.js:1
+msgid "Sent"
+msgstr ""
+
+#: build/admin/emails.js:8
+msgid "Reminders"
+msgstr ""
+
+#: build/admin/emails.js:8
 msgid "Orders on hold for a bank transfer or cheque; not cash on delivery."
 msgstr ""
 
-#: build/admin/emails.js:7
+#: build/admin/emails.js:8
 msgid "Once, to customers who ticked the box at checkout. The cart counts abandoned then, for the report."
 msgstr ""
 
-#: build/admin/emails.js:7
+#: build/admin/emails.js:8
 msgid "Coupon in the cart reminder"
 msgstr ""
 
-#: build/admin/emails.js:7
+#: build/admin/emails.js:8
 msgid "Its code shows in the email, and the link puts it in the cart. Type to find a code; clear it for none."
 msgstr ""
 
-#: build/admin/emails.js:7
-msgid "the shop’s own"
+#: build/admin/emails.js:8
+msgid "The frame every email shares, and the emails about accounts, which are always sent."
+msgstr ""
+
+#: build/admin/emails.js:8
+msgid "Template"
 msgstr ""
 
 #: build/admin/exchange.js:1
@@ -15987,6 +16133,8 @@ msgstr ""
 #: build/admin/forms.js:6
 #: build/admin/integrations.js:12
 #: build/admin/orders.js:55
+#: build/admin/payments.js:4
+#: build/admin/shipping.js:8
 msgid "On"
 msgstr ""
 
@@ -16074,20 +16222,6 @@ msgstr ""
 #: build/admin/gift-cards.js:4
 #, js-format
 msgid "Bought, order #%d"
-msgstr ""
-
-#: build/admin/gift-cards.js:4
-#: build/admin/status.js:3
-#: build/admin/status.js:4
-#: build/admin/stock.js:3
-msgid "Newer"
-msgstr ""
-
-#: build/admin/gift-cards.js:4
-#: build/admin/status.js:4
-#: build/admin/status.js:5
-#: build/admin/stock.js:3
-msgid "Older"
 msgstr ""
 
 #. translators: 1: what is left, 2: what it was worth
@@ -16180,100 +16314,140 @@ msgid_plural "%d background jobs failed"
 msgstr[0] ""
 msgstr[1] ""
 
-#. translators: %d: how many checks
+#. translators: %d: how many faults
 #: build/admin/home.js:8
+#, js-format
+msgid "%d fault of the shop to fix"
+msgid_plural "%d faults of the shop to fix"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: how many checks
+#: build/admin/home.js:9
 #, js-format
 msgid "%d status check worth a look"
 msgid_plural "%d status checks worth a look"
 msgstr[0] ""
 msgstr[1] ""
 
-#: build/admin/home.js:8
+#: build/admin/home.js:9
+msgid "Something about them went wrong; each says what."
+msgstr ""
+
+#: build/admin/home.js:9
+msgid "They wait for their payment: has it come?"
+msgstr ""
+
+#: build/admin/home.js:9
+msgid "Paid or agreed, and ready to pack."
+msgstr ""
+
+#: build/admin/home.js:9
+msgid "Order more before they sell out."
+msgstr ""
+
+#: build/admin/home.js:9
+msgid "Such as an email or a sync that did not run: retry them or delete them."
+msgstr ""
+
+#: build/admin/home.js:9
+msgid "Something is wrong now; each says how to fix it."
+msgstr ""
+
+#: build/admin/home.js:9
+msgid "Nothing is broken; each says what would be better."
+msgstr ""
+
+#: build/admin/home.js:9
 #: build/admin/orders.js:1
 #: build/admin/stock.js:1
 #, js-format
 msgid "Today, %s"
 msgstr ""
 
-#: build/admin/home.js:8
+#: build/admin/home.js:9
 #: build/admin/orders.js:1
 #: build/admin/stock.js:1
 #, js-format
 msgid "Yesterday, %s"
 msgstr ""
 
-#: build/admin/home.js:8
+#: build/admin/home.js:9
 #: build/admin/orders.js:59
 msgid "Add order"
 msgstr ""
 
-#: build/admin/home.js:8
+#: build/admin/home.js:9
 msgid "Where it sells from, how it is paid and ships, and its first products, in a few steps."
 msgstr ""
 
-#: build/admin/home.js:8
+#: build/admin/home.js:9
 msgid "Continue the setup"
 msgstr ""
 
-#: build/admin/home.js:8
+#: build/admin/home.js:9
 msgid "The shop opens to customers once the setup is done."
 msgstr ""
 
-#: build/admin/home.js:10
+#: build/admin/home.js:9
+msgid "Needs you"
+msgstr ""
+
+#: build/admin/home.js:9
+msgid "Nothing needs you."
+msgstr ""
+
+#: build/admin/home.js:9
+msgid "Orders that wait, low stock, failed jobs and status warnings show here."
+msgstr ""
+
+#: build/admin/home.js:9
+#: build/admin/orders.js:59
+msgid "Attention"
+msgstr ""
+
+#: build/admin/home.js:9
+msgid "To do"
+msgstr ""
+
+#: build/admin/home.js:9
+#: build/admin/status.js:10
+msgid "Worth a look"
+msgstr ""
+
+#. translators: 1: how many orders, 2: an amount of money
+#: build/admin/home.js:11
+#, js-format
+msgid "%1$d order; %2$s the week before"
+msgid_plural "%1$d orders; %2$s the week before"
+msgstr[0] ""
+msgstr[1] ""
+
+#: build/admin/home.js:11
 msgid "last 7 days"
 msgstr ""
 
-#: build/admin/home.js:10
+#: build/admin/home.js:11
 #: build/admin/reports.js:6
 #: build/admin/reports.js:9
 msgid "Items sold"
 msgstr ""
 
-#: build/admin/home.js:10
+#: build/admin/home.js:11
 msgid "Through AI agents"
 msgstr ""
 
-#: build/admin/home.js:10
+#: build/admin/home.js:11
 msgid "order, last 7 days"
 msgid_plural "orders, last 7 days"
 msgstr[0] ""
 msgstr[1] ""
 
-#: build/admin/home.js:10
-msgid "Needs you"
-msgstr ""
-
-#: build/admin/home.js:10
-msgid "Nothing needs you."
-msgstr ""
-
-#: build/admin/home.js:10
-msgid "Orders that wait, low stock, failed jobs and status warnings show here."
-msgstr ""
-
-#: build/admin/home.js:10
-#: build/admin/orders.js:59
-msgid "Attention"
-msgstr ""
-
-#: build/admin/home.js:10
-msgid "To do"
-msgstr ""
-
-#: build/admin/home.js:10
-#: build/admin/status.js:10
-msgid "Worth a look"
-msgstr ""
-
-#: build/admin/home.js:10
+#: build/admin/home.js:11
 msgid "Latest orders"
 msgstr ""
 
-#: build/admin/home.js:10
-msgid "No orders yet."
-msgstr ""
-
-#: build/admin/home.js:10
+#: build/admin/home.js:11
 msgid "The first orders show here as they come."
 msgstr ""
 
@@ -18134,11 +18308,6 @@ msgid "An open return"
 msgstr ""
 
 #: build/admin/orders.js:57
-#: build/admin/orders.js:59
-msgid "Needs attention"
-msgstr ""
-
-#: build/admin/orders.js:57
 msgid "To ship"
 msgstr ""
 
@@ -18240,87 +18409,84 @@ msgstr ""
 msgid "Clear the saved one"
 msgstr ""
 
-#: build/admin/payments.js:5
+#: build/admin/payments.js:7
 msgid "Webhook address:"
 msgstr ""
 
 #. translators: %s: what the payment method needs
-#: build/admin/payments.js:7
+#: build/admin/payments.js:9
 #, js-format
 msgid "Checkout does not offer it. %s"
 msgstr ""
 
 #. translators: %s: payment method name
-#: build/admin/payments.js:8
+#: build/admin/payments.js:10
 #, js-format
 msgid "%s saved."
 msgstr ""
 
-#: build/admin/payments.js:8
+#: build/admin/payments.js:10
 msgid "Name at checkout"
 msgstr ""
 
-#: build/admin/payments.js:8
-msgid "Lowest first."
-msgstr ""
-
-#: build/admin/payments.js:8
+#: build/admin/payments.js:10
 msgid "Checkout offers it."
 msgstr ""
 
-#: build/admin/payments.js:8
+#: build/admin/payments.js:10
 msgid "Billing countries"
 msgstr ""
 
-#: build/admin/payments.js:8
-msgid "Country codes such as BG, separated by commas. Empty for every country."
-msgstr ""
-
-#: build/admin/payments.js:8
+#: build/admin/payments.js:10
 msgid "Instructions at checkout"
 msgstr ""
 
-#: build/admin/payments.js:8
+#: build/admin/payments.js:10
 msgid "Such as your bank details for a bank transfer."
 msgstr ""
 
-#: build/admin/payments.js:8
+#: build/admin/payments.js:10
 msgid "What an order paid this way pays besides its items and shipping, taxed at the default tax group. Leave both at 0 for none."
 msgstr ""
 
-#: build/admin/payments.js:8
+#: build/admin/payments.js:10
 msgid "Fixed amount"
 msgstr ""
 
-#: build/admin/payments.js:8
+#: build/admin/payments.js:10
 msgid "Of the items and shipping."
 msgstr ""
 
-#: build/admin/payments.js:8
+#: build/admin/payments.js:10
 msgid "Name in the totals"
 msgstr ""
 
-#: build/admin/payments.js:8
+#: build/admin/payments.js:10
 msgid "Such as \"Cash on delivery fee\". Empty for the method's name."
 msgstr ""
 
-#: build/admin/payments.js:8
+#: build/admin/payments.js:10
 msgid "Method"
 msgstr ""
 
-#: build/admin/payments.js:8
+#: build/admin/payments.js:10
+#: build/admin/shipping.js:19
+msgid "Offered"
+msgstr ""
+
+#: build/admin/payments.js:10
 msgid "Not ready"
 msgstr ""
 
-#: build/admin/payments.js:8
+#: build/admin/payments.js:10
 msgid "Every country"
 msgstr ""
 
-#: build/admin/payments.js:8
-msgid "Checkout offers the active methods that serve the customer’s billing country, in their order. Orders paid offline wait on hold until you have the money."
+#: build/admin/payments.js:10
+msgid "Checkout offers the methods that are on and serve the customer’s billing country, in this order. Orders paid offline wait on hold until you have the money."
 msgstr ""
 
-#: build/admin/payments.js:8
+#: build/admin/payments.js:10
 #: build/admin/reports.js:6
 msgid "Payment methods"
 msgstr ""
@@ -18757,8 +18923,8 @@ msgid "Sale ends"
 msgstr ""
 
 #: build/admin/product-editor.js:16
-#: build/admin/shipping.js:9
-#: build/admin/shipping.js:13
+#: build/admin/shipping.js:11
+#: build/admin/shipping.js:15
 msgid "Tax group"
 msgstr ""
 
@@ -19199,11 +19365,8 @@ msgid "Every order is being counted again in the background."
 msgstr ""
 
 #: build/admin/settings.js:2
+#: build/admin/status.js:10
 msgid "More options"
-msgstr ""
-
-#: build/admin/settings.js:2
-msgid "You have unsaved changes."
 msgstr ""
 
 #: build/admin/settings.js:2
@@ -20368,8 +20531,8 @@ msgid "Place"
 msgstr ""
 
 #: build/admin/setup.js:6
-#: build/admin/shipping.js:9
-#: build/admin/shipping.js:17
+#: build/admin/shipping.js:11
+#: build/admin/shipping.js:19
 msgid "Opening hours"
 msgstr ""
 
@@ -20692,218 +20855,218 @@ msgstr ""
 msgid "Delete the shipping class %s? Its products then have none, and rates for it no longer apply to them."
 msgstr ""
 
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 msgid "Volume"
 msgstr ""
 
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 msgid "Order value"
 msgstr ""
 
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 msgid "Number of items"
 msgstr ""
 
-#: build/admin/shipping.js:9
-#: build/admin/shipping.js:19
+#: build/admin/shipping.js:11
+#: build/admin/shipping.js:21
 msgid "Add a carrier"
 msgstr ""
 
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 msgid "Delete the carrier and its rates"
 msgstr ""
 
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 msgid "Delete carrier"
 msgstr ""
 
-#: build/admin/shipping.js:9
-#: build/admin/shipping.js:17
+#: build/admin/shipping.js:11
+#: build/admin/shipping.js:19
 msgid "Prices from"
 msgstr ""
 
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 msgid "Its own rates"
 msgstr ""
 
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 msgid "Pickup at the shop’s places"
 msgstr ""
 
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 msgid "A place to collect orders"
 msgstr ""
 
-#: build/admin/shipping.js:9
-#: build/admin/shipping.js:17
+#: build/admin/shipping.js:11
+#: build/admin/shipping.js:19
 msgid "Place name"
 msgstr ""
 
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 msgid "Such as \"Mon–Fri 9–18, Sat 10–14\"."
 msgstr ""
 
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 msgid "Remove the place"
 msgstr ""
 
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 msgid "Add a place"
 msgstr ""
 
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 msgid "The add-on that brings this shipping method is not active, so checkout leaves the carrier out."
 msgstr ""
 
-#: build/admin/shipping.js:9
-#: build/admin/shipping.js:13
+#: build/admin/shipping.js:11
+#: build/admin/shipping.js:15
 msgid "Taxed"
 msgstr ""
 
-#: build/admin/shipping.js:9
-#: build/admin/shipping.js:13
+#: build/admin/shipping.js:11
+#: build/admin/shipping.js:15
 msgid "The shop’s default"
 msgstr ""
 
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 msgid "How long it takes to deliver"
 msgstr ""
 
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 msgid "Working days, at least"
 msgstr ""
 
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 msgid "Working days, at most"
 msgstr ""
 
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 msgid "Product pages tell shoppers by when an order arrives. A delivery schedule below, when the carrier has one, says it instead; empty, they are told nothing."
 msgstr ""
 
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 msgid "So “Bulky” goods go by the freight rate alone, not also by a rate that carries every item."
 msgstr ""
 
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 msgid "Add a rate"
 msgstr ""
 
-#: build/admin/shipping.js:9
+#: build/admin/shipping.js:11
 msgid "Add carrier"
 msgstr ""
 
-#: build/admin/shipping.js:10
+#: build/admin/shipping.js:12
 msgid "New rate"
 msgstr ""
 
-#: build/admin/shipping.js:10
-#: build/admin/shipping.js:15
+#: build/admin/shipping.js:12
+#: build/admin/shipping.js:17
 msgid "Rate name"
 msgstr ""
 
-#: build/admin/shipping.js:10
+#: build/admin/shipping.js:12
 msgid "Price is for each item shipped"
 msgstr ""
 
-#: build/admin/shipping.js:10
-#: build/admin/shipping.js:15
+#: build/admin/shipping.js:12
+#: build/admin/shipping.js:17
 msgid "Ships to"
 msgstr ""
 
-#: build/admin/shipping.js:10
+#: build/admin/shipping.js:12
 msgid "Country codes such as BG, or states such as US-CA, separated by commas. Empty for everywhere."
 msgstr ""
 
-#: build/admin/shipping.js:10
-#: build/admin/shipping.js:15
+#: build/admin/shipping.js:12
+#: build/admin/shipping.js:17
 msgid "Except to"
 msgstr ""
 
-#: build/admin/shipping.js:10
+#: build/admin/shipping.js:12
 msgid "Countries or states it does not ship to, such as US-HI when it ships to US."
 msgstr ""
 
-#: build/admin/shipping.js:10
-#: build/admin/shipping.js:15
+#: build/admin/shipping.js:12
+#: build/admin/shipping.js:17
 #: build/admin/tax.js:11
 msgid "Postcodes"
 msgstr ""
 
-#: build/admin/shipping.js:10
+#: build/admin/shipping.js:12
 msgid "Postcodes such as 1000, starts such as SW1*, or ranges such as 1000–1999, separated by commas. Empty for any postcode in the regions."
 msgstr ""
 
-#: build/admin/shipping.js:10
-#: build/admin/shipping.js:15
+#: build/admin/shipping.js:12
+#: build/admin/shipping.js:17
 msgid "Except postcodes"
 msgstr ""
 
-#: build/admin/shipping.js:10
+#: build/admin/shipping.js:12
 msgid "Postcodes, starts or ranges it does not ship to."
 msgstr ""
 
-#: build/admin/shipping.js:10
+#: build/admin/shipping.js:12
 msgid "Carries"
 msgstr ""
 
-#: build/admin/shipping.js:10
+#: build/admin/shipping.js:12
 msgid "Every item"
 msgstr ""
 
-#: build/admin/shipping.js:10
+#: build/admin/shipping.js:12
 msgid "Items without a class"
 msgstr ""
 
-#: build/admin/shipping.js:10
+#: build/admin/shipping.js:12
 msgid "An order gets this rate only when the rate carries every item in it."
 msgstr ""
 
 #. translators: %s: shipping class names, "Bulky, Fragile"
-#: build/admin/shipping.js:11
+#: build/admin/shipping.js:13
 #, js-format
 msgid "%s also go by this rate, as it carries every item, though another rate is for them. To keep them to that rate, untick “Every item” and choose what this one carries, or keep classes to their rates above."
 msgstr ""
 
-#: build/admin/shipping.js:11
+#: build/admin/shipping.js:13
 #: build/admin/tax.js:7
 msgid "Limit"
 msgstr ""
 
 #. translators: %s: weight, volume, length...
-#: build/admin/shipping.js:12
+#: build/admin/shipping.js:14
 #, js-format
 msgid "%s from"
 msgstr ""
 
 #. translators: %s: weight, volume, length...
-#: build/admin/shipping.js:13
+#: build/admin/shipping.js:15
 #, js-format
 msgid "%s to"
 msgstr ""
 
-#: build/admin/shipping.js:13
+#: build/admin/shipping.js:15
 msgid "Remove rate"
 msgstr ""
 
 #. translators: %d: its number in the list
-#: build/admin/shipping.js:15
+#: build/admin/shipping.js:17
 #, js-format
 msgid "Rate %d"
 msgstr ""
 
 #. translators: %d: its number in the list
-#: build/admin/shipping.js:17
+#: build/admin/shipping.js:19
 #, js-format
 msgid "Place %d"
 msgstr ""
 
-#: build/admin/shipping.js:17
+#: build/admin/shipping.js:19
 msgid "Carrier"
 msgstr ""
 
 #. translators: %d: how many places
-#: build/admin/shipping.js:18
+#: build/admin/shipping.js:20
 #, js-format
 msgid "Pickup at %d place"
 msgid_plural "Pickup at %d places"
@@ -20911,34 +21074,34 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: how many rates
-#: build/admin/shipping.js:19
+#: build/admin/shipping.js:21
 #, js-format
 msgid "%d rate"
 msgid_plural "%d rates"
 msgstr[0] ""
 msgstr[1] ""
 
-#: build/admin/shipping.js:19
-msgid "Checkout offers every rate whose regions include the address and whose limits the order fits, carriers in their order."
+#: build/admin/shipping.js:21
+msgid "Checkout offers every rate whose regions include the address and whose limits the order fits, carriers in this order."
 msgstr ""
 
-#: build/admin/shipping.js:19
+#: build/admin/shipping.js:21
 msgid "Carrier added."
 msgstr ""
 
-#: build/admin/shipping.js:19
+#: build/admin/shipping.js:21
 msgid "Carrier saved."
 msgstr ""
 
-#: build/admin/shipping.js:19
+#: build/admin/shipping.js:21
 msgid "Carriers"
 msgstr ""
 
-#: build/admin/shipping.js:19
+#: build/admin/shipping.js:21
 msgid "No carriers yet."
 msgstr ""
 
-#: build/admin/shipping.js:19
+#: build/admin/shipping.js:21
 msgid "A carrier is a way to ship, with its rates by region, weight and order value; or the shop’s own pickup."
 msgstr ""
 
@@ -20969,10 +21132,6 @@ msgstr ""
 #: build/admin/status.js:1
 #: build/admin/status.js:4
 msgid "What"
-msgstr ""
-
-#: build/admin/status.js:1
-msgid "Sent"
 msgstr ""
 
 #. translators: %s: the name of an API key
@@ -21113,15 +21272,43 @@ msgid "Needs fixing"
 msgstr ""
 
 #: build/admin/status.js:10
-msgid "Checks"
-msgstr ""
-
-#: build/admin/status.js:10
 msgid "Copied"
 msgstr ""
 
 #: build/admin/status.js:10
 msgid "Copy the report for support"
+msgstr ""
+
+#: build/admin/status.js:10
+msgid "The shop is well"
+msgstr ""
+
+#. translators: %d: how many of the shop's checks found something
+#: build/admin/status.js:11
+#, js-format
+msgid "%d thing to look at"
+msgid_plural "%d things to look at"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: how many of the shop's checks found nothing wrong
+#: build/admin/status.js:12
+#, js-format
+msgid "%d check found nothing wrong"
+msgid_plural "%d checks found nothing wrong"
+msgstr[0] ""
+msgstr[1] ""
+
+#: build/admin/status.js:12
+msgid "What the shop runs on"
+msgstr ""
+
+#: build/admin/status.js:12
+msgid "Versions and limits of the shop, WordPress and the server, for whoever helps you. The report for support has them too."
+msgstr ""
+
+#: build/admin/status.js:12
+msgid "Show them"
 msgstr ""
 
 #: build/admin/stock.js:2

@@ -1,7 +1,6 @@
 import {
 	Button,
 	CheckboxControl,
-	FormTokenField,
 	Notice,
 	SelectControl,
 	TextControl,
@@ -18,6 +17,7 @@ import {
 import { type FieldLabels } from '../shared/api';
 import { TranslationFields, useOtherLanguages } from '../shared/Translations';
 import { fromLocal, toLocal } from '../shared/dates';
+import { CountriesControl } from '../shared/CountriesControl';
 import { Field, Row, Section } from '../shared/ui';
 import { DecimalControl, MoneyControl } from '../shared/MoneyControl';
 import { useServer } from '../shared/query';
@@ -659,30 +659,17 @@ export function CouponForm( {
 						</Field>
 					</Row>
 					<Field size="l">
-						<FormTokenField
-							__next40pxDefaultSize
+						<CountriesControl
 							label={ __(
-								'Only for orders shipped to (country codes, such as BG)',
+								'Only for orders shipped to',
+								'orillacart'
+							) }
+							help={ __(
+								'Empty for every country.',
 								'orillacart'
 							) }
 							value={ fields.countries }
-							onChange={ ( tokens ) =>
-								set(
-									'countries',
-									tokens
-										.map( ( token ) =>
-											( typeof token === 'string'
-												? token
-												: token.value
-											)
-												.trim()
-												.toUpperCase()
-										)
-										.filter( ( code ) =>
-											/^[A-Z]{2}$/.test( code )
-										)
-								)
-							}
+							onChange={ ( codes ) => set( 'countries', codes ) }
 						/>
 					</Field>
 

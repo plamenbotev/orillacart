@@ -1,7 +1,6 @@
 import {
 	Button,
 	CheckboxControl,
-	FormTokenField,
 	Notice,
 	SelectControl,
 	TextControl,
@@ -16,6 +15,7 @@ import {
 	type Violation,
 	violationOf,
 } from '../shared/api';
+import { CountriesControl } from '../shared/CountriesControl';
 import { fetchCountries, geographyKeys } from '../shared/geography';
 import { LocationFields } from '../shared/LocationFields';
 import { MoneyControl } from '../shared/MoneyControl';
@@ -407,36 +407,13 @@ export function SettingsScreen() {
 					</Section>
 					<Section title={ __( 'Selling', 'orillacart' ) }>
 						<Field size="l">
-							<FormTokenField
-								__next40pxDefaultSize
+							<CountriesControl
 								label={ __( 'Sell to', 'orillacart' ) }
-								value={ form.sell_to.map(
-									( code ) =>
-										countries.find(
-											( country ) => country.code === code
-										)?.name ?? code
-								) }
-								suggestions={ countries.map(
-									( country ) => country.name
-								) }
-								onChange={ ( tokens ) =>
-									update(
-										'sell_to',
-										tokens.flatMap( ( token ) => {
-											const name =
-												typeof token === 'string'
-													? token
-													: token.value;
-											const found = countries.find(
-												( country ) =>
-													country.name === name ||
-													country.code === name
-											);
-											return found ? [ found.code ] : [];
-										} )
-									)
+								value={ form.sell_to }
+								onChange={ ( codes ) =>
+									update( 'sell_to', codes )
 								}
-								__experimentalExpandOnFocus
+								onError={ failLoad }
 								help={
 									fieldError( 'sell_to' ) ??
 									__(

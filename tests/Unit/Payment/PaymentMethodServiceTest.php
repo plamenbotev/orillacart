@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Unit\Payment;
 
 use OrillaCart\Payment\Application\Dto\PaymentMethodView;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
+use OrillaCart\Payment\Application\Dto\SortPaymentMethods;
 use OrillaCart\Payment\Application\Dto\TestPaymentSettings;
 use OrillaCart\Payment\Application\PaymentOutcomes;
 use OrillaCart\Payment\Domain\PaymentMethodNotFound;
@@ -48,6 +49,16 @@ final class PaymentMethodServiceTest extends TestCase
         $again = $this->shop->paymentMethods->update('paypal', new SavePaymentMethod('PayPal', true, settings: ['client_id' => 'abc', 'client_secret' => '', 'sandbox' => false]));
         self::assertSame(['client_secret'], $again->secretsSet);
         self::assertStringNotContainsString('s3cret', (string) json_encode($again));
+    }
+
+    public function testTheyGoInTheOrderGivenAndThoseLeftOutFollowInTheirs(): void
+    {
+        self::assertSame(['paypal', 'cheque', 'cash_on_delivery', 'bank_transfer', 'stripe'], self::gateways($this->shop->paymentMethods->sort(new SortPaymentMethods(['paypal', 'cheque']))));
+        self::assertSame(['bank_transfer', 'paypal', 'cheque', 'cash_on_delivery', 'stripe'], self::gateways($this->shop->paymentMethods->sort(new SortPaymentMethods(['bank_transfer']))));
+        self::assertFalse($this->shop->paymentMethods->show('paypal')->active, 'moving one does not turn it on');
+
+        $this->expectException(PaymentMethodNotFound::class);
+        $this->shop->paymentMethods->sort(new SortPaymentMethods(['bitcoin']));
     }
 
     public function testPayPalCannotBeTurnedOnWithoutItsKeys(): void
@@ -99,5 +110,15 @@ final class PaymentMethodServiceTest extends TestCase
 
         $this->expectException(PaymentRuleViolation::class);
         $this->shop->paymentMethods->test('bank_transfer', new TestPaymentSettings());
+    }
+
+    /**
+     * @param list<PaymentMethodView> $methods
+     *
+     * @return list<string>
+     */
+    private static function gateways(array $methods): array
+    {
+        return array_map(static fn(PaymentMethodView $method): string => $method->gateway, $methods);
     }
 }

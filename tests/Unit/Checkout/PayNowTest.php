@@ -198,7 +198,7 @@ final class PayNowTest extends TestCase
         $byCash = $this->shop->orders->order($this->place('cash_on_delivery')->number);
         $offered = fn(OrderView $order): array => array_map(static fn(PaymentOptionView $method): string => $method->gateway, $this->shop->payNow->methods($order));
 
-        self::assertSame(['stripe', 'bank_transfer'], $offered($byTransfer));
+        self::assertSame(['bank_transfer', 'stripe'], $offered($byTransfer));
         self::assertSame(['cash_on_delivery'], $offered($byCash));
         try {
             $this->shop->payNow->pay($this->shop->receipts->issue($byTransfer->number), new PayOrder('cash_on_delivery'));

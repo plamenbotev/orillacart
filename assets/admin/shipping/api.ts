@@ -117,7 +117,6 @@ export interface PickupLocation {
 export interface CarrierInput {
 	name: string;
 	active: boolean;
-	position: number;
 	rates: ShippingRateInput[];
 	method: string | null;
 	method_settings: SettingValues;
@@ -158,6 +157,19 @@ export function saveCarrier(
 	input: CarrierInput
 ): Promise< Carrier > {
 	return saveRecord< Carrier >( `${ BASE }/carriers`, id, input );
+}
+
+/**
+ * Puts the carriers in the order checkout shows them.
+ *
+ * @param ids Their ids, in that order.
+ */
+export function sortCarriers( ids: number[] ): Promise< Carrier[] > {
+	return apiFetch< Carrier[] >( {
+		path: `${ BASE }/carrier-order`,
+		method: 'PUT',
+		data: { carrier_ids: ids },
+	} );
 }
 
 export function fetchShippingMethods(): Promise< ShippingMethod[] > {

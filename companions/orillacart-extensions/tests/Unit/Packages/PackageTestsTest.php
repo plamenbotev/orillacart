@@ -175,6 +175,11 @@ final class PackageTestsTest extends TestCase
                 return $slug === $this->package->slug() ? $this->package : null;
             }
 
+            public function locked(string $slug): ?Package
+            {
+                return $this->find($slug);
+            }
+
             public function save(Package $package): void {}
 
             public function remove(Package $package): void {}

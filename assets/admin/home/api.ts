@@ -10,7 +10,7 @@ export interface Figures {
 }
 
 export interface NeedsYouLine {
-	/** What waits: attention, on_hold, ship, low_stock, failed_jobs, status, or an add-on's id. */
+	/** What waits: attention, on_hold, ship, low_stock, failed_jobs, status_critical, status, or an add-on's id. */
 	kind: string;
 	text: string;
 	count: number;
@@ -32,6 +32,8 @@ export interface Home {
 	week: Figures & {
 		/** How many of the week's orders shoppers' AI agents prepared. */
 		from_agents: number;
+		/** The net sales of the seven days before. */
+		net_before: string;
 		series: { date: string; net: string; orders: number }[];
 	};
 	currency: string;

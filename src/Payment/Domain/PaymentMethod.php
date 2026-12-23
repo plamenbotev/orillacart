@@ -109,6 +109,12 @@ class PaymentMethod
         $this->settings = $settings;
     }
 
+    /** Where checkout shows it among the others, lowest first. */
+    public function moveTo(int $position): void
+    {
+        $this->position = $position;
+    }
+
     /** The settings are of this one from now on. */
     public function holdSettingsFor(string $holder): void
     {

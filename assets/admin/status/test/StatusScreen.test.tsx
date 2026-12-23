@@ -94,10 +94,23 @@ describe( 'StatusScreen', () => {
 				.getByRole( 'link', { name: 'Background jobs' } )
 				.getAttribute( 'href' )
 		).toBe( 'admin.php?page=orillacart-jobs' );
+		// What is well, and what the shop runs on, are folded.
+		screen.getByRole( 'heading', { name: '1 thing to look at' } );
+		expect(
+			screen.queryByText( 'The shop logged no problems in the last day' )
+		).toBeNull();
+		fireEvent.click(
+			screen.getByRole( 'button', {
+				name: '1 check found nothing wrong',
+			} )
+		);
+		screen.getByText( 'The shop logged no problems in the last day' );
 		// The status screen is no way on from the status screen.
 		expect(
 			screen.queryByRole( 'link', { name: 'Open Status' } )
 		).toBeNull();
+		expect( screen.queryByText( '8.4.26' ) ).toBeNull();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Show them' } ) );
 		screen.getByText( '8.4.26' );
 		await screen.findByText( 'PUT /payment-methods/{gateway}' );
 		await screen.findByText(
@@ -172,7 +185,7 @@ describe( 'StatusScreen', () => {
 		} );
 		fireEvent.click( adopt );
 
-		await screen.findByText( 'The shop’s download files are private' );
+		await screen.findByRole( 'heading', { name: 'The shop is well' } );
 		expect( posted ).toEqual( [ { answer: 'adopt' } ] );
 	} );
 

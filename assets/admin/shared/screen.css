@@ -168,7 +168,7 @@
 	margin: 0;
 	padding: 8px 12px;
 	border-left: 4px solid #00a32a;
-	background: #f6f7f7;
+	background: var(--oc-surface-muted);
 }
 
 .oc-screen .orillacart-check > :not(.orillacart-check__status) {
@@ -188,11 +188,11 @@
 }
 
 .oc-screen .orillacart-check__status {
-	grid-row: 1 / span 4;
+	grid-row: 1 / span 3;
 	font-weight: 600;
 }
 
-.oc-screen .orillacart-card table th {
+.oc-screen .orillacart-card table tbody th {
 	width: 30%;
 }
 

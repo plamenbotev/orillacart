@@ -13,6 +13,7 @@ Opening a customer shows:
 | Section | Holds |
 | --- | --- |
 | **Customer** | What they are worth to the shop: spent, paid orders, average order, first and last order, newsletter |
+| **Orders** | What they ordered, newest first; an order's number opens it |
 | **Notes** | Notes for the shop. The customer does not see them. |
 | **Addresses** | The addresses checkout fills in for them; **Add an address** |
 | **Store credit** | Their balance, and every change to it |
@@ -60,7 +61,8 @@ read a customer's groups.
 Store credit is money the customer has with the shop. They pay with it at checkout when logged in, and a
 refund can go to it (Chapter 6).
 
-On the customer's screen, **Add, or − to take off** changes the balance, with a **Why** that is kept. Below is
+On the customer's screen, **Add or take off** changes the balance: an amount, with a minus to take off, and a
+**Why** that is kept. Below is
 the list of every change. Use it for a goodwill gesture, a prize, or a correction.
 
 Store credit is a debt of the shop to the customer. Give it deliberately, and always with a reason.
@@ -68,7 +70,7 @@ Store credit is a debt of the shop to the customer. Give it deliberately, and al
 ## Tax exemptions
 
 Some customers do not pay tax on some purchases: a reseller, a charity, a public body. Record the proof on the
-customer:
+customer with **Add an exemption**:
 
 | Field | Says |
 | --- | --- |

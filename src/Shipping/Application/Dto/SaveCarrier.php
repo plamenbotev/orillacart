@@ -26,8 +26,10 @@ final readonly class SaveCarrier
         #[Assert\Length(max: Carrier::MAX_NAME_LENGTH)]
         public string $name,
         public bool $active = true,
+        /** Its place at checkout, lowest first; left out, it stays where it is, and a new one goes last. */
         #[Assert\PositiveOrZero]
-        public int $position = 0,
+        #[StaysWhenLeftOut]
+        public ?int $position = null,
         #[Assert\Valid]
         public array $rates = [],
         #[Assert\Regex(pattern: '/^[a-z][a-z0-9_]{0,39}$/')]

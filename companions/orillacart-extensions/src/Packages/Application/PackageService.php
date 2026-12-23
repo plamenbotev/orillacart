@@ -671,8 +671,8 @@ final readonly class PackageService
                 return;
             }
             $stopped = $this->transactions->run(function () use ($slug, $problem): bool {
-                // Read in the transaction that changes it: another request may have counted one meanwhile.
-                $package = $this->packages->find($slug);
+                // Locked: pages opened together count one each, and none is refused for coming second (PLAN 1363).
+                $package = $this->packages->locked($slug);
                 if ($package === null) {
                     return false;
                 }
@@ -710,7 +710,7 @@ final readonly class PackageService
                 return;
             }
             $this->transactions->run(function () use ($slug): void {
-                $package = $this->packages->find($slug);
+                $package = $this->packages->locked($slug);
                 if ($package !== null && $package->failures() > 0) {
                     $package->succeeded();
                     $this->packages->save($package);
@@ -723,7 +723,7 @@ final readonly class PackageService
     public function scheduleDue(string $slug, string $key, int $seconds, \DateTimeImmutable $now): bool
     {
         return $this->transactions->run(function () use ($slug, $key, $seconds, $now): bool {
-            $package = $this->packages->find($slug);
+            $package = $this->packages->locked($slug);
             if ($package === null || !$package->scheduleDue($key, $seconds, $now)) {
                 return false;
             }

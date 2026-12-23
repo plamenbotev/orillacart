@@ -1,13 +1,9 @@
-import { Button, FormTokenField, RadioControl } from '@wordpress/components';
+import { Button, RadioControl } from '@wordpress/components';
 import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
-import { type Country, fetchCountries } from '../../shared/geography';
-import { useServer } from '../../shared/query';
-import { setupKeys } from '../api';
+import { CountriesControl } from '../../shared/CountriesControl';
 import { answered, text, type StepProps } from './types';
-
-const NO_COUNTRIES: Country[] = [];
 
 /**
  * Who the shop sells to, and where: consumers, businesses or both; its country, the EU, Europe, the world or a
@@ -33,15 +29,7 @@ export function SellingStep( { answers, profile, save, fail }: StepProps ) {
 				)
 			: []
 	);
-	const countries =
-		useServer( setupKeys.countries, fetchCountries, { onError: fail } )
-			.data ?? NO_COUNTRIES;
 	const [ busy, setBusy ] = useState( false );
-
-	const name = ( code: string ) =>
-		countries.find( ( country ) => country.code === code )?.name ?? code;
-	const code = ( label: string ) =>
-		countries.find( ( country ) => country.name === label )?.code;
 
 	return (
 		<form
@@ -106,28 +94,11 @@ export function SellingStep( { answers, profile, save, fail }: StepProps ) {
 				onChange={ setRegions }
 			/>
 			{ regions === 'list' && (
-				<FormTokenField
-					__next40pxDefaultSize
-					__experimentalExpandOnFocus
+				<CountriesControl
 					label={ __( 'Countries', 'orillacart' ) }
-					value={ listed.map( name ) }
-					suggestions={ countries.map( ( country ) => country.name ) }
-					onChange={ ( tokens ) =>
-						setListed(
-							tokens
-								.map( ( token ) =>
-									code(
-										typeof token === 'string'
-											? token
-											: token.value
-									)
-								)
-								.filter(
-									( found ): found is string =>
-										found !== undefined
-								)
-						)
-					}
+					value={ listed }
+					onChange={ setListed }
+					onError={ fail }
 				/>
 			) }
 			<Button
