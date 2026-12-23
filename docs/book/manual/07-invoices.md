@@ -15,6 +15,9 @@ customer's own order page, where they print them or save them as a PDF.
 An invoice shows the seller's details **as they were when it was issued**. Changing your address next year
 does not rewrite last year's invoices.
 
+Its amounts have the decimals **you charged in when it was issued**: a shop that prices in whole forints gets
+invoices in whole forints, and stays with them if you change the decimals later.
+
 A test order takes no invoice and no credit note, so trying things out never leaves a gap in the numbers.
 
 ## Setting up: Settings › Invoices
@@ -57,6 +60,9 @@ but a series that changes its shape halfway through a year invites questions fro
 | **None** | Shops that sell to consumers only |
 | **UBL (Peppol BIS Billing 3.0)** | Peppol: Belgium, the Netherlands, the Nordic countries |
 | **CII (XRechnung)** | Germany. It needs the seller's phone to be filled in. |
+
+The standard takes at most two decimals. In a currency with three, such as the Kuwaiti dinar, the XML is rounded
+to two and the PDF shows all three.
 
 The XML is downloaded from the invoice's page and travels with the PDF on the customer's emails.
 

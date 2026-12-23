@@ -25,13 +25,15 @@ final readonly class InvoiceDocument
         public ?string $corrects,
         public array $taxes = [],
         /**
-         * @var array{currency: string, rate: string, taxes: list<array{name: string, percent: string, amount: string}>, total: string}|null
+         * @var array{currency: string, decimals: int, rate: string, taxes: list<array{name: string, percent: string, amount: string}>, total: string}|null
          *      for a document in another currency than the shop's: its taxes in the shop's, at the order's exchange
          *      rate, as VAT law asks of invoices in another currency
          */
         public ?array $inShopCurrency = null,
         /** Whom it was issued to, as it keeps them: show the buyer from here, not from the order. */
         public ?InvoiceBuyer $buyer = null,
+        /** The decimals its amounts are written in: those the shop charged in when it was issued. */
+        public int $decimals = 2,
     ) {}
 
     /** Whom it was issued to. */

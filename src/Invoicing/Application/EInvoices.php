@@ -14,7 +14,6 @@ use OrillaCart\Ordering\Application\Dto\LineTaxView;
 use OrillaCart\Ordering\Application\Dto\OrderLineView;
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Settings\Application\ShopCalendar;
-use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\ShopTime;
 
@@ -25,7 +24,8 @@ use OrillaCart\Shared\Domain\ShopTime;
  * Each line goes with its net amount (the price after its discounts, before tax) and one VAT category: S at the
  * rates it was charged (added up when a place charges several), E for a sale under the customer's exemption, AE
  * under the reverse charge, G for an export, O when the shop charges no VAT at all. A credit note gives back, at
- * each rate, the tax it gave back and what that tax was on. The shop's own email is its electronic address and the
+ * each rate, the tax it gave back and what that tax was on. Amounts are in the decimals the shop charged in, whole
+ * forints as whole forints, but never more than the two EN 16931 allows. The shop's own email is its electronic address and the
  * customer's theirs, except in Peppol, which takes participant IDs: the seller's own, or the VAT number's under its
  * country's scheme, and the buyer's VAT number's. An invoice says it is for Peppol only when both have one (a
  * consumer has none), and is plain EN 16931 otherwise. Sending the file through Peppol is an access point's job,
@@ -47,6 +47,8 @@ final readonly class EInvoices
     private const string EN16931 = 'urn:cen.eu:en16931:2017';
     private const string PEPPOL = 'urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0';
     private const string XRECHNUNG = 'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0';
+    /** The most decimals EN 16931 takes in an amount (its rules BR-DEC-01 to 28). */
+    private const int MOST_DECIMALS = 2;
     private const string PROCESS = 'urn:fdc:peppol.eu:2017:poacc:billing:01:1.0';
 
     /** Why a category charges no VAT, by its code: the reason codes of the VATEX list. */
@@ -125,9 +127,9 @@ final readonly class EInvoices
         $order = $document->order;
         $invoice = $document->invoice;
         $credit = $invoice->kind === 'credit_note';
-        $decimals = new Currency($invoice->currency)->decimals();
+        $decimals = min(self::MOST_DECIMALS, $document->decimals);
         $noTax = $this->noTaxCategory($document);
-        $lines = $credit ? self::creditLines($document, $noTax, $decimals) : self::invoiceLines($document, $noTax);
+        $lines = $credit ? self::creditLines($document, $noTax) : self::invoiceLines($document, $noTax);
 
         $groups = [];
         foreach ($lines as $line) {
@@ -146,7 +148,7 @@ final readonly class EInvoices
         $net = array_reduce($lines, static fn(Money $sum, array $line): Money => $sum->add($line['net']->rounded($decimals)), Money::zero());
         $tax = array_reduce($groups, static fn(Money $sum, array $group): Money => $sum->add($group['tax']->rounded($decimals)), Money::zero());
         $gross = $net->add($tax);
-        $total = Money::of($invoice->amount);
+        $total = Money::of($invoice->amount)->rounded($decimals);
         $shop = $this->shop->current();
         $seller = $document->seller;
         [$street, $city, $postcode] = self::addressLines($seller['address'] ?? '');
@@ -190,7 +192,7 @@ final readonly class EInvoices
             // Paid when issued: invoices are issued as orders are paid, credit notes as money goes back.
             'prepaid' => $total,
             'rounding' => $total->subtract($gross),
-            'taxCurrency' => $document->inShopCurrency === null ? null : ['currency' => $document->inShopCurrency['currency'], 'total' => $document->inShopCurrency['total']],
+            'taxCurrency' => $document->inShopCurrency === null ? null : ['currency' => $document->inShopCurrency['currency'], 'total' => Money::of($document->inShopCurrency['total'])->format(min(self::MOST_DECIMALS, $document->inShopCurrency['decimals']))],
         ];
     }
 
@@ -201,7 +203,7 @@ final readonly class EInvoices
     {
         $lines = [];
         foreach ([...$document->order->lines, ...$document->order->charges] as $index => $line) {
-            array_push($lines, ...self::lines((string) ($index + 1), $line, $document->order->pricesIncludeTax, $noTax));
+            array_push($lines, ...self::lines((string) ($index + 1), $line, $document, $noTax));
         }
 
         return $lines;
@@ -214,8 +216,9 @@ final readonly class EInvoices
      *
      * @return list<Line>
      */
-    private static function lines(string $id, OrderLineView $line, bool $includesTax, string $noTax): array
+    private static function lines(string $id, OrderLineView $line, InvoiceDocument $document, string $noTax): array
     {
+        $includesTax = $document->order->pricesIncludeTax;
         /** @var list<LineTaxView> $taxes */
         $taxes = $line->taxes;
         // A part is one share's rates. Rates on one base at different levels are one place charging several (a
@@ -233,7 +236,9 @@ final readonly class EInvoices
         // A share taxed at nothing has no rates: what it costs is the line's, less the taxed shares'.
         $lineNet = Money::of($line->total)->subtract(Money::of($line->discount))->subtract($includesTax ? Money::of($line->tax) : Money::zero());
         $untaxed = array_reduce($parts, static fn(Money $left, array $rates): Money => $left->subtract(Money::of($rates[0]->taxable)), $lineNet);
-        if (\count($parts) < 2 && ($parts === [] || $untaxed->compare(Money::of('0.005')) < 0)) {
+        // Each rate's tax was rounded, so up to a unit a rate (a cent, a forint) of the difference is rounding.
+        $hasUntaxed = $untaxed->compare(self::unit($document)->times(max(1, \count($taxes)))) > 0;
+        if (\count($parts) < 2 && ($parts === [] || !$hasUntaxed)) {
             return [self::line($id, $line, $includesTax, $noTax, $taxes, Money::of($line->tax))];
         }
         $split = [];
@@ -243,7 +248,7 @@ final readonly class EInvoices
             $part = self::line($id . '-' . ++$number, $line, $includesTax, $noTax, $rates, $tax);
             $split[] = ['name' => \sprintf('%s (%s %%)', $line->name, $part['percent']), 'quantity' => 1] + $part;
         }
-        if ($untaxed->compare(Money::of('0.005')) >= 0) {
+        if ($hasUntaxed) {
             $split[] = ['id' => $id . '-' . ++$number, 'name' => \sprintf('%s (0 %%)', $line->name), 'sku' => $line->sku, 'quantity' => 1, 'net' => $untaxed, 'category' => $noTax, 'percent' => '0', 'tax' => Money::zero()];
         }
 
@@ -286,25 +291,36 @@ final readonly class EInvoices
      *
      * @return list<Line>
      */
-    private static function creditLines(InvoiceDocument $document, string $noTax, int $decimals): array
+    private static function creditLines(InvoiceDocument $document, string $noTax): array
     {
         $lines = [];
         $left = Money::of($document->invoice->amount);
         foreach ($document->taxes as $index => $tax) {
             $amount = Money::of($tax['amount']);
             $percent = self::decimal((float) $tax['percent']);
-            $net = (float) $percent > 0 ? $amount->proportion(Money::of('100'), Money::of($percent))->rounded($decimals) : Money::zero();
+            $net = (float) $percent > 0 ? $amount->proportion(Money::of('100'), Money::of($percent))->rounded($document->decimals) : Money::zero();
             $lines[] = ['id' => (string) ($index + 1), 'name' => \sprintf('Refund of order #%s: %s %s%%', $document->order->number, $tax['name'], $percent), 'sku' => null, 'quantity' => 1, 'net' => $net, 'category' => 'S', 'percent' => $percent, 'tax' => $amount];
             $left = $left->subtract($net)->subtract($amount);
         }
-        if ($lines !== [] && !$left->isZero() && $left->compare(Money::of('-0.05')) >= 0 && $left->compare(Money::of('0.05')) <= 0) {
-            // The cent rounding left between the tax (rounded to the currency) and the net read from it goes to
-            // the last taxed line: the credit note adds up to what was given back, 39.66 = 33.33 + 6.33.
-            $last = array_pop($lines);
-            $lines[] = ['net' => $last['net']->add($left)] + $last;
+        // What each net may be out by: its tax was rounded to a unit (a cent, a forint), so a unit of tax at its rate,
+        // and a unit for its own rounding. At 5 % that is 21 units, at 19 % six.
+        $unit = self::unit($document);
+        $rooms = array_map(static fn(array $line): Money => $unit->add($unit->proportion(Money::of('100'), Money::of($line['percent']))), $lines);
+        $room = array_reduce($rooms, static fn(Money $sum, Money $each): Money => $sum->add($each), Money::zero());
+        $rounding = $left->compare($room) <= 0 && Money::zero()->subtract($left)->compare($room) <= 0;
+        if ($lines !== [] && $rounding) {
+            // The credit note adds up to what was given back, 39.66 = 33.33 + 6.33: the difference is shared by the
+            // rates as each may be out, never a line without tax or a rate no one charged.
+            $last = array_key_last($lines);
+            $over = $left;
+            foreach ($lines as $index => $line) {
+                $part = $index === $last ? $over : $left->proportion($rooms[$index], $room)->rounded($document->decimals);
+                $over = $over->subtract($part);
+                $lines[$index]['net'] = $line['net']->add($part)->atLeastZero();
+            }
             $left = Money::zero();
         }
-        if ($lines !== [] && $left->compare(Money::of('-0.05')) < 0) {
+        if ($lines !== [] && $left->isNegative()) {
             // More than was given back: rates on one base (a state and a county), each read as its own. One line at
             // their sum, on what the refund less its tax comes to.
             $tax = array_reduce($lines, static fn(Money $sum, array $line): Money => $sum->add($line['tax']), Money::zero());
@@ -312,11 +328,17 @@ final readonly class EInvoices
             $lines = [['id' => '1', 'name' => \sprintf('Refund of order #%s: %s %%', $document->order->number, $percent), 'sku' => null, 'quantity' => 1, 'net' => Money::of($document->invoice->amount)->subtract($tax), 'category' => 'S', 'percent' => $percent, 'tax' => $tax]];
             $left = Money::zero();
         }
-        if ($lines === [] || $left->compare(Money::of('0.05')) > 0) {
+        if ($lines === [] || !$left->isZero()) {
             $lines[] = ['id' => (string) (\count($lines) + 1), 'name' => \sprintf('Refund of order #%s', $document->order->number), 'sku' => null, 'quantity' => 1, 'net' => $lines === [] ? Money::of($document->invoice->amount) : $left, 'category' => $noTax, 'percent' => '0', 'tax' => Money::zero()];
         }
 
         return $lines;
+    }
+
+    /** The smallest amount the document was charged in: a cent, or a forint in a shop of whole forints. */
+    private static function unit(InvoiceDocument $document): Money
+    {
+        return Money::fromTenThousandths(10 ** (Money::DECIMALS - $document->decimals));
     }
 
     /**
@@ -552,7 +574,7 @@ final readonly class EInvoices
                 $cbc($category, 'Percent', $line['percent']);
             }
             $cbc($cac($category, 'TaxScheme'), 'ID', 'VAT');
-            $cbc($cac($element, 'Price'), 'PriceAmount', self::unitPrice($line['net'], $line['quantity']), 'currencyID', $currency);
+            $cbc($cac($element, 'Price'), 'PriceAmount', self::unitPrice($line['net']->rounded($model['decimals']), $line['quantity']), 'currencyID', $currency);
         }
 
         return (string) $dom->saveXML();
@@ -607,7 +629,7 @@ final readonly class EInvoices
                 $add($product, 'ram:SellerAssignedID', $line['sku']);
             }
             $add($product, 'ram:Name', $line['name']);
-            $add($add($add($item, 'ram:SpecifiedLineTradeAgreement'), 'ram:NetPriceProductTradePrice'), 'ram:ChargeAmount', self::unitPrice($line['net'], $line['quantity']));
+            $add($add($add($item, 'ram:SpecifiedLineTradeAgreement'), 'ram:NetPriceProductTradePrice'), 'ram:ChargeAmount', self::unitPrice($line['net']->rounded($model['decimals']), $line['quantity']));
             $add($add($item, 'ram:SpecifiedLineTradeDelivery'), 'ram:BilledQuantity', (string) $line['quantity'], 'unitCode', 'C62');
             $settlement = $add($item, 'ram:SpecifiedLineTradeSettlement');
             $tax = $add($settlement, 'ram:ApplicableTradeTax');
@@ -701,7 +723,8 @@ final readonly class EInvoices
     }
 
     /**
-     * The net price of one, to six decimals, so the quantity times it gives back the line's net amount.
+     * The net price of one, to six decimals, so the quantity times it gives back the line's net amount (as the
+     * document says it: Peppol compares the two).
      */
     private static function unitPrice(Money $net, int $quantity): string
     {

@@ -16,6 +16,10 @@ use OrillaCart\Payment\Application\Dto\MakeRefund;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Settings\Application\Dto\CurrencySettingsView;
 use OrillaCart\Settings\Application\Dto\OfferedCurrencyView;
+use OrillaCart\Settings\Domain\DimensionUnit;
+use OrillaCart\Settings\Domain\StoreSettings;
+use OrillaCart\Settings\Domain\WeightUnit;
+use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shipping\Application\Dto\SaveCarrier;
 use OrillaCart\Shipping\Application\Dto\SaveShippingRate;
 use OrillaCart\Tax\Application\Dto\SaveTaxExemption;
@@ -47,7 +51,7 @@ final class EInvoiceValidationTest extends TestCase
     public static function documents(): iterable
     {
         foreach (['ubl', 'cii'] as $format) {
-            foreach (['two_rates', 'reverse_charge', 'exempt', 'export', 'not_subject', 'other_currency', 'credit_note', 'business', 'business_credit_note', 'shipping_as_items'] as $case) {
+            foreach (['two_rates', 'reverse_charge', 'exempt', 'export', 'not_subject', 'other_currency', 'credit_note', 'business', 'business_credit_note', 'shipping_as_items', 'whole_units', 'whole_units_credit_note', 'three_decimals'] as $case) {
                 yield "{$case} in {$format}" => [$case, $format];
             }
         }
@@ -68,6 +72,11 @@ final class EInvoiceValidationTest extends TestCase
     {
         // A shop in Bulgaria charging Germany's VAT (OSS), with a book at the reduced rate.
         $this->shop = new TestShop();
+        $whole = str_starts_with($case, 'whole_units');
+        if ($whole || $case === 'three_decimals') {
+            // A shop of whole forints, and one in a currency of more decimals than EN 16931 takes.
+            $this->shop->settings->save(new StoreSettings(new Currency($whole ? 'HUF' : 'KWD'), $whole ? 0 : null, WeightUnit::Kilogram, DimensionUnit::Centimetre, 'BG'));
+        }
         $standard = $this->shop->taxGroups->create(new SaveTaxGroup('Standard'))->id;
         $reduced = $this->shop->taxGroups->create(new SaveTaxGroup('Books'))->id;
         $this->shop->taxGroups->addRate($standard, new SaveTaxRate('DE', null, '19', 'MwSt'));
@@ -75,12 +84,12 @@ final class EInvoiceValidationTest extends TestCase
         $this->shop->taxGroups->addRate($standard, new SaveTaxRate('BG', null, '20', 'ДДС'));
         $this->shop->taxGroups->addRate($reduced, new SaveTaxRate('BG', null, '9', 'ДДС'));
         // Shipping taxed as the items it carries: one charge at two rates, as two lines.
-        $this->shop->taxSettings->save(new TaxSettings(TaxBasis::ShippingAddress, $standard, reverseCharge: true, shippingTaxedAsItems: $case === 'shipping_as_items'));
+        $this->shop->taxSettings->save(new TaxSettings(TaxBasis::ShippingAddress, $standard, pricesIncludeTax: $whole, reverseCharge: true, shippingTaxedAsItems: $case === 'shipping_as_items'));
         $this->shop->content->add(10, 'Lamp & shade');
-        $this->shop->products->save(10, new SaveProduct('33.33', weight: '1', sku: 'LMP-1'));
+        $this->shop->products->save(10, new SaveProduct($whole ? '1990' : ($case === 'three_decimals' ? '33.335' : '33.33'), weight: '1', sku: 'LMP-1'));
         $this->shop->content->add(11, 'Atlas');
-        $this->shop->products->save(11, new SaveProduct('10', weight: '1', taxGroupId: $reduced));
-        $this->shop->carriers->create(new SaveCarrier('Courier', rates: [new SaveShippingRate('Everywhere', '5')]));
+        $this->shop->products->save(11, new SaveProduct($whole ? '999' : '10', weight: '1', taxGroupId: $reduced));
+        $this->shop->carriers->create(new SaveCarrier('Courier', rates: [new SaveShippingRate('Everywhere', $whole ? '990' : '5')]));
         $this->shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));
         $this->shop->invoices->updateSettings(new UpdateInvoiceSettings('Lamps Ltd', "1 Vitosha Blvd\n1000 Sofia", $case === 'not_subject' ? '' : 'BG123456789', '201234567', eInvoices: $format, phone: '+359 2 000 0000', email: 'invoices@lamps.example'));
         // A business in Germany buys under the reverse charge; one in Bulgaria, the shop's country, pays its VAT.
@@ -112,8 +121,8 @@ final class EInvoiceValidationTest extends TestCase
         }, buyerReference: '04011000-1234512345-06'));
         $this->shop->orderPayments->markPaidByShop($placed->number, '', 7);
         $number = $this->shop->invoices->ofOrder($placed->number)[0]->number;
-        if ($case === 'credit_note' || $case === 'business_credit_note') {
-            $this->shop->refunds->refund($placed->number, new MakeRefund('39.66', [new RefundLine(0, 1)]), 7);
+        if (str_ends_with($case, 'credit_note')) {
+            $this->shop->refunds->refund($placed->number, $whole ? new MakeRefund('500') : new MakeRefund('39.66', [new RefundLine(0, 1)]), 7);
             $number = array_values(array_filter($this->shop->invoices->ofOrder($placed->number), static fn($issued): bool => $issued->kind === 'credit_note'))[0]->number;
         }
 

@@ -71,7 +71,7 @@ final class ImportSchemesTest extends TestCase
         $placed = $this->shop->placement->placeOrder($this->owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Unter den Linden', 'Berlin', '10117', 'DE', '+49 30 000000'), shippingOption: $this->summary('DE')->shippingOption, payment: 'bank_transfer'));
         $order = $this->shop->orders->order($placed->number);
         self::assertSame(['ioss', 'IM2760000001'], [$order->importScheme, $order->importNumber]);
-        $html = $this->shop->templates->render('invoices/document.html.twig', ['document' => ['invoice' => ['number' => 'INV-1', 'kind' => 'invoice', 'amount' => $order->total, 'currency' => $order->currency, 'issued_at' => $order->placedAt], 'seller' => ['legal_name' => 'Shop', 'address' => '', 'vat_number' => '', 'company_number' => '', 'bank_details' => '', 'footer' => ''], 'order' => $order, 'lines' => [], 'taxes' => [], 'corrects' => null]]);
+        $html = $this->shop->templates->render('invoices/document.html.twig', ['document' => ['invoice' => ['number' => 'INV-1', 'kind' => 'invoice', 'amount' => $order->total, 'currency' => $order->currency, 'issued_at' => $order->placedAt], 'seller' => ['legal_name' => 'Shop', 'address' => '', 'vat_number' => '', 'company_number' => '', 'bank_details' => '', 'footer' => ''], 'order' => $order, 'lines' => [], 'taxes' => [], 'corrects' => null, 'decimals' => 2]]);
         self::assertStringContainsString('IOSS number: IM2760000001', $html);
     }
 

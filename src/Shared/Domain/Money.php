@@ -195,6 +195,12 @@ final readonly class Money implements \Stringable
         return $decimals === 0 ? substr($fixed, 0, -self::DECIMALS - 1) : substr($fixed, 0, \strlen($fixed) - self::DECIMALS + $decimals);
     }
 
+    /** The decimals it takes to write this amount whole: none for 20, one for 8.5. */
+    public function decimals(): int
+    {
+        return \strlen(rtrim(substr($this->toFixed(), -self::DECIMALS), '0'));
+    }
+
     /** This amount, or zero when it is below zero. */
     public function atLeastZero(): self
     {

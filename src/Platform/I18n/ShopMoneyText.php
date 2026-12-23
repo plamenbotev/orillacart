@@ -6,7 +6,6 @@ namespace OrillaCart\Platform\I18n;
 
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Settings\Domain\CurrencyPosition;
-use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\View\MoneyText;
 
@@ -19,11 +18,11 @@ final readonly class ShopMoneyText implements MoneyText
 {
     public function __construct(private SettingsService $settings) {}
 
-    public function text(Money $amount, ?string $currency = null): string
+    public function text(Money $amount, ?string $currency = null, ?int $decimals = null): string
     {
         $settings = $this->settings->current();
         $own = $currency === null || $currency === $settings->currency;
-        $fixed = $amount->format($own ? $settings->priceDecimals : new Currency($currency)->decimals());
+        $fixed = $amount->format($decimals ?? $settings->decimalsOf($currency ?? $settings->currency));
         [$whole, $fraction] = explode('.', $fixed . '.');
         $negative = str_starts_with($whole, '-');
         $whole = ltrim($whole, '-');

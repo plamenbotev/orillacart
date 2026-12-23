@@ -56,6 +56,11 @@ class Invoice
         /** Who it was issued to, as the order said then: the order's contact may change, and an erasure blanks it. */
         #[ORM\Column(type: 'json', nullable: true)]
         private ?array $buyer = null,
+        /** The decimals it is written in, in its currency and in the shop's: a later change of the shop's leaves it. */
+        #[ORM\Column(type: 'smallint', options: ['default' => 2])]
+        private int $decimals = 2,
+        #[ORM\Column(type: 'smallint', options: ['default' => 2])]
+        private int $shopDecimals = 2,
     ) {
         $this->amount = $amount->toFixed();
     }
@@ -88,6 +93,17 @@ class Invoice
     public function currency(): string
     {
         return $this->currency;
+    }
+
+    public function decimals(): int
+    {
+        return $this->decimals;
+    }
+
+    /** Those of its taxes in the shop's currency, when it is in another. */
+    public function shopDecimals(): int
+    {
+        return $this->shopDecimals;
     }
 
     /** @return array<string, string> */

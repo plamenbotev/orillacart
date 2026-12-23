@@ -157,9 +157,10 @@ final class ShopExtension extends AbstractExtension
      */
     /**
      * An amount in its currency: {{ order.total|money(order.currency) }}. Without a currency it is one of the shop's
-     * prices, shown in the currency the shopper chose, converted as the shop set: {{ product.price|money }}.
+     * prices, shown in the currency the shopper chose, converted as the shop set: {{ product.price|money }}. The decimals are
+     * the currency's, or those given, as an issued invoice keeps its own.
      */
-    public function money(string $amount, ?string $currency = null): string
+    public function money(string $amount, ?string $currency = null, ?int $decimals = null): string
     {
         $value = Money::of($amount);
         if ($currency === null && $this->currencies !== null) {
@@ -167,7 +168,7 @@ final class ShopExtension extends AbstractExtension
             $value = $this->currencies->price($value, $currency);
         }
 
-        return $this->moneyText->text($value, $currency);
+        return $this->moneyText->text($value, $currency, $decimals);
     }
 
     /**

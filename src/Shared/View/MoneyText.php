@@ -14,6 +14,7 @@ interface MoneyText
 {
     /**
      * @param ?string $currency the amount's currency, null for the shop's own; it is written in it, never converted
+     * @param ?int    $decimals those to write it in, as an issued invoice keeps them; null for those the shop has now
      */
-    public function text(Money $amount, ?string $currency = null): string;
+    public function text(Money $amount, ?string $currency = null, ?int $decimals = null): string;
 }

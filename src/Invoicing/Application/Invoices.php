@@ -22,6 +22,7 @@ use OrillaCart\Ordering\Application\Dto\OrderView;
 use OrillaCart\Ordering\Application\Dto\TaxLineView;
 use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Domain\OrderNotFound;
+use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Settings\Application\ShopCalendar;
 use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Domain\Money;
@@ -43,6 +44,7 @@ final readonly class Invoices
         private ClockInterface $clock,
         private InvoiceKeys $keys,
         private EventDispatcherInterface $events,
+        private SettingsService $shop,
     ) {}
 
     /**
@@ -150,9 +152,10 @@ final readonly class Invoices
             $invoice->lines(),
             $corrects,
             $invoice->taxes(),
-            self::inShopCurrency($order, $invoice->kind() === InvoiceKind::CreditNote ? $invoice->taxes() : array_map(static fn(TaxLineView $tax): array => ['name' => $tax->name, 'percent' => $tax->percent, 'amount' => $tax->amount], $order->taxes)),
+            self::inShopCurrency($order, $invoice->shopDecimals(), $invoice->kind() === InvoiceKind::CreditNote ? $invoice->taxes() : array_map(static fn(TaxLineView $tax): array => ['name' => $tax->name, 'percent' => $tax->percent, 'amount' => $tax->amount], $order->taxes)),
             // Billed to whom it was issued to: an erasure or a changed contact since leaves it as it was.
             InvoiceBuyer::fromStored($invoice->buyer()) ?? InvoiceBuyer::of($order),
+            $invoice->decimals(),
         );
     }
 
@@ -161,18 +164,18 @@ final readonly class Invoices
      *
      * @param list<array{name: string, percent: string, amount: string}> $taxes
      *
-     * @return array{currency: string, rate: string, taxes: list<array{name: string, percent: string, amount: string}>, total: string}|null
+     * @return array{currency: string, decimals: int, rate: string, taxes: list<array{name: string, percent: string, amount: string}>, total: string}|null
      */
-    private static function inShopCurrency(OrderView $order, array $taxes): ?array
+    private static function inShopCurrency(OrderView $order, int $decimals, array $taxes): ?array
     {
         if ($order->shopCurrency === null || $order->exchangeRate === null) {
             return null;
         }
-        $decimals = new Currency($order->shopCurrency)->decimals();
         $converted = array_map(static fn(array $tax): array => ['name' => $tax['name'], 'percent' => $tax['percent'], 'amount' => (string) Money::of($tax['amount'])->from($order->exchangeRate)->rounded($decimals)], $taxes);
 
         return [
             'currency' => $order->shopCurrency,
+            'decimals' => $decimals,
             'rate' => $order->exchangeRate,
             'taxes' => $converted,
             'total' => (string) array_reduce($converted, static fn(Money $sum, array $tax): Money => $sum->add(Money::of($tax['amount'])), Money::zero()),
@@ -277,11 +280,26 @@ final readonly class Invoices
         $sequence = $counter->take();
         $this->invoices->saveCounter($counter);
         $number = $settings->prefix($kind) . ($settings->yearly ? $year . '-' : '') . str_pad((string) $sequence, 5, '0', \STR_PAD_LEFT);
-        $buyer = InvoiceBuyer::of($this->orders->order($orderId))->stored();
-        $this->invoices->save(new Invoice($orderId, $kind, $number, $amount, $currency, $settings->seller(), $now, $lines, $taxes, $buyer));
+        $order = $this->orders->order($orderId);
+        $shop = $this->shop->current();
+        $this->invoices->save(new Invoice($orderId, $kind, $number, $amount, $currency, $settings->seller(), $now, $lines, $taxes, InvoiceBuyer::of($order)->stored(), self::decimals($order, $amount, $taxes, $shop->decimalsOf($currency)), $shop->decimalsOf($order->shopCurrency ?? $currency)));
         $this->events->dispatch($kind === InvoiceKind::Invoice ? new InvoiceIssued($orderId, $number) : new CreditNoteIssued($orderId, $number));
 
         return $number;
+    }
+
+    /**
+     * The decimals to write a document in: the shop's, or more where the order was charged in more, as one placed
+     * before the shop went over to whole units. EN 16931 and the VAT directive ask for what was charged, in no fixed
+     * number of decimals.
+     *
+     * @param list<array{name: string, percent: string, amount: string}> $taxes
+     */
+    private static function decimals(OrderView $order, Money $amount, array $taxes, int $shops): int
+    {
+        $charged = [$amount, Money::of($order->total), ...array_map(static fn(TaxLineView $tax): Money => Money::of($tax->amount), $order->taxes), ...array_map(static fn(array $tax): Money => Money::of($tax['amount']), $taxes)];
+
+        return max($shops, min(new Currency($order->currency)->decimals(), max(array_map(static fn(Money $sum): int => $sum->decimals(), $charged))));
     }
 
     private function view(Invoice $invoice, string $key): InvoiceView

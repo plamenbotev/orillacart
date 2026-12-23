@@ -109,13 +109,13 @@
                         {% if line %}<tr><td>{{ _self.run(line.name) }} &times; {{ given.quantity }}</td><td class="amount"></td></tr>{% endif %}
                     {% endfor %}
                     {# translators: %s: the order number -#}
-                    <tr><td>{{ __('Refund of order #%s')|format(order.number) }}</td><td class="amount">−{{ invoice.amount|money(invoice.currency) }}</td></tr>
+                    <tr><td>{{ __('Refund of order #%s')|format(order.number) }}</td><td class="amount">−{{ invoice.amount|money(invoice.currency, document.decimals) }}</td></tr>
                 </tbody>
                 <tfoot>
-                    <tr class="total"><th scope="row">{{ __('Total') }}</th><td class="amount">−{{ invoice.amount|money(invoice.currency) }}</td></tr>
+                    <tr class="total"><th scope="row">{{ __('Total') }}</th><td class="amount">−{{ invoice.amount|money(invoice.currency, document.decimals) }}</td></tr>
                     {% for tax in document.taxes %}
                         {# translators: 1: tax name, 2: its rate -#}
-                        <tr><th scope="row">{{ __('Including %1$s (%2$s%%)')|format(tax.name, tax.percent) }}</th><td class="amount">−{{ tax.amount|money(invoice.currency) }}</td></tr>
+                        <tr><th scope="row">{{ __('Including %1$s (%2$s%%)')|format(tax.name, tax.percent) }}</th><td class="amount">−{{ tax.amount|money(invoice.currency, document.decimals) }}</td></tr>
                     {% endfor %}
                 </tfoot>
             </table>
@@ -134,32 +134,32 @@
                         <tr>
                             <td>{{ _self.run(line.name) }}{% if line.sku %} <small>({{ line.sku }})</small>{% endif %}{% if line.given_by %}<br><small>{{ line.given_by.description ? __('Free with %s')|format(line.given_by.description) : __('Free gift') }}</small>{% endif %}{% for option in line.options %}<br><small>{{ option.attribute }}: {{ option.option }}</small>{% endfor %}{% for answer in line.personalisation|default([]) %}{% if answer.answer != '' %}<br><small>{{ answer.label }}: {{ answer.answer }}</small>{% endif %}{% endfor %}</td>
                             <td class="amount">{{ line.quantity }}</td>
-                            <td class="amount">{{ line.unit_price|money(order.currency) }}</td>
-                            <td class="amount">{{ line.total|money(order.currency) }}</td>
+                            <td class="amount">{{ line.unit_price|money(order.currency, document.decimals) }}</td>
+                            <td class="amount">{{ line.total|money(order.currency, document.decimals) }}</td>
                         </tr>
                     {% endfor %}
                 </tbody>
                 <tfoot>
-                    <tr><th scope="row" colspan="3">{{ __('Subtotal') }}</th><td class="amount">{{ order.subtotal|money(order.currency) }}</td></tr>
+                    <tr><th scope="row" colspan="3">{{ __('Subtotal') }}</th><td class="amount">{{ order.subtotal|money(order.currency, document.decimals) }}</td></tr>
                     {% for discount in order.discounts %}
-                        <tr><th scope="row" colspan="3">{{ discount.automatic ? discount.description : __('Coupon %s')|format(discount.code) }}</th><td class="amount">{{ discount.free_shipping ? __('Free shipping') : '−' ~ discount.amount|money(order.currency) }}</td></tr>
+                        <tr><th scope="row" colspan="3">{{ discount.automatic ? discount.description : __('Coupon %s')|format(discount.code) }}</th><td class="amount">{{ discount.free_shipping ? __('Free shipping') : '−' ~ discount.amount|money(order.currency, document.decimals) }}</td></tr>
                     {% endfor %}
                     {% if order.shipping %}
-                        <tr><th scope="row" colspan="3">{{ __('Shipping') }} ({{ order.shipping }})</th><td class="amount">{{ order.shipping_total|money(order.currency) }}</td></tr>
+                        <tr><th scope="row" colspan="3">{{ __('Shipping') }} ({{ order.shipping }})</th><td class="amount">{{ order.shipping_total|money(order.currency, document.decimals) }}</td></tr>
                     {% endif %}
                     {% for fee in order.fees %}
-                        <tr><th scope="row" colspan="3">{{ fee.label }}</th><td class="amount">{{ fee.amount|money(order.currency) }}</td></tr>
+                        <tr><th scope="row" colspan="3">{{ fee.label }}</th><td class="amount">{{ fee.amount|money(order.currency, document.decimals) }}</td></tr>
                     {% endfor %}
                     {% if not order.prices_include_tax %}
                         {% for tax in order.taxes %}
-                            <tr><th scope="row" colspan="3">{{ tax.name }} {{ tax.percent }}%</th><td class="amount">{{ tax.amount|money(order.currency) }}</td></tr>
+                            <tr><th scope="row" colspan="3">{{ tax.name }} {{ tax.percent }}%</th><td class="amount">{{ tax.amount|money(order.currency, document.decimals) }}</td></tr>
                         {% endfor %}
                     {% endif %}
-                    <tr class="total"><th scope="row" colspan="3">{{ __('Total') }}</th><td class="amount">{{ invoice.amount|money(invoice.currency) }}</td></tr>
+                    <tr class="total"><th scope="row" colspan="3">{{ __('Total') }}</th><td class="amount">{{ invoice.amount|money(invoice.currency, document.decimals) }}</td></tr>
                     {% if order.prices_include_tax %}
                         {% for tax in order.taxes %}
                             {# translators: 1: tax name, 2: its rate -#}
-                            <tr><th scope="row" colspan="3">{{ __('Including %1$s (%2$s%%)')|format(tax.name, tax.percent) }}</th><td class="amount">{{ tax.amount|money(order.currency) }}</td></tr>
+                            <tr><th scope="row" colspan="3">{{ __('Including %1$s (%2$s%%)')|format(tax.name, tax.percent) }}</th><td class="amount">{{ tax.amount|money(order.currency, document.decimals) }}</td></tr>
                         {% endfor %}
                     {% endif %}
                 </tfoot>
@@ -172,8 +172,8 @@
             {% set converted = document.in_shop_currency %}
             {# translators: 1: the shop's currency, 2: the order's currency, 3: units of it per one of the shop's -#}
             <p class="note"><span class="label">{{ __('Tax in %1$s, at 1 %1$s = %3$s %2$s')|format(converted.currency, invoice.currency, converted.rate) }}</span><br>
-                {% for tax in converted.taxes %}{{ tax.name }} ({{ tax.percent }}%): {{ (credit ? '−' : '') ~ tax.amount|money(converted.currency) }}<br>{% endfor %}
-                {{ __('Total tax') }}: {{ (credit ? '−' : '') ~ converted.total|money(converted.currency) }}
+                {% for tax in converted.taxes %}{{ tax.name }} ({{ tax.percent }}%): {{ (credit ? '−' : '') ~ tax.amount|money(converted.currency, converted.decimals) }}<br>{% endfor %}
+                {{ __('Total tax') }}: {{ (credit ? '−' : '') ~ converted.total|money(converted.currency, converted.decimals) }}
             </p>
         {% endif %}
         {% if order.import_scheme and not order.import_number %}<p>{{ __('Shipped as an export: import VAT and duties, where due, are paid by the customer on delivery.') }}</p>{% endif %}

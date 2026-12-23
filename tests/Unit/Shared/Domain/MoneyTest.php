@@ -114,4 +114,9 @@ final class MoneyTest extends TestCase
     {
         self::assertSame([true, true, true, false, false], array_map(static fn(string $value): bool => Money::of($value)->isPercentOff(), ['0', '12.5', '100', '100.0001', '-1']));
     }
+
+    public function testTheDecimalsAnAmountTakes(): void
+    {
+        self::assertSame([0, 1, 2, 4, 0, 2], array_map(static fn(string $amount): int => Money::of($amount)->decimals(), ['20', '8.5', '-1.25', '0.0001', '0', '10.05']));
+    }
 }
