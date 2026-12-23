@@ -86,6 +86,10 @@ export interface Extension {
 	stale: boolean;
 	granted: string[];
 	needs: string[];
+	/** The sites `http` lets it call; null in the list and where the scripts do not compile. */
+	hosts?: string[] | null;
+	/** The headers of a request it reads besides the usual ones, to check who sent it. */
+	headers?: string[] | null;
 	failures: number;
 	last_problem: string | null;
 	created_at: string;

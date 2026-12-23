@@ -827,7 +827,9 @@ final readonly class PackageService
         if ($package === null) {
             return null;
         }
-        $hosts = $this->compile($package)->ok() ? $this->manifest($package)->hosts() : [];
+        $manifest = $this->compile($package)->ok() ? $this->manifest($package) : null;
+        $hosts = $manifest?->hosts() ?? [];
+        $headers = $manifest?->headers() ?? [];
         $lines = [
             \sprintf('Switches on the extension "%s" (%s) with these permissions: %s.', $package->name(), $slug, $grant === [] ? 'none' : implode(', ', $grant)),
             ...array_filter([
@@ -835,6 +837,7 @@ final readonly class PackageService
                 \in_array('payments:take', $grant, true) ? 'It takes customers\' payments, and says which orders are paid.' : null,
             ]),
             $hosts === [] ? 'It sends requests to no other site.' : 'It may send requests to: ' . implode(', ', $hosts) . '.',
+            ...($headers === [] ? [] : ['To check who sent a request, it also reads these headers: ' . implode(', ', $headers) . '.']),
             'It runs these files as they are now; if any of them changes before the call runs, the call does not run:',
         ];
         foreach ($package->files() as $file) {
@@ -985,9 +988,13 @@ final readonly class PackageService
         $settings = null;
         $needs = [];
         $routes = null;
+        $hosts = null;
+        $headers = null;
         if ($compiled->ok()) {
             $manifest = $this->manifest($package);
             $needs = $manifest->needs();
+            $hosts = $manifest->hosts();
+            $headers = $manifest->headers();
             $routes = [];
             foreach ($manifest->ofKind('route') as $declaration) {
                 $routes[] = ['method' => strtoupper($declaration['words'][0] ?? 'GET'), 'path' => '/' . trim((string) $declaration['name'], '/'), 'who' => ScriptedRoutes::who($declaration)];
@@ -1009,7 +1016,7 @@ final readonly class PackageService
             ], $shown);
         }
 
-        return PackageView::shown($package, new PackageDetails($needs, $contents, $settings, $this->findings($package, $compiled), $routes, $filesNotRight));
+        return PackageView::shown($package, new PackageDetails($needs, $contents, $settings, $this->findings($package, $compiled), $routes, $filesNotRight, $hosts, $headers));
     }
 
     /**

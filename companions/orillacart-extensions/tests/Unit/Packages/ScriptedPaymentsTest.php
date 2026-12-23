@@ -9,6 +9,7 @@ use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Checkout\Application\Dto\PlaceOrder;
 use OrillaCart\Extension\Payment\Notification;
+use OrillaCart\Extension\Settings;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Payment\Application\Dto\MakeRefund;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
@@ -56,6 +57,21 @@ final class ScriptedPaymentsTest extends TestCase
         self::assertCount(1, $this->refunds);
         self::assertSame('done', $shop->refunds->forOrder($order)->refunds[0]->status);
         self::assertSame('4', $shop->orders->order($order)->refundable);
+    }
+
+    public function testAGatewayReadsTheHeadersItNamesAndNotTheCallersSignIn(): void
+    {
+        $script = 'extension "payfast" { name: "PayFast", needs: { payments: take } }
+            payment_gateway "payfast" {
+              name: "PayFast"
+              headers: ["x-payfast-signature"]
+              fn start(session, settings) { return payment.redirect("https://payfast.example", "R1") }
+              fn notified(notification, settings) { return payment.pending(notification.headers|keys|sort|join(",")) }
+            }';
+
+        $told = $this->gateway($script)->notified(new Notification(['Cookie' => 'secret', 'Authorization' => 'secret', 'X-Other-Signature' => 'x', 'X-PayFast-Signature' => 's', 'Content-Type' => 'text/plain'], ''), new Settings([]));
+
+        self::assertSame('content-type,x-payfast-signature', $told?->reference);
     }
 
     public function testARefundTheProviderDidNotAnswerIsTriedAgainAsTheSameOne(): void

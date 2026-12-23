@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-22T20:19:41+00:00\n"
+"POT-Creation-Date: 2026-12-23T09:32:01+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: orillacart-extensions\n"
@@ -117,7 +117,7 @@ msgstr ""
 
 #: src/Platform/WordPress/ExtensionsScreen.php:26
 #: var/i18n/messages.php:45
-#: build/admin/extensions.js:27
+#: build/admin/extensions.js:29
 msgid "Extensions"
 msgstr ""
 
@@ -775,7 +775,7 @@ msgid "Stopped"
 msgstr ""
 
 #: build/admin/extensions.js:10
-#: build/admin/extensions.js:27
+#: build/admin/extensions.js:29
 msgid "New extension"
 msgstr ""
 
@@ -784,7 +784,7 @@ msgid "Name"
 msgstr ""
 
 #: build/admin/extensions.js:10
-#: build/admin/extensions.js:27
+#: build/admin/extensions.js:29
 msgid "Id"
 msgstr ""
 
@@ -798,7 +798,7 @@ msgstr ""
 
 #: build/admin/extensions.js:10
 #: build/admin/extensions.js:13
-#: build/admin/extensions.js:16
+#: build/admin/extensions.js:18
 msgid "Cancel"
 msgstr ""
 
@@ -845,7 +845,7 @@ msgid "Replace it"
 msgstr ""
 
 #: build/admin/extensions.js:13
-#: build/admin/extensions.js:26
+#: build/admin/extensions.js:28
 msgid "Delete"
 msgstr ""
 
@@ -882,7 +882,7 @@ msgid "Enable again"
 msgstr ""
 
 #: build/admin/extensions.js:13
-#: build/admin/extensions.js:16
+#: build/admin/extensions.js:18
 msgid "Enable"
 msgstr ""
 
@@ -917,7 +917,7 @@ msgid "Last problem: %s"
 msgstr ""
 
 #: build/admin/extensions.js:16
-#: build/admin/extensions.js:22
+#: build/admin/extensions.js:24
 msgid "Files"
 msgstr ""
 
@@ -994,7 +994,7 @@ msgid "Enable the extension"
 msgstr ""
 
 #: build/admin/extensions.js:16
-msgid "It asks for no permissions: it can read nothing of the shop and call nothing outside it."
+msgid "It asks for no permissions: it can read nothing of the shop, change no price, take no payment and call nothing outside the shop."
 msgstr ""
 
 #: build/admin/extensions.js:16
@@ -1002,97 +1002,117 @@ msgid "It asks for these permissions. It will have them, and nothing more, as lo
 msgstr ""
 
 #: build/admin/extensions.js:16
+msgid "(it changes what customers pay: prices, discounts or fees, down to nothing)"
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "(it takes customers’ payments, and says which orders are paid)"
+msgstr ""
+
+#. translators: %s: names of other sites, such as "api.example.com, pay.example.com"
+#: build/admin/extensions.js:17
+#, js-format
+msgid "(it may send data to these sites, and no other: %s)"
+msgstr ""
+
+#: build/admin/extensions.js:17
 msgid "(its pages, pictures and videos show in the extension; that site learns your visitors’ network addresses)"
 msgstr ""
 
-#: build/admin/extensions.js:16
+#: build/admin/extensions.js:17
 msgid "I grant these permissions"
 msgstr ""
 
-#: build/admin/extensions.js:16
+#. translators: %s: names of request headers, such as "x-acme-signature"
+#: build/admin/extensions.js:18
+#, js-format
+msgid "To check who sent a request, it also reads these headers: %s"
+msgstr ""
+
+#: build/admin/extensions.js:18
 msgid "Settings"
 msgstr ""
 
-#: build/admin/extensions.js:16
+#: build/admin/extensions.js:18
 msgid "What the extension declares; secrets are kept sealed and never shown again."
 msgstr ""
 
-#: build/admin/extensions.js:16
+#: build/admin/extensions.js:18
 msgid "Settings saved."
 msgstr ""
 
-#: build/admin/extensions.js:16
+#: build/admin/extensions.js:18
 msgid "Save settings"
 msgstr ""
 
 #. translators: %s: the setting's help text
-#: build/admin/extensions.js:17
+#: build/admin/extensions.js:19
 #, js-format
 msgid "%s Set; leave empty to keep it."
 msgstr ""
 
-#: build/admin/extensions.js:17
+#: build/admin/extensions.js:19
 msgid "The arguments are a JSON list, such as [\"Ada\", 3]."
 msgstr ""
 
-#: build/admin/extensions.js:17
+#: build/admin/extensions.js:19
 msgid "The function ran but left no recording to debug."
 msgstr ""
 
-#: build/admin/extensions.js:17
-#: build/admin/extensions.js:24
+#: build/admin/extensions.js:19
+#: build/admin/extensions.js:26
 msgid "Console"
 msgstr ""
 
-#: build/admin/extensions.js:17
+#: build/admin/extensions.js:19
 msgid "Runs one top-level function of the extension and shows what it returned and what the run used. An enabled extension runs the files it was enabled with, under its granted permissions; a draft or a disabled one runs its saved files with nothing granted."
 msgstr ""
 
-#: build/admin/extensions.js:17
+#: build/admin/extensions.js:19
 msgid "Function"
 msgstr ""
 
-#: build/admin/extensions.js:17
+#: build/admin/extensions.js:19
 msgid "Arguments (JSON list)"
 msgstr ""
 
-#: build/admin/extensions.js:17
+#: build/admin/extensions.js:19
 msgid "Run"
 msgstr ""
 
-#: build/admin/extensions.js:17
+#: build/admin/extensions.js:19
 msgid "Run the function recorded, and open the recording in the debugger"
 msgstr ""
 
-#: build/admin/extensions.js:17
-#: build/admin/extensions.js:22
+#: build/admin/extensions.js:19
+#: build/admin/extensions.js:24
 msgid "Debug"
 msgstr ""
 
 #. translators: 1: steps, 2: calls, 3: seconds
-#: build/admin/extensions.js:18
+#: build/admin/extensions.js:20
 #, js-format
 msgid "Used %1$d steps, %2$d calls, %3$s s."
 msgstr ""
 
-#: build/admin/extensions.js:18
+#: build/admin/extensions.js:20
 msgid "Run tests"
 msgstr ""
 
-#: build/admin/extensions.js:18
+#: build/admin/extensions.js:20
 msgid "Runs the test declarations of the files as edited, with HTTP answered from each test's map and what it writes rolled back."
 msgstr ""
 
-#: build/admin/extensions.js:18
+#: build/admin/extensions.js:20
 msgid "The test ran but left no recording to debug."
 msgstr ""
 
-#: build/admin/extensions.js:18
+#: build/admin/extensions.js:20
 msgid "The extension declares no tests. Add test \"name\" { } fn() { assert … } to a script."
 msgstr ""
 
 #. translators: %d: how many tests
-#: build/admin/extensions.js:19
+#: build/admin/extensions.js:21
 #, js-format
 msgid "%d test passed."
 msgid_plural "%d tests passed."
@@ -1100,244 +1120,244 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: how many failed, 2: how many tests
-#: build/admin/extensions.js:20
+#: build/admin/extensions.js:22
 #, js-format
 msgid "%1$d of %2$d tests failed."
 msgstr ""
 
-#: build/admin/extensions.js:20
+#: build/admin/extensions.js:22
 msgid "ok"
 msgstr ""
 
-#: build/admin/extensions.js:20
+#: build/admin/extensions.js:22
 msgid "failed"
 msgstr ""
 
 #. translators: %d: a line number
-#: build/admin/extensions.js:21
+#: build/admin/extensions.js:23
 #, js-format
 msgid "line %d"
 msgstr ""
 
 #. translators: %s: a test's name
-#: build/admin/extensions.js:22
+#: build/admin/extensions.js:24
 #, js-format
 msgid "Debug the test %s: run it again recorded"
 msgstr ""
 
-#: build/admin/extensions.js:22
+#: build/admin/extensions.js:24
 msgid "Versions"
 msgstr ""
 
-#: build/admin/extensions.js:22
+#: build/admin/extensions.js:24
 msgid "The files as they stood after each save, delete, import and restore; the last thirty are kept. Restoring makes a version the newest; an enabled extension runs what it was enabled with until enabled again."
 msgstr ""
 
-#: build/admin/extensions.js:22
-#: build/admin/extensions.js:27
+#: build/admin/extensions.js:24
+#: build/admin/extensions.js:29
 msgid "Version"
 msgstr ""
 
-#: build/admin/extensions.js:22
+#: build/admin/extensions.js:24
 msgid "current"
 msgstr ""
 
-#: build/admin/extensions.js:22
+#: build/admin/extensions.js:24
 msgid "Change"
 msgstr ""
 
-#: build/admin/extensions.js:22
-#: build/admin/extensions.js:23
 #: build/admin/extensions.js:24
+#: build/admin/extensions.js:25
+#: build/admin/extensions.js:26
 msgid "When"
 msgstr ""
 
 #. translators: %d: a version's number
-#: build/admin/extensions.js:23
+#: build/admin/extensions.js:25
 #, js-format
 msgid "Version %d restored."
 msgstr ""
 
-#: build/admin/extensions.js:23
+#: build/admin/extensions.js:25
 msgid "Restore"
 msgstr ""
 
-#: build/admin/extensions.js:23
+#: build/admin/extensions.js:25
 msgid "No versions kept yet."
 msgstr ""
 
-#: build/admin/extensions.js:23
+#: build/admin/extensions.js:25
 msgid "Translations"
 msgstr ""
 
-#: build/admin/extensions.js:23
+#: build/admin/extensions.js:25
 msgid "The words the extension shows people, from its declarations and its __() calls, in the site’s other languages. A word left empty shows the shop’s own translation of it, or the words as written."
 msgstr ""
 
-#: build/admin/extensions.js:23
+#: build/admin/extensions.js:25
 msgid "Recent runs"
 msgstr ""
 
-#: build/admin/extensions.js:23
+#: build/admin/extensions.js:25
 msgid "What the extension ran lately, how each run ended and the budget it used. Kept for as long as the shop keeps its history."
 msgstr ""
 
-#: build/admin/extensions.js:23
-#: build/admin/extensions.js:24
+#: build/admin/extensions.js:25
+#: build/admin/extensions.js:26
 msgid "Refresh"
 msgstr ""
 
-#: build/admin/extensions.js:23
-#: build/admin/extensions.js:24
+#: build/admin/extensions.js:25
+#: build/admin/extensions.js:26
 msgid "What ran"
 msgstr ""
 
-#: build/admin/extensions.js:23
-#: build/admin/extensions.js:24
+#: build/admin/extensions.js:25
+#: build/admin/extensions.js:26
 msgid "Outcome"
 msgstr ""
 
-#: build/admin/extensions.js:23
+#: build/admin/extensions.js:25
 msgid "Used"
 msgstr ""
 
 #. translators: 1: steps, 2: calls, 3: seconds
-#: build/admin/extensions.js:24
+#: build/admin/extensions.js:26
 #, js-format
 msgid "%1$d steps, %2$d calls, %3$s s"
 msgstr ""
 
-#: build/admin/extensions.js:24
+#: build/admin/extensions.js:26
 msgid "Nothing has run yet."
 msgstr ""
 
-#: build/admin/extensions.js:24
+#: build/admin/extensions.js:26
 msgid "Test"
 msgstr ""
 
-#: build/admin/extensions.js:24
+#: build/admin/extensions.js:26
 msgid "Live"
 msgstr ""
 
-#: build/admin/extensions.js:24
+#: build/admin/extensions.js:26
 msgid "Recordings"
 msgstr ""
 
-#: build/admin/extensions.js:24
+#: build/admin/extensions.js:26
 msgid "Runs recorded for the debugger: a test or a console run debugged, and the real runs recorded live. Open one to step through it, forwards and backwards. Each is kept 24 hours."
 msgstr ""
 
-#: build/admin/extensions.js:24
+#: build/admin/extensions.js:26
 msgid "From"
 msgstr ""
 
-#: build/admin/extensions.js:24
+#: build/admin/extensions.js:26
 msgid "Steps"
 msgstr ""
 
 #. translators: %s: what ran, such as "fn total"
-#: build/admin/extensions.js:25
+#: build/admin/extensions.js:27
 #, js-format
 msgid "Open the recording of %s in the debugger"
 msgstr ""
 
-#: build/admin/extensions.js:25
+#: build/admin/extensions.js:27
 msgid "Open"
 msgstr ""
 
 #. translators: %s: what ran, such as "fn total"
-#: build/admin/extensions.js:26
+#: build/admin/extensions.js:28
 #, js-format
 msgid "Delete the recording of %s"
 msgstr ""
 
-#: build/admin/extensions.js:26
+#: build/admin/extensions.js:28
 msgid "Recording deleted."
 msgstr ""
 
-#: build/admin/extensions.js:26
+#: build/admin/extensions.js:28
 msgid "No recordings. Debug a test or a console run, or record the next real runs below."
 msgstr ""
 
-#: build/admin/extensions.js:26
+#: build/admin/extensions.js:28
 msgid "Record the next real runs"
 msgstr ""
 
-#: build/admin/extensions.js:26
+#: build/admin/extensions.js:28
 msgid "A live recording holds everything those runs saw, customers’ data among it: names, addresses, orders. Recordings are deleted after 24 hours; delete one sooner once it has served."
 msgstr ""
 
 #. translators: 1: how many runs are left; 2: what is recorded, such as "on order_paid", or "every handler"; 3: a date and time
-#: build/admin/extensions.js:27
+#: build/admin/extensions.js:29
 #, js-format
 msgid "Recording %1$d more runs of %2$s, until %3$s."
 msgstr ""
 
-#: build/admin/extensions.js:27
+#: build/admin/extensions.js:29
 msgid "every handler"
 msgstr ""
 
-#: build/admin/extensions.js:27
+#: build/admin/extensions.js:29
 msgid "Live recording stopped."
 msgstr ""
 
-#: build/admin/extensions.js:27
+#: build/admin/extensions.js:29
 msgid "Stop recording"
 msgstr ""
 
-#: build/admin/extensions.js:27
+#: build/admin/extensions.js:29
 msgid "Handlers"
 msgstr ""
 
-#: build/admin/extensions.js:27
+#: build/admin/extensions.js:29
 msgid "Only the handlers whose name starts with this, such as on order_paid; every handler when empty."
 msgstr ""
 
-#: build/admin/extensions.js:27
+#: build/admin/extensions.js:29
 msgid "Runs"
 msgstr ""
 
-#: build/admin/extensions.js:27
+#: build/admin/extensions.js:29
 msgid "1 to 20"
 msgstr ""
 
-#: build/admin/extensions.js:27
+#: build/admin/extensions.js:29
 msgid "Minutes"
 msgstr ""
 
-#: build/admin/extensions.js:27
+#: build/admin/extensions.js:29
 msgid "1 to 60"
 msgstr ""
 
-#: build/admin/extensions.js:27
+#: build/admin/extensions.js:29
 msgid "Recording the next runs."
 msgstr ""
 
-#: build/admin/extensions.js:27
+#: build/admin/extensions.js:29
 msgid "Start recording"
 msgstr ""
 
-#: build/admin/extensions.js:27
+#: build/admin/extensions.js:29
 msgid "No extensions yet"
 msgstr ""
 
-#: build/admin/extensions.js:27
+#: build/admin/extensions.js:29
 msgid "An extension adds to this shop in its script language: a payment or shipping provider, endpoints and pages, records and fields, templates. Write one here, or import one."
 msgstr ""
 
-#: build/admin/extensions.js:27
+#: build/admin/extensions.js:29
 msgid "Extension"
 msgstr ""
 
-#: build/admin/extensions.js:27
+#: build/admin/extensions.js:29
 msgid "State"
 msgstr ""
 
-#: build/admin/extensions.js:27
+#: build/admin/extensions.js:29
 msgid "Changed since enabled"
 msgstr ""
 
-#: build/admin/extensions.js:27
+#: build/admin/extensions.js:29
 msgid "Last problem"
 msgstr ""
 

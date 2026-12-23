@@ -455,6 +455,7 @@ A gateway asks for `needs: { payments: take }`: the manager who enables it reads
 ```
 payment_gateway "payfast" {
   name: "Pay with PayFast"
+  headers: ["payfast-timestamp", "payfast-signature"]
   settings {
     merchant: text { label: "Merchant id", required: true }
     api_key: secret { label: "API key", required: true }
@@ -510,7 +511,7 @@ payment_gateway "payfast" {
 | `not_ready(settings, currency, decimals)`    | the settings, the shop's currency and its decimals                                                                                                                                                                                                                 | a message when the gateway cannot be offered, else null                        |
 | `reference(back)`                            | `back`: query (the return URL's parameters), cancelled                                                                                                                                                                                                             | the payment's reference, or null when the return is not this gateway's         |
 | `returned(reference, back, settings)`        | as above                                                                                                                                                                                                                                                           | a `payment.*` outcome                                                          |
-| `notified(notification, settings)`           | `notification`: headers (lower-case names), body, raw (the body as sent), json (when the body is JSON), query                                                                                                                                                                              | a `payment.*` outcome, or null to ignore it                                    |
+| `notified(notification, settings)`           | `notification`: headers (lower-case names; the usual ones a route gets, and those `headers` names), body, raw (the body as sent), json (when the body is JSON), query                                                                                                                                                                              | a `payment.*` outcome, or null to ignore it                                    |
 | `check(reference, transaction_id, settings)` | what the shop knows                                                                                                                                                                                                                                                | a `payment.*` outcome                                                          |
 | `refund(request, settings)`                  | `request`: id, order_number, reference, transaction_id, amount, currency, reason                                                                                                                                                                                   | `payment.refund_done(refund_id)`, or `payment.refund_pending(refund_id)` when the provider makes it later. `fail refused(…)` only when the provider says no; anything else is `fail unavailable(…)`, and the shop tries again with the same `id` |
 
@@ -915,7 +916,7 @@ parameters are `{name}`.
 The handler receives one map: `method`, `path`, `params` (from the path), `query`, `body` (the JSON body as a
 map, or null), `raw` (the body as sent, byte for byte), `headers` (lower-case names: `accept`, `accept-language`,
 `content-type`, `user-agent`, `x-request-id`, and the signature headers of webhooks: Stripe's, Standard
-Webhooks' and Svix's, GitHub's, Shopify's, PayPal's; never cookies or `authorization`) and
+Webhooks' and Svix's, GitHub's, Shopify's, PayPal's; and those the route names, below; never cookies or `authorization`) and
 `user: { id, logged_in, manager }`.
 
 **Webhooks.** A provider that calls the shop back signs what it sends; a public route checks it before believing a
@@ -924,8 +925,22 @@ word: `if not webhook.verify(request, settings.get("signing_secret"), "stripe") 
 others send them: `webhook-id`, `webhook-timestamp`, `webhook-signature`, the secret as `whsec_…`) and `github`
 (`X-Hub-Signature-256`). A timestamped signature more than five minutes from now is no match, so an old request
 sent again proves nothing; the comparison takes the same time whatever it finds. Another provider's scheme is
-`crypto.hmac` over `request.raw` and `crypto.equals` with the header. A gateway's `notified` gets the same `raw`
-and headers. It answers with a map or
+`crypto.hmac` over `request.raw` and `crypto.equals` with the header. A provider with a header of its own is named
+on the route, up to five headers, and the manager reads their names when enabling the extension:
+
+```
+route POST "/acme" { who: public, headers: ["x-acme-signature"] } fn(request) {
+  let expected = crypto.hmac("sha256", request.raw, settings.get("signing_secret"))
+  if not crypto.equals(expected, request.headers["x-acme-signature"] ?? "") { return respond.error(401, "Not signed") }
+  return { received: true }
+}
+```
+
+Only what webhooks are signed with can be named: a name, then `-signature`, `-sig` or `-hmac` (with `-256`, `-sha256`
+or `-timestamp` after it, too), `-timestamp`, `-event`, `-topic`, `-webhook-id`, `-event-id` or `-delivery-id`. Any
+other may be the caller's sign-in, and the check refuses it. A route that keeps its answer (`cache`) is given no headers.
+
+A gateway's `notified` gets the same `raw` and the same headers, and those the gateway names (`headers`). A route answers with a map or
 list, sent as JSON (a map inside the answer stays a map, `{}` and `{ 0: … }` too; at the top of the answer WordPress writes such a map as a list, so give it a key), or with one of `respond.json(data, status?)`, `respond.error(status, message)`,
 `respond.redirect(url, status?)` and `respond.html(template, data?, status?)`. A redirect goes to a path or
 address of the site, or over https to a host declared in `needs.http`; anywhere else is an error. Its status is

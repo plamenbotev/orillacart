@@ -39,6 +39,7 @@ use OrillaCart\Extension\Shipping\PickupQuery;
 use OrillaCart\Extension\Shipping\Shipment;
 use OrillaCart\Extension\Shipping\ShipmentItem;
 use OrillaCart\Extension\Shipping\ShipmentRequest;
+use OrillaCartExtensions\Scripting\Application\RequestHeaders;
 use OrillaCartExtensions\Scripting\Domain\Money;
 use OrillaCartExtensions\Scripting\Domain\Ops;
 use OrillaCartExtensions\Scripting\Domain\ScriptError;
@@ -80,8 +81,12 @@ final class Values
         ];
     }
 
-    /** @return array<string, mixed> */
-    public static function notification(Notification $notification): array
+    /**
+     * @param list<string> $named the headers the gateway names (RequestHeaders)
+     *
+     * @return array<string, mixed>
+     */
+    public static function notification(Notification $notification, array $named): array
     {
         $headers = [];
         foreach ($notification->headers as $name => $value) {
@@ -89,7 +94,7 @@ final class Values
         }
         $json = json_decode($notification->body, true);
 
-        return ['headers' => $headers, 'body' => $notification->body, 'raw' => $notification->body, 'json' => \is_array($json) ? $json : null, 'query' => $notification->query];
+        return ['headers' => RequestHeaders::read($headers, $named), 'body' => $notification->body, 'raw' => $notification->body, 'json' => \is_array($json) ? $json : null, 'query' => $notification->query];
     }
 
     /** @return array<string, mixed> */

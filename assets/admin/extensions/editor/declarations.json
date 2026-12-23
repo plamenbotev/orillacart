@@ -18,7 +18,8 @@
     "payment_gateway": {
         "options": [
             "name",
-            "description"
+            "description",
+            "headers"
         ],
         "blocks": [
             "settings"
@@ -223,7 +224,8 @@
             "risk",
             "limit",
             "cache",
-            "right"
+            "right",
+            "headers"
         ],
         "blocks": [],
         "functions": []

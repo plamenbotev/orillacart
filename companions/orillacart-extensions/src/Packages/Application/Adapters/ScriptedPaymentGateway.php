@@ -17,6 +17,7 @@ use OrillaCart\Extension\Settings;
 use OrillaCart\Extension\SettingsHolder;
 use OrillaCartExtensions\Packages\Application\Values;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Scripting\Application\RequestHeaders;
 
 /**
  * A `payment_gateway "id" { … }` declaration as the shop's payment contract. Its functions: `start(session,
@@ -97,7 +98,7 @@ class ScriptedPaymentGateway extends ScriptedProvider implements PaymentGateway,
             return null;
         }
         try {
-            $answer = $this->call('notified', [Values::notification($notification), self::values($settings)]);
+            $answer = $this->call('notified', [Values::notification($notification, RequestHeaders::named($this->declaration)), self::values($settings)]);
         } catch (HandlerFailed $e) {
             throw new InvalidNotification($e->getMessage(), 0, $e);
         }

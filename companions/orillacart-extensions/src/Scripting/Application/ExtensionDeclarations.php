@@ -39,7 +39,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
     private const array KINDS = [
         'extension' => ['name' => true, 'props' => ['name', 'version', 'language', 'needs', 'description']],
         'settings' => ['name' => false, 'props' => ['*']],
-        'payment_gateway' => ['name' => true, 'props' => ['name', 'description'], 'functions' => ['start' => 2, 'not_ready' => 3, 'reference' => 1, 'returned' => 3, 'notified' => 2, 'check' => 3, 'refund' => 2], 'required' => ['start'], 'nested' => ['settings']],
+        'payment_gateway' => ['name' => true, 'props' => ['name', 'description', 'headers'], 'functions' => ['start' => 2, 'not_ready' => 3, 'reference' => 1, 'returned' => 3, 'notified' => 2, 'check' => 3, 'refund' => 2], 'required' => ['start'], 'nested' => ['settings']],
         'shipping_method' => ['name' => true, 'props' => ['name', 'description'], 'functions' => ['quote' => 2, 'is_ready' => 1, 'pickup_points' => 2, 'create_shipment' => 2, 'label' => 2, 'cancel_shipment' => 2, 'track' => 2], 'required' => ['quote'], 'nested' => ['settings']],
         'cart_rule' => ['name' => true, 'props' => [], 'functions' => ['check' => 1], 'required' => ['check']],
         'order_fee' => ['name' => true, 'props' => [], 'functions' => ['fee' => 1], 'required' => ['fee']],
@@ -57,7 +57,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'site_block' => ['name' => true, 'props' => ['title', 'description', 'settings', 'inner', 'editor', 'template', 'assets', 'theme'], 'functions' => ['render' => 2], 'required' => ['render']],
         'pattern' => ['name' => true, 'props' => ['title', 'description', 'categories', 'file']],
         'mailing_list' => ['name' => true, 'props' => ['name'], 'functions' => ['subscribe' => 1, 'unsubscribe' => 1, 'forget' => 1], 'required' => ['subscribe', 'unsubscribe']],
-        'route' => ['name' => true, 'props' => ['who', 'tool', 'title', 'description', 'input', 'risk', 'limit', 'cache', 'right'], 'handler' => 1, 'handler_required' => true],
+        'route' => ['name' => true, 'props' => ['who', 'tool', 'title', 'description', 'input', 'risk', 'limit', 'cache', 'right', 'headers'], 'handler' => 1, 'handler_required' => true],
         'page' => ['name' => true, 'props' => ['template', 'title', 'assets', 'theme'], 'handler' => 1, 'handler_required' => true],
         'admin_page' => ['name' => true, 'props' => ['title', 'template', 'right', 'assets'], 'handler' => 1, 'handler_required' => true],
         'slot' => ['name' => true, 'props' => ['template', 'assets', 'theme'], 'handler' => 1],
@@ -116,7 +116,8 @@ final readonly class ExtensionDeclarations implements DeclarationRules
     /** Before the name of an add-on's event in `on`, so none is ever one of the shop's. */
     public const string ADD_ON_EVENT = 'addon_';
     private const array METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
-    private const array OWNERS = ['product', 'order', 'customer'];
+    /** The shop's records an extension adds fields to. */
+    public const array OWNERS = ['product', 'order', 'customer'];
 
     public function check(Program $program): array
     {
@@ -287,6 +288,9 @@ final readonly class ExtensionDeclarations implements DeclarationRules
                 $findings[] = self::finding($written, 'A right is for a route of the staff: leave out who, or the right');
             }
         }
+        if (\in_array($declaration->kind, ['route', 'payment_gateway'], true) && isset($declaration->props['headers'])) {
+            array_push($findings, ...self::headers($declaration->props['headers']));
+        }
         if ($declaration->kind === 'extension' && isset($declaration->props['needs'])) {
             array_push($findings, ...self::needs($declaration->props['needs']));
         }
@@ -380,6 +384,26 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         if ($declaration->kind === 'slot' && $name !== null && !isset(ScriptReference::SLOTS[$name])) {
             $near = self::nearest($name, array_keys(ScriptReference::SLOTS));
             $findings[] = self::finding($declaration, \sprintf('The storefront has no slot "%s"%s', $name, $near === null ? '' : \sprintf(': did you mean "%s"?', $near)));
+        }
+
+        return $findings;
+    }
+
+    /**
+     * `headers: ["x-acme-signature"]` on a route or a payment gateway: headers a script may read.
+     *
+     * @return list<Finding>
+     */
+    private static function headers(Expr $headers): array
+    {
+        if (!$headers instanceof ListLit || $headers->items === [] || \count($headers->items) > RequestHeaders::MOST) {
+            return [self::finding($headers, \sprintf('headers lists 1 to %d headers a script reads besides the usual ones: headers: ["x-acme-signature"]', RequestHeaders::MOST))];
+        }
+        $findings = [];
+        foreach ($headers->items as $item) {
+            if (!$item instanceof Str || !RequestHeaders::mayName($item->value)) {
+                $findings[] = self::finding($item, \sprintf('A script cannot read the header %s: it names those a webhook is signed with, in quotes, such as "x-acme-signature", "x-acme-hmac-sha256", "x-acme-timestamp", "x-acme-event", "x-acme-topic" or "x-acme-webhook-id". Others may be the caller\'s sign-in', $item instanceof Str ? '"' . $item->value . '"' : 'written here'));
+            }
         }
 
         return $findings;

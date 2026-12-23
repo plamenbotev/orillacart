@@ -28,5 +28,9 @@ final readonly class PackageDetails
         public ?array $findings,
         public ?array $routes,
         public ?array $filesNotRight,
+        /** @var list<string>|null the sites the scripts may call, when they compile */
+        public ?array $hosts = null,
+        /** @var list<string>|null the headers its routes and gateways read besides those every script does, when they compile */
+        public ?array $headers = null,
     ) {}
 }

@@ -30,6 +30,8 @@ final class Language
      * credit_note_issued, customer_registered and customer_deleted (design 84).
      * 6: `needs: { prices: change }` and `needs: { payments: take }`, `take` on an order_adjuster, fields.increment(), and
      * more queries for a cart rule, a fee and an adjuster asked about many items.
+     * 7: `headers` on a route and on a payment gateway, the signature headers of a provider the shop does not know, for it
+     * to check; `notified` gets those and the usual ones, no more every header of the request.
      */
-    public const int VERSION = 6;
+    public const int VERSION = 7;
 }

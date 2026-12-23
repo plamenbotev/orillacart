@@ -8,6 +8,7 @@ use OrillaCart\Extension\Data\ObjectQuery;
 use OrillaCart\Extension\Data\ShopRecord;
 use OrillaCart\Extension\Data\StorePart;
 use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
+use OrillaCartExtensions\Scripting\Application\ExtensionDeclarations;
 use OrillaCartExtensions\Scripting\Application\Host\TimeFunctions;
 use OrillaCartExtensions\Scripting\Domain\EmptyMap;
 use OrillaCartExtensions\Scripting\Domain\Money;
@@ -21,7 +22,6 @@ use OrillaCartExtensions\Scripting\Domain\ScriptError;
  */
 final class ObjectDefinitions
 {
-    public const array OWNERS = ['product', 'order', 'customer'];
     public const array FIELD_KINDS = ['text', 'number', 'money', 'boolean', 'date', 'datetime', 'choice', 'list', 'map', 'product', 'order', 'customer', 'object'];
     /** The kinds that name a record of the shop's, or another of the extension's objects. */
     public const array REFERENCES = ['product', 'order', 'customer', 'object'];
@@ -162,7 +162,7 @@ final class ObjectDefinitions
      */
     public function fields(string $extension, string $owner): array
     {
-        if (!\in_array($owner, self::OWNERS, true)) {
+        if (!\in_array($owner, ExtensionDeclarations::OWNERS, true)) {
             throw new ScriptError(\sprintf('Fields go on a product, an order or a customer, not "%s".', $owner));
         }
         $this->read($extension);
@@ -319,7 +319,7 @@ final class ObjectDefinitions
         }
         foreach ($manifest->ofKind('fields') as $declaration) {
             $owner = $declaration['words'][1] ?? '';
-            if (($declaration['words'][0] ?? '') === 'on' && \in_array($owner, self::OWNERS, true)) {
+            if (($declaration['words'][0] ?? '') === 'on' && \in_array($owner, ExtensionDeclarations::OWNERS, true)) {
                 $this->fields[$extension][$owner] = self::declaredFields($declaration['props']);
             }
         }

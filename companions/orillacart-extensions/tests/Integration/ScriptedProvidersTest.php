@@ -38,6 +38,7 @@ final class ScriptedProvidersTest extends RestTestCase
 
         payment_gateway "scriptpay" {
           name: "ScriptPay"
+          headers: ["x-sign"]
           settings { api_key: secret { label: "API key", required: true } }
 
           fn start(session, settings) {

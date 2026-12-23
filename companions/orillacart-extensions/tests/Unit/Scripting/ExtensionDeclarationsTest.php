@@ -41,6 +41,11 @@ final class ExtensionDeclarationsTest extends TestCase
         yield 'a job pushed that is not declared' => ['fn f() { jobs.push("remind", {}) }', 'The extension declares no job "remind"'];
         yield 'an object used that is not declared' => ['fn f() { return objects.ticket.find(1) }', 'The extension declares no object "ticket"'];
         yield 'a right there is not' => ['route GET "/x" { right: order } fn(request) { }', 'The shop has no right "order": did you mean "orders"?'];
+        yield 'a header that is a sign-in' => ['route POST "/x" { headers: ["authorization"] } fn(request) { }', 'A script cannot read the header "authorization"'];
+        yield 'a header that is no text' => ['route POST "/x" { headers: [5] } fn(request) { }', 'A script cannot read the header written here'];
+        yield 'a sign-in a gateway names' => ['payment_gateway "x" { name: "X"; headers: ["cookie"]; fn start(session, settings) { return payment.offline() } }', 'A script cannot read the header "cookie"'];
+        yield 'headers that are no list' => ['route POST "/x" { headers: "x-acme-signature" } fn(request) { }', 'headers lists 1 to 5 headers'];
+        yield 'too many headers' => ['route POST "/x" { headers: ["a-sig", "b-sig", "c-sig", "d-sig", "e-sig", "f-sig"] } fn(request) { }', 'headers lists 1 to 5 headers'];
         yield 'a right that is no word' => ['admin_page "/x" { title: "X", template: "x.html", right: 5 } fn(request) { }', 'right names one of the shop\'s rights'];
         yield 'everything as a right' => ['assistant_tool "x" { right: manage_orillacart; fn run(input, call) { return {} } }', 'The shop has no right "manage_orillacart"'];
         yield 'a right on a route for visitors' => ['route GET "/x" { who: public, right: orders } fn(request) { }', 'A right is for a route of the staff: leave out who, or the right'];

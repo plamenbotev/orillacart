@@ -1,4 +1,4 @@
-version 6
+version 7
 declaration admin_page = named
 declaration admin_page handler = given 1
 declaration admin_page option assets
@@ -98,6 +98,7 @@ declaration payment_gateway fn returned = given 3
 declaration payment_gateway fn start = given 2
 declaration payment_gateway holds settings
 declaration payment_gateway option description
+declaration payment_gateway option headers
 declaration payment_gateway option name
 declaration payment_gateway requires fn start
 declaration personal_data = unnamed
@@ -125,6 +126,7 @@ declaration route = named
 declaration route handler = given 1
 declaration route option cache
 declaration route option description
+declaration route option headers
 declaration route option input
 declaration route option limit
 declaration route option right

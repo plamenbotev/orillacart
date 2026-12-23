@@ -8,6 +8,7 @@ use OrillaCart\Extension\Limit\Limits;
 use OrillaCartExtensions\Packages\Application\Dto\ScriptResponse;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
 use OrillaCartExtensions\Packages\Domain\PackageState;
+use OrillaCartExtensions\Scripting\Application\RequestHeaders;
 use OrillaCartExtensions\Scripting\Application\Scripts;
 use OrillaCartExtensions\Scripting\Domain\LimitReached;
 use OrillaCartExtensions\Scripting\Domain\Ops;
@@ -76,6 +77,18 @@ final readonly class ScriptedRouteHandler
         }
         // A map or a value: JSON, as the common case needs no respond.json().
         return ScriptResponse::json(Ops::plain($answer));
+    }
+
+    /**
+     * The headers the route names besides those every script reads.
+     *
+     * @return list<string>
+     */
+    public function headers(string $method, string $path): array
+    {
+        $found = $this->routes->handler($method, $path);
+
+        return $found === null ? [] : RequestHeaders::named($found[1]);
     }
 
     /**

@@ -14,6 +14,7 @@ use OrillaCartExtensions\Packages\Application\PackageRefusals;
 use OrillaCartExtensions\Packages\Application\RouteAnswers;
 use OrillaCartExtensions\Packages\Application\ScriptedRouteHandler;
 use OrillaCartExtensions\Packages\Application\ScriptedRoutes;
+use OrillaCartExtensions\Scripting\Application\RequestHeaders;
 
 /**
  * What a scripted route answers: the request as a map to the handler, what `respond` made as the answer. A visitor's
@@ -23,18 +24,6 @@ final readonly class ScriptedRouteAnswers
 {
     /** Whether a visitor's answer came from the route's cache (hit) or was kept for the next (miss). */
     public const string CACHE_HEADER = 'X-Addon-Cache';
-
-    /**
-     * The headers a script reads: what a browser or an app says of itself, and what providers sign their webhooks
-     * with (Stripe; Standard Webhooks, as Svix sends them; GitHub; Shopify; PayPal's), for webhook.verify. Never
-     * the cookies or the authorization, which are the caller's sign-in to the shop.
-     */
-    private const array HEADERS = [
-        'accept', 'accept-language', 'content-type', 'user-agent', 'x-request-id',
-        'stripe-signature', 'webhook-id', 'webhook-timestamp', 'webhook-signature', 'svix-id', 'svix-timestamp', 'svix-signature',
-        'x-hub-signature-256', 'x-shopify-hmac-sha256', 'x-signature', 'x-webhook-signature',
-        'paypal-transmission-id', 'paypal-transmission-time', 'paypal-transmission-sig', 'paypal-cert-url', 'paypal-auth-algo',
-    ];
 
     public function __construct(
         private ScriptedRouteHandler $handler,
@@ -145,7 +134,7 @@ final readonly class ScriptedRouteAnswers
             'body' => $body,
             // The body as sent, byte for byte: what a webhook's signature is of.
             'raw' => $request->raw,
-            'headers' => array_intersect_key($request->headers, array_flip(self::HEADERS)),
+            'headers' => RequestHeaders::read($request->headers, $this->handler->headers($request->method, $path)),
             'user' => ScriptedRoutes::user($request->userId, $this->rights->holds(...)),
         ];
     }

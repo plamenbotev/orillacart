@@ -40,6 +40,7 @@ final class ScriptedRouteAnswersTest extends TestCase
     private const string SCRIPT = <<<'OCS'
         extension "shopx" { name: "Shop X", needs: { http: ["pay.example.com"] } }
         route POST "/seen/{name}" { who: public, limit: none } fn(request) { return { request: request } }
+        route POST "/hook" { who: public, headers: ["X-Acme-Signature"] } fn(request) { return { request: request } }
         route GET "/kept" { who: public, cache: 60 } fn(request) { return { colour: request.query.colour ?? "", headers: request.headers } }
         route GET "/site" { who: public } fn(request) { return respond.redirect("/thanks") }
         route GET "/pay" { who: public } fn(request) { return respond.redirect("https://pay.example.com/7", 307) }
@@ -58,6 +59,14 @@ final class ScriptedRouteAnswersTest extends TestCase
         );
         $text = $this->answer(new Request('POST', ['name' => 'ada'], [], [], 'a=1', [], null, []), '/x/shopx/seen/{name}');
         self::assertSame(['a=1', 'a=1'], [$this->seen($text)['body'], $this->seen($text)['raw']], 'a body that is no JSON is given as it came');
+    }
+
+    public function testARouteReadsTheHeadersItNamesAndNoOtherRouteDoes(): void
+    {
+        $sent = new Request('POST', ['name' => 'ada'], [], [], '', ['x-acme-signature' => 'abc', 'x-other-signature' => 'def', 'cookie' => 'secret', 'stripe-signature' => 't=1'], null, []);
+
+        self::assertEquals(['x-acme-signature' => 'abc', 'stripe-signature' => 't=1'], $this->seen($this->answer($sent, '/x/shopx/hook'))['headers']);
+        self::assertEquals(['stripe-signature' => 't=1'], $this->seen($this->answer($sent, '/x/shopx/seen/{name}'))['headers']);
     }
 
     public function testAVisitorsAnswerIsKeptAndASignedInCallersIsNot(): void

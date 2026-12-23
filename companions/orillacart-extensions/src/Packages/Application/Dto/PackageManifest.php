@@ -6,6 +6,7 @@ namespace OrillaCartExtensions\Packages\Application\Dto;
 
 use OrillaCart\Extension\Setting;
 use OrillaCartExtensions\Scripting\Application\Program;
+use OrillaCartExtensions\Scripting\Application\RequestHeaders;
 
 /**
  * Reads a compiled extension's declarations: what the `extension` block says, the `settings` it declares as the
@@ -77,6 +78,16 @@ final readonly class PackageManifest
         $hosts = \is_array($needs) ? ($needs['http'] ?? []) : [];
 
         return array_values(array_filter(\is_array($hosts) ? $hosts : [], \is_string(...)));
+    }
+
+    /**
+     * The headers its routes and payment gateways read besides those every script does, each once.
+     *
+     * @return list<string>
+     */
+    public function headers(): array
+    {
+        return array_values(array_unique(array_merge(...array_map(RequestHeaders::named(...), [...$this->ofKind('route'), ...$this->ofKind('payment_gateway')]))));
     }
 
     /**

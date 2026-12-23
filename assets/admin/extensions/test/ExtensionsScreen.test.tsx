@@ -946,6 +946,34 @@ describe( 'ExtensionsScreen', () => {
 		expect( dialog ).toHaveTextContent( 'it takes customers’ payments' );
 	} );
 
+	it( 'names the sites an extension may call and the headers it reads', async () => {
+		serve( ( { path, method } ) =>
+			method === undefined &&
+			path === '/orillacart/v1/addons/extensions/greeter'
+				? Promise.resolve( {
+						...greeter,
+						needs: [ 'http' ],
+						hosts: [ 'api.acme.example', 'pay.acme.example' ],
+						headers: [ 'x-acme-signature' ],
+					} )
+				: undefined
+		);
+		const user = userEvent.setup( { delay: null } );
+		render( <ExtensionsScreen /> );
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Greeter' } )
+		);
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Enable' } )
+		);
+
+		const dialog = await screen.findByRole( 'dialog' );
+		expect( dialog ).toHaveTextContent(
+			'api.acme.example, pay.acme.example'
+		);
+		expect( dialog ).toHaveTextContent( 'x-acme-signature' );
+	} );
+
 	it( 'says when the files of an enabled extension could not all be put on the web', async () => {
 		serve( ( { path, method } ) => {
 			if (

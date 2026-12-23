@@ -51,6 +51,9 @@ Read it as you would read what an app asks for on your phone.
 | serve **assets** | Show things with a script and a design of its own, in a closed frame that cannot reach the rest of your page |
 | show another site | Show a map or a video of that site in its frames; that site learns your visitor's network address |
 
+For the internet, the dialog names each site the extension may send data to. It also names the headers its addresses
+read to check who sent a request, such as `x-acme-signature`: a provider's proof that a message is its own.
+
 Ask one question of each line: **does what this extension does need that?** A courier needs to reach the
 courier's address. It does not need to read your customers.
 

@@ -50,6 +50,10 @@ final readonly class PackageView
          * @var list<string>|null
          */
         public ?array $filesNotRight = null,
+        /** @var list<string>|null the sites the scripts may call (`needs.http`), when they compile */
+        public ?array $hosts = null,
+        /** @var list<string>|null the headers its routes and gateways read besides those every script does, when they compile */
+        public ?array $headers = null,
     ) {}
 
     /**
@@ -59,7 +63,7 @@ final readonly class PackageView
      */
     public static function listed(Package $package, array $needs): self
     {
-        return self::of($package, $needs, null, null, null, null, null);
+        return self::of($package, $needs, null, null, null, null, null, null, null);
     }
 
     /** One extension as it is read: with what its details say. */
@@ -68,7 +72,7 @@ final readonly class PackageView
         $contents = $details->contents;
         $files = $contents === false ? null : array_map(static fn(PackageFile $file): PackageFileView => PackageFileView::fromFile($file, $contents === true || \in_array($file->path(), $contents, true)), $package->files());
 
-        return self::of($package, $details->needs, $files, $details->settings, $details->findings, $details->routes, $details->filesNotRight);
+        return self::of($package, $details->needs, $files, $details->settings, $details->findings, $details->routes, $details->filesNotRight, $details->hosts, $details->headers);
     }
 
     /**
@@ -78,8 +82,10 @@ final readonly class PackageView
      * @param list<string>|null                                           $findings
      * @param list<array{method: string, path: string, who: string}>|null $routes
      * @param list<string>|null                                           $filesNotRight
+     * @param list<string>|null                                           $hosts
+     * @param list<string>|null                                           $headers
      */
-    private static function of(Package $package, array $needs, ?array $files, ?array $settings, ?array $findings, ?array $routes, ?array $filesNotRight): self
+    private static function of(Package $package, array $needs, ?array $files, ?array $settings, ?array $findings, ?array $routes, ?array $filesNotRight, ?array $hosts, ?array $headers): self
     {
         return new self(
             $package->slug(),
@@ -98,6 +104,8 @@ final readonly class PackageView
             $findings,
             $routes,
             $filesNotRight,
+            $hosts,
+            $headers,
         );
     }
 }

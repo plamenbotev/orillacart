@@ -989,6 +989,7 @@ function GrantDialog( {
 	onGrant: ( grant: string[] ) => void;
 } ) {
 	const [ agreed, setAgreed ] = useState( extension.needs.length === 0 );
+	const headers = extension.headers ?? [];
 	return (
 		<Modal
 			title={ __( 'Enable the extension', 'orillacart' ) }
@@ -1031,6 +1032,20 @@ function GrantDialog( {
 										) }
 									</>
 								) }
+								{ need === 'http' &&
+									!! extension.hosts?.length && (
+										<>
+											{ ' ' }
+											{ sprintf(
+												/* translators: %s: names of other sites, such as "api.example.com, pay.example.com" */
+												__(
+													'(it may send data to these sites, and no other: %s)',
+													'orillacart'
+												),
+												extension.hosts.join( ', ' )
+											) }
+										</>
+									) }
 								{ need.startsWith( 'embed:' ) && (
 									<>
 										{ ' ' }
@@ -1053,6 +1068,18 @@ function GrantDialog( {
 						onChange={ setAgreed }
 					/>
 				</>
+			) }
+			{ headers.length > 0 && (
+				<p>
+					{ sprintf(
+						/* translators: %s: names of request headers, such as "x-acme-signature" */
+						__(
+							'To check who sent a request, it also reads these headers: %s',
+							'orillacart'
+						),
+						headers.join( ', ' )
+					) }
+				</p>
 			) }
 			<div className="oc-actions">
 				<Button
