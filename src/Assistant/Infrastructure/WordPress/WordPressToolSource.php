@@ -34,7 +34,7 @@ use Psr\Log\LoggerInterface;
  * Tools for what WordPress keeps of the shop rather than the shop's own tables: a product's post (name, texts,
  * categories, brands, tags, pictures), the categories, the media library's images and the shop's own pages (the
  * shop, cart, checkout and account pages, the legal ones, and the landing pages the assistant made from the shop's
- * patterns), never the site's other pages; and the templates of its product and category pages (TemplateTools). The commerce side of a product (price, stock, shipping) is the route tools' (show_product, update_product).
+ * patterns), never the site's other pages; and the templates of its product and category pages (TemplateTools). The commerce side of a product (price, stock, shipping) is the route tools' (show_product, save_product).
  * A change is written into the change log as the assistant's, as a route's would be.
  */
 final readonly class WordPressToolSource implements ToolSource
@@ -82,8 +82,8 @@ final readonly class WordPressToolSource implements ToolSource
                 'page' => ['type' => 'integer', 'minimum' => 1, 'default' => 1],
                 'per_page' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20],
             ], [], true),
-            self::tool('create_product', 'Create product', 'Makes a product as a draft, hidden from customers: its name, texts, categories, brands, tags and pictures. Then set its price, stock and shipping with update_product, and put it on sale with publish_product.', $texts, ['name'], false, unasked: 'a draft product nobody but the shop sees; publish_product, which asks, puts it on sale'),
-            self::tool('change_product_content', 'Change product content', 'Changes the name, texts, categories, brands, tags or pictures of a product that is a draft, pending review or in the trash; what is left out stays. status draft restores one from the trash. A product on sale or private changes, or is taken off sale, with publish_product. Price, stock and shipping are update_product\'s.', ['id' => $id, 'status' => ['description' => 'draft keeps it hidden, or restores it from the trash; pending marks it for review.', 'enum' => self::HIDDEN]] + $texts, ['id'], false, unasked: 'a product nobody but the shop sees; publish_product, which asks, changes one customers see'),
+            self::tool('create_product', 'Create product', 'Makes a product as a draft, hidden from customers: its name, texts, categories, brands, tags and pictures. Then set its price, stock and shipping with save_product, and put it on sale with publish_product.', $texts, ['name'], false, unasked: 'a draft product nobody but the shop sees; publish_product, which asks, puts it on sale'),
+            self::tool('change_product_content', 'Change product content', 'Changes the name, texts, categories, brands, tags or pictures of a product that is a draft, pending review or in the trash; what is left out stays. status draft restores one from the trash. A product on sale or private changes, or is taken off sale, with publish_product. Price, stock and shipping are save_product\'s.', ['id' => $id, 'status' => ['description' => 'draft keeps it hidden, or restores it from the trash; pending marks it for review.', 'enum' => self::HIDDEN]] + $texts, ['id'], false, unasked: 'a product nobody but the shop sees; publish_product, which asks, changes one customers see'),
             self::tool('publish_product', 'Publish product', 'Puts a product on sale for customers (publish), makes it private, or takes it back to a draft, with new texts, categories, brands, tags or pictures if given. Changing what a product on sale, a private or a scheduled one says is this too: leave status out and it stays as it is.', ['id' => $id, 'status' => ['description' => 'publish puts it on sale; private shows it only to the shop; draft takes it off sale. Left out, a draft goes on sale, and a product on sale, a private or a scheduled one keeps its state.', 'enum' => self::SHOWN]] + $texts, ['id'], false, Tool::PUBLISHING),
             self::tool('trash_product', 'Trash product', 'Moves a product to the trash: it is no longer sold or shown; placed orders keep it. It can be restored with change_product_content, status draft.', ['id' => $id], ['id'], false, Tool::DELETING),
             self::tool('list_categories', 'List categories', 'The product categories, each with its parent, order, layout, picture and how many products it has; nothing changes.', [], [], true),
@@ -225,7 +225,7 @@ final readonly class WordPressToolSource implements ToolSource
             self::setImages($id, $images);
         }
 
-        return $this->productOf($id) + ['next' => 'Set its price, stock and shipping with update_product.'];
+        return $this->productOf($id) + ['next' => 'Set its price, stock and shipping with save_product.'];
     }
 
     /**

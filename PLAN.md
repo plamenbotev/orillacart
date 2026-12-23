@@ -1911,6 +1911,12 @@ What is wrong and why, screen by screen: [design 88](docs/designs/88-an-admin-th
 | ✅ | 1367 | P2 | The checkout asks for delivery and payment with its other questions; the summary shows pictures and ends in the order button; a delivery's price is the one the total counts | |
 | ✅ | 1368 | P3 | The finished order looks like the slip that was ordered; the account asks one thing first | |
 
+**Found on the demo's MCP server:**
+
+| | No. | Priority | What | Commit |
+|---|---|---|---|---|
+| ✅ | 1369 | P2 | After making a product, an assistant was told to set its price with a tool that does not exist (`update_product`; it is `save_product`), and lost a call finding the right one. A test holds the tools' texts to the tools there are | |
+
 ## Deliberately not carried over
 
 Per-file prices and choosing which files to buy; download limits multiplied by quantity; editing the country list (ISO

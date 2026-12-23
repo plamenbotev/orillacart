@@ -72,6 +72,34 @@ final class AssistantMcpTest extends RestTestCase
         wp_set_current_user(0);
     }
 
+    public function testAToolsTextSendsTheAssistantOnlyToToolsThereAre(): void
+    {
+        $this->connect('read_write');
+        $tools = self::at($this->mcp('tools/list'), 'result', 'tools');
+        self::assertIsArray($tools);
+        $names = self::names($tools);
+        self::assertContains('save_product', $names);
+        // What a text may name with an underscore: a tool, or a field of one.
+        $known = $names;
+        foreach ($tools as $tool) {
+            self::assertIsArray($tool);
+            $schema = $tool['inputSchema'] ?? null;
+            array_push($known, ...array_keys(\is_array($schema) && \is_array($schema['properties'] ?? null) ? $schema['properties'] : []));
+        }
+        foreach ($tools as $tool) {
+            self::assertIsArray($tool);
+            self::assertIsString($tool['description']);
+            preg_match_all('/\bwith ([a-z]+_[a-z_]+)/', $tool['description'], $named);
+            self::assertSame([], array_values(array_filter($named[1], static fn(string $name): bool => !\in_array($name, $known, true))), (string) wp_json_encode($tool['name']));
+        }
+
+        $made = $this->mcp('tools/call', ['name' => 'create_product', 'arguments' => ['name' => 'Next step lamp']]);
+        self::assertSame('Set its price, stock and shipping with save_product.', self::at($made, 'result', 'structuredContent', 'next'));
+        $id = self::at($made, 'result', 'structuredContent', 'id');
+        self::assertIsInt($id);
+        wp_delete_post($id, true);
+    }
+
     public function testAKeyListsTheToolsAndACallRunsItsRoute(): void
     {
         $this->connect('read_write');
