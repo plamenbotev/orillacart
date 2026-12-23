@@ -139,6 +139,10 @@ final class AssistantDescriptionsTest extends RestTestCase
 
     public function testASettingsFileIsToldSettingBySetting(): void
     {
+        // A file holds the sections the shop saved, and a new shop has saved none of its own.
+        delete_option('orillacart_settings');
+        $new = $this->data($this->request('GET', '/settings'));
+        self::assertSame(200, $this->request('PUT', '/settings', ['currency' => $new['currency'], 'fewer_decimals' => null, 'weight_unit' => $new['weight_unit'], 'dimension_unit' => $new['dimension_unit'], 'shop_country' => 'BG', 'return_days' => 30], nonce: true)->get_status());
         $file = $this->data($this->request('GET', '/settings-archive'));
         $settings = self::map($file['settings'] ?? null);
         $shop = self::map($settings['shop'] ?? null);

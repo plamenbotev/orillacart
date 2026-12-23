@@ -110,6 +110,21 @@ if ($prefixed !== []) {
 }
 echo "No constant of the site's is prefixed\n";
 
+// WP-CLI's functions are there only when it runs the plugin, under their own names: a prefixed one ends the command.
+$extensionsSources = [];
+if (is_dir($extensionsDir . '/src')) {
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($extensionsDir . '/src', FilesystemIterator::SKIP_DOTS)) as $file) {
+        if ($file instanceof SplFileInfo && $file->getExtension() === 'php') {
+            $extensionsSources[] = $file->getPathname();
+        }
+    }
+}
+$wpCli = array_filter([...$sources, ...$extensionsSources], static fn(string $source): bool => is_file($source) && preg_match('/Vendor\\\\WP_CLI\b/', (string) file_get_contents($source)) === 1);
+if ($wpCli !== []) {
+    $fail("The build prefixed WP-CLI's functions; name WP_CLI in scoper.inc.php's exclude-namespaces:\n" . implode("\n", array_map(static fn(string $source): string => '  ' . $source, $wpCli)));
+}
+echo "No function of WP-CLI's is prefixed\n";
+
 // Twig writes PHP for each template that names its own classes; they must be the prefixed ones.
 // Rendered through the plugin's own factory, from a template in a temporary plugin folder.
 $plugin = sys_get_temp_dir() . '/orillacart-check-build-' . bin2hex(random_bytes(4));

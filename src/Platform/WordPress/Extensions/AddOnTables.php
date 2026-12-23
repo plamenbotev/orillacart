@@ -9,6 +9,7 @@ use OrillaCart\Extension\Data\Database;
 use OrillaCart\Extension\Data\Tables;
 use OrillaCart\Extension\Data\Transactions as ApiTransactions;
 use OrillaCart\Platform\Doctrine\StrictMysqli\WritesInTransaction;
+use OrillaCart\Platform\Doctrine\TableOptions;
 use OrillaCart\Platform\Lifecycle\PluginLifecycle;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\WordPress\Upgrades\NetworkUpgrades;
@@ -204,8 +205,7 @@ final class AddOnTables implements LifecycleListener, RemovesShopData
                     WritesInTransaction::apart(static fn() => $connection->executeStatement($sql));
                 },
                 static fn(KeptTables $now) => self::save($tables->name, $now),
-                // InnoDB whatever the server's default: another engine would not take part in a transaction.
-                trim('ENGINE=InnoDB ' . self::wpdb()->get_charset_collate()),
+                TableOptions::ending((string) self::wpdb()->collate),
             );
             $steps->run($tables, TableNames::of($tables, self::wpdb()->prefix), $kept, $plugin, $this->clock->now()->getTimestamp());
         } catch (TablesNotReady $e) {

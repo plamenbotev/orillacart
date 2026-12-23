@@ -52,7 +52,8 @@ final readonly class DatabaseConfig
             password: self::constant('DB_PASSWORD'),
             name: self::constant('DB_NAME'),
             charset: $charset !== '' ? $charset : 'utf8mb4',
-            collation: \defined('DB_COLLATE') ? self::constant('DB_COLLATE') : '',
+            // As WordPress worked it out for its own tables, not as wp-config.php says it: that is empty on most sites.
+            collation: TableOptions::collation(\is_string($wpdb->collate) ? $wpdb->collate : ''),
             tablePrefix: $wpdb->prefix . self::TABLE_PREFIX_SUFFIX,
             // wpdb already asked when it connected; DBAL would ask again on every request.
             serverVersion: \is_string($version = $wpdb->db_server_info()) && $version !== '' ? $version : null,
@@ -85,7 +86,7 @@ final readonly class DatabaseConfig
             $params['serverVersion'] = $this->serverVersion;
         }
         if ($this->collation !== '') {
-            $params['defaultTableOptions'] = ['charset' => $this->charset, 'collation' => $this->collation];
+            $params['defaultTableOptions'] = ['charset' => 'utf8mb4', 'collation' => $this->collation];
         }
 
         return $params;

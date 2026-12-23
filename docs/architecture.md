@@ -120,7 +120,8 @@ orillacart.php → Plugin::boot()
   add-on registers, under the upgrade's lock (`UpgradeLock`), and written through `AddOnDatabase`. OrillaCart
   Extensions keeps its files, versions, runs and recordings so (`ExtensionTables`); `npm run db:diff` leaves such tables
   alone.
-- **The database** is Doctrine ORM over WordPress's connection. The schema changes only by
+- **The database** is Doctrine ORM over WordPress's connection. Every table, an add-on's too, is made with the options of `TableOptions`
+  (InnoDB, `ROW_FORMAT = DYNAMIC`, the collation of WordPress's own tables), never the server's defaults; only the list of migrations run is Doctrine's own. The schema changes only by
   [migrations](../migrations/). Personal and secret columns are `sealed_json` / `sealed_string`, encrypted.
   What the shop hands out and must recognise again (OAuth tokens, an API key's secret, an authorization code) is
   kept only as its digest, by `Shared\Domain\IssuedTokens::digest()` alone (PLAN 1128, `TokenDigestsTest`).

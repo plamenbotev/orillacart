@@ -10,7 +10,7 @@ use Doctrine\Migrations\Version\MigrationFactory;
 use Psr\Log\LoggerInterface;
 
 /**
- * Creates migrations as Doctrine does, and hands each the site's table prefix.
+ * Creates migrations as Doctrine does, and hands each the site's table prefix and collation.
  */
 final readonly class TablePrefixMigrationFactory implements MigrationFactory
 {
@@ -18,6 +18,7 @@ final readonly class TablePrefixMigrationFactory implements MigrationFactory
         private Connection $connection,
         private LoggerInterface $logger,
         private string $tablePrefix,
+        private string $collation,
     ) {}
 
     public function createVersion(string $migrationClassName): AbstractMigration
@@ -26,7 +27,7 @@ final readonly class TablePrefixMigrationFactory implements MigrationFactory
         if (!$migration instanceof Migration) {
             throw new \LogicException(\sprintf('%s must extend %s.', $migrationClassName, Migration::class));
         }
-        $migration->setTablePrefix($this->tablePrefix);
+        $migration->setSite($this->tablePrefix, $this->collation);
 
         return $migration;
     }

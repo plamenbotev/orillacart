@@ -64,7 +64,8 @@ return [
     // The plugin's own code keeps its namespace; only libraries move under OrillaCart\Vendor.
     // DeepClone: symfony/polyfill-deepclone's stand-ins for the deepclone extension's classes, which Symfony's
     // VarExporter catches by their global names, as it calls the functions below.
-    'exclude-namespaces' => ['/^OrillaCart(?!\\\\Vendor)(\\\\|$)/i', '/^DeepClone$/'],
+    // WP_CLI: WP-CLI's own functions (\WP_CLI\Utils\format_items), which are there only when it runs the plugin.
+    'exclude-namespaces' => ['/^OrillaCart(?!\\\\Vendor)(\\\\|$)/i', '/^DeepClone$/', '/^WP_CLI(\\\\|$)/'],
 
     // WordPress is global and shared with every other plugin, so it is never prefixed.
     'exclude-classes' => [

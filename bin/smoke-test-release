@@ -86,6 +86,9 @@ wp plugin install /tmp/orillacart.zip --activate > /dev/null
 [ "$(wp plugin get orillacart --field=status)" = "active" ] || fail "plugin is not active"
 grep -qx 'wp_orillacart_migrations' <<< "$(plugin_tables)" || fail "activation did not create the migrations table"
 grep -q 'up to date' <<< "$(wp orillacart migrate)" || fail "wp orillacart migrate"
+# It ends with an error where a check is critical, as on a server without mail: that it lists the checks is what counts.
+# As the web server's user: the checks make the downloads folder, which root would keep for itself.
+grep -q 'finding' <<< "$(docker exec -u www-data "$WP" wp --path=/var/www/html orillacart doctor 2>&1 || true)" || fail "wp orillacart doctor"
 
 echo "==> Translations from the plugin's languages folder"
 LANGS=/var/www/html/wp-content/plugins/orillacart/languages

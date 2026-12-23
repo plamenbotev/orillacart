@@ -56,7 +56,7 @@ final class Plugin
         // Network-wide on a multisite, every site gets the shop: each has its own tables, pages and roles.
         register_activation_hook(
             $pluginFile,
-            static fn(bool $networkWide = false) => self::onSites($networkWide, $context, static fn(Kernel $site) => self::lifecycle($site)->activate()),
+            static fn(bool $networkWide = false) => self::onSites($networkWide, $context, static fn(Kernel $site) => self::activate($site)),
         );
         register_deactivation_hook(
             $pluginFile,
@@ -79,6 +79,33 @@ final class Plugin
         $integration = $kernel->container()->get(WordPressIntegration::class);
         \assert($integration instanceof WordPressIntegration);
         $integration->register();
+    }
+
+    /**
+     * Turns the shop on for a site. Where its tables cannot be made (an old database server, a user without the
+     * rights), WordPress would say only that the plugin "triggered a fatal error": this says why, and WordPress leaves
+     * the plugin off. A second try goes on from the step that failed.
+     */
+    private static function activate(Kernel $site): void
+    {
+        try {
+            self::lifecycle($site)->activate();
+        } catch (\Throwable $e) {
+            $logger = $site->container()->get(LoggerInterface::class);
+            if ($logger instanceof LoggerInterface) {
+                $logger->error('OrillaCart could not be activated: {message}', ['message' => $e->getMessage(), 'exception' => $e]);
+            }
+            wp_die(
+                \sprintf(
+                    '<p><strong>%1$s</strong></p><p><code>%2$s</code></p><p>%3$s</p>',
+                    esc_html__('OrillaCart could not make its database tables, so it was not turned on. The error:', 'orillacart'),
+                    esc_html($e->getMessage()),
+                    esc_html__('It needs MySQL 8.0 or MariaDB 10.6, and a database user with all rights on the site\'s database, REFERENCES among them. Put that right, or ask your host to, and activate it again.', 'orillacart'),
+                ),
+                esc_html__('OrillaCart was not turned on', 'orillacart'),
+                ['response' => 500, 'back_link' => true],
+            );
+        }
     }
 
     /**

@@ -31,7 +31,7 @@ return [
     // Global files that name only the plugin, the shop's public API and WordPress: copied as they are.
     'exclude-files' => array_map(static fn(string $file): string => getcwd() . '/' . $file, ['orillacart-extensions.php', 'uninstall.php']),
     // Its own code and the shop's public API keep their names; only libraries move.
-    'exclude-namespaces' => ['/^OrillaCartExtensions(?!\\\\Vendor)(\\\\|$)/i', '/^OrillaCart(\\\\|$)/i'],
+    'exclude-namespaces' => ['/^OrillaCartExtensions(?!\\\\Vendor)(\\\\|$)/i', '/^OrillaCart(\\\\|$)/i', '/^WP_CLI(\\\\|$)/'],
     'exclude-classes' => [...$wordpressExcludes('classes'), ...$wordpressExcludes('interfaces'), ...$wordpressExcludes('traits'), 'WP_CLI'],
     'exclude-functions' => $wordpressExcludes('functions'),
     'exclude-constants' => [...$wordpressExcludes('constants'), 'ABSPATH', 'WPINC', 'WP_DEBUG', 'WP_CLI', 'WP_UNINSTALL_PLUGIN', '/^ORILLACART_[A-Z0-9_]+$/'],

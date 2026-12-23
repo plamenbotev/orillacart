@@ -10,6 +10,8 @@ use Doctrine\Migrations\AbstractMigration;
  * Base of the plugin's migrations. Their SQL names tables as {prefix}countries; the site's prefix
  * (wp_orillacart_ on most sites) replaces it when the migration runs, so one migration fits every site.
  *
+ * A table is made with the shop's own options, not the server's (TableOptions).
+ *
  * Foreign key names are unique in the whole database, not only in their table, so the sites of a network (or two
  * installs sharing a database) cannot all use the names Doctrine generated. A site with another prefix gets names
  * of its own, made from its prefix and the generated name, the same in every migration that names the key.
@@ -21,13 +23,15 @@ abstract class Migration extends AbstractMigration
     public const string GENERATED_WITH = 'wp_orillacart_';
 
     private ?string $tablePrefix = null;
+    private string $collation = '';
 
     /**
      * @internal set by TablePrefixMigrationFactory
      */
-    public function setTablePrefix(string $tablePrefix): void
+    public function setSite(string $tablePrefix, string $collation): void
     {
         $this->tablePrefix = $tablePrefix;
+        $this->collation = $collation;
     }
 
     /** A plugin table's name on this site, for reading data while a migration is planned. */
@@ -110,7 +114,7 @@ abstract class Migration extends AbstractMigration
     protected function addSql(string $sql, array $params = [], array $types = []): void
     {
         $prefix = $this->tablePrefix ?? throw new \LogicException(static::class . ' runs without a table prefix.');
-        parent::addSql(self::foreignKeys(str_replace(self::PREFIX, $prefix, $sql), $prefix), $params, $types);
+        parent::addSql(TableOptions::in(self::foreignKeys(str_replace(self::PREFIX, $prefix, $sql), $prefix), $this->collation), $params, $types);
     }
 
     /** The SQL with this site's foreign key names. */

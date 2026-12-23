@@ -1862,6 +1862,11 @@ through `OrillaCart\Extension` and makes its own objects as it likes ([design 84
 | ✅ | 1330 | P2 | A product customers do not see is none to them when they put it in a cart, and the assistant's overview shows the setup's checklist only to who may see the settings | |
 | ✅ | 1331 | P2 | A shopper's agent sees its own session and its own items of the order alone, a link to a session is for its buyer, the cart is the buyer's once they open it, an account link ends everywhere with a new password, and a platform no longer served is told nothing | |
 | ⬜ | 1332 | P2 | An extension's interactive part shows on the checkout as on the cart, and both pages draw themselves anew when an extension changed the cart, in its script or on the server; designed first, as the checkout takes payment | |
+| ✅ | 1336 | P2 | When the shop cannot make its tables as it is turned on (MySQL older than 8.0, a database user without all rights), the owner is told why and what to do, not only that there was a fatal error | |
+| ✅ | 1337 | P2 | The built plugin's commands that print a table (`wp orillacart doctor`, the lists of jobs, routes and extensions) ended in an error; they work, and the build checks it | |
+| ✅ | 1338 | P3 | A test of the settings file passed only on a shop whose settings were saved before | |
+| ✅ | 1339 | P1 | The shop could not be installed on a server whose tables are by default MyISAM ("Specified key was too long; max key length is 1000 bytes") or have an older row format ("Row size too large"), and its tables could have two collations in one database; every table is now made one way, with the collation of WordPress's own tables | |
+| ⬜ | 1340 | P3 | The shop cannot be installed on a server set to 8 KB database pages, a rare setting: one index of the product search is longer than such a server allows ("max key length is 1536 bytes"); a shorter index would do, measured against the search's row counts | |
 
 ## Deliberately not carried over
 

@@ -37,6 +37,7 @@ final readonly class MigrationsFactory
             $this->entityManager->getConnection(),
             $factory->getLogger(),
             $this->database->tablePrefix,
+            $this->database->collation,
         ));
 
         return $factory;
