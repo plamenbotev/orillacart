@@ -8,6 +8,7 @@ use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Jobs\Application\JobRunner;
 use OrillaCart\Platform\Doctrine\DatabaseMigrator;
 use OrillaCart\Platform\Kernel;
+use OrillaCart\Search\Application\Dto\FacetCount;
 use OrillaCart\Search\Application\Dto\OptionFilter;
 use OrillaCart\Search\Application\Dto\SearchQuery;
 use OrillaCart\Search\Application\Dto\SearchResult;
@@ -137,6 +138,22 @@ final class SearchValuesOfVariantsTest extends RestTestCase
         // Each count reads its filter's values, with the price and stock beside them. Before, each value was asked
         // for its variant as well: 12 000 rows more here.
         self::assertLessThan(8 * self::OTHERS, $read);
+    }
+
+    public function testAFiltersValueIsCalledByItsWholeLabelAndTheSameWhicheverRowComesFirst(): void
+    {
+        global $wpdb;
+        \assert($wpdb instanceof \wpdb);
+        $values = "{$wpdb->prefix}orillacart_search_values";
+        $long = 'Merino wool from the high pastures, spun and woven by hand';
+        // Longer than what the index of the counts holds of it (PLAN 1340), and spelled by another product otherwise.
+        $wpdb->update($values, ['label' => $long, 'spelling' => mb_substr($long, 0, 40)], ['product_id' => $this->coat, 'value' => 'wool']);
+        $wpdb->query("INSERT INTO {$values} (product_id, variant_id, facet, value, label, spelling, price, in_stock) VALUES (" . self::FIRST_OTHER . ', ' . self::FIRST_OTHER . ", 'attr:size', 'm', 'm', 'm', 10, 1)");
+
+        $result = $this->search(['Material' => [], 'Size' => []], facets: true);
+        self::assertContains($long, array_map(static fn(FacetCount $count): string => $count->label, $result->facet('material')->values ?? []));
+        self::assertContains('M', array_map(static fn(FacetCount $count): string => $count->label, $result->facet('size')->values ?? []), 'the least by bytes of "M" and "m"');
+        self::assertNotContains('m', array_map(static fn(FacetCount $count): string => $count->label, $result->facet('size')->values ?? []));
     }
 
     public function testTheVariantsOfTwoOptionsAreLookedUpOnceARequest(): void

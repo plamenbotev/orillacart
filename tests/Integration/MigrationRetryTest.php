@@ -55,6 +55,7 @@ final class MigrationRetryTest extends TestCase
         '20261227100000',
         '20261228100000',
         '20261229100000',
+        '20261230110000',
     ];
 
     private PluginContext $context;

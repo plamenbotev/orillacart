@@ -80,17 +80,15 @@ final readonly class MysqlCatalogSearch implements CatalogSearch
     private function termFacet(string $key, string $facet, SearchQuery $query, ?SearchedWords $asked, ?array $found): Facet
     {
         $params = new SqlParams();
-        $label = self::label($query, $params);
         // A count of categories or brands leaves out its own choice, which is no condition on variants.
         $where = ['f.facet = ' . $params->add($facet), ...$this->termConditions($query, 'f.product_id', $params, $key), ...$this->ofVariants($query, 'f.product_id', $params, $found)];
 
-        return new Facet($key, $this->counts($this->counted($label, "{$this->tables->values()} f", 'f.product_id', $where, $query, $asked, $params), $params));
+        return new Facet($key, $this->counts($this->counted("{$this->tables->values()} f", 'f.product_id', $where, $query, $asked, $params), $params, $query->locale));
     }
 
     private function optionFacet(OptionFilter $filter, SearchQuery $query, ?SearchedWords $asked): Facet
     {
         $params = new SqlParams();
-        $label = self::label($query, $params);
         $where = [
             'f.facet IN (' . $params->list(self::attributeFacets($filter)) . ')',
             ...$this->variantConditions($query, 'f', $params, $filter->key),
@@ -98,23 +96,22 @@ final readonly class MysqlCatalogSearch implements CatalogSearch
             ...$this->termConditions($query, 'f.product_id', $params, $filter->key),
         ];
 
-        return new Facet($filter->key, $this->counts($this->counted($label, "{$this->tables->values()} f", 'f.product_id', $where, $query, $asked, $params), $params));
+        return new Facet($filter->key, $this->counts($this->counted("{$this->tables->values()} f", 'f.product_id', $where, $query, $asked, $params), $params, $query->locale));
     }
 
     /**
      * The count of a facet's values: from its values alone where the documents hold nothing asked for; from the
      * documents first where words or a mark choose few of them; from the values first otherwise, whatever the
-     * database would guess.
+     * database would guess. The products of a value may spell its label differently ("M", "m"): each value comes
+     * with the row of the least spelling by bytes, so the label shown does not follow the row order of whatever plan
+     * the database took, and is read from that one row (PLAN 1340).
      *
      * @param list<string> $where
      */
-    private function counted(string $label, string $values, string $product, array $where, SearchQuery $query, ?SearchedWords $asked, SqlParams $params): string
+    private function counted(string $values, string $product, array $where, SearchQuery $query, ?SearchedWords $asked, SqlParams $params): string
     {
-        return \sprintf(
-            'SELECT f.value, %s AS label, COUNT(DISTINCT f.product_id) AS products FROM %s GROUP BY f.value ORDER BY label',
-            $label,
-            $this->withDocuments($values, $product, $where, $query, $asked, $params),
-        );
+        return 'SELECT f.value, MIN(CONCAT(BINARY f.spelling, 0x00, f.id)) AS named, COUNT(DISTINCT f.product_id) AS products FROM '
+            . $this->withDocuments($values, $product, $where, $query, $asked, $params) . ' GROUP BY f.value';
     }
 
     /**
@@ -140,14 +137,54 @@ final readonly class MysqlCatalogSearch implements CatalogSearch
     }
 
     /**
+     * The counts with their labels, by label.
+     *
      * @return list<FacetCount>
      */
-    private function counts(string $sql, SqlParams $params): array
+    private function counts(string $sql, SqlParams $params, ?string $locale): array
     {
-        return array_map(
-            static fn(array $row): FacetCount => new FacetCount((string) self::scalar($row['value'] ?? ''), (string) self::scalar($row['label'] ?? ''), (int) self::scalar($row['products'] ?? 0)),
-            $this->tables->connection()->fetchAllAssociative($sql, $params->values()),
+        $counted = [];
+        foreach ($this->tables->connection()->fetchAllAssociative($sql, $params->values()) as $row) {
+            $named = explode("\0", (string) self::scalar($row['named'] ?? ''));
+            $counted[(int) end($named)] = [(string) self::scalar($row['value'] ?? ''), $named[0], (int) self::scalar($row['products'] ?? 0)];
+        }
+        $counts = [];
+        foreach ($this->labels(array_keys($counted), $locale) as $id => $label) {
+            $counts[] = new FacetCount($counted[$id][0], $label, $counted[$id][2]);
+            unset($counted[$id]);
+        }
+        // A row the index wrote anew between the two reads: its value goes by how the label starts.
+        foreach ($counted as [$value, $spelling, $products]) {
+            $counts[] = new FacetCount($value, $spelling, $products);
+        }
+
+        return $counts;
+    }
+
+    /**
+     * The labels of some rows of the values, in the language where the index has one, else the value's own.
+     *
+     * @param list<int> $ids
+     *
+     * @return array<int, string> by the row's id, in the order of the labels
+     */
+    private function labels(array $ids, ?string $locale): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $params = new SqlParams();
+        $label = $locale === null ? 'label' : \sprintf('COALESCE(JSON_UNQUOTE(JSON_EXTRACT(labels, %s)), label)', $params->add('$."' . $locale . '"'));
+        $rows = $this->tables->connection()->fetchAllAssociative(
+            \sprintf('SELECT id, CONVERT(BINARY %s USING utf8mb4) AS label FROM %s WHERE id IN (%s) ORDER BY label, id', $label, $this->tables->values(), implode(', ', $ids)),
+            $params->values(),
         );
+        $labels = [];
+        foreach ($rows as $row) {
+            $labels[(int) self::scalar($row['id'] ?? 0)] = (string) self::scalar($row['label'] ?? '');
+        }
+
+        return $labels;
     }
 
     /**
@@ -236,20 +273,6 @@ final readonly class MysqlCatalogSearch implements CatalogSearch
             $this->tables->documents(),
             $params->add($query->locale),
         );
-    }
-
-    /**
-     * A value's label in the query's language, where the index has one, else its own. The products of a value may
-     * spell its label differently ("M", "m"): the least by bytes, so the one shown does not follow the row order of
-     * whatever plan the database took.
-     */
-    private static function label(SearchQuery $query, SqlParams $params): string
-    {
-        if ($query->locale === null) {
-            return 'CONVERT(MIN(BINARY f.label) USING utf8mb4)';
-        }
-
-        return \sprintf('CONVERT(MIN(BINARY COALESCE(JSON_UNQUOTE(JSON_EXTRACT(f.labels, %s)), f.label)) USING utf8mb4)', $params->add('$."' . $query->locale . '"'));
     }
 
     /**

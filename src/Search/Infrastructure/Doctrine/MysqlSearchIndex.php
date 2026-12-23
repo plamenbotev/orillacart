@@ -12,6 +12,7 @@ use OrillaCart\Search\Application\Dto\DocumentVariant;
 use OrillaCart\Search\Application\Dto\SearchDocument;
 use OrillaCart\Search\Application\SearchIndex;
 use OrillaCart\Search\Domain\Facets;
+use OrillaCart\Search\Domain\IndexedValue;
 use OrillaCart\Shared\Persistence\Doctrine\InsertedRows;
 use OrillaCart\Shared\Persistence\Doctrine\UtcDateTimeType;
 use OrillaCart\Shared\Persistence\Transactions;
@@ -69,7 +70,7 @@ final readonly class MysqlSearchIndex implements SearchIndex
             $this->delete($connection, array_map(static fn(SearchDocument $document): int => $document->productId, $documents));
             $this->insert($connection, $this->tables->documents(), ['product_id', 'locale', 'original', 'title', 'text', 'price_min', 'price_max', 'unpriced', 'price_down', 'in_stock', 'featured', 'on_sale', 'menu_order', 'published_at'], $products);
             $this->insert($connection, $this->tables->variants(), ['variant_id', 'product_id', 'price', 'in_stock'], $variants);
-            $this->insert($connection, $this->tables->values(), ['product_id', 'variant_id', 'facet', 'value', 'label', 'labels', 'price', 'in_stock'], $values);
+            $this->insert($connection, $this->tables->values(), ['product_id', 'variant_id', 'facet', 'value', 'label', 'labels', 'price', 'in_stock', 'spelling'], $values);
         });
     }
 
@@ -121,14 +122,14 @@ final readonly class MysqlSearchIndex implements SearchIndex
      * each by the variant's id (PLAN 1031); a variant's values carry its price and stock, which a filter's count
      * then reads with them (PLAN 1032).
      *
-     * @return list<list<string|int|null>> product_id, variant_id, facet, value, label, labels, price, in_stock
+     * @return list<list<string|int|null>> product_id, variant_id, facet, value, label, labels, price, in_stock, spelling
      */
     private static function values(SearchDocument $document): array
     {
         $rows = [];
         $add = static function (?DocumentVariant $variant, string $facet, string $value, string $label, ?string $labels = null) use (&$rows, $document): void {
             if ($value !== '') {
-                $rows[$variant?->id . '|' . $facet . '|' . $value] = [$document->productId, $variant?->id, $facet, $value, mb_substr($label, 0, 255), $labels, $variant?->price, (int) ($variant !== null && $variant->inStock)];
+                $rows[$variant?->id . '|' . $facet . '|' . $value] = [$document->productId, $variant?->id, $facet, $value, mb_substr($label, 0, 255), $labels, $variant?->price, (int) ($variant !== null && $variant->inStock), mb_substr($label, 0, IndexedValue::SPELLING_LENGTH)];
             }
         };
         foreach ([Facets::CATEGORY => $document->categories, Facets::BRAND => $document->brands, Facets::TAG => $document->tags] as $facet => $terms) {

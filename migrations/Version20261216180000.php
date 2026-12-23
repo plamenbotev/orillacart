@@ -40,7 +40,7 @@ final class Version20261216180000 extends Migration
         }
         $this->addSql('UPDATE {prefix}search_values f JOIN {prefix}search_variants v ON v.variant_id = f.variant_id SET f.price = v.price, f.in_stock = v.in_stock');
         if (!$this->hasIndex('search_values', 'search_value_filtered')) {
-            $this->addSql('CREATE INDEX search_value_filtered ON {prefix}search_values (facet, value, variant_id, product_id, label, in_stock, price)');
+            $this->addSql('CREATE INDEX search_value_filtered ON {prefix}search_values (facet, value, variant_id, product_id, label(40), in_stock, price)');
         }
         if ($this->hasIndex('search_values', 'search_value_counted')) {
             $this->addSql('DROP INDEX search_value_counted ON {prefix}search_values');
@@ -59,7 +59,7 @@ final class Version20261216180000 extends Migration
 
     public function down(Schema $schema): void
     {
-        $this->addSql('CREATE INDEX search_value_counted ON {prefix}search_values (facet, value, variant_id, product_id, label)');
+        $this->addSql('CREATE INDEX search_value_counted ON {prefix}search_values (facet, value, variant_id, product_id, label(40))');
         $this->addSql('DROP INDEX search_value_filtered ON {prefix}search_values');
         $this->addSql('ALTER TABLE {prefix}search_values DROP price, DROP in_stock');
         $this->addSql('CREATE INDEX search_price ON {prefix}search_documents (price_min)');

@@ -37,7 +37,7 @@ final class Version20261216100000 extends Migration
                AND NOT EXISTS (SELECT 1 FROM {prefix}search_values own WHERE own.product_id = f.product_id AND own.variant_id = v.variant_id AND own.facet = f.facet AND own.value = f.value)',
         );
         $this->addSql('DELETE FROM {prefix}search_values WHERE variant_id IS NULL AND facet NOT IN (' . self::OF_THE_PRODUCT . ')');
-        foreach (['search_value_counted' => 'facet, value, variant_id, product_id, label', 'search_value_variant' => 'variant_id, facet, value', 'search_value_of_product' => 'product_id, facet, value'] as $index => $columns) {
+        foreach (['search_value_counted' => 'facet, value, variant_id, product_id, label(40)', 'search_value_variant' => 'variant_id, facet, value', 'search_value_of_product' => 'product_id, facet, value'] as $index => $columns) {
             if (!$this->hasIndex('search_values', $index)) {
                 $this->addSql("CREATE INDEX {$index} ON {prefix}search_values ({$columns})");
             }
