@@ -339,6 +339,8 @@ final class RefundsTest extends TestCase
             } catch (PaymentRuleViolation) {
             }
             $pending = array_values(array_filter($this->shop->refunds->forOrder($order)->refunds, static fn($refund): bool => $refund->status === 'pending'))[0]->id;
+            $asked = new \OrillaCart\Assistant\Infrastructure\Descriptions\OrderMoneyDescription($this->shop->orders, $this->shop->refunds, $this->shop->itemRefunds, new \OrillaCart\Assistant\Infrastructure\Descriptions\ToldValues(self::createStub(\OrillaCart\Assistant\Infrastructure\Descriptions\ShopReads::class), $this->shop->content));
+            self::assertStringStartsWith($retry ? 'Asks PayPal again to give back 4 EUR' : 'Gives up a refund of 4 EUR', (string) $asked->describe(new \OrillaCart\Assistant\Application\Dto\ToolDefinition($retry ? 'retry_refund' : 'give_up_refund', '', '', ['type' => 'object'], false, true, false, 'money', 'Payment', 'manage_orillacart'), ['id' => $pending], new \OrillaCart\Assistant\Application\Dto\Caller(1, null, false)), 'the owner reads which');
             $mark = \count($locks->locks);
             if ($retry) {
                 try {

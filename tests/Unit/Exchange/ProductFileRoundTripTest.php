@@ -16,6 +16,7 @@ use OrillaCart\Exchange\Application\ProductColumns;
 use OrillaCart\Exchange\Application\ProductImports;
 use OrillaCart\Exchange\Application\ProductRows;
 use OrillaCart\Exchange\Application\ProductsExport;
+use OrillaCart\Exchange\Application\WrittenTexts;
 use OrillaCart\Settings\Application\ShopCalendar;
 use OrillaCart\Shared\Files\CsvFile;
 use OrillaCart\Shared\Users\UserNames;
@@ -51,7 +52,7 @@ final class ProductFileRoundTripTest extends TestCase
         $records = new InMemoryProductImports();
         // The shop's transactions, as the import's table is: a write outside one is refused (PLAN 1196).
         $records->transactions = $shop->transactions;
-        $imports = new ProductImports($records, $columns, $choice, $rows, $posts, $shop->files, $shop->jobs->jobs, $shop->transactions, $shop->clock, $shop->logger, $shop->transactions, new ChangeLog(new InMemoryChangeRecords(), new class implements UserNames {
+        $imports = new ProductImports($records, $columns, $choice, $rows, $posts, $shop->files, $shop->jobs->jobs, $shop->transactions, $shop->clock, $shop->logger, $shop->transactions, self::texts(), new ChangeLog(new InMemoryChangeRecords(), new class implements UserNames {
             public function names(array $ids): array
             {
                 return [];
@@ -87,5 +88,14 @@ final class ProductFileRoundTripTest extends TestCase
         self::assertEquals($wanted, $posts->posts[10]);
         $product = $shop->products->product(10);
         self::assertSame(["=Tables & Chairs' \"best\"", '1299', 'T|1', '2.5'], [$product->name, $product->price, $product->sku, $product->weight]);
+    }
+
+    /** The texts as an assistant may write them: here, anything but a script. */
+    private static function texts(): WrittenTexts
+    {
+        $texts = self::createStub(WrittenTexts::class);
+        $texts->method('written')->willReturnCallback(static fn(string $text): string => str_contains($text, '<script') ? throw new \InvalidArgumentException('A script may not be written.') : $text);
+
+        return $texts;
     }
 }

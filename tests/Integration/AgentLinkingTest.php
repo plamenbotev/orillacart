@@ -184,11 +184,16 @@ final class AgentLinkingTest extends RestTestCase
         self::assertSame(get_userdata($this->customer)->user_email ?? null, self::at($mine, 'buyer', 'email'));
         $checkouts = self::kernel()->container()->get(AgentCheckouts::class);
         self::assertInstanceOf(AgentCheckouts::class, $checkouts);
-        $token = $checkouts->handover($id);
+        // PLAN 1331: its link hands it to that customer, logged in; to anyone else it says nothing of them.
+        $handover = (string) $this->db()->get_var((string) $this->db()->prepare('SELECT handover_id FROM %i WHERE id = %s', $this->db()->prefix . 'orillacart_agent_checkouts', $id));
+        self::assertNull($checkouts->handover($handover));
+        self::assertTrue($checkouts->isForAnother($handover, null));
+        $token = $checkouts->handover($handover, $this->customer);
         self::assertIsString($token);
         $cartId = $reads->contents(new CartOwner($token))?->cartId;
         self::assertIsInt($cartId);
-        self::assertSame('Sofia', self::at($checkouts->given($cartId), 'billing', 'city'), 'the saved address is what the shop\'s checkout starts with');
+        self::assertSame('Sofia', self::at($checkouts->given($cartId, $this->customer), 'billing', 'city'), 'the saved address is what the shop\'s checkout starts with');
+        self::assertNull($checkouts->given($cartId), 'for them alone');
         // The same key without the token is another request: it is not answered with the customer's session.
         $replayed = $this->body($this->ucpRequest('POST', '/ucp/checkout-sessions', $line, $key));
         self::assertNotSame($id, $replayed['id'] ?? null);
@@ -365,12 +370,18 @@ final class AgentLinkingTest extends RestTestCase
         self::assertSame('invalid_grant', $this->raw($this->token($exchange))['error'] ?? null);
         self::assertSame(401, $search($tokens['access_token']));
 
-        // A changed password ends every link of the account.
+        // A changed password ends every link of the account, and the codes not used yet (PLAN 1331).
         $tokens = $this->linked($this->customer);
+        [$verifier, $challenge] = self::pkce();
+        parse_str((string) wp_parse_url($this->links()->approve($this->links()->authorization(self::query($challenge)), $this->customer), \PHP_URL_QUERY), $back);
+        $unused = ['grant_type' => 'authorization_code', 'client_id' => self::CLIENT, 'redirect_uri' => self::REDIRECT, 'code' => $back['code'] ?? '', 'code_verifier' => $verifier];
         wp_update_user(['ID' => $this->customer, 'display_name' => 'Ada L.']);
         self::assertSame(200, $search($tokens['access_token']), 'another change of the profile does not');
         wp_update_user(['ID' => $this->customer, 'user_pass' => wp_generate_password()]);
         self::assertSame(401, $search($tokens['access_token']));
+        self::assertSame('invalid_grant', $this->raw($this->token($unused))['error'] ?? null);
+        // What is given in the second the links ended is over with them: the links below are made after it.
+        sleep(1);
 
         // The shop's staff cannot be linked: the answer is the buyer's no.
         $admin = $this->actAs('administrator');

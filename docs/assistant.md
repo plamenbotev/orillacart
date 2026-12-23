@@ -93,16 +93,24 @@ In Shop → Integrations, **Choose…** beside a key (each app you connected has
   whenever any of them is ticked: it may move money or tell customers, so no choice is got around through it. A client that can ask you (MCP elicitation, revision 2026-07-28) shows the
   question in its own window, and the tool runs only on your yes: accepting the question is the yes, and
   declining it, or unticking its box before accepting, stops the call. The question says what the call would do,
-  with the shop's own names: a refund with its amount, the order and customer, how the money goes back and
+  with the shop's own names, and leaves nothing it changes out: each value from what it is to what it becomes,
+  also those the call leaves out where that sets them back ("left out"), and of a password or key only that it is
+  a new one. For some that is a refund with its amount, the order and customer, how the money goes back and
   whether the items go back in stock; an email or note with whom it goes to; a gift card's or store credit's
-  balance before and after; what a deletion deletes; each setting from what it is to what it becomes; the whole
+  balance before and after; what a deletion deletes; a settings file setting by setting; a return with its items,
+  their worth and your words to the customer; a product going on sale with all its texts and pictures; an import's
+  columns and first rows; the files an extension's replacement changes; the whole
   plan when applying the setup; the page and its text when publishing; for enabling an extension, its
-  permissions, the sites it may call, and each of its files with a fingerprint. A yes covers what you read: if
+  permissions, the sites it may call, and each of its files with a fingerprint. What customers wrote in it stands
+  as a quotation, each line after a `>`, and a character that shows nothing or turns the text stands as `�`. A yes covers what you read: if
   that changed before the call runs (an extension's file edited, an order's items changed), the call does not run
   and the assistant has to ask again. Most apps today speak an earlier
   revision and cannot ask: the assistant then gives you a link to the shop's approval page, where you, logged in,
   read the same and answer. Once you say yes there, the assistant makes the same call again and it runs, once;
   the link lasts 15 minutes.
+  Any tool asks too, whenever a box is ticked, when it is told to fetch a file from a web address (`file_url`): the
+  address can carry what the assistant read here to whoever runs that site. A file sent with the call does not ask
+  by itself.
 - **Where you say yes**: on the shop's page (the default), or in the app's own window. On the page, every
   question goes to the shop's approval page behind your login; an app that can open links (URL-mode
   elicitation) opens it for you. In the app's window, the app reports your answer, so anything that holds the key
@@ -111,9 +119,11 @@ In Shop → Integrations, **Choose…** beside a key (each app you connected has
 - **Not asking again for a while**: for pages customers read and other changes (never money, deleting,
   customers hearing of it or the shop opening), the shop's page also offers "Yes, and don't ask again for this
   tool" for 15 minutes, an hour (the default) or 4 hours, or not at all, as you choose for the key. Until the time
-  runs out that tool runs with any arguments for whoever holds the key, unasked; the yes is in the change log, and
+  runs out that tool runs with any arguments for whoever holds the key, unasked (but for a web address, which asks
+  each time); the yes is in the change log, and
   the key's Assistant settings list what is not asked again, to ask again for one or all. The app's own window
   never offers it, since the app would be answering for you. Choosing "not at all" takes back what was given.
+  Connecting an app again asks for your yes anew, and starts these choices from the defaults.
 - **What it may use**: the shop's areas and each add-on's tools. An area added later is offered until you untick
   it.
 - **How the tools are listed**: all of them (about 230), or three tools that find, describe and run the others,
@@ -140,7 +150,9 @@ variation's price, a customer's address, the settings of customers, gift cards, 
 checkout form, a product's download file, an extension's settings, and starting a product import (its rows set
 prices and publish). Stock counts ask too (a wrong count sells what is not there, a nought stops a product
 selling), and so does adding the sample products and orders to the shop. Uploading an import's file does not:
-nothing changes until the import starts, which asks.
+nothing changes until the import starts, which asks; its products' texts are held to the blocks the assistant may
+write anywhere else. Turning a stockroom on or off, trying failed jobs again, putting refunded items back in stock
+and saving the translations of an extension's words ask as well.
 Add-ons can add theirs (docs/extensions.md, "Tools for the AI assistant"). A tool runs the same request the admin's screen sends, with
 the same checks, so it can do nothing the manager could not. Some parts are left out on purpose: API keys and
 webhooks are managed by a manager logged in, never with a key. A key reaches what its assistant may: a route

@@ -9,13 +9,15 @@ use Doctrine\ORM\Mapping as ORM;
 /**
  * A shopper's agent's checkout session (UCP, design 75): one of the shop's carts, which the shop prices as its own
  * checkout does, with the buyer and the address the agent gave and the way to ship it chose. The buyer pays at the
- * shop's checkout, through the session's link: the order placed from the cart completes it.
+ * shop's checkout, through the session's link: the order placed from the cart, with the session's items in it,
+ * completes it.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'agent_checkouts')]
 #[ORM\Index(name: 'agent_checkout_cart', columns: ['cart_id'])]
 #[ORM\Index(name: 'agent_checkout_expires', columns: ['expires_at'])]
 #[ORM\Index(name: 'agent_checkout_order', columns: ['order_id'])]
+#[ORM\Index(name: 'agent_checkout_handover', columns: ['handover_id'])]
 class AgentCheckout
 {
     public const string INCOMPLETE = 'incomplete';
@@ -25,6 +27,7 @@ class AgentCheckout
     /** How long a session lasts: UCP's default. */
     public const string LASTS = 'PT6H';
     public const string ID_PATTERN = 'chk_[a-f0-9]{32}';
+    public const string HANDOVER_PATTERN = 'hnd_[a-f0-9]{32}';
 
     /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
     #[ORM\Version]
@@ -56,7 +59,7 @@ class AgentCheckout
 
     /**
      * Whether a customer logged in with its cart: the cart is then their account's, which may hold what they put
-     * in it themselves, and no longer the agent's to read or change.
+     * in it themselves, and the link no longer gives it (isWithBuyer()).
      */
     #[ORM\Column(options: ['default' => false])]
     private bool $claimed = false;
@@ -93,7 +96,7 @@ class AgentCheckout
     #[ORM\Column(options: ['default' => false])]
     private bool $cart = false;
 
-    /** When the buyer opened the agent's link and took the cart: once, for the counts (PLAN 695). */
+    /** When the buyer opened the agent's link and took the cart: once, for the counts (PLAN 695); theirs from then on. */
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $handedAt = null;
 
@@ -104,6 +107,26 @@ class AgentCheckout
     /** The customer of that link: the session's cart is read and priced as theirs. */
     #[ORM\Column(nullable: true)]
     private ?int $customerId = null;
+
+    /**
+     * What the buyer's link names the session by (PLAN 1331): random and apart from its id, which is the agent's
+     * alone, so the link opens the cart and nothing of the agent's endpoints.
+     */
+    #[ORM\Column(length: 40, options: ['default' => ''])]
+    private string $handoverId;
+
+    /** Whether a signature of the whole request that made it proved the profile it names: then only that opens it. */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $proven = false;
+
+    /**
+     * The items the session held when the agent last saw its cart, by item id with how many: which of an order's
+     * lines are the session's own. Nothing of the buyer, so it stays as long as the session does.
+     *
+     * @var array<string, int>|null
+     */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $items = null;
 
     public function __construct(
         #[ORM\Id]
@@ -123,6 +146,7 @@ class AgentCheckout
         if (preg_match('/^' . self::ID_PATTERN . '$/', $id) !== 1) {
             throw new \InvalidArgumentException('A checkout session id is chk_ and 32 hex digits.');
         }
+        $this->handoverId = 'hnd_' . bin2hex(random_bytes(16));
         $this->updatedAt = $createdAt;
         $this->expiresAt = $createdAt->add(new \DateInterval(self::LASTS));
     }
@@ -141,6 +165,29 @@ class AgentCheckout
     {
         $this->linkId = $linkId;
         $this->customerId = $customerId;
+    }
+
+    /** A signature of the whole request proved the profile it names: only requests proven the same way open it. */
+    public function provenBySignature(): void
+    {
+        $this->proven = true;
+    }
+
+    public function isProven(): bool
+    {
+        return $this->proven;
+    }
+
+    /** What the buyer's link names it by; never answered as its id. */
+    public function handoverId(): string
+    {
+        return $this->handoverId;
+    }
+
+    /** @return array<string, int> how many of each item the session held when the agent last saw its cart */
+    public function items(): array
+    {
+        return $this->items ?? [];
     }
 
     public function linkId(): ?int
@@ -204,6 +251,15 @@ class AgentCheckout
         return $this->claimed;
     }
 
+    /**
+     * Whether the cart is the buyer's now: they opened the agent's link and took it, logged in with it, or ordered
+     * it. What they do with it is theirs, so the agent neither reads nor changes it any more.
+     */
+    public function isWithBuyer(): bool
+    {
+        return $this->claimed || $this->handedAt !== null || $this->orderId !== null;
+    }
+
     /** @return array<string, mixed>|null */
     public function shown(): ?array
     {
@@ -211,14 +267,23 @@ class AgentCheckout
     }
 
     /**
-     * What the agent was shown, kept for when the cart is no longer its to read.
+     * What the agent was shown, kept for when the cart is no longer its to read, and the items in it.
      *
      * @param array<string, mixed> $shown
      */
     public function show(array $shown): void
     {
-        if (!$this->claimed) {
-            $this->shown = $shown;
+        if ($this->isWithBuyer()) {
+            return;
+        }
+        $this->shown = $shown;
+        $this->items = [];
+        foreach (\is_array($shown['line_items'] ?? null) ? $shown['line_items'] : [] as $line) {
+            $item = \is_array($line) && \is_array($line['item'] ?? null) ? $line['item']['id'] ?? null : null;
+            $quantity = \is_array($line) ? $line['quantity'] ?? null : null;
+            if (\is_string($item) && \is_int($quantity) && $quantity > 0) {
+                $this->items[$item] = ($this->items[$item] ?? 0) + $quantity;
+            }
         }
     }
 
@@ -367,6 +432,8 @@ class AgentCheckout
         $this->open($now);
         $this->context = $context ?? $this->context;
         $this->attribution = $attribution ?? $this->attribution;
+        // A change always moves the version: one that ran beside the buyer taking the cart is refused by it.
+        $this->updatedAt = $now;
     }
 
     /** @return array{currency?: string, language?: string, address_country?: string, address_region?: string, postal_code?: string} */

@@ -25,6 +25,8 @@ use Psr\Clock\ClockInterface;
  * - authorization code with PKCE (S256), public clients, redirect addresses matched exactly;
  * - a code is good once for ten minutes, an access token for an hour, a refresh token for thirty days and once.
  *   The refresh token it replaced, shown again, ends the link; so does revoking either token (RFC 7009);
+ * - a link ends with the account it is of and when its password changes: every code and token given until then
+ *   (LinkedAccounts), on every site of a network;
  * - the tokens open the shop's UCP endpoints as that customer, nothing else, and nothing a manager's token opens.
  */
 final readonly class AgentLinks implements LinkedAssistants
@@ -70,6 +72,7 @@ final readonly class AgentLinks implements LinkedAssistants
         private ShopManagers $staff,
         private ClockInterface $clock,
         private Transactions $transactions,
+        private LinkedAccounts $accounts,
     ) {}
 
     /** Whether a buyer can link here now: agents buy here, the owner allows linking, and the site has an issuer. */
@@ -182,6 +185,7 @@ final readonly class AgentLinks implements LinkedAssistants
             'challenge' => $request->codeChallenge,
             'customer' => $customerId,
             'scopes' => $request->scopes,
+            'issued' => $this->clock->now()->getTimestamp(),
         ], self::CODE_SECONDS);
 
         return self::with($request->redirectUri, ['code' => $code] + $this->returned($request->state));
@@ -256,7 +260,7 @@ final readonly class AgentLinks implements LinkedAssistants
 
     /**
      * Whom an access token acts for; null for one the shop has not, that ran out, or whose link no longer holds:
-     * linking switched off, the platform off the owner's list, the account one of the staff's now.
+     * linking switched off, the platform off the owner's list, the account one of the staff's now, its links ended.
      */
     public function authenticate(#[\SensitiveParameter] string $accessToken): ?LinkedBuyer
     {
@@ -265,7 +269,8 @@ final readonly class AgentLinks implements LinkedAssistants
         }
         $link = $this->links->withAccessHash(IssuedTokens::digest($accessToken));
         $now = $this->clock->now();
-        if ($link === null || $link->accessExpiresAt() <= $now || !\in_array($link->platform(), $this->settings->platforms(), true) || !$this->linkable($link->customerId())) {
+        if ($link === null || $link->accessExpiresAt() <= $now || !\in_array($link->platform(), $this->settings->platforms(), true) || !$this->linkable($link->customerId())
+            || !$this->accounts->holds($link->customerId(), self::before($link->accessExpiresAt(), self::ACCESS_SECONDS))) {
             return null;
         }
         if ($link->used($now, self::USED_EVERY)) {
@@ -290,7 +295,7 @@ final readonly class AgentLinks implements LinkedAssistants
             'scopes' => $link->scopes(),
             'linked_at' => $link->createdAt()->format(\DATE_ATOM),
             'last_used_at' => $link->lastUsedAt()?->format(\DATE_ATOM),
-        ], $this->links->ofCustomer($customerId));
+        ], array_values(array_filter($this->links->ofCustomer($customerId), fn(AgentLink $link): bool => $this->accounts->holds($customerId, self::before($link->refreshExpiresAt(), self::REFRESH_SECONDS)))));
     }
 
     /** The customer unlinks one of their platforms. */
@@ -307,10 +312,17 @@ final readonly class AgentLinks implements LinkedAssistants
         });
     }
 
-    /** Ends every link of an account: its password changed, or it is gone. */
+    /**
+     * Ends every link of an account: its password changed, or it is gone. What was given for it until now, a code not
+     * used yet or a token of another site of the network, holds no more either.
+     */
     public function endOf(int $customerId): int
     {
-        return $this->transactions->run(fn(): int => $this->links->removeOfCustomer($customerId));
+        return $this->transactions->run(function () use ($customerId): int {
+            $this->accounts->endAt($customerId, $this->clock->now());
+
+            return $this->links->removeOfCustomer($customerId);
+        });
     }
 
     /** Ends the links of platforms the owner no longer names. */
@@ -356,10 +368,12 @@ final readonly class AgentLinks implements LinkedAssistants
             || !hash_equals($grant['challenge'], rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '='))) {
             throw new OAuthError('invalid_grant', 'The code_verifier does not match the code_challenge.');
         }
-        if (!$this->linkable($grant['customer'])) {
+        // The moment the tokens are given, taken before the account is asked about: links ended meanwhile end them too.
+        $now = $this->clock->now();
+        if (!$this->linkable($grant['customer']) || !$this->accounts->holds($grant['customer'], new \DateTimeImmutable('@' . $grant['issued']))) {
             throw new OAuthError('invalid_grant', 'This account cannot be linked.');
         }
-        [$access, $refresh, $now] = [self::secret('ual_'), self::secret('url_'), $this->clock->now()];
+        [$access, $refresh] = [self::secret('ual_'), self::secret('url_')];
         $platform = (string) $this->platformOf($clientId);
         $scopes = $this->transactions->run(function () use ($grant, $clientId, $platform, $access, $refresh, $now): array {
             // Allowed again for more, the link keeps what it had (incremental authorization).
@@ -389,8 +403,8 @@ final readonly class AgentLinks implements LinkedAssistants
         // The link's row is locked until the answer is written, so two refreshes run one after the other; a
         // refusal is returned, not thrown, so what the transaction ended is kept.
         $answer = $this->transactions->run(function () use ($hash, $clientId, $unknown): array|OAuthError {
-            $link = $this->links->forRefresh($hash);
             $now = $this->clock->now();
+            $link = $this->links->forRefresh($hash);
             if ($link === null || $link->clientId() !== $clientId) {
                 return $unknown;
             }
@@ -403,7 +417,8 @@ final readonly class AgentLinks implements LinkedAssistants
 
                 return new OAuthError('invalid_grant', 'The refresh token was used already; the shop ended this link. The buyer links again.');
             }
-            if ($link->refreshExpiresAt() <= $now || !$this->linkable($link->customerId())) {
+            if ($link->refreshExpiresAt() <= $now || !$this->linkable($link->customerId())
+                || !$this->accounts->holds($link->customerId(), self::before($link->refreshExpiresAt(), self::REFRESH_SECONDS))) {
                 return $unknown;
             }
             [$access, $refresh] = [self::secret('ual_'), self::secret('url_')];
@@ -457,6 +472,12 @@ final readonly class AgentLinks implements LinkedAssistants
     private static function with(string $uri, array $parameters): string
     {
         return $uri . (str_contains($uri, '?') ? '&' : '?') . http_build_query($parameters, '', '&', \PHP_QUERY_RFC3986);
+    }
+
+    /** When a token that runs out then was given. */
+    private static function before(\DateTimeImmutable $end, int $seconds): \DateTimeImmutable
+    {
+        return $end->modify('-' . $seconds . ' seconds');
     }
 
     private static function secret(string $prefix): string

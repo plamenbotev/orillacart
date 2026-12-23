@@ -109,9 +109,25 @@ final class OrderMoneyDescriptionTest extends TestCase
         self::assertStringContainsString('For 1 × Lamp.', $text);
     }
 
+    public function testAnEditedOrderSaysWhatItHadAndWhatItWillHave(): void
+    {
+        $order = $this->shop->manualOrders->create(new CreateOrder('jane@example.com', new AddressData('Jane', 'Doe', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), [new EditedItem(10, 2)], payment: 'bank_transfer'), 7)->number;
+
+        $text = (string) $this->description()->describe(self::tool('edit_order_items'), ['id' => $order, 'items' => [['product_id' => 10, 'quantity' => 1, 'unit_price' => '0.01']]], new Caller(1, null, false));
+
+        self::assertStringContainsString("\nIt has: 2 × Lamp at 30.\nIt will have: 1 × Lamp at 0.01 each, the shop's own price.\n", $text);
+    }
+
+    public function testItemsPutBackInStockAreNamedAndSoIsALineTheOrderDoesNotHave(): void
+    {
+        $order = $this->shop->manualOrders->create(new CreateOrder('jane@example.com', new AddressData('Jane', 'Doe', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), [new EditedItem(10, 2)], payment: 'bank_transfer', paid: true), 7)->number;
+
+        self::assertStringContainsString('1 × Lamp, 1 × line 9, which the order does not have, refunded items of order', (string) $this->description()->describe(self::tool('restock_order'), ['id' => $order, 'lines' => [['line' => 0, 'quantity' => 1], ['line' => 9, 'quantity' => 1]]], new Caller(1, null, false)));
+    }
+
     private function description(): OrderMoneyDescription
     {
-        return new OrderMoneyDescription($this->shop->orders, $this->shop->refunds, $this->shop->content, $this->shop->itemRefunds);
+        return new OrderMoneyDescription($this->shop->orders, $this->shop->refunds, $this->shop->itemRefunds, new \OrillaCart\Assistant\Infrastructure\Descriptions\ToldValues(self::createStub(\OrillaCart\Assistant\Infrastructure\Descriptions\ShopReads::class), $this->shop->content));
     }
 
     private static function tool(string $name): ToolDefinition

@@ -420,7 +420,7 @@ final class SimultaneousRequestsTest extends RestTestCase
             self::assertStringContainsString('"rate:' . $this->rate . '"', (string) wp_json_encode($session['fulfillment'] ?? null), 'the ways to ship to the country said, before an address');
             $checkouts = self::kernel()->container()->get(AgentCheckouts::class);
             \assert($checkouts instanceof AgentCheckouts);
-            $cart = $checkouts->handover($session['id']);
+            $cart = $checkouts->handover($this->handoverOf($session['id']));
             self::assertIsString($cart);
             $order = AtOnce::request('POST', '/checkout', $this->order('cash_on_delivery'), cart: $cart);
 
@@ -591,7 +591,7 @@ final class SimultaneousRequestsTest extends RestTestCase
                 $create->set_header('Idempotency-Key', 'key-' . uniqid());
                 $second = json_decode((string) wp_json_encode(rest_do_request($create)->get_data()), true);
                 self::assertIsString(self::at($second, 'id'), (string) wp_json_encode($second));
-                $token = $checkouts->handover(self::at($second, 'id'));
+                $token = $checkouts->handover($this->handoverOf(self::at($second, 'id')));
                 self::assertIsString($token);
                 $reads = self::kernel()->container()->get(CartReads::class);
                 \assert($reads instanceof CartReads);
@@ -743,6 +743,14 @@ final class SimultaneousRequestsTest extends RestTestCase
         $data = json_decode((string) wp_json_encode($response->get_data()), true);
 
         return \is_array($data) ? $data['code'] ?? null : null;
+    }
+
+    /** What the buyer's link names an agent's session by. */
+    private function handoverOf(mixed $id): string
+    {
+        self::assertIsString($id);
+
+        return (string) $this->db()->get_var((string) $this->db()->prepare('SELECT handover_id FROM %i WHERE id = %s', $this->db()->prefix . 'orillacart_agent_checkouts', $id));
     }
 
     /** GET /ucp/orders/{id} as the platform's agent sends it: signed with its key, or not at all. */

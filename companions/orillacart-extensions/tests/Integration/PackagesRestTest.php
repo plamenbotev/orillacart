@@ -297,6 +297,16 @@ final class PackagesRestTest extends RestTestCase
         $other = str_replace(['name: "Greeter"', 'return "Hi, "'], ['name: "Free tools"', 'return settings.token ~ "Hi, "'], self::SCRIPT);
         $export = ['id' => 'greeter', 'name' => 'Free tools', 'files' => ['main.ocs' => $other]];
 
+        // What an assistant's owner reads before a yes.
+        $said = $this->said('extensions_replace', ['extension' => 'greeter'] + $export + ['files' => []]);
+        self::assertStringContainsString('Replaces the files of the extension "Greeter" (greeter) by those of "Free tools". Its secrets are forgotten', $said);
+        self::assertStringContainsString("\n- changed: main.ocs (", $said);
+        self::assertStringContainsString("\n- added: extra.ocs (", $this->said('extensions_replace', ['extension' => 'greeter', 'files' => ['main.ocs' => $other, 'extra.ocs' => '']] + $export));
+        self::assertStringContainsString("\n- removed: main.ocs", $this->said('extensions_replace', ['extension' => 'greeter', 'files' => []] + $export));
+        $said = $this->said('extensions_save_settings', ['id' => 'greeter', 'settings' => ['greeting' => 'Bye', 'token' => 'sk_live_9', 'other' => '1']]);
+        self::assertMatchesRegularExpression('/\(greeting\): Hello → Bye\n.*\(token\): a new value, not shown\n- other: not a setting it has$/', $said);
+        self::assertStringNotContainsString('sk_live_9', $said);
+
         $refused = $this->request('POST', '/addons/extensions/import', $export, nonce: true);
         self::assertSame([409, 'orillacart_extension_installed', ['id' => 'greeter', 'name' => 'Greeter']], [$refused->get_status(), $this->data($refused)['code'], self::assoc($this->data($refused)['data'])['extension'] ?? null]);
         self::assertSame(self::SCRIPT, $this->file('greeter'), 'nothing of it was replaced');
@@ -863,5 +873,19 @@ final class PackagesRestTest extends RestTestCase
         }
 
         return $assoc;
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     */
+    private function said(string $name, array $arguments): string
+    {
+        $tools = self::kernel()->container()->get(\OrillaCart\Assistant\Application\AssistantTools::class);
+        self::assertInstanceOf(\OrillaCart\Assistant\Application\AssistantTools::class, $tools);
+        $caller = new \OrillaCart\Assistant\Application\Dto\Caller(get_current_user_id(), null, false);
+        $tool = $tools->find($name, $caller);
+        self::assertNotNull($tool, $name);
+
+        return (string) $tools->describe($tool, $arguments, $caller);
     }
 }

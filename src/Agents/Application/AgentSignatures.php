@@ -28,8 +28,10 @@ use Psr\Clock\ClockInterface;
  * says who sent the request and not what was sent, so the request is taken as an unsigned one is: served unless
  * the owner, or what is asked for, wants a signature of the whole.
  *
- * A signature of the whole request that holds is taken once (UsedSignatures), until it would expire anyway: a copy of the request sent
- * again, by whoever saw it on the way, is refused, so an agent signs every request anew, a retry too.
+ * Every signature of the whole request that holds is taken once (UsedSignatures), until it would expire anyway: a
+ * copy of the request sent again, by whoever saw it on the way, with all of its signatures or one of them, is
+ * refused, so an agent signs every request anew, a retry too. An ECDSA signature is one however it is written
+ * (EcdsaForm).
  *
  * A request without signatures is taken as before unless the owner asks for signatures from every agent.
  */
@@ -54,10 +56,13 @@ final readonly class AgentSignatures
      * @param string $agent the profile the request names, whose keys sign it
      * @param bool   $must  whether what is asked for is given to a signed request only, whatever the owner chose
      *
+     * @return bool whether a signature of the whole request proved it is the profile's; false for a request taken as
+     *              an unsigned one is
+     *
      * @throws UcpError 401 signature_missing, signature_invalid, key_not_found; 400 digest_mismatch,
      *                  algorithm_unsupported; and what reading the profile throws
      */
-    public function check(SignedMessage $message, string $agent, bool $must = false): void
+    public function check(SignedMessage $message, string $agent, bool $must = false): bool
     {
         $input = $message->headers['signature-input'] ?? '';
         $signature = $message->headers['signature'] ?? '';
@@ -69,7 +74,7 @@ final readonly class AgentSignatures
                 throw new UcpError(401, 'signature_missing', 'This shop takes signed requests only: sign it with a key your profile publishes (Signature-Input, Signature).');
             }
 
-            return;
+            return false;
         }
         if (isset($message->headers['content-digest']) && MessageSignatures::bodyIsDigested($message, ['sha-256']) !== true) {
             throw new UcpError(400, 'digest_mismatch', 'The Content-Digest (sha-256) is not the digest of the body sent.');
@@ -81,6 +86,8 @@ final readonly class AgentSignatures
         // A Web Bot Auth signature that holds but covers only part of the request: who sent it, not what was sent.
         $named = false;
         $asked = false;
+        /** @var array<string, ClaimedSignature> $proofs the whole-request signatures that hold, by their one form */
+        $proofs = [];
         foreach (MessageSignatures::claimed($input, $signature) as $claimed) {
             $keyId = $claimed->keyId();
             $tag = $claimed->parameters['tag'] ?? null;
@@ -115,17 +122,22 @@ final readonly class AgentSignatures
 
                 continue;
             }
-            // A signature of the whole request is taken once: a copy of the request sent again, by whoever saw it
-            // on the way, is not the agent's. One that names only the sender gives nothing an unsigned request lacks.
-            if ($whole && !$this->used->claim($claimed->signature, self::until($claimed))) {
-                $refusals['signature_invalid'] = 'The signature ' . $claimed->label . ' was sent already: sign every request anew, a retry too.';
-
-                continue;
-            }
+            // One that names only the sender gives nothing an unsigned request lacks.
             if ($whole) {
-                return;
+                $proofs[EcdsaForm::of($key, $claimed->signature)] = $claimed;
+            } else {
+                $named = true;
             }
-            $named = true;
+        }
+        // Each is taken once: a copy of the request sent again, by whoever saw it on the way, is not the agent's,
+        // whichever of its signatures it carries.
+        foreach ($proofs as $form => $claimed) {
+            if (!$this->used->claim((string) $form, self::until($claimed))) {
+                throw new UcpError(401, 'signature_invalid', 'The signature ' . $claimed->label . ' was sent already: sign every request anew, a retry too.');
+            }
+        }
+        if ($proofs !== []) {
+            return true;
         }
         // A body nobody gave a digest of, in a request that claims a signature of the whole of it.
         if ($undigested && !$asked) {
@@ -142,6 +154,8 @@ final readonly class AgentSignatures
         if ($must || $this->switch->signaturesRequired()) {
             throw new UcpError(401, 'signature_missing', 'Your Web Bot Auth signature covers only part of the request, and ' . ($must ? 'this is answered' : 'this shop answers') . ' only to a signature of the whole of it: cover ' . implode(', ', $needed) . '.');
         }
+
+        return false;
     }
 
     /**

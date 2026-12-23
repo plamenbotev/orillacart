@@ -75,7 +75,7 @@ final class SurplusPaymentsTest extends TestCase
     public function testTheShopGivesASurplusPaymentBackFromTheOrder(): void
     {
         $second = $this->shop->paymentRecords->ofOrder($this->order)[1];
-        $asked = new \OrillaCart\Assistant\Infrastructure\Descriptions\OrderMoneyDescription($this->shop->orders, $this->shop->refunds, $this->shop->content, $this->shop->itemRefunds);
+        $asked = new \OrillaCart\Assistant\Infrastructure\Descriptions\OrderMoneyDescription($this->shop->orders, $this->shop->refunds, $this->shop->itemRefunds, new \OrillaCart\Assistant\Infrastructure\Descriptions\ToldValues(self::createStub(\OrillaCart\Assistant\Infrastructure\Descriptions\ShopReads::class), $this->shop->content));
         self::assertStringStartsWith('Gives back 8 EUR through Card: all that is left of a second payment of order', (string) $asked->describe(new \OrillaCart\Assistant\Application\Dto\ToolDefinition('give_back_surplus_payment', '', '', ['type' => 'object'], false, true, false, 'money', 'Payment', 'manage_orillacart'), ['id' => $second->id()], new \OrillaCart\Assistant\Application\Dto\Caller(1, null, false)), 'the owner reads what goes back before it goes');
         self::assertSame([[$second->id(), '8', '8', true]], array_map(static fn($payment): array => [$payment->id, $payment->amount, $payment->left, $payment->givenBackHere], $this->shop->refunds->forOrder($this->order)->surplus), 'the order shows the second payment, and that it can go back from here');
 

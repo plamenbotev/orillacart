@@ -14,11 +14,11 @@ use OrillaCart\Jobs\Application\ShowsPayload;
 use Psr\Clock\ClockInterface;
 
 /**
- * POSTs an order, whole and as it is now, to the platform whose checkout session it came from (UCP's order
+ * POSTs an order, the session's items of it as they are now (AgentOrders), to the platform whose checkout session it came from (UCP's order
  * capability, PLAN 684): to the `config.webhook_url` its profile gives for that capability, with Webhook-Id (the
  * same on every try), Webhook-Timestamp and UCP-Agent naming the shop's profile, signed with the shop's key (RFC
  * 9421, over the method, the address, Content-Digest, Content-Type and UCP-Agent), so the platform knows the shop
- * sent it. Nothing goes unsigned. An answer other than 2xx is tried again later. A platform whose profile names no
+ * sent it. Nothing goes unsigned, nor to a platform the owner does not serve. An answer other than 2xx is tried again later. A platform whose profile names no
  * address is told nothing: it asks (get_order).
  */
 final readonly class TellAgentOfOrder implements JobHandler, ShowsPayload
@@ -29,7 +29,7 @@ final readonly class TellAgentOfOrder implements JobHandler, ShowsPayload
 
     public function __construct(
         private AgentCheckoutRepository $sessions,
-        private AgentCommerceSwitch $switch,
+        private ServedPlatforms $served,
         private PlatformProfiles $profiles,
         private AgentOrders $orders,
         private ShopSigningKeys $keys,
@@ -95,8 +95,9 @@ final readonly class TellAgentOfOrder implements JobHandler, ShowsPayload
         $session = \is_string($job->payload['session'] ?? null) ? $this->sessions->find($job->payload['session']) : null;
         $order = is_numeric($job->payload['order'] ?? null) ? (int) $job->payload['order'] : 0;
         $event = \is_string($job->payload['event'] ?? null) ? $job->payload['event'] : '';
-        // The session forgotten, the shop no longer selling through agents: nobody to tell.
-        if ($session === null || $session->orderId() !== $order || $event === '' || !$this->switch->on()) {
+        // The session forgotten, the shop no longer selling through agents, or not through this platform's: nobody to
+        // tell.
+        if ($session === null || $session->orderId() !== $order || $event === '' || !$this->served->serves($session->agent())) {
             return JobOutcome::done();
         }
         try {
@@ -105,7 +106,7 @@ final readonly class TellAgentOfOrder implements JobHandler, ShowsPayload
                 return JobOutcome::done();
             }
             $body = (string) json_encode(
-                ['ucp' => ['version' => Ucp::VERSION, 'status' => 'success', 'capabilities' => [Ucp::ORDER => [['version' => Ucp::VERSION]]]]] + $this->orders->get((string) $order, $session->agent()),
+                ['ucp' => ['version' => Ucp::VERSION, 'status' => 'success', 'capabilities' => [Ucp::ORDER => [['version' => Ucp::VERSION]]]]] + $this->orders->forSession($session),
                 JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
             );
         } catch (UcpError $e) {

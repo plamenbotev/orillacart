@@ -144,7 +144,6 @@ final class RouteToolsTest extends TestCase
         'extensions_install',
         'extensions_preview',
         'extensions_restore_version',
-        'extensions_save_translations',
         'extensions_stop_capture',
         'extensions_upload',
         'extensions_write_file',
@@ -158,13 +157,10 @@ final class RouteToolsTest extends TestCase
         'rename_download',
         'rename_shipping_class',
         'restart_workers',
-        'restock_order',
-        'retry_failed_jobs',
         'save_record_fields',
         'send_test_email',
         'update_attribute_set',
         'update_search_filter',
-        'update_stockroom',
         'upload_product_import',
     ];
 

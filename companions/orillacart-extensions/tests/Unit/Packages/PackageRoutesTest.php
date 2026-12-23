@@ -15,7 +15,6 @@ use OrillaCartExtensions\Packages\Application\PackageArchives;
 use OrillaCartExtensions\Packages\Application\PackageRefusals;
 use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Domain\Package;
-use OrillaCartExtensions\Packages\Domain\PackageNotFound;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Packages\Http\Answers;
 use OrillaCartExtensions\Packages\Http\PackageRoutes;
@@ -74,10 +73,9 @@ final class PackageRoutesTest extends TestCase
         $routes = $this->routes();
         $routes->install(new Request('POST', [], [], self::NOTES, '', [], 1, []));
 
-        self::assertStringContainsString('"Notes" (notes) for good', $routes->sayUninstall(['id' => 'notes']));
+        self::assertStringContainsString('"Notes" (notes) for good', (string) $routes->sayUninstall(['id' => 'notes']));
         $routes->uninstall(new Request('DELETE', ['id' => 'notes'], [], [], '', [], 1, []));
-        $this->expectException(PackageNotFound::class);
-        $routes->sayUninstall(['id' => 'notes']);
+        self::assertNull($routes->sayUninstall(['id' => 'notes']), 'nothing to name');
     }
 
     /**

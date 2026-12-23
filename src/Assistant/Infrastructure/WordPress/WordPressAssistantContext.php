@@ -9,6 +9,8 @@ use OrillaCart\Integrations\Application\ViewNormalizer;
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Settings\Application\ShopOpening;
 use OrillaCart\Setup\Application\ShopReadiness;
+use OrillaCart\Shared\Http\Security\Authorization;
+use OrillaCart\Shared\Security\Capability;
 
 /**
  * The shop as WordPress and its settings describe it, for the assistant's server.
@@ -20,6 +22,7 @@ final readonly class WordPressAssistantContext implements AssistantContext
         private ShopOpening $opening,
         private ShopReadiness $readiness,
         private ViewNormalizer $views,
+        private Authorization $authorization,
     ) {}
 
     public function shopName(): string
@@ -45,9 +48,8 @@ final readonly class WordPressAssistantContext implements AssistantContext
             'currency' => $settings->currency,
             'catalog_only' => $settings->catalogOnly,
             'opening_soon' => $this->opening->opensSoon(),
-            'readiness' => $this->views->normalize($this->readiness->report()),
             'admin' => admin_url('admin.php?page=orillacart'),
-        ];
+        ] + ($this->authorization->isGranted(Capability::VIEW_SETTINGS) ? ['readiness' => $this->views->normalize($this->readiness->report())] : []);
     }
 
     public function instructions(): string

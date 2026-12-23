@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Forms\Application\Dto;
 
 use OrillaCart\Forms\Domain\FieldChoice;
+use OrillaCart\Shared\Validation\StaysWhenLeftOut;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class SaveFieldChoice
@@ -24,6 +25,7 @@ final readonly class SaveFieldChoice
          * @var array<string, string>|null
          */
         #[Assert\All([new Assert\Type('string')])]
+        #[StaysWhenLeftOut]
         public ?array $translations = null,
     ) {}
 }

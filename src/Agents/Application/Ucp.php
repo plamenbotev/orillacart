@@ -45,6 +45,12 @@ final class Ucp
     /** The operations that change a session: an idempotency key is required, and callers are counted. */
     public const array CHANGES = ['create_checkout', 'update_checkout', 'complete_checkout', 'cancel_checkout', 'create_cart', 'update_cart', 'cancel_cart'];
 
+    /** What the shop's product, or one of its variants, is called over UCP: in the catalogue, a session and an order. */
+    public static function itemId(int $productId, ?int $variationId = null): string
+    {
+        return 'prod_' . $productId . ($variationId === null ? '' : '_var_' . $variationId);
+    }
+
     public static function url(string $path): string
     {
         return 'https://ucp.dev/' . self::VERSION . '/' . $path;

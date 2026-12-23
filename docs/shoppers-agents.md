@@ -73,12 +73,23 @@ only agents that sign their requests (see Signed requests).
   asks the buyer once ("An assistant prepared a cart for you…"), then
   gives the cart to the buyer's browser and opens the shop's checkout, filled with the buyer and address the agent
   gave. A browser that holds a filled cart of its own keeps it, as a reminder's link does: the agent's items are
-  added to it, and the cart is then the buyer's, which the agent reads as it last saw it and changes no more
-  (`checkout_closed`), as when the buyer logs in with it. They review it, choose how to pay, and place the order as any customer does: the shop's terms, payment
-  methods, 3-D Secure, confirmation email. The session is then `completed`, with the order's id and, as its
+  added to it. Once the buyer took the cart it is theirs, also when they log in with it: the agent reads the
+  session as it last saw it, not what the buyer adds or takes out, and changes it no more (`checkout_closed`);
+  cancelling ends the session and leaves the buyer their cart. An agent that wants something else in it makes a
+  new session. The link names the session by a random id of its own, never the `chk_…` the agent uses, so whoever
+  has the link can open the cart and nothing of the endpoints. They review it, choose how to pay, and place the order as any customer does: the shop's terms, payment
+  methods, 3-D Secure, confirmation email. An order placed while the session is open, with at least one of its
+  items in it, completes it; after its six hours, or with none of its items, the order is the shop's own and no
+  agent's. The session is then `completed`, with the order's id and, as its
   `permalink_url`, the shop's account page: the buyer has the receipt's link in their confirmation email, and
   whoever holds the session's id (who made it, and need not be the buyer) is given none.
   `complete_checkout` never pays: it answers where the buyer does.
+- **Who may open a session.** Only requests that name the profile that made it. One made by a signed request (a
+  signature of the whole of it, see Signed requests) opens to requests signed the same way for that profile, for
+  every operation, its cart included; one made unsigned opens to whoever knows its id. A session that does not
+  open is answered as one that is not there: 404 `not_found`, or a cart's error answer. Once a session is over
+  (completed, cancelled or run out), an unsigned request is no longer told who the buyer is or where it ships:
+  `buyer` and `fulfillment` are left out.
 
 ## What an agent sends
 
@@ -93,11 +104,14 @@ only agents that sign their requests (see Signed requests).
   with another body is 409. The key is claimed before the change runs, in the database: a second request with it
   while the first runs changes nothing and gets 409 `idempotency_in_progress` (send it again in a moment). A
   claim whose request never answered runs out after a minute.
-- Every request but a GET (a change, a catalog search or lookup, every MCP tool call) is counted per caller's
-  network: 1200 in ten minutes, then 429 `rate_limited` with `Retry-After` (PLAN 1154).
+- Every request is counted per caller's network, before anything else is done for it: a change, a catalog search
+  or lookup and every MCP tool call 1200 in ten minutes, reads by GET 6000 in ten minutes of their own; then 429
+  `rate_limited`, over REST with `Retry-After` (PLAN 1154, 1331).
+- A request about a checkout or a cart that is not there keeps nothing: neither its signature nor its
+  `Idempotency-Key` is taken.
 - Every answer of the checkout endpoints (REST and MCP) is sent `Cache-Control: no-store, private`: it holds the
   buyer's details.
-- Once the buyer took the cart into their account, the agent's change or cancel leaves it as it is, also when it
+- Once the buyer took the cart, the agent's change or cancel leaves it as it is, also when it
   comes at that very moment.
 - `Request-Id` is echoed back.
 
@@ -135,7 +149,8 @@ customer for anything; one taken off the list loses the links it had. The site n
 platform asks, named by its address, and what it will be able to do; they press Allow or Not now. An account that
 manages the shop cannot be linked. On their account page, under Assistants, they see the platforms they linked,
 when each last acted, and unlink one. Changing the password unlinks all of them; so does deleting the account or
-erasing the person.
+erasing the person. That ends everything given for the account until then, codes not used yet included, on every
+site of a network (PLAN 1331).
 
 **What a linked agent gets.** With the buyer's token on a request:
 
@@ -144,8 +159,12 @@ erasing the person.
   replace. It is still a cart of its own: nothing is added to the cart the customer has open at the shop until
   they open the agent's link, and they still review and pay at the shop's checkout;
 - only that link opens the session afterwards. Its id alone, or another buyer's token, finds nothing;
+- its `continue_url` is for that customer, logged in. Anyone else who opens it is sent to log in, and comes back to
+  it, and is shown nothing of the session until then; nor does a checkout start with its buyer and address for
+  anyone else;
 - `get_order` answers the customer's own orders, wherever they were placed, as it answers an agent its session's
-  order (the street, phone and email left out), and needs no signature. An order placed at the shop's own
+  order (the street, phone and email left out), but whole, what the buyer added included, and needs no
+  signature. An order placed at the shop's own
   checkout has no `checkout_id`.
 
 Store credit, gift cards and downloads are not shown to an agent. A request without a token works as before.
@@ -174,6 +193,12 @@ over MCP.
   in `UCP-Agent` is anyone's to write, so the shop answers the platform that proves it is the one (see Signed
   requests). An unsigned request is refused `signature_missing` (401); an order of another platform's session, of
   the shop's own pages, or none at all is `not_found` (404) alike.
+- **The session's own items.** The buyer may add things to the cart before they order. The agent is told of the lines
+  whose items its session held when it last saw it: those `line_items`, the shipments and refunds that had any of
+  them, and `totals` of them alone (`subtotal`, `discount`, `tax`, `total`), without the order's shipping and fees,
+  with an `info` message, `items_of_the_session`, that says so. A refund that also gave back something else is
+  listed without its amount. An order of nothing but the session's items is answered whole, gifts and shipping
+  included. A buyer's account link with `order:read` reads the whole order.
 - The answer is the order as it is now: `checkout_id`, the lines with `quantity { original, total, fulfilled }`
   and their status (`processing`, `partial`, `fulfilled`, `removed`), `fulfillment.expectations` (what ships and
   where to, what is digital), `fulfillment.events` (each shipment with its carrier, tracking number and link, as
@@ -187,13 +212,13 @@ over MCP.
 - The session stays the order's for as long as the shop keeps the order, so the agent can ask months later. A day
   after it ended, what the session held of the buyer (contact, address, what it showed) is dropped; an order
   deleted takes its session along, and a session that became no order is forgotten a day after it ended.
-- A buyer who linked their account reading their own orders through any agent is not built (PLAN 680–682).
+- A buyer who linked their account can have their own orders read through that agent (see Buyers link their account).
 
 ### The agent is told when the order changes
 
 A platform that wants to hear of its orders names an address in its profile, in the order capability's
-`config.webhook_url`. The shop then POSTs the order there, whole and as it is at that moment (the same body
-`GET /orders/{id}` answers), when it is placed, paid, moved along (sent, completed, cancelled), edited, refunded,
+`config.webhook_url`. The shop then POSTs the order there, as it is at that moment (the same body
+`GET /orders/{id}` answers the agent: the session's own items), when it is placed, paid, moved along (sent, completed, cancelled), edited, refunded,
 or a shipment is booked for it.
 
 - **Signed by the shop.** Each message carries `Content-Digest`, `Signature-Input` and `Signature` (RFC 9421, over
@@ -207,7 +232,8 @@ or a shipment is booked for it.
   compares it with what it knew.
 - The address is `https`, on the public internet; the shop follows no redirect from it. A profile without one is
   told nothing: its agent asks.
-- A test order is told to nobody, and nothing is sent while the shop does not sell through agents.
+- A test order is told to nobody, and nothing is sent while the shop does not sell through agents, or not through that
+  platform's (Which platforms may buy); what was queued before is not sent then.
 - A courier's later word on a shipment (on its way, delivered) is told when it moves the order along; where it
   does not, the agent reads it with `get_order`.
 
@@ -283,7 +309,7 @@ platform), as the table of the agents' work shows it; up to 50. `platforms` (`an
 
 - A platform turned away is answered 403 `platform_blocked` on every operation, before its profile is read, and
   is not listed among what stopped agents.
-- Orders it already prepared stay as they are, and the buyer's link to the shop's checkout still opens.
+- Orders it already prepared stay as they are, but it is told no more of them; the buyer's link to the shop's checkout still opens.
 - A request without a signature only names its platform. Where the choice must hold against an agent that names
   another's profile, also switch on "Only agents that sign their requests".
 - "Only the ones I name" with no platform named turns every agent away.
@@ -306,8 +332,10 @@ changed it on the way.
 - A signature says when it was made (`created`, in seconds since 1970): one without it is refused, and so is one
   made more than a minute later than the shop's clock. It holds until its `expires`, a day after `created` at
   most; one that names no `expires` holds for five minutes. Sign each request as it is sent.
-- A signature of the whole request is taken once. The shop keeps a digest of its bytes until it would expire,
-  and a copy of the request sent again is refused (`signature_invalid`, "was sent already"), whoever sends it.
+- A signature of the whole request is taken once, and so is each of them when a request carries several. The shop
+  keeps a digest of it until it would expire, and a copy of the request sent again, with all its signatures or
+  one, is refused (`signature_invalid`, "was sent already"), whoever sends it. An ECDSA signature can be written
+  in two forms (`s`, or the curve's order less `s`): both are taken, as one signature.
   So a retry, even one with the same `Idempotency-Key`, is signed anew. A key whose signatures come out the same
   for the same input (Ed25519) signs two identical requests in the same second apart only with a `nonce`.
   A Web Bot Auth signature that names only the sender is not kept: it gives nothing an unsigned request lacks.
@@ -333,8 +361,6 @@ changed it on the way.
   one whose message names another is refused (`invalid_agent`).
 - The address is read as the web server received it (`REQUEST_URI`). A proxy in front of the site that rewrites
   it makes every signature fail: have it pass it on as sent. The host is the shop's own, as above.
-- Not checked yet: signatures in the Web Bot Auth shape (`tag="web-bot-auth"`, PLAN 1015); they are passed
-  over, so a request with only such a signature is refused as covering too little.
 
 ## The shop's own key
 
@@ -350,12 +376,13 @@ private half is kept sealed, as the payment providers' keys are, and never leave
   the old one a week more. `wp orillacart doctor --fix` seals the key again with the site's current salts, as it
   does every sealed value.
 - Uninstalling with the shop's data removes the keys.
-- Nothing is signed with it yet: order updates sent to the agent (PLAN 684) are the first that will be.
+- Order updates sent to the agent are signed with it (PLAN 684).
 
 ## Limits and what is kept
 
-- Changes to sessions count per caller: 1 200 in 10 minutes (an agent platform calls for many shoppers from few
-  addresses). Reads are not counted. A site changes the limit with `orillacart_rate_limits`, guard `ucp`.
+- Every request counts per caller: reads by GET 6 000 in 10 minutes, everything else 1 200 (an agent platform calls
+  for many shoppers from few addresses). A site changes the limits with `orillacart_rate_limits`, guards
+  `ucp_reads` and `ucp`.
 - A session lasts six hours. Its buyer's details and address are kept sealed in `agent_checkouts`, and forgotten a
   day after it ends; the cart and any order are the shop's, as for every customer.
 - WordPress's privacy tools (Tools › Export Personal Data, Erase Personal Data) find a person's sessions by the
@@ -371,8 +398,10 @@ private half is kept sealed, as the payment providers' keys are, and never leave
   requests to `/shop-a/`, which carry the cookie, and read the answers. Sites in folders trust one another's
   scripts; give a shop its own subdomain or domain where they should not.
 - A buyer logged in (or who logs in at checkout) makes it their account's cart, joined with what the account's cart
-  held. The session follows it and completes with its order; the agent goes on reading the session as it last saw
-  it, without what the account held, and can no longer change it (`checkout_closed`).
+  held. The session follows it and completes with its order. The agent reads the session as it last saw it from the
+  moment the buyer took the cart, without what the account held, and can no longer change it (`checkout_closed`).
+- What a session holds is kept a day after it ends, but which items it had, by id and quantity, as long as its order:
+  they say which of the order's lines the agent is told of.
 
 ## Not yet
 

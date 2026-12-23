@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Packages\Http;
 
+use OrillaCart\Extension\Assistant\AssistantTool;
 use OrillaCart\Extension\Assistant\Tool;
 use OrillaCart\Extension\Rest\Access;
 use OrillaCart\Extension\Rest\Answer;
@@ -89,7 +90,7 @@ final readonly class PackageFileRoutes
     }
 
     #[Route('PUT', '/extensions/{id}/translations', Access::Extensions, patterns: ['id' => self::ID], keys: true)]
-    #[Tool('extensions_save_translations', 'Save package translations', 'Saves translations of an extension\'s words, by the word\'s key (from its translations) and the locale: a plural\'s forms as a list, as many as the language has, a word without one as a string. The words and languages not sent keep theirs; an empty form removes it. Answers the words and translations as they are now.', self::TRANSLATIONS, unasked: 'translations of an extension\'s words, as the shop\'s own are saved with their objects')]
+    #[Tool('extensions_save_translations', 'Save package translations', 'Saves translations of an extension\'s words, by the word\'s key (from its translations) and the locale: a plural\'s forms as a list, as many as the language has, a word without one as a string. The words and languages not sent keep theirs; an empty form removes it. Answers the words and translations as they are now.', self::TRANSLATIONS, risk: AssistantTool::PUBLISHING)]
     public function translate(Request $request): Answer
     {
         $input = $this->answers->input($request, self::TRANSLATIONS);

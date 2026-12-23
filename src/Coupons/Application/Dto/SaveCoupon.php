@@ -6,6 +6,7 @@ namespace OrillaCart\Coupons\Application\Dto;
 
 use OrillaCart\Coupons\Domain\Coupon;
 use OrillaCart\Coupons\Domain\CouponKind;
+use OrillaCart\Shared\Validation\StaysWhenLeftOut;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -107,6 +108,7 @@ final readonly class SaveCoupon
          * @var array<string, array<string, string>>|null
          */
         #[Assert\All([new Assert\All([new Assert\Type('string')])])]
+        #[StaysWhenLeftOut]
         public ?array $translations = null,
     ) {}
 }

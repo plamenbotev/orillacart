@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tax\Application\Dto;
 
+use OrillaCart\Shared\Validation\StaysWhenLeftOut;
 use OrillaCart\Tax\Domain\TaxBasis;
 use OrillaCart\Tax\Domain\TaxSettings;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -47,6 +48,7 @@ final readonly class UpdateTaxSettings
         public bool $shippingTaxedAsItems = false,
         /** The EU's threshold of distance sales in the shop's currency: 10000 for €10,000; null keeps it. */
         #[Assert\Regex('/^\d{1,12}(\.\d{1,2})?$/', message: 'Use an amount such as 10000.')]
+        #[StaysWhenLeftOut]
         public ?string $euThreshold = null,
     ) {}
 }

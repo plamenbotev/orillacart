@@ -151,7 +151,8 @@ many for some others. Each key chooses:
 Each key can also leave out whole areas (reports only, or orders and customers only).
 
 **Resources and prompts.** A resource, `orillacart://shop`, gives the shop at a glance: name and address,
-country, currency, whether visitors can order, and what readiness still stops. Three prompts start the common
+country, currency, whether visitors can order, and, for a key that may look at
+the settings, what readiness still stops. Three prompts start the common
 jobs and name the tools to use: "Set up my shop" (asks step by step, shows the plan, applies only on a yes),
 "Review today's orders" and "What is running low"; neither of the last two changes anything unasked.
 

@@ -6,6 +6,7 @@ namespace OrillaCart\Ordering\Application\Dto;
 
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Ordering\Domain\FieldAnswer;
+use OrillaCart\Shared\Validation\StaysWhenLeftOut;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -25,6 +26,7 @@ final readonly class ChangeOrderContact
         public ?AddressData $shippingAddress = null,
         /** @var array<string, string> */
         #[Assert\All([new Assert\Type('string'), new Assert\Length(max: FieldAnswer::LONGEST)])]
+        #[StaysWhenLeftOut]
         public array $fields = [],
     ) {}
 }

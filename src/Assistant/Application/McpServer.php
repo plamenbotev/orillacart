@@ -500,7 +500,7 @@ final readonly class McpServer
         if ($tool === null) {
             return self::error(200, null, self::INVALID_PARAMS, "Unknown tool: {$name}");
         }
-        if ($this->tools->asksFirst($tool, $caller)) {
+        if ($this->tools->asksFirst($tool, $caller) || $this->tools->reachesOut($arguments, $caller)) {
             $asked = $this->ask($tool, $arguments, $params, $caller, $modern, $meta);
             if ($asked !== null) {
                 return $asked;
@@ -527,7 +527,7 @@ final readonly class McpServer
      */
     private function ask(ToolDefinition $tool, array $arguments, array $params, Caller $caller, bool $modern, array $meta): ?array
     {
-        if (\is_string($arguments['file_url'] ?? null)) {
+        if (\is_string($arguments['file_url'] ?? null) && $this->tools->asksFirst($tool, $caller)) {
             // The yes would be for an address, and whoever serves it could change the file after: the file itself
             // comes with the call, so the yes is for what it holds.
             return self::toolResult(ToolOutcome::refused("{$tool->name} waits for the owner's yes, which must cover the file itself: send it as file_base64, not file_url."), $modern);
@@ -572,10 +572,10 @@ final readonly class McpServer
 
         $what = $this->what($tool, $arguments, $caller);
         $whatDigest = self::digestOf($what);
-        $risk = self::RISK_WORDS[$tool->risk ?? ''] ?? '';
+        $risk = self::risk($tool, $arguments);
         if (mb_strlen($what) > self::ASK_MOST) {
             // Too long for a client's question: its start there, the whole of it on the shop's page.
-            $page ??= $this->approvals->ask($caller, new ApprovalRequest($digest, $tool->title, $risk, $what, $tool->name, self::allowFor($tool, $caller)), self::ASK_TTL);
+            $page ??= $this->approvals->ask($caller, new ApprovalRequest($digest, $tool->title, $risk, $what, $tool->name, self::allowFor($tool, $arguments, $caller)), self::ASK_TTL);
             $what = mb_substr($what, 0, self::ASK_MOST) . "…\n\nThis is the start of it. The whole of it (" . mb_strlen($what) . ' characters) is on the shop\'s page, to read before answering, here or there: ' . $this->approvals->url($page);
         }
 
@@ -601,11 +601,24 @@ final readonly class McpServer
     /**
      * For how many minutes the owner's yes on the shop's page may also let the key run the tool unasked: only a
      * key's, whose owner answers logged in, and only for the risks that allow it. The app's own window never offers
-     * it: the app would be granting itself.
+     * it: the app would be granting itself. Nor does a call to a web address, each of which is its own.
+     *
+     * @param array<string, mixed> $arguments
      */
-    private static function allowFor(ToolDefinition $tool, Caller $caller): int
+    private static function allowFor(ToolDefinition $tool, array $arguments, Caller $caller): int
     {
-        return $caller->keyId === null ? 0 : $caller->choices->allowsFor($tool->risk);
+        return $caller->keyId === null || isset($arguments['file_url']) ? 0 : $caller->choices->allowsFor($tool->risk);
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     */
+    private static function risk(ToolDefinition $tool, array $arguments): string
+    {
+        return implode(' ', array_filter([
+            self::RISK_WORDS[$tool->risk ?? ''] ?? '',
+            isset($arguments['file_url']) ? 'The shop asks a web address the assistant names, which may tell whoever runs it something.' : '',
+        ]));
     }
 
     /** What the owner read, to tell at their yes whether the call would still do that. */
@@ -642,9 +655,9 @@ final readonly class McpServer
 
             return self::toolResult(ToolOutcome::refused('The owner said no: nothing was done.'), $modern);
         }
-        $risk = self::RISK_WORDS[$tool->risk ?? ''] ?? '';
+        $risk = self::risk($tool, $arguments);
         $what = $this->what($tool, $arguments, $caller);
-        $approval ??= $this->approvals->ask($caller, new ApprovalRequest($digest, $tool->title, $risk, $what, $tool->name, self::allowFor($tool, $caller)), self::ASK_TTL);
+        $approval ??= $this->approvals->ask($caller, new ApprovalRequest($digest, $tool->title, $risk, $what, $tool->name, self::allowFor($tool, $arguments, $caller)), self::ASK_TTL);
         if ($openLink) {
             // The app opens the page; its own "accept" only says the owner went there, and the retry reads the page.
             return [
@@ -673,14 +686,19 @@ final readonly class McpServer
 
     /**
      * What the call would do, where a description knows it; else what the tool does, with what it is given, its
-     * secrets blanked: the question is kept until it is answered and shown on a page.
+     * secrets blanked: the question is kept until it is answered and shown on a page. Every way it is shown takes it
+     * from here, with nothing in it that hides or turns text: a character that shows nothing, or changes the direction
+     * others are read in, stands as "�". Those that join letters and emoji stay.
      *
      * @param array<string, mixed> $arguments
      */
     private function what(ToolDefinition $tool, array $arguments, Caller $caller): string
     {
-        return $this->tools->describe($tool, $arguments, $caller)
+        $what = $this->tools->describe($tool, $arguments, $caller)
             ?? $tool->description . ($arguments === [] ? '' : "\n\n" . json_encode(SecretKeys::blanked($arguments), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        $lines = str_replace("\t", ' ', (string) preg_replace('/\R/u', "\n", mb_scrub($what, 'UTF-8')));
+
+        return (string) preg_replace('/(?![\n\x{200C}\x{200D}])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Co}\p{Cn}]/u', "\u{FFFD}", $lines);
     }
 
     /**
@@ -730,12 +748,11 @@ final readonly class McpServer
     }
 
     /**
-     * The text with nothing in it that draws a rule like the fence's: box drawing and block elements, every dash,
-     * minus and overline, and the combining marks that underline or overline. A line of its own, however drawn,
-     * cannot pass for the end of the fence.
+     * The text as a quotation: every line of it starts with "> ", so no line in it, however it is drawn, is the fence's
+     * or the shop's own.
      */
     private static function fenced(string $text): string
     {
-        return (string) preg_replace('/[\x{2500}-\x{259F}\p{Pd}\x{2212}\x{2796}\x{23AF}\x{23E4}\x{203E}\x{FE49}-\x{FE4F}\x{FFE3}\x{30FC}\x{FF70}\x{0305}\x{0332}\x{0333}\x{033F}\x{0336}]/u', '-', mb_scrub($text, 'UTF-8'));
+        return '> ' . str_replace("\n", "\n> ", $text);
     }
 }

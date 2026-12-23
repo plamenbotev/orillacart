@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Customers\Application\Dto;
 
 use OrillaCart\Customers\Domain\AccountMode;
+use OrillaCart\Shared\Validation\StaysWhenLeftOut;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class UpdateCustomerSettings
@@ -13,6 +14,7 @@ final readonly class UpdateCustomerSettings
         #[Assert\Choice(callback: [AccountMode::class, 'values'])]
         public string $accounts,
         /** Null leaves it as it is. */
+        #[StaysWhenLeftOut]
         public ?bool $guestOrders = null,
         /**
          * The roles whose users are the shop's customers; null leaves them as they are. The shop's own customer
@@ -22,6 +24,7 @@ final readonly class UpdateCustomerSettings
          */
         #[Assert\All([new Assert\Type('string'), new Assert\Length(max: 100)])]
         #[Assert\Count(max: 50)]
+        #[StaysWhenLeftOut]
         public ?array $roles = null,
     ) {}
 }

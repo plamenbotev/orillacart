@@ -59,7 +59,7 @@ final class Words
     }
 
     /**
-     * @param array<string, mixed> $arguments
+     * @param array<array-key, mixed> $arguments
      */
     public static function string(array $arguments, string $name): string
     {
@@ -76,11 +76,29 @@ final class Words
         return ($arguments[$name] ?? false) === true;
     }
 
-    /** A text the owner reads in full, unless it is long. */
-    public static function quoted(string $text, int $longest = 600): string
+    /** A text the owner reads, whole: it is what the customer or the shop gets. */
+    public static function quoted(string $text): string
     {
-        $text = self::plain($text);
+        return '"' . self::plain($text) . '"';
+    }
 
-        return '"' . (mb_strlen($text) > $longest ? mb_substr($text, 0, $longest) . '…' : $text) . '"';
+    /**
+     * The order's lines a call names, with how many of each; one the order does not have is told as such.
+     *
+     * @param array<mixed> $lines
+     *
+     * @return list<string>
+     */
+    public static function lines(OrderView $order, array $lines): array
+    {
+        $items = [];
+        foreach ($lines as $line) {
+            if (\is_array($line) && \is_int($line['line'] ?? null)) {
+                $named = $order->lineAt($line['line']);
+                $items[] = (\is_int($line['quantity'] ?? null) ? $line['quantity'] : 1) . ' × ' . ($named === null ? "line {$line['line']}, which the order does not have" : self::plain($named->name));
+            }
+        }
+
+        return $items;
     }
 }

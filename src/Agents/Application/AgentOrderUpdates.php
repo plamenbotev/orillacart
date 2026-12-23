@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Agents\Application;
 
+use OrillaCart\Agents\Domain\AgentCheckout;
 use OrillaCart\Agents\Domain\AgentCheckoutRepository;
 use OrillaCart\Jobs\Application\Jobs;
 use OrillaCart\Ordering\Application\OrderService;
@@ -20,17 +21,14 @@ final readonly class AgentOrderUpdates
 {
     public function __construct(
         private AgentCheckoutRepository $sessions,
-        private AgentCommerceSwitch $switch,
+        private ServedPlatforms $served,
         private OrderService $orders,
         private Jobs $jobs,
     ) {}
 
     public function changed(int $orderId): void
     {
-        if (!$this->switch->on()) {
-            return;
-        }
-        $sessions = $this->sessions->ofOrder($orderId);
+        $sessions = array_filter($this->sessions->ofOrder($orderId), fn(AgentCheckout $session): bool => $this->served->serves($session->agent()));
         if ($sessions === []) {
             return;
         }

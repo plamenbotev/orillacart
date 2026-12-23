@@ -7,6 +7,7 @@ namespace OrillaCart\Agents\Infrastructure\WordPress;
 use OrillaCart\Agents\Application\AgentCatalog;
 use OrillaCart\Agents\Application\AgentCheckouts;
 use OrillaCart\Agents\Application\Dto\CatalogSearch;
+use OrillaCart\Agents\Application\Ucp;
 use OrillaCart\Cart\Application\ProductChoices;
 use OrillaCart\Catalog\Application\Dto\AttributeView;
 use OrillaCart\Catalog\Application\Dto\OfferedVariation;
@@ -157,7 +158,7 @@ final readonly class ShopAgentCatalog implements AgentCatalog
             $products[] = $this->product($offer, \is_string($card['url'] ?? null) ? $card['url'] : '', \is_string($card['excerpt'] ?? null) ? $card['excerpt'] : '', $currency, ($card['rating'] ?? null) instanceof RatingView ? $card['rating'] : null);
             // Asked as a cart asks, of the product (or its first variation) with nothing chosen.
             if ($this->carts->wantsChoices($offer->id, $offer->variations === [] ? [] : $offer->variations[0]->optionIds)) {
-                $choosy['prod_' . $offer->id] = true;
+                $choosy[Ucp::itemId($offer->id)] = true;
             }
         }
 
@@ -177,12 +178,12 @@ final readonly class ShopAgentCatalog implements AgentCatalog
         }
         $media = self::media($offer->id);
         $variants = $offer->variations === []
-            ? [$this->variant('prod_' . $offer->id, $offer->name, $offer->price, $offer->regularPrice, $offer->forSale && !$offer->soldOut, $offer->onBackorder, $offer->sku, $url, $currency, [])]
-            : array_map(fn(OfferedVariation $v): array => $this->variant('prod_' . $offer->id . '_var_' . $v->id, $v->label, $v->price, $v->regularPrice, $v->forSale && !$v->soldOut, $v->onBackorder, $v->sku, $url, $currency, array_values(array_intersect_key($named, array_flip($v->optionIds)))), $offer->variations);
+            ? [$this->variant(Ucp::itemId($offer->id), $offer->name, $offer->price, $offer->regularPrice, $offer->forSale && !$offer->soldOut, $offer->onBackorder, $offer->sku, $url, $currency, [])]
+            : array_map(fn(OfferedVariation $v): array => $this->variant(Ucp::itemId($offer->id, $v->id), $v->label, $v->price, $v->regularPrice, $v->forSale && !$v->soldOut, $v->onBackorder, $v->sku, $url, $currency, array_values(array_intersect_key($named, array_flip($v->optionIds)))), $offer->variations);
         $low = $offer->price;
         $high = $offer->highestPrice ?? $offer->price;
         $product = [
-            'id' => 'prod_' . $offer->id,
+            'id' => Ucp::itemId($offer->id),
             'title' => $offer->name,
             'description' => ['plain' => trim(wp_strip_all_tags($excerpt))],
             'url' => $url,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Storefront\Application\Dto;
 
+use OrillaCart\Shared\Validation\StaysWhenLeftOut;
 use OrillaCart\Storefront\Domain\StoreNotice;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -39,6 +40,7 @@ final readonly class UpdateStorefrontSettings
          * @var array<string, array<string, string>>|null
          */
         #[Assert\All([new Assert\All([new Assert\Type('string')])])]
+        #[StaysWhenLeftOut]
         public ?array $noticeTranslations = null,
     ) {}
 }

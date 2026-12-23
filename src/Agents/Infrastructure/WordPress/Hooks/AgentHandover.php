@@ -20,10 +20,11 @@ use OrillaCart\Storefront\Infrastructure\WordPress\Shopper;
 /**
  * A session's continue_url (design 75): gives its cart to this browser and opens the shop's checkout, filled with
  * the buyer and address the agent gave (AgentCheckoutPrefills), for the buyer to review and pay. It works while the
- * session is open and as often as it is opened: the agent goes on changing the same cart, and a link preview that
- * opens it takes nothing from the buyer. Once the buyer logged in with the cart, it is their account's: the link
+ * session is open and as often as it is opened, and a link preview that opens it takes nothing: once the buyer took
+ * the cart it is theirs, and the agent neither reads nor changes it any more. Once the buyer logged in with the cart, it is their account's: the link
  * opens their checkout and gives the browser nothing. A link that is not the session's, or a session that is over,
- * opens the shop.
+ * opens the shop. A session made for a customer's account (design 76) is that customer's: anyone else logs in
+ * first, and comes back to the link (PLAN 1331).
  */
 #[AsHook('template_redirect', priority: 0)]
 final readonly class AgentHandover
@@ -42,9 +43,9 @@ final readonly class AgentHandover
      * The shop's checkout in the language the buyer reads, when the agent said one the shop has (PLAN 1177): the
      * page's translation, through the shop's translation plugin. Otherwise the shop's own.
      */
-    public function checkoutUrl(string $id): string
+    public function checkoutUrl(string $handoverId): string
     {
-        return $this->inLanguageOf($id, fn(): string => $this->links->pages()['checkout'] ?? home_url('/'));
+        return $this->inLanguageOf($handoverId, fn(): string => $this->links->pages()['checkout'] ?? home_url('/'));
     }
 
     /**
@@ -54,9 +55,9 @@ final readonly class AgentHandover
      *
      * @return T
      */
-    private function inLanguageOf(string $id, \Closure $work): mixed
+    private function inLanguageOf(string $handoverId, \Closure $work): mixed
     {
-        $code = $this->checkouts->languageOf($id);
+        $code = $this->checkouts->languageOf($handoverId);
 
         return $code === null ? $work() : $this->language->in($code, $work);
     }
@@ -84,10 +85,18 @@ final readonly class AgentHandover
         }
         AskFirst::protect();
         $verified = $this->endpoints->verify($id, $signature);
+        $customer = $this->shopper->customerId();
+        if ($verified && $this->checkouts->isForAnother($id, $customer)) {
+            // The link written anew from what was checked, not the address as it came. Someone logged in as another
+            // customer is asked to log in again.
+            nocache_headers();
+            wp_safe_redirect(wp_login_url($this->endpoints->continueUrl($id), $customer !== null), 303);
+            exit;
+        }
         // The buyer is asked first, with a button that posts back: the link is whoever made the session's to send,
         // with an address of their choosing in it, and opening it changes the cart this browser holds.
         // A browser that holds the cart already is not asked again.
-        $token = $verified ? $this->checkouts->handover($id) : null;
+        $token = $verified ? $this->checkouts->handover($id, $customer) : null;
         if ($token !== null && ($_COOKIE[CartOwner::COOKIE] ?? null) !== $token && !AskFirst::confirmed(self::CONFIRM)) {
             // Asked in the language the buyer reads, where the shop has it.
             $this->inLanguageOf($id, fn(): never => $this->ask());

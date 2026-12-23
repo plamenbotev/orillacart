@@ -47,6 +47,28 @@ terms, its payment methods, 3-D Secure, its confirmation email. The order is the
 `completed` with `order { id, permalink_url }` when that cart is ordered. `complete_checkout` answers the
 escalation again rather than placing anything: an agent never pays for a person here.
 
+**The link and the session are two secrets.** The link travels through a chat, a mail or a browser's history, and
+the session's id opens the buyer's details at the endpoints. So the link carries a random id of its own
+(`AgentCheckout::handoverId()`), good for taking the cart and nothing else (PLAN 1331). The session's id opens it
+only to requests that name the profile that made it, and, where the request that made it was signed whole, only to
+requests signed the same way: an agent that signs has a session nobody else opens, one that does not has what its id
+is worth. Once a session is over an unsigned request is told its state without the buyer and the address.
+
+**Once handed over, the cart is the buyer's.** From the moment the buyer took the cart (`handedAt`) the agent reads
+the session as it last saw it and changes nothing (PLAN 1331): what a person adds in the shop is theirs, and a cart
+must not change under them while they pay. The price is that an agent cannot correct a session the buyer has open: it
+makes another.
+
+**An order is the agent's for what the agent put in it.** An order completes the session when the session is still
+open and at least one of the items it held is in the order: with none, the buyer used the cart for something else,
+and an order placed after its time ran out is nobody's sale either. Asking for all the items would lose the sale of
+a buyer who took one lamp of two. Of the order the agent reads, and is sent, the lines of its session's items, by
+product and variation, with what they come to; the rest is the buyer's own shopping. Lines are matched by item and
+not by their place, which an edit of the order moves, and a line the buyer raised the quantity of is told as it is.
+Shipping and fees are the whole order's and cannot be split honestly, so a part of an order is totalled without them
+and says so in a message; an order of nothing but the session's items is told whole. The whole is also told to the
+buyer's own link when they allowed `order:read` (design 76).
+
 **A buyer who logs in takes the session along.** Logged in when they open the link (or logging in at checkout), the
 buyer's cart becomes their account's, as every visitor's does: joined into the cart their account held, under a new
 token (`CartClaimed`). The session follows that cart, and its order completes it. The account's cart may hold what
@@ -61,7 +83,9 @@ key with another body. `Request-Id` is echoed.
 **Held as the shop's other public writes are.** The endpoints are public and take no nonce (agents call server to
 server; a session is its own cart, never the caller's cookies' or account's, so there is nothing for a forged
 request to act as). Changes count per caller (the `ucp` guard: 1 200 in 10 minutes, as an agent platform calls for
-many shoppers from few addresses); reads are not counted. A session's buyer and address are sealed, and forgotten
+many shoppers from few addresses), reads by GET under a guard of their own (6 000 in 10 minutes, as an agent asks
+again while its buyer pays), each before anything is read or kept; a request about a session that is not there keeps
+nothing (PLAN 1331). A session's buyer and address are sealed, and forgotten
 a day after it ends. An agent's cart sends no cart reminder: the buyer asked for none.
 
 ## Later

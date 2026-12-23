@@ -9,7 +9,8 @@ use OrillaCart\Agents\Application\LinkEndpoints;
 
 /**
  * The REST and MCP endpoints under the shop's namespace, and the link that hands a session's cart to the buyer:
- * the session's id with a signature of it, so only who was given the link opens that cart.
+ * the session's handover id with a signature of it, so only who was given the link opens that cart, and the link
+ * says nothing that opens the session at the endpoints (PLAN 1331).
  */
 final readonly class WordPressAgentEndpoints implements AgentEndpoints, LinkEndpoints
 {
@@ -86,18 +87,18 @@ final readonly class WordPressAgentEndpoints implements AgentEndpoints, LinkEndp
         return home_url('/.well-known/oauth-protected-resource');
     }
 
-    public function continueUrl(string $checkoutId): string
+    public function continueUrl(string $handoverId): string
     {
-        return add_query_arg([self::SESSION => $checkoutId, self::SIGNATURE => self::sign($checkoutId)], home_url('/'));
+        return add_query_arg([self::SESSION => $handoverId, self::SIGNATURE => self::sign($handoverId)], home_url('/'));
     }
 
-    public function verify(string $checkoutId, string $signature): bool
+    public function verify(string $handoverId, string $signature): bool
     {
-        return hash_equals(self::sign($checkoutId), $signature);
+        return hash_equals(self::sign($handoverId), $signature);
     }
 
-    private static function sign(string $checkoutId): string
+    private static function sign(string $handoverId): string
     {
-        return substr(hash_hmac('sha256', 'agent-checkout|' . get_current_blog_id() . '|' . $checkoutId, wp_salt('auth')), 0, 32);
+        return substr(hash_hmac('sha256', 'agent-checkout|' . get_current_blog_id() . '|' . $handoverId, wp_salt('auth')), 0, 32);
     }
 }

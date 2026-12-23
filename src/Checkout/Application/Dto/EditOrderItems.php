@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Checkout\Application\Dto;
 
+use OrillaCart\Shared\Validation\StaysWhenLeftOut;
 use OrillaCart\Shipping\Application\Dto\ShippingOptionView;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -23,6 +24,7 @@ final readonly class EditOrderItems
         public ?string $shippingOption = null,
         /** The office or locker to deliver to, for a service to one (the courier's id). */
         #[Assert\Length(max: 64)]
+        #[StaysWhenLeftOut]
         public ?string $pickupPoint = null,
     ) {}
 }

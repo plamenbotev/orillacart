@@ -8,6 +8,7 @@ use OrillaCart\Exchange\Application\ProductImports;
 use OrillaCart\Shared\Http\HttpException;
 use OrillaCart\Shared\Http\Output\JsonResponder;
 use OrillaCart\Shared\Http\Routing\Route;
+use OrillaCart\Shared\Http\Routing\RouteDefinition;
 use OrillaCart\Shared\Http\Routing\Tool;
 use OrillaCart\Shared\Http\Security\Authorization;
 use OrillaCart\Shared\Security\Capability;
@@ -46,7 +47,7 @@ final readonly class UploadProductImportAction implements RequestHandlerInterfac
         }
         $file->moveTo($temporary);
         try {
-            return $this->responder->ok($this->imports->upload($temporary, $file->getClientFilename() ?? 'products.csv', $this->authorization->userId()), 201);
+            return $this->responder->ok($this->imports->upload($temporary, $file->getClientFilename() ?? 'products.csv', $this->authorization->userId(), $request->getAttribute(RouteDefinition::VIA) === RouteDefinition::VIA_ASSISTANT), 201);
         } finally {
             if (is_file($temporary)) {
                 unlink($temporary);

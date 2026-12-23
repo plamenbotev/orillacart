@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Changes a stockroom's name, delivery times and low-stock warning, or turns it on or off. Turned off, its stock stops
  * counting; turned on, it counts again and customers who asked to hear of an item back in stock are emailed.
  */
-#[Tool(unasked: 'inventory setup')]
+#[Tool(risk: Tool::CUSTOMERS)]
 #[Route('/stockrooms/{id}', methods: ['PUT'], capability: Capability::CATALOG, requirements: ['id' => '\d+'])]
 final readonly class UpdateStockroomAction implements RequestHandlerInterface
 {

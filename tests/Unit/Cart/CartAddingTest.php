@@ -12,6 +12,7 @@ use OrillaCart\Catalog\Application\Dto\SaveAttribute;
 use OrillaCart\Catalog\Application\Dto\SaveOption;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Catalog\Domain\InvalidSelection;
+use OrillaCart\Catalog\Domain\ProductNotFound;
 use OrillaCart\Inventory\Application\Dto\SaveStockroom;
 use OrillaCart\Inventory\Application\Dto\SetStockLevel;
 use OrillaCart\Inventory\Application\Dto\SetStockLevels;
@@ -81,9 +82,15 @@ final class CartAddingTest extends TestCase
     {
         try {
             $this->shop->cartAdding->add(new CartOwner(null), new AddToCart(20));
-            self::fail('a draft product is not for sale');
-        } catch (CartRuleViolation $e) {
-            self::assertSame('orillacart_not_for_sale', $e->errorCode);
+            self::fail('a draft product is none to a shopper');
+        } catch (ProductNotFound $e) {
+            self::assertSame('There is no product 20.', $e->getMessage(), 'its name is not told');
+        }
+        // Nor by its options: which it offers is as little a shopper's to learn.
+        try {
+            $this->shop->cartAdding->add(new CartOwner(null), new AddToCart(20, [99999]));
+            self::fail('a draft product is none to a shopper');
+        } catch (ProductNotFound) {
         }
 
         $this->expectException(InvalidSelection::class);

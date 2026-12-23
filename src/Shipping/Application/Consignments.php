@@ -82,6 +82,12 @@ final readonly class Consignments
         private OrderRepository $orderRecords,
     ) {}
 
+    /** The order a shipment is of; null for no such shipment. */
+    public function orderOf(int $id): ?int
+    {
+        return $this->consignments->find($id)?->orderId();
+    }
+
     /**
      * @throws OrderNotFound
      */

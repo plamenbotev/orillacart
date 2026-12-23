@@ -36,6 +36,9 @@ Leave these four ticked under **Ask me first when** (Manual, Chapter 19):
 
 The shop agrees with you here: for these four it never offers *don't ask again*.
 
+Whatever you untick, it asks each time before the shop fetches a file from a web address the assistant names, unless
+you untick everything: an address can carry what the assistant read here to whoever runs that site.
+
 ## What to let go, in time
 
 The other two boxes, *a page customers read changes* and *something else in the shop changes*, are where

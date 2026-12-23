@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * Items of a refunded order came back: they go back in stock.
  */
-#[Tool(unasked: 'refunded items back in stock')]
+#[Tool(risk: Tool::CHANGES)]
 #[Route('/orders/{id}/restock', methods: ['POST'], capability: Capability::ORDERS, requirements: ['id' => '\d+'])]
 final readonly class RestockOrderAction implements RequestHandlerInterface
 {

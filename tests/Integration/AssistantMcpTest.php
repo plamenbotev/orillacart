@@ -121,6 +121,12 @@ final class AssistantMcpTest extends RestTestCase
         // Asked for by name all the same, as an assistant told of the tool elsewhere would: it is not there to call.
         $called = $this->mcp('tools/call', ['name' => 'update_settings', 'arguments' => ['currency' => 'USD']]);
         self::assertArrayHasKey('error', $called, (string) wp_json_encode($called));
+        // What still stops the shop is told of its settings, which the order desk may not look at.
+        $shop = fn(): string => self::textAt($this->mcp('resources/read', ['uri' => 'orillacart://shop', 'name' => 'orillacart://shop']), 'result', 'contents', 0, 'text');
+        self::assertStringNotContainsString('"readiness"', $shop());
+        self::disconnect();
+        $this->connect('read');
+        self::assertStringContainsString('"readiness"', $shop());
     }
 
     public function testTheSetupIsAToolPerStepThenThePlan(): void
@@ -405,7 +411,7 @@ final class AssistantMcpTest extends RestTestCase
         $question = $this->mcp('tools/call', ['name' => 'publish_page', 'arguments' => ['id' => $page, 'content' => '<p>Final terms.</p>'], '_meta' => ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => ['elicitation' => ['form' => new \stdClass()]]]]);
         $message = self::textAt($question, 'result', 'inputRequests', 'confirm', 'params', 'message');
         self::assertStringContainsString('Puts the page "Terms" live for customers', $message);
-        self::assertStringContainsString("With this text, all of it:\nFinal terms.", $message);
+        self::assertStringContainsString("With this text, all of it:\n> Final terms.", $message);
         // A draft's text was changed without asking: the owner reads it before it goes live, whoever wrote it.
         $asItIs = $this->mcp('tools/call', ['name' => 'publish_page', 'arguments' => ['id' => $page], '_meta' => ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => ['elicitation' => ['form' => new \stdClass()]]]]);
         self::assertStringContainsString('New terms.', self::textAt($asItIs, 'result', 'inputRequests', 'confirm', 'params', 'message'));

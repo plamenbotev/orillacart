@@ -18,6 +18,7 @@ use OrillaCart\Exchange\Application\ImportProducts;
 use OrillaCart\Exchange\Application\ProductColumns;
 use OrillaCart\Exchange\Application\ProductImports;
 use OrillaCart\Exchange\Application\ProductRows;
+use OrillaCart\Exchange\Application\WrittenTexts;
 use OrillaCart\Exchange\Domain\ExchangeRuleViolation;
 use OrillaCart\Extension\Catalog\ImportsProductColumn;
 use OrillaCart\Extension\Catalog\ProductItem;
@@ -66,7 +67,7 @@ final class ProductImportsTest extends TestCase
             }
         };
         $rows = new ProductRows($this->shop->products, new ProductLookup($this->shop->productRecords, $this->shop->content), $this->posts, $this->shop->stock, $columns, $calendar, $this->shop->transactions);
-        $this->imports = new ProductImports($this->records, $columns, new ColumnChoice(new InMemoryExportChoices(), new EnglishColumnNames()), $rows, $this->posts, $this->shop->files, $this->shop->jobs->jobs, $this->shop->transactions, $this->shop->clock, $this->shop->logger, $this->shop->transactions, new ChangeLog($this->changes = new InMemoryChangeRecords(), new class implements UserNames {
+        $this->imports = new ProductImports($this->records, $columns, new ColumnChoice(new InMemoryExportChoices(), new EnglishColumnNames()), $rows, $this->posts, $this->shop->files, $this->shop->jobs->jobs, $this->shop->transactions, $this->shop->clock, $this->shop->logger, $this->shop->transactions, self::texts(), new ChangeLog($this->changes = new InMemoryChangeRecords(), new class implements UserNames {
             public function names(array $ids): array
             {
                 return [7 => 'Ada'];
@@ -156,6 +157,30 @@ final class ProductImportsTest extends TestCase
         self::assertSame("/imports/products/{$view->id}", $logged[0]->path());
         self::assertSame(['status' => 'done', 'rows' => 6, 'created' => 1, 'updated' => 2, 'failed' => 3], array_intersect_key($logged[0]->values(), array_flip(['status', 'rows', 'created', 'updated', 'failed'])));
         self::assertSame($done->errors, $logged[0]->values()['errors']);
+    }
+
+    public function testAFileTheAssistantSentIsHeldToWhatItMayWriteAndReadBeforeItStarts(): void
+    {
+        $path = (string) tempnam(sys_get_temp_dir(), 'import');
+        try {
+            file_put_contents($path, "name,price,description\nLamp,30,<p>Warm</p>\n\nBulb,3,<script>x</script>\n");
+            try {
+                $this->imports->upload($path, 'products.csv', 7, written: true);
+                self::fail('a script came in with a file');
+            } catch (ExchangeRuleViolation $e) {
+                self::assertSame('Product row 2, description: A script may not be written.', $e->getMessage());
+            }
+            file_put_contents($path, "name,price,description\nLamp,30,<p>Warm</p>\n\nBulb,'-3,\n");
+            $view = $this->imports->upload($path, 'products.csv', 7, written: true);
+        } finally {
+            unlink($path);
+        }
+
+        [$rows, $mark] = $this->imports->peek($view->id, 1);
+        self::assertSame([['name' => 'Lamp', 'price' => '30', 'description' => '<p>Warm</p>']], $rows, 'the first rows, as many as asked for');
+        self::assertMatchesRegularExpression('/^[0-9a-f]{12}$/D', $mark);
+        self::assertSame('-3', $this->imports->peek($view->id, 9)[0][1]['price'], 'read as the import reads it');
+        self::assertSame(2, $view->rows);
     }
 
     public function testAnImportStartsOnceAndAFileWithoutKnownColumnsIsRefused(): void
@@ -361,5 +386,14 @@ final class ProductImportsTest extends TestCase
         $handler->handle([$job('third', $first->id), $job('fourth', 'nope')], $progress->progress);
         self::assertSame(['third' => 'done', 'fourth' => 'fail'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $progress->outcomes), 'the first was settled before the second was looked at');
         self::assertSame('The job names no import.', $progress->outcomes['fourth']->error);
+    }
+
+    /** The texts as an assistant may write them: here, anything but a script. */
+    private static function texts(): WrittenTexts
+    {
+        $texts = self::createStub(WrittenTexts::class);
+        $texts->method('written')->willReturnCallback(static fn(string $text): string => str_contains($text, '<script') ? throw new \InvalidArgumentException('A script may not be written.') : $text);
+
+        return $texts;
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Shipping\Application\Dto;
 
+use OrillaCart\Shared\Validation\StaysWhenLeftOut;
 use OrillaCart\Shipping\Domain\Carrier;
 use OrillaCart\Shipping\Domain\DeliveryWindow;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -31,6 +32,7 @@ final readonly class SaveCarrier
         public array $rates = [],
         #[Assert\Regex(pattern: '/^[a-z][a-z0-9_]{0,39}$/')]
         public ?string $method = null,
+        #[StaysWhenLeftOut]
         public array $methodSettings = [],
         public bool $methodTaxable = true,
         #[Assert\Positive]
@@ -54,6 +56,7 @@ final readonly class SaveCarrier
          * @var array<string, string>|null
          */
         #[Assert\All([new Assert\Type('string')])]
+        #[StaysWhenLeftOut]
         public ?array $translations = null,
     ) {}
 }

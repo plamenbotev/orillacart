@@ -10,6 +10,7 @@ use OrillaCart\Catalog\Domain\ProductDetails;
 use OrillaCart\Catalog\Domain\ProductType;
 use OrillaCart\Catalog\Domain\StockMode;
 use OrillaCart\Shared\Domain\TaxCode;
+use OrillaCart\Shared\Validation\StaysWhenLeftOut;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -85,6 +86,7 @@ final readonly class SaveProduct
          * orillacart_product_changed) rather than overwritten. The assistant may leave it out to save over whatever
          * is there now.
          */
+        #[StaysWhenLeftOut]
         public ?string $updatedAt = null,
     ) {}
 

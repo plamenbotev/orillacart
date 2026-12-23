@@ -79,6 +79,12 @@ final readonly class Returns
         return $this->view($this->orders->order($orderId));
     }
 
+    /** The order a return is of; null for no such return. */
+    public function orderOf(int $id): ?int
+    {
+        return $this->returns->find($id)?->orderId();
+    }
+
     /**
      * The order's returns as its customer sees them, in the words they read (design 51).
      *

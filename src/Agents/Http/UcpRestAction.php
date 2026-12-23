@@ -23,7 +23,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  * UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server
  * to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what
  * it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every
- * change names an Idempotency-Key and is counted per caller; reads are not counted.
+ * change names an Idempotency-Key. Every request is counted per caller before anything is read or kept for it, reads
+ * by GET under a larger limit of their own.
  */
 #[Route('/ucp/catalog/search', methods: ['POST'], capability: Route::PUBLIC, signed: true, changes: false)]
 #[Route('/ucp/catalog/lookup', methods: ['POST'], capability: Route::PUBLIC, signed: true, changes: false)]
@@ -39,6 +40,8 @@ final readonly class UcpRestAction implements RequestHandlerInterface
 {
     /** Agents' requests but reads by GET, per caller: two a second, over ten minutes (TransientRateLimiter). */
     public const string GUARD = 'ucp';
+    /** Reads by GET, which an agent repeats while its buyer pays. */
+    public const string READS = 'ucp_reads';
 
     public function __construct(
         private UcpService $ucp,
@@ -76,15 +79,17 @@ final readonly class UcpRestAction implements RequestHandlerInterface
             if (!$this->ucp->on()) {
                 throw new UcpError(404, 'not_found', 'The shop does not sell through agents.');
             }
+            // Every request is counted, first of all (PLAN 1154, 1331): a catalog search is a POST that changes nothing,
+            // but costs the shop a query all the same, and a read's signature is kept.
+            $caller = CallerKeys::network('ip:' . ClientAddress::of($request->getServerParams()));
+            $wait = $this->limits->hit($method === 'GET' ? self::READS : self::GUARD, $caller);
+            if ($wait !== null) {
+                return $this->failed(new UcpError(429, 'rate_limited', 'That was a lot at once. Wait a little, then try again.'), $requestId)->withHeader('Retry-After', (string) $wait);
+            }
             $changes = \in_array($operation, Ucp::CHANGES, true);
             $key = $request->getHeaderLine('Idempotency-Key');
             if ($changes && $key === '') {
                 throw new UcpError(400, 'idempotency_key_required', 'A change carries an Idempotency-Key.');
-            }
-            // Every request but a GET is counted (PLAN 1154): a catalog search is a POST that changes nothing, but costs
-            // the shop a query all the same.
-            if ($request->getMethod() !== 'GET' && ($wait = $this->limits->hit(self::GUARD, CallerKeys::network('ip:' . ClientAddress::of($request->getServerParams())))) !== null) {
-                return $this->failed(new UcpError(429, 'rate_limited', 'That was a lot at once. Wait a little, then try again.'), $requestId)->withHeader('Retry-After', (string) $wait);
             }
             $arguments = $raw === '' ? [] : json_decode($raw, true);
             if (!\is_array($arguments)) {

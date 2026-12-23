@@ -14,6 +14,7 @@ use OrillaCart\Agents\Application\AgentLinks;
 use OrillaCart\Agents\Application\AgentLinkSettings;
 use OrillaCart\Agents\Application\IdempotentAnswers;
 use OrillaCart\Agents\Application\LinkCodes;
+use OrillaCart\Agents\Application\LinkedAccounts;
 use OrillaCart\Agents\Application\LinkEndpoints;
 use OrillaCart\Agents\Application\PlatformProfiles;
 use OrillaCart\Agents\Application\SigningKeyStore;
@@ -33,6 +34,7 @@ use OrillaCart\Agents\Infrastructure\WordPress\OptionAgentLinkSettings;
 use OrillaCart\Agents\Infrastructure\WordPress\OptionSigningKeyStore;
 use OrillaCart\Agents\Infrastructure\WordPress\ShopAgentCatalog;
 use OrillaCart\Agents\Infrastructure\WordPress\TransientLinkCodes;
+use OrillaCart\Agents\Infrastructure\WordPress\UserMetaLinkedAccounts;
 use OrillaCart\Agents\Infrastructure\WordPress\WordPressAgentEndpoints;
 use OrillaCart\Assistant\Application\AssistantContext;
 use OrillaCart\Assistant\Application\AssistantRequests;
@@ -471,7 +473,7 @@ return static function (ContainerConfigurator $container): void {
 
     // Application services are each area's API: other areas, WordPress hooks and WP-CLI commands call them.
     $services->load('OrillaCart\\', '../src/*/Application/')
-        ->exclude(['../src/*/Application/Dto/', '../src/Records/Application/Plugin/', '../src/Exchange/Application/JsonFile.php', '../src/Translations/Application/{AddOnWords,HeldWordType,HeldWordPackages}.php', '../src/Payment/Application/PayPal/PayPalWebhookSignature.php', '../src/Agents/Application/{Ucp,UcpError}.php'])
+        ->exclude(['../src/*/Application/Dto/', '../src/Records/Application/Plugin/', '../src/Exchange/Application/JsonFile.php', '../src/Translations/Application/{AddOnWords,HeldWordType,HeldWordPackages}.php', '../src/Payment/Application/PayPal/PayPalWebhookSignature.php', '../src/Agents/Application/{Ucp,UcpError,EcdsaForm}.php'])
         ->public();
     // Every module's eraser, for Customers and Ordering to call when a privacy request erases someone.
     $services->set(PersonalDataErasers::class)->args([tagged_iterator(ErasesPersonalData::TAG)]);
@@ -553,6 +555,7 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(AgentErrors::class, OptionAgentErrors::class);
     $services->alias(AgentLinkSettings::class, OptionAgentLinkSettings::class);
     $services->alias(LinkCodes::class, TransientLinkCodes::class);
+    $services->alias(LinkedAccounts::class, UserMetaLinkedAccounts::class);
     $services->alias(LinkEndpoints::class, WordPressAgentEndpoints::class);
     $services->alias(AgentLinkRepository::class, DoctrineAgentLinkRepository::class);
     $services->alias(LinkedAssistants::class, AgentLinks::class);
@@ -638,6 +641,7 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(FreeShippingHtml::class, RenderedFreeShipping::class);
     $services->alias(PromotionsHtml::class, RenderedPromotions::class);
     $services->alias(StatusReport::class, HealthStatusReport::class);
+    $services->alias(\OrillaCart\Exchange\Application\WrittenTexts::class, \OrillaCart\Assistant\Infrastructure\WordPress\ImportedTexts::class);
     $services->alias(SettingsArchive::class, OptionSettingsArchive::class);
     $services->alias(SampleData::class, SampleProducts::class);
     $services->alias(SetupState::class, OptionSetupState::class);

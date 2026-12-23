@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Catalog\Application\Dto;
 
 use OrillaCart\Catalog\Domain\AttributeDraft;
+use OrillaCart\Shared\Validation\StaysWhenLeftOut;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -29,6 +30,7 @@ final readonly class SaveAttribute
         public ?int $id = null,
         /** The name in the site's other languages, by locale ({"de_DE": "Farbe"}); null leaves them as they are. */
         #[Assert\All([new Assert\Type('string')])]
+        #[StaysWhenLeftOut]
         public ?array $translations = null,
         /** The product page's specifications list it with its options. */
         public bool $inSpecifications = true,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Search\Application\Dto;
 
+use OrillaCart\Shared\Validation\StaysWhenLeftOut;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -21,6 +22,7 @@ final readonly class ChangeSearchEngine
         public string $username = '',
         #[\SensitiveParameter]
         #[Assert\Length(max: 200)]
+        #[StaysWhenLeftOut]
         public string $password = '',
         #[Assert\Length(max: 100)]
         public string $index = 'orillacart',

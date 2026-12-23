@@ -9,6 +9,7 @@ use OrillaCart\Extension\Shipping\ShippingMethod;
 use OrillaCart\Extension\TestsSettings;
 use OrillaCart\Shared\Extension\HeldSettings;
 use OrillaCart\Shared\Extension\InstalledExtensions;
+use OrillaCart\Shared\Extension\SettingValues;
 use OrillaCart\Shipping\Application\Dto\ShippingMethodView;
 use OrillaCart\Shipping\Domain\Carrier;
 use OrillaCart\Shipping\Domain\ShippingRuleViolation;
@@ -25,7 +26,12 @@ final readonly class ShippingMethods
      */
     public function methods(): array
     {
-        return array_map(static fn(ShippingMethod $method): ShippingMethodView => new ShippingMethodView($method->id(), $method->name(), $method->settings(), $method instanceof TestsSettings), $this->extensions->shippingMethods());
+        return array_map(static function (ShippingMethod $method): ShippingMethodView {
+            $settings = $method->settings();
+            SettingValues::declare($settings);
+
+            return new ShippingMethodView($method->id(), $method->name(), $settings, $method instanceof TestsSettings);
+        }, $this->extensions->shippingMethods());
     }
 
     /** Null when no add-on registers the method, as when it was turned off. */

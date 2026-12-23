@@ -14,6 +14,9 @@ final class SecretKeys
 {
     private const string NAMED = '/(secret|password|passwd|token|api_?key|private)|^key$/i';
 
+    /** The maps of a provider's settings: of a payment method, of a carrier's shipping method. */
+    private const array SETTINGS = ['settings', 'method_settings'];
+
     /** @var array<string, true> the declared secret settings seen while handling this request */
     private static array $declared = [];
     /** @var array<string, true> the settings declared not secret while handling this request */
@@ -76,9 +79,9 @@ final class SecretKeys
         $kept = [];
         foreach ($values as $key => $value) {
             $secret = $settings ? self::isSecretSetting((string) $key) : self::isSecret((string) $key);
-            $kept[(string) $key] = $secret && $value !== '' && $value !== null && $value !== false
+            $kept[(string) $key] = $secret && $value !== '' && $value !== null && !\is_bool($value)
                 ? '••••'
-                : (\is_array($value) ? self::blanked($value, !$settings && $key === 'settings') : $value);
+                : (\is_array($value) ? self::blanked($value, !$settings && \in_array($key, self::SETTINGS, true)) : $value);
         }
 
         return $kept;

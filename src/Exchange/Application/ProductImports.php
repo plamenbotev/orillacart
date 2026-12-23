@@ -20,6 +20,7 @@ use OrillaCart\Jobs\Application\Jobs;
 use OrillaCart\Shared\Domain\InvalidFields;
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\Domain\TextEncoding;
+use OrillaCart\Shared\Files\CsvFile;
 use OrillaCart\Shared\Files\PrivateFiles;
 use OrillaCart\Shared\Persistence\OnceKept;
 use OrillaCart\Shared\Persistence\Transactions;
@@ -59,24 +60,116 @@ final readonly class ProductImports
         private ClockInterface $clock,
         private LoggerInterface $logger,
         private OnceKept $kept,
+        private WrittenTexts $texts,
         private ?ChangeLog $changeLog = null,
     ) {}
 
     /**
      * Reads an uploaded file and keeps it, ready to start.
      *
-     * @throws ExchangeRuleViolation for a file that is not a products file
+     * @param bool $written the assistant sent it: its texts are held to what the assistant may write anywhere else
+     *
+     * @throws ExchangeRuleViolation for a file that is not a products file, or a text it may not have
      */
-    public function upload(string $path, string $filename, ?int $userId): ImportView
+    public function upload(string $path, string $filename, ?int $userId, bool $written = false): ImportView
     {
         $converted = $this->utf8($path);
+        $checked = null;
         try {
-            return $this->uploaded($converted ?? $path, $filename, $userId);
+            $checked = $written ? $this->withWrittenTexts($converted ?? $path) : null;
+
+            return $this->uploaded($checked ?? $converted ?? $path, $filename, $userId);
         } finally {
-            if ($converted !== null) {
-                @unlink($converted);
+            foreach (array_filter([$converted, $checked], \is_string(...)) as $copy) {
+                @unlink($copy);
             }
         }
+    }
+
+    /**
+     * The import's first rows, each cell by its column, and the mark of the whole file: what the owner reads before an
+     * assistant starts it.
+     *
+     * @return array{list<array<string, string>>, string}
+     *
+     * @throws ImportNotFound
+     */
+    public function peek(int $id, int $most): array
+    {
+        $import = $this->get($id);
+        $path = $this->files->path($import->fileKey());
+        $handle = $path === null ? false : fopen($path, 'rb');
+        if ($path === null || $handle === false) {
+            return [[], 'its file is gone'];
+        }
+        $rows = [];
+        try {
+            $header = self::header($handle);
+            while (\count($rows) < $most && ($cells = fgetcsv($handle, null, ',', '"', '')) !== false) {
+                if (self::blank($cells)) {
+                    continue;
+                }
+                $row = [];
+                foreach ($header as $at => $column) {
+                    $row[$column] = CsvFile::read($cells[$at] ?? '');
+                }
+                $rows[] = $row;
+            }
+        } finally {
+            fclose($handle);
+        }
+
+        return [$rows, substr((string) hash_file('sha256', $path), 0, 12)];
+    }
+
+    /**
+     * A copy of the file with its products' texts written anew as the assistant may write them.
+     *
+     * @throws ExchangeRuleViolation for a text with what it may not have, naming its row
+     */
+    private function withWrittenTexts(string $path): string
+    {
+        $from = fopen($path, 'rb');
+        $copy = tempnam(sys_get_temp_dir(), 'orillacart-import');
+        $to = $copy === false ? false : fopen($copy, 'wb');
+        if ($from === false || $copy === false || $to === false) {
+            throw new ExchangeRuleViolation('The file could not be read.', 'orillacart_invalid_import');
+        }
+        try {
+            $header = self::header($from);
+            $file = new CsvFile($to, headerIds: true);
+            $file->start($header, []);
+            for ($number = 1; ($cells = fgetcsv($from, null, ',', '"', '')) !== false;) {
+                if (self::blank($cells)) {
+                    // Kept: a refused row is named by its line in the file.
+                    fwrite($to, "\n");
+                    continue;
+                }
+                $row = array_map(static fn(?string $cell): string => CsvFile::read((string) $cell), $cells);
+                foreach (array_intersect($header, ['description', 'short_description']) as $at => $column) {
+                    if (!isset($row[$at])) {
+                        continue;
+                    }
+                    try {
+                        $row[$at] = $this->texts->written($row[$at]);
+                    } catch (\InvalidArgumentException $e) {
+                        throw new ExchangeRuleViolation('Product row %1$d, %2$s: %3$s', 'orillacart_invalid_import', $e, [$number, $column, $e->getMessage()]);
+                    }
+                }
+                $file->row($row);
+                ++$number;
+            }
+            $file->finish();
+        } catch (\Throwable $e) {
+            @unlink($copy);
+
+            throw $e;
+        } finally {
+            fclose($from);
+            fclose($to);
+        }
+
+        return $copy;
     }
 
     /**

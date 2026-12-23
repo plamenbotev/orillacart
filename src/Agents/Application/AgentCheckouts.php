@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Agents\Application;
 
+use OrillaCart\Agents\Application\Dto\AgentCaller;
 use OrillaCart\Agents\Application\Dto\AgentReply;
-use OrillaCart\Agents\Application\Dto\LinkedBuyer;
 use OrillaCart\Agents\Domain\AgentActivityDay;
 use OrillaCart\Agents\Domain\AgentCheckout;
 use OrillaCart\Agents\Domain\AgentCheckoutRepository;
@@ -59,13 +59,13 @@ final readonly class AgentCheckouts
 {
     /** A simple product's id, or a variation's with its product's. */
     public const string ITEM = '/^prod_([1-9][0-9]{0,9})(?:_var_([1-9][0-9]{0,9}))?$/';
-    /** The fields of an address UCP writes, and what the shop's checkout calls them. */
-    /** What a session keeps of what the agent was shown, for once its cart is no longer the agent's to read. */
     /** The totals of nothing: UCP wants a subtotal and a total in every answer. */
     private const array NOTHING = [['type' => 'subtotal', 'amount' => 0], ['type' => 'total', 'amount' => 0]];
+    /** What a session keeps of what the agent was shown, for once its cart is no longer the agent's to read. */
     private const array SHOWN = ['currency' => true, 'line_items' => true, 'totals' => true, 'fulfillment' => true];
     /** How often a reply is priced again when another request showed the session meanwhile (design 79). */
     private const int REPLY_TRIES = 3;
+    /** The fields of an address UCP writes, and what the shop's checkout calls them. */
     public const array ADDRESS = ['first_name' => 'first_name', 'last_name' => 'last_name', 'street_address' => 'street', 'extended_address' => 'street2', 'address_locality' => 'city', 'address_region' => 'state', 'postal_code' => 'postcode', 'address_country' => 'country', 'phone_number' => 'phone'];
 
     public function __construct(
@@ -94,15 +94,15 @@ final readonly class AgentCheckouts
      *
      * @throws UcpError 400 for a request that is not a checkout
      */
-    public function create(array $checkout, string $agent, ?LinkedBuyer $linked = null): array
+    public function create(array $checkout, AgentCaller $caller): array
     {
         if (\array_key_exists('cart_id', $checkout)) {
-            return $this->replied($this->transactions->run(fn(): AgentReply|array => $this->fromCart($checkout, $linked)));
+            return $this->replied($this->transactions->run(fn(): AgentReply|array => $this->fromCart($checkout, $caller)), $caller);
         }
         $lines = self::lineItems($checkout);
 
         // The cart and the session are kept together, or neither; what the agent is shown of it is priced after.
-        return $this->replied($this->transactions->run(function () use ($checkout, $agent, $linked, $lines): AgentReply|array {
+        return $this->replied($this->transactions->run(function () use ($checkout, $caller, $lines): AgentReply|array {
             $context = $this->context($checkout, []);
             $this->priceFor($context ?? []);
             [$token, $messages] = $this->fill(null, $lines);
@@ -110,10 +110,8 @@ final readonly class AgentCheckouts
             if ($token === null || $cartId === null) {
                 return ['error' => true, 'messages' => $messages !== [] ? $messages : [$this->message('error', 'item_unavailable', new Text('None of the items can be ordered.'), 'unrecoverable')], 'continue_url' => $this->endpoints->shop()];
             }
-            $session = new AgentCheckout(AgentCheckout::newId(), $cartId, $token, $agent, $this->clock->now());
-            if ($linked !== null) {
-                $session->linkedTo($linked->linkId, $linked->customerId);
-            }
+            $session = new AgentCheckout(AgentCheckout::newId(), $cartId, $token, $caller->agent, $this->clock->now());
+            self::madeBy($session, $caller);
             [$buyer, $address, $option] = self::details($checkout, ...$this->known($session));
             $session->set($buyer, $address, $option, $this->clock->now());
             $session->hinted($context, self::attribution($checkout), $this->clock->now());
@@ -121,7 +119,7 @@ final readonly class AgentCheckouts
             $this->counted($session, AgentActivityDay::STARTED);
 
             return new AgentReply($session->id(), $messages);
-        }));
+        }), $caller);
     }
 
     /**
@@ -133,16 +131,19 @@ final readonly class AgentCheckouts
      *
      * @return AgentReply|Answer
      */
-    private function fromCart(array $checkout, ?LinkedBuyer $linked): AgentReply|array
+    private function fromCart(array $checkout, AgentCaller $caller): AgentReply|array
     {
-        $session = \is_string($checkout['cart_id']) ? $this->cartSession($checkout['cart_id'], $linked) : null;
+        $session = \is_string($checkout['cart_id']) ? $this->cartSession($checkout['cart_id'], $caller) : null;
         if ($session === null) {
             return $this->noCart();
         }
         if ($session->isCart() && $this->sessions->leaveCartStage($session, $this->clock->now())) {
-            if (!$session->isClaimed()) {
+            if (!$session->isWithBuyer()) {
                 [$buyer, $address, $option] = self::details($checkout, ...$this->known($session));
                 $session->set($buyer, $address, $option, $this->clock->now());
+                if ($caller->proven) {
+                    $session->provenBySignature();
+                }
                 $this->sessions->save($session);
             }
             $this->counted($session, AgentActivityDay::STARTED);
@@ -161,11 +162,11 @@ final readonly class AgentCheckouts
      *
      * @throws UcpError 400 for a request that is not a cart
      */
-    public function createCart(array $cart, string $agent, ?LinkedBuyer $linked = null): array
+    public function createCart(array $cart, AgentCaller $caller): array
     {
         $lines = self::lineItems($cart);
 
-        return $this->replied($this->transactions->run(function () use ($cart, $agent, $linked, $lines): AgentReply|array {
+        return $this->replied($this->transactions->run(function () use ($cart, $caller, $lines): AgentReply|array {
             $context = $this->context($cart, []);
             $this->priceFor($context ?? []);
             [$token, $messages] = $this->fill(null, $lines);
@@ -173,23 +174,21 @@ final readonly class AgentCheckouts
             if ($token === null || $cartId === null) {
                 return ['error' => true, 'messages' => $messages !== [] ? $messages : [$this->message('error', 'item_unavailable', new Text('None of the items can be ordered.'), 'unrecoverable')], 'continue_url' => $this->endpoints->shop()];
             }
-            $session = AgentCheckout::cart($cartId, $token, $agent, $this->clock->now());
-            if ($linked !== null) {
-                $session->linkedTo($linked->linkId, $linked->customerId);
-            }
+            $session = AgentCheckout::cart($cartId, $token, $caller->agent, $this->clock->now());
+            self::madeBy($session, $caller);
             $session->hinted($context, self::attribution($cart), $this->clock->now());
             $this->sessions->save($session);
 
             return new AgentReply($session->id(), $messages);
-        }), asCart: true);
+        }), $caller, asCart: true);
     }
 
     /** @return Answer reading a cart keeps what the agent was shown of it, so it is a change too */
-    public function getCart(string $id, ?LinkedBuyer $linked = null): array
+    public function getCart(string $id, AgentCaller $caller): array
     {
-        $session = $this->cartSession($id, $linked);
+        $session = $this->cartSession($id, $caller);
 
-        return $session === null ? $this->noCart() : $this->reply(new AgentReply($session->id()), asCart: true);
+        return $session === null ? $this->noCart() : $this->reply(new AgentReply($session->id()), $caller, asCart: true);
     }
 
     /**
@@ -201,26 +200,26 @@ final readonly class AgentCheckouts
      *
      * @throws UcpError 400 for a request that is not a cart
      */
-    public function updateCart(string $id, array $cart, ?LinkedBuyer $linked = null): array
+    public function updateCart(string $id, array $cart, AgentCaller $caller): array
     {
-        return $this->replied($this->transactions->run(function () use ($id, $cart, $linked): AgentReply|array {
-            $session = $this->cartSession($id, $linked);
+        return $this->replied($this->transactions->run(function () use ($id, $cart, $caller): AgentReply|array {
+            $session = $this->cartSession($id, $caller);
             if ($session === null) {
                 return $this->noCart();
             }
             $lines = self::lineItems($cart);
             $context = $this->context($cart, $session->context());
             $this->priceFor($context ?? $session->context());
-            // Only while the cart is still the agent's: a buyer who logged in with it has it now.
-            if ($session->isClaimed() || !$this->clearing->clearVisitors($session->cartToken())) {
-                return new AgentReply($session->id(), [$this->message('error', 'checkout_closed', new Text('The buyer has this cart in their account at the shop: it changes there.'), 'requires_buyer_input')]);
+            // Only while the cart is still the agent's: a buyer who took it, or logged in with it, has it now.
+            if ($session->isWithBuyer() || !$this->clearing->clearVisitors($session->cartToken())) {
+                return new AgentReply($session->id(), [$this->message('error', 'checkout_closed', new Text('The buyer has this cart now: it changes at the shop.'), 'requires_buyer_input')]);
             }
             [, $messages] = $this->fill($session->cartToken(), $lines);
             $session->hinted($context, self::attribution($cart), $this->clock->now());
             $this->sessions->save($session);
 
             return new AgentReply($session->id(), $messages);
-        }), asCart: true);
+        }), $caller, asCart: true);
     }
 
     /**
@@ -228,22 +227,22 @@ final readonly class AgentCheckouts
      *
      * @return Answer
      */
-    public function cancelCart(string $id, ?LinkedBuyer $linked = null): array
+    public function cancelCart(string $id, AgentCaller $caller): array
     {
-        $session = $this->cartSession($id, $linked);
+        $session = $this->cartSession($id, $caller);
         if ($session === null) {
             return $this->noCart();
         }
         // Answered as it was, then ended.
-        $answer = $this->reply(new AgentReply($session->id()), asCart: true);
+        $answer = $this->reply(new AgentReply($session->id()), $caller, asCart: true);
 
-        return $this->transactions->run(function () use ($id, $linked, $answer): array {
-            $session = $this->cartSession($id, $linked);
+        return $this->transactions->run(function () use ($id, $caller, $answer): array {
+            $session = $this->cartSession($id, $caller);
             if ($session === null) {
                 return $this->noCart();
             }
             $session->cancel($this->clock->now());
-            if (!$session->isClaimed()) {
+            if (!$session->isWithBuyer()) {
                 $this->clearing->clearVisitors($session->cartToken());
             }
             $this->sessions->save($session);
@@ -253,12 +252,12 @@ final readonly class AgentCheckouts
     }
 
     /** The session a cart's id names, while there is a cart: not once it was ordered, cancelled or ran out. */
-    private function cartSession(string $cartId, ?LinkedBuyer $linked): ?AgentCheckout
+    private function cartSession(string $cartId, AgentCaller $caller): ?AgentCheckout
     {
         $id = AgentCheckout::idOfCart($cartId);
         $session = $id === null ? null : $this->sessions->find($id);
 
-        return $session === null || $this->over($session) || !self::opens($session, $linked) ? null : $session;
+        return $session === null || $this->over($session) || !self::opens($session, $caller) ? null : $session;
     }
 
     /** @return Answer UCP answers a cart that is not there as an outcome, not as a missing page */
@@ -292,31 +291,27 @@ final readonly class AgentCheckouts
     }
 
     /** @return Answer reading a session keeps its status and what the agent was shown, so it is a change too */
-    public function get(string $id, ?LinkedBuyer $linked = null): array
+    public function get(string $id, AgentCaller $caller): array
     {
-        return $this->reply(new AgentReply($this->find($id, $linked)->id()));
+        return $this->reply(new AgentReply($this->find($id, $caller)->id()), $caller);
     }
 
     /**
      * The currency an open session is priced in, when the agent asked for one the shop offers: the buyer's browser
      * is given it with the cart, so the checkout shows the prices the agent showed.
      */
-    public function currencyOf(string $id): ?string
+    public function currencyOf(string $handoverId): ?string
     {
-        $session = $this->sessions->find($id);
-
-        return $session === null || $this->over($session) ? null : $session->context()['currency'] ?? null;
+        return $this->handedOver($handoverId)?->context()['currency'] ?? null;
     }
 
     /**
      * The code of the shop's language the buyer reads, when the agent said one the shop has (PLAN 1177): the link
      * that hands the cart over opens the shop's pages in it.
      */
-    public function languageOf(string $id): ?string
+    public function languageOf(string $handoverId): ?string
     {
-        $session = $this->sessions->find($id);
-
-        return $session === null || $this->over($session) ? null : $session->context()['language'] ?? null;
+        return $this->handedOver($handoverId)?->context()['language'] ?? null;
     }
 
     /**
@@ -326,19 +321,19 @@ final readonly class AgentCheckouts
      *
      * @return Answer
      */
-    public function update(string $id, array $checkout, ?LinkedBuyer $linked = null): array
+    public function update(string $id, array $checkout, AgentCaller $caller): array
     {
         // The new lines are checked before the old ones go: a request that is refused leaves the cart as it was.
         $lines = \array_key_exists('line_items', $checkout) ? self::lineItems($checkout) : null;
 
         // Emptying the cart, filling it again and the session are one change: kept whole, or not at all.
-        return $this->replied($this->transactions->run(function () use ($id, $checkout, $linked, $lines): AgentReply {
-            $session = $this->find($id, $linked);
+        return $this->replied($this->transactions->run(function () use ($id, $checkout, $caller, $lines): AgentReply {
+            $session = $this->find($id, $caller);
             if ($session->isFinal() || $session->status($this->clock->now()) === AgentCheckout::CANCELED) {
                 return new AgentReply($session->id(), [$this->message('error', 'checkout_closed', Text::of('The checkout session is %s.', $session->status($this->clock->now())), 'unrecoverable')]);
             }
-            if ($session->isClaimed()) {
-                return new AgentReply($session->id(), [$this->message('error', 'checkout_closed', new Text('The buyer has this checkout in their account at the shop: it changes there.'), 'requires_buyer_input')]);
+            if ($session->isWithBuyer()) {
+                return new AgentReply($session->id(), [$this->message('error', 'checkout_closed', new Text('The buyer has this checkout now: it changes at the shop.'), 'requires_buyer_input')]);
             }
             $messages = [];
             $context = $this->context($checkout, $session->context());
@@ -346,7 +341,7 @@ final readonly class AgentCheckouts
             if ($lines !== null) {
                 // Only while the cart is still the agent's: a buyer who logged in with it at that moment has it now.
                 if (!$this->clearing->clearVisitors($session->cartToken())) {
-                    return new AgentReply($session->id(), [$this->message('error', 'checkout_closed', new Text('The buyer has this checkout in their account at the shop: it changes there.'), 'requires_buyer_input')]);
+                    return new AgentReply($session->id(), [$this->message('error', 'checkout_closed', new Text('The buyer has this checkout now: it changes at the shop.'), 'requires_buyer_input')]);
                 }
                 [, $messages] = $this->fill($session->cartToken(), $lines);
             }
@@ -356,7 +351,7 @@ final readonly class AgentCheckouts
             $this->sessions->save($session);
 
             return new AgentReply($session->id(), $messages);
-        }));
+        }), $caller);
     }
 
     /**
@@ -365,20 +360,20 @@ final readonly class AgentCheckouts
      *
      * @return Answer
      */
-    public function complete(string $id, ?LinkedBuyer $linked = null): array
+    public function complete(string $id, AgentCaller $caller): array
     {
-        return $this->reply(new AgentReply($this->find($id, $linked)->id()));
+        return $this->reply(new AgentReply($this->find($id, $caller)->id()), $caller);
     }
 
     /** @return Answer */
-    public function cancel(string $id, ?LinkedBuyer $linked = null): array
+    public function cancel(string $id, AgentCaller $caller): array
     {
-        return $this->replied($this->transactions->run(function () use ($id, $linked): AgentReply {
-            $session = $this->find($id, $linked);
+        return $this->replied($this->transactions->run(function () use ($id, $caller): AgentReply {
+            $session = $this->find($id, $caller);
             if (!$session->isFinal() && $session->status($this->clock->now()) !== AgentCheckout::CANCELED) {
                 $session->cancel($this->clock->now());
-                if (!$session->isClaimed()) {
-                    // A claimed cart is the buyer's account's: the session ends, what they hold stays theirs, also
+                if (!$session->isWithBuyer()) {
+                    // A cart the buyer took is theirs: the session ends, what they hold stays theirs, also
                     // when they took it at this very moment (PLAN 1010).
                     $this->clearing->clearVisitors($session->cartToken());
                 }
@@ -386,25 +381,53 @@ final readonly class AgentCheckouts
             }
 
             return new AgentReply($session->id());
-        }));
+        }), $caller);
     }
 
     /**
      * The cart an open session hands the buyer's browser (its continue_url): null for one that is over or none,
-     * and for one a customer claimed, whose cart is their account's (isWithBuyer): their checkout has it.
+     * for one a customer claimed, whose cart is their account's (isWithBuyer): their checkout has it, and for one
+     * made for another customer's account (isForAnother).
+     *
+     * @param int|null $customerId who opens the link, when logged in
      */
-    public function handover(string $id): ?string
+    public function handover(string $handoverId, ?int $customerId = null): ?string
     {
-        $session = $this->sessions->find($id);
+        $session = $this->handedOver($handoverId);
 
-        return $session === null || $session->isCart() || $this->over($session) || $session->isClaimed() ? null : $session->cartToken();
+        return $session === null || $session->isClaimed() || !self::isFor($session, $customerId) ? null : $session->cartToken();
     }
 
-    /** The buyer opened the session's link and has its cart: counted once for the session. */
-    public function handed(string $id): void
+    /**
+     * Whether the link is an open session's made for one customer's account, and somebody else opens it, or nobody
+     * logged in (PLAN 1331): that customer logs in first, and nothing of the session is shown until they do.
+     */
+    public function isForAnother(string $handoverId, ?int $customerId): bool
     {
-        $this->transactions->run(function () use ($id): void {
-            $session = $this->sessions->find($id);
+        $session = $this->handedOver($handoverId);
+
+        return $session !== null && !self::isFor($session, $customerId);
+    }
+
+    /** The open checkout a buyer's link names; the link never says the session's id, which is the agent's. */
+    private function handedOver(string $handoverId): ?AgentCheckout
+    {
+        $session = $this->sessions->forHandover($handoverId);
+
+        return $session === null || $session->isCart() || $this->over($session) ? null : $session;
+    }
+
+    /** A session made for a customer's account holds what the account does: it is for that customer, logged in. */
+    private static function isFor(AgentCheckout $session, ?int $customerId): bool
+    {
+        return $session->customerId() === null || $session->customerId() === $customerId;
+    }
+
+    /** The buyer opened the session's link and has its cart, theirs from now on: counted once for the session. */
+    public function handed(string $handoverId): void
+    {
+        $this->transactions->run(function () use ($handoverId): void {
+            $session = $this->handedOver($handoverId);
             if ($session !== null && $session->handed($this->clock->now())) {
                 $this->sessions->save($session);
                 $this->counted($session, AgentActivityDay::HANDED);
@@ -422,22 +445,23 @@ final readonly class AgentCheckouts
     }
 
     /** An open session a customer logged in with: its link opens the checkout, the cart is their account's. */
-    public function isWithBuyer(string $id): bool
+    public function isWithBuyer(string $handoverId): bool
     {
-        $session = $this->sessions->find($id);
-
-        return $session !== null && !$this->over($session) && $session->isClaimed();
+        return $this->handedOver($handoverId)?->isClaimed() === true;
     }
 
     /**
-     * What a handed-over cart's checkout starts with: the buyer and address the agent gave.
+     * What a handed-over cart's checkout starts with: the buyer and address the agent gave. What a session made for
+     * a customer's account knows of them is shown to that customer alone.
+     *
+     * @param int|null $customerId who is at the checkout, when logged in
      *
      * @return array{email: string, billing: array<string, string>}|null the address as the checkout form names its fields
      */
-    public function given(int $cartId): ?array
+    public function given(int $cartId, ?int $customerId = null): ?array
     {
         $session = $this->sessions->forCart($cartId);
-        if ($session === null || $this->over($session)) {
+        if ($session === null || $this->over($session) || !self::isFor($session, $customerId)) {
             return null;
         }
         $buyer = $session->buyer();
@@ -509,24 +533,26 @@ final readonly class AgentCheckouts
     }
 
     /**
-     * The order the buyer placed from a session's cart (CartOrdered). A test order (design 62) ends the session as
-     * any does, but is no agent's sale: it is not counted, nor told (PLAN 1153).
+     * The order the buyer placed from a session's cart (CartOrdered) completes it while it is open and something it
+     * held is in the order (PLAN 1331): once its time ran out, or with none of its items ordered, the order is the
+     * buyer's own and no agent's. A test order (design 62) ends the session as any does, but is no agent's sale: it
+     * is not counted, nor told (PLAN 1153).
      */
     public function ordered(int $cartId, int $orderId): void
     {
         try {
-            $test = $this->orders->order($orderId)->test;
+            $order = $this->orders->order($orderId);
         } catch (OrderNotFound) {
-            $test = false;
+            return;
         }
-        $platform = $this->transactions->run(function () use ($cartId, $orderId, $test): ?string {
+        $platform = $this->transactions->run(function () use ($cartId, $orderId, $order): ?string {
             $session = $this->sessions->forCart($cartId);
-            if ($session === null || $session->isFinal()) {
+            if ($session === null || $this->over($session) || AgentOrders::ofSessionsItems($session, $order) === []) {
                 return null;
             }
             $session->ordered($orderId, $this->clock->now());
             $this->sessions->save($session);
-            if ($test) {
+            if ($order->test) {
                 return null;
             }
             $this->counted($session, AgentActivityDay::COMPLETED);
@@ -555,13 +581,34 @@ final readonly class AgentCheckouts
         }
     }
 
-    /**
-     * Whether the request may open the session: one made through a buyer's account link is opened with that
-     * link's token only, as it shows what the account holds; any other by whoever knows its id, as before.
-     */
-    private static function opens(AgentCheckout $session, ?LinkedBuyer $linked): bool
+    /** What a new session records of who made it: the buyer's account link, and whether a signature proved the platform. */
+    private static function madeBy(AgentCheckout $session, AgentCaller $caller): void
     {
-        return $session->linkId() === null || $session->linkId() === $linked?->linkId;
+        if ($caller->buyer !== null) {
+            $session->linkedTo($caller->buyer->linkId, $caller->buyer->customerId);
+        }
+        if ($caller->proven) {
+            $session->provenBySignature();
+        }
+    }
+
+    /**
+     * Whether the request may open the session (PLAN 1331): it names the profile that made it, proves it by a
+     * signature where the one that made it did, and carries the token of the buyer's account link it was made
+     * through, as it shows what the account holds. One made unsigned and unlinked is opened by whoever knows its
+     * id. A session that does not open is answered as one that is not there.
+     */
+    private static function opens(AgentCheckout $session, AgentCaller $caller): bool
+    {
+        return hash_equals($session->agent(), $caller->agent)
+            && (!$session->isProven() || $caller->proven)
+            && ($session->linkId() === null || $session->linkId() === $caller->buyer?->linkId);
+    }
+
+    /** Whether there is a session by this id, a checkout's or a cart's: nothing is kept for a request about none. */
+    public function exists(string $id): bool
+    {
+        return $this->sessions->find(AgentCheckout::idOfCart($id) ?? $id) !== null;
     }
 
     /**
@@ -615,12 +662,12 @@ final readonly class AgentCheckouts
         return [$buyer, $address, null];
     }
 
-    private function find(string $id, ?LinkedBuyer $linked): AgentCheckout
+    private function find(string $id, AgentCaller $caller): AgentCheckout
     {
         $session = $this->sessions->find($id);
 
         // A cart is no checkout until one is asked for.
-        return $session === null || $session->isCart() || !self::opens($session, $linked) ? throw UcpError::notFound() : $session;
+        return $session === null || $session->isCart() || !self::opens($session, $caller) ? throw UcpError::notFound() : $session;
     }
 
     /**
@@ -765,9 +812,9 @@ final readonly class AgentCheckouts
      *
      * @return Answer
      */
-    private function replied(AgentReply|array $reply, bool $asCart = false): array
+    private function replied(AgentReply|array $reply, AgentCaller $caller, bool $asCart = false): array
     {
-        return $reply instanceof AgentReply ? $this->reply($reply, $asCart) : $reply;
+        return $reply instanceof AgentReply ? $this->reply($reply, $caller, $asCart) : $reply;
     }
 
     /**
@@ -777,7 +824,7 @@ final readonly class AgentCheckouts
      *
      * @return Answer
      */
-    private function reply(AgentReply $reply, bool $asCart = false): array
+    private function reply(AgentReply $reply, AgentCaller $caller, bool $asCart = false): array
     {
         for ($try = 1; ; ++$try) {
             $session = $this->sessions->find($reply->session) ?? throw UcpError::notFound();
@@ -794,12 +841,25 @@ final readonly class AgentCheckouts
                 throw $changed;
             }
 
-            return $asCart ? self::asCart($session, $answer, $this->currencies->current()) : $answer;
+            return $asCart ? self::asCart($session, $answer, $this->currencies->current()) : $this->shownTo($caller, $session, $answer);
         }
     }
 
     /**
-     * The session's checkout as the shop prices it, and its cart; none for one whose cart a customer claimed.
+     * The answer as the one who asks may see it: once the session is over, who the buyer is and where it went are
+     * told only to the platform that signs or the buyer's own link, as an id alone proves neither.
+     *
+     * @param Answer $answer
+     *
+     * @return Answer
+     */
+    private function shownTo(AgentCaller $caller, AgentCheckout $session, array $answer): array
+    {
+        return $caller->proven || $session->linkId() !== null || !$this->over($session) ? $answer : array_diff_key($answer, ['buyer' => true, 'fulfillment' => true]);
+    }
+
+    /**
+     * The session's checkout as the shop prices it, and its cart; none for one whose cart is the buyer's now.
      *
      * @param list<array<string, string>> $messages what this change met, and pricing adds to
      *
@@ -807,7 +867,7 @@ final readonly class AgentCheckouts
      */
     private function priced(AgentCheckout $session, array &$messages): array
     {
-        if ($session->isClaimed()) {
+        if ($session->isWithBuyer()) {
             return [null, null];
         }
         $owner = $this->reader($session);
@@ -847,8 +907,8 @@ final readonly class AgentCheckouts
     private function answer(AgentCheckout $session, ?CheckoutView $view, ?CartView $cart, array $messages): array
     {
         $now = $this->clock->now();
-        if ($session->isClaimed() || $cart === null) {
-            return $this->claimedAnswer($session, $messages);
+        if ($session->isWithBuyer() || $cart === null) {
+            return $this->lastShown($session, $messages);
         }
         $status = $session->status($now);
         $currency = $view->currency ?? $cart->currency ?? $this->currencies->current();
@@ -896,27 +956,27 @@ final readonly class AgentCheckouts
         if ($status === AgentCheckout::COMPLETED && $session->orderId() !== null) {
             $answer['order'] = ['id' => (string) $session->orderId(), 'permalink_url' => $this->links->ordersUrl()];
         } elseif ($status !== AgentCheckout::CANCELED) {
-            $answer['continue_url'] = $this->endpoints->continueUrl($session->id());
+            $answer['continue_url'] = $this->endpoints->continueUrl($session->handoverId());
         }
 
         return $answer;
     }
 
     /**
-     * A session whose cart a customer claimed, as the agent last saw it: the cart is their account's now, and what
-     * else it holds is not the agent's to read. It waits for the buyer, who orders at the shop's checkout.
+     * A session whose cart is the buyer's now, as the agent last saw it: what they add or take out is not the
+     * agent's to read. It waits for the buyer, who orders at the shop's checkout.
      *
      * @param list<array<string, string>> $messages
      *
      * @return Answer
      */
-    private function claimedAnswer(AgentCheckout $session, array $messages): array
+    private function lastShown(AgentCheckout $session, array $messages): array
     {
         $status = $session->status($this->clock->now());
         $answer = ['id' => $session->id(), 'status' => $status] + ($session->shown() ?? ['currency' => $this->currencies->current(), 'line_items' => [], 'totals' => self::NOTHING]);
         if (!\in_array($status, [AgentCheckout::COMPLETED, AgentCheckout::CANCELED], true)) {
             $answer['status'] = AgentCheckout::REQUIRES_ESCALATION;
-            $messages[] = $this->message('error', 'payment_required', new Text('The buyer has this checkout in their account at the shop, where they review and pay.'), 'requires_buyer_input');
+            $messages[] = $this->message('error', 'payment_required', new Text('The buyer has this checkout now, and reviews and pays at the shop.'), 'requires_buyer_input');
         }
         $answer += ['messages' => $messages, 'links' => [], 'expires_at' => $session->expiresAt()->format(\DATE_ATOM)];
         if ($session->buyer() !== []) {
@@ -925,7 +985,7 @@ final readonly class AgentCheckouts
         if ($status === AgentCheckout::COMPLETED && $session->orderId() !== null) {
             $answer['order'] = ['id' => (string) $session->orderId(), 'permalink_url' => $this->links->ordersUrl()];
         } elseif ($status !== AgentCheckout::CANCELED) {
-            $answer['continue_url'] = $this->endpoints->continueUrl($session->id());
+            $answer['continue_url'] = $this->endpoints->continueUrl($session->handoverId());
         }
 
         return $answer;
@@ -1061,7 +1121,7 @@ final readonly class AgentCheckouts
 
         return [
             'id' => 'li_' . $line->id,
-            'item' => ['id' => 'prod_' . $line->productId . ($line->variationId === null ? '' : '_var_' . $line->variationId), 'title' => $line->name, 'price' => MinorUnits::of(Money::of($priced->unitPrice ?? $line->unitPrice), $currency)],
+            'item' => ['id' => Ucp::itemId($line->productId, $line->variationId), 'title' => $line->name, 'price' => MinorUnits::of(Money::of($priced->unitPrice ?? $line->unitPrice), $currency)],
             'quantity' => $line->quantity,
             'totals' => [['type' => 'subtotal', 'amount' => $total], ['type' => 'total', 'amount' => $total]],
         ];

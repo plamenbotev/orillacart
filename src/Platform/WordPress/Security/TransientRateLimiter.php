@@ -84,8 +84,10 @@ final readonly class TransientRateLimiter implements RateLimiter
         // another, mail sent by one visitor. 1200 is two a second for ten minutes: services post to routes too.
         'addon_public' => [1200, 600],
         // Shoppers' agents' changes to checkout sessions (design 75), per caller: two a second for ten minutes. An
-        // agent's platform calls from few addresses for many shoppers; reads are not counted.
+        // agent's platform calls from few addresses for many shoppers. Their
+        // reads, repeated while the buyer pays: ten a second.
         'ucp' => [1200, 600],
+        'ucp_reads' => [6000, 600],
         // OAuth for AI assistants: anyone may register an app or ask for tokens.
         'oauth_register' => [20, 3600],
         // And from the network around the caller (an IPv6 /48, an IPv4 /24): the unconnected apps the shop keeps

@@ -7,6 +7,7 @@ namespace OrillaCart\Assistant\Application;
 use OrillaCart\Shared\Http\Routing\InputField;
 use OrillaCart\Shared\Http\Routing\RouteInputs;
 use OrillaCart\Shared\Http\Routing\RuleWords;
+use OrillaCart\Shared\Validation\StaysWhenLeftOut;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -174,9 +175,11 @@ final class InputSchemas
         if ($description !== '') {
             $schema = ['description' => $description] + $schema;
         }
-        if (!$field->required && $field->default !== null && $field->default !== []) {
+        $stays = array_any($field->rules, static fn(\ReflectionAttribute $rule): bool => $rule->getName() === StaysWhenLeftOut::class);
+        if (!$field->required && !$stays) {
+            // None and an empty list too: a field without a default is one that stays as saved when it is left out.
             $default = $field->default instanceof \BackedEnum ? $field->default->value : $field->default;
-            if (\is_scalar($default) || \is_array($default)) {
+            if ($default === null || \is_scalar($default) || \is_array($default)) {
                 $schema['default'] = $default;
             }
         }

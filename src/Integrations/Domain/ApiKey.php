@@ -115,13 +115,15 @@ class ApiKey
 
     /**
      * The key an OAuth client connects with: made when the owner said yes, and given its scope and role again when
-     * they say yes once more.
+     * they say yes once more. A new yes is to what its page says, so what the owner chose for the assistant before, such
+     * as not to be asked about something, starts again from the defaults.
      */
     public function connect(string $client, ApiKeyScope $scope, string $role): void
     {
         $this->client = $client;
         $this->scope = $scope;
         $this->role = $role;
+        $this->assistant = null;
     }
 
     public function role(): string

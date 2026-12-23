@@ -18,6 +18,8 @@ use OrillaCartExtensions\Packages\Application\Dto\SavePackageSettings;
 use OrillaCartExtensions\Packages\Application\PackageArchives;
 use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Application\PackageTranslations;
+use OrillaCartExtensions\Packages\Domain\PackageNotFound;
+use OrillaCartExtensions\Packages\Domain\PackageRuleViolation;
 use OrillaCartExtensions\Scripting\Application\ExtensionDeclarations;
 
 /**
@@ -109,7 +111,7 @@ final readonly class PackageRoutes
     }
 
     #[Route('POST', '/extensions/{extension}/import', Access::Extensions, patterns: ['extension' => self::ID], keys: true)]
-    #[Tool('extensions_replace', 'Replace extension', 'Replaces the files of the installed extension named by `extension` by an exported extension\'s. It keeps running its old files until enabled again. Its secrets, and what it cached, are forgotten unless keep_secrets=1 in the address says the files are its own new version.', self::REPLACE, risk: AssistantTool::CHANGES)]
+    #[Tool('extensions_replace', 'Replace extension', 'Replaces the files of the installed extension named by `extension` by an exported extension\'s. It keeps running its old files until enabled again. Its secrets, and what it cached, are forgotten unless keep_secrets=1 in the address says the files are its own new version.', self::REPLACE, describe: 'sayReplace', risk: AssistantTool::CHANGES)]
     public function replace(Request $request): Answer
     {
         $export = $this->exported($request, self::REPLACE);
@@ -130,7 +132,7 @@ final readonly class PackageRoutes
     }
 
     #[Route('POST', '/extensions/{id}/upload', Access::Extensions, patterns: ['id' => self::ID], keys: true)]
-    #[Tool('extensions_replace_from_zip', 'Replace extension from zip', 'Replaces the files of the installed extension with this id by those of a zip, sent as the form\'s field "file", as upload takes it. It keeps running its old files until enabled again. Its secrets, and what it cached, are forgotten unless keep_secrets=1 in the address says the files are its own new version. Answers the extension and the zip\'s files that are not an extension\'s, which were left out.', file: true, risk: AssistantTool::CHANGES)]
+    #[Tool('extensions_replace_from_zip', 'Replace extension from zip', 'Replaces the files of the installed extension with this id by those of a zip, sent as the form\'s field "file", as upload takes it. It keeps running its old files until enabled again. Its secrets, and what it cached, are forgotten unless keep_secrets=1 in the address says the files are its own new version. Answers the extension and the zip\'s files that are not an extension\'s, which were left out.', file: true, describe: 'sayReplaceFromZip', risk: AssistantTool::CHANGES)]
     public function replaceFromZip(Request $request): Answer
     {
         $zip = $this->zip($request);
@@ -152,11 +154,14 @@ final readonly class PackageRoutes
      *
      * @param array<string, mixed> $arguments
      */
-    public function sayUninstall(array $arguments): string
+    public function sayUninstall(array $arguments): ?string
     {
         $id = \is_string($arguments['id'] ?? null) ? $arguments['id'] : '';
-        return \sprintf('Deletes the extension "%s" (%s) for good, with its files, its settings and what it keeps.', $this->packages->package($id)->name, $id);
-
+        try {
+            return \sprintf('Deletes the extension "%s" (%s) for good, with its files, its settings and what it keeps.', $this->packages->package($id)->name, $id);
+        } catch (PackageNotFound) {
+            return null;
+        }
     }
 
     #[Route('POST', '/extensions/{id}/enable', Access::Extensions, patterns: ['id' => self::ID], keys: true)]
@@ -195,7 +200,7 @@ final readonly class PackageRoutes
     }
 
     #[Route('PUT', '/extensions/{id}/settings', Access::Extensions, patterns: ['id' => self::ID], keys: true)]
-    #[Tool('extensions_save_settings', 'Save package settings', 'Saves the values of the settings an extension declares: those sent change, those left out stay; a secret sent empty keeps its value, false clears it.', self::SETTINGS, risk: AssistantTool::CHANGES)]
+    #[Tool('extensions_save_settings', 'Save package settings', 'Saves the values of the settings an extension declares: those sent change, those left out stay; a secret sent empty keeps its value, false clears it.', self::SETTINGS, describe: 'saySettings', risk: AssistantTool::CHANGES)]
     public function saveSettings(Request $request): Answer
     {
         $settings = $this->answers->input($request, self::SETTINGS)->switches('settings');
@@ -224,6 +229,56 @@ final readonly class PackageRoutes
         $id = $request->params['id'];
 
         return $this->answers->ok(fn(): array => ['extension' => $id, 'objects' => $this->packages->records($id)]);
+    }
+
+    /**
+     * The files an assistant's replace would change, for the owner who is asked.
+     *
+     * @param array<string, mixed> $arguments
+     */
+    public function sayReplace(array $arguments): ?string
+    {
+        $text = static fn(string $name): string => \is_string($arguments[$name] ?? null) ? $arguments[$name] : '';
+        $files = [];
+        foreach (\is_array($arguments['files'] ?? null) ? $arguments['files'] : [] as $path => $content) {
+            $files[(string) $path] = \is_string($content) ? $content : '';
+        }
+
+        return $this->packages->replaceSummary($text('extension'), new PackageExport($text('id'), $text('name'), $text('version'), $files, translations: PackageTranslations::given($arguments['translations'] ?? [])));
+    }
+
+    /**
+     * As sayReplace(), of the zip sent with the call.
+     *
+     * @param array<string, mixed> $arguments
+     */
+    public function sayReplaceFromZip(array $arguments): ?string
+    {
+        $zip = \is_string($arguments['file_base64'] ?? null) ? base64_decode($arguments['file_base64'], true) : false;
+        $path = $zip === false ? false : tempnam(sys_get_temp_dir(), 'orillacart-zip');
+        if ($zip === false || $path === false || !\is_string($arguments['id'] ?? null)) {
+            return null;
+        }
+        try {
+            file_put_contents($path, $zip);
+
+            return $this->packages->archiveSummary($arguments['id'], $path);
+        } catch (PackageRuleViolation $e) {
+            // The call will be refused with the same words.
+            return $e->getMessage();
+        } finally {
+            unlink($path);
+        }
+    }
+
+    /**
+     * What an assistant's saved settings would change, for the owner who is asked.
+     *
+     * @param array<string, mixed> $arguments
+     */
+    public function saySettings(array $arguments): ?string
+    {
+        return \is_string($arguments['id'] ?? null) ? $this->packages->settingsSummary($arguments['id'], \is_array($arguments['settings'] ?? null) ? $arguments['settings'] : []) : null;
     }
 
     /** @param Schema $schema */

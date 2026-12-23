@@ -48,7 +48,7 @@ final class TransientsTest extends TestCase
         foreach ([
             'tax quotes' => static fn() => new TransientTaxQuoteCache()->put('contract-1193', [['rate' => '20']], 0),
             'Home' => static fn() => new TransientHomeCache()->put('contract-1193', ['today' => []], 0),
-            'link codes' => static fn() => new TransientLinkCodes()->issue(['client' => 'c', 'redirect' => 'https://agent.example/back', 'challenge' => 'x', 'customer' => 1, 'scopes' => []], 0),
+            'link codes' => static fn() => new TransientLinkCodes()->issue(['client' => 'c', 'redirect' => 'https://agent.example/back', 'challenge' => 'x', 'customer' => 1, 'scopes' => [], 'issued' => 1], 0),
             'authorization codes' => static fn() => new TransientAuthorizationCodes()->issue(['key' => 1, 'client' => 'c'], 0),
         ] as $store => $put) {
             try {

@@ -1857,6 +1857,11 @@ through `OrillaCart\Extension` and makes its own objects as it likes ([design 84
 | ✅ | 1325 | P2 | An extension that sets prices or takes payments says so (`prices: change`, `payments: take`), and the manager reads it when enabling | |
 | ✅ | 1326 | P2 | The settings of a payment method and of a courier belong to the extension they were entered for: another of the same name gets none, and they go when it is replaced or removed | |
 | ✅ | 1327 | P2 | What a discount uses up (points, a balance) is taken with the order or the order is not placed: `take` on an order adjuster, `Question::PlaceOrder` for plugins, and adding to a number field at once for everyone | |
+| ✅ | 1328 | P1 | The owner reads all an assistant's call would change before their yes: each value old to new, what is left out, a settings file, returns, products going on sale, imports and replaced extensions; a test fails for a value not told | |
+| ✅ | 1329 | P2 | More of the assistant's actions ask: fetching a file from a web address, a stockroom, failed jobs, refunded items back in stock, an extension's translations; what customers wrote stands as a quotation; connecting an app again starts from the defaults | |
+| ✅ | 1330 | P2 | A product customers do not see is none to them when they put it in a cart, and the assistant's overview shows the setup's checklist only to who may see the settings | |
+| ✅ | 1331 | P2 | A shopper's agent sees its own session and its own items of the order alone, a link to a session is for its buyer, the cart is the buyer's once they open it, an account link ends everywhere with a new password, and a platform no longer served is told nothing | |
+| ⬜ | 1332 | P2 | An extension's interactive part shows on the checkout as on the cart, and both pages draw themselves anew when an extension changed the cart, in its script or on the server; designed first, as the checkout takes payment | |
 
 ## Deliberately not carried over
 

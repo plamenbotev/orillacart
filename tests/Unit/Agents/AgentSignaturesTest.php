@@ -40,14 +40,12 @@ final class AgentSignaturesTest extends TestCase
 
     public function testASignedRequestIsTaken(): void
     {
-        $this->expectNotToPerformAssertions();
-
-        $this->signatures()->check($this->request($this->agent->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY)), self::PROFILE);
+        self::assertTrue($this->signatures()->check($this->request($this->agent->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY)), self::PROFILE), 'and proves whose it is');
     }
 
     public function testAnUnsignedRequestIsTakenUnlessTheOwnerAsksForSignatures(): void
     {
-        $this->signatures()->check($this->request([]), self::PROFILE);
+        self::assertFalse($this->signatures()->check($this->request([]), self::PROFILE), 'and proves nothing');
 
         $this->required = true;
 
@@ -103,7 +101,7 @@ final class AgentSignaturesTest extends TestCase
         $now = new MockClock('2026-12-15 10:00:00')->now()->getTimestamp();
         $signed = $this->agent->webBotAuth('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY, $now - 5, $now + 300);
 
-        self::assertNull($this->refusal($this->request($signed)), 'taken, as an unsigned request is');
+        self::assertFalse($this->signatures()->check($this->request($signed), self::PROFILE), 'taken, as an unsigned request is, and no proof of the request');
         $this->required = true;
         self::assertSame([401, 'signature_missing'], $this->refusal($this->request($signed)), 'not where the owner asks for signed requests');
         $this->required = false;
@@ -181,6 +179,53 @@ final class AgentSignaturesTest extends TestCase
         self::assertSame([401, 'signature_invalid'], $this->refusal($this->request($signed)), 'a copy of the request, by whoever saw it on the way, is not the agent\'s');
         $this->signatures()->check($this->request($this->agent->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY)), self::PROFILE);
         self::assertCount(2, $this->used->kept, 'each kept until it would expire, by the digest of its bytes');
+    }
+
+    /** PLAN 1331: r with s and r with the order less s are one signature, whichever of them comes. */
+    public function testAnEcdsaSignatureIsTakenOnceInWhicheverFormItIsWritten(): void
+    {
+        foreach (['P-256' => 'ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551', 'P-384' => 'ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973'] as $curve => $order) {
+            $agent = self::agent('platform-' . $curve, $curve);
+            $this->kept = $this->published = [$agent->jwk()];
+            foreach ([false, true] as $otherFirst) {
+                $signed = $agent->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY);
+                $bytes = (string) base64_decode(substr($signed['Signature'], 6, -1), true);
+                $half = intdiv(\strlen($bytes), 2);
+                $written = ['Signature' => 'sig1=:' . base64_encode(substr($bytes, 0, $half) . self::less((string) hex2bin($order), substr($bytes, $half))) . ':'] + $signed;
+                [$first, $second] = $otherFirst ? [$written, $signed] : [$signed, $written];
+
+                self::assertTrue($this->signatures()->check($this->request($first), self::PROFILE), $curve . ': either form holds');
+                self::assertSame([401, 'signature_invalid'], $this->refusal($this->request($second)), $curve . ': and the other is the same signature');
+            }
+        }
+    }
+
+    /** The curve's order less s, both as bytes: the other s of the signature. */
+    private static function less(string $order, string $s): string
+    {
+        $borrow = 0;
+        for ($at = \strlen($s) - 1; $at >= 0; --$at) {
+            $digit = \ord($order[$at]) - \ord($s[$at]) - $borrow;
+            $borrow = (int) ($digit < 0);
+            $s[$at] = \chr(($digit + 256) % 256);
+        }
+
+        return $s;
+    }
+
+    /** PLAN 1331: a request signed twice is taken once, with both signatures or with either. */
+    public function testEveryWholeSignatureOfARequestIsTakenWithIt(): void
+    {
+        $one = $this->agent->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY);
+        $two = $this->agent->sign('POST', 'shop.example', self::TARGET, self::HEADERS, self::BODY);
+        $both = [
+            'Signature-Input' => $one['Signature-Input'] . ', ' . str_replace('sig1=', 'sig2=', $two['Signature-Input']),
+            'Signature' => $one['Signature'] . ', ' . str_replace('sig1=', 'sig2=', $two['Signature']),
+        ] + $one;
+
+        self::assertTrue($this->signatures()->check($this->request($both), self::PROFILE));
+        self::assertSame([401, 'signature_invalid'], $this->refusal($this->request($two)));
+        self::assertSame([401, 'signature_invalid'], $this->refusal($this->request($one)));
     }
 
     public function testAKeyTheProfileGotSinceIsFoundByReadingItAnew(): void

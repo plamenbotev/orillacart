@@ -247,10 +247,8 @@ final readonly class WordPressToolSource implements ToolSource
         if (!$publishing && !\in_array($current, [...self::HIDDEN, 'trash', 'auto-draft'], true)) {
             throw new \InvalidArgumentException(\sprintf('Product %d is %s: change_product_content changes only a draft, a product pending review or one in the trash. Change it with publish_product, which asks the owner first.', $id, \is_string($current) ? $current : 'not a draft'));
         }
-        if ($publishing && !\in_array($current, ['publish', 'private', 'future'], true)) {
-            // A product customers do not see goes on sale; one they see, a private one and a scheduled one stay
-            // as they are when only their texts are sent: the owner said yes to those, not to a sale.
-            $status ??= 'publish';
+        if ($publishing) {
+            $status = self::shownAs($status, \is_string($current) ? $current : '');
         }
         $this->posts->change($id, self::change($arguments, $status, $id));
         if ($images !== null) {
@@ -258,6 +256,39 @@ final readonly class WordPressToolSource implements ToolSource
         }
 
         return $this->productOf($id);
+    }
+
+    /**
+     * The state publish_product gives a product: the one asked for; without one, a product customers do not see goes on
+     * sale, and one they see, a private one and a scheduled one stay as they are (null): the owner said yes to their
+     * texts, not to a sale.
+     */
+    public static function shownAs(?string $status, string $current): ?string
+    {
+        return $status ?? (\in_array($current, ['publish', 'private', 'future'], true) ? null : 'publish');
+    }
+
+    /**
+     * The product's name, terms and pictures, as the tools' arguments give them.
+     *
+     * @return array{name: string, categories: list<string>, brands: list<string>, tags: list<string>, image_ids: list<int>}
+     */
+    public function texts(\WP_Post $post): array
+    {
+        $texts = $this->posts->of([$post->ID])[$post->ID] ?? null;
+
+        return ['name' => $post->post_title, 'categories' => $texts->categories ?? [], 'brands' => $texts->brands ?? [], 'tags' => $texts->tags ?? [], 'image_ids' => self::pictures($post)];
+    }
+
+    /**
+     * @return list<int> its picture, then its gallery
+     */
+    private static function pictures(\WP_Post $post): array
+    {
+        $image = get_post_thumbnail_id($post->ID);
+        $gallery = get_post_meta($post->ID, ProductGallery::META, true);
+
+        return array_values(array_filter([$image === false ? 0 : (int) $image, ...(\is_array($gallery) ? array_map(static fn(mixed $id): int => is_numeric($id) ? (int) $id : 0, $gallery) : [])], static fn(int $id): bool => $id > 0));
     }
 
     /**
@@ -290,15 +321,13 @@ final readonly class WordPressToolSource implements ToolSource
     private function product(\WP_Post $post): array
     {
         $categories = get_the_terms($post->ID, ProductCategoryTaxonomy::NAME);
-        $image = get_post_thumbnail_id($post->ID);
-        $gallery = get_post_meta($post->ID, ProductGallery::META, true);
 
         return [
             'id' => $post->ID,
             'name' => $post->post_title,
             'status' => $post->post_status,
             'categories' => \is_array($categories) ? array_values(array_map(static fn(\WP_Term $term): array => ['id' => $term->term_id, 'name' => $term->name], $categories)) : [],
-            'image_ids' => array_values(array_filter([$image === false ? 0 : (int) $image, ...(\is_array($gallery) ? array_map(static fn(mixed $id): int => is_numeric($id) ? (int) $id : 0, $gallery) : [])], static fn(int $id): bool => $id > 0)),
+            'image_ids' => self::pictures($post),
             'permalink' => (string) get_permalink($post),
             'edit_url' => (string) get_edit_post_link($post->ID, 'raw'),
             // A translation is the product's text in another language; its price and stock are the original's.
@@ -325,7 +354,7 @@ final readonly class WordPressToolSource implements ToolSource
     }
 
     /** @return array<string, mixed> */
-    private static function category(\WP_Term $term): array
+    public static function category(\WP_Term $term): array
     {
         return [
             'id' => $term->term_id,

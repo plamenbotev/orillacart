@@ -92,6 +92,18 @@ final class ApiKeysTest extends TestCase
         }
     }
 
+    /** A yes on the consent page is to what the page says, not to what was chosen for an earlier one. */
+    public function testConnectingAnAppAgainStartsItsAssistantFromTheDefaults(): void
+    {
+        $connect = fn(): int => $this->keys->connect('https://app.example/client', 'App', 1, ApiKeyScope::ReadWrite, FixedStaffRoles::MANAGER);
+        $id = $connect();
+        $this->keys->chooseForAssistant($id, ['ask' => [], 'risks' => ['money']], 1, false);
+        self::assertSame(['ask' => [], 'risks' => ['money']], $this->keys->assistant($id, 1, false));
+
+        self::assertSame($id, $connect());
+        self::assertNull($this->keys->assistant($id, 1, false), 'it asks about everything again');
+    }
+
     public function testAKeyIsShownOnceAndOnlyItsHashKept(): void
     {
         $created = $this->keys->create(new CreateApiKey('Accounting', 'read', FixedStaffRoles::MANAGER), 1);

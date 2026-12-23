@@ -26,15 +26,15 @@ final class InputSchemasTest extends TestCase
 
         self::assertSame(['description' => 'Not empty. At most 100 characters.', 'type' => 'string', 'minLength' => 1, 'maxLength' => 100], self::at($schema, 'properties', 'name'));
         self::assertSame(['description' => 'Use an amount such as 25.50.', 'type' => 'string', 'pattern' => '^\d{1,11}(\.\d{1,4})?$'], self::at($schema, 'properties', 'amount'));
-        self::assertSame(['description' => 'The items it covers, if any. At most 5 items.', 'type' => 'array', 'items' => ['$ref' => '#/$defs/SampleLine'], 'maxItems' => 5], self::at($schema, 'properties', 'lines'));
-        self::assertSame(['description' => 'Each more than 0.', 'type' => 'array', 'items' => ['type' => 'integer', 'exclusiveMinimum' => 0]], self::at($schema, 'properties', 'ids'));
+        self::assertSame(['description' => 'The items it covers, if any. At most 5 items.', 'type' => 'array', 'items' => ['$ref' => '#/$defs/SampleLine'], 'maxItems' => 5, 'default' => []], self::at($schema, 'properties', 'lines'));
+        self::assertSame(['description' => 'Each more than 0.', 'type' => 'array', 'items' => ['type' => 'integer', 'exclusiveMinimum' => 0], 'default' => []], self::at($schema, 'properties', 'ids'));
         // A list of anything says nothing of its items: `items: []` would be an invalid schema, which a client refuses the tool for (PLAN 360).
-        self::assertSame(['description' => 'Anything, as a console\'s.', 'type' => 'array'], self::at($schema, 'properties', 'arguments'));
-        self::assertSame(['type' => ['string', 'null']], self::at($schema, 'properties', 'note'));
+        self::assertSame(['description' => 'Anything, as a console\'s.', 'type' => 'array', 'default' => []], self::at($schema, 'properties', 'arguments'));
+        self::assertSame(['type' => ['string', 'null'], 'default' => null], self::at($schema, 'properties', 'note'));
         self::assertSame(['type' => 'boolean', 'default' => false], self::at($schema, 'properties', 'notify'));
         self::assertSame(['enum' => ['fixed', 'percent'], 'default' => 'fixed'], self::at($schema, 'properties', 'kind'));
         self::assertSame(['description' => 'One of a, b.', 'type' => 'string', 'enum' => ['a', 'b'], 'default' => 'a'], self::at($schema, 'properties', 'letter'));
-        self::assertSame(['description' => 'A date, Y-m-d.', 'type' => ['string', 'null'], 'format' => 'date'], self::at($schema, 'properties', 'from'));
+        self::assertSame(['description' => 'A date, Y-m-d.', 'type' => ['string', 'null'], 'format' => 'date', 'default' => null], self::at($schema, 'properties', 'from'));
         // A pattern with a flag JSON Schema has not is left to the words and the route's own check.
         self::assertArrayNotHasKey('pattern', self::arrayAt($schema, 'properties', 'caseless'));
 

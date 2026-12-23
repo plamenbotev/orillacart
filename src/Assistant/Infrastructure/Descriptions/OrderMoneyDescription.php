@@ -7,7 +7,7 @@ namespace OrillaCart\Assistant\Infrastructure\Descriptions;
 use OrillaCart\Assistant\Application\CallDescription;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Application\Dto\ToolDefinition;
-use OrillaCart\Catalog\Domain\ProductContent;
+use OrillaCart\Ordering\Application\Dto\OrderLineView;
 use OrillaCart\Ordering\Application\Dto\OrderView;
 use OrillaCart\Ordering\Application\Dto\RefundLine;
 use OrillaCart\Ordering\Application\OrderService;
@@ -35,8 +35,8 @@ final readonly class OrderMoneyDescription implements CallDescription
     public function __construct(
         private OrderService $orders,
         private Refunds $refunds,
-        private ProductContent $products,
         private ItemRefunds $itemRefunds,
+        private ToldValues $values,
     ) {}
 
     public function describe(ToolDefinition $tool, array $arguments, Caller $caller): ?string
@@ -45,9 +45,12 @@ final readonly class OrderMoneyDescription implements CallDescription
             return match ($tool->name) {
                 'refund_order' => $this->refund($arguments),
                 'retry_refund' => $this->retry($arguments),
+                'give_up_refund' => $this->givenUp($arguments),
                 'give_back_surplus_payment' => $this->surplus($arguments),
                 'change_order_status' => $this->status($arguments),
                 'create_order' => $this->placed($arguments),
+                'edit_order_items' => $this->edited($arguments),
+                'restock_order' => $this->restocked($arguments),
                 'mark_order_paid' => $this->paid($arguments),
                 'anonymise_order' => $this->anonymised($arguments),
                 default => null,
@@ -85,7 +88,7 @@ final readonly class OrderMoneyDescription implements CallDescription
             $refunds->provider !== null => "Through {$refunds->provider}, to the customer's payment.",
             default => 'Recorded only: the payment has no provider that can give money back.',
         };
-        $items = self::items($order, $worth->lines);
+        $items = Words::lines($order, $worth->lines);
         if ($items !== []) {
             $lines[] = 'For ' . implode(', ', $items) . (Words::yes($arguments, 'shipping') ? ', and the shipping.' : '.');
         } elseif (Words::yes($arguments, 'shipping')) {
@@ -107,19 +110,44 @@ final readonly class OrderMoneyDescription implements CallDescription
      */
     private function retry(array $arguments): ?string
     {
+        $pending = $this->pending($arguments);
+        if ($pending === null) {
+            return null;
+        }
+        [$refund, $order, $provider] = $pending;
+
+        return "Asks {$provider} again to give back {$refund->amount} {$refund->currency} of " . Words::order($order) . ', a refund it did not answer. If it went through the first time, asking again does not give it twice: the provider knows it by the same id.';
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     */
+    private function givenUp(array $arguments): ?string
+    {
+        $pending = $this->pending($arguments);
+        if ($pending === null) {
+            return null;
+        }
+        [$refund, $order, $provider] = $pending;
+
+        return "Gives up a refund of {$refund->amount} {$refund->currency} of " . Words::order($order) . ", which {$provider} never confirmed: the shop then counts that money as not given back, and it can be refunded again. Check at {$provider} first that it did not go: if it did, the customer could be paid twice.";
+    }
+
+    /**
+     * The refund the call names, with its order.
+     *
+     * @param array<string, mixed> $arguments
+     *
+     * @return array{RefundView, OrderView, string}|null who gives it back, by name
+     */
+    private function pending(array $arguments): ?array
+    {
         $id = Words::int($arguments, 'id');
         $orderId = $id === null ? null : $this->refunds->orderOf($id);
-        if ($orderId === null) {
-            return null;
-        }
-        $order = $this->orders->order($orderId);
-        $refunds = $this->refunds->forOrder($orderId);
-        $refund = array_values(array_filter($refunds->refunds, static fn(RefundView $refund): bool => $refund->id === $id))[0] ?? null;
-        if ($refund === null) {
-            return null;
-        }
+        $refunds = $orderId === null ? null : $this->refunds->forOrder($orderId);
+        $refund = $refunds === null ? null : array_find($refunds->refunds, static fn(RefundView $refund): bool => $refund->id === $id);
 
-        return "Asks {$refund->method} again to give back {$refund->amount} {$refund->currency} of " . Words::order($order) . ', a refund it did not answer. If it went through the first time, asking again does not give it twice: the provider knows it by the same id.';
+        return $orderId === null || $refund === null ? null : [$refund, $this->orders->order($orderId), $refunds->provider ?? $refund->method];
     }
 
     /**
@@ -180,14 +208,7 @@ final readonly class OrderMoneyDescription implements CallDescription
      */
     private function placed(array $arguments): string
     {
-        $items = [];
-        foreach (\is_array($arguments['items'] ?? null) ? $arguments['items'] : [] as $item) {
-            if (\is_array($item) && \is_int($item['product_id'] ?? null)) {
-                $quantity = \is_int($item['quantity'] ?? null) ? $item['quantity'] : 1;
-                $price = \is_string($item['unit_price'] ?? null) ? Words::plain($item['unit_price']) : '';
-                $items[] = "{$quantity} × " . Words::plain($this->products->name($item['product_id'])) . ($price === '' ? ' at the catalog\'s price' : " at {$price} each, the shop's own price");
-            }
-        }
+        $items = $this->wanted($arguments);
         $billing = \is_array($arguments['billing'] ?? null) ? Words::address($arguments['billing']) : '';
         $shipping = \is_array($arguments['shipping_address'] ?? null) ? Words::address($arguments['shipping_address']) : '';
         $customer = Words::int($arguments, 'customer_id');
@@ -205,6 +226,9 @@ final readonly class OrderMoneyDescription implements CallDescription
         if (Words::string($arguments, 'note') !== '') {
             $lines[] = 'Note: ' . Words::quoted(Words::string($arguments, 'note'));
         }
+        foreach (\is_array($arguments['fields'] ?? null) ? $arguments['fields'] : [] as $id => $answer) {
+            $lines[] = 'Answer to the checkout\'s question ' . Words::plain((string) $id) . ': ' . $this->values->told((string) $id, $answer) . '.';
+        }
         if (Words::yes($arguments, 'test')) {
             $lines[] = 'It is a test order: never emailed, left out of the reports.';
         }
@@ -212,6 +236,78 @@ final readonly class OrderMoneyDescription implements CallDescription
         $lines[] = 'The items are taken from stock.';
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * The items as they are, as they become, and how the order ships then.
+     *
+     * @param array<string, mixed> $arguments
+     */
+    private function edited(array $arguments): ?string
+    {
+        $id = Words::int($arguments, 'id');
+        if ($id === null) {
+            return null;
+        }
+        $order = $this->orders->order($id);
+        $was = [];
+        foreach ($order->lines as $line) {
+            \assert($line instanceof OrderLineView);
+            $was[] = "{$line->quantity} × " . Words::plain($line->name) . ($line->options === [] ? '' : ' (' . $this->values->told('options', $line->options) . ')') . " at {$line->unitPrice}";
+        }
+        $will = $this->wanted($arguments);
+        $option = Words::string($arguments, 'shipping_option');
+        $point = Words::string($arguments, 'pickup_point');
+
+        return implode("\n", [
+            'Changes the items of ' . Words::order($order) . ", {$order->total} {$order->currency}. It is priced again, its coupons too, and the stock follows.",
+            'It has: ' . implode(', ', $was) . '.',
+            'It will have: ' . ($will === [] ? 'no items' : implode(', ', $will)) . '.',
+            'Shipping: ' . ($order->shippingOption ?? 'none') . ' → ' . ($option === '' ? 'none' : $option) . ($point === '' ? '' : ", to the pickup point {$point}") . '.',
+        ]);
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     */
+    private function restocked(array $arguments): ?string
+    {
+        $id = Words::int($arguments, 'id');
+        if ($id === null) {
+            return null;
+        }
+        $order = $this->orders->order($id);
+        $items = Words::lines($order, \is_array($arguments['lines'] ?? null) ? $arguments['lines'] : []);
+
+        return 'Puts back in stock, to be sold again: ' . ($items === [] ? 'nothing' : implode(', ', $items)) . ', refunded items of ' . Words::order($order) . ' that came back.';
+    }
+
+    /**
+     * The items a call gives an order, each with its options, its price and all else it says.
+     *
+     * @param array<string, mixed> $arguments
+     *
+     * @return list<string>
+     */
+    private function wanted(array $arguments): array
+    {
+        $items = [];
+        foreach (\is_array($arguments['items'] ?? null) ? $arguments['items'] : [] as $item) {
+            if (!\is_array($item) || !\is_int($item['product_id'] ?? null)) {
+                continue;
+            }
+            $quantity = \is_int($item['quantity'] ?? null) ? $item['quantity'] : 1;
+            $price = \is_string($item['unit_price'] ?? null) ? Words::plain($item['unit_price']) : '';
+            $chosen = [];
+            foreach (['option_ids', 'bundle_choices'] as $choices) {
+                array_push($chosen, ...$this->values->choices($item['product_id'], \is_array($item[$choices] ?? null) ? $item[$choices] : []));
+            }
+            $items[] = "{$quantity} × " . $this->values->product($item['product_id']) . ($chosen === [] ? '' : ' (' . implode(', ', $chosen) . ')')
+                . ($price === '' ? ' at the catalog\'s price' : " at {$price} each, the shop's own price")
+                . (\is_int($item['line'] ?? null) ? ', keeping the answers of the order\'s line ' . ($item['line'] + 1) : '');
+        }
+
+        return $items;
     }
 
     /**
@@ -244,24 +340,5 @@ final readonly class OrderMoneyDescription implements CallDescription
         }
 
         return 'Forgets the customer of ' . Words::order($this->orders->order($id)) . ' for good: their name, email, addresses and answers are wiped from it, and cannot come back. Its sums stay for the books.';
-    }
-
-    /**
-     * @param array<mixed> $refunded
-     *
-     * @return list<string> "2 × Blue shirt"
-     */
-    private static function items(OrderView $order, array $refunded): array
-    {
-        $items = [];
-        foreach ($refunded as $line) {
-            $named = \is_array($line) && \is_int($line['line'] ?? null) ? $order->lineAt($line['line']) : null;
-            if ($named !== null) {
-                $quantity = \is_int($line['quantity'] ?? null) ? $line['quantity'] : 1;
-                $items[] = "{$quantity} × {$named->name}";
-            }
-        }
-
-        return $items;
     }
 }

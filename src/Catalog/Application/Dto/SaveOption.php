@@ -6,6 +6,7 @@ namespace OrillaCart\Catalog\Application\Dto;
 
 use OrillaCart\Catalog\Domain\AdjustmentKind;
 use OrillaCart\Catalog\Domain\OptionDraft;
+use OrillaCart\Shared\Validation\StaysWhenLeftOut;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -30,6 +31,7 @@ final readonly class SaveOption
          * @var array<string, string>|null
          */
         #[Assert\All([new Assert\Type('string')])]
+        #[StaysWhenLeftOut]
         public ?array $translations = null,
     ) {}
 }

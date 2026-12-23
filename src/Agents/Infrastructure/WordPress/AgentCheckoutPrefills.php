@@ -18,6 +18,6 @@ final readonly class AgentCheckoutPrefills implements CheckoutPrefills
     {
         $cartId = $this->carts->contents($owner)?->cartId;
 
-        return $cartId === null ? null : $this->checkouts->given($cartId);
+        return $cartId === null ? null : $this->checkouts->given($cartId, $owner->customerId);
     }
 }

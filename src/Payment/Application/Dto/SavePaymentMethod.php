@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Payment\Application\Dto;
 
 use OrillaCart\Payment\Domain\PaymentMethod;
+use OrillaCart\Shared\Validation\StaysWhenLeftOut;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -29,6 +30,7 @@ final readonly class SavePaymentMethod
         public string $instructions = '',
         #[Assert\Length(max: PaymentMethod::MAX_TEXT_LENGTH)]
         public string $receiptNote = '',
+        #[StaysWhenLeftOut]
         public array $settings = [],
         /** A fee for paying this way, as the shop's prices are (before tax, or including it). */
         #[Assert\Regex(pattern: '/^\d{1,11}(\.\d{1,4})?$/', message: 'Use an amount of zero or more with up to four decimals.')]
@@ -47,6 +49,7 @@ final readonly class SavePaymentMethod
          * @var array<string, array<string, string>>|null
          */
         #[Assert\All([new Assert\All([new Assert\Type('string')])])]
+        #[StaysWhenLeftOut]
         public ?array $translations = null,
     ) {}
 }

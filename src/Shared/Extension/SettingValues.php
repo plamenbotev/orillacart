@@ -44,8 +44,7 @@ final class SettingValues
                 throw new RuleViolation('"%1$s" is not a setting of %2$s.', 'orillacart_unknown_setting', values: [$key, $owner]);
             }
         }
-        SecretKeys::declare(...array_keys(array_filter($byKey, static fn(Setting $field): bool => $field->type === Setting::SECRET)));
-        SecretKeys::declarePlain(...array_keys(array_filter($byKey, static fn(Setting $field): bool => $field->type !== Setting::SECRET)));
+        self::declare($fields);
         $values = [];
         $changed = [];
         foreach ($byKey as $key => $field) {
@@ -85,7 +84,7 @@ final class SettingValues
     {
         $values = [];
         $secretsSet = [];
-        SecretKeys::declare(...array_map(static fn(Setting $field): string => $field->key, array_values(array_filter($fields, static fn(Setting $field): bool => $field->type === Setting::SECRET))));
+        self::declare($fields);
         foreach ($fields as $field) {
             $value = $saved[$field->key] ?? ($field->type === Setting::BOOLEAN ? false : '');
             if ($field->type === Setting::SECRET) {
@@ -98,6 +97,19 @@ final class SettingValues
         }
 
         return [$values, $secretsSet];
+    }
+
+    /**
+     * Tells which of the settings are secrets and which are plain, for what is kept or shown of the request
+     * (SecretKeys::blanked()).
+     *
+     * @param list<Setting> $fields
+     */
+    public static function declare(array $fields): void
+    {
+        foreach ($fields as $field) {
+            $field->type === Setting::SECRET ? SecretKeys::declare($field->key) : SecretKeys::declarePlain($field->key);
+        }
     }
 
     /** A value as compared for a change: text without case, space or a trailing slash. */

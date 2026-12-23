@@ -7,6 +7,7 @@ namespace OrillaCart\Forms\Application\Dto;
 use OrillaCart\Forms\Domain\FieldKind;
 use OrillaCart\Forms\Domain\FieldSection;
 use OrillaCart\Forms\Domain\FormField;
+use OrillaCart\Shared\Validation\StaysWhenLeftOut;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -62,6 +63,7 @@ final readonly class SaveFormField
          * @var array<string, array<string, string>>|null
          */
         #[Assert\Collection(fields: ['label' => new Assert\Optional([new Assert\All([new Assert\Type('string')])]), 'help' => new Assert\Optional([new Assert\All([new Assert\Type('string')])]), 'placeholder' => new Assert\Optional([new Assert\All([new Assert\Type('string')])])])]
+        #[StaysWhenLeftOut]
         public ?array $translations = null,
     ) {}
 }

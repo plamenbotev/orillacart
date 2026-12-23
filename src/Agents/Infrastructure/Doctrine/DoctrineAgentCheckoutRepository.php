@@ -19,7 +19,7 @@ final readonly class DoctrineAgentCheckoutRepository implements AgentCheckoutRep
      */
     public function find(string $id): ?AgentCheckout
     {
-        if (preg_match('/^' . AgentCheckout::ID_PATTERN . '$/', $id) !== 1) {
+        if (preg_match('/^' . AgentCheckout::ID_PATTERN . '$/D', $id) !== 1) {
             return null;
         }
         $held = $this->entityManager->getUnitOfWork()->tryGetById($id, AgentCheckout::class);
@@ -30,6 +30,17 @@ final readonly class DoctrineAgentCheckoutRepository implements AgentCheckoutRep
         }
 
         return $this->entityManager->find(AgentCheckout::class, $id);
+    }
+
+    public function forHandover(string $handoverId): ?AgentCheckout
+    {
+        if (preg_match('/^' . AgentCheckout::HANDOVER_PATTERN . '$/D', $handoverId) !== 1) {
+            return null;
+        }
+        $found = $this->entityManager->getRepository(AgentCheckout::class)->findOneBy(['handoverId' => $handoverId]);
+
+        // As it is now, for the reason find() reads it anew.
+        return $found === null ? null : $this->find($found->id());
     }
 
     public function forCart(int $cartId): ?AgentCheckout

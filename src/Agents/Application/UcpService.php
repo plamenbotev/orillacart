@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Agents\Application;
 
+use OrillaCart\Agents\Application\Dto\AgentCaller;
 use OrillaCart\Agents\Application\Dto\CatalogSearch;
 use OrillaCart\Agents\Application\Dto\LinkedBuyer;
 use OrillaCart\Agents\Application\Dto\UcpRequest;
@@ -27,6 +28,9 @@ final readonly class UcpService
      */
     private const array UNREMARKABLE = ['not_found', 'rate_limited', 'idempotency_in_progress', 'payment_required', 'identity_required', 'platform_blocked'];
 
+    /** The operations about one session, named by its id. */
+    private const array OF_A_SESSION = ['get_checkout', 'update_checkout', 'complete_checkout', 'cancel_checkout', 'get_cart', 'update_cart', 'cancel_cart'];
+
     public function __construct(
         private AgentCommerceSwitch $switch,
         private PlatformProfiles $profiles,
@@ -43,6 +47,7 @@ final readonly class UcpService
         private AgentLinks $links,
         private LinkEndpoints $linkEndpoints,
         private AskedLanguage $language,
+        private ServedPlatforms $served,
     ) {}
 
     public function on(): bool
@@ -217,17 +222,23 @@ final readonly class UcpService
             throw new UcpError(400, 'invalid_agent', 'Name your profile: UCP-Agent: profile="https://…".');
         }
         // The owner's choice of platforms (PLAN 674), before the profile is fetched or anything is read for it.
-        if (!$this->serves($agent)) {
+        if (!$this->served->serves($agent)) {
             throw new UcpError(403, 'platform_blocked', 'This shop does not sell through this platform\'s agents.');
+        }
+        // A session that is not there is answered before anything is kept for the request: no signature is taken, no
+        // idempotency key claimed (PLAN 1331).
+        $missing = $this->missing($operation, $arguments, $agent);
+        if ($missing !== null) {
+            return $missing;
         }
         // A buyer's account link (design 76): the token says whom the request acts for, or the request is refused;
         // it is never read as a request without one.
         $buyer = $bearer === null ? null : $this->buyer($bearer, $operation);
         // Before anything is read or changed for it: a request that says it is signed is the agent's own, whole.
         // What is answered to a signed request only is also answered to the buyer's own link.
-        $this->signatures->check($message, $agent, \in_array($operation, Ucp::SIGNED, true) && $buyer === null);
-        // A signature that is there was checked: only then is the profile named proven to be the caller's.
-        $proven = ($message->headers['signature-input'] ?? '') !== '';
+        // Only a signature of the whole request proves the profile named is the caller's: one that covers less says
+        // who sent it, and not what was sent.
+        $proven = $this->signatures->check($message, $agent, \in_array($operation, Ucp::SIGNED, true) && $buyer === null);
         $capabilities = $this->negotiate($this->profiles->fetch($agent), $operation);
         if ($capabilities === []) {
             return ['status' => 200, 'body' => ['ucp' => ['version' => Ucp::VERSION, 'status' => 'error', 'capabilities' => new \stdClass()], 'messages' => [['type' => 'error', 'code' => 'capabilities_incompatible', 'content' => 'Your profile names none of the capabilities this operation needs, at version ' . Ucp::VERSION . '.', 'severity' => 'unrecoverable']]]];
@@ -243,8 +254,9 @@ final readonly class UcpService
             }
             // A key is its caller's, for the session it named: another agent, or another session, that sends the same
             // key is not answered with what this one was.
-            // And its buyer's link: an answer made for a linked buyer is not repeated to a request without the token.
-            $key = implode('|', [$operation, $agent, \is_string($arguments['id'] ?? null) ? $arguments['id'] : '', $buyer === null ? '' : 'link:' . $buyer->linkId, $key]);
+            // And its buyer's link: an answer made for a linked buyer is not repeated to a request without the token,
+            // nor one to a signed request to one that proves nothing.
+            $key = implode('|', [$operation, $agent, \is_string($arguments['id'] ?? null) ? $arguments['id'] : '', ($proven ? 'signed' : '') . ($buyer === null ? '' : 'link:' . $buyer->linkId), $key]);
             // Claimed before it runs, in one step the database decides: two requests with the key sent at once do
             // not both run it (PLAN 1011).
             $known = $this->answers->claim($key, hash('sha256', $body));
@@ -266,7 +278,7 @@ final readonly class UcpService
             }
         }
         try {
-            $answer = $this->run($operation, $arguments, $agent, $buyer, $proven);
+            $answer = $this->run($operation, $arguments, new AgentCaller($agent, $proven, $buyer));
         } catch (UcpError $e) {
             // Refused before anything changed: a retry may run it. What broke in the middle keeps its claim until
             // it runs out, so a retry is not run on top of half a change at once.
@@ -285,11 +297,40 @@ final readonly class UcpService
     }
 
     /**
+     * The answer to a request about a session that is not there, a checkout or a cart, or that makes a checkout of
+     * such a cart; null when it is there, or the operation is about none.
+     *
+     * @param array<mixed> $arguments
+     *
+     * @return array{status: int, body: array<string, mixed>}|null
+     *
+     * @throws UcpError 404 for a checkout
+     */
+    private function missing(string $operation, array $arguments, string $agent): ?array
+    {
+        if ($operation === 'create_checkout') {
+            $id = (\is_array($arguments['checkout'] ?? null) ? $arguments['checkout'] : $arguments)['cart_id'] ?? null;
+        } elseif (\in_array($operation, self::OF_A_SESSION, true)) {
+            $id = $arguments['id'] ?? '';
+        } else {
+            return null;
+        }
+        if ($id === null || (\is_string($id) && $this->checkouts->exists($id))) {
+            return null;
+        }
+        if (str_ends_with($operation, '_checkout') && $operation !== 'create_checkout') {
+            throw UcpError::notFound();
+        }
+
+        return ['status' => 200, 'body' => ['ucp' => ['version' => Ucp::VERSION, 'status' => 'error', 'capabilities' => new \stdClass()] + self::handlers($operation)] + array_diff_key($this->checkouts->getCart(\is_string($id) ? $id : '', new AgentCaller($agent)), ['error' => true])];
+    }
+
+    /**
      * @param array<mixed> $arguments
      *
      * @return array{status: int, body: array<string, mixed>}
      */
-    private function run(string $operation, array $arguments, string $agent, ?LinkedBuyer $buyer, bool $proven): array
+    private function run(string $operation, array $arguments, AgentCaller $caller): array
     {
         $id = \is_string($arguments['id'] ?? null) ? $arguments['id'] : '';
         $checkout = \is_array($arguments['checkout'] ?? null) ? $arguments['checkout'] : $arguments;
@@ -297,36 +338,19 @@ final readonly class UcpService
         $cart = \is_array($arguments['cart'] ?? null) ? $arguments['cart'] : $checkout;
 
         return match ($operation) {
-            'search_catalog' => ['status' => 200, 'body' => $this->search($arguments, self::pricedFor($buyer))],
-            'lookup_catalog' => ['status' => 200, 'body' => $this->priceFor($arguments)->lookup(array_values(array_filter(\is_array($arguments['ids'] ?? null) ? $arguments['ids'] : [], is_string(...))), self::pricedFor($buyer))],
-            'create_checkout' => self::created($this->checkouts->create($checkout, $agent, $buyer)),
-            'get_checkout' => ['status' => 200, 'body' => $this->checkouts->get($id, $buyer)],
-            'update_checkout' => ['status' => 200, 'body' => $this->checkouts->update($id, $checkout, $buyer)],
-            'complete_checkout' => ['status' => 200, 'body' => $this->checkouts->complete($id, $buyer)],
-            'get_order' => ['status' => 200, 'body' => $this->orders->get($id, $proven ? $agent : null, $buyer)],
-            'create_cart' => self::created($this->checkouts->createCart($cart, $agent, $buyer)),
-            'get_cart' => ['status' => 200, 'body' => $this->checkouts->getCart($id, $buyer)],
-            'update_cart' => ['status' => 200, 'body' => $this->checkouts->updateCart($id, $cart, $buyer)],
-            'cancel_cart' => ['status' => 200, 'body' => $this->checkouts->cancelCart($id, $buyer)],
-            default => ['status' => 200, 'body' => $this->checkouts->cancel($id, $buyer)],
+            'search_catalog' => ['status' => 200, 'body' => $this->search($arguments, self::pricedFor($caller->buyer))],
+            'lookup_catalog' => ['status' => 200, 'body' => $this->priceFor($arguments)->lookup(array_values(array_filter(\is_array($arguments['ids'] ?? null) ? $arguments['ids'] : [], is_string(...))), self::pricedFor($caller->buyer))],
+            'create_checkout' => self::created($this->checkouts->create($checkout, $caller)),
+            'get_checkout' => ['status' => 200, 'body' => $this->checkouts->get($id, $caller)],
+            'update_checkout' => ['status' => 200, 'body' => $this->checkouts->update($id, $checkout, $caller)],
+            'complete_checkout' => ['status' => 200, 'body' => $this->checkouts->complete($id, $caller)],
+            'get_order' => ['status' => 200, 'body' => $this->orders->get($id, $caller)],
+            'create_cart' => self::created($this->checkouts->createCart($cart, $caller)),
+            'get_cart' => ['status' => 200, 'body' => $this->checkouts->getCart($id, $caller)],
+            'update_cart' => ['status' => 200, 'body' => $this->checkouts->updateCart($id, $cart, $caller)],
+            'cancel_cart' => ['status' => 200, 'body' => $this->checkouts->cancelCart($id, $caller)],
+            default => ['status' => 200, 'body' => $this->checkouts->cancel($id, $caller)],
         };
-    }
-
-    /**
-     * Whether the owner serves the platform the profile is of, named by its host exactly. A profile a request only
-     * names is not proven to be its sender's: a choice of platforms holds against one that names another's when
-     * the owner also asks for signed requests.
-     */
-    private function serves(string $agent): bool
-    {
-        $which = $this->switch->whichPlatforms();
-        if ($which === AgentCommerceSwitch::ANY) {
-            return true;
-        }
-        $host = parse_url($agent, \PHP_URL_HOST);
-        $named = \is_string($host) && \in_array(strtolower($host), $this->switch->namedPlatforms(), true);
-
-        return $which === AgentCommerceSwitch::ONLY ? $named : !$named;
     }
 
     /**

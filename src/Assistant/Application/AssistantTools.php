@@ -9,6 +9,7 @@ use OrillaCart\Assistant\Application\Dto\ToolDefinition;
 use OrillaCart\Assistant\Application\Dto\ToolOutcome;
 use OrillaCart\Shared\Domain\Contract;
 use OrillaCart\Shared\Http\HttpException;
+use OrillaCart\Shared\Http\Routing\Tool;
 use OrillaCart\Shared\Http\Security\Authorization;
 use OrillaCart\Shared\Http\Security\RouteAccess;
 
@@ -119,6 +120,18 @@ final readonly class AssistantTools
     public function asksFirst(ToolDefinition $tool, Caller $caller): bool
     {
         return $caller->choices->asksBefore($tool->risk) && !$caller->allows($tool);
+    }
+
+    /**
+     * Whether a call sends the shop to a web address the assistant names: the address itself can carry what the
+     * assistant read here to whoever runs it, so it waits for the owner whatever the tool, whenever they want to be
+     * asked about any risk.
+     *
+     * @param array<string, mixed> $arguments
+     */
+    public function reachesOut(array $arguments, Caller $caller): bool
+    {
+        return \is_string($arguments['file_url'] ?? null) && $caller->choices->asksBefore(Tool::CODE);
     }
 
     /**

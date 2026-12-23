@@ -98,6 +98,26 @@ final class ShoppersAgentsTest extends RestTestCase
         wp_set_current_user(0);
     }
 
+    /** What the buyer's link names a session by, which the agent is never told apart from the link. */
+    private function handoverOf(string $id): string
+    {
+        return (string) $this->db()->get_var((string) $this->db()->prepare('SELECT handover_id FROM %i WHERE id = %s', $this->db()->prefix . 'orillacart_agent_checkouts', $id));
+    }
+
+    /** An order of the product the agents put in their sessions; a test one, so whatever a failed test leaves goes with the test data. */
+    private function ordered(): int
+    {
+        $was = get_current_user_id();
+        $this->actAs('administrator');
+        $placed = $this->request('POST', '/orders', ['email' => 'shopper@example.com', 'billing' => ['first_name' => 'Ada', 'last_name' => 'Lovelace', 'street' => '1 Main St', 'city' => 'Sofia', 'postcode' => '1000', 'country' => 'BG', 'phone' => '+359 2 000 0000'], 'items' => [['product_id' => $this->product, 'quantity' => 2]], 'paid' => false, 'test' => true], nonce: true);
+        wp_set_current_user($was);
+        self::assertSame(201, $placed->get_status(), (string) wp_json_encode($placed->get_data()));
+        $number = $this->data($placed)['number'] ?? null;
+        self::assertIsInt($number);
+
+        return $number;
+    }
+
     private function db(): \wpdb
     {
         global $wpdb;
@@ -250,7 +270,8 @@ final class ShoppersAgentsTest extends RestTestCase
         $continue = $ready['continue_url'] ?? null;
         self::assertIsString($continue);
         parse_str((string) wp_parse_url($continue, \PHP_URL_QUERY), $query);
-        self::assertSame($id, $query[WordPressAgentEndpoints::SESSION] ?? null);
+        self::assertSame($this->handoverOf($id), $query[WordPressAgentEndpoints::SESSION] ?? null);
+        self::assertStringNotContainsString(substr($id, 4), $continue, 'the buyer\'s link does not say the id the agent opens the session by');
 
         $again = $this->ucpRequest('PUT', '/ucp/checkout-sessions/' . $id, $buyer, $key);
         self::assertSame($ready, $this->body($again), 'the same key and body: the same answer');
@@ -259,7 +280,7 @@ final class ShoppersAgentsTest extends RestTestCase
         // The link gives the buyer the cart, whose checkout starts with what the agent gave.
         $checkouts = self::kernel()->container()->get(AgentCheckouts::class);
         \assert($checkouts instanceof AgentCheckouts);
-        $token = $checkouts->handover($id);
+        $token = $checkouts->handover($this->handoverOf($id));
         self::assertIsString($token);
         $reads = self::kernel()->container()->get(CartReads::class);
         \assert($reads instanceof CartReads);
@@ -270,10 +291,10 @@ final class ShoppersAgentsTest extends RestTestCase
         self::assertSame(['email' => 'shopper@example.com', 'billing' => ['first_name' => 'Ada', 'last_name' => 'Lovelace']], $checkouts->given($cartId));
 
         // PLAN 695: the buyer opening the link is counted once for the session, however often they open it.
-        $checkouts->handed($id);
+        $checkouts->handed($this->handoverOf($id));
         $again = self::kernel()->container()->get(AgentCheckouts::class);
         \assert($again instanceof AgentCheckouts);
-        $again->handed($id);
+        $again->handed($this->handoverOf($id));
         self::assertSame(['1', '1'], array_values((array) $this->db()->get_row("SELECT SUM(started), SUM(handed) FROM {$this->db()->prefix}orillacart_agent_activity WHERE platform = 'agent.example'", ARRAY_A)));
 
         // Completing is the buyer's: the agent is told where.
@@ -281,10 +302,11 @@ final class ShoppersAgentsTest extends RestTestCase
         self::assertSame('requires_escalation', $complete['status'] ?? null);
 
         // The buyer places the order from the cart, at the shop's checkout.
-        $placing->placing($cartId, 4242);
+        $order = $this->ordered();
+        $placing->placing($cartId, $order);
         $done = $this->body($this->ucpRequest('GET', '/ucp/checkout-sessions/' . $id));
         self::assertSame('completed', $done['status'] ?? null);
-        self::assertSame('4242', self::at($done, 'order', 'id'));
+        self::assertSame((string) $order, self::at($done, 'order', 'id'));
         self::assertArrayNotHasKey('continue_url', $done);
         // Whoever holds the session's id made it, and need not be the buyer: the order is found at the shop by its
         // number and email, and no link that opens the receipt is given.
@@ -324,7 +346,7 @@ final class ShoppersAgentsTest extends RestTestCase
         $made = $this->body($this->ucpRequest('POST', '/ucp/checkout-sessions', ['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 1]], 'buyer' => ['email' => 'shopper@example.com']], 'key-' . uniqid()));
         $id = $made['id'] ?? null;
         self::assertIsString($id);
-        $token = $checkouts->handover($id);
+        $token = $checkouts->handover($this->handoverOf($id));
         self::assertIsString($token);
 
         self::assertTrue($joins->joinTo($token, new CartOwner($browser)));
@@ -334,8 +356,8 @@ final class ShoppersAgentsTest extends RestTestCase
         self::assertSame([$own, $this->product], array_map(static fn(CartLineView $line): int => $line->productId, $reads->cart(new CartOwner($browser))->cart->lines), 'its own, then the agent\'s');
         self::assertNull($reads->contents(new CartOwner($token)), 'the agent\'s cart is gone into it');
         self::assertFalse($joins->joinTo($token, new CartOwner($browser)), 'once');
-        self::assertNull($checkouts->handover($id), 'the link gives no cart again');
-        self::assertTrue($checkouts->isWithBuyer($id), 'it opens their checkout');
+        self::assertNull($checkouts->handover($this->handoverOf($id)), 'the link gives no cart again');
+        self::assertTrue($checkouts->isWithBuyer($this->handoverOf($id)), 'it opens their checkout');
         self::assertSame('shopper@example.com', $checkouts->given($cart->cartId)['email'] ?? null, 'which starts with what the agent gave');
 
         $seen = $this->body($this->ucpRequest('GET', '/ucp/checkout-sessions/' . $id));
@@ -347,7 +369,7 @@ final class ShoppersAgentsTest extends RestTestCase
         // A browser with no cart, or an empty one, is given the agent's as it is.
         $other = $this->body($this->ucpRequest('POST', '/ucp/checkout-sessions', ['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 1]]], 'key-' . uniqid()));
         self::assertIsString($other['id'] ?? null);
-        $second = $checkouts->handover($other['id']);
+        $second = $checkouts->handover($this->handoverOf($other['id']));
         self::assertIsString($second);
         self::assertFalse($joins->joinTo($second, new CartOwner(null)));
         self::assertFalse($joins->joinTo($second, new CartOwner($second)), 'nor is a cart joined to itself');
@@ -383,20 +405,20 @@ final class ShoppersAgentsTest extends RestTestCase
             self::assertSame('requires_escalation', $made['status'] ?? null);
             $checkouts = self::kernel()->container()->get(AgentCheckouts::class);
             \assert($checkouts instanceof AgentCheckouts);
-            $token = $checkouts->handover($id);
+            $token = $checkouts->handover($this->handoverOf($id));
             self::assertIsString($token);
 
             // The buyer opens the link logged in: reading the cart changes nothing, the page claims it (ClaimedCart)
             // and the agent's cart joins their account's.
             self::assertCount(1, $reads->contents(new CartOwner($token, $user))->lines ?? []);
-            self::assertSame($token, $checkouts->handover($id), 'not claimed by reading it');
+            self::assertSame($token, $checkouts->handover($this->handoverOf($id)), 'not claimed by reading it');
             $claimed = $claims->claim(new CartOwner($token, $user));
             self::assertIsString($claimed);
             $merged = $reads->contents(new CartOwner($claimed, $user));
             self::assertNotNull($merged);
             self::assertCount(2, $merged->lines);
-            self::assertNull($checkouts->handover($id), 'the cart has a new token, which the link does not hand out');
-            self::assertTrue($checkouts->isWithBuyer($id), 'the link opens their checkout');
+            self::assertNull($checkouts->handover($this->handoverOf($id)), 'the cart has a new token, which the link does not hand out');
+            self::assertTrue($checkouts->isWithBuyer($this->handoverOf($id)), 'the link opens their checkout');
             self::assertSame('shopper@example.com', $checkouts->given($merged->cartId)['email'] ?? null, 'their checkout starts with what the agent gave');
 
             $seen = $this->body($this->ucpRequest('GET', '/ucp/checkout-sessions/' . $id));
@@ -410,10 +432,11 @@ final class ShoppersAgentsTest extends RestTestCase
             self::assertCount(2, $reads->contents(new CartOwner(null, $user))->lines ?? []);
 
             // The order placed from the account's cart completes it.
-            $placing->placing($merged->cartId, 4343);
+            $order = $this->ordered();
+            $placing->placing($merged->cartId, $order);
             $done = $this->body($this->ucpRequest('GET', '/ucp/checkout-sessions/' . $id));
             self::assertSame('completed', $done['status'] ?? null);
-            self::assertSame('4343', self::at($done, 'order', 'id'));
+            self::assertSame((string) $order, self::at($done, 'order', 'id'));
         } finally {
             require_once ABSPATH . 'wp-admin/includes/user.php';
             wp_delete_user($user);
@@ -440,7 +463,7 @@ final class ShoppersAgentsTest extends RestTestCase
             self::assertIsString($id);
             $checkouts = self::kernel()->container()->get(AgentCheckouts::class);
             \assert($checkouts instanceof AgentCheckouts);
-            $token = $checkouts->handover($id);
+            $token = $checkouts->handover($this->handoverOf($id));
             self::assertIsString($token);
             $claimed = $claims->claim(new CartOwner($token, $user));
             self::assertIsString($claimed);
@@ -717,20 +740,20 @@ final class ShoppersAgentsTest extends RestTestCase
         try {
             $id = $call('create_checkout', $items, 'de-CH, de;q=0.9');
             $id = \is_string($id['id'] ?? null) ? $id['id'] : '';
-            self::assertSame('de', $checkouts->languageOf($id), 'by Accept-Language, as the shop names the language');
-            self::assertSame(get_permalink($german), $handover->checkoutUrl($id), 'the checkout\'s translation');
+            self::assertSame('de', $checkouts->languageOf($this->handoverOf($id)), 'by Accept-Language, as the shop names the language');
+            self::assertSame(get_permalink($german), $handover->checkoutUrl($this->handoverOf($id)), 'the checkout\'s translation');
 
             $call('update_checkout', ['id' => $id, 'checkout' => $items + ['context' => ['language' => 'ja']]]);
-            self::assertSame('de', $checkouts->languageOf($id), 'a language the shop has not is not kept');
+            self::assertSame('de', $checkouts->languageOf($this->handoverOf($id)), 'a language the shop has not is not kept');
             $call('update_checkout', ['id' => $id, 'checkout' => $items]);
-            self::assertSame('de', $checkouts->languageOf($id), 'nor is it forgotten when none is named');
+            self::assertSame('de', $checkouts->languageOf($this->handoverOf($id)), 'nor is it forgotten when none is named');
 
             $plain = $call('create_checkout', $items);
             $plain = \is_string($plain['id'] ?? null) ? $plain['id'] : '';
-            self::assertNull($checkouts->languageOf($plain));
-            self::assertSame(get_permalink($checkoutPage), $handover->checkoutUrl($plain), 'the shop\'s own');
+            self::assertNull($checkouts->languageOf($this->handoverOf($plain)));
+            self::assertSame(get_permalink($checkoutPage), $handover->checkoutUrl($this->handoverOf($plain)), 'the shop\'s own');
             $raw = $call('create_checkout', $items + ['context' => ['language' => 'xx-evil']]);
-            self::assertNull($checkouts->languageOf(\is_string($raw['id'] ?? null) ? $raw['id'] : ''), 'no tag of the agent\'s is kept as written');
+            self::assertNull($checkouts->languageOf($this->handoverOf(\is_string($raw['id'] ?? null) ? $raw['id'] : '')), 'no tag of the agent\'s is kept as written');
         } finally {
             $plugin->setValue($content, $was);
         }
@@ -883,7 +906,10 @@ final class ShoppersAgentsTest extends RestTestCase
             self::assertSame([401, 'signature_invalid'], [$forged->get_status(), $this->body($forged)['code'] ?? null], 'another key under the agent\'s key id');
             $unknown = $this->signedRequest(new SigningAgent('nobody'), 'POST', '/ucp/checkout-sessions', $body);
             self::assertSame([401, 'key_not_found'], [$unknown->get_status(), $this->body($unknown)['code'] ?? null]);
-            self::assertSame('incomplete', $this->body($this->ucpRequest('GET', '/ucp/checkout-sessions/' . $id))['status'] ?? null, 'nothing a refused request asked for was done; an unsigned one is taken still');
+            self::assertSame('incomplete', $this->body($this->signedRequest($agent, 'GET', '/ucp/checkout-sessions/' . $id))['status'] ?? null, 'nothing a refused request asked for was done');
+            // PLAN 1331: a session a signed request made is no session to an unsigned one, which is taken still for its own.
+            self::assertSame(404, $this->ucpRequest('GET', '/ucp/checkout-sessions/' . $id)->get_status());
+            self::assertSame(201, $this->ucpRequest('POST', '/ucp/checkout-sessions', $body, 'key-' . uniqid())->get_status());
 
             $this->actAs('administrator');
             $set = $this->request('PUT', '/agent-commerce', ['signatures_required' => true], nonce: true);
@@ -993,12 +1019,12 @@ final class ShoppersAgentsTest extends RestTestCase
             $asked();
             $checkouts = self::kernel()->container()->get(AgentCheckouts::class);
             \assert($checkouts instanceof AgentCheckouts);
-            self::assertSame('USD', $checkouts->currencyOf($id), 'the buyer\'s browser gets it with the cart');
+            self::assertSame('USD', $checkouts->currencyOf($this->handoverOf($id)), 'the buyer\'s browser gets it with the cart');
 
             $plain = $this->body($this->ucpRequest('POST', '/ucp/checkout-sessions', $items + ['context' => ['currency' => 'JPY']], 'key-' . uniqid()));
             self::assertSame(['EUR', 1250], [$plain['currency'] ?? null, self::at($plain, 'line_items', 0, 'item', 'price')], 'the shop\'s own otherwise');
             self::assertIsString($plain['id'] ?? null);
-            self::assertNull($checkouts->currencyOf($plain['id']));
+            self::assertNull($checkouts->currencyOf($this->handoverOf($plain['id'])));
         } finally {
             $asked();
             delete_option('orillacart_currencies');

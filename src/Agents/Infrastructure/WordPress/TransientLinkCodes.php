@@ -54,12 +54,12 @@ final readonly class TransientLinkCodes implements LinkCodes
     }
 
     /**
-     * @return array{client: string, redirect: string, challenge: string, customer: int, scopes: list<string>}|null
+     * @return array{client: string, redirect: string, challenge: string, customer: int, scopes: list<string>, issued: int}|null
      */
     private static function grant(mixed $kept): ?array
     {
         if (!\is_array($kept) || !\is_string($kept['client'] ?? null) || !\is_string($kept['redirect'] ?? null) || !\is_string($kept['challenge'] ?? null)
-            || !\is_int($kept['customer'] ?? null) || !\is_array($kept['scopes'] ?? null)) {
+            || !\is_int($kept['customer'] ?? null) || !\is_array($kept['scopes'] ?? null) || !\is_int($kept['issued'] ?? null)) {
             return null;
         }
 
@@ -69,6 +69,7 @@ final readonly class TransientLinkCodes implements LinkCodes
             'challenge' => $kept['challenge'],
             'customer' => $kept['customer'],
             'scopes' => array_values(array_filter($kept['scopes'], \is_string(...))),
+            'issued' => $kept['issued'],
         ];
     }
 }

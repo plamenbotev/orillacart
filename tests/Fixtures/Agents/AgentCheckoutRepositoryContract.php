@@ -46,6 +46,23 @@ abstract class AgentCheckoutRepositoryContract extends TestCase
         self::assertNull($checkouts->find('not-a-session'), 'what cannot be an id is none');
     }
 
+    /** PLAN 1331: the buyer's link names a session by its handover id, and never by its own. */
+    public function testASessionIsFoundByWhatTheBuyersLinkNames(): void
+    {
+        $session = $this->session(self::CART, '2030-01-01 10:00:00');
+        $session->provenBySignature();
+        $session->show(['line_items' => [['item' => ['id' => 'prod_10'], 'quantity' => 2], ['item' => ['id' => 'prod_10'], 'quantity' => 1]]]);
+        $this->saved($session);
+        $this->forget();
+        $checkouts = $this->checkouts();
+
+        $found = self::kept($checkouts->forHandover($session->handoverId()));
+        self::assertSame([$session->id(), true, ['prod_10' => 3]], [$found->id(), $found->isProven(), $found->items()]);
+        self::assertNull($checkouts->forHandover($session->id()));
+        self::assertNull($checkouts->forHandover($this->session(self::CART, '2030-01-01 10:00:00')->handoverId()));
+        self::assertNull($checkouts->forHandover(''));
+    }
+
     public function testACartsNewestSessionEverySessionOldestFirstAndAnOrdersSessions(): void
     {
         $newest = $this->session(self::CART, '2030-01-01 12:00:00');

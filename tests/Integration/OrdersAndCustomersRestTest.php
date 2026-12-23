@@ -620,16 +620,14 @@ final class OrdersAndCustomersRestTest extends RestTestCase
         self::assertSame('Deletes the tax group "Described books" for good.', $this->described('delete_tax_group', ['id' => $group]));
         self::assertStringStartsWith("Deletes the order #{$number} (ada@example.com) for good.", (string) $this->described('delete_order', ['id' => $number]));
         self::assertSame('Moves the product "Lamp" to the trash: it is no longer sold or shown, and placed orders keep it. It can be brought back as a draft.', $this->described('trash_product', ['id' => $this->lamp]));
-        self::assertSame('Removes the download of "Guide" for good.', $this->described('remove_download', ['id' => $this->guide, 'file' => 'abc']), 'something listed in another thing names that thing');
+        self::assertSame('Removes the download abc of "Guide" for good.', $this->described('remove_download', ['id' => $this->guide, 'file' => 'abc']), 'something listed in another thing names that thing');
         $settings = $this->data($this->request('GET', '/settings'));
-        self::assertSame(
-            "Changes the shop's settings:\n• return days: " . (\is_int($settings['return_days']) ? $settings['return_days'] : 'none') . ' → 99',
-            $this->described('update_settings', ['return_days' => 99, 'catalog_only' => $settings['catalog_only']]),
-            'only what changes',
-        );
+        $said = (string) $this->described('update_settings', ['return_days' => 99, 'catalog_only' => $settings['catalog_only']]);
+        self::assertStringContainsString('• return days: ' . (\is_int($settings['return_days']) ? $settings['return_days'] : 'none') . ' → 99', $said);
+        self::assertStringNotContainsString('catalog only', $said, 'only what changes');
         $stockroom = $this->id($this->request('POST', '/stockrooms', ['name' => 'Plovdiv'], nonce: true));
         self::assertSame('Deletes the stockroom "Plovdiv" for good.', $this->described('delete_stockroom', ['id' => $stockroom]), 'named by its list, which has no read of one');
-        self::assertNull($this->described('delete_tax_group', ['id' => 999999]), 'nothing to name: the tool\'s own words stand');
+        self::assertStringContainsString('may be gone already', (string) $this->described('delete_tax_group', ['id' => 999999]), 'nothing to name');
     }
 
     /**

@@ -19,6 +19,7 @@ use OrillaCartExtensions\Packages\Application\Dto\EnablePackage;
 use OrillaCartExtensions\Packages\Application\Dto\InstallPackage;
 use OrillaCartExtensions\Packages\Application\Dto\ListedExtension;
 use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
+use OrillaCartExtensions\Packages\Application\Dto\PackageArchive;
 use OrillaCartExtensions\Packages\Application\Dto\PackageDetails;
 use OrillaCartExtensions\Packages\Application\Dto\PackageExport;
 use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
@@ -514,6 +515,22 @@ final readonly class PackageService
     public function installArchive(string $path, bool $replace = false, bool $keepSecrets = false, ?string $expected = null): ArchiveInstalled
     {
         $archive = $this->archives()->read($path);
+        $export = self::exportIn($archive);
+        $id = $export->id;
+        if ($expected !== null && $id !== $expected) {
+            throw new PackageRuleViolation('The zip is the extension "%1$s", not "%2$s": it replaces only the extension it names.', 'orillacart_extension_zip_other', values: [$id, $expected]);
+        }
+
+        return new ArchiveInstalled($this->import($export, $replace, $keepSecrets), $archive->skipped);
+    }
+
+    /**
+     * The extension a zip holds, named by its extension.json, else by its `extension` block.
+     *
+     * @throws PackageRuleViolation for one that names none
+     */
+    private static function exportIn(PackageArchive $archive): PackageExport
+    {
         $manifest = $archive->manifest ?? [];
         [$id, $name, $version] = [self::text($manifest['id'] ?? null), self::text($manifest['name'] ?? null), self::text($manifest['version'] ?? null)];
         if ($id === '') {
@@ -523,12 +540,8 @@ final readonly class PackageService
         if ($id === '') {
             throw new PackageRuleViolation('The zip names no extension: its scripts need an `extension "id" { name: "…" }` block, or the zip an extension.json with the id.', 'orillacart_extension_zip_unnamed');
         }
-        if ($expected !== null && $id !== $expected) {
-            throw new PackageRuleViolation('The zip is the extension "%1$s", not "%2$s": it replaces only the extension it names.', 'orillacart_extension_zip_other', values: [$id, $expected]);
-        }
-        $export = new PackageExport($id, $name !== '' ? $name : $id, $version, $archive->files, translations: PackageTranslations::given($manifest['translations'] ?? []));
 
-        return new ArchiveInstalled($this->import($export, $replace, $keepSecrets), $archive->skipped);
+        return new PackageExport($id, $name !== '' ? $name : $id, $version, $archive->files, translations: PackageTranslations::given($manifest['translations'] ?? []));
     }
 
     /** The extension as a zip: its files and an extension.json with its id, name, version and translations. */
@@ -718,6 +731,86 @@ final readonly class PackageService
 
             return true;
         });
+    }
+
+    /**
+     * What replacing an installed extension's files would change, for the owner who is asked: each file added, changed
+     * and removed, with a fingerprint of what it becomes. Null for an extension the shop does not have.
+     */
+    public function replaceSummary(string $slug, PackageExport $export): ?string
+    {
+        $package = $this->packages->find($slug);
+        if ($package === null) {
+            return null;
+        }
+        $was = [];
+        foreach ($package->files() as $file) {
+            $was[$file->path()] = $file->content();
+        }
+        $lines = [
+            \sprintf('Replaces the files of the extension "%s" (%s) by those of "%s"%s. Its secrets are forgotten and are to be entered again. %s', $package->name(), $slug, $export->name, $export->version === '' ? '' : " {$export->version}", $package->state() === PackageState::Enabled ? 'It keeps running its old files until it is enabled again.' : 'It is not running.'),
+        ];
+        foreach ($export->files as $path => $content) {
+            if (($was[$path] ?? null) !== $content) {
+                $lines[] = (isset($was[$path]) ? '- changed: ' : '- added: ') . $path . ' (' . substr(hash('sha256', $content), 0, 16) . ')';
+            }
+        }
+        foreach (array_keys(array_diff_key($was, $export->files)) as $path) {
+            $lines[] = '- removed: ' . $path;
+        }
+        if (\count($lines) === 1) {
+            $lines[] = 'Its files are the same as now.';
+        }
+        foreach ($export->translations as $key => $byLocale) {
+            foreach ($byLocale as $locale => $forms) {
+                $lines[] = "- its word {$key} in {$locale}: " . implode(' | ', \is_array($forms) ? array_map(strval(...), array_filter($forms, is_scalar(...))) : [$forms]);
+            }
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * As replaceSummary(), of a zip as it lies on the disk.
+     *
+     * @throws PackageRuleViolation for a zip that is refused
+     */
+    public function archiveSummary(string $slug, string $path): ?string
+    {
+        return $this->replaceSummary($slug, self::exportIn($this->archives()->read($path)));
+    }
+
+    /**
+     * What saving settings would change, from what each is to what it becomes; of a secret only that it changes.
+     *
+     * @param array<array-key, mixed> $settings
+     */
+    public function settingsSummary(string $slug, array $settings): ?string
+    {
+        $package = $this->packages->find($slug);
+        if ($package === null) {
+            return null;
+        }
+        $lines = [\sprintf('Changes the settings of the extension "%s" (%s):', $package->name(), $slug)];
+        $declared = array_column($this->view($package, $this->compile($package), false)->settings ?? [], null, 'key');
+        $said = static fn(mixed $value): string => match (true) {
+            \is_bool($value) => $value ? 'yes' : 'no',
+            \is_scalar($value) && (string) $value !== '' => (string) $value,
+            default => 'none',
+        };
+        foreach ($settings as $key => $value) {
+            $setting = $declared[$key] ?? null;
+            $label = $setting === null ? (string) $key : \sprintf('%s (%s)', \is_string($setting['label'] ?? null) ? $setting['label'] : $key, $key);
+            $lines[] = '- ' . $label . ': ' . match (true) {
+                $setting === null => 'not a setting it has',
+                $setting['type'] !== Setting::SECRET => $said($setting['value'] ?? null) . ' → ' . $said($value),
+                $value === false => 'cleared',
+                $value === '' || $value === null => 'as it is',
+                default => 'a new value, not shown',
+            };
+        }
+
+        return implode("\n", $lines);
     }
 
     /**

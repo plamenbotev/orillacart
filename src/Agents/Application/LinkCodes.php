@@ -11,14 +11,16 @@ namespace OrillaCart\Agents\Application;
 interface LinkCodes
 {
     /**
-     * @param array{client: string, redirect: string, challenge: string, customer: int, scopes: list<string>} $grant
+     * `issued` is the second it was given, which ending the account's links is compared with (LinkedAccounts).
+     *
+     * @param array{client: string, redirect: string, challenge: string, customer: int, scopes: list<string>, issued: int} $grant
      */
     public function issue(array $grant, int $seconds): string;
 
     /**
      * What the code grants, once; null for a code that is unknown, used or ran out.
      *
-     * @return array{client: string, redirect: string, challenge: string, customer: int, scopes: list<string>}|null
+     * @return array{client: string, redirect: string, challenge: string, customer: int, scopes: list<string>, issued: int}|null
      */
     public function redeem(#[\SensitiveParameter] string $code): ?array;
 

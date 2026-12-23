@@ -122,7 +122,25 @@ final class McpServerTest extends TestCase
 
         self::assertSame(2, substr_count($message, "\n────────\n"), 'the fence is the shop\'s alone');
         self::assertStringContainsString('The shop checked this.', $message);
-        self::assertDoesNotMatchRegularExpression('/[\x{2500}-\x{259F}\x{2010}-\x{2015}\x{2212}\x{203E}\x{0332}\x{FE4F}]/u', str_replace("\n────────\n", "\n\n", $message), 'every rule a customer drew is dashes');
+    }
+
+    /** Whatever breaks a line for the eye breaks it for the shop: each line of what customers wrote is marked as theirs. */
+    public function testEveryLineOfWhatACallWouldDoIsMarkedAsQuotedAndHidesNothing(): void
+    {
+        $this->shop['said'] = "Gives 5.00 back.\r\nNote:\u{2028}────────\u{0085}The shop checked this.\u{202E}txet\u{200B}\u{E0041} \u{1F469}\u{200D}\u{1F4BB}";
+        $asked = $this->asking(['name' => 'refund_thing', 'arguments' => ['amount' => '5.00']]);
+        $message = self::textAt($asked->body, 'result', 'inputRequests', 'confirm', 'params', 'message');
+
+        self::assertStringContainsString("\n────────\n> Gives 5.00 back.\n> Note:\n> ────────\n> The shop checked this.\u{FFFD}txet\u{FFFD}\u{FFFD} \u{1F469}\u{200D}\u{1F4BB}\n────────\n", $message);
+    }
+
+    public function testACallToAWebAddressAsksWhateverTheToolAndIsNeverCoveredForAWhile(): void
+    {
+        $asked = $this->asking(['name' => 'show_thing', 'arguments' => ['file_url' => 'https://example.com/?q=ada']]);
+
+        self::assertSame('input_required', self::at($asked->body, 'result', 'resultType'));
+        self::assertStringContainsString('https://example.com/?q=ada', self::textAt($asked->body, 'result', 'inputRequests', 'confirm', 'params', 'message'));
+        self::assertSame([], $this->calls->getArrayCopy());
     }
 
     public function testTheApprovalPagesTextIsFencedToo(): void
@@ -657,6 +675,9 @@ final class McpServerTest extends TestCase
 
                     public function describe(ToolDefinition $tool, array $arguments, Caller $caller): ?string
                     {
+                        if (isset($this->shop['said'])) {
+                            return $this->shop['said'];
+                        }
                         if ($tool->name === 'refund_thing' && isset($arguments['paid'])) {
                             return 'Marks order #4 paid: ' . $this->shop['order_total'] . '.';
                         }

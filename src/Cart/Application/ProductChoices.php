@@ -69,6 +69,11 @@ final readonly class ProductChoices
             bundleChoices: $command->bundleChoices,
             personalisation: $command->personalisation,
         );
+        // Before anything of it is read out: a draft, a private or a protected product is none to a shopper, by its
+        // name, its options or its forms alike.
+        if (!$this->content->isPublished($command->productId)) {
+            throw new ProductNotFound($command->productId);
+        }
         $answers = $this->forms->productAnswers($command->productId, $this->content->termIds($command->productId)['categories'], $command->personalisation);
 
         return [$command, $answers, $this->quotes->quote(new QuoteRequest($command->productId, $command->optionIds, bundleChoices: $command->bundleChoices, extra: (string) FieldAnswers::price($answers)))];

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Search\Application\Dto;
 
 use OrillaCart\Search\Domain\SearchFilter;
+use OrillaCart\Shared\Validation\StaysWhenLeftOut;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -32,6 +33,7 @@ final readonly class SaveSearchFilter
          * @var array<string, string>|null
          */
         #[Assert\All([new Assert\Type('string')])]
+        #[StaysWhenLeftOut]
         public ?array $translations = null,
     ) {}
 }

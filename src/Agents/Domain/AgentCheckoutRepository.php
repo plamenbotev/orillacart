@@ -8,6 +8,9 @@ interface AgentCheckoutRepository
 {
     public function find(string $id): ?AgentCheckout;
 
+    /** The session a buyer's link names (AgentCheckout::handoverId()). */
+    public function forHandover(string $handoverId): ?AgentCheckout;
+
     /** The open session of a cart, if an agent made it. */
     public function forCart(int $cartId): ?AgentCheckout;
 

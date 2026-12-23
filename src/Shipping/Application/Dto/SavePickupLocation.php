@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Shipping\Application\Dto;
 
+use OrillaCart\Shared\Validation\StaysWhenLeftOut;
 use OrillaCart\Shipping\Domain\PickupLocation;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -33,6 +34,7 @@ final readonly class SavePickupLocation
          * @var array<string, array<string, string>>|null
          */
         #[Assert\Collection(fields: ['name' => new Assert\Optional([new Assert\All([new Assert\Type('string')])]), 'address' => new Assert\Optional([new Assert\All([new Assert\Type('string')])]), 'hours' => new Assert\Optional([new Assert\All([new Assert\Type('string')])])])]
+        #[StaysWhenLeftOut]
         public ?array $translations = null,
     ) {}
 }

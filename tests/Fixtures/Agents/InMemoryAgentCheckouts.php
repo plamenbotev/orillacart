@@ -26,6 +26,11 @@ final class InMemoryAgentCheckouts implements AgentCheckoutRepository
         return $this->sessions[$id] ?? null;
     }
 
+    public function forHandover(string $handoverId): ?AgentCheckout
+    {
+        return array_find($this->sessions, static fn(AgentCheckout $session): bool => $session->handoverId() === $handoverId);
+    }
+
     public function forCart(int $cartId): ?AgentCheckout
     {
         $ofCart = array_values(array_filter($this->all(), static fn(AgentCheckout $session): bool => $session->shopCartId() === $cartId));

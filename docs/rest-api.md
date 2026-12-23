@@ -614,7 +614,7 @@ Adds a carrier checkout offers: with its own rates, priced by an add-on's shippi
   - `position` (int): 0 or more; default 0
   - `rates` (list<SaveShippingRate>)
   - `method` (string|null): matches `/^[a-z][a-z0-9_]{0,39}$/`
-  - `method_settings` (array)
+  - `method_settings` (array): stays when left out
   - `method_taxable` (bool): default true
   - `method_tax_group_id` (int|null): more than 0
   - `pickup_locations` (list<SavePickupLocation>): at most 100 items
@@ -622,7 +622,7 @@ Adds a carrier checkout offers: with its own rates, priced by an add-on's shippi
   - `delivery_min_days` (int|null): 0 to 60
   - `delivery_max_days` (int|null): 0 to 60
   - `classes_kept_to_their_rates` (bool): default false
-  - `translations` (array|null)
+  - `translations` (array|null): stays when left out
 
 ### `GET /carriers/{id}`
 
@@ -641,7 +641,7 @@ Changes a carrier: its name, whether checkout offers it, its position, and its w
   - `position` (int): 0 or more; default 0
   - `rates` (list<SaveShippingRate>)
   - `method` (string|null): matches `/^[a-z][a-z0-9_]{0,39}$/`
-  - `method_settings` (array)
+  - `method_settings` (array): stays when left out
   - `method_taxable` (bool): default true
   - `method_tax_group_id` (int|null): more than 0
   - `pickup_locations` (list<SavePickupLocation>): at most 100 items
@@ -649,7 +649,7 @@ Changes a carrier: its name, whether checkout offers it, its position, and its w
   - `delivery_min_days` (int|null): 0 to 60
   - `delivery_max_days` (int|null): 0 to 60
   - `classes_kept_to_their_rates` (bool): default false
-  - `translations` (array|null)
+  - `translations` (array|null): stays when left out
 
 ### `DELETE /carriers/{id}`
 
@@ -885,7 +885,7 @@ The shop adds a coupon code, or an automatic discount that needs no code, with i
   - `free_shipping_every_rate` (bool): default false
   - `adds_items` (bool): default true
   - `advertised` (bool|null)
-  - `translations` (array|null)
+  - `translations` (array|null): stays when left out
 
 ### `GET /coupons/{id}`
 
@@ -931,7 +931,7 @@ Changes a coupon's code, amount and rules; placed orders keep the code and amoun
   - `free_shipping_every_rate` (bool): default false
   - `adds_items` (bool): default true
   - `advertised` (bool|null)
-  - `translations` (array|null)
+  - `translations` (array|null): stays when left out
 
 ### `DELETE /coupons/{id}`
 
@@ -1020,8 +1020,8 @@ Sets whether customers can, must or cannot have accounts, and whether guests can
 - Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `accounts` (string): required; one of optional, required, disabled
-  - `guest_orders` (bool|null)
-  - `roles` (array|null): each at most 100 characters; at most 50 items
+  - `guest_orders` (bool|null): stays when left out
+  - `roles` (array|null): each at most 100 characters; at most 50 items; stays when left out
 
 ## /customers
 
@@ -1816,7 +1816,7 @@ Corrects the customer's email, billing and shipping addresses and checkout answe
   - `email` (string): required; not empty; an email; at most 200 characters
   - `billing` (AddressData): required
   - `shipping_address` (AddressData|null)
-  - `fields` (array): each at most 2000 characters
+  - `fields` (array): each at most 2000 characters; stays when left out
 
 ### `PUT /orders/{id}/customer`
 
@@ -1857,7 +1857,7 @@ Changes the items of an order on hold, and how it ships: the old items' stock is
 - Body (JSON):
   - `items` (list<EditedItem>): required; at least 1 items
   - `shipping_option` (string|null): matches `/^(rate:[1-9]\d{0,9}|carrier:[1-9]\d{0,9}:[a-z0-9_]{1,40}|pickup:[1-9]\d{0,9}:[a-z0-9][a-z0-9-]{0,39})$/`
-  - `pickup_point` (string|null): at most 64 characters
+  - `pickup_point` (string|null): at most 64 characters; stays when left out
 
 ### `POST /orders/{id}/notes`
 
@@ -1997,11 +1997,11 @@ Sets up a payment method: its name, whether checkout offers it and where, its fe
   - `countries` (list<string>)
   - `instructions` (string): at most 5000 characters
   - `receipt_note` (string): at most 5000 characters
-  - `settings` (array)
+  - `settings` (array): stays when left out
   - `fee` (string): matches `/^\d{1,11}(\.\d{1,4})?$/`; default '0'
   - `fee_percent` (string): matches `/^\d{1,3}(\.\d{1,4})?$/`; at most 100; default '0'
   - `fee_label` (string): at most 100 characters
-  - `translations` (array|null)
+  - `translations` (array|null): stays when left out
 
 ### `POST /payment-methods/{gateway}/test`
 
@@ -2160,7 +2160,7 @@ Saves a product's shop details all at once: price, sale, tax, stock, shipping, i
   - `bundle` (SaveBundle|null)
   - `low_stock_threshold` (int|null): 0 or more
   - `tax_code` (string|null): matches `/^[A-Za-z0-9][A-Za-z0-9._:-]{0,39}$/`
-  - `updated_at` (string|null)
+  - `updated_at` (string|null): stays when left out
 
 ### `POST /products/{id}/bundle-quote`
 
@@ -2521,7 +2521,7 @@ Switches the search engine after checking OpenSearch answers; the view says what
   - `engine` (string): required; one of database, opensearch
   - `host` (string): at most 300 characters
   - `username` (string): at most 200 characters
-  - `password` (string): at most 200 characters
+  - `password` (string): at most 200 characters; stays when left out
   - `index` (string): at most 100 characters; default 'orillacart'
   - `clear_password` (bool): default false
 
@@ -2549,7 +2549,7 @@ Adds a filter shoppers see in the shop, over the product attributes with the nam
   - `key` (string): required; matches `/^[a-z0-9][a-z0-9_-]{0,39}$/`
   - `attributes` (list<string>): required; 1 to 20 items; each at most 100 characters
   - `position` (int): 0 or more; default 0
-  - `translations` (array|null)
+  - `translations` (array|null): stays when left out
 
 ### `GET /search-filters/attributes`
 
@@ -2567,7 +2567,7 @@ Changes a search filter's label, key, attributes or position.
   - `key` (string): required; matches `/^[a-z0-9][a-z0-9_-]{0,39}$/`
   - `attributes` (list<string>): required; 1 to 20 items; each at most 100 characters
   - `position` (int): 0 or more; default 0
-  - `translations` (array|null)
+  - `translations` (array|null): stays when left out
 
 ### `DELETE /search-filters/{id}`
 
@@ -2949,7 +2949,7 @@ Replaces the storefront's settings: product data for search engines, sharing tag
   - `notice_link` (string): at most 2000 characters
   - `notice_link_label` (string): at most 60 characters
   - `notice_dismissible` (bool): default true
-  - `notice_translations` (array|null)
+  - `notice_translations` (array|null): stays when left out
 
 ## /tax
 
@@ -3113,7 +3113,7 @@ Replaces the tax settings: by which address the shop taxes, whether prices inclu
   - `price_suffix` (string): at most 80 characters; matches `/^[^<>\x00-\x1F]*$/`
   - `same_price_everywhere` (bool): default true
   - `shipping_taxed_as_items` (bool): default false
-  - `eu_threshold` (string|null): matches `/^\d{1,12}(\.\d{1,2})?$/`
+  - `eu_threshold` (string|null): matches `/^\d{1,12}(\.\d{1,2})?$/`; stays when left out
 
 ## /test-data
 
@@ -3144,67 +3144,67 @@ The translations of some of a type's objects, by object id, field and locale; no
 
 ### `POST /ucp/carts`
 
-UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key and is counted per caller; reads are not counted.
+UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key. Every request is counted per caller before anything is read or kept for it, reads by GET under a larger limit of their own.
 
 - Who: the payment provider, signed
 
 ### `GET /ucp/carts/{id}`
 
-UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key and is counted per caller; reads are not counted.
+UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key. Every request is counted per caller before anything is read or kept for it, reads by GET under a larger limit of their own.
 
 - Who: the payment provider, signed
 
 ### `PUT /ucp/carts/{id}`
 
-UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key and is counted per caller; reads are not counted.
+UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key. Every request is counted per caller before anything is read or kept for it, reads by GET under a larger limit of their own.
 
 - Who: the payment provider, signed
 
 ### `POST /ucp/carts/{id}/cancel`
 
-UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key and is counted per caller; reads are not counted.
+UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key. Every request is counted per caller before anything is read or kept for it, reads by GET under a larger limit of their own.
 
 - Who: the payment provider, signed
 
 ### `POST /ucp/catalog/lookup`
 
-UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key and is counted per caller; reads are not counted.
+UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key. Every request is counted per caller before anything is read or kept for it, reads by GET under a larger limit of their own.
 
 - Who: the payment provider, signed
 
 ### `POST /ucp/catalog/search`
 
-UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key and is counted per caller; reads are not counted.
+UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key. Every request is counted per caller before anything is read or kept for it, reads by GET under a larger limit of their own.
 
 - Who: the payment provider, signed
 
 ### `POST /ucp/checkout-sessions`
 
-UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key and is counted per caller; reads are not counted.
+UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key. Every request is counted per caller before anything is read or kept for it, reads by GET under a larger limit of their own.
 
 - Who: the payment provider, signed
 
 ### `GET /ucp/checkout-sessions/{id}`
 
-UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key and is counted per caller; reads are not counted.
+UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key. Every request is counted per caller before anything is read or kept for it, reads by GET under a larger limit of their own.
 
 - Who: the payment provider, signed
 
 ### `PUT /ucp/checkout-sessions/{id}`
 
-UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key and is counted per caller; reads are not counted.
+UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key. Every request is counted per caller before anything is read or kept for it, reads by GET under a larger limit of their own.
 
 - Who: the payment provider, signed
 
 ### `POST /ucp/checkout-sessions/{id}/cancel`
 
-UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key and is counted per caller; reads are not counted.
+UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key. Every request is counted per caller before anything is read or kept for it, reads by GET under a larger limit of their own.
 
 - Who: the payment provider, signed
 
 ### `POST /ucp/checkout-sessions/{id}/complete`
 
-UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key and is counted per caller; reads are not counted.
+UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key. Every request is counted per caller before anything is read or kept for it, reads by GET under a larger limit of their own.
 
 - Who: the payment provider, signed
 
@@ -3240,7 +3240,7 @@ The token and revocation endpoints of account linking (design 76): a code and it
 
 ### `GET /ucp/orders/{id}`
 
-UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key and is counted per caller; reads are not counted.
+UCP's REST binding (design 75): the catalogue's search and lookup, checkout sessions, and their orders. Agents call it server to server, as payment providers call their webhooks, so it carries no nonce (signed: the action checks what it needs), and it acts for no one: a session is its own cart, never the caller's cookies' or account's. Every change names an Idempotency-Key. Every request is counted per caller before anything is read or kept for it, reads by GET under a larger limit of their own.
 
 - Who: the payment provider, signed
 
@@ -3436,7 +3436,7 @@ The objects fields above take.
 - `required` (bool): default false
 - `price_hidden` (bool): default false
 - `id` (int|null): more than 0
-- `translations` (array|null)
+- `translations` (array|null): stays when left out
 - `in_specifications` (bool): default true
 
 ### SaveBundle
@@ -3474,7 +3474,7 @@ The objects fields above take.
 - `label` (string): required; not empty; at most 100 characters
 - `value` (string): at most 40 characters
 - `price` (string|null): matches `/^\d{1,11}(\.\d{1,4})?$/`
-- `translations` (array|null)
+- `translations` (array|null): stays when left out
 
 ### SaveFieldCondition
 
@@ -3501,7 +3501,7 @@ The objects fields above take.
 - `types` (list<string>): each one of image/jpeg, image/png, image/webp, image/gif, application/pdf
 - `largest` (int): 1 to 20; default 10
 - `pdf_links` (bool): default false
-- `translations` (array|null): collection
+- `translations` (array|null): collection; stays when left out
 
 ### SaveNexusThreshold
 
@@ -3515,7 +3515,7 @@ The objects fields above take.
 - `adjustment` (string): matches `/^-?\d{1,11}(\.\d{1,4})?$/`; default '0'
 - `id` (int|null): more than 0
 - `adjustment_kind` (string): one of amount, percent; default 'amount'
-- `translations` (array|null)
+- `translations` (array|null): stays when left out
 
 ### SaveParcel
 
@@ -3529,7 +3529,7 @@ The objects fields above take.
 - `address` (string): required; not empty; at most 255 characters
 - `hours` (string): at most 255 characters
 - `fee` (string): matches `/^\d{1,14}(\.\d{1,4})?$/`; default '0'
-- `translations` (array|null): collection
+- `translations` (array|null): collection; stays when left out
 
 ### SaveRange
 
@@ -3562,7 +3562,7 @@ The objects fields above take.
 - `excluded_regions` (list<string>)
 - `excluded_postcodes` (list<string>): each at most 30 characters
 - `items` (SaveRange|null)
-- `translations` (array|null)
+- `translations` (array|null): stays when left out
 
 ### SetStockLevel
 
