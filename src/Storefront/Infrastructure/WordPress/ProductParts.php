@@ -8,24 +8,20 @@ use OrillaCart\Catalog\Application\Dto\OfferedVariation;
 use OrillaCart\Catalog\Application\Dto\ProductOffer;
 use OrillaCart\Catalog\Application\ProductTranslations;
 use OrillaCart\Catalog\Application\ShopCatalog;
-use OrillaCart\Catalog\Domain\ProductContent;
 use OrillaCart\Catalog\Domain\ProductNotFound;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
-use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\ProductGallery;
 use OrillaCart\Checkout\Application\ShownPrices;
-use OrillaCart\Forms\Application\ShopForms;
-use OrillaCart\Notifications\Domain\EmailKind;
-use OrillaCart\Notifications\Domain\EmailSettingsRepository;
 use OrillaCart\Reviews\Application\Dto\ReviewInvitationView;
 use OrillaCart\Reviews\Application\Reviews;
 use OrillaCart\Reviews\Application\ReviewTokens;
 use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Storefront\Application\StorefrontSettingsService;
+use OrillaCart\Storefront\Domain\WishlistPolicy;
 
 /**
- * The parts of a product's page, each rendered on the server: its pictures, price, the way to buy it, the
- * products beside it and its reviews. The product blocks show one part each wherever the template puts it; the
- * content filter (ProductPanel) shows them all below the description where the template has none of them.
+ * The parts of a product's page, each rendered on the server: its pictures, price, stock, the products beside it
+ * and its reviews. The product blocks show one part each, wherever the page's layout puts it (ProductPageLayout);
+ * the form that buys it is BuyingForm's.
  * Each part names its product (data-orillacart-for), so the script finds the price and the pictures to change
  * with the chosen variation anywhere on the page. Offers are kept for the request: a page shows several parts of
  * one product.
@@ -45,14 +41,10 @@ final class ProductParts
         private readonly ShopLinks $links,
         private readonly TemplateRenderer $templates,
         private readonly Shopper $shopper,
-        private readonly EmailSettingsRepository $emails,
         private readonly Reviews $reviews,
         private readonly Merchandise $merchandise,
         private readonly ProductCards $productCards,
         private readonly StorefrontSettingsService $storefront,
-        private readonly AnalyticsEvents $analytics,
-        private readonly ShopForms $forms,
-        private readonly ProductContent $content,
         private readonly ShownPrices $shownPrices,
         private readonly ProductTranslations $translations,
     ) {}
@@ -131,35 +123,19 @@ final class ProductParts
         return \is_string($_wp_current_template_content) && has_block(self::FORM_BLOCK, $_wp_current_template_content);
     }
 
-    /** All of them below the description, for a page whose template has none of the product blocks. */
-    public function whole(int $id): string
-    {
-        $offer = $this->offer($id);
-        if ($offer === null) {
-            return '';
-        }
-        $recentlyViewed = $this->storefront->current()->recentlyViewed;
-
-        return $this->templates->render('storefront/product.html.twig', $this->formVariables($offer) + [
-            'gallery' => $this->images($id),
-            'recently_viewed' => $recentlyViewed,
-        ]) . $this->analytics->viewItem($id, $offer)
-            . $this->row($id, 'upsells') . $this->row($id, 'related')
-            . ($recentlyViewed ? $this->recentlyViewed($id) : '')
-            . $this->reviews($id);
-    }
-
     /**
      * The large picture and the thumbnails; nothing for a product without pictures.
+     *
+     * @param bool $main false on a page that shows the large picture itself, as a classic theme does
      */
-    public function gallery(int $id): string
+    public function gallery(int $id, bool $main = true): string
     {
-        $images = $this->offer($id) === null ? [] : $this->images($id);
+        $images = $this->offer($id) === null ? [] : ProductPictures::of($id);
         if ($images === []) {
             return '';
         }
         // The page's main picture, in the first response: what search engines and the largest paint see.
-        $stage = wp_get_attachment_image($images[0]['id'], 'large', false, ['class' => 'orillacart-gallery__image', 'loading' => false, 'fetchpriority' => 'high']);
+        $stage = $main ? wp_get_attachment_image($images[0]['id'], 'large', false, ['class' => 'orillacart-gallery__image', 'loading' => false, 'fetchpriority' => 'high']) : '';
 
         return \sprintf('<div class="orillacart-product-gallery" data-orillacart-for="%d">%s</div>', $id, $this->templates->render('storefront/_product_gallery.html.twig', [
             'gallery' => $images,
@@ -216,6 +192,26 @@ final class ProductParts
         return $offer === null || $offer->downloads === [] ? '' : $this->templates->render('storefront/_product_downloads.html.twig', ['offer' => $offer]);
     }
 
+    /** What is in the box; nothing for a product that is no bundle. */
+    public function contents(int $id): string
+    {
+        $offer = $this->offer($id);
+
+        return $offer === null || $offer->contents === [] ? '' : $this->templates->render('storefront/_product_contents.html.twig', ['offer' => $offer]);
+    }
+
+    /**
+     * The button that saves it to the wishlist; nothing while the shop has no wishlists.
+     *
+     * @param bool $example for the editor, where no script shows it
+     */
+    public function wishlist(int $id, bool $example = false): string
+    {
+        $offer = $this->offer($id);
+
+        return $offer === null || $this->storefront->current()->wishlist === WishlistPolicy::Off ? '' : $this->templates->render('storefront/_product_wishlist.html.twig', ['offer' => $offer, 'example' => $example]);
+    }
+
     /**
      * The short description in the shopper's language, from the product's translation (design 51), with the place
      * where the script shows the chosen variation's text; nothing when neither has any.
@@ -249,30 +245,6 @@ final class ProductParts
     }
 
     /**
-     * The way to buy it. On the product's own page it marks the product viewed (recently viewed, analytics).
-     *
-     * @param array{contents?: bool, sku?: bool, stock?: bool, wishlist?: bool, downloads?: bool} $show
-     */
-    public function form(int $id, array $show = []): string
-    {
-        $offer = $this->offer($id);
-        if ($offer === null) {
-            return '';
-        }
-        $ownPage = is_singular(ProductPostType::NAME) && get_queried_object_id() === $id;
-        $viewed = $ownPage && $this->storefront->current()->recentlyViewed;
-
-        return \sprintf(
-            '<section class="orillacart-product orillacart-product--form" aria-label="%s" data-orillacart-for="%d"%s>%s</section>%s',
-            esc_attr__('Buy', 'orillacart'),
-            $id,
-            $viewed ? \sprintf(' data-orillacart-viewed="%d"', $id) : '',
-            $this->templates->render('storefront/_product_form.html.twig', $this->formVariables($offer) + ['show' => $show]),
-            $ownPage ? $this->analytics->viewItem($id, $offer) : '',
-        );
-    }
-
-    /**
      * A row of cards: the products the shop offers instead (upsells), or those like it (related).
      *
      * @param 'upsells'|'related' $kind
@@ -288,11 +260,6 @@ final class ProductParts
             'cart_url' => $this->links->pages()['cart'],
             'class' => $kind === 'upsells' ? 'orillacart-upsells' : 'orillacart-related',
         ]);
-    }
-
-    public function recentlyViewed(int $id): string
-    {
-        return $this->templates->render('storefront/_recently_viewed.html.twig', ['count' => Merchandise::SHOWN, 'exclude' => $id]);
     }
 
     /**
@@ -348,71 +315,5 @@ final class ProductParts
             'rating' => $rating,
             'url' => ($ownPage ? '' : (string) get_permalink($id)) . '#reviews',
         ]);
-    }
-
-    /**
-     * What the form and the script need.
-     *
-     * @return array<string, mixed>
-     */
-    private function formVariables(ProductOffer $offer): array
-    {
-        $storefront = $this->storefront->current();
-
-        return [
-            'offer' => $offer,
-            'variations' => array_map(fn(OfferedVariation $variation): array => [
-                'id' => $variation->id,
-                'option_ids' => $variation->optionIds,
-                'sku' => $variation->sku,
-                'for_sale' => $variation->forSale,
-                'available' => $variation->available,
-                'on_backorder' => $variation->onBackorder,
-                'sold_out' => $variation->soldOut,
-                'price' => $this->templates->render('storefront/_variation_price.html.twig', ['variation' => $variation]),
-                'image' => $this->images([(int) get_post_thumbnail_id($variation->id)])[0] ?? null,
-                'gallery' => $this->images(ProductGallery::of($variation->id)),
-                'description' => wp_strip_all_tags((string) get_post_field('post_excerpt', $variation->id)),
-            ], $offer->variations),
-            'cart_url' => $this->links->pages()['cart'],
-            'back_in_stock' => $this->emails->load()->sends(EmailKind::BackInStock),
-            'email' => is_user_logged_in() ? wp_get_current_user()->user_email : '',
-            'wishlist' => $storefront->wishlist->value,
-            'personalisation' => $this->forms->productFields($offer->id, $this->content->termIds($offer->id)['categories']),
-        ];
-    }
-
-    /**
-     * Media library images as the gallery and the script show them: the large picture and a thumbnail. With a
-     * product's id: its featured image, then its gallery.
-     *
-     * @param int|list<int> $ids
-     *
-     * @return list<array{id: int, src: string, srcset: string, sizes: string, alt: string, thumb: string}>
-     */
-    private function images(int|array $ids): array
-    {
-        if (\is_int($ids)) {
-            $ids = [(int) get_post_thumbnail_id($ids), ...ProductGallery::of($ids)];
-        }
-        $images = [];
-        foreach (array_unique($ids) as $id) {
-            $large = $id > 0 ? wp_get_attachment_image_src($id, 'large') : false;
-            $thumb = $id > 0 ? wp_get_attachment_image_src($id, 'thumbnail') : false;
-            if ($large === false || $thumb === false) {
-                continue;
-            }
-            $alt = get_post_meta($id, '_wp_attachment_image_alt', true);
-            $images[] = [
-                'id' => $id,
-                'src' => $large[0],
-                'srcset' => (string) wp_get_attachment_image_srcset($id, 'large'),
-                'sizes' => (string) wp_get_attachment_image_sizes($id, 'large'),
-                'alt' => \is_string($alt) ? $alt : '',
-                'thumb' => $thumb[0],
-            ];
-        }
-
-        return $images;
     }
 }

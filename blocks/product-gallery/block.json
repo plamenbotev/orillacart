@@ -21,6 +21,10 @@
 		"preview": {
 			"type": "boolean",
 			"default": false
+		},
+		"showMain": {
+			"type": "boolean",
+			"default": true
 		}
 	},
 	"usesContext": [

@@ -13,6 +13,12 @@ final class BlockMarkup
         return implode("\n", array_map(static fn(string $name): string => "<!-- wp:{$name} /-->", $names));
     }
 
+    /** Blocks their page cannot do without: the editor does not let them be removed. */
+    public static function needed(string ...$names): string
+    {
+        return implode("\n", array_map(static fn(string $name): string => "<!-- wp:{$name} {\"lock\":{\"remove\":true}} /-->", $names));
+    }
+
     /** A group that the shop's styles know by its class. */
     public static function group(string $class, string $inside): string
     {

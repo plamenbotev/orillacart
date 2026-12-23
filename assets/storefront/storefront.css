@@ -9,6 +9,8 @@
 .orillacart-product-price,
 .orillacart-product-rating,
 .orillacart-product-image,
+.orillacart-product-back-in-stock,
+.orillacart-wishlist,
 .orillacart-breadcrumbs,
 .orillacart-product-row,
 .orillacart-wishlist-list,
@@ -52,6 +54,7 @@
 
 /* An order, the checkout and the account read as a text does: their parts keep the margins of what is in them, and no
    others. */
+.orillacart-product .orillacart-part,
 .orillacart-receipt .orillacart-part,
 .orillacart-account .orillacart-part,
 .orillacart-checkout .orillacart-part {
@@ -67,6 +70,23 @@
 :has(> .orillacart-part:only-child:empty),
 :has(> [data-orillacart-region]:only-child:empty) {
 	display: none;
+}
+
+/* A classic theme's groups have a box inside, which is no part of the shop's rows and columns. */
+.wp-block-group[class*="orillacart-"] > .wp-block-group__inner-container {
+	display: contents;
+}
+
+.wp-block-group[class*="orillacart-"] > .wp-block-group__inner-container > * {
+	max-width: none !important;
+	margin-inline: 0 !important;
+}
+
+/* A theme may write a size on every picture itself, as Twenty Twenty-One does; the shop's lists size their own. */
+.orillacart-category-tile__image,
+.orillacart-product-card__image {
+	width: 100% !important;
+	height: auto !important;
 }
 
 /* The blocks of a page stand apart by its gap, whatever margins the theme gives blocks that follow each other. */
@@ -219,11 +239,16 @@ fieldset[aria-invalid="true"] {
 	margin-top: var(--orillacart-gap);
 }
 
-.orillacart-add-to-cart__buy {
+.wp-block-group.orillacart-add-to-cart__buy {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: flex-end;
 	gap: 1rem;
+}
+
+.orillacart-add-to-cart__buy > *,
+.orillacart-add-to-cart__buy > .wp-block-group__inner-container > * {
+	margin-block: 0;
 }
 
 .orillacart-add-to-cart select {
@@ -254,14 +279,15 @@ fieldset[aria-invalid="true"] {
 	font-weight: 600;
 }
 
-.orillacart-products__choices {
+.wp-block-group.orillacart-products__choices {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: flex-end;
 	gap: 1rem;
 }
 
-.orillacart-products__choices > * {
+.orillacart-products__choices > *,
+.orillacart-products__choices > .wp-block-group__inner-container > * {
 	flex: 1 1 12rem;
 	margin-block: 0;
 }
@@ -481,7 +507,8 @@ fieldset[aria-invalid="true"] {
 	margin-block: 0;
 }
 
-.wp-block-orillacart-product-row .orillacart-product-row-item__text > * {
+.wp-block-orillacart-product-row .orillacart-product-row-item__text > *,
+.wp-block-orillacart-product-row .orillacart-product-row-item__text > .wp-block-group__inner-container > * {
 	margin: 0;
 }
 
@@ -523,7 +550,7 @@ fieldset[aria-invalid="true"] {
 	color: var(--orillacart-muted);
 }
 
-.orillacart-product-row-item__buy {
+.wp-block-group.orillacart-product-row-item__buy {
 	display: flex;
 	flex-direction: column;
 	align-items: flex-end;
@@ -532,6 +559,7 @@ fieldset[aria-invalid="true"] {
 }
 
 .wp-block-orillacart-product-row .orillacart-product-row-item__buy > *,
+.wp-block-orillacart-product-row .orillacart-product-row-item__buy > .wp-block-group__inner-container > *,
 .orillacart-product-row-item__buy .orillacart-product__price {
 	margin: 0;
 	font-size: inherit;
@@ -543,7 +571,7 @@ fieldset[aria-invalid="true"] {
 		grid-template-columns: 5rem minmax(0, 1fr);
 	}
 
-	.orillacart-product-row-item__buy {
+	.wp-block-group.orillacart-product-row-item__buy {
 		grid-column: 2;
 		align-items: flex-start;
 		text-align: left;
@@ -702,8 +730,8 @@ fieldset[aria-invalid="true"] {
 }
 
 .orillacart-receipt__addresses,
-.orillacart-order__places,
-.orillacart-account__entry {
+.wp-block-group.orillacart-order__places,
+.wp-block-group.orillacart-account__entry {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
 	gap: calc(var(--orillacart-gap) * 2);
@@ -862,8 +890,8 @@ fieldset[aria-invalid="true"] {
 }
 
 .orillacart-categories__image {
-	width: 2rem;
-	height: 2rem;
+	width: 2rem !important;
+	height: 2rem !important;
 	object-fit: cover;
 	border-radius: var(--orillacart-radius);
 }

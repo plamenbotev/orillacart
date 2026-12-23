@@ -182,7 +182,7 @@ final readonly class ShopPatterns
                 <!-- wp:orillacart/product-title {"level":2,"isLink":true} /-->
                 <!-- wp:orillacart/product-rating /-->
                 <!-- wp:orillacart/product-price /-->
-                <!-- wp:orillacart/add-to-cart {"showDownloads":false} /-->
+                <!-- wp:orillacart/add-to-cart /-->
                 </div>
                 <!-- /wp:column -->
                 </div>

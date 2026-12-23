@@ -1,0 +1,9 @@
+{#
+ # What is in the box of a bundle; nothing for any other product. offer: the product.
+ #}
+{% if offer.contents %}
+    <div class="orillacart-product__contents">
+        <p class="orillacart-heading">{{ __('In the box') }}</p>
+        <ul>{% for item in offer.contents %}<li>{{ item.quantity }} × {{ item.name }}</li>{% endfor %}</ul>
+    </div>
+{% endif %}

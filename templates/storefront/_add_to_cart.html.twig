@@ -1,0 +1,26 @@
+{#
+ # The form that puts a product in the cart, around the blocks the owner arranged in it, and the add-ons' slots
+ # around it. A product that cannot be bought here has the blocks without the form.
+ #
+ # offer: the product; inside: the blocks, drawn; buyable: whether there is a form; quantity: whether the blocks
+ # ask how many; after: what cannot be in a form, drawn; variations: each variation with its price already
+ # formatted, image, gallery and description, for the script that shows the chosen one; cart_url: the cart page;
+ # viewed: whether the page is kept as viewed.
+ #}
+<section class="orillacart-product orillacart-product--form" aria-label="{{ __('Buy') }}" data-orillacart-for="{{ offer.id }}"{% if viewed %} data-orillacart-viewed="{{ offer.id }}"{% endif %}>
+    {{ slot('product_before_form', offer.id) }}
+    {% if buyable %}
+        <form class="orillacart-add-to-cart" method="post" action="{{ cart_url }}" data-orillacart-add-to-cart data-cart-url="{{ cart_url }}" data-variations="{{ variations|json_encode }}"{% if offer.bundle_choices %} data-bundle="{{ offer.id }}"{% endif %}>
+            <input type="hidden" name="orillacart_add_to_cart" value="1">
+            <input type="hidden" name="product_id" value="{{ offer.id }}">
+            {% if not quantity %}<input type="hidden" name="quantity" value="1">{% endif %}
+            {{ inside|raw }}
+            <p class="orillacart-message" role="status" data-orillacart-message></p>
+        </form>
+    {% else %}
+        {{ inside|raw }}
+    {% endif %}
+    {{ after|raw }}
+    {{ slot('product_after_form', offer.id) }}
+    {{ slot('product_after_details', offer.id) }}
+</section>

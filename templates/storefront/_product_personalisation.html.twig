@@ -1,0 +1,13 @@
+{#
+ # The questions the shop's forms ask for the product (an engraving, a logo to print), whose answers go with the
+ # item. fields: the questions.
+ #}
+{% import 'storefront/_macros.html.twig' as shop %}
+{% if fields %}
+    <div class="orillacart-personalisation">
+        {% for field in fields %}{{ shop.form_field(field, 'personalisation') }}{% endfor %}
+        {% if fields|filter(field => field.kind == 'file') %}
+            <noscript><p class="orillacart-message">{{ __('Sending a file needs JavaScript in your browser.') }}</p></noscript>
+        {% endif %}
+    </div>
+{% endif %}

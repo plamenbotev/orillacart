@@ -25,6 +25,6 @@ final readonly class ProductGalleryBlock implements BlockDefinition
     {
         $id = ProductForBlock::id($attributes, $context);
 
-        return $id === null ? '' : $this->parts->gallery($id);
+        return $id === null ? '' : $this->parts->gallery($id, ($attributes['showMain'] ?? true) !== false);
     }
 }

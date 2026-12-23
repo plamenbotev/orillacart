@@ -1,0 +1,5 @@
+{# How many to buy, up to what is in stock. offer: the product. #}
+<p class="orillacart-field orillacart-field--quantity">
+    <label for="orillacart-quantity-{{ offer.id }}">{{ __('Quantity') }}</label>
+    <input id="orillacart-quantity-{{ offer.id }}" type="number" name="quantity" value="1" min="1" max="{{ offer.available ?? 999 }}" step="1" inputmode="numeric" required>
+</p>

@@ -36,6 +36,12 @@ final readonly class BlockContext
         );
     }
 
+    /** The same blocks, showing this post. */
+    public function about(int $postId, string $postType): self
+    {
+        return new self($postId, $this->innerBlocks, $this->content, $postType);
+    }
+
     /** The blocks inside, or the layout's when there are none. */
     public function inside(string $layout): string
     {

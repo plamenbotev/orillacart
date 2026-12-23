@@ -54,9 +54,14 @@ export function findIn< T extends Element = HTMLElement >(
 	parts: Element[],
 	selector: string
 ): T[] {
-	return parts.flatMap( ( part ) =>
-		Array.from( part.querySelectorAll< T >( selector ) )
-	);
+	// Once each: a part may be inside another, as the stock in the form that buys the product.
+	return [
+		...new Set(
+			parts.flatMap( ( part ) =>
+				Array.from( part.querySelectorAll< T >( selector ) )
+			)
+		),
+	];
 }
 
 export function bindGallery( parts: Element[] ): Gallery | null {

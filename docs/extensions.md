@@ -1234,6 +1234,13 @@ The account's parts are `storefront/_account_login.html.twig`, `_account_registe
 `_account_menu`, `_account_order_list`, `_account_order_heading`, `_account_files`, `_account_address_book`,
 `_account_email_choices`, `_account_assistant_list` and `_account_tax_certificates`; `account_after` is under them all.
 
+A product's page is made of blocks too. The Add to cart block prints `product_before_form` over its form, and
+`product_after_form`, then `product_after_details`, under it. The parts' templates are
+`storefront/_add_to_cart.html.twig` (the form around the blocks), `_product_choices`, `_product_personalisation`,
+`_product_quantity`, `_add_to_cart_button`, `_product_wishlist`, `_product_back_in_stock`, `_product_contents`,
+`_product_gallery`, `_product_price`, `_product_sku`, `_product_stock`, `_product_downloads` and `_product_excerpt`.
+A classic theme's product page is drawn from the same blocks.
+
 The product list's are `storefront/_products_search.html.twig`, `_products_categories`, `products-sort`,
 `product-filters`, `active-filters`, `products-count`, `_products_layouts`, `_products_list` and
 `products-pagination`. A product's card and row are blocks, so an add-on's product block goes in them; the rows of

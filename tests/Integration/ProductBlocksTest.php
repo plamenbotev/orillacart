@@ -92,6 +92,49 @@ final class ProductBlocksTest extends RestTestCase
         self::assertStringContainsString('Warm light for reading.', $html);
         self::assertSame(1, substr_count($html, 'data-orillacart-add-to-cart'));
         self::assertStringContainsString('data-orillacart-for="' . $this->lamp . '"', $html);
+        self::assertStringContainsString('LAMP-' . $this->lamp, $html, 'laid out as the plugin\'s template: the SKU');
+        self::assertStringContainsString('id="reviews"', $html);
+        self::assertStringNotContainsString('orillacart-gallery__image', $html, 'the theme shows the large picture');
+        self::assertNotFalse(has_filter('the_content', 'wpautop'), 'the next text of the page still gets its paragraphs');
+    }
+
+    public function testTheFormIsArrangedByTheOwnerAndStillSells(): void
+    {
+        $form = fn(string $inside): string => do_blocks('<!-- wp:orillacart/add-to-cart {"productId":' . $this->lamp . '} -->' . $inside . '<!-- /wp:orillacart/add-to-cart -->');
+
+        $html = $form('<!-- wp:orillacart/add-to-cart-button /--><!-- wp:paragraph --><p>Ships today</p><!-- /wp:paragraph --><!-- wp:orillacart/product-quantity /--><!-- wp:orillacart/product-quantity /-->');
+        self::assertMatchesRegularExpression('#type="submit".*Ships today.*name="quantity" value="1" min="1"#s', $html, 'in the owner\'s order');
+        self::assertSame(1, substr_count($html, 'name="quantity"'), 'a field once');
+        self::assertStringNotContainsString('orillacart-stock', $html);
+
+        // The button hidden in the editor, or taken out by an import: nobody could buy.
+        $html = $form('<!-- wp:orillacart/add-to-cart-button {"metadata":{"blockVisibility":false}} /--><!-- wp:orillacart/product-stock /-->');
+        self::assertMatchesRegularExpression('#data-orillacart-kept="product-choices".*orillacart-stock.*type="submit".*</form>#s', $html);
+        self::assertSame(1, substr_count($html, 'type="submit"'));
+        self::assertStringContainsString('<input type="hidden" name="quantity" value="1">', $html, 'one at a time without the quantity');
+
+        self::assertSame('', trim(do_blocks('<!-- wp:orillacart/product-quantity {"productId":' . $this->lamp . '} /--><!-- wp:orillacart/add-to-cart-button /-->')), 'no part of the form outside one');
+    }
+
+    public function testWhatHasAFormOfItsOwnStandsUnderTheForm(): void
+    {
+        $this->actAs('administrator');
+        self::assertSame(200, $this->request('PUT', "/products/{$this->lamp}", ['price' => '30', 'sku' => 'LAMP-' . $this->lamp, 'stock_mode' => 'tracked'] + $this->loaded($this->lamp), nonce: true)->get_status());
+        $stockroom = $this->data($this->request('POST', '/stockrooms', ['name' => 'Blocks ' . uniqid()], nonce: true))['id'] ?? null;
+        self::assertIsInt($stockroom);
+        $this->setStock('product', $this->lamp, [$stockroom => 0]);
+        wp_set_current_user(0);
+        $html = do_blocks('<!-- wp:orillacart/add-to-cart {"productId":' . $this->lamp . '} --><!-- wp:orillacart/product-back-in-stock /--><!-- wp:orillacart/product-stock /--><!-- /wp:orillacart/add-to-cart -->');
+
+        self::assertStringContainsString('Out of stock', $html);
+        self::assertSame(1, substr_count($html, 'data-orillacart-back-in-stock'));
+        self::assertDoesNotMatchRegularExpression('#<form(?:(?!</form>).)*<form#s', $html, 'no form inside another');
+        self::assertStringNotContainsString('<!--orillacart', $html);
+
+        global $wpdb;
+        \assert($wpdb instanceof \wpdb);
+        $wpdb->delete("{$wpdb->prefix}orillacart_stock_levels", ['stockroom_id' => $stockroom]);
+        $wpdb->delete("{$wpdb->prefix}orillacart_stockrooms", ['id' => $stockroom]);
     }
 
     public function testALandingPageShowsTheProductItsSettingNames(): void
@@ -99,14 +142,14 @@ final class ProductBlocksTest extends RestTestCase
         $html = do_blocks(implode('', [
             '<!-- wp:orillacart/product-title {"productId":' . $this->lamp . ',"level":2,"isLink":true} /-->',
             '<!-- wp:orillacart/product-price {"productId":' . $this->lamp . '} /-->',
-            '<!-- wp:orillacart/add-to-cart {"productId":' . $this->lamp . ',"showSku":false} /-->',
+            '<!-- wp:orillacart/add-to-cart {"productId":' . $this->lamp . '} /-->',
             '<!-- wp:orillacart/product-price /-->',
         ]));
 
         self::assertMatchesRegularExpression('#<h2 class="orillacart-product-title"><a href="[^"]+">Brass lamp</a></h2>#', $html);
         self::assertSame(1, substr_count($html, 'data-orillacart-price'), 'a block without a product shows nothing');
         self::assertStringContainsString('data-orillacart-add-to-cart', $html);
-        self::assertStringNotContainsString('LAMP-' . $this->lamp, $html, 'the SKU turned off');
+        self::assertStringNotContainsString('LAMP-' . $this->lamp, $html, 'no SKU where its block is not');
         self::assertStringNotContainsString('data-orillacart-viewed', $html, 'not the product\'s own page');
 
         wp_update_post(['ID' => $this->lamp, 'post_status' => 'draft']);

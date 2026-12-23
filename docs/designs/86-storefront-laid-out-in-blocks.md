@@ -52,7 +52,7 @@ plugin's later versions. A state the page does not hold, as an import may leave 
 | Order | Facts · pay now · downloads · items and totals · addresses · shipments and delivery · messages · invoices · returns · order again |
 | Account | Log in · make an account · find an order; menu; orders, order, downloads, addresses, emails, wishlist, assistants, tax exemption |
 | Product list | Category links, search, sorting, filters, chosen filters, count, pages (most are blocks already) · grid or list switch · the products, whose card and row are both blocks · nothing found: any blocks |
-| Buying box | Choices · personalisation · quantity · button · stock, SKU, wishlist |
+| Buying box | Stock · choices · personalisation · quantity · button · wishlist; beside it on the page: in the box, SKU, back in stock email, files |
 
 The Products block's on/off settings go: a part is there when its block is.
 
@@ -101,7 +101,9 @@ template deleted.
 4. **The account** (1344, done): a block for visitors and one for customers, which holds a block for each section.
 5. **The product list** (1345, done): its card and its row as blocks, the settings gone. A choice, such as the
    sorting, may stand in the Products block or elsewhere on the page.
-6. **The buying box and classic themes** (1346).
+6. **The buying box and classic themes** (1346, done): the Add to cart block is the form. What nobody can buy without is
+   locked, and put back where a layout lost it, as in the checkout. A classic theme's page is drawn from the blocks
+   of the plugin's own product template (`ProductPageLayout`).
 7. **Add-ons** (1347): blocks placed by themselves, the guides.
 8. **The rule is checked** (1348): a check refuses a storefront template that includes another part or a slot
    where a block should place it.

@@ -6,7 +6,14 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { trackAdded } from './analytics';
 import { api, type ApiResult } from './api';
 import { showBackInStock } from './backinstock';
-import { clearErrors, failure, formBody, showErrors, showMessage } from './dom';
+import {
+	clearErrors,
+	failure,
+	formBody,
+	messageBox,
+	showErrors,
+	showMessage,
+} from './dom';
 import { bindConditions, bindUploads } from './forms';
 import { allowButton, send } from './send';
 import {
@@ -243,7 +250,7 @@ async function showBundle(
 	if ( form.dataset.orillacartBundleFailed === '1' ) {
 		// The message about the quote that failed no longer holds.
 		delete form.dataset.orillacartBundleFailed;
-		const box = form.querySelector( '[data-orillacart-message]' );
+		const box = messageBox( form );
 		if ( box ) {
 			box.className = 'orillacart-message';
 			box.textContent = '';
@@ -401,7 +408,7 @@ function showVariation(
 	);
 
 	showBackInStock(
-		product,
+		parts,
 		variation?.id ?? null,
 		variation?.sold_out ?? false
 	);

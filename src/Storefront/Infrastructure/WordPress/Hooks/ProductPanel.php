@@ -9,12 +9,14 @@ use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Checkout\Application\ShownPrices;
 use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Shared\WordPress\AsHook;
+use OrillaCart\Shared\WordPress\BlockContext;
+use OrillaCart\Storefront\Infrastructure\WordPress\ProductPageLayout;
 use OrillaCart\Storefront\Infrastructure\WordPress\ProductParts;
 use OrillaCart\Storefront\Infrastructure\WordPress\Shopper;
 
 /**
- * Puts the buying form, the products to buy instead or besides, and the reviews under a product's description on
- * its page, where the page's block template does not show them as blocks (classic themes, a template without the
+ * Puts the rest of a product's page under its description, laid out as in the plugin's block template
+ * (ProductPageLayout), where the page's block template does not show them as blocks (classic themes, a template without the
  * Add to cart block); and its price under it in lists of posts, such as category pages. Through the content
  * filter, so classic and block themes both show it.
  */
@@ -27,7 +29,6 @@ final readonly class ProductPanel
         private TemplateRenderer $templates,
         private Shopper $shopper,
         private ShownPrices $shownPrices,
-        private ProductParts $parts,
     ) {}
 
     public function content(string $content): string
@@ -43,7 +44,7 @@ final readonly class ProductPanel
             return $content;
         }
 
-        return $content . $this->parts->whole($id);
+        return $content . new BlockContext($id, [], '', ProductPostType::NAME)->inside(ProductPageLayout::UNDER_DESCRIPTION);
     }
 
     public function excerpt(string $excerpt, ?\WP_Post $post = null): string

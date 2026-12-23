@@ -44,7 +44,9 @@ you reach for when you want a page to be different.
 | **Product card**, **Product row** | What each product shows in a grid, and in a list; the blocks inside are yours to arrange |
 | **Single product** | One product anywhere, such as on a landing page |
 | **Product title**, **image**, **gallery**, **price**, **short description**, **SKU**, **stock**, **rating** | Each one thing about the product |
-| **Add to cart**, **Product button** | The way to buy: choices, quantity and button |
+| **Add to cart** | The way to buy: stock, choices, quantity, button and wishlist, whose parts you arrange (below) |
+| **Product button** | In a list: add to cart, choose options, or details |
+| **In the box**, **Back in stock email**, **Wishlist button** | What a bundle holds; the form to hear when a sold-out product is back; the button that saves it for later |
 | **Product specifications** | A table of its attributes, weight and size |
 | **Product reviews**, **Product downloads**, **Product share** | Reviews and the form to write one; the files a buyer gets; links to share |
 | **Delivery estimate** | By when it arrives, ordered now |
@@ -87,6 +89,20 @@ them, put them in columns, or delete the ones you do not want.
 The sorting, the filters and the other choices also work outside the Products block, in a sidebar of your theme for
 example. They then follow the first Products block of the page. The pages of categories, brands and tags show their
 products as your shop page does.
+
+### Arranging the product page
+
+A theme made of blocks shows a product by the template *Product*, which you edit in Appearance > Editor > Templates.
+Each thing on the page is a block: the pictures, the price, the SKU, the delivery estimate, the reviews. Move or
+delete them as you like, or add others.
+
+The **Add to cart** block holds the form that buys the product: the stock, the choices, what you ask for a
+personalised product, the quantity, the button and the wishlist. Arrange those inside it, and put your own words
+between them, such as "Ships today". The choices, the personalisation and the button cannot be deleted, as nobody
+could buy without them. Without the quantity, shoppers buy one at a time.
+
+An older theme, not made of blocks, shows the product's name, large picture and description itself; the shop puts
+the same blocks under them. To arrange those pages, use a theme made of blocks.
 
 ### Arranging the cart
 

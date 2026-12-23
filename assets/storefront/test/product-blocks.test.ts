@@ -1,4 +1,5 @@
 import { bindDeliveryEstimate, deliveryText } from '../delivery';
+import { showMessage } from '../dom';
 import { bindAddToCart, stockText } from '../product';
 import { bindShare } from '../share';
 
@@ -100,6 +101,32 @@ describe( 'the product page’s own blocks', () => {
 
 		choose( form, '' );
 		expect( apart?.hidden ).toBe( true );
+	} );
+
+	it( 'says in its own place what the form did, not in that of the wishlist inside it', () => {
+		document.body.innerHTML =
+			'<form><p><span data-orillacart-message></span></p><p data-orillacart-message></p></form>';
+		showMessage( document.querySelector( 'form' ), 'Added' );
+		expect(
+			all( '[data-orillacart-message]' ).map(
+				( place ) => place.textContent
+			)
+		).toEqual( [ '', 'Added' ] );
+	} );
+
+	it( 'offers the email for a sold-out variation wherever the page puts it', () => {
+		const form = page();
+		document.body.insertAdjacentHTML(
+			'beforeend',
+			'<div data-orillacart-for="9"><form data-orillacart-back-in-stock data-product="9" hidden></form></div>'
+		);
+		const email = all( '[data-orillacart-back-in-stock]' )[ 0 ];
+
+		choose( form, '6' );
+		expect( email?.hidden ).toBe( false );
+		expect( email?.dataset.variation ).toBe( '2' );
+		choose( form, '5' );
+		expect( email?.hidden ).toBe( true );
 	} );
 
 	it( 'hides the delivery estimate for a variation out of stock', () => {

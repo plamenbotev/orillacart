@@ -124,7 +124,7 @@ final readonly class CheckoutFormBlock implements HoldsBlocks
      */
     private static function parts(string ...$parts): string
     {
-        return implode("\n", array_map(static fn(string $part): string => \sprintf('<!-- wp:%s %s/-->', $part::name(), \in_array($part, self::NEEDED, true) ? '{"lock":{"remove":true}} ' : ''), $parts));
+        return implode("\n", array_map(static fn(string $part): string => \in_array($part, self::NEEDED, true) ? BlockMarkup::needed($part::name()) : BlockMarkup::of($part::name()), $parts));
     }
 
     public function render(array $attributes, BlockContext $context): string

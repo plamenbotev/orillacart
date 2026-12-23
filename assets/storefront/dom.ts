@@ -194,6 +194,21 @@ function sameIn( next: Element, element: HTMLElement ): HTMLElement | null {
 }
 
 /**
+ * Where a form says what happened: its own place, not that of a part inside it, such as the wishlist's button.
+ *
+ * @param scope The form.
+ */
+export function messageBox( scope: Element | null ): HTMLElement | null {
+	return (
+		scope?.querySelector< HTMLElement >(
+			':scope > [data-orillacart-message]'
+		) ??
+		scope?.querySelector< HTMLElement >( '[data-orillacart-message]' ) ??
+		null
+	);
+}
+
+/**
  * The first element in the scope whose attribute has this value; compared rather than put in a selector, so no
  * value needs escaping.
  * @param scope     Where to look.
@@ -219,9 +234,7 @@ export function showMessage(
 	kind: 'success' | 'error' = 'success',
 	link?: { url: string; label: string }
 ): void {
-	const box = scope?.querySelector< HTMLElement >(
-		'[data-orillacart-message]'
-	);
+	const box = messageBox( scope );
 	if ( ! box ) {
 		return;
 	}

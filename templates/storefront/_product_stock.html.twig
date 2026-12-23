@@ -1,9 +1,9 @@
 {#
  # A product's stock line, which the script changes to the chosen variation's: how many are in stock, in stock,
  # on backorder, out of stock or not available; nothing while the price is asked for, or before a variation is
- # chosen. offer: the product; hidden: kept for the script, not shown.
+ # chosen. offer: the product.
  #}
-<p class="orillacart-stock" data-orillacart-stock{{ hidden|default(false) ? ' hidden' : '' }}>
+<p class="orillacart-stock" data-orillacart-stock>
     {%- if offer.price_hidden -%}
     {%- elseif offer.sold_out -%}
         <span class="orillacart-stock--out">{{ __('Out of stock') }}</span>

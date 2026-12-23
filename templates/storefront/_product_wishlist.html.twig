@@ -1,0 +1,9 @@
+{# Saves the product to the wishlist, or takes it out. offer: the product; example: for the editor, where no script
+   shows it. #}
+{# The script says whether it is saved, and saves it: the page itself is the same for everyone. #}
+<p class="orillacart-wishlist">
+    <button type="button" class="orillacart-wishlist__button" data-orillacart-wishlist="{{ offer.id }}" aria-pressed="false"{{ example ? '' : ' hidden' }}>
+        <span aria-hidden="true">♡</span> <span data-orillacart-wishlist-label>{{ __('Save to wishlist') }}</span>
+    </button>
+    <span class="orillacart-message" role="status" data-orillacart-message></span>
+</p>

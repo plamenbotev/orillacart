@@ -168,6 +168,33 @@ test.describe( 'The editor', () => {
 		).toBeVisible();
 	} );
 
+	test( 'arranges the form that buys a product, which sells whatever is left out', async ( {
+		admin,
+		editor,
+		page,
+	} ) => {
+		await admin.createNewPost( {
+			postType: 'page',
+			title: 'E2E Lamp offer',
+		} );
+		await editor.insertBlock( {
+			name: 'orillacart/add-to-cart',
+			attributes: { productId: shop.lamp },
+		} );
+		const block = ( name: string ) =>
+			editor.canvas.locator( `[data-type="orillacart/${ name }"]` );
+		await expect( block( 'add-to-cart-button' ) ).toContainText(
+			'Add to cart'
+		);
+		await block( 'product-quantity' ).click();
+		await editor.clickBlockOptionsMenuItem( 'Delete' );
+		await expect( block( 'product-quantity' ) ).toHaveCount( 0 );
+		await page.goto( await publish( editor, page ) );
+		await expect( page.getByLabel( 'Quantity' ) ).toHaveCount( 0 );
+		await page.getByRole( 'button', { name: 'Add to cart' } ).click();
+		await expect( page.getByText( 'Added to your cart.' ) ).toBeVisible();
+	} );
+
 	test( 'arranges the cart, with items and empty, and shoppers see it so', async ( {
 		admin,
 		browser,

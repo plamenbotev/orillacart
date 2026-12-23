@@ -6,6 +6,7 @@ namespace OrillaCart\Storefront\Infrastructure\WordPress\Hooks;
 
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Shared\WordPress\AsHook;
+use OrillaCart\Storefront\Infrastructure\WordPress\ProductPageLayout;
 
 /**
  * Product page templates for block themes, without the blog's byline and post navigation, made of the product
@@ -28,18 +29,7 @@ final readonly class ProductTemplate
         <!-- wp:post-title {"level":1} /-->
         <!-- wp:orillacart/product-rating /-->
         <!-- wp:post-terms {"term":"orillacart_category"} /-->
-        <!-- wp:orillacart/product-price /-->
-        <!-- wp:orillacart/product-promotions /-->
-        <!-- wp:orillacart/product-excerpt /-->
-        <!-- wp:orillacart/add-to-cart /-->
-        <!-- wp:orillacart/delivery-estimate /-->
-        HTML;
-    private const string AFTER = <<<'HTML'
-        <!-- wp:orillacart/related-products {"kind":"upsells","align":"wide"} /-->
-        <!-- wp:orillacart/related-products {"align":"wide"} /-->
-        <!-- wp:orillacart/recently-viewed {"align":"wide"} /-->
-        <!-- wp:orillacart/product-reviews /-->
-        HTML;
+        HTML . "\n" . ProductPageLayout::DETAILS;
 
     public function __invoke(): void
     {
@@ -103,7 +93,7 @@ final readonly class ProductTemplate
             '<!-- wp:group {"tagName":"main","className":"' . $class . '","style":{"spacing":{"margin":{"top":"var:preset|spacing|60"}}},"layout":{"type":"constrained"}} -->',
             '<main class="wp-block-group ' . $class . '" style="margin-top:var(--wp--preset--spacing--60)">',
             '<!-- wp:orillacart/breadcrumbs /-->',
-            str_replace(['BUY', 'AFTER'], [self::BUY, self::AFTER], $blocks),
+            str_replace(['BUY', 'AFTER'], [self::BUY, ProductPageLayout::AFTER], $blocks),
             '</main>',
             '<!-- /wp:group -->',
             self::FOOTER,

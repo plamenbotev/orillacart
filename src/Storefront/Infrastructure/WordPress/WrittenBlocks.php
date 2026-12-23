@@ -23,8 +23,10 @@ final class WrittenBlocks
     ];
     /** The shop's. Not the cart, checkout, account and withdrawal: a page is kept private by the blocks in it, not in its template. */
     private const array SHOP = [
-        'orillacart/active-filters', 'orillacart/add-to-cart', 'orillacart/breadcrumbs', 'orillacart/currency-switcher', 'orillacart/delivery-estimate',
+        'orillacart/active-filters', 'orillacart/add-to-cart', 'orillacart/add-to-cart-button', 'orillacart/breadcrumbs', 'orillacart/currency-switcher', 'orillacart/delivery-estimate',
         'orillacart/free-shipping-progress', 'orillacart/legal-notice', 'orillacart/product', 'orillacart/product-brands', 'orillacart/product-button',
+        'orillacart/product-back-in-stock', 'orillacart/product-choices', 'orillacart/product-contents', 'orillacart/product-personalisation',
+        'orillacart/product-quantity', 'orillacart/product-wishlist',
         'orillacart/product-card', 'orillacart/product-categories', 'orillacart/product-downloads', 'orillacart/product-excerpt',
         'orillacart/product-filters', 'orillacart/product-gallery', 'orillacart/product-image', 'orillacart/product-price', 'orillacart/product-promotions',
         'orillacart/product-rating', 'orillacart/product-reviews', 'orillacart/product-row', 'orillacart/product-search', 'orillacart/product-share', 'orillacart/product-sku',

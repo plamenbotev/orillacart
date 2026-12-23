@@ -1,0 +1,15 @@
+{#
+ # Asks to hear when a sold-out product is back; it waits hidden for a sold-out variation to be chosen.
+ #
+ # offer: the product; email: the logged-in customer's, to fill in.
+ #}
+{% import 'storefront/_macros.html.twig' as shop %}
+<form class="orillacart-back-in-stock" data-orillacart-back-in-stock data-product="{{ offer.id }}"{{ offer.sold_out ? '' : ' hidden' }}>
+    <p class="orillacart-field">
+        <label for="orillacart-back-in-stock-{{ offer.id }}">{{ __('Email me when it is back') }}</label>
+        <input id="orillacart-back-in-stock-{{ offer.id }}" type="email" name="email" data-orillacart-field="email" value="{{ email|default('') }}" autocomplete="email" required>
+    </p>
+    {{ shop.honeypot() }}
+    <button type="submit" class="wp-element-button orillacart-button">{{ __('Tell me') }}</button>
+    <p class="orillacart-message" role="status" data-orillacart-message></p>
+</form>

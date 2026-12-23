@@ -5,6 +5,7 @@
  * back.
  */
 import {
+	BlockContextProvider,
 	BlockControls,
 	InnerBlocks,
 	InspectorControls,
@@ -198,6 +199,31 @@ export function registerPage(
 }
 
 /**
+ * The blocks inside, given the product their block names; the page's own where it names none.
+ *
+ * @param props
+ * @param props.id       The product's id.
+ * @param props.children The blocks.
+ */
+function AboutProduct( {
+	id,
+	children,
+}: {
+	id: unknown;
+	children: ReactNode;
+} ) {
+	return typeof id === 'number' && id > 0 ? (
+		<BlockContextProvider
+			value={ { postId: id, postType: 'orillacart_product' } }
+		>
+			{ children }
+		</BlockContextProvider>
+	) : (
+		children
+	);
+}
+
+/**
  * One state of a page, whose blocks the owner arranges as they like.
  *
  * @param name The block's name.
@@ -278,7 +304,7 @@ export function registerState(
 								{ sprintf(
 									/* translators: %s: names of blocks, such as "Payment choice, Order button" */
 									__(
-										'Nobody can order without these blocks, so shoppers still see them, just above the order button: %s. Put them where you want them, or choose “Start again” in the block’s settings.',
+										'Nobody can order without these blocks, so shoppers still see them: %s. Put them where you want them, or choose “Start again” in the block’s settings.',
 										'orillacart'
 									),
 									missing
@@ -287,7 +313,9 @@ export function registerState(
 						) }
 					{ /* A block inside may be a page of its own, or one state of another page's. */ }
 					<ShownState.Provider value={ null }>
-						<div { ...inside } />
+						<AboutProduct id={ props.attributes.productId }>
+							<div { ...inside } />
+						</AboutProduct>
 					</ShownState.Provider>
 				</>
 			);

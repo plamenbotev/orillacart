@@ -23,6 +23,7 @@ import type { ReactNode } from 'react';
 import { __ } from '@wordpress/i18n';
 import ServerSideRender from '@wordpress/server-side-render';
 
+import { registerState } from './page-blocks';
 import { ProductChooser } from './ProductChooser';
 
 /** The product field of the product's blocks. */
@@ -119,27 +120,12 @@ const settings: Record< string, Settings > = {
 			'showTiers',
 			__( 'Show the quantity tiers', 'orillacart' )
 		),
-	'orillacart/add-to-cart': ( props ) => (
-		<>
-			{ toggle(
-				props,
-				'showContents',
-				__( 'What is in the box', 'orillacart' )
-			) }
-			{ toggle( props, 'showSku', __( 'SKU', 'orillacart' ) ) }
-			{ toggle( props, 'showStock', __( 'Stock', 'orillacart' ) ) }
-			{ toggle(
-				props,
-				'showWishlist',
-				__( 'Wishlist button', 'orillacart' )
-			) }
-			{ toggle(
-				props,
-				'showDownloads',
-				__( 'The files it brings', 'orillacart' )
-			) }
-		</>
-	),
+	'orillacart/product-gallery': ( props ) =>
+		toggle(
+			props,
+			'showMain',
+			__( 'The large picture, not the thumbnails alone', 'orillacart' )
+		),
 	'orillacart/related-products': ( props ) => (
 		<>
 			<SelectControl
@@ -267,8 +253,29 @@ const descriptions: Record< string, string > = {
 		'The product’s stars, once it has reviews.',
 		'orillacart'
 	),
-	'orillacart/add-to-cart': __(
-		'The way to buy the product: its choices, quantity and button.',
+	'orillacart/product-contents': __(
+		'What is in the box, for a bundle of products.',
+		'orillacart'
+	),
+	'orillacart/product-choices': __(
+		'The product’s choices, such as size and colour, for a product with choices.',
+		'orillacart'
+	),
+	'orillacart/product-personalisation': __(
+		'What the shop asks about the product, such as an engraving, once a form of the shop asks for it.',
+		'orillacart'
+	),
+	'orillacart/product-quantity': __( 'How many to buy.', 'orillacart' ),
+	'orillacart/add-to-cart-button': __(
+		'The button that puts the product in the cart.',
+		'orillacart'
+	),
+	'orillacart/product-back-in-stock': __(
+		'Asks to be told by email when the product is back, for one out of stock.',
+		'orillacart'
+	),
+	'orillacart/product-wishlist': __(
+		'Saves the product to the wishlist, while the shop has wishlists.',
 		'orillacart'
 	),
 	'orillacart/product-reviews': __(
@@ -321,23 +328,33 @@ const descriptions: Record< string, string > = {
 	),
 };
 
+/** The parts of the form that buys a product: the form's product is theirs. */
+const OF_THE_FORM = [
+	'orillacart/product-choices',
+	'orillacart/product-personalisation',
+	'orillacart/product-quantity',
+	'orillacart/add-to-cart-button',
+];
+
 function ProductPartEdit( props: EditProps ) {
 	const { name, attributes, setAttributes, context } = props;
 	const Own = settings[ name ];
 	return (
 		<div { ...useBlockProps() }>
-			<InspectorControls>
-				<PanelBody title={ __( 'Product', 'orillacart' ) }>
-					<ProductChooser
-						{ ...productField() }
-						value={ attributes.productId }
-						onChange={ ( productId ) =>
-							setAttributes( { productId } )
-						}
-					/>
-					{ Own ? <Own { ...props } /> : null }
-				</PanelBody>
-			</InspectorControls>
+			{ ! OF_THE_FORM.includes( name ) && (
+				<InspectorControls>
+					<PanelBody title={ __( 'Product', 'orillacart' ) }>
+						<ProductChooser
+							{ ...productField() }
+							value={ attributes.productId }
+							onChange={ ( productId ) =>
+								setAttributes( { productId } )
+							}
+						/>
+						{ Own ? <Own { ...props } /> : null }
+					</PanelBody>
+				</InspectorControls>
+			) }
 			<ServerSideRender
 				block={ name }
 				attributes={ {
@@ -483,6 +500,13 @@ for ( const name of (
 		save: () => null,
 	} as never );
 }
+registerState( 'orillacart/add-to-cart', 'orillacart-product', ( props ) => (
+	<ProductChooser
+		{ ...productField() }
+		value={ Number( props.attributes.productId ?? 0 ) }
+		onChange={ ( productId ) => props.setAttributes( { productId } ) }
+	/>
+) );
 registerBlockType( 'orillacart/breadcrumbs', {
 	edit: BreadcrumbsEdit,
 	save: () => null,

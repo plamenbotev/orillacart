@@ -1,0 +1,52 @@
+{#
+ # The choices a product is bought with: its options, and those of a bundle's items; under them the chosen
+ # variation's text, where the page has no short description to show it. offer: the product.
+ #}
+{% for attribute in offer.attributes %}
+    <p class="orillacart-field">
+        <label for="orillacart-attribute-{{ attribute.id }}">
+            {{ attribute.name }}{% if attribute.required or offer.variations %} <span aria-hidden="true">*</span>{% endif %}
+        </label>
+        <select id="orillacart-attribute-{{ attribute.id }}" name="option_ids" data-orillacart-option{{ attribute.required or offer.variations ? ' required' }}>
+            <option value="">{{ attribute.required or offer.variations ? __('Choose an option') : __('None') }}</option>
+            {% for option in attribute.options %}
+                <option value="{{ option.id }}">
+                    {{- option.name -}}
+                    {%- if not offer.variations and not attribute.price_hidden and option.adjustment != '0' %} ({{ option.adjustment starts with '-' ? '' : '+' }}{{ option.adjustment_kind == 'percent' ? option.adjustment ~ '%' : option.adjustment|money }}){% endif -%}
+                </option>
+            {% endfor %}
+        </select>
+    </p>
+{% endfor %}
+{% for item in offer.bundle_choices %}
+    {% set label = item.quantity > 1 ? item.quantity ~ ' × ' ~ item.name : item.name %}
+    {% if item.choices|length == 1 and item.optional %}
+        {% set choice = item.choices|first %}
+        <p class="orillacart-field orillacart-field--check">
+            <label>
+                <input type="checkbox" name="bundle_choices" value="{{ choice.id }}" data-orillacart-bundle-choice{{ choice.for_sale ? '' : ' disabled' }}>
+                {# translators: %s: product or option name -#}
+                {{ __('Add %s')|format(label) }}{% if choice.price is not null %} (+{{ choice.price|money }}){% endif %}{% if not choice.for_sale %} – {{ __('Not available') }}{% endif %}
+            </label>
+        </p>
+    {% else %}
+        <p class="orillacart-field">
+            <label for="orillacart-bundle-{{ offer.id }}-{{ loop.index }}">
+                {{ label }}{% if not item.optional %} <span aria-hidden="true">*</span>{% endif %}
+            </label>
+            <select id="orillacart-bundle-{{ offer.id }}-{{ loop.index }}" name="bundle_choices" data-orillacart-bundle-choice{{ item.optional ? '' : ' required' }}>
+                {% if item.optional %}<option value="">{{ __('None') }}</option>{% endif %}
+                {% for choice in item.choices %}
+                    <option value="{{ choice.id }}"{{ choice.for_sale ? '' : ' disabled' }}>
+                        {{- choice.name -}}
+                        {%- if choice.price is not null %} (+{{ choice.price|money }}){% endif -%}
+                        {%- if not choice.for_sale %} – {{ __('Not available') }}{% endif -%}
+                    </option>
+                {% endfor %}
+            </select>
+        </p>
+    {% endif %}
+{% endfor %}
+{% if offer.variations %}
+    <p class="orillacart-product__description" data-orillacart-variation-description hidden></p>
+{% endif %}

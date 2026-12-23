@@ -1,0 +1,2 @@
+{# The button that puts the product in the cart; off for a bundle until its choices are for sale. offer: the product. #}
+<button type="submit" class="wp-element-button orillacart-button"{{ offer.for_sale ? '' : ' disabled' }}>{{ __('Add to cart') }}</button>

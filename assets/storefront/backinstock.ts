@@ -4,6 +4,7 @@
 import { __ } from '@wordpress/i18n';
 
 import { api } from './api';
+import { findIn } from './gallery';
 import { bindSubmit } from './submit';
 import { formBody, showMessage } from './dom';
 
@@ -34,18 +35,19 @@ export function bindBackInStock( form: HTMLFormElement ): void {
 /**
  * Shows the form for a sold-out variation, and hides it for one that can be bought.
  *
- * @param product     The product's section.
+ * @param parts       The product's parts, wherever the page has them.
  * @param variationId The variation chosen; null for none.
  * @param soldOut     Whether it is sold out.
  */
 export function showBackInStock(
-	product: Element | null,
+	parts: Element[],
 	variationId: number | null,
 	soldOut: boolean
 ): void {
-	const form = product?.querySelector< HTMLFormElement >(
+	const form = findIn< HTMLFormElement >(
+		parts,
 		'form[data-orillacart-back-in-stock]'
-	);
+	)[ 0 ];
 	if ( ! form ) {
 		return;
 	}
