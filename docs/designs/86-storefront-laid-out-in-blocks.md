@@ -104,7 +104,9 @@ template deleted.
 6. **The buying box and classic themes** (1346, done): the Add to cart block is the form. What nobody can buy without is
    locked, and put back where a layout lost it, as in the checkout. A classic theme's page is drawn from the blocks
    of the plugin's own product template (`ProductPageLayout`).
-7. **Add-ons** (1347): blocks placed by themselves, the guides.
+7. **Add-ons** (1347, done): a block names the shop's blocks it stands beside, and WordPress's block hooks put it
+   there, also into the default layouts (`HookedLayout`). Never inside one of the shop's: a block put into an empty
+   one would take the place of its layout.
 8. **The rule is checked** (1348): a check refuses a storefront template that includes another part or a slot
    where a block should place it.
 

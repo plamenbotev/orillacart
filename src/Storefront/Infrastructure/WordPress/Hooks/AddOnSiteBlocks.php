@@ -12,6 +12,7 @@ use OrillaCart\Extension\Storefront\PlacedSiteBlock;
 use OrillaCart\Extension\Storefront\SiteBlock;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use OrillaCart\Shared\WordPress\AsHook;
+use OrillaCart\Storefront\Infrastructure\WordPress\BlocksBeside;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -31,7 +32,7 @@ final readonly class AddOnSiteBlocks
     private const int MOST_RICH_TEXT = 20000;
     private const int MOST_ITEMS = 50;
 
-    public function __construct(private InstalledExtensions $extensions, private LoggerInterface $logger) {}
+    public function __construct(private InstalledExtensions $extensions, private BlocksBeside $beside, private LoggerInterface $logger) {}
 
     public static function name(SiteBlock $block): string
     {
@@ -54,6 +55,7 @@ final readonly class AddOnSiteBlocks
                 'attributes' => $attributes,
                 'uses_context' => ['postId'],
                 'supports' => ['html' => false, 'align' => ['wide', 'full'], 'spacing' => ['margin' => true, 'padding' => true]],
+                'block_hooks' => $this->beside->hooks($block),
                 'editor_script_handles' => ['orillacart-blocks'],
                 'style_handles' => ['orillacart-storefront'],
                 'render_callback' => fn(array $attributes, string $content = '', ?\WP_Block $wpBlock = null): string => $this->render($block, $attributes, $content, $wpBlock),

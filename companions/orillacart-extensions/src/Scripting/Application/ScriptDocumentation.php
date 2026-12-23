@@ -137,6 +137,7 @@ final readonly class ScriptDocumentation
         foreach ($reference['declarations'] as $declaration => $what) {
             $out .= '- `' . $declaration . '`: ' . $what . "\n";
         }
+        $out .= "\nThe shop's blocks a block may name in `beside`: " . implode(', ', array_map(static fn(string $name): string => '`' . $name . '`', $reference['beside'])) . ".\n";
         $out .= "\n## Functions\n\nEvery call out of a script is one of these; `[needs …]` is the permission it takes.\n\n";
         $namespace = null;
         // The builtins first, then each namespace: the catalogue sorts by name, which mixes them.

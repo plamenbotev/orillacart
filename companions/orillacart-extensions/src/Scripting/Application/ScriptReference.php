@@ -32,8 +32,8 @@ final readonly class ScriptReference
         'order_filter "id" { label; fn find(text) }, product_filter "id" { label; fn find(text) }' => 'filters of the lists, marked with shop.orders.mark() / shop.products.mark(), and searches',
         'home "id" { fn tiles(); fn needs_you() }' => 'tiles and lines on the Home screen, with home.tile() and home.line()',
         'assistant_tool "name" { title, description, input, read_only, risk, right; fn run(arguments, call) }' => 'a tool of the assistant, offered to whoever holds its right (as a route\'s): a full manager when it names none',
-        'product_block "id" { title, description, template, assets: ["app.js", "app.css"], theme: false; fn render(product, settings) }' => 'a block for product pages: render answers its HTML, which is cleaned, or with a template the template\'s data; with assets it shows in a sandboxed frame of its own (as a slot\'s)',
-        'site_block "id" { title, description, settings: { key: text|number|boolean|choice|image|link|color|product|category|rich_text|list { label, help, of, fields } }, inner: true, editor: "file.js", template, assets: ["app.js", "app.css"], theme: false; fn render(settings, context) }' => 'a block for anywhere on the site (the editor and the Site Editor), its settings filled by the owner in the block\'s sidebar, its HTML cleaned (design 73): image { id, url, alt, width, height }, link an address, color "#rrggbb", product and category ids, rich_text cleaned as a post, list a list of maps of its fields; context { post_id, preview, content }: with inner: true, context.content marks where the blocks the owner places inside go; editor a script of its own editing the settings in a sandboxed frame of the sidebar, as an admin page\'s (orillacart.block.get() / set({ … })); with a template, render answers its data, and with assets (not with inner) the block shows in a sandboxed frame of its own (as a slot\'s)',
+        'product_block "id" { title, description, beside: { "product-price": "after" }, template, assets: ["app.js", "app.css"], theme: false; fn render(product, settings) }' => 'a block for product pages: render answers its HTML, which is cleaned, or with a template the template\'s data; with assets it shows in a sandboxed frame of its own (as a slot\'s)',
+        'site_block "id" { title, description, settings: { key: text|number|boolean|choice|image|link|color|product|category|rich_text|list { label, help, of, fields } }, inner: true, editor: "file.js", beside: { "cart-totals": "after" }, template, assets: ["app.js", "app.css"], theme: false; fn render(settings, context) }' => 'a block for anywhere on the site (the editor and the Site Editor), its settings filled by the owner in the block\'s sidebar, its HTML cleaned (design 73): image { id, url, alt, width, height }, link an address, color "#rrggbb", product and category ids, rich_text cleaned as a post, list a list of maps of its fields; context { post_id, preview, content }: with inner: true, context.content marks where the blocks the owner places inside go; editor a script of its own editing the settings in a sandboxed frame of the sidebar, as an admin page\'s (orillacart.block.get() / set({ … })); with a template, render answers its data, and with assets (not with inner) the block shows in a sandboxed frame of its own (as a slot\'s)',
         'pattern "id" { title, description, categories, file: "patterns/x.html" }' => 'a layout of blocks the editor offers to insert (design 73), the package\'s file its block markup, cleaned of anything that runs; one whose blocks\' attributes hold HTML is left out',
         'mailing_list "id" { name; fn subscribe(subscriber); fn unsubscribe(email); fn forget(email) }' => 'a list the newsletter signs up to',
         'route METHOD "/path/{param}" { who: public|account|manager, right, tool: true|false|"name", title, description, input, risk, limit: n|none, cache: seconds, headers: ["x-acme-signature"] } fn(request)' => 'a REST route under /orillacart/v1/addons/x/<extension>/, answering a map or respond.json(), respond.redirect(), respond.error(), respond.html(); who: manager (the default) is for a full shop manager, or with right: for the staff who hold that right, one of orders, view_orders, refunds, customers, view_customers, catalog, view_catalog, marketing, view_marketing, view_reports, settings, view_settings, extensions, view_extensions (changing includes looking; a wrong word leaves the route a full manager\'s); a browser sends the REST nonce on anything but GET, an app its key or token; a public route that changes something counts each caller (1200 in 10 minutes for all the extension\'s, or its own limit: n, or limit: none), reads and signed-in callers are not counted; a public GET with cache: seconds (up to 3600) answers a visitor from what an earlier one got, kept by path, query, language and currency, anew when a product changes',
@@ -142,6 +142,19 @@ final readonly class ScriptReference
         'account_after' => 'needs customers: read. [section ("orders", "order", "downloads", "addresses", "emails", "wishlist", "assistants", "tax-exemptions"; null for a visitor), customer {id, email, first_name, last_name}]: the customer viewing their account; a who: account route of the extension can serve them',
         'receipt_after' => '[order number]: the order the customer is looking at',
         'email_after_order' => '[order number, for_shop (boolean: the shop\'s copy of the email, not the customer\'s)]',
+    ];
+
+    /** The shop's blocks a site_block or a product_block may stand beside (`beside`). */
+    public const array BESIDE = [
+        'cart-actions', 'cart-coupons', 'cart-cross-sells', 'cart-items', 'cart-notices', 'cart-totals',
+        'checkout-account', 'checkout-billing-address', 'checkout-business', 'checkout-contact', 'checkout-coupons', 'checkout-form',
+        'checkout-gift-cards', 'checkout-items', 'checkout-note', 'checkout-payment', 'checkout-place-order', 'checkout-questions',
+        'checkout-shipping', 'checkout-shipping-address', 'checkout-terms', 'checkout-totals', 'order-addresses', 'order-again',
+        'order-answers', 'order-delivery', 'order-downloads', 'order-facts', 'order-items', 'order-messages',
+        'order-notices', 'order-pay-now', 'order-returns', 'order-thanks', 'order-totals', 'product-back-in-stock',
+        'product-choices', 'product-contents', 'product-downloads', 'product-excerpt', 'product-gallery', 'product-image',
+        'product-personalisation', 'product-price', 'product-promotions', 'product-quantity', 'product-rating', 'product-reviews',
+        'product-share', 'product-sku', 'product-specifications', 'product-stock', 'product-title', 'product-wishlist',
     ];
 
     /**
@@ -253,7 +266,7 @@ final readonly class ScriptReference
     public function __construct(private HostCatalog $catalog) {}
 
     /**
-     * @return array{language: string, declarations: array<string, string>, functions: list<array{name: string, summary: string, arguments: array{int, ?int}, needs: ?string, made_in_tests: bool}>, filters: list<string>, tests: list<string>, keywords: list<string>, events: array<string, string>, slots: array<string, string>, handlers: array<string, string>, permissions: array<string, string>, kinds: array<string, string>, limits: array<string, int>, templates: array<string, string>}
+     * @return array{language: string, declarations: array<string, string>, functions: list<array{name: string, summary: string, arguments: array{int, ?int}, needs: ?string, made_in_tests: bool}>, filters: list<string>, tests: list<string>, keywords: list<string>, events: array<string, string>, slots: array<string, string>, beside: list<string>, handlers: array<string, string>, permissions: array<string, string>, kinds: array<string, string>, limits: array<string, int>, templates: array<string, string>}
      */
     public function reference(): array
     {
@@ -280,6 +293,7 @@ final readonly class ScriptReference
             // What an extension's templates (slots, pages, view()) may hold: nothing but these tags (design 83).
             'templates' => self::TEMPLATES,
             'slots' => self::SLOTS,
+            'beside' => self::BESIDE,
         ];
     }
 }

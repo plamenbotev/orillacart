@@ -70,7 +70,7 @@ final readonly class BlockContext
      */
     private static function blocks(string $layout): array
     {
-        return array_values(array_filter(parse_blocks($layout), static fn(array $block): bool => $block['blockName'] !== null));
+        return array_values(array_filter(parse_blocks(HookedLayout::shown($layout)), static fn(array $block): bool => $block['blockName'] !== null));
     }
 
     /**

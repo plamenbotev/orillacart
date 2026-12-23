@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCartExtensions\Tests\Fixtures\Scripting;
 
 use OrillaCartExtensions\Scripting\Application\ExtensionDeclarations;
+use OrillaCartExtensions\Scripting\Application\ScriptReference;
 use OrillaCartExtensions\Scripting\Domain\Language;
 use OrillaCartExtensions\Scripting\Domain\ScriptFailure;
 
@@ -108,6 +109,9 @@ final class LanguageSurface
             foreach (array_keys(\is_array($reference[$key] ?? null) ? $reference[$key] : []) as $name) {
                 $lines[$what . ' ' . $name] = '';
             }
+        }
+        foreach (ScriptReference::BESIDE as $block) {
+            $lines['beside ' . $block] = '';
         }
         foreach (ExtensionDeclarations::SCHEDULES as $schedule) {
             $lines['schedule ' . $schedule] = '';

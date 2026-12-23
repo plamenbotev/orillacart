@@ -103,6 +103,8 @@ final class Version
      * 43: a say when an order is placed, to take what an adjuster promised with it (Event\Question::PlaceOrder), adding
      * to a number field of a record at once for everyone (Data\Store::increment), and gateways and couriers an add-on
      * brings for others: whose their settings are (SettingsHolder), and forgetting those (Registry::savedSettings).
+     * 44: a block that takes its place by itself beside one of the shop's, on the cart, the checkout or a product's page
+     * (Storefront\StandsBeside).
      */
-    public const int CURRENT = 43;
+    public const int CURRENT = 44;
 }

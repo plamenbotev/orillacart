@@ -116,6 +116,9 @@ cart, and choose in its toolbar which of the two you see. Shoppers see the one t
 2. **Empty cart** holds ordinary blocks. Write your own words, or put a **Products** block there.
 3. **Start again**, in the sidebar of each of the two, puts back the shop's own arrangement.
 
+An extension may bring a block that takes its place by itself, on the cart, the checkout, the order's page or a
+product's page. In the editor it is a block like the others: move it or remove it. A removed one does not come back.
+
 Keep *Cart items* and *Cart buttons*: without them a shopper cannot change the cart or go on to the checkout. A cart
 page you never arranged stays as the shop has it, and gets the improvements of later versions.
 

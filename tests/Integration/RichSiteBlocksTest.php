@@ -15,6 +15,7 @@ use OrillaCartExtensions\Packages\Application\Adapters\ScriptedProvider;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedSiteBlock;
 use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Application\ScriptedRegistrant;
+use OrillaCartExtensions\Scripting\Application\ScriptReference;
 use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
 
 /**
@@ -42,7 +43,7 @@ final class RichSiteBlocksTest extends RestTestCase
           }
         }
         site_block "titled" {
-          title: "Titled", inner: true
+          title: "Titled", inner: true, beside: { "cart-totals": "after" }
           fn render(settings, context) { return "<div title=\"" ~ context.content ~ "\">Titled</div>" }
         }
         site_block "counter" {
@@ -106,6 +107,17 @@ final class RichSiteBlocksTest extends RestTestCase
         $this->posts = $this->terms = [];
         $this->request('DELETE', '/addons/extensions/blocks', nonce: true);
         parent::tearDown();
+    }
+
+    public function testAScriptsBlockNamesTheShopsBlocksItStandsBeside(): void
+    {
+        $titled = $this->provider('titled');
+        self::assertInstanceOf(ScriptedSiteBlock::class, $titled);
+        self::assertSame(['cart-totals' => 'after'], $titled->beside());
+        self::assertSame([], $this->tabs()->beside());
+        foreach (ScriptReference::BESIDE as $name) {
+            self::assertTrue(\WP_Block_Type_Registry::get_instance()->is_registered('orillacart/' . $name), $name);
+        }
     }
 
     public function testABlocksOwnKindsOfSettingsAreCheckedAsTheBlockGetsThem(): void

@@ -62,6 +62,9 @@ final class ExtensionDeclarationsTest extends TestCase
         yield 'a theme for what is in the page' => ['page "/x" { template: "x.html", theme: false } fn(request) { return {} }', 'theme is for a frame, which names assets'];
         yield 'a theme that is no yes or no' => ['page "/x" { template: "x.html", assets: ["x.js"], theme: "dark" } fn(request) { return {} }', 'theme is true or false'];
         yield 'a frame that holds blocks' => ['site_block "x" { title: "X", inner: true, template: "x.html", assets: ["x.js"]; fn render(settings) { return {} } }', 'a block in a frame holds no blocks of the page'];
+        yield 'a block beside one there is not' => ['site_block "x" { title: "X", beside: { "cart-total": "after" }; fn render(settings) { return "" } }', 'the shop has no block "cart-total" to stand beside: did you mean "cart-totals"?'];
+        yield 'a block on a side there is not' => ['product_block "x" { title: "X", beside: { "product-price": "inside" }; fn render(product, settings) { return "" } }', 'a block stands "before" or "after" another'];
+        yield 'a block beside no name' => ['site_block "x" { title: "X", beside: "cart-totals"; fn render(settings) { return "" } }', 'beside names the shop\'s blocks it stands by, each with a side'];
         yield 'assets that are no list' => ['page "/x" { template: "x.html", assets: "x.js" } fn(request) { return {} }', 'assets is a list of files under assets/'];
         yield 'a template that is no text' => ['slot "product_after_details" { template: 5 }', 'template is a path in the extension\'s templates folder'];
     }

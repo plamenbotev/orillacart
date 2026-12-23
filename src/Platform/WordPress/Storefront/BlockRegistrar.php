@@ -11,6 +11,7 @@ use OrillaCart\Shared\Container\LocatedServices;
 use OrillaCart\Shared\WordPress\BlockContext;
 use OrillaCart\Shared\WordPress\BlockDefinition;
 use OrillaCart\Shared\WordPress\HoldsBlocks;
+use OrillaCart\Shared\WordPress\HookedLayout;
 use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 
@@ -55,7 +56,7 @@ final readonly class BlockRegistrar implements Registrar
         foreach (LocatedServices::classes($this->blocks) as $name => $class) {
             if (is_a($class, HoldsBlocks::class, true)) {
                 $block = $this->blocks->get($name);
-                $layouts[$name] = $block instanceof HoldsBlocks ? $block->layout() : '';
+                $layouts[$name] = $block instanceof HoldsBlocks ? HookedLayout::edited($block->layout()) : '';
             }
         }
         wp_add_inline_script(StorefrontScripts::EDITOR, 'window.orillacartLayouts = ' . wp_json_encode($layouts, \JSON_HEX_TAG) . ';', 'before');

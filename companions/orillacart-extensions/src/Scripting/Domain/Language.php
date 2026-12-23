@@ -32,6 +32,8 @@ final class Language
      * more queries for a cart rule, a fee and an adjuster asked about many items.
      * 7: `headers` on a route and on a payment gateway, the signature headers of a provider the shop does not know, for it
      * to check; `notified` gets those and the usual ones, no more every header of the request.
+     * 8: `beside` on a site_block and a product_block, which then takes its place by itself beside a block of the shop's
+     * (design 86).
      */
-    public const int VERSION = 7;
+    public const int VERSION = 8;
 }

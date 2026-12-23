@@ -11,6 +11,7 @@ use OrillaCart\Reviews\Application\Dto\RatingView;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use OrillaCart\Shared\WordPress\AsHook;
 use OrillaCart\Shared\WordPress\BlockContext;
+use OrillaCart\Storefront\Infrastructure\WordPress\BlocksBeside;
 use OrillaCart\Storefront\Infrastructure\WordPress\ProductForBlock;
 use OrillaCart\Storefront\Infrastructure\WordPress\ProductParts;
 use Psr\Log\LoggerInterface;
@@ -32,6 +33,7 @@ final readonly class AddOnProductBlocks
     public function __construct(
         private InstalledExtensions $extensions,
         private ProductParts $parts,
+        private BlocksBeside $beside,
         private LoggerInterface $logger,
     ) {}
 
@@ -52,6 +54,7 @@ final readonly class AddOnProductBlocks
                 'attributes' => ['productId' => ['type' => 'integer', 'default' => 0], 'preview' => ['type' => 'boolean', 'default' => false]],
                 'uses_context' => ['postId', 'postType'],
                 'supports' => ['html' => false, 'spacing' => ['margin' => true, 'padding' => true]],
+                'block_hooks' => $this->beside->hooks($block),
                 'editor_script_handles' => ['orillacart-blocks'],
                 'style_handles' => ['orillacart-storefront'],
                 'render_callback' => fn(array $attributes, string $content = '', ?\WP_Block $wpBlock = null): string => $this->render($block, $attributes, BlockContext::of($content, $wpBlock)),

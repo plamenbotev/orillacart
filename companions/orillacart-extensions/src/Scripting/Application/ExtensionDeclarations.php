@@ -53,8 +53,8 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'product_filter' => ['name' => true, 'props' => ['label'], 'functions' => ['find' => 1]],
         'home' => ['name' => true, 'props' => [], 'functions' => ['tiles' => 0, 'needs_you' => 0]],
         'assistant_tool' => ['name' => true, 'props' => ['title', 'description', 'input', 'read_only', 'risk', 'right'], 'functions' => ['run' => 2], 'required' => ['run']],
-        'product_block' => ['name' => true, 'props' => ['title', 'description', 'template', 'assets', 'theme'], 'functions' => ['render' => 2], 'required' => ['render']],
-        'site_block' => ['name' => true, 'props' => ['title', 'description', 'settings', 'inner', 'editor', 'template', 'assets', 'theme'], 'functions' => ['render' => 2], 'required' => ['render']],
+        'product_block' => ['name' => true, 'props' => ['title', 'description', 'beside', 'template', 'assets', 'theme'], 'functions' => ['render' => 2], 'required' => ['render']],
+        'site_block' => ['name' => true, 'props' => ['title', 'description', 'beside', 'settings', 'inner', 'editor', 'template', 'assets', 'theme'], 'functions' => ['render' => 2], 'required' => ['render']],
         'pattern' => ['name' => true, 'props' => ['title', 'description', 'categories', 'file']],
         'mailing_list' => ['name' => true, 'props' => ['name'], 'functions' => ['subscribe' => 1, 'unsubscribe' => 1, 'forget' => 1], 'required' => ['subscribe', 'unsubscribe']],
         'route' => ['name' => true, 'props' => ['who', 'tool', 'title', 'description', 'input', 'risk', 'limit', 'cache', 'right', 'headers'], 'handler' => 1, 'handler_required' => true],
@@ -91,6 +91,8 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'http' => null,
         'embed' => null,
     ];
+
+    private const array SIDES = ['before', 'after'];
 
     public const array SCHEDULES = ['hourly', 'twicedaily', 'daily', 'weekly'];
 
@@ -255,6 +257,9 @@ final readonly class ExtensionDeclarations implements DeclarationRules
             $findings[] = self::finding($declaration, \sprintf('%s needs its function: %s fn(%s) { … }', $label, $label, $rules['handler'] === 1 ? 'value' : ''));
         }
         array_push($findings, ...self::framed($declaration, $label));
+        if (isset($declaration->props['beside']) && \in_array('beside', $rules['props'], true)) {
+            array_push($findings, ...self::beside($declaration->props['beside'], $label));
+        }
         // A page's, an admin page's, a slot's or a block's template is one of the extension's own: its name is checked as
         // the shop will use it (ViewParser::PATH), so a name that climbs out of its folder is refused here.
         if (\in_array($declaration->kind, ['page', 'admin_page', 'slot', 'product_block', 'site_block'], true) && isset($declaration->props['template'])) {
@@ -334,6 +339,30 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         }
         if ($declaration->kind === 'site_block' && isset($declaration->props['inner'])) {
             $findings[] = self::finding($files, \sprintf('%s: a block in a frame holds no blocks of the page: leave out inner, or assets', $label));
+        }
+
+        return $findings;
+    }
+
+    /**
+     * `beside: { "cart-totals": "after" }` on a block: the shop's blocks it takes its place beside by itself.
+     *
+     * @return list<Finding>
+     */
+    private static function beside(Expr $beside, string $label): array
+    {
+        if (!$beside instanceof MapLit || $beside->pairs === []) {
+            return [self::finding($beside, \sprintf('%s: beside names the shop\'s blocks it stands by, each with a side: beside: { "cart-totals": "after" }', $label))];
+        }
+        $findings = [];
+        foreach ($beside->pairs as [$name, $side]) {
+            if (!$name instanceof Str || !\in_array($name->value, ScriptReference::BESIDE, true)) {
+                $near = $name instanceof Str ? self::nearest($name->value, ScriptReference::BESIDE) : null;
+                $findings[] = self::finding($name, \sprintf('%s: the shop has no block "%s" to stand beside%s', $label, $name instanceof Str ? $name->value : '…', $near === null ? ': it has ' . implode(', ', ScriptReference::BESIDE) : \sprintf(': did you mean "%s"?', $near)));
+            }
+            if (!$side instanceof Str || !\in_array($side->value, self::SIDES, true)) {
+                $findings[] = self::finding($side, \sprintf('%s: a block stands "before" or "after" another', $label));
+            }
         }
 
         return $findings;

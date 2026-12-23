@@ -234,7 +234,8 @@ log, go in a daily schedule of their own, which asks `Registry::shop()->historyD
   reads), draws only the state that holds, and
   owns the default layout. What an order needs and the page left out, `CheckoutOnPage` puts back above the order
   button. The script draws anew the parts that are marked (`PartOfPage::of()`), never those a shopper fills in. A
-  template writes one part and places none beside another.
+  template writes one part and places none beside another. An add-on's block that takes its place by itself
+  (`StandsBeside`) stands there by WordPress's block hooks, which `HookedLayout` also asks for the default layouts.
 
 Which script may import which is in [.dependency-cruiser.cjs](../.dependency-cruiser.cjs), what Deptrac is to the
 PHP; `npm run lint:deps` checks it, and so does CI. Nothing is excepted:

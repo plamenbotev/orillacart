@@ -18,6 +18,10 @@ site_block "panel" {
     return "<section class='e2e-panel'><h2>" ~ html.escape(settings.heading ?? "No heading") ~ "</h2>" ~ context.content ~ "</section>"
   }
 }
+site_block "gift" {
+  title: "Gift", beside: { "cart-items": "after" }
+  fn render(settings) { return "<p>We wrap gifts.</p>" }
+}
 pattern "intro" { title: "E2E Intro", file: "patterns/intro.html" }
 `;
 
@@ -58,7 +62,9 @@ test.afterAll( async ( { requestUtils } ) => {
 		path: '/wp/v2/pages?search=E2E&status=any&per_page=100&context=edit&_fields=id,title',
 	} );
 	for ( const { id } of pages.filter( ( item ) =>
-		[ 'E2E Panels', 'E2E Pattern' ].includes( item.title.raw )
+		[ 'E2E Panels', 'E2E Pattern', 'E2E Gift cart' ].includes(
+			item.title.raw
+		)
 	) ) {
 		await remove( requestUtils, `/wp/v2/pages/${ id }?force=true` );
 	}
@@ -122,4 +128,26 @@ test( "an extension's pattern is offered by the editor", async ( {
 	await expect(
 		editor.canvas.getByText( 'E2E pattern words' )
 	).toBeVisible();
+} );
+
+test( "an extension's block takes its place in the cart by itself, until the owner removes it", async ( {
+	admin,
+	editor,
+	page,
+} ) => {
+	await admin.createNewPost( { postType: 'page', title: 'E2E Gift cart' } );
+	await editor.insertBlock( { name: 'orillacart/cart' } );
+	const gift = editor.canvas.locator( '[data-type="orillacart-addon/gift"]' );
+	await expect( gift ).toHaveCount( 1 );
+	await expect( gift ).toContainText( 'We wrap gifts.' );
+
+	await gift.click();
+	await editor.clickBlockOptionsMenuItem( 'Delete' );
+	await expect( gift ).toHaveCount( 0 );
+	await editor.saveDraft();
+	await page.reload();
+	await expect(
+		editor.canvas.locator( '[data-type="orillacart/cart-items"]' )
+	).toBeVisible();
+	await expect( gift ).toHaveCount( 0 );
 } );

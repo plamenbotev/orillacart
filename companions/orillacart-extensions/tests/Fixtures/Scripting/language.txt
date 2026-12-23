@@ -1,4 +1,58 @@
-version 7
+version 8
+beside cart-actions
+beside cart-coupons
+beside cart-cross-sells
+beside cart-items
+beside cart-notices
+beside cart-totals
+beside checkout-account
+beside checkout-billing-address
+beside checkout-business
+beside checkout-contact
+beside checkout-coupons
+beside checkout-form
+beside checkout-gift-cards
+beside checkout-items
+beside checkout-note
+beside checkout-payment
+beside checkout-place-order
+beside checkout-questions
+beside checkout-shipping
+beside checkout-shipping-address
+beside checkout-terms
+beside checkout-totals
+beside order-addresses
+beside order-again
+beside order-answers
+beside order-delivery
+beside order-downloads
+beside order-facts
+beside order-items
+beside order-messages
+beside order-notices
+beside order-pay-now
+beside order-returns
+beside order-thanks
+beside order-totals
+beside product-back-in-stock
+beside product-choices
+beside product-contents
+beside product-downloads
+beside product-excerpt
+beside product-gallery
+beside product-image
+beside product-personalisation
+beside product-price
+beside product-promotions
+beside product-quantity
+beside product-rating
+beside product-reviews
+beside product-share
+beside product-sku
+beside product-specifications
+beside product-stock
+beside product-title
+beside product-wishlist
 declaration admin_page = named
 declaration admin_page handler = given 1
 declaration admin_page option assets
@@ -110,6 +164,7 @@ declaration price_adjuster requires fn adjust
 declaration product_block = named
 declaration product_block fn render = given 2
 declaration product_block option assets
+declaration product_block option beside
 declaration product_block option description
 declaration product_block option template
 declaration product_block option theme
@@ -152,6 +207,7 @@ declaration shipping_method requires fn quote
 declaration site_block = named
 declaration site_block fn render = given 2
 declaration site_block option assets
+declaration site_block option beside
 declaration site_block option description
 declaration site_block option editor
 declaration site_block option inner

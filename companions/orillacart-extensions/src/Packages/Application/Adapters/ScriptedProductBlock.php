@@ -7,6 +7,7 @@ namespace OrillaCartExtensions\Packages\Application\Adapters;
 use OrillaCart\Extension\Markup\Markup;
 use OrillaCart\Extension\Storefront\ProductBlock;
 use OrillaCart\Extension\Storefront\ShownProduct;
+use OrillaCart\Extension\Storefront\StandsBeside;
 use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
 use OrillaCartExtensions\Packages\Application\ExtensionBox;
 use OrillaCartExtensions\Packages\Application\ScriptRunner;
@@ -19,8 +20,10 @@ use OrillaCartExtensions\Packages\Domain\HandlerFailed;
  * script renders is cleaned as a post's HTML is, so a script cannot put a script tag on the storefront (design 83). With a `template`,
  * render answers its data, and with `assets` it shows in a frame of its own (ShownViews).
  */
-final class ScriptedProductBlock extends ScriptedProvider implements ProductBlock
+final class ScriptedProductBlock extends ScriptedProvider implements ProductBlock, StandsBeside
 {
+    use TakesItsPlace;
+
     public function __construct(LoadedPackage $loaded, array $declaration, ScriptRunner $runner, private readonly Markup $markup, private readonly ?ShownViews $views = null)
     {
         parent::__construct($loaded, $declaration, $runner);

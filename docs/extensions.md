@@ -1008,6 +1008,29 @@ if ($registry->version() >= 24) {
   one of the choices. One never set, or set to what it does not take, is missing.
 - **Escape what you return.** An empty string shows nothing; anything thrown is logged and shows nothing.
 
+### A block that takes its place by itself (version 44)
+
+A site block or a product block that also implements `StandsBeside` is put beside the shop's own blocks without the
+owner placing it:
+
+```php
+if ($registry->version() >= 44) {
+    $registry->siteBlock(new class implements OrillaCart\Extension\Storefront\SiteBlock, OrillaCart\Extension\Storefront\StandsBeside {
+        public function id(): string { return 'acme_gift'; }
+        // … as above
+        public function beside(): array { return ['cart-items' => self::AFTER, 'checkout-items' => self::AFTER]; }
+    });
+}
+```
+
+- **The names are the shop's blocks** (the folders of `blocks/`), without `orillacart/`. A name the shop does not
+  have is logged and passed over.
+- **It is the owner's from then on.** The editor shows it as any block: moved, set or removed, and a removed one does
+  not come back (WordPress's block hooks).
+- **Beside, never inside** one of the shop's blocks: a block put into an empty one would replace its default layout.
+  To print inside a part, use its [slot](#page-slots).
+- On WordPress before 6.8 it stands only in the default layouts and in templates, not on a page the owner arranged.
+
 ### Blocks for layouts (version 28)
 
 A site block that implements `PlacedSiteBlock` holds the blocks the owner places in it (tabs, an accordion, a

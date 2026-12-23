@@ -1,4 +1,4 @@
-version 43
+version 44
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -1317,6 +1317,10 @@ OrillaCart\Extension\Storefront\SiteBlock::id(): string
 OrillaCart\Extension\Storefront\SiteBlock::render(array $settings): string
 OrillaCart\Extension\Storefront\SiteBlock::settings(): array
 OrillaCart\Extension\Storefront\SiteBlock::title(): string
+OrillaCart\Extension\Storefront\StandsBeside is interface
+OrillaCart\Extension\Storefront\StandsBeside::AFTER const = "after"
+OrillaCart\Extension\Storefront\StandsBeside::BEFORE const = "before"
+OrillaCart\Extension\Storefront\StandsBeside::beside(): array
 OrillaCart\Extension\Storefront\TemplateFailed is final class extends RuntimeException implements Stringable, Throwable
 OrillaCart\Extension\Storefront\TemplateFilter is interface
 OrillaCart\Extension\Storefront\TemplateFilter::apply(mixed $value, array $arguments): mixed

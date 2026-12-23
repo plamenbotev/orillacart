@@ -9,6 +9,7 @@ use OrillaCart\Extension\Setting;
 use OrillaCart\Extension\Storefront\BlockEditor;
 use OrillaCart\Extension\Storefront\BlockPlace;
 use OrillaCart\Extension\Storefront\PlacedSiteBlock;
+use OrillaCart\Extension\Storefront\StandsBeside;
 use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
 use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
 use OrillaCartExtensions\Packages\Application\ExtensionAssets;
@@ -29,8 +30,10 @@ use OrillaCartExtensions\Packages\Domain\HandlerFailed;
  * HTML when it is left out). `editor` is a script of its own that edits the settings, in a sandboxed frame.
  * With a `template`, render answers its data, and with `assets` the block shows in a frame of its own (ShownViews).
  */
-final class ScriptedSiteBlock extends ScriptedProvider implements PlacedSiteBlock
+final class ScriptedSiteBlock extends ScriptedProvider implements PlacedSiteBlock, StandsBeside
 {
+    use TakesItsPlace;
+
     public function __construct(
         LoadedPackage $loaded,
         array $declaration,

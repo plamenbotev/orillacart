@@ -803,6 +803,23 @@ mailing_list "newsletter" {
   `render(settings)` gets what was set (a setting never set is missing) and answers HTML, cleaned as a product
   block's.
 
+- **`beside`** (`site_block` and `product_block`): the block takes its place by itself, so the owner need not put it
+  there. It names the shop's blocks it stands by, each with a side:
+
+  ```
+  site_block "gift" {
+    title: "Gift message", description: "Says a gift can be wrapped"
+    beside: { "cart-items": "after", "checkout-items": "after" }
+    fn render(settings) { return "<p>We wrap gifts for free: write it in the order's note.</p>" }
+  }
+  ```
+
+  The names are the shop's blocks of the cart, the checkout, the order's page and the product's page, without
+  `orillacart/`; the [reference](../../../docs/extension-scripts.md) lists them. In the editor the block is one like
+  any other: the owner moves it, sets it, or removes it, and a removed one does not come back. It never stands
+  *inside* one of the shop's blocks, and what leaves out its anchor leaves it out too. On WordPress before 6.8 it
+  shows only on pages the owner has not arranged.
+
 #### Blocks for layouts
 
 A block may be a whole layout: a list of features that open and close, a section that holds other blocks, or, in a

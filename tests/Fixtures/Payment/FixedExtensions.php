@@ -40,6 +40,9 @@ final class FixedExtensions implements InstalledExtensions
     /** @var list<\OrillaCart\Extension\Storefront\TemplateFilter> */
     public array $templateFilters = [];
 
+    /** @var list<\OrillaCart\Extension\Storefront\SiteBlock> */
+    public array $siteBlocks = [];
+
     /** @var list<StaffRight> */
     public array $staffRights = [];
 
@@ -207,7 +210,7 @@ final class FixedExtensions implements InstalledExtensions
 
     public function siteBlocks(): array
     {
-        return [];
+        return $this->siteBlocks;
     }
 
     public function blockPatterns(): array
