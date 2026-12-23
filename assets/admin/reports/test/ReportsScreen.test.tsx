@@ -109,6 +109,24 @@ describe( 'ReportsScreen', () => {
 		);
 	} );
 
+	it( 'says once that no order was paid, without a fall in every figure', async () => {
+		mockedFetch.mockImplementation( () =>
+			Promise.resolve( {
+				...sales,
+				totals: { ...sales.totals, orders: 0, net: '0' },
+				previous: { ...sales.totals, orders: 8 },
+			} )
+		);
+		render( <ReportsScreen /> );
+
+		expect(
+			await screen.findByText(
+				'No paid orders in these days; the days compared with had 8.'
+			)
+		).toBeVisible();
+		expect( screen.queryByText( /▼/ ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'shows the period’s figures against the days before, and what it leaves out', async () => {
 		render( <ReportsScreen /> );
 

@@ -50,7 +50,7 @@ export function DataTable< T >( {
 
 	return (
 		<div className="oc-table-wrap">
-			<table className="oc-table">
+			<table className="oc-table oc-table--rows">
 				{ caption && (
 					<caption className="screen-reader-text">
 						{ caption }
@@ -97,6 +97,11 @@ export function DataTable< T >( {
 									<td
 										key={ column.id }
 										className={ cellClass( column ) }
+										data-label={
+											typeof column.label === 'string'
+												? column.label
+												: undefined
+										}
 									>
 										{ column.render( row ) }
 									</td>

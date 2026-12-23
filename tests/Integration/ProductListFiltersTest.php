@@ -141,6 +141,34 @@ final class ProductListFiltersTest extends RestTestCase
         self::assertCount(\count($this->ids) - 1, $this->listed(['orillacart_stock' => 'nonsense', 'orillacart_min_price' => '1e3']), 'what is not a filter narrows nothing');
     }
 
+    public function testTheListSaysWhatIsLeftOfEachProduct(): void
+    {
+        foreach (['Camera' => '5', 'Ebook' => 'Always available', 'Poster' => 'Out of stock', 'Shirt' => 'Partly out of stock'] as $name => $says) {
+            ob_start();
+            do_action('manage_' . ProductPostType::NAME . '_posts_custom_column', 'orillacart_stock', $this->ids[$name]);
+            self::assertSame($says, wp_strip_all_tags((string) ob_get_clean()), $name);
+        }
+    }
+
+    public function testTheListShowsTwoFiltersAndOpensTheRestWhileOneIsChosen(): void
+    {
+        $shown = static function (array $get): string {
+            $_GET = $get;
+            ob_start();
+            do_action('restrict_manage_posts', ProductPostType::NAME, 'top');
+            $_GET = [];
+
+            return (string) ob_get_clean();
+        };
+        self::assertStringContainsString('<summary>More filters</summary>', $shown([]));
+        self::assertStringNotContainsString('Clear filters', $shown([]));
+        $chosen = $shown(['orillacart_missing' => 'sku', 'orillacart_kind' => 'bundle']);
+        self::assertStringContainsString('<details class="orillacart-more-filters" open><summary>More filters (2)</summary>', $chosen);
+        self::assertStringContainsString('Clear filters', $chosen);
+        self::assertTrue(apply_filters('disable_months_dropdown', false, ProductPostType::NAME));
+        self::assertFalse(apply_filters('disable_months_dropdown', false, 'post'));
+    }
+
     public function testAnAddOnsFilterAndSearchNarrowTheList(): void
     {
         $registry = TestAddOn::$registry;

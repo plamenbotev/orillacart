@@ -38,10 +38,11 @@ Two rules, both stated on the screen:
 
 ## The stock sheet
 
-**Products › Stock**, under **Levels**, is one table for all of it: a row for each product and each
-variation, and a column for each stockroom.
+**Products › Stock** is one table for all of it: a row for each product and each variation, with its SKU (or its
+ID, where it has none), and a column for each stockroom. An item every stockroom is out of says **None left**.
 
-- Type the number a stockroom holds into its field and press **Save changes**.
+- Type the number a stockroom holds into its field. A bar at the bottom of the window then counts
+  the changes: **Save** them, or **Undo changes**.
 - **An empty field means the stockroom does not hold the item** and keeps no count of it. That is different
   from 0, which means "holds it, and has none".
 - An item with every field empty is counted at 0 in one stockroom.
@@ -87,7 +88,7 @@ slower than the rest.
 
 ## History
 
-**Levels** has a neighbour: **History**. It lists every change to every count: when, which item, which
+**History**, beside the title, lists every change to every count: when, which item, which
 stockroom, the change, the count after it, why, and who.
 
 | Why | It happened because |

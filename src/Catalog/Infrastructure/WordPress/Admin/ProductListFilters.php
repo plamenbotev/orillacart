@@ -27,6 +27,7 @@ use OrillaCart\Shared\WordPress\AsHook;
  * filter. Every filter is in the address.
  */
 #[AsHook('restrict_manage_posts', method: 'filters')]
+#[AsHook('disable_months_dropdown', method: 'withoutMonths', filter: true, arguments: 2)]
 #[AsHook('pre_get_posts', method: 'narrow')]
 #[AsHook('posts_search', method: 'search', filter: true, arguments: 2)]
 #[AsHook('admin_enqueue_scripts', method: 'styles')]
@@ -55,31 +56,32 @@ final class ProductListFilters
         private readonly ContentLanguages $languages,
     ) {}
 
+    /** A shop looks for a product by what it is, not by the month it was made in. */
+    public function withoutMonths(bool $disabled, string $postType): bool
+    {
+        return $disabled || $postType === ProductPostType::NAME;
+    }
+
+    /** The category and the stock stand in the row, the rest under "More filters", which is open while one is chosen. */
     public function filters(string $postType): void
     {
         if ($postType !== ProductPostType::NAME) {
             return;
         }
-        foreach ([
-            ProductCategoryTaxonomy::NAME => __('All categories', 'orillacart'),
-            ProductBrandTaxonomy::NAME => __('All brands', 'orillacart'),
-            ProductTagTaxonomy::NAME => __('All tags', 'orillacart'),
-        ] as $taxonomy => $all) {
-            $chosen = $_GET[$taxonomy] ?? '';
-            wp_dropdown_categories([
-                'taxonomy' => $taxonomy,
-                'name' => $taxonomy,
-                'value_field' => 'slug',
-                // "None" with an empty value, not "all": WordPress prints the "all" option only when there are terms.
-                'show_option_none' => $all,
-                'option_none_value' => '',
-                'hierarchical' => true,
-                'hide_empty' => false,
-                'selected' => \is_string($chosen) ? sanitize_title($chosen) : '',
-            ]);
-        }
-        self::select(self::KIND, __('Filter by kind', 'orillacart'), self::kinds(), __('All kinds', 'orillacart'));
+        self::terms(ProductCategoryTaxonomy::NAME, __('All categories', 'orillacart'));
         self::select(self::STOCK, __('Filter by stock', 'orillacart'), self::stockStates(), __('Any stock', 'orillacart'));
+
+        $more = [ProductBrandTaxonomy::NAME, ProductTagTaxonomy::NAME, self::KIND, self::STOCKROOM, self::SHOWN, self::MISSING, self::ADD_ON, self::MIN_PRICE, self::MAX_PRICE, self::SHIPPING_CLASS, self::ATTRIBUTE_SET];
+        $chosen = \count(array_filter($more, static fn(string $name): bool => self::text($name) !== ''));
+        printf(
+            '<details class="orillacart-more-filters"%s><summary>%s</summary><div>',
+            $chosen > 0 ? ' open' : '',
+            /* translators: %d: how many of the filters under it are chosen */
+            esc_html($chosen > 0 ? \sprintf(__('More filters (%d)', 'orillacart'), $chosen) : __('More filters', 'orillacart')),
+        );
+        self::terms(ProductBrandTaxonomy::NAME, __('All brands', 'orillacart'));
+        self::terms(ProductTagTaxonomy::NAME, __('All tags', 'orillacart'));
+        self::select(self::KIND, __('Filter by kind', 'orillacart'), self::kinds(), __('All kinds', 'orillacart'));
         $stockrooms = $this->stockrooms->stockrooms();
         if (\count($stockrooms) > 1) {
             self::select(self::STOCKROOM, __('Count stock in', 'orillacart'), array_column(array_map(static fn(StockroomView $room): array => [$room->id, $room->name], $stockrooms), 1, 0), __('All stockrooms', 'orillacart'));
@@ -90,10 +92,6 @@ final class ProductListFilters
         if ($addOns !== []) {
             self::select(self::ADD_ON, __('Filter by an add-on', 'orillacart'), $addOns, __('Add-on filters', 'orillacart'));
         }
-
-        $more = [self::MIN_PRICE, self::MAX_PRICE, self::SHIPPING_CLASS, self::ATTRIBUTE_SET];
-        $open = array_filter($more, static fn(string $name): bool => self::text($name) !== '') !== [];
-        printf('<details class="orillacart-more-filters"%s><summary>%s</summary>', $open ? ' open' : '', esc_html__('More filters', 'orillacart'));
         foreach ([self::MIN_PRICE => __('Price from', 'orillacart'), self::MAX_PRICE => __('Price to', 'orillacart')] as $name => $label) {
             printf(
                 '<label for="%1$s" class="screen-reader-text">%2$s</label><input type="text" id="%1$s" name="%1$s" value="%3$s" placeholder="%2$s" inputmode="decimal" size="8">',
@@ -108,9 +106,8 @@ final class ProductListFilters
         }
         self::select(self::SHIPPING_CLASS, __('Filter by shipping class', 'orillacart'), $classes, __('Any shipping class', 'orillacart'));
         self::select(self::ATTRIBUTE_SET, __('Filter by attribute set', 'orillacart'), array_column(array_map(static fn(AttributeSetView $set): array => [$set->id, $set->name], $this->attributeSets->sets()), 1, 0), __('Any attribute set', 'orillacart'));
-        echo '</details>';
-        $filters = [self::ADD_ON, self::KIND, self::STOCK, self::STOCKROOM, self::SHOWN, self::MISSING, ...$more, ProductCategoryTaxonomy::NAME, ProductBrandTaxonomy::NAME, ProductTagTaxonomy::NAME, 's'];
-        if (array_filter($filters, static fn(string $name): bool => self::text($name) !== '') !== []) {
+        echo '</div></details>';
+        if ($chosen > 0 || array_filter([self::STOCK, ProductCategoryTaxonomy::NAME, 's'], static fn(string $name): bool => self::text($name) !== '') !== []) {
             printf('<a class="orillacart-clear-filters" href="%s">%s</a>', esc_url(admin_url('edit.php?post_type=' . ProductPostType::NAME)), esc_html__('Clear filters', 'orillacart'));
         }
     }
@@ -190,7 +187,20 @@ final class ProductListFilters
         if ($hook !== 'edit.php' || get_current_screen()?->post_type !== ProductPostType::NAME) {
             return;
         }
-        wp_add_inline_style('list-tables', '.orillacart-more-filters{display:inline-block;vertical-align:middle;margin:0 8px 0 0}.orillacart-more-filters summary{cursor:pointer;line-height:30px}.orillacart-more-filters[open]{display:block;margin:4px 0}.orillacart-more-filters input{margin:0 4px 0 0}.orillacart-clear-filters{display:inline-block;line-height:30px;margin-right:8px}');
+        wp_add_inline_style('list-tables', <<<'CSS'
+            .orillacart-more-filters { display: inline-block; vertical-align: middle; margin: 0 8px 0 0; }
+            .orillacart-more-filters summary { cursor: pointer; line-height: 30px; }
+            .orillacart-more-filters[open] { display: block; clear: both; margin: 4px 0 8px; }
+            .orillacart-more-filters > div { display: flex; flex-wrap: wrap; gap: 6px; }
+            .orillacart-more-filters :is(select, input) { float: none; margin: 0; }
+            .orillacart-clear-filters { display: inline-block; line-height: 30px; margin-right: 8px; }
+            .fixed .column-orillacart_image { width: 48px; }
+            td.column-orillacart_image::before { content: none !important; }
+            .fixed :is(.column-orillacart_sku, .column-orillacart_price, .column-orillacart_stock) { width: 11%; }
+            .fixed .column-orillacart_order { width: 5em; }
+            .column-orillacart_price p { margin: 0; }
+            .orillacart-list-gone { color: #b32d2e; font-weight: 400; }
+            CSS);
     }
 
     /** @return array<string, string> */
@@ -240,6 +250,25 @@ final class ProductListFilters
             ProductCriteria::NO_PRICE => __('Missing a price (zero)', 'orillacart'),
             ProductCriteria::NO_WEIGHT => __('Missing a weight (ships)', 'orillacart'),
         ];
+    }
+
+    /** The terms of a taxonomy to choose one from; nothing where the shop has none. */
+    private static function terms(string $taxonomy, string $all): void
+    {
+        if (wp_count_terms(['taxonomy' => $taxonomy, 'hide_empty' => false]) === '0') {
+            return;
+        }
+        wp_dropdown_categories([
+            'taxonomy' => $taxonomy,
+            'name' => $taxonomy,
+            'value_field' => 'slug',
+            // "None" with an empty value, not "all": WordPress prints the "all" option only when there are terms.
+            'show_option_none' => $all,
+            'option_none_value' => '',
+            'hierarchical' => true,
+            'hide_empty' => false,
+            'selected' => sanitize_title(self::text($taxonomy)),
+        ]);
     }
 
     /** @param array<int|string, string> $choices */

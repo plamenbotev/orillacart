@@ -22,7 +22,7 @@ import {
 	type StockHistoryQuery,
 	type StockReason,
 } from './api';
-import { Skeleton } from '../shared/ui';
+import { type Column, DataTable, Section, Skeleton } from '../shared/ui';
 
 const NO_ROOMS: { id: number; name: string }[] = [];
 const NO_PRODUCTS: { id: number; title: string }[] = [];
@@ -35,6 +35,103 @@ export const REASONS: Record< StockReason, string > = {
 	import: __( 'Imported', 'orillacart' ),
 	bulk_edit: __( 'Bulk edit', 'orillacart' ),
 };
+
+const TOTALS: Column< StockHistory[ 'totals' ][ number ] >[] = [
+	{
+		id: 'stockroom',
+		label: __( 'Stockroom', 'orillacart' ),
+		render: ( total ) => total.stockroom,
+	},
+	{
+		id: 'why',
+		label: __( 'Why', 'orillacart' ),
+		render: ( total ) => REASONS[ total.reason ],
+	},
+	{
+		id: 'in',
+		label: __( 'In', 'orillacart' ),
+		align: 'end',
+		render: ( total ) => total.in,
+	},
+	{
+		id: 'out',
+		label: __( 'Out', 'orillacart' ),
+		align: 'end',
+		render: ( total ) => total.out,
+	},
+];
+
+const MOVEMENTS: Column< StockHistory[ 'movements' ][ number ] >[] = [
+	{
+		id: 'item',
+		label: __( 'Item', 'orillacart' ),
+		render: ( movement ) => (
+			<>
+				{ movement.name }
+				{ movement.sku !== null && (
+					<small className="orillacart-stock__code">
+						{ movement.sku }
+					</small>
+				) }
+			</>
+		),
+	},
+	{
+		id: 'when',
+		label: __( 'When', 'orillacart' ),
+		nowrap: true,
+		render: ( movement ) => when( movement.at ),
+	},
+	{
+		id: 'stockroom',
+		label: __( 'Stockroom', 'orillacart' ),
+		render: ( movement ) => movement.stockroom,
+	},
+	{
+		id: 'why',
+		label: __( 'Why', 'orillacart' ),
+		render: ( movement ) => (
+			<span>
+				{ REASONS[ movement.reason ] }
+				{ movement.order_id !== null && (
+					<>
+						{ ' ' }
+						<a
+							href={ addQueryArgs( 'admin.php', {
+								page: 'orillacart-orders',
+								s: movement.order_id,
+							} ) }
+						>
+							{ sprintf(
+								/* translators: %d: order number */
+								__( '#%d', 'orillacart' ),
+								movement.order_id
+							) }
+						</a>
+					</>
+				) }
+			</span>
+		),
+	},
+	{
+		id: 'who',
+		label: __( 'Who', 'orillacart' ),
+		render: ( movement ) => movement.user ?? '',
+	},
+	{
+		id: 'change',
+		label: __( 'Change', 'orillacart' ),
+		align: 'end',
+		render: ( movement ) =>
+			movement.delta > 0 ? `+${ movement.delta }` : movement.delta,
+	},
+	{
+		id: 'then',
+		label: __( 'Then', 'orillacart' ),
+		align: 'end',
+		render: ( movement ) => movement.after,
+	},
+];
 
 /**
  * The stock history: every move of a level, newest first, by product, stockroom, reason and time, with what
@@ -71,13 +168,13 @@ export function HistoryTab() {
 		value === '' ? null : fromLocal( `${ value }T00:00` );
 
 	return (
-		<>
+		<Section>
 			{ error !== null && (
 				<Notice status="error" onRemove={ () => setError( null ) }>
 					{ error }
 				</Notice>
 			) }
-			<Flex align="flex-end" wrap>
+			<Flex align="flex-end" justify="flex-start" wrap>
 				<FlexItem>
 					<ComboboxControl
 						__next40pxDefaultSize
@@ -177,99 +274,30 @@ export function HistoryTab() {
 			) : (
 				<>
 					{ history.totals.length > 0 && (
-						<table className="oc-table orillacart-stock-totals">
-							<thead>
-								<tr>
-									<th>{ __( 'Stockroom', 'orillacart' ) }</th>
-									<th>{ __( 'Why', 'orillacart' ) }</th>
-									<th>{ __( 'In', 'orillacart' ) }</th>
-									<th>{ __( 'Out', 'orillacart' ) }</th>
-								</tr>
-							</thead>
-							<tbody>
-								{ history.totals.map( ( total ) => (
-									<tr
-										key={ `${ total.stockroomId }:${ total.reason }` }
-									>
-										<td>{ total.stockroom }</td>
-										<td>{ REASONS[ total.reason ] }</td>
-										<td>{ total.in }</td>
-										<td>{ total.out }</td>
-									</tr>
-								) ) }
-							</tbody>
-						</table>
+						<div className="orillacart-stock-totals">
+							<DataTable
+								caption={ __(
+									'In and out in all',
+									'orillacart'
+								) }
+								columns={ TOTALS }
+								rows={ history.totals }
+								rowKey={ ( total ) =>
+									`${ total.stockroomId }:${ total.reason }`
+								}
+							/>
+						</div>
 					) }
-					<table className="oc-table">
-						<thead>
-							<tr>
-								<th>{ __( 'When', 'orillacart' ) }</th>
-								<th>{ __( 'Item', 'orillacart' ) }</th>
-								<th>{ __( 'Stockroom', 'orillacart' ) }</th>
-								<th>{ __( 'Change', 'orillacart' ) }</th>
-								<th>{ __( 'Then', 'orillacart' ) }</th>
-								<th>{ __( 'Why', 'orillacart' ) }</th>
-							</tr>
-						</thead>
-						<tbody>
-							{ history.movements.length === 0 && (
-								<tr>
-									<td colSpan={ 6 }>
-										{ __(
-											'Nothing moved in this time.',
-											'orillacart'
-										) }
-									</td>
-								</tr>
-							) }
-							{ history.movements.map( ( movement ) => (
-								<tr key={ movement.id }>
-									<td>{ when( movement.at ) }</td>
-									<td>
-										{ movement.name }
-										{ movement.sku !== null && (
-											<small> { movement.sku }</small>
-										) }
-									</td>
-									<td>{ movement.stockroom }</td>
-									<td>
-										{ movement.delta > 0
-											? `+${ movement.delta }`
-											: movement.delta }
-									</td>
-									<td>{ movement.after }</td>
-									<td>
-										{ REASONS[ movement.reason ] }
-										{ movement.order_id !== null && (
-											<>
-												{ ' ' }
-												<a
-													href={ addQueryArgs(
-														'admin.php',
-														{
-															page: 'orillacart-orders',
-															s: movement.order_id,
-														}
-													) }
-												>
-													{ sprintf(
-														/* translators: %d: order number */
-														__(
-															'#%d',
-															'orillacart'
-														),
-														movement.order_id
-													) }
-												</a>
-											</>
-										) }
-										{ movement.user !== null &&
-											` — ${ movement.user }` }
-									</td>
-								</tr>
-							) ) }
-						</tbody>
-					</table>
+					<DataTable
+						caption={ __( 'Every change', 'orillacart' ) }
+						columns={ MOVEMENTS }
+						rows={ history.movements }
+						rowKey={ ( movement ) => movement.id }
+						empty={ __(
+							'Nothing moved in this time.',
+							'orillacart'
+						) }
+					/>
 					<Flex justify="flex-end">
 						<Button
 							variant="tertiary"
@@ -292,6 +320,6 @@ export function HistoryTab() {
 					</Flex>
 				</>
 			) }
-		</>
+		</Section>
 	);
 }

@@ -192,71 +192,85 @@ export function ExtensionsScreen() {
 			{ extensions === null ? (
 				<Skeleton lines={ 3 } />
 			) : (
-				<DataTable
-					caption={ __( 'Extensions', 'orillacart' ) }
-					rows={ extensions }
-					rowKey={ ( row ) => row.id }
-					empty={
-						<EmptyState
-							title={ __( 'No extensions yet', 'orillacart' ) }
-							description={ __(
-								'An extension adds to this shop in its script language: a payment or shipping provider, endpoints and pages, records and fields, templates. Write one here, or import one.',
-								'orillacart'
-							) }
-						/>
-					}
-					columns={ [
-						{
-							id: 'name',
-							label: __( 'Extension', 'orillacart' ),
-							render: ( row ) => (
-								<Button
-									variant="link"
-									onClick={ () => setOpen( row.id ) }
-								>
-									{ row.name }
-								</Button>
-							),
-						},
-						{
-							id: 'id',
-							label: __( 'Id', 'orillacart' ),
-							render: ( row ) => <code>{ row.id }</code>,
-						},
-						{
-							id: 'version',
-							label: __( 'Version', 'orillacart' ),
-							render: ( row ) => row.version || '—',
-						},
-						{
-							id: 'state',
-							label: __( 'State', 'orillacart' ),
-							render: ( row ) => (
-								<>
-									<Badge tone={ STATES[ row.state ].tone }>
-										{ STATES[ row.state ].label }
-									</Badge>
-									{ row.stale && (
-										<>
-											{ ' ' }
-											<Badge tone="warning">
-												{ __(
-													'Changed since enabled',
-													'orillacart'
-												) }
-											</Badge>
-										</>
-									) }
-								</>
-							),
-						},
-						{
-							id: 'problem',
-							label: __( 'Last problem', 'orillacart' ),
-							render: ( row ) => row.last_problem ?? '—',
-						},
-					] }
-				/>
+				<Section>
+					<DataTable
+						caption={ __( 'Extensions', 'orillacart' ) }
+						rows={ extensions }
+						rowKey={ ( row ) => row.id }
+						empty={
+							<EmptyState
+								title={ __(
+									'No extensions yet',
+									'orillacart'
+								) }
+								description={ __(
+									'An extension adds to this shop in its script language: a payment or shipping provider, endpoints and pages, records and fields, templates. Write one here, or import one.',
+									'orillacart'
+								) }
+							/>
+						}
+						columns={ [
+							{
+								id: 'name',
+								label: __( 'Extension', 'orillacart' ),
+								render: ( row ) => (
+									<Button
+										variant="link"
+										onClick={ () => setOpen( row.id ) }
+									>
+										{ row.name }
+									</Button>
+								),
+							},
+							{
+								id: 'id',
+								label: __( 'Id', 'orillacart' ),
+								render: ( row ) => <code>{ row.id }</code>,
+							},
+							{
+								id: 'version',
+								label: __( 'Version', 'orillacart' ),
+								render: ( row ) => row.version || '—',
+							},
+							{
+								id: 'state',
+								label: __( 'State', 'orillacart' ),
+								render: ( row ) => (
+									<>
+										<Badge
+											tone={ STATES[ row.state ].tone }
+										>
+											{ STATES[ row.state ].label }
+										</Badge>
+										{ row.stale && (
+											<>
+												{ ' ' }
+												<Badge tone="warning">
+													{ __(
+														'Changed since enabled',
+														'orillacart'
+													) }
+												</Badge>
+											</>
+										) }
+									</>
+								),
+							},
+							{
+								id: 'problem',
+								label: __( 'Last problem', 'orillacart' ),
+								render: ( row ) =>
+									row.last_problem === null ? (
+										'—'
+									) : (
+										<span className="oc-clamp">
+											{ row.last_problem }
+										</span>
+									),
+							},
+						] }
+					/>
+				</Section>
 			) }
 		</Page>
 	);

@@ -11,7 +11,7 @@ one language.
 
 | Field | Says |
 | --- | --- |
-| **Currency** | The three-letter code, such as EUR or USD |
+| **Currency** | The three-letter code, such as EUR or USD; the currency's name shows under it |
 | **Currency sign** | Such as $ or лв. Empty: the code is shown. |
 | **Where the sign goes** | Before or after the amount, with or without a space |
 | **Price decimals** | The currency's own, or fewer, for shops that price in whole amounts |

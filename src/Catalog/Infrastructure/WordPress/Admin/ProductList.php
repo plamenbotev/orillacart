@@ -9,11 +9,13 @@ use OrillaCart\Audit\Application\Dto\RecordedChange;
 use OrillaCart\Catalog\Application\AmountText;
 use OrillaCart\Catalog\Application\BulkEdits;
 use OrillaCart\Catalog\Application\Dto\BulkEdit;
+use OrillaCart\Catalog\Application\Dto\OfferedVariation;
 use OrillaCart\Catalog\Application\Dto\ProductOffer;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Catalog\Application\ProductService;
 use OrillaCart\Catalog\Application\ShopCatalog;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
+use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductTagTaxonomy;
 use OrillaCart\Inventory\Application\StockroomService;
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\I18n\Translations;
@@ -24,13 +26,15 @@ use OrillaCart\Shared\WordPress\Transients;
 use Psr\Log\LoggerInterface;
 
 /**
- * WordPress's list of products, as the old one was: a picture, SKU, price and order beside each name (its filters
- * are ProductListFilters'), and the price in quick edit (the order is there already). Bulk edit changes prices, sales
- * and stock (BulkEdits); "Duplicate" copies a product as a draft.
+ * WordPress's list of products: a picture, SKU, price and what is in stock beside each name (its filters are
+ * ProductListFilters'), and the price in quick edit. The order, the tags and the comments are columns the owner takes
+ * out of the screen's options. Bulk edit changes prices, sales and stock (BulkEdits); "Duplicate" copies a product as
+ * a draft.
  */
 #[AsHook('manage_' . ProductPostType::NAME . '_posts_columns', method: 'columns', filter: true)]
 #[AsHook('manage_' . ProductPostType::NAME . '_posts_custom_column', method: 'column', arguments: 2)]
 #[AsHook('manage_edit-' . ProductPostType::NAME . '_sortable_columns', method: 'sortable', filter: true)]
+#[AsHook('default_hidden_columns', method: 'hidden', filter: true, arguments: 2)]
 #[AsHook('quick_edit_custom_box', method: 'quickEdit', arguments: 2)]
 #[AsHook('save_post_' . ProductPostType::NAME, method: 'saveQuickEdit', priority: 20)]
 #[AsHook('admin_enqueue_scripts', method: 'scripts')]
@@ -78,6 +82,7 @@ final class ProductList
             if ($key === 'title') {
                 $listed['orillacart_sku'] = __('SKU', 'orillacart');
                 $listed['orillacart_price'] = __('Price', 'orillacart');
+                $listed['orillacart_stock'] = __('Stock', 'orillacart');
                 $listed['orillacart_order'] = __('Order', 'orillacart');
             }
         }
@@ -107,6 +112,10 @@ final class ProductList
                     printf('<span hidden data-orillacart-price="%s"></span>', esc_attr($own));
                 }
                 break;
+            case 'orillacart_stock':
+                $offer = $this->offer($postId);
+                echo $offer === null ? '—' : self::stock($offer);
+                break;
             case 'orillacart_order':
                 echo (int) get_post_field('menu_order', $postId);
                 break;
@@ -121,6 +130,20 @@ final class ProductList
     public function sortable(array $columns): array
     {
         return $columns + ['orillacart_order' => 'menu_order'];
+    }
+
+    /**
+     * What the list leaves out until the owner ticks it under Screen Options.
+     *
+     * @param list<string> $hidden
+     *
+     * @return list<string>
+     */
+    public function hidden(array $hidden, \WP_Screen $screen): array
+    {
+        return $screen->id === 'edit-' . ProductPostType::NAME
+            ? [...$hidden, 'comments', 'taxonomy-' . ProductTagTaxonomy::NAME, 'orillacart_order']
+            : $hidden;
     }
 
     public function quickEdit(string $column, string $postType): void
@@ -316,6 +339,20 @@ final class ProductList
         } catch (\Throwable $e) {
             $this->logger->error('The change log could not record {route}: {message}', ['route' => "{$method} {$route}", 'message' => $e->getMessage()]);
         }
+    }
+
+    /** How many can be sold now, over its variations where it has them; loud only where some or all are gone. */
+    private static function stock(ProductOffer $offer): string
+    {
+        $available = $offer->variations === []
+            ? [$offer->available]
+            : array_map(static fn(OfferedVariation $variation): ?int => $variation->available, $offer->variations);
+        $gone = \count(array_filter($available, static fn(?int $left): bool => $left !== null && $left <= 0));
+        if ($gone > 0) {
+            return \sprintf('<strong class="orillacart-list-gone">%s</strong>', $gone === \count($available) ? esc_html__('Out of stock', 'orillacart') : esc_html__('Partly out of stock', 'orillacart'));
+        }
+
+        return \in_array(null, $available, true) ? esc_html__('Always available', 'orillacart') : esc_html(number_format_i18n(array_sum($available)));
     }
 
     /** @param array<int|string, string> $choices */

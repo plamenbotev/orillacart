@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-23T17:22:29+00:00\n"
+"POT-Creation-Date: 2026-12-23T17:36:04+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: orillacart\n"
@@ -331,23 +331,22 @@ msgstr ""
 msgid "Price rules"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:75
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:79
 #: build/admin/product-editor.js:12
 msgid "Image"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:79
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:83
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:68
 #: var/i18n/templates.php:682
 #: build/admin/product-editor.js:12
 #: build/admin/product-editor.js:16
-#: build/admin/stock.js:4
 msgid "SKU"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:80
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:133
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:185
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:84
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:156
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:208
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:69
 #: var/i18n/templates.php:413
 #: var/i18n/templates.php:429
@@ -364,7 +363,19 @@ msgstr ""
 msgid "Price"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:81
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:85
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:214
+#: src/Catalog/Infrastructure/WordPress/Admin/StockPage.php:20
+#: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:73
+#: src/Shared/WordPress/MenuGroup.php:46
+#: build/admin/product-editor.js:12
+#: build/admin/product-editor.js:16
+#: build/admin/stock.js:4
+#: build/admin/stock.js:8
+msgid "Stock"
+msgstr ""
+
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:86
 #: src/Catalog/Infrastructure/WordPress/Hooks/CategoryOrder.php:51
 #: src/Catalog/Infrastructure/WordPress/Hooks/CategoryOrder.php:61
 #: src/Catalog/Infrastructure/WordPress/Hooks/CategoryOrder.php:88
@@ -388,100 +399,107 @@ msgstr ""
 msgid "Order"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:153
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:176
 msgid "The price was not saved: a comma before three digits could be a thousands separator or a decimal comma. Write the price without the separator, such as 1299, or with a decimal point, such as 1.299."
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:157
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:180
 msgid "The price was not saved: use a number such as 19.90."
 msgstr ""
 
 #. translators: %s: why the price was refused
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:165
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:188
 #, php-format
 msgid "The price was not saved: %s"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:179
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:202
 msgid "— Stockroom —"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:186
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:189
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:193
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:209
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:212
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:216
 msgid "— No change —"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:186
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:189
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:193
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:209
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:212
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:216
 msgid "Set to"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:186
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:209
 msgid "Raise by"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:186
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:209
 msgid "Lower by"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:186
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:209
 msgid "Raise by %"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:186
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:209
 msgid "Lower by %"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:188
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:211
 #: src/Storefront/Infrastructure/WordPress/Blocks/ProductImageBlock.php:36
 msgid "Sale"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:189
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:212
 msgid "% off the price"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:189
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:212
 msgid "End the sale"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:191
-#: src/Catalog/Infrastructure/WordPress/Admin/StockPage.php:20
-#: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:73
-#: src/Shared/WordPress/MenuGroup.php:46
-#: build/admin/product-editor.js:12
-#: build/admin/product-editor.js:16
-#: build/admin/stock.js:4
-#: build/admin/stock.js:7
-msgid "Stock"
-msgstr ""
-
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:193
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:216
 #: build/admin/orders.js:2
 #: build/admin/product-editor.js:10
 msgid "Add"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:195
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:218
 msgid "Products with variations change each variation, from its own price and stock."
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:265
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:288
 msgid "Bulk edit left some products as they were:"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:283
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:300
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:306
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:323
 msgid "Duplicate"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:293
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:316
 msgid "You may not copy this product."
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:359
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:353
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:225
+#: var/i18n/templates.php:683
+#: build/storefront/storefront.js:12
+msgid "Out of stock"
+msgstr ""
+
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:353
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:224
+msgid "Partly out of stock"
+msgstr ""
+
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:356
+#: build/admin/product-editor.js:5
+#: build/admin/stock.js:3
+msgid "Always available"
+msgstr ""
+
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:396
 #: src/Exchange/Infrastructure/WordPress/Admin/ExchangePage.php:23
 #: src/Shared/WordPress/MenuGroup.php:49
 #: build/admin/exchange.js:7
@@ -489,198 +507,195 @@ msgstr ""
 msgid "Import and export"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:64
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:71
 #: src/Catalog/Infrastructure/WordPress/Content/ProductCategoryTaxonomy.php:22
 #: build/admin/stock.js:4
 msgid "All categories"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:65
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:72
+msgid "Filter by stock"
+msgstr ""
+
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:72
+msgid "Any stock"
+msgstr ""
+
+#. translators: %d: how many of the filters under it are chosen
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:80
+#, php-format
+msgid "More filters (%d)"
+msgstr ""
+
+#. translators: %d: how many of the filters under it are chosen
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:80
+msgid "More filters"
+msgstr ""
+
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:82
 #: src/Catalog/Infrastructure/WordPress/Content/ProductBrandTaxonomy.php:21
 msgid "All brands"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:66
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:83
 #: src/Catalog/Infrastructure/WordPress/Content/ProductTagTaxonomy.php:22
 msgid "All tags"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:81
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:84
 msgid "Filter by kind"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:81
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:84
 msgid "All kinds"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:82
-msgid "Filter by stock"
-msgstr ""
-
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:82
-msgid "Any stock"
-msgstr ""
-
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:85
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:87
 msgid "Count stock in"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:85
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:87
 #: build/admin/stock.js:4
 msgid "All stockrooms"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:87
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:89
 msgid "Filter by what is shown"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:87
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:89
 msgid "On sale, featured…"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:88
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:90
 msgid "Filter by what is missing"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:88
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:90
 msgid "Missing anything"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:91
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:93
 msgid "Filter by an add-on"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:91
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:93
 msgid "Add-on filters"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:96
-msgid "More filters"
-msgstr ""
-
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:97
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:95
 msgid "Price from"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:97
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:95
 msgid "Price to"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:105
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:103
 msgid "No shipping class"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:109
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:107
 msgid "Filter by shipping class"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:109
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:107
 msgid "Any shipping class"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:110
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:108
 msgid "Filter by attribute set"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:110
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:108
 msgid "Any attribute set"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:114
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:111
 msgid "Clear filters"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:200
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:210
 msgid "Ships"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:201
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:211
 msgid "Does not ship"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:202
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:212
 msgid "With variations"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:203
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:213
 #: build/admin/product-editor.js:16
 msgid "Bundle"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:204
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:214
 msgid "With download files"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:212
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:222
 #: var/i18n/templates.php:157
 #: var/i18n/templates.php:688
 #: build/storefront/storefront.js:12
 msgid "In stock"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:213
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:223
 msgid "Low stock"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:214
-msgid "Partly out of stock"
-msgstr ""
-
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:215
-#: var/i18n/templates.php:683
-#: build/storefront/storefront.js:12
-msgid "Out of stock"
-msgstr ""
-
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:216
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:226
 msgid "Sold below zero (backorders)"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:217
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:227
 msgid "Always available (not counted)"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:218
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:228
 #: build/admin/stock.js:3
 msgid "Not for sale"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:226
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:236
 #: src/Storefront/Infrastructure/WordPress/Hooks/ShopPatterns.php:123
 msgid "On sale now"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:227
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:237
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:84
 #: build/admin/product-editor.js:16
 msgid "Featured"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:228
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:238
 msgid "Price hidden"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:229
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:239
 msgid "Not purchasable"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:237
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:247
 msgid "Missing a SKU"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:238
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:248
 msgid "Missing a picture"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:239
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:249
 msgid "Missing a category"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:240
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:250
 msgid "Missing a price (zero)"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:241
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:251
 msgid "Missing a weight (ships)"
 msgstr ""
 
@@ -737,7 +752,7 @@ msgstr ""
 #: build/admin/price-rules.js:1
 #: build/admin/price-rules.js:11
 #: build/admin/reports.js:2
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 msgid "Categories"
 msgstr ""
 
@@ -769,7 +784,7 @@ msgstr ""
 #: build/admin/price-rules.js:1
 #: build/admin/price-rules.js:11
 #: build/admin/reports.js:2
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 #: build/admin/setup.js:9
 msgid "Products"
 msgstr ""
@@ -782,8 +797,8 @@ msgstr ""
 #: var/i18n/templates.php:479
 #: var/i18n/templates.php:604
 #: build/admin/blocks.js:2
-#: build/admin/reports.js:9
-#: build/admin/stock.js:2
+#: build/admin/reports.js:10
+#: build/admin/stock.js:3
 #: build/admin/stock.js:4
 msgid "Product"
 msgstr ""
@@ -1002,7 +1017,7 @@ msgstr ""
 #: build/admin/customers.js:13
 #: build/admin/integrations.js:3
 #: build/admin/reports.js:2
-#: build/admin/reports.js:12
+#: build/admin/reports.js:13
 #: build/admin/settings.js:5
 #: build/admin/setup.js:4
 msgid "Customers"
@@ -1082,8 +1097,8 @@ msgstr ""
 #: build/admin/orders.js:5
 #: build/admin/orders.js:56
 #: build/admin/orders.js:59
-#: build/admin/reports.js:11
 #: build/admin/reports.js:12
+#: build/admin/reports.js:13
 msgid "Customer"
 msgstr ""
 
@@ -1135,7 +1150,7 @@ msgstr ""
 #: var/i18n/templates.php:603
 #: build/admin/orders.js:5
 #: build/admin/orders.js:42
-#: build/admin/reports.js:11
+#: build/admin/reports.js:12
 msgid "Items"
 msgstr ""
 
@@ -1178,6 +1193,7 @@ msgstr ""
 #: build/admin/jobs.js:1
 #: build/admin/orders.js:59
 #: build/admin/reports.js:6
+#: build/admin/reports.js:7
 #: build/admin/setup.js:4
 #: build/admin/setup.js:6
 #: build/admin/shipping.js:19
@@ -1194,7 +1210,7 @@ msgstr ""
 #: build/admin/integrations.js:3
 #: build/admin/orders.js:53
 #: build/admin/orders.js:54
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 #: build/admin/setup.js:4
 #: build/admin/tax.js:12
 msgid "Tax"
@@ -1872,8 +1888,8 @@ msgstr ""
 #: build/admin/integrations.js:3
 #: build/admin/orders.js:59
 #: build/admin/reports.js:6
-#: build/admin/reports.js:9
-#: build/admin/reports.js:12
+#: build/admin/reports.js:10
+#: build/admin/reports.js:13
 #: build/admin/settings.js:5
 msgid "Orders"
 msgstr ""
@@ -2547,7 +2563,7 @@ msgstr ""
 #: src/Shared/WordPress/MenuGroup.php:43
 #: build/admin/integrations.js:3
 #: build/admin/jobs.js:1
-#: build/admin/reports.js:12
+#: build/admin/reports.js:13
 #: build/admin/settings.js:5
 msgid "Reports"
 msgstr ""
@@ -2782,7 +2798,7 @@ msgstr ""
 
 #: src/Storefront/Infrastructure/WordPress/AddOnCatalog.php:138
 #: build/admin/blocks.js:2
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 #: build/admin/stock.js:4
 msgid "Category"
 msgstr ""
@@ -8244,7 +8260,7 @@ msgstr ""
 #: var/i18n/templates.php:7
 #: build/admin/customers.js:7
 #: build/admin/home.js:10
-#: build/admin/reports.js:8
+#: build/admin/reports.js:9
 #, php-format,js-format
 msgid "%d order"
 msgid_plural "%d orders"
@@ -8796,6 +8812,7 @@ msgstr ""
 
 #: var/i18n/templates.php:156
 #: build/admin/stock.js:2
+#: build/admin/stock.js:3
 #: build/admin/stock.js:4
 msgid "Stockroom"
 msgstr ""
@@ -9398,9 +9415,9 @@ msgstr ""
 #: build/admin/customers.js:6
 #: build/admin/gift-cards.js:3
 #: build/admin/orders.js:8
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 #: build/admin/settings.js:9
-#: build/admin/stock.js:2
+#: build/admin/stock.js:3
 msgid "Change"
 msgstr ""
 
@@ -9510,6 +9527,7 @@ msgstr ""
 #: build/admin/settings.js:2
 #: build/admin/settings.js:8
 #: build/admin/settings.js:14
+#: build/admin/stock.js:2
 #: build/admin/tax.js:11
 msgid "Save"
 msgstr ""
@@ -10134,7 +10152,7 @@ msgstr ""
 #: build/admin/orders.js:2
 #: build/admin/orders.js:53
 #: build/admin/orders.js:59
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 #: build/admin/tax.js:4
 #: build/admin/tax.js:11
 msgid "Country"
@@ -10150,7 +10168,7 @@ msgstr ""
 #: build/admin/forms.js:6
 #: build/admin/orders.js:2
 #: build/admin/orders.js:53
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 #: build/admin/tax.js:10
 #: build/admin/tax.js:11
 msgid "State"
@@ -10258,6 +10276,7 @@ msgstr ""
 #: build/admin/customers.js:6
 #: build/admin/gift-cards.js:3
 #: build/admin/stock.js:2
+#: build/admin/stock.js:3
 msgid "Why"
 msgstr ""
 
@@ -10823,14 +10842,14 @@ msgstr ""
 
 #: var/i18n/templates.php:845
 #: build/admin/price-rules.js:19
-#: build/admin/reports.js:12
+#: build/admin/reports.js:13
 #: build/admin/shipping.js:13
-#: build/admin/stock.js:2
+#: build/admin/stock.js:3
 msgid "From"
 msgstr ""
 
 #: var/i18n/templates.php:846
-#: build/admin/reports.js:12
+#: build/admin/reports.js:13
 #: build/admin/shipping.js:13
 msgid "To"
 msgstr ""
@@ -11249,7 +11268,7 @@ msgstr ""
 #: build/admin/product-editor.js:3
 #: build/admin/settings.js:3
 #: build/admin/shipping.js:11
-#: build/admin/stock.js:5
+#: build/admin/stock.js:6
 #, js-format
 msgid "%1$s in %2$s"
 msgstr ""
@@ -13589,7 +13608,7 @@ msgstr ""
 
 #: build/admin/blocks.js:2
 #: build/admin/blocks.js:5
-#: build/admin/reports.js:8
+#: build/admin/reports.js:9
 #: build/admin/status.js:3
 #: build/admin/stock.js:4
 msgid "Show"
@@ -14563,7 +14582,7 @@ msgstr ""
 #: build/admin/orders.js:53
 #: build/admin/price-rules.js:11
 #: build/admin/price-rules.js:14
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 msgid "Code"
 msgstr ""
 
@@ -15455,7 +15474,7 @@ msgstr ""
 
 #: build/admin/customers.js:11
 #: build/admin/customers.js:13
-#: build/admin/reports.js:12
+#: build/admin/reports.js:13
 msgid "Spent"
 msgstr ""
 
@@ -15580,7 +15599,7 @@ msgid "Withdraw"
 msgstr ""
 
 #: build/admin/customers.js:13
-#: build/admin/reports.js:11
+#: build/admin/reports.js:12
 msgid "Since"
 msgstr ""
 
@@ -15602,7 +15621,14 @@ msgstr ""
 
 #: build/admin/emails.js:2
 #: build/admin/settings.js:2
+#: build/admin/stock.js:2
 msgid "You have unsaved changes."
+msgstr ""
+
+#: build/admin/emails.js:2
+#: build/admin/settings.js:2
+#: build/admin/stock.js:2
+msgid "Undo changes"
 msgstr ""
 
 #: build/admin/emails.js:2
@@ -16155,8 +16181,8 @@ msgid "Make a gift card"
 msgstr ""
 
 #: build/admin/gift-cards.js:3
-#: build/admin/reports.js:9
-#: build/admin/reports.js:11
+#: build/admin/reports.js:10
+#: build/admin/reports.js:12
 msgid "Worth"
 msgstr ""
 
@@ -16201,8 +16227,8 @@ msgid "Card"
 msgstr ""
 
 #: build/admin/gift-cards.js:3
-#: build/admin/reports.js:10
 #: build/admin/reports.js:11
+#: build/admin/reports.js:12
 msgid "Left"
 msgstr ""
 
@@ -16360,14 +16386,14 @@ msgstr ""
 
 #: build/admin/home.js:9
 #: build/admin/orders.js:1
-#: build/admin/stock.js:1
+#: build/admin/stock.js:2
 #, js-format
 msgid "Today, %s"
 msgstr ""
 
 #: build/admin/home.js:9
 #: build/admin/orders.js:1
-#: build/admin/stock.js:1
+#: build/admin/stock.js:2
 #, js-format
 msgid "Yesterday, %s"
 msgstr ""
@@ -16429,7 +16455,7 @@ msgstr ""
 
 #: build/admin/home.js:11
 #: build/admin/reports.js:6
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 msgid "Items sold"
 msgstr ""
 
@@ -17204,7 +17230,7 @@ msgstr ""
 
 #: build/admin/jobs.js:14
 #: build/admin/orders.js:57
-#: build/admin/stock.js:2
+#: build/admin/stock.js:3
 #: build/admin/tax.js:4
 msgid "All"
 msgstr ""
@@ -17288,7 +17314,7 @@ msgstr ""
 
 #: build/admin/jobs.js:18
 #: build/admin/orders.js:56
-#: build/admin/stock.js:7
+#: build/admin/stock.js:8
 msgid "History"
 msgstr ""
 
@@ -17349,13 +17375,13 @@ msgid "The workers stop after their batch; their supervisor starts them again."
 msgstr ""
 
 #: build/admin/orders.js:1
-#: build/admin/reports.js:6
+#: build/admin/reports.js:7
 msgid "Any AI agent"
 msgstr ""
 
 #. translators: %s: the host name of the AI agent's platform
 #: build/admin/orders.js:2
-#: build/admin/reports.js:7
+#: build/admin/reports.js:8
 #, js-format
 msgid "AI agent: %s"
 msgstr ""
@@ -17471,7 +17497,7 @@ msgstr ""
 
 #. translators: %d: customer id
 #: build/admin/orders.js:9
-#: build/admin/reports.js:12
+#: build/admin/reports.js:13
 #, js-format
 msgid "Customer #%d"
 msgstr ""
@@ -18130,17 +18156,17 @@ msgid "(XML)"
 msgstr ""
 
 #: build/admin/orders.js:53
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 msgid "Local"
 msgstr ""
 
 #: build/admin/orders.js:53
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 msgid "Tax by jurisdiction"
 msgstr ""
 
 #: build/admin/orders.js:53
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 msgid "Jurisdiction"
 msgstr ""
 
@@ -18487,7 +18513,7 @@ msgid "Checkout offers the methods that are on and serve the customer’s billin
 msgstr ""
 
 #: build/admin/payments.js:10
-#: build/admin/reports.js:6
+#: build/admin/reports.js:7
 msgid "Payment methods"
 msgstr ""
 
@@ -18663,11 +18689,6 @@ msgstr ""
 
 #: build/admin/product-editor.js:5
 msgid "Count stock"
-msgstr ""
-
-#: build/admin/product-editor.js:5
-#: build/admin/stock.js:3
-msgid "Always available"
 msgstr ""
 
 #: build/admin/product-editor.js:5
@@ -18906,7 +18927,7 @@ msgid "Product type"
 msgstr ""
 
 #: build/admin/product-editor.js:16
-#: build/admin/reports.js:6
+#: build/admin/reports.js:7
 msgid "Not shipped"
 msgstr ""
 
@@ -19052,17 +19073,17 @@ msgid "Manufacturer part number (MPN)"
 msgstr ""
 
 #: build/admin/reports.js:1
-#: build/admin/reports.js:12
+#: build/admin/reports.js:13
 msgid "Orders by new and returning customers"
 msgstr ""
 
 #: build/admin/reports.js:1
-#: build/admin/reports.js:12
+#: build/admin/reports.js:13
 msgid "New customers"
 msgstr ""
 
 #: build/admin/reports.js:1
-#: build/admin/reports.js:12
+#: build/admin/reports.js:13
 msgid "Returning customers"
 msgstr ""
 
@@ -19148,12 +19169,12 @@ msgid "Count every order again"
 msgstr ""
 
 #: build/admin/reports.js:6
-#: build/admin/reports.js:8
+#: build/admin/reports.js:9
 msgid "new"
 msgstr ""
 
 #: build/admin/reports.js:6
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 msgid "Net sales"
 msgstr ""
 
@@ -19169,198 +19190,207 @@ msgstr ""
 msgid "Discounts"
 msgstr ""
 
-#: build/admin/reports.js:6
+#. translators: %d: how many orders the compared days had
+#: build/admin/reports.js:7
+#, js-format
+msgid "No paid orders in these days; the days compared with had %d."
+msgid_plural "No paid orders in these days; the days compared with had %d."
+msgstr[0] ""
+msgstr[1] ""
+
+#: build/admin/reports.js:7
+#: build/admin/reports.js:8
+msgid "No paid orders in these days."
+msgstr ""
+
+#: build/admin/reports.js:7
 msgid "Figure"
 msgstr ""
 
-#: build/admin/reports.js:6
+#: build/admin/reports.js:7
 msgid "Compared period"
 msgstr ""
 
-#: build/admin/reports.js:6
+#: build/admin/reports.js:7
 #: build/admin/setup.js:4
 msgid "Countries"
 msgstr ""
 
-#: build/admin/reports.js:6
+#: build/admin/reports.js:7
 msgid "Where orders came from"
 msgstr ""
 
-#: build/admin/reports.js:6
+#: build/admin/reports.js:7
 msgid "The shop’s checkout"
 msgstr ""
 
-#: build/admin/reports.js:7
-msgid "No paid orders in these days."
-msgstr ""
-
 #. translators: %d: how many rows
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 #, js-format
 msgid "The best %d"
 msgstr ""
 
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 msgid "Rank by"
 msgstr ""
 
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 msgid "Given free"
 msgstr ""
 
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 msgid "A product in two categories counts in both."
 msgstr ""
 
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 msgid "Coupons and automatic discounts"
 msgstr ""
 
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 msgid "Discount given"
 msgstr ""
 
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 msgid "Coupon"
 msgstr ""
 
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 msgid "Change in orders"
 msgstr ""
 
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 #: build/admin/tax.js:11
 msgid "Rate"
 msgstr ""
 
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 msgid "Taxable sales"
 msgstr ""
 
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 msgid "Exempt sales"
 msgstr ""
 
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 msgid "Refunded tax"
 msgstr ""
 
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 msgid "Carts left at checkout"
 msgstr ""
 
-#: build/admin/reports.js:9
 #: build/admin/reports.js:10
+#: build/admin/reports.js:11
 msgid "Reminded"
 msgstr ""
 
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 msgid "Ordered after all"
 msgstr ""
 
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 msgid "Recovered sales"
 msgstr ""
 
-#: build/admin/reports.js:9
+#: build/admin/reports.js:10
 msgid "Recovery rate"
 msgstr ""
 
 #. translators: %d: order number
-#: build/admin/reports.js:10
+#: build/admin/reports.js:11
 #, js-format
 msgid "Ordered: #%d"
 msgstr ""
 
 #. translators: %d: how many of the carts ordered after all were reminded
-#: build/admin/reports.js:11
+#: build/admin/reports.js:12
 #, js-format
 msgid "%d of the carts ordered after all was reminded first."
 msgid_plural "%d of the carts ordered after all were reminded first."
 msgstr[0] ""
 msgstr[1] ""
 
-#: build/admin/reports.js:11
+#: build/admin/reports.js:12
 msgid "Latest carts left"
 msgstr ""
 
-#: build/admin/reports.js:11
+#: build/admin/reports.js:12
 msgid "No cart was left at checkout in these days."
 msgstr ""
 
-#: build/admin/reports.js:12
+#: build/admin/reports.js:13
 msgid "Visitor"
 msgstr ""
 
-#: build/admin/reports.js:12
+#: build/admin/reports.js:13
 msgid "Spent per customer"
 msgstr ""
 
-#: build/admin/reports.js:12
+#: build/admin/reports.js:13
 msgid "Who spent the most"
 msgstr ""
 
-#: build/admin/reports.js:12
+#: build/admin/reports.js:13
 msgid "guest"
 msgstr ""
 
-#: build/admin/reports.js:12
+#: build/admin/reports.js:13
 msgid "Nothing was sold in these days."
 msgstr ""
 
-#: build/admin/reports.js:12
-msgid "Period"
-msgstr ""
-
-#: build/admin/reports.js:12
-msgid "Chosen days"
-msgstr ""
-
-#: build/admin/reports.js:12
-msgid "Compare with"
-msgstr ""
-
-#: build/admin/reports.js:12
-msgid "The days before"
-msgstr ""
-
-#: build/admin/reports.js:12
-msgid "The same days a year before"
-msgstr ""
-
-#: build/admin/reports.js:12
-msgid "Nothing"
-msgstr ""
-
-#: build/admin/reports.js:12
-msgid "Show by"
-msgstr ""
-
-#: build/admin/reports.js:12
-msgid "What suits the period"
-msgstr ""
-
-#: build/admin/reports.js:12
-msgid "Day"
-msgstr ""
-
-#: build/admin/reports.js:12
-msgid "Week"
-msgstr ""
-
-#: build/admin/reports.js:12
-msgid "Month"
-msgstr ""
-
-#: build/admin/reports.js:12
+#: build/admin/reports.js:13
 msgid "Download CSV"
 msgstr ""
 
-#: build/admin/reports.js:12
+#: build/admin/reports.js:13
 msgid "Download the splits (CSV)"
 msgstr ""
 
-#: build/admin/reports.js:12
+#: build/admin/reports.js:13
+msgid "Period"
+msgstr ""
+
+#: build/admin/reports.js:13
+msgid "Chosen days"
+msgstr ""
+
+#: build/admin/reports.js:13
+msgid "Compare with"
+msgstr ""
+
+#: build/admin/reports.js:13
+msgid "The days before"
+msgstr ""
+
+#: build/admin/reports.js:13
+msgid "The same days a year before"
+msgstr ""
+
+#: build/admin/reports.js:13
+msgid "Nothing"
+msgstr ""
+
+#: build/admin/reports.js:13
+msgid "Show by"
+msgstr ""
+
+#: build/admin/reports.js:13
+msgid "What suits the period"
+msgstr ""
+
+#: build/admin/reports.js:13
+msgid "Day"
+msgstr ""
+
+#: build/admin/reports.js:13
+msgid "Week"
+msgstr ""
+
+#: build/admin/reports.js:13
+msgid "Month"
+msgstr ""
+
+#: build/admin/reports.js:13
 msgid "Every order is being counted again in the background."
 msgstr ""
 
@@ -19766,6 +19796,10 @@ msgstr ""
 msgid "Who sells: name, address, registration and VAT number (Impressum)."
 msgstr ""
 
+#: build/admin/settings.js:17
+msgid "Three-letter ISO code, such as EUR or USD."
+msgstr ""
+
 #: build/admin/settings.js:19
 msgid "To the cent"
 msgstr ""
@@ -19894,10 +19928,6 @@ msgstr ""
 
 #: build/admin/settings.js:24
 msgid "What the shop prices in, and how it weighs and measures."
-msgstr ""
-
-#: build/admin/settings.js:24
-msgid "Three-letter ISO code, such as EUR or USD."
 msgstr ""
 
 #: build/admin/settings.js:24
@@ -21126,6 +21156,7 @@ msgid "No changes yet."
 msgstr ""
 
 #: build/admin/status.js:1
+#: build/admin/stock.js:3
 msgid "Who"
 msgstr ""
 
@@ -21337,23 +21368,11 @@ msgid "Bulk edit"
 msgstr ""
 
 #: build/admin/stock.js:2
-msgid "Before"
-msgstr ""
-
-#: build/admin/stock.js:2
 msgid "In"
 msgstr ""
 
 #: build/admin/stock.js:2
 msgid "Out"
-msgstr ""
-
-#: build/admin/stock.js:2
-msgid "Then"
-msgstr ""
-
-#: build/admin/stock.js:2
-msgid "Nothing moved in this time."
 msgstr ""
 
 #. translators: %d: order number
@@ -21363,7 +21382,23 @@ msgid "#%d"
 msgstr ""
 
 #: build/admin/stock.js:3
-msgid "How many of each item every stockroom holds. An empty field means the stockroom holds none and keeps no count; with every field empty an item is at 0 in one. To sell an item without limit, make it Always available."
+msgid "Then"
+msgstr ""
+
+#: build/admin/stock.js:3
+msgid "Before"
+msgstr ""
+
+#: build/admin/stock.js:3
+msgid "In and out in all"
+msgstr ""
+
+#: build/admin/stock.js:3
+msgid "Every change"
+msgstr ""
+
+#: build/admin/stock.js:3
+msgid "Nothing moved in this time."
 msgstr ""
 
 #. translators: 1: item name, 2: stockroom name, 3: the level now, 4: what was typed
@@ -21374,6 +21409,10 @@ msgstr ""
 
 #: build/admin/stock.js:4
 msgid "Stock saved."
+msgstr ""
+
+#: build/admin/stock.js:4
+msgid "Leave a field empty where the stockroom does not hold the item. To sell an item without limit, make it Always available on its own page."
 msgstr ""
 
 #: build/admin/stock.js:4
@@ -21397,10 +21436,6 @@ msgid "Search by option, attribute or set"
 msgstr ""
 
 #: build/admin/stock.js:4
-msgid "ID"
-msgstr ""
-
-#: build/admin/stock.js:4
 msgid "Belongs to"
 msgstr ""
 
@@ -21408,28 +21443,30 @@ msgstr ""
 msgid "Nothing matches."
 msgstr ""
 
+#. translators: %d: a product's or variation's id
 #: build/admin/stock.js:5
-msgid "Save changes"
-msgstr ""
-
-#. translators: %d: number of changed amounts
-#: build/admin/stock.js:6
 #, js-format
-msgid "Save %d change"
-msgid_plural "Save %d changes"
-msgstr[0] ""
-msgstr[1] ""
-
-#: build/admin/stock.js:6
-msgid "Undo changes"
+msgid "ID %d"
 msgstr ""
 
 #: build/admin/stock.js:6
 msgid "Amounts are whole numbers of 0 or more."
 msgstr ""
 
-#: build/admin/stock.js:7
-msgid "Levels"
+#. translators: %d: number of changed amounts
+#: build/admin/stock.js:8
+#, js-format
+msgid "Save %d change"
+msgid_plural "Save %d changes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: build/admin/stock.js:8
+msgid "None left"
+msgstr ""
+
+#: build/admin/stock.js:8
+msgid "Stock history"
 msgstr ""
 
 #: build/admin/stockrooms.js:2

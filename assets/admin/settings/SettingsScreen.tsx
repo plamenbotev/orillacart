@@ -15,6 +15,7 @@ import {
 	type Violation,
 	violationOf,
 } from '../shared/api';
+import { currencyHelp } from './currencyHelp';
 import { CountriesControl } from '../shared/CountriesControl';
 import { fetchCountries, geographyKeys } from '../shared/geography';
 import { LocationFields } from '../shared/LocationFields';
@@ -199,10 +200,7 @@ export function SettingsScreen() {
 									label={ __( 'Currency', 'orillacart' ) }
 									help={
 										fieldError( 'currency' ) ??
-										__(
-											'Three-letter ISO code, such as EUR or USD.',
-											'orillacart'
-										)
+										currencyHelp( form.currency )
 									}
 									value={ form.currency }
 									maxLength={ 3 }

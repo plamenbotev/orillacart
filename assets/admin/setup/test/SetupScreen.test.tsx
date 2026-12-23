@@ -166,6 +166,9 @@ describe( 'SetupScreen', () => {
 		expect( await screen.findByLabelText( 'Currency' ) ).toHaveValue(
 			'EUR'
 		);
+		expect(
+			screen.getByRole( 'option', { name: 'Euro (EUR)' } )
+		).toBeInTheDocument();
 		await user.type(
 			screen.getByLabelText( 'Email for customers' ),
 			'shop@acme.test'

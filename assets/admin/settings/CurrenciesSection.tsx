@@ -1,3 +1,4 @@
+import { currencyHelp } from './currencyHelp';
 import { Button, SelectControl, TextControl } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 
@@ -58,6 +59,7 @@ export function CurrenciesSection( {
 						<TextControl
 							__next40pxDefaultSize
 							label={ __( 'Offered currency', 'orillacart' ) }
+							help={ currencyHelp( one.code ) }
 							maxLength={ 3 }
 							placeholder="USD"
 							value={ one.code }

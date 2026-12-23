@@ -295,7 +295,7 @@ const DEFAULT_VIEW: View = {
 	filters: [],
 	fields: [ 'placed_at', 'customer', 'status', 'total', 'payment' ],
 	titleField: 'number',
-	layout: {},
+	layout: { styles: { customer: { width: '35%' } } },
 };
 
 type Filters = NonNullable< View[ 'filters' ] >;
@@ -334,6 +334,30 @@ const QUICK_VIEWS: { id: string; label: string; filters: () => Filters }[] = [
 		],
 	},
 ];
+
+/**
+ * How many orders each quick view holds that asks for work; "All" says its own under the list. Counted by the list
+ * itself, so that the figure is what a click shows.
+ */
+const fetchCounts = async (): Promise< Record< string, number > > =>
+	Object.fromEntries(
+		await Promise.all(
+			QUICK_VIEWS.filter( ( { id } ) => id !== 'all' ).map(
+				async ( { id, filters } ) => [
+					id,
+					(
+						await fetchOrders(
+							ordersQuery( {
+								...DEFAULT_VIEW,
+								perPage: 1,
+								filters: filters(),
+							} )
+						)
+					).total,
+				]
+			)
+		)
+	);
 
 /**
  * Which quick view the filters are, or null for a view of one's own.
@@ -397,6 +421,8 @@ export function OrdersScreen() {
 			keepPrevious: true,
 			onError: ( reason ) => setError( errorMessage( reason ) ),
 		} ).data ?? null;
+
+	const counts = useServer( orderKeys.counts, fetchCounts ).data;
 
 	// The address keeps the list as it is, for a reload, the back button or a link to it.
 	useEffect( () => {
@@ -486,10 +512,14 @@ export function OrdersScreen() {
 			) }
 			<Chips
 				label={ __( 'Quick views', 'orillacart' ) }
-				items={ QUICK_VIEWS.map( ( { id, label } ) => ( {
-					id,
-					label,
-				} ) ) }
+				items={ QUICK_VIEWS.map( ( { id, label } ) => {
+					const count = counts?.[ id ];
+					return {
+						id,
+						label,
+						...( count !== undefined && { count } ),
+					};
+				} ) }
 				selected={ quickView }
 				onSelect={ ( id ) => {
 					const chosen = QUICK_VIEWS.find(

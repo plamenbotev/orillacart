@@ -331,30 +331,32 @@ export function ProductPanels() {
 						] }
 						onChange={ ( type ) => change( { type } ) }
 					/>
-					<MoneyControl
-						label={ __( 'Price', 'orillacart' ) }
-						help={
-							hasVariations
-								? __(
-										'Variations have their own prices.',
-										'orillacart'
-									)
-								: undefined
-						}
-						value={ draft.price }
-						onChange={ ( price ) => change( { price } ) }
-					/>
-					<MoneyControl
-						label={ __( 'Sale price', 'orillacart' ) }
-						value={ draft.sale?.price ?? '' }
-						onChange={ ( price ) =>
-							change( {
-								sale: withSalePrice( draft.sale, price ),
-							} )
-						}
-					/>
+					<div className="orillacart-product-data__row">
+						<MoneyControl
+							label={ __( 'Price', 'orillacart' ) }
+							help={
+								hasVariations
+									? __(
+											'Variations have their own prices.',
+											'orillacart'
+										)
+									: undefined
+							}
+							value={ draft.price }
+							onChange={ ( price ) => change( { price } ) }
+						/>
+						<MoneyControl
+							label={ __( 'Sale price', 'orillacart' ) }
+							value={ draft.sale?.price ?? '' }
+							onChange={ ( price ) =>
+								change( {
+									sale: withSalePrice( draft.sale, price ),
+								} )
+							}
+						/>
+					</div>
 					{ draft.sale !== null && (
-						<>
+						<div className="orillacart-product-data__row">
 							<TextControl
 								__next40pxDefaultSize
 								type="date"
@@ -383,7 +385,7 @@ export function ProductPanels() {
 									} )
 								}
 							/>
-						</>
+						</div>
 					) }
 					<TextControl
 						__next40pxDefaultSize
@@ -532,24 +534,26 @@ export function ProductPanels() {
 							}
 						/>
 					) }
-					{ (
-						[
-							[ 'weight', __( 'Weight', 'orillacart' ) ],
-							[ 'length', __( 'Length', 'orillacart' ) ],
-							[ 'width', __( 'Width', 'orillacart' ) ],
-							[ 'height', __( 'Height', 'orillacart' ) ],
-						] as const
-					 ).map( ( [ field, label ] ) => (
-						<TextControl
-							key={ field }
-							__next40pxDefaultSize
-							label={ label }
-							value={ draft[ field ] ?? '' }
-							onChange={ ( value ) =>
-								change( { [ field ]: orNull( value ) } )
-							}
-						/>
-					) ) }
+					<div className="orillacart-product-data__row">
+						{ (
+							[
+								[ 'weight', __( 'Weight', 'orillacart' ) ],
+								[ 'length', __( 'Length', 'orillacart' ) ],
+								[ 'width', __( 'Width', 'orillacart' ) ],
+								[ 'height', __( 'Height', 'orillacart' ) ],
+							] as const
+						 ).map( ( [ field, label ] ) => (
+							<TextControl
+								key={ field }
+								__next40pxDefaultSize
+								label={ label }
+								value={ draft[ field ] ?? '' }
+								onChange={ ( value ) =>
+									change( { [ field ]: orNull( value ) } )
+								}
+							/>
+						) ) }
+					</div>
 				</Section>
 
 				<Section

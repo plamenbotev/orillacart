@@ -58,7 +58,7 @@ describe( 'StockScreen', () => {
 	);
 	afterEach( () => mockedFetch.mockReset() );
 
-	it( 'shows each item with its id, SKU and the amount in every stockroom', async () => {
+	it( 'shows each item with its SKU and the amount in every stockroom', async () => {
 		render( <StockScreen /> );
 
 		expect(
@@ -69,7 +69,36 @@ describe( 'StockScreen', () => {
 		).toHaveValue( null );
 		expect(
 			screen.getByRole( 'row', { name: /Hoodie – M/ } )
-		).toHaveTextContent( /20.*HOOD-M/ );
+		).toHaveTextContent( /HOOD-M/ );
+	} );
+
+	it( 'says that none is left, or names an item without a SKU by its id', async () => {
+		mockedFetch.mockImplementation( ( options ) =>
+			Promise.resolve(
+				String( options.path ).startsWith(
+					'/orillacart/v1/stock-sheet'
+				)
+					? {
+							...sheet,
+							rows: [
+								{
+									...sheet.rows[ 0 ],
+									sku: null,
+									levels: { 1: 0, 2: 0 },
+								},
+								sheet.rows[ 1 ],
+							],
+						}
+					: []
+			)
+		);
+		render( <StockScreen /> );
+
+		const lamp = await screen.findByRole( 'row', { name: /Lamp/ } );
+		expect( lamp ).toHaveTextContent( /ID 8.*None left/ );
+		expect(
+			screen.queryByRole( 'button', { name: /^Save/ } )
+		).not.toBeInTheDocument();
 	} );
 
 	it( 'saves only the changed cells; an emptied one keeps no count', async () => {
@@ -304,8 +333,8 @@ describe( 'StockScreen', () => {
 		} );
 		await user.clear( lamp );
 		await user.type( lamp, '7' );
-		await user.click( screen.getByRole( 'tab', { name: 'History' } ) );
-		await user.click( screen.getByRole( 'tab', { name: 'Levels' } ) );
+		await user.click( screen.getByRole( 'button', { name: 'History' } ) );
+		await user.click( screen.getByRole( 'button', { name: /Stock/ } ) );
 
 		expect(
 			screen.getByRole( 'spinbutton', { name: 'Lamp in Berlin' } )

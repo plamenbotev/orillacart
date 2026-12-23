@@ -417,6 +417,8 @@ export const orderKeys = {
 	/** Every page of the list, to read again after a change. */
 	lists: [ 'orders', 'list' ] as const,
 	list: ( query: OrderQuery ) => [ 'orders', 'list', query ] as const,
+	/** How many orders the quick views hold: read again with the lists. */
+	counts: [ 'orders', 'list', 'counts' ] as const,
 	facets: [ 'orders', 'facets' ] as const,
 	paymentMethods: paymentMethodsKey,
 	/**

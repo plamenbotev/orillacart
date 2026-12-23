@@ -2,6 +2,7 @@ import { Button, SelectControl, TextControl } from '@wordpress/components';
 import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
+import { currencyName } from '../../shared/countryName';
 import {
 	type Country,
 	fetchCountries,
@@ -161,7 +162,7 @@ export function BusinessStep( { answers, save, fail }: StepProps ) {
 				value={ form.currency }
 				options={ currencies.map( ( currency ) => ( {
 					value: currency,
-					label: currency,
+					label: currencyName( currency ),
 				} ) ) }
 				onChange={ ( currency ) => change( { currency } ) }
 				disabled={ currencies.length === 0 }

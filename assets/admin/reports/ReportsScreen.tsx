@@ -19,7 +19,7 @@ import { countryName } from '../shared/countryName';
 import { money } from '../shared/money';
 import { errorMessage } from '../shared/api';
 import { useServer } from '../shared/query';
-import { shopDateTime, shopToday } from '../shared/dates';
+import { shopDate, shopDateTime, shopToday } from '../shared/dates';
 import {
 	type CartsReport,
 	type CartTotals,
@@ -117,6 +117,13 @@ function toAddress( tab: Tab, query: ReportQuery ): void {
 const number = ( value: number ) => value.toLocaleString();
 
 /**
+ * A day of the shop's calendar as it is read: "24 Oct 2026".
+ *
+ * @param iso The day, as in 2026-10-24.
+ */
+const dayText = ( iso: string ) => shopDate( `${ iso }T12:00:00Z`, 'UTC' );
+
+/**
  * Shop → Reports: the shop's sales, best products, categories and coupons, and its customers, over any days,
  * against the days before or a year before. Figures come from the facts counted for each order in the
  * background, so the screen is quick however many orders the shop has.
@@ -145,10 +152,40 @@ export function ReportsScreen() {
 	const preset = presetOf( query.from, query.to, today );
 
 	return (
-		<Page title={ __( 'Reports', 'orillacart' ) }>
+		<Page
+			title={ __( 'Reports', 'orillacart' ) }
+			actions={
+				<>
+					<Button
+						variant="secondary"
+						disabled={ report === null || loading }
+						onClick={ () => report && exportCsv( tab, report ) }
+					>
+						{ __( 'Download CSV', 'orillacart' ) }
+					</Button>
+
+					{ tab === 'sales' && (
+						<Button
+							variant="secondary"
+							disabled={ report === null || loading }
+							onClick={ () =>
+								report &&
+								download(
+									`orillacart-sales-splits-${ report.frame.from }-${ report.frame.to }.csv`,
+									splitsCsv( report as SalesReport )
+								)
+							}
+						>
+							{ __( 'Download the splits (CSV)', 'orillacart' ) }
+						</Button>
+					) }
+				</>
+			}
+		>
 			<div className="orillacart-reports">
 				<Flex
 					className="orillacart-reports__toolbar"
+					justify="flex-start"
 					align="flex-end"
 					wrap
 					gap={ 3 }
@@ -266,35 +303,6 @@ export function ReportsScreen() {
 									} )
 								}
 							/>
-						</FlexItem>
-					) }
-					<FlexItem>
-						<Button
-							variant="secondary"
-							disabled={ report === null || loading }
-							onClick={ () => report && exportCsv( tab, report ) }
-						>
-							{ __( 'Download CSV', 'orillacart' ) }
-						</Button>
-					</FlexItem>
-					{ tab === 'sales' && (
-						<FlexItem>
-							<Button
-								variant="secondary"
-								disabled={ report === null || loading }
-								onClick={ () =>
-									report &&
-									download(
-										`orillacart-sales-splits-${ report.frame.from }-${ report.frame.to }.csv`,
-										splitsCsv( report as SalesReport )
-									)
-								}
-							>
-								{ __(
-									'Download the splits (CSV)',
-									'orillacart'
-								) }
-							</Button>
 						</FlexItem>
 					) }
 				</Flex>
@@ -479,16 +487,16 @@ function FrameNotices( {
 								'%1$s to %2$s, compared with %3$s to %4$s.',
 								'orillacart'
 							),
-							frame.from,
-							frame.to,
-							frame.previous_from,
-							frame.previous_to
+							dayText( frame.from ),
+							dayText( frame.to ),
+							dayText( frame.previous_from ),
+							dayText( frame.previous_to )
 						)
 					: sprintf(
 							/* translators: 1, 2: first and last day */
 							__( '%1$s to %2$s.', 'orillacart' ),
-							frame.from,
-							frame.to
+							dayText( frame.from ),
+							dayText( frame.to )
 						) }{ ' ' }
 				{ __(
 					'Paid orders count on the day they were placed; refunds on the day the money went back.',
@@ -510,6 +518,7 @@ function FrameNotices( {
  * @param props.current       This period's figure, as a number.
  * @param props.previous      The compared period's, or null.
  * @param props.lowerIsBetter For refunds and discounts: a rise is shown in red.
+ * @param props.quiet         One of the smaller figures, its change without a colour.
  */
 function Kpi( {
 	label,
@@ -517,18 +526,24 @@ function Kpi( {
 	current,
 	previous,
 	lowerIsBetter = false,
+	quiet = false,
 }: {
 	label: string;
 	value: string;
 	current: number;
 	previous: number | null;
 	lowerIsBetter?: boolean;
+	quiet?: boolean;
 } ) {
 	const delta = change( current, previous );
-	const good = delta !== null && ( lowerIsBetter ? delta < 0 : delta > 0 );
-	const bad = delta !== null && ( lowerIsBetter ? delta > 0 : delta < 0 );
+	const good =
+		! quiet && delta !== null && ( lowerIsBetter ? delta < 0 : delta > 0 );
+	const bad =
+		! quiet && delta !== null && ( lowerIsBetter ? delta > 0 : delta < 0 );
 	return (
-		<div className="orillacart-reports__kpi">
+		<div
+			className={ `orillacart-reports__kpi${ quiet ? ' is-quiet' : '' }` }
+		>
 			<span className="orillacart-reports__kpi-label">{ label }</span>
 			<strong className="orillacart-reports__kpi-value">{ value }</strong>
 			{ previous !== null && (
@@ -556,6 +571,9 @@ function arrow( delta: number ): string {
 	}
 	return delta < 0 ? '▼' : '';
 }
+
+/** The first figures, which say how the shop does; those after them say how they came about. */
+const MAIN_KPIS = 4;
 
 function totalsKpis(
 	totals: Totals,
@@ -660,6 +678,13 @@ function SalesTab( { report }: { report: SalesReport } ) {
 		label: bucketLabel( point.date, report.frame.interval ),
 		...figure( point ),
 	} ) );
+	// Days without an order fell by 100 % in everything: one sentence says it, not ten red figures.
+	const kpis = totalsKpis(
+		report.totals,
+		report.totals.orders === 0 ? null : report.previous,
+		currency
+	);
+	const before = report.previous?.orders ?? 0;
 	const names = {
 		net: __( 'Net sales', 'orillacart' ),
 		orders: __( 'Orders', 'orillacart' ),
@@ -668,11 +693,30 @@ function SalesTab( { report }: { report: SalesReport } ) {
 	return (
 		<>
 			<div className="orillacart-reports__kpis">
-				{ totalsKpis( report.totals, report.previous, currency ).map(
-					( kpi ) => (
-						<Kpi key={ kpi.label } { ...kpi } />
-					)
-				) }
+				{ kpis.slice( 0, MAIN_KPIS ).map( ( kpi ) => (
+					<Kpi key={ kpi.label } { ...kpi } />
+				) ) }
+			</div>
+			{ report.totals.orders === 0 && (
+				<p className="orillacart-reports__about">
+					{ before > 0
+						? sprintf(
+								/* translators: %d: how many orders the compared days had */
+								_n(
+									'No paid orders in these days; the days compared with had %d.',
+									'No paid orders in these days; the days compared with had %d.',
+									before,
+									'orillacart'
+								),
+								before
+							)
+						: __( 'No paid orders in these days.', 'orillacart' ) }
+				</p>
+			) }
+			<div className="orillacart-reports__kpis is-quiet">
+				{ kpis.slice( MAIN_KPIS ).map( ( kpi ) => (
+					<Kpi key={ kpi.label } { ...kpi } quiet />
+				) ) }
 			</div>
 			<Card>
 				<CardHeader>

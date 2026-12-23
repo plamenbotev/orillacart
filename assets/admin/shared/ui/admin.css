@@ -40,6 +40,7 @@ body.wp-admin.wp-core-ui :is(
 .components-base-control__label,
 .components-input-control__label,
 .components-custom-select-control__label,
+.components-form-token-field__label,
 .components-radio-control legend,
 .dataviews-view-table th,
 .dataviews-view-table-header-button,
@@ -440,6 +441,11 @@ body.wp-admin.wp-core-ui :is(.dataviews-view-table th, .dataviews-view-table-hea
 	background-color: var(--oc-accent);
 }
 
+/* A picker's field is a field: white, whatever it stands on */
+.oc-screen .components-combobox-control__suggestions-container {
+	background: var(--oc-surface);
+}
+
 /* A switch in a list, with its word; the buttons that move a row */
 .oc-on-off,
 .oc-move {
@@ -451,6 +457,15 @@ body.wp-admin.wp-core-ui :is(.dataviews-view-table th, .dataviews-view-table-hea
 
 .oc-move {
 	gap: 0;
+}
+
+/* A long text in a list: its start; the thing's own page has all of it */
+.oc-clamp {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow-wrap: anywhere;
 }
 
 /* A badge: a status one can scan */
@@ -1084,4 +1099,95 @@ body.folded .oc-toasts {
 .oc-code textarea {
 	overflow: auto;
 	max-width: none;
+}
+
+/* On a phone a list is read down, not sideways: each row stands on its own, its name first. */
+@media (max-width: 600px) {
+
+	.oc-table--rows thead,
+	.dataviews-view-table thead {
+		position: absolute;
+		overflow: hidden;
+		width: 1px;
+		height: 1px;
+		clip-path: inset(50%);
+	}
+
+	.oc-table--rows,
+	.oc-table--rows tbody,
+	.oc-table--rows tr,
+	.dataviews-view-table,
+	.dataviews-view-table tbody {
+		display: block;
+	}
+
+	.oc-table--rows tr {
+		padding: var(--oc-space-3) 0;
+		border-bottom: 1px solid #f0f0f0;
+	}
+
+	.oc-table--rows tbody tr:last-child {
+		border-bottom: 0;
+	}
+
+	.oc-table--rows td,
+	.oc-table--rows .oc-table__end {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--oc-space-4);
+		width: auto;
+		padding: var(--oc-space-1) 0;
+		border: 0;
+		text-align: left;
+	}
+
+	.oc-table--rows td:first-child {
+		display: block;
+		font-weight: 500;
+	}
+
+	.oc-table--rows td:not(:first-child)[data-label]:not([data-label=""])::before {
+		content: attr(data-label);
+		color: var(--oc-text-muted);
+	}
+
+	.dataviews-view-table tbody tr.dataviews-view-table__row {
+		position: relative;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--oc-space-1) var(--oc-space-4);
+		padding: var(--oc-space-3) 56px var(--oc-space-3) 48px;
+		border-bottom: 1px solid #f0f0f0;
+	}
+
+	body.wp-admin .dataviews-view-table tr td {
+		width: auto;
+		min-width: 0;
+		padding: 0;
+		border: 0;
+		text-align: left;
+	}
+
+	.dataviews-view-table td .dataviews-view-table__cell-content-wrapper {
+		width: auto;
+		min-height: 0;
+	}
+
+	body.wp-admin .dataviews-view-table tr td:has(.dataviews-title-field) {
+		flex-basis: 100%;
+	}
+
+	body.wp-admin .dataviews-view-table tr td.dataviews-view-table__checkbox-column {
+		position: absolute;
+		top: var(--oc-space-3);
+		left: var(--oc-space-4);
+	}
+
+	body.wp-admin .dataviews-view-table tr td.dataviews-view-table__actions-column {
+		position: absolute;
+		top: var(--oc-space-2);
+		right: var(--oc-space-3);
+	}
 }

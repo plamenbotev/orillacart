@@ -17,8 +17,8 @@ After activation the WordPress menu has two new entries: **Shop**, where you run
 ## The setup steps
 
 Open **Shop › Setup**. The screen is called **Set up the shop**, and it asks its questions in ten steps. Each
-step ends with **Save and go on**; **Back** returns to the one before. A step you have answered is marked
-*answered*, and you can return to any of them later: nothing here is final.
+step ends with **Save and go on**; **Back** returns to the one before. A step you have answered carries a
+green tick, and you can return to any of them later: nothing here is final.
 
 | Step | Asks | Good to know |
 | --- | --- | --- |

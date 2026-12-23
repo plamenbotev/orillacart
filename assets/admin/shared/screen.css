@@ -57,12 +57,22 @@
 	margin-bottom: 16px;
 }
 
+/* A table, not a form's column of fields: as wide as its card */
+.oc-screen .components-card form.orillacart-stock__sheet {
+	max-width: none;
+}
+
+.oc-screen .orillacart-stock__filters > :last-child {
+	flex: 1 1 14rem;
+}
+
 .oc-screen .orillacart-stock__amount {
 	width: 9em;
 }
 
 .oc-screen .orillacart-stock__amount input {
 	width: 100%;
+	margin: 0;
 }
 
 .oc-screen .orillacart-stock__amount input.is-changed {
@@ -78,8 +88,13 @@
 	color: #cc1818;
 }
 
-.oc-screen .orillacart-stock__id {
-	width: 5em;
+.oc-screen .orillacart-stock__table td {
+	vertical-align: middle;
+}
+
+.oc-screen .orillacart-stock__code {
+	display: block;
+	color: var(--oc-text-muted);
 }
 
 /* An order's refunds */
@@ -215,12 +230,31 @@
 }
 
 .oc-screen .orillacart-setup__steps li {
-	color: #646970;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0;
+	color: var(--oc-text-muted);
 	counter-increment: step;
 }
 
 .oc-screen .orillacart-setup__steps li::before {
-	content: counter(step) ". ";
+	content: counter(step);
+	display: inline-grid;
+	place-items: center;
+	width: 20px;
+	height: 20px;
+	border: 1px solid var(--oc-border-strong);
+	border-radius: 50%;
+	font-size: 12px;
+	line-height: 1;
+}
+
+.oc-screen .orillacart-setup__steps li.is-done::before {
+	content: "\2713" / "";
+	border-color: var(--oc-success);
+	background: var(--oc-success-bg);
+	color: var(--oc-success);
 }
 
 .oc-screen .orillacart-setup__steps [aria-current] {

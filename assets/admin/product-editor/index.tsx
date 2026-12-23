@@ -59,7 +59,11 @@ if ( blockEditor ) {
 	for ( const [ name, title, Fields ] of SMALL ) {
 		registerPlugin( name, {
 			render: () => (
-				<PluginDocumentSettingPanel name={ name } title={ title }>
+				<PluginDocumentSettingPanel
+					name={ name }
+					title={ title }
+					className="orillacart-product-panel"
+				>
 					<Fields />
 				</PluginDocumentSettingPanel>
 			),

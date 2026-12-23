@@ -13,14 +13,14 @@ Three choices at the top apply to every report:
 | **Compare with** | **The days before**, **The same days a year before**, or **Nothing** |
 | **Show by** | Day, week, month, or **What suits the period** |
 
-Below them the report says in words what it is showing: *2026-11-18 to 2026-12-17, compared with 2026-10-19
-to 2026-11-17*. Every figure then carries an arrow and a percentage: how it changed against the compared
-period.
+Below them the report says in words what it is showing: *Nov 18, 2026 to Dec 17, 2026, compared with
+Oct 19, 2026 to Nov 17, 2026*. Every figure then carries an arrow and a percentage: how it changed against the
+compared period. In days without a paid order the report says so instead.
 
 Compare with **the same days a year before** for anything seasonal. December against November tells you it is
 December.
 
-**Download CSV** gives the figures you see as a file. The address of the page keeps your choices, so a report
+**Download CSV**, beside the title, gives the figures you see as a file. The address of the page keeps your choices, so a report
 can be bookmarked.
 
 ## What counts
@@ -42,6 +42,9 @@ If you change the rule in point 2, or the figures ever look wrong after a migrat
 again** rebuilds them in the background.
 
 ## Overview
+
+The four figures that say how the shop does stand large at the top: net sales, orders, the average order and items
+sold. The others, which say how they came about, stand small under them.
 
 | Figure | Is |
 | --- | --- |

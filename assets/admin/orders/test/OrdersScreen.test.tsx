@@ -98,6 +98,32 @@ const FACETS = {
 describe( 'OrdersScreen', () => {
 	afterEach( () => mockedFetch.mockReset() );
 
+	it( 'says how many orders each quick view holds', async () => {
+		mockedFetch.mockImplementation( ( options ) => {
+			const { path } = options as Request;
+			if ( path === '/orillacart/v1/orders/facets' ) {
+				return Promise.resolve( FACETS );
+			}
+			if ( ! path.startsWith( '/orillacart/v1/orders?' ) ) {
+				return Promise.resolve( [] );
+			}
+			return Promise.resolve( {
+				orders: [],
+				total: path.includes( 'on_hold' ) ? 18 : 0,
+				page: 1,
+				pages: 1,
+			} );
+		} );
+		render( <OrdersScreen /> );
+
+		expect(
+			await screen.findByRole( 'button', { name: /On hold\s*18/ } )
+		).toBeVisible();
+		expect(
+			screen.getByRole( 'button', { name: /To ship\s*0/ } )
+		).toBeVisible();
+	} );
+
 	it( 'lists orders and moves one along', async () => {
 		mockedFetch.mockImplementation( ( options ) => {
 			const request = options as Request;

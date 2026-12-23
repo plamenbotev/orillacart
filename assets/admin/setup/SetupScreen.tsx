@@ -144,12 +144,22 @@ export function SetupScreen() {
 			next();
 		} );
 
+	/**
+	 * Whether a step was answered, as the server keeps it.
+	 *
+	 * @param key The step.
+	 */
+	const done = ( key: string ) => ASKED.includes( key ) && !! answers[ key ];
+
 	return (
 		<Page title={ __( 'Set up the shop', 'orillacart' ) }>
 			<nav aria-label={ __( 'Setup steps', 'orillacart' ) }>
 				<ol className="orillacart-setup__steps">
 					{ STEPS.map( ( { key, label }, index ) => (
-						<li key={ key }>
+						<li
+							key={ key }
+							className={ done( key ) ? 'is-done' : undefined }
+						>
 							<Button
 								variant="link"
 								aria-current={
@@ -161,12 +171,11 @@ export function SetupScreen() {
 								} }
 							>
 								{ label }
-								{ ASKED.includes( key ) &&
-									!! answers[ key ] && (
-										<span className="screen-reader-text">
-											{ __( '(answered)', 'orillacart' ) }
-										</span>
-									) }
+								{ done( key ) && (
+									<span className="screen-reader-text">
+										{ __( '(answered)', 'orillacart' ) }
+									</span>
+								) }
 							</Button>
 						</li>
 					) ) }

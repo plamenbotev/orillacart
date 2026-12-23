@@ -8,7 +8,7 @@ that can happen on the way: a late payment, a change, a shipment, a refund, a re
 **Shop › Orders** lists every order, newest first: number, when it was placed, customer, status, total,
 and how it is paid. An order that needs your attention says so beside its status.
 
-Above the list are **quick views**, one press each:
+Above the list are **quick views**, one press each, with how many orders each holds:
 
 | View | Shows |
 | --- | --- |

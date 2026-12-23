@@ -29,7 +29,28 @@
 }
 
 .orillacart-product-data__panel {
-	max-width: 56rem;
+	max-width: 40rem;
+}
+
+/* What is read together stands together: a price and its sale, the days of a sale, the sizes. */
+.orillacart-product-data__row {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+	gap: 1rem;
+	align-items: start;
+}
+
+/* Names read as words, as on the shop's own screens (design 88). */
+body.wp-admin :is(.orillacart-product-data, .orillacart-product-panel) :is(
+.components-base-control__label,
+.components-input-control__label,
+.components-form-token-field__label,
+.components-radio-control legend
+) {
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 1.4;
+	text-transform: none;
 }
 
 .orillacart-product-data__panel > * + * {

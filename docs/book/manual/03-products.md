@@ -169,8 +169,12 @@ Shoppers browse by category and brand and can filter by them (Chapter 15).
 
 ## Finding products
 
-The products list filters by category, brand and tag, and by four things that matter when you tidy a
-catalogue:
+The products list shows each product's price and what is left of it: how many, **Partly out of stock** when
+some of its variations are gone, or **Out of stock**. Its order in the shop, its tags and its comments are columns
+too, left out until you tick them under **Screen Options** at the top of the page.
+
+It filters by category and by stock. **More filters** holds the rest: brand and tag, the price, the shipping class,
+the attribute set, and what matters when you tidy a catalogue:
 
 | Filter | Finds |
 | --- | --- |
@@ -179,7 +183,7 @@ catalogue:
 | **What is shown** | On sale now, featured, price hidden, not purchasable |
 | **What is missing** | A SKU, a picture, a category, a price, a weight |
 
-**More filters** adds a few more, shipping class and attribute set among them. **Duplicate**, under a
+**Duplicate**, under a
 product's name, makes a copy to start a similar product from. **Bulk edit** changes many at once.
 
 ## Good practice

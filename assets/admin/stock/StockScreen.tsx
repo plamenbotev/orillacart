@@ -22,7 +22,7 @@ import {
 } from './api';
 import { reload, useSearch, useServer } from '../shared/query';
 import { useForm } from '../shared/useForm';
-import { Skeleton } from '../shared/ui';
+import { Badge, SaveBar, Section, Skeleton } from '../shared/ui';
 
 const MODES: Record< string, string > = {
 	tracked: __( 'Counted', 'orillacart' ),
@@ -43,6 +43,7 @@ type Edits = Record<
 type Moved = Record< string, number | null >;
 
 const NO_EDITS: Edits = {};
+const FORM = 'orillacart-stock-sheet';
 const NO_CATEGORIES: { id: number; name: string; depth: number }[] = [];
 const NO_PARENTS: { id: number; title: string }[] = [];
 const SHEETS = [ 'stock-sheet' ];
@@ -174,12 +175,6 @@ export function StockScreen() {
 
 	return (
 		<>
-			<p>
-				{ __(
-					'How many of each item every stockroom holds. An empty field means the stockroom holds none and keeps no count; with every field empty an item is at 0 in one. To sell an item without limit, make it Always available.',
-					'orillacart'
-				) }
-			</p>
 			{ status.kind === 'error' && (
 				<Notice status="error" isDismissible={ false }>
 					{ status.message }
@@ -232,393 +227,448 @@ export function StockScreen() {
 				</Notice>
 			) }
 
-			<Flex className="orillacart-stock__filters" align="flex-end" wrap>
-				<FlexItem>
-					<SelectControl
-						__next40pxDefaultSize
-						label={ __( 'Show', 'orillacart' ) }
-						value={ query.kind }
-						options={ [
-							{
-								label: __(
-									'Products and variations',
-									'orillacart'
-								),
-								value: 'items',
-							},
-							{
-								label: __( 'Attribute options', 'orillacart' ),
-								value: 'options',
-							},
-						] }
-						onChange={ ( kind ) =>
-							filter( {
-								kind,
-							} )
-						}
-					/>
-				</FlexItem>
-				<FlexItem>
-					<SelectControl
-						__next40pxDefaultSize
-						label={ __( 'Stockroom', 'orillacart' ) }
-						value={
-							query.stockroom === null
-								? ''
-								: String( query.stockroom )
-						}
-						options={ [
-							{
-								label: __( 'All stockrooms', 'orillacart' ),
-								value: '',
-							},
-							...( sheet?.stockrooms ?? [] ).map(
-								( stockroom ) => ( {
-									label: stockroom.name,
-									value: String( stockroom.id ),
-								} )
-							),
-						] }
-						onChange={ ( value ) =>
-							filter( {
-								stockroom:
-									value === '' ? null : Number( value ),
-							} )
-						}
-					/>
-				</FlexItem>
-				{ query.kind === 'items' && (
-					<>
-						<FlexItem>
-							<SelectControl
-								__next40pxDefaultSize
-								label={ __( 'Category', 'orillacart' ) }
-								value={
-									query.category === null
-										? ''
-										: String( query.category )
-								}
-								options={ [
-									{
-										label: __(
-											'All categories',
-											'orillacart'
-										),
-										value: '',
-									},
-									...categories.map( ( category ) => ( {
-										label: `${ '— '.repeat( category.depth ) }${ category.name }`,
-										value: String( category.id ),
-									} ) ),
-								] }
-								onChange={ ( value ) =>
-									filter( {
-										category:
-											value === ''
-												? null
-												: Number( value ),
-									} )
-								}
-							/>
-						</FlexItem>
-						<FlexItem>
-							<ComboboxControl
-								__next40pxDefaultSize
-								label={ __( 'One product', 'orillacart' ) }
-								value={
-									query.parent === null
-										? null
-										: String( query.parent )
-								}
-								options={ parents.map( ( product ) => ( {
-									label: product.title,
-									value: String( product.id ),
-								} ) ) }
-								onFilterValueChange={ setParentSearch }
-								onChange={ ( value ) =>
-									filter( {
-										parent: value ? Number( value ) : null,
-									} )
-								}
-							/>
-						</FlexItem>
-					</>
+			<Section
+				description={ __(
+					'Leave a field empty where the stockroom does not hold the item. To sell an item without limit, make it Always available on its own page.',
+					'orillacart'
 				) }
-				<FlexItem isBlock>
-					<SearchControl
-						__nextHasNoMarginBottom
-						label={
-							query.kind === 'items'
-								? __(
-										'Search by name, SKU or ID',
+			>
+				<Flex
+					className="orillacart-stock__filters"
+					align="flex-end"
+					wrap
+				>
+					<FlexItem>
+						<SelectControl
+							__next40pxDefaultSize
+							label={ __( 'Show', 'orillacart' ) }
+							value={ query.kind }
+							options={ [
+								{
+									label: __(
+										'Products and variations',
 										'orillacart'
-									)
-								: __(
-										'Search by option, attribute or set',
+									),
+									value: 'items',
+								},
+								{
+									label: __(
+										'Attribute options',
 										'orillacart'
-									)
-						}
-						value={ search }
-						onChange={ setSearch }
-					/>
-				</FlexItem>
-			</Flex>
-
-			{ sheet === null ? (
-				status.kind !== 'error' && (
-					<Skeleton lines={ 3 } widths={ [ '60%', '90%', '40%' ] } />
-				)
-			) : (
-				<>
-					<table className="oc-table orillacart-stock__table">
-						<thead>
-							<tr>
-								<th
-									scope="col"
-									className="orillacart-stock__id"
-								>
-									{ __( 'ID', 'orillacart' ) }
-								</th>
-								<th scope="col">
-									{ query.kind === 'items'
-										? __( 'Product', 'orillacart' )
-										: __( 'Option', 'orillacart' ) }
-								</th>
-								{ query.kind === 'options' && (
-									<th scope="col">
-										{ __( 'Belongs to', 'orillacart' ) }
-									</th>
-								) }
-								{ query.kind === 'items' && (
-									<th scope="col">
-										{ __( 'SKU', 'orillacart' ) }
-									</th>
-								) }
-								{ query.kind === 'items' && (
-									<th scope="col">
-										{ __( 'Stock', 'orillacart' ) }
-									</th>
-								) }
-								{ sheet.stockrooms.map( ( stockroom ) => (
-									<th
-										scope="col"
-										key={ stockroom.id }
-										className="orillacart-stock__amount"
-									>
-										{ stockroom.name }
-									</th>
-								) ) }
-							</tr>
-						</thead>
-						<tbody>
-							{ sheet.rows.length === 0 && (
-								<tr>
-									<td colSpan={ 4 + sheet.stockrooms.length }>
-										{ __(
-											'Nothing matches.',
-											'orillacart'
-										) }
-									</td>
-								</tr>
-							) }
-							{ sheet.rows.map( ( row ) => (
-								<tr key={ `${ row.kind }:${ row.id }` }>
-									<td className="orillacart-stock__id">
-										{ row.id }
-									</td>
-									<td>
-										{ row.product_id === null ? (
-											row.name
-										) : (
-											<a
-												href={ `post.php?post=${ row.product_id }&action=edit` }
-											>
-												{ row.name }
-											</a>
-										) }
-									</td>
-									{ query.kind === 'options' && (
-										<td>{ row.owner }</td>
-									) }
-									{ query.kind === 'items' && (
-										<td>{ row.sku ?? '' }</td>
-									) }
-									{ query.kind === 'items' && (
-										<td>
-											{ MODES[ row.stock_mode ] ??
-												row.stock_mode }
-										</td>
-									) }
-									{ sheet.stockrooms.map( ( stockroom ) => {
-										const key = cellKey(
-											row.kind,
-											row.id,
-											stockroom.id
-										);
-										const saved =
-											row.levels[
-												String( stockroom.id )
-											];
-										const text =
-											edits[ key ]?.text ??
-											( saved === undefined
-												? ''
-												: String( saved ) );
-										return (
-											<td
-												key={ stockroom.id }
-												className="orillacart-stock__amount"
-											>
-												<input
-													type="number"
-													min={ 0 }
-													step={ 1 }
-													inputMode="numeric"
-													placeholder="—"
-													className={
-														edits[ key ]
-															? 'is-changed'
-															: undefined
-													}
-													aria-label={ sprintf(
-														/* translators: 1: item name, 2: stockroom name */
-														__(
-															'%1$s in %2$s',
-															'orillacart'
-														),
-														row.name,
-														stockroom.name
-													) }
-													value={ text }
-													onChange={ ( event ) => {
-														const value =
-															event.target.value.trim();
-														form.set(
-															( current ) => {
-																const next = {
-																	...current,
-																};
-																if (
-																	value ===
-																	( saved ===
-																	undefined
-																		? ''
-																		: String(
-																				saved
-																			) )
-																) {
-																	delete next[
-																		key
-																	];
-																} else {
-																	next[
-																		key
-																	] = {
-																		change: {
-																			kind: row.kind,
-																			id: row.id,
-																			stockroom_id:
-																				stockroom.id,
-																		},
-																		text: value,
-																		// What the screen showed when first typed.
-																		was:
-																			current[
-																				key
-																			]
-																				?.was ??
-																			saved ??
-																			null,
-																		name: row.name,
-																	};
-																}
-																return next;
-															}
-														);
-													} }
-												/>
-											</td>
-										);
-									} ) }
-								</tr>
-							) ) }
-						</tbody>
-					</table>
-
-					<Flex
-						className="orillacart-stock__footer"
-						justify="space-between"
-					>
-						<Flex justify="flex-start" expanded={ false }>
-							<Button
-								variant="primary"
-								disabled={
-									changed === 0 || invalid || form.busy
-								}
-								isBusy={ form.busy }
-								onClick={ () => save() }
-							>
-								{ changed === 0
-									? __( 'Save changes', 'orillacart' )
-									: sprintf(
-											/* translators: %d: number of changed amounts */
-											_n(
-												'Save %d change',
-												'Save %d changes',
-												changed,
+									),
+									value: 'options',
+								},
+							] }
+							onChange={ ( kind ) =>
+								filter( {
+									kind,
+								} )
+							}
+						/>
+					</FlexItem>
+					<FlexItem>
+						<SelectControl
+							__next40pxDefaultSize
+							label={ __( 'Stockroom', 'orillacart' ) }
+							value={
+								query.stockroom === null
+									? ''
+									: String( query.stockroom )
+							}
+							options={ [
+								{
+									label: __( 'All stockrooms', 'orillacart' ),
+									value: '',
+								},
+								...( sheet?.stockrooms ?? [] ).map(
+									( stockroom ) => ( {
+										label: stockroom.name,
+										value: String( stockroom.id ),
+									} )
+								),
+							] }
+							onChange={ ( value ) =>
+								filter( {
+									stockroom:
+										value === '' ? null : Number( value ),
+								} )
+							}
+						/>
+					</FlexItem>
+					{ query.kind === 'items' && (
+						<>
+							<FlexItem>
+								<SelectControl
+									__next40pxDefaultSize
+									label={ __( 'Category', 'orillacart' ) }
+									value={
+										query.category === null
+											? ''
+											: String( query.category )
+									}
+									options={ [
+										{
+											label: __(
+												'All categories',
 												'orillacart'
 											),
-											changed
+											value: '',
+										},
+										...categories.map( ( category ) => ( {
+											label: `${ '— '.repeat( category.depth ) }${ category.name }`,
+											value: String( category.id ),
+										} ) ),
+									] }
+									onChange={ ( value ) =>
+										filter( {
+											category:
+												value === ''
+													? null
+													: Number( value ),
+										} )
+									}
+								/>
+							</FlexItem>
+							<FlexItem>
+								<ComboboxControl
+									__next40pxDefaultSize
+									label={ __( 'One product', 'orillacart' ) }
+									value={
+										query.parent === null
+											? null
+											: String( query.parent )
+									}
+									options={ parents.map( ( product ) => ( {
+										label: product.title,
+										value: String( product.id ),
+									} ) ) }
+									onFilterValueChange={ setParentSearch }
+									onChange={ ( value ) =>
+										filter( {
+											parent: value
+												? Number( value )
+												: null,
+										} )
+									}
+								/>
+							</FlexItem>
+						</>
+					) }
+					<FlexItem isBlock>
+						<SearchControl
+							__nextHasNoMarginBottom
+							label={
+								query.kind === 'items'
+									? __(
+											'Search by name, SKU or ID',
+											'orillacart'
+										)
+									: __(
+											'Search by option, attribute or set',
+											'orillacart'
+										)
+							}
+							value={ search }
+							onChange={ setSearch }
+						/>
+					</FlexItem>
+				</Flex>
+
+				{ sheet === null ? (
+					status.kind !== 'error' && (
+						<Skeleton
+							lines={ 3 }
+							widths={ [ '60%', '90%', '40%' ] }
+						/>
+					)
+				) : (
+					<form
+						id={ FORM }
+						className="orillacart-stock__sheet"
+						onSubmit={ ( event ) => {
+							event.preventDefault();
+							if ( ! invalid ) {
+								save();
+							}
+						} }
+					>
+						<div className="oc-table-wrap">
+							<table className="oc-table oc-table--rows orillacart-stock__table">
+								<thead>
+									<tr>
+										<th scope="col">
+											{ query.kind === 'items'
+												? __( 'Product', 'orillacart' )
+												: __( 'Option', 'orillacart' ) }
+										</th>
+										<th scope="col">
+											{ query.kind === 'items'
+												? __( 'Stock', 'orillacart' )
+												: __(
+														'Belongs to',
+														'orillacart'
+													) }
+										</th>
+										{ sheet.stockrooms.map(
+											( stockroom ) => (
+												<th
+													scope="col"
+													key={ stockroom.id }
+													className="orillacart-stock__amount"
+												>
+													{ stockroom.name }
+												</th>
+											)
 										) }
-							</Button>
-							{ changed > 0 && (
-								<Button
-									variant="tertiary"
-									onClick={ () => form.set( NO_EDITS ) }
-								>
-									{ __( 'Undo changes', 'orillacart' ) }
-								</Button>
-							) }
-							{ invalid && (
-								<span className="orillacart-stock__invalid">
-									{ __(
+									</tr>
+								</thead>
+								<tbody>
+									{ sheet.rows.length === 0 && (
+										<tr>
+											<td
+												colSpan={
+													2 + sheet.stockrooms.length
+												}
+											>
+												{ __(
+													'Nothing matches.',
+													'orillacart'
+												) }
+											</td>
+										</tr>
+									) }
+									{ sheet.rows.map( ( row ) => (
+										<tr key={ `${ row.kind }:${ row.id }` }>
+											<td>
+												{ row.product_id === null ? (
+													row.name
+												) : (
+													<a
+														href={ `post.php?post=${ row.product_id }&action=edit` }
+													>
+														{ row.name }
+													</a>
+												) }
+												{ query.kind === 'items' && (
+													<small className="orillacart-stock__code">
+														{ row.sku ??
+															sprintf(
+																/* translators: %d: a product's or variation's id */
+																__(
+																	'ID %d',
+																	'orillacart'
+																),
+																row.id
+															) }
+													</small>
+												) }
+											</td>
+											<td>
+												{ query.kind === 'options' ? (
+													row.owner
+												) : (
+													<StockState
+														mode={ row.stock_mode }
+														none={
+															query.stockroom ===
+																null &&
+															Object.values(
+																row.levels
+															).every(
+																( level ) =>
+																	level === 0
+															)
+														}
+													/>
+												) }
+											</td>
+											{ sheet.stockrooms.map(
+												( stockroom ) => {
+													const key = cellKey(
+														row.kind,
+														row.id,
+														stockroom.id
+													);
+													const saved =
+														row.levels[
+															String(
+																stockroom.id
+															)
+														];
+													const text =
+														edits[ key ]?.text ??
+														( saved === undefined
+															? ''
+															: String( saved ) );
+													return (
+														<td
+															key={ stockroom.id }
+															className="orillacart-stock__amount"
+															data-label={
+																stockroom.name
+															}
+														>
+															<input
+																type="number"
+																min={ 0 }
+																step={ 1 }
+																inputMode="numeric"
+																placeholder="—"
+																className={
+																	edits[ key ]
+																		? 'is-changed'
+																		: undefined
+																}
+																aria-label={ sprintf(
+																	/* translators: 1: item name, 2: stockroom name */
+																	__(
+																		'%1$s in %2$s',
+																		'orillacart'
+																	),
+																	row.name,
+																	stockroom.name
+																) }
+																value={ text }
+																onChange={ (
+																	event
+																) => {
+																	const value =
+																		event.target.value.trim();
+																	form.set(
+																		(
+																			current
+																		) => {
+																			const next =
+																				{
+																					...current,
+																				};
+																			if (
+																				value ===
+																				( saved ===
+																				undefined
+																					? ''
+																					: String(
+																							saved
+																						) )
+																			) {
+																				delete next[
+																					key
+																				];
+																			} else {
+																				next[
+																					key
+																				] =
+																					{
+																						change: {
+																							kind: row.kind,
+																							id: row.id,
+																							stockroom_id:
+																								stockroom.id,
+																						},
+																						text: value,
+																						// What the screen showed when first typed.
+																						was:
+																							current[
+																								key
+																							]
+																								?.was ??
+																							saved ??
+																							null,
+																						name: row.name,
+																					};
+																			}
+																			return next;
+																		}
+																	);
+																} }
+															/>
+														</td>
+													);
+												}
+											) }
+										</tr>
+									) ) }
+								</tbody>
+							</table>
+						</div>
+
+						<Flex
+							className="orillacart-stock__footer"
+							justify="space-between"
+						>
+							<span
+								className="orillacart-stock__invalid"
+								role="status"
+							>
+								{ invalid &&
+									__(
 										'Amounts are whole numbers of 0 or more.',
 										'orillacart'
 									) }
-								</span>
-							) }
-						</Flex>
-						<Flex justify="flex-end" expanded={ false }>
-							<Button
-								variant="secondary"
-								disabled={ sheet.page <= 1 }
-								onClick={ () =>
-									filter( { page: sheet.page - 1 } )
-								}
-							>
-								{ __( 'Previous', 'orillacart' ) }
-							</Button>
-							<span>
-								{ sprintf(
-									/* translators: 1: the page, 2: how many pages */
-									__( 'Page %1$d of %2$d', 'orillacart' ),
-									sheet.page,
-									sheet.pages
-								) }
 							</span>
-							<Button
-								variant="secondary"
-								disabled={ sheet.page >= sheet.pages }
-								onClick={ () =>
-									filter( { page: sheet.page + 1 } )
-								}
-							>
-								{ __( 'Next', 'orillacart' ) }
-							</Button>
+							<Flex justify="flex-end" expanded={ false }>
+								<Button
+									variant="secondary"
+									disabled={ sheet.page <= 1 }
+									onClick={ () =>
+										filter( { page: sheet.page - 1 } )
+									}
+								>
+									{ __( 'Previous', 'orillacart' ) }
+								</Button>
+								<span>
+									{ sprintf(
+										/* translators: 1: the page, 2: how many pages */
+										__( 'Page %1$d of %2$d', 'orillacart' ),
+										sheet.page,
+										sheet.pages
+									) }
+								</span>
+								<Button
+									variant="secondary"
+									disabled={ sheet.page >= sheet.pages }
+									onClick={ () =>
+										filter( { page: sheet.page + 1 } )
+									}
+								>
+									{ __( 'Next', 'orillacart' ) }
+								</Button>
+							</Flex>
 						</Flex>
-					</Flex>
-				</>
-			) }
+						<SaveBar
+							dirty={ changed > 0 }
+							busy={ form.busy }
+							form={ FORM }
+							label={ sprintf(
+								/* translators: %d: number of changed amounts */
+								_n(
+									'Save %d change',
+									'Save %d changes',
+									changed,
+									'orillacart'
+								),
+								changed
+							) }
+							onUndo={ () => form.set( NO_EDITS ) }
+						/>
+					</form>
+				) }
+			</Section>
 		</>
+	);
+}
+
+/**
+ * How an item's stock stands: how it is counted, or that none is left.
+ *
+ * @param props
+ * @param props.mode How its stock is kept.
+ * @param props.none Whether every stockroom holds none.
+ */
+function StockState( { mode, none }: { mode: string; none: boolean } ) {
+	return mode === 'tracked' && none ? (
+		<Badge tone="warning">{ __( 'None left', 'orillacart' ) }</Badge>
+	) : (
+		<>{ MODES[ mode ] ?? mode }</>
 	);
 }
