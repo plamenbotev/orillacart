@@ -23,6 +23,8 @@ final class CheckoutInBlocksTest extends RestTestCase
         self::assertIsInt($id);
         $this->lamp = $id;
         self::assertSame(200, $this->request('PUT', "/products/{$id}", ['price' => '30', 'stock_mode' => 'always_available'], nonce: true)->get_status());
+        // A new shop takes no payment yet.
+        self::assertSame(200, $this->request('PUT', '/payment-methods/bank_transfer', ['name' => 'Bank transfer', 'active' => true], nonce: true)->get_status());
         wp_set_current_user(0);
     }
 

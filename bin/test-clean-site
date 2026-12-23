@@ -32,9 +32,22 @@ cat > "$SITE/.wp-env.json" << JSON
 JSON
 
 cd "$SITE"
+# wp-env takes away no site whose start was cut short, and the next start then fails on what is left of it. What is
+# left is this site's own folder, asked of wp-env; Docker made some of it as root, so a container empties it.
+clear_site() {
+    "$WP_ENV" destroy --force > /dev/null 2>&1 || true
+    local left
+    left="$(node -e 'require(process.argv[1]).loadConfig(process.cwd()).then((config) => console.log(config.workDirectoryPath))' "$ROOT/node_modules/@wordpress/env/lib/config")"
+    case "$left" in */wp-env-orillacart-*) ;; *) echo "Not the clean site's folder: $left" >&2; return 1 ;; esac
+    [ -d "$left" ] || return 0
+    [ ! -f "$left/docker-compose.yml" ] || docker compose -f "$left/docker-compose.yml" down --volumes > /dev/null 2>&1 || true
+    docker run --rm -v "$left:/left" alpine find /left -mindepth 1 -delete
+    rmdir "$left"
+}
+
 # Whatever happens, the site goes: the next run starts new.
-trap '"$WP_ENV" destroy --force > /dev/null 2>&1 || true' EXIT
-"$WP_ENV" destroy --force > /dev/null 2>&1 || true
+trap clear_site EXIT
+clear_site
 "$WP_ENV" start
 "$WP_ENV" run tests-cli --env-cwd=wp-content/plugins/orillacart \
     env ORILLACART_WP_LOAD=/var/www/html/wp-load.php vendor/bin/phpunit --testsuite integration "$@"
