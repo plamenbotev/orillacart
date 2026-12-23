@@ -108,7 +108,7 @@ export function bindCheckout( form: HTMLFormElement ): void {
 				if ( seen !== null && now !== null && seen !== now ) {
 					// The order costs something else than the page showed when they clicked (a new address, or a
 					// suggested one taken): they see the new total, and place the order again for it.
-					showMessage(
+					say(
 						form,
 						sprintf(
 							/* translators: %s: the order's new total, with its currency */
@@ -117,8 +117,7 @@ export function bindCheckout( form: HTMLFormElement ): void {
 								'orillacart'
 							),
 							shownTotal( form ) ?? now
-						),
-						'error'
+						)
 					);
 					return null;
 				}
@@ -172,12 +171,11 @@ export function bindCheckout( form: HTMLFormElement ): void {
 		) {
 			// The order may have been placed: where to find it is said, rather than inviting a second one.
 			const orders = form.dataset.orillacartAccountUrl;
-			showMessage(
+			say(
 				form,
 				result.message +
 					' ' +
 					__( 'Your order may have been placed.', 'orillacart' ),
-				'error',
 				orders
 					? {
 							url: orders,
@@ -192,11 +190,7 @@ export function bindCheckout( form: HTMLFormElement ): void {
 			result.violations.length === 0
 				? [ { field: 'accepts_terms', message: result.message } ]
 				: result.violations;
-		showMessage(
-			form,
-			failure( result, showErrors( form, violations ) ),
-			'error'
-		);
+		say( form, failure( result, showErrors( form, violations ) ) );
 	} );
 
 	// A page the browser kept and shows again (Back after paying elsewhere) comes with the totals of then: they are
@@ -207,6 +201,36 @@ export function bindCheckout( form: HTMLFormElement ): void {
 		}
 		summary = summary.then( () => refreshSummary( form ) );
 	} );
+}
+
+/**
+ * The parts of the form that show what the order costs, each replaced after a change; those the shopper fills in are
+ * not among them.
+ * @param form The checkout form.
+ */
+function partsDrawnAnew( form: HTMLFormElement ): Element[] {
+	return Array.from( form.querySelectorAll( '[data-orillacart-part]' ) );
+}
+
+/**
+ * Says beside the order button why there is no order: the boxes for codes have messages of their own.
+ * @param form       The checkout form.
+ * @param text       What to say.
+ * @param link       Where to go on from there.
+ * @param link.url   Its address.
+ * @param link.label Its words.
+ */
+function say(
+	form: HTMLFormElement,
+	text: string,
+	link?: { url: string; label: string }
+): void {
+	showMessage(
+		form.querySelector( '[data-orillacart-part="checkout-place-order"]' ),
+		text,
+		'error',
+		link
+	);
 }
 
 /**
@@ -225,13 +249,10 @@ function expectedTotal( form: HTMLFormElement ): string | null {
  * @param form The checkout form.
  */
 function shownTotal( form: HTMLFormElement ): string | null {
-	const fresh = form.querySelector(
-		'[data-orillacart-region="checkout-summary"]'
-	);
 	return (
 		(
-			fresh?.querySelector( '.orillacart-amount-due td' ) ??
-			fresh?.querySelector( '.orillacart-total td' )
+			form.querySelector( '.orillacart-amount-due td' ) ??
+			form.querySelector( '.orillacart-total td' )
 		)?.textContent?.trim() || null
 	);
 }
@@ -354,7 +375,7 @@ function chosen(
 function refusals( form: HTMLFormElement ): string[] {
 	return Array.from(
 		form.querySelectorAll(
-			'[data-orillacart-region="checkout-summary"] .orillacart-coupon--refused, [data-orillacart-region="checkout-summary"] .orillacart-gift-card--refused'
+			'.orillacart-coupon--refused, .orillacart-gift-card--refused'
 		),
 		( refusal ) => {
 			const copy = refusal.cloneNode( true ) as HTMLElement;
@@ -427,18 +448,14 @@ async function refreshSummary( form: HTMLFormElement ): Promise< void > {
 			);
 		}
 	} );
-	const summary = form.querySelector(
-		'[data-orillacart-region="checkout-summary"]'
-	);
 	// Read before the summary is drawn anew, to say only what the new one refuses.
 	// eslint-disable-next-line @wordpress/no-unused-vars-before-return -- a page reloaded needs it not
 	const refusedBefore = refusals( form );
-	summary?.setAttribute( 'aria-busy', 'true' );
+	partsDrawnAnew( form ).forEach( ( part ) =>
+		part.setAttribute( 'aria-busy', 'true' )
+	);
 	try {
-		const missing = await reloadRegions(
-			[ 'checkout-summary' ],
-			url.toString()
-		);
+		const missing = await reloadRegions( [ 'checkout' ], url.toString() );
 		if ( missing.length > 0 ) {
 			// The page renders the checkout no more (the cart emptied, an item no longer sold): it is loaded
 			// anew, and says why, rather than leave totals that no longer hold.
@@ -446,23 +463,19 @@ async function refreshSummary( form: HTMLFormElement ): Promise< void > {
 			return;
 		}
 	} catch {
-		showMessage(
+		say(
 			form,
 			__(
 				'The totals could not be updated. Check your connection.',
 				'orillacart'
-			),
-			'error'
+			)
 		);
 	}
-	const fresh = form.querySelector(
-		'[data-orillacart-region="checkout-summary"]'
-	);
-	fresh?.removeAttribute( 'aria-busy' );
-	// The summary's new button stays off while the order is being placed.
-	if ( fresh ) {
-		lockDrawn( form, fresh );
-	}
+	// The new order button stays off while the order is being placed.
+	partsDrawnAnew( form ).forEach( ( part ) => {
+		part.removeAttribute( 'aria-busy' );
+		lockDrawn( form, part );
+	} );
 	const said = form.querySelector( '[data-orillacart-total-said]' );
 	const total = shownTotal( form );
 	const saying = total
@@ -473,7 +486,7 @@ async function refreshSummary( form: HTMLFormElement ): Promise< void > {
 			)
 		: '';
 	// A code or gift card the new totals refuse (the country changed, the minimum is no longer met) is said too:
-	// it shows inside the summary, which is not read out as it is replaced.
+	// it shows inside a part that is not read out as it is replaced.
 	const refused = refusals( form ).filter(
 		( text ) => ! refusedBefore.includes( text )
 	);

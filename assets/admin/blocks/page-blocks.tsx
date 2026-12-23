@@ -12,10 +12,11 @@ import {
 	useBlockProps,
 	useInnerBlocksProps,
 } from '@wordpress/block-editor';
-import { parse, registerBlockType } from '@wordpress/blocks';
+import { getBlockType, parse, registerBlockType } from '@wordpress/blocks';
 import {
 	Button,
 	Disabled,
+	Notice,
 	PanelBody,
 	Placeholder,
 	ToolbarButton,
@@ -29,7 +30,7 @@ import {
 	useState,
 } from '@wordpress/element';
 import type { ReactNode } from 'react';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import ServerSideRender from '@wordpress/server-side-render';
 
 declare global {
@@ -43,7 +44,7 @@ type BlockInstance = ReturnType< typeof parse >[ number ];
 type Template = [ string, Record< string, unknown >, Template[] ];
 
 type EditorSelect = {
-	getBlocks: ( id: string ) => { clientId: string; name: string }[];
+	getBlocks: ( id: string ) => BlockInstance[];
 	getSelectedBlockClientId: () => string | null;
 	hasSelectedInnerBlock: ( id: string, deep: boolean ) => boolean;
 };
@@ -65,6 +66,36 @@ const template = ( blocks: BlockInstance[] ): Template[] =>
 		block.attributes,
 		template( block.innerBlocks ),
 	] );
+
+/**
+ * The blocks among these, however deep, that the shop's layout locks in place: the page cannot do without them.
+ *
+ * @param blocks Blocks of a default layout.
+ */
+const needed = ( blocks: BlockInstance[] ): string[] =>
+	blocks.flatMap( ( block ) => [
+		...( ( block.attributes.lock as { remove?: boolean } | undefined )
+			?.remove
+			? [ block.name ]
+			: [] ),
+		...needed( block.innerBlocks ),
+	] );
+
+/**
+ * The names of these blocks and of those inside them, without the ones the owner hid.
+ *
+ * @param blocks Blocks of the page.
+ */
+const seen = ( blocks: BlockInstance[] ): string[] =>
+	blocks
+		.filter(
+			( block ) =>
+				(
+					block.attributes.metadata as
+						{ blockVisibility?: unknown } | undefined
+				 )?.blockVisibility !== false
+		)
+		.flatMap( ( block ) => [ block.name, ...seen( block.innerBlocks ) ] );
 
 /** The state the page's block shows while it is edited: the others are there, and not seen. */
 const ShownState = createContext< string | null >( null );
@@ -166,6 +197,21 @@ export function registerState( name: string, look = '' ): void {
 				} ),
 				{ template: template( layout( name ) ), templateLock: false }
 			);
+			const missing = useSelect(
+				( select ) => {
+					const inPage = seen(
+						editor( select ).getBlocks( clientId )
+					);
+					// An empty state is about to be given its default layout.
+					return inPage.length === 0
+						? ''
+						: needed( layout( name ) )
+								.filter( ( part ) => ! inPage.includes( part ) )
+								.map( ( part ) => getBlockType( part )?.title )
+								.join( ', ' );
+				},
+				[ clientId ]
+			);
 			return (
 				<>
 					<InspectorControls>
@@ -190,6 +236,19 @@ export function registerState( name: string, look = '' ): void {
 							</Button>
 						</PanelBody>
 					</InspectorControls>
+					{ missing !== '' &&
+						( shown === null || shown === name ) && (
+							<Notice status="warning" isDismissible={ false }>
+								{ sprintf(
+									/* translators: %s: names of blocks, such as "Payment choice, Order button" */
+									__(
+										'Nobody can order without these blocks, so shoppers still see them, just above the order button: %s. Put them where you want them, or choose “Start again” in the block’s settings.',
+										'orillacart'
+									),
+									missing
+								) }
+							</Notice>
+						) }
 					<div { ...inside } />
 				</>
 			);
@@ -243,35 +302,6 @@ export function registerPart(
 							ErrorResponsePlaceholder={ placeholder }
 						/>
 					</Disabled>
-				</div>
-			);
-		},
-		save: () => null,
-	} as never );
-}
-
-/**
- * One state of a page that has no parts to arrange: the editor says what is there.
- *
- * @param name  The block's name.
- * @param label What it is called.
- * @param note  What it shows.
- */
-export function registerWhole(
-	name: string,
-	label: string,
-	note: string
-): void {
-	registerBlockType( name, {
-		edit: function WholeEdit() {
-			const shown = useContext( ShownState );
-			return (
-				<div
-					{ ...useBlockProps( {
-						hidden: shown !== null && shown !== name,
-					} ) }
-				>
-					<Placeholder label={ label } instructions={ note } />
 				</div>
 			);
 		},

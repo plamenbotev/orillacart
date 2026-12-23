@@ -1,0 +1,5 @@
+{# Why there is nothing to check out, or no order to show: problem; links: the shop's pages. #}
+<div class="orillacart-checkout">
+    <p class="orillacart-notice orillacart-notice--error">{{ problem }}</p>
+    {% if links.cart %}<p><a class="wp-element-button orillacart-button" href="{{ links.cart }}">{{ __('Back to the cart') }}</a></p>{% endif %}
+</div>

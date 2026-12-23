@@ -49,9 +49,14 @@
 	display: none !important;
 }
 
-/* An order reads as a text does: its parts keep the margins of what is in them. */
-.orillacart-receipt .orillacart-part {
+/* An order and the checkout read as a text does: their parts keep the margins of what is in them, and no others. */
+.orillacart-receipt .orillacart-part,
+.orillacart-checkout .orillacart-part {
 	display: block;
+}
+
+.orillacart-checkout [class*="wp-block-orillacart-checkout-"] {
+	margin-block: 0;
 }
 
 /* A part of a page with nothing to show takes no room, nor does the block around it. */
@@ -606,21 +611,12 @@ fieldset[aria-invalid="true"] {
 }
 
 /* Checkout */
-.orillacart-checkout__form {
-	display: grid;
-	grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+.orillacart-checkout__columns {
 	gap: calc(var(--orillacart-gap) * 2);
-	align-items: start;
-}
-
-@media (max-width: 781px) {
-
-	.orillacart-checkout__form {
-		grid-template-columns: minmax(0, 1fr);
-	}
 }
 
 .orillacart-checkout__summary {
+	align-self: start;
 	position: sticky;
 	top: 2rem;
 	padding: var(--orillacart-gap);

@@ -4,22 +4,116 @@
  */
 import { __ } from '@wordpress/i18n';
 
-import {
-	registerPage,
-	registerPart,
-	registerState,
-	registerWhole,
-} from './page-blocks';
+import { registerPage, registerPart, registerState } from './page-blocks';
 
 registerPage( 'orillacart/checkout', {
 	'orillacart/checkout-form': __( 'Checkout', 'orillacart' ),
 	'orillacart/order': __( 'Order placed', 'orillacart' ),
 } );
-registerWhole(
-	'orillacart/checkout-form',
-	__( 'Checkout', 'orillacart' ),
-	__( 'Shoppers enter their addresses and pay here.', 'orillacart' )
+registerState( 'orillacart/checkout-form', 'orillacart-checkout' );
+registerPart(
+	'orillacart/checkout-contact',
+	__( 'Contact', 'orillacart' ),
+	__( 'Who orders: their email, and the way to log in.', 'orillacart' )
 );
+registerPart(
+	'orillacart/checkout-billing-address',
+	__( 'Billing address', 'orillacart' ),
+	__(
+		'Whom the order is for, with your further questions about them.',
+		'orillacart'
+	)
+);
+registerPart(
+	'orillacart/checkout-business',
+	__( 'Business details', 'orillacart' ),
+	__(
+		'The VAT number and the reference of a business. Nothing when the shop does not ask for them.',
+		'orillacart'
+	)
+);
+registerPart(
+	'orillacart/checkout-shipping-address',
+	__( 'Shipping address', 'orillacart' ),
+	__(
+		'Where the order goes, when not to the billing address. Nothing for an order that is not shipped.',
+		'orillacart'
+	)
+);
+registerPart(
+	'orillacart/checkout-note',
+	__( 'Order note', 'orillacart' ),
+	__( 'A field for the customer’s words about the order.', 'orillacart' )
+);
+registerPart(
+	'orillacart/checkout-questions',
+	__( 'Further questions', 'orillacart' ),
+	__(
+		'What you and your extensions ask about the order. Nothing when there are no such questions.',
+		'orillacart'
+	)
+);
+registerPart(
+	'orillacart/checkout-account',
+	__( 'Account', 'orillacart' ),
+	__(
+		'An account made with the order. Nothing when the shop makes none.',
+		'orillacart'
+	)
+);
+registerPart(
+	'orillacart/checkout-items',
+	__( 'Checkout items', 'orillacart' ),
+	__( 'What is being ordered.', 'orillacart' )
+);
+registerPart(
+	'orillacart/checkout-totals',
+	__( 'Checkout totals', 'orillacart' ),
+	__( 'What the order comes to, with shipping and taxes.', 'orillacart' )
+);
+registerPart(
+	'orillacart/checkout-coupons',
+	__( 'Coupon code', 'orillacart' ),
+	__( 'A field for a coupon code, and the codes entered.', 'orillacart' )
+);
+registerPart(
+	'orillacart/checkout-gift-cards',
+	__( 'Gift card', 'orillacart' ),
+	__(
+		'A field for a gift card, and the customer’s store credit.',
+		'orillacart'
+	)
+);
+registerPart(
+	'orillacart/checkout-shipping',
+	__( 'Shipping choice', 'orillacart' ),
+	__(
+		'The ways to ship the order, and the day or the place it is delivered.',
+		'orillacart'
+	)
+);
+registerPart(
+	'orillacart/checkout-payment',
+	__( 'Payment choice', 'orillacart' ),
+	__( 'The ways to pay for the order.', 'orillacart' )
+);
+registerPart(
+	'orillacart/checkout-terms',
+	__( 'Terms of sale', 'orillacart' ),
+	__(
+		'The box that accepts your terms of sale. Nothing when the shop does not ask for it.',
+		'orillacart'
+	)
+);
+registerPart(
+	'orillacart/checkout-place-order',
+	__( 'Order button', 'orillacart' ),
+	__(
+		'The button that places the order. Its words come from the legal settings.',
+		'orillacart'
+	)
+);
+
 registerState( 'orillacart/order', 'orillacart-receipt' );
 
 registerPart(

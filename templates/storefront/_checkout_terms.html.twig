@@ -1,0 +1,14 @@
+{# The terms of sale to accept, where the shop asks for it. The names it reads: CheckoutOnPage::shown(). #}
+{% if legal.accept_terms ?? false %}
+    <p class="orillacart-field orillacart-field--check orillacart-checkout__terms">
+        <input id="orillacart-terms" type="checkbox" name="accepts_terms" value="1" required data-orillacart-field="accepts_terms">
+        <label for="orillacart-terms">
+            {%- if legal.terms -%}
+                {# translators: %s: a link to the shop's terms of sale -#}
+                {{ __('I accept the %s.')|e|format('<a href="' ~ legal.terms|e('html_attr') ~ '" target="_blank">' ~ __('terms of sale')|e ~ '</a>')|raw }}
+            {%- else -%}
+                {{ __('I accept the terms of sale.') }}
+            {%- endif -%}
+        </label>
+    </p>
+{% endif %}

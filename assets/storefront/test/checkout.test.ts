@@ -65,7 +65,7 @@ describe( 'the checkout', () => {
 			await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
 		}
 		const summary = ( refused: string ) => `
-			<div data-orillacart-region="checkout-summary">
+			<div data-orillacart-part="checkout-place-order">
 				<table><tr class="orillacart-total"><td>€40.00</td></tr></table>
 				${ refused }
 			</div>`;
@@ -75,14 +75,16 @@ describe( 'the checkout', () => {
 				status: 200,
 				text: () =>
 					Promise.resolve(
-						summary(
-							'<p class="orillacart-coupon orillacart-coupon--refused"><strong>SAVE10</strong>: This code is for orders over €50.00. <button>×</button></p>'
-						)
+						'<form data-orillacart-region="checkout">' +
+							summary(
+								'<p class="orillacart-coupon orillacart-coupon--refused"><strong>SAVE10</strong>: This code is for orders over €50.00. <button>×</button></p>'
+							) +
+							'</form>'
 					),
 			} as Response )
 		) as typeof fetch;
 		document.body.innerHTML = `
-			<form data-orillacart-checkout>
+			<form data-orillacart-checkout data-orillacart-region="checkout">
 				<input name="billing.postcode" value="1000">
 				<p data-orillacart-total-said aria-live="polite">Total: €40.00</p>
 				${ summary( '' ) }

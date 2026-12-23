@@ -85,6 +85,24 @@ cart, and choose in its toolbar which of the two you see. Shoppers see the one t
 Keep *Cart items* and *Cart buttons*: without them a shopper cannot change the cart or go on to the checkout. A cart
 page you never arranged stays as the shop has it, and gets the improvements of later versions.
 
+### Arranging the checkout
+
+Edit the checkout page and click the Checkout block. Its toolbar chooses between **Checkout**, the form, and **Order
+placed**, what a customer sees after buying.
+
+The form starts as two columns. On the left are *Checkout contact*, *Billing address*, *Business details*, *Shipping
+address*, *Order note*, *Further questions* and *Account at checkout*; on the right *Checkout items*, *Checkout
+totals*, *Checkout coupon code*, *Checkout gift card*, *Shipping choice*, *Payment choice*, *Terms of sale* and the
+*Order button*. Move them, change the columns, and put your own blocks between them: how you pack, a line on safe
+payment, an extension's block.
+
+- You can remove *Business details*, *Order note*, *Checkout coupon code* and *Checkout gift card*. **An order needs
+  all the others**, so the editor keeps you from removing them.
+- If one is missing all the same, because you removed the column it was in or hid it, the editor says which, and
+  shoppers still see it just above the order button. Your shop keeps taking orders.
+- What each part asks is decided in your settings, not here: whether terms are accepted, whether accounts are made,
+  which words the order button has (Chapter 17), your own questions.
+
 ### Arranging the page of an order
 
 After buying, a customer sees their order on the checkout page, and comes back to it from the links in your emails.

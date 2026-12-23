@@ -60,8 +60,9 @@ The Products block's on/off settings go: a part is there when its block is.
 
 - **A checkout that takes orders.** The contact, the addresses, the ways of shipping and paying, the items, the
   totals, the terms and the order button can be moved and styled, not removed. The editor locks them; the server
-  holds the rule, as a layout may come from an import, a script or an older version: a missing part is put back
-  at its default place, and Site Health says so. A part the shop's settings switch off still shows nothing.
+  holds the rule, as a layout may come from an import or a script, and a part may go with its column or be hidden: a
+  missing part is put back just above the order button, and the editor says which. (Its default place cannot be
+  found among an owner's own blocks. Site Health was to say it too; the editor, where it is put right, is enough.) A part the shop's settings switch off still shows nothing.
 - **The law's order button.** Its words come from the shop's legal settings, and the block has no setting for them.
 - **What a request may do.** The form, its protections and the prices belong to the container and the server. A
   layout is never asked what an order costs or which fields it must have.
@@ -81,10 +82,9 @@ on the checkout) is built on this.
 - **Their blocks** go anywhere in a page, the cart and the checkout included, and one may ask to be placed beside a
   part of the shop's by itself (WordPress's block hooks); the owner can move or remove it.
 - **The slots** (`cart_before`, `checkout_after_billing`, …) stay, each drawn by the container or the part it
-  belongs to, so what add-ons print there today still shows.
-- **Overrides of a whole page end.** A theme or an extension may still replace the template of a part. One that
-  replaces `storefront/cart.html.twig` or another page's template replaces nothing any more: the extension's check
-  and Site Health name it and the parts to use instead. This is the one break, and no shop is live yet.
+  belongs to.
+- **Overrides are of a part.** A theme or an extension may replace the template of a part, not of a page. No shop is
+  live yet, so nothing is kept or reported for overrides of the old pages.
 - **The assistant** can arrange the product list and the buying box with the tools it has. The cart, the checkout
   and the account stay out of its reach, as design 85 has it.
 
@@ -97,11 +97,11 @@ template deleted.
    that needs all four.
 2. **The order** (1342, done), which the checkout and the account both show. It is arranged on the checkout page;
    the account shows the default layout until its own page is made of blocks (1344).
-3. **The checkout** (1343), with the parts that cannot be removed and the server's check of them.
+3. **The checkout** (1343, done), with the parts that cannot be removed and the server's check of them.
 4. **The account** (1344).
 5. **The product list** (1345): the list's row as blocks, the settings gone.
 6. **The buying box and classic themes** (1346).
-7. **Add-ons** (1347): blocks placed by themselves, the report of overrides that replace nothing, the guides.
+7. **Add-ons** (1347): blocks placed by themselves, the guides.
 8. **The rule is checked** (1348): a check refuses a storefront template that includes another part or a slot
    where a block should place it.
 

@@ -1,0 +1,20 @@
+{#
+ # A choice of the customer's saved addresses, which fills in the address fields of the prefix. saved_addresses: their
+ # address book; use: which of its marks chooses one (billing or shipping).
+ #}
+{% set saved = saved_addresses ?? [] %}
+{% if saved|length > 1 %}
+    <p class="orillacart-field">
+        <label for="{{ prefix }}-saved">{{ __('Saved addresses') }}</label>
+        <select id="{{ prefix }}-saved" data-orillacart-saved-address="{{ prefix }}">
+            {% for entry in saved %}
+                <option value="{{ entry.id }}"{{ attribute(entry, use) ? ' selected' }}>{{ entry.address|address_lines|join(', ') }}</option>
+            {% endfor %}
+        </select>
+    </p>
+    {% if prefix == 'billing' %}
+        {% set fields = {} %}
+        {% for entry in saved %}{% set fields = fields|merge({(entry.id): entry.address}) %}{% endfor %}
+        <script type="application/json" data-orillacart-saved-addresses>{{ fields|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP'))|raw }}</script>
+    {% endif %}
+{% endif %}

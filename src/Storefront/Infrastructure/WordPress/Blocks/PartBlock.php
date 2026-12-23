@@ -34,7 +34,15 @@ abstract readonly class PartBlock implements BlockDefinition
         }
         $part = substr(static::name(), \strlen('orillacart/'));
 
-        return PartOfPage::of($part, $this->templates->render('storefront/_' . str_replace('-', '_', $part) . '.html.twig', [...$given, ...$this->settings($attributes)]));
+        $html = $this->templates->render('storefront/_' . str_replace('-', '_', $part) . '.html.twig', [...$given, ...$this->settings($attributes)]);
+
+        return $this->drawnAnew() ? PartOfPage::of($part, $html) : PartOfPage::kept($part, $html);
+    }
+
+    /** Whether the script draws the part anew after a change; what the shopper fills in stays as they left it. */
+    protected function drawnAnew(): bool
+    {
+        return true;
     }
 
     /**

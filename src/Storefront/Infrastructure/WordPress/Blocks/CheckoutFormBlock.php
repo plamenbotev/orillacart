@@ -23,10 +23,11 @@ use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Shared\WordPress\BlockContext;
-use OrillaCart\Shared\WordPress\BlockDefinition;
+use OrillaCart\Shared\WordPress\HoldsBlocks;
 use OrillaCart\Shipping\Application\Dto\ShippingOptionView;
 use OrillaCart\Storefront\Infrastructure\WordPress\AddressChoices;
 use OrillaCart\Storefront\Infrastructure\WordPress\AnalyticsEvents;
+use OrillaCart\Storefront\Infrastructure\WordPress\CheckoutOnPage;
 use OrillaCart\Storefront\Infrastructure\WordPress\Hooks\PrivatePages;
 use OrillaCart\Storefront\Infrastructure\WordPress\ShopLinks;
 use OrillaCart\Storefront\Infrastructure\WordPress\Shopper;
@@ -34,15 +35,32 @@ use OrillaCart\Storefront\Infrastructure\WordPress\StorefrontEmailConfirmationLi
 use OrillaCart\Tax\Application\ExemptionCertificates;
 
 /**
- * The form that takes an order, on the checkout page.
+ * The form that takes an order, on the checkout page (design 86): its parts, and whatever the owner puts between
+ * them. What is in the form and what it costs is read here; no arrangement of the blocks changes either.
  *
  * The summary is priced for the addresses in the query string (shipping_country, shipping_state,
  * shipping_postcode, shipping_city, billing_country, billing_state, billing_postcode, billing_city, rate), which the storefront script sends when the customer changes them;
  * the first view uses the customer's saved addresses, or the shop's country.
  */
-final readonly class CheckoutFormBlock implements BlockDefinition
+final readonly class CheckoutFormBlock implements HoldsBlocks
 {
+    /** What no order can do without, the order button last: the editor locks them, and the page has them whatever happens. */
+    private const array NEEDED = [
+        CheckoutContactBlock::class,
+        CheckoutBillingAddressBlock::class,
+        CheckoutShippingAddressBlock::class,
+        CheckoutQuestionsBlock::class,
+        CheckoutAccountBlock::class,
+        CheckoutItemsBlock::class,
+        CheckoutTotalsBlock::class,
+        CheckoutShippingBlock::class,
+        CheckoutPaymentBlock::class,
+        CheckoutTermsBlock::class,
+        CheckoutPlaceOrderBlock::class,
+    ];
+
     public function __construct(
+        private CheckoutOnPage $page,
         private CheckoutSummary $checkout,
         private CustomerService $customers,
         private SettingsService $settings,
@@ -64,6 +82,48 @@ final readonly class CheckoutFormBlock implements BlockDefinition
     public static function name(): string
     {
         return 'orillacart/checkout-form';
+    }
+
+    public function layout(): string
+    {
+        return '<!-- wp:columns {"className":"orillacart-checkout__columns"} -->
+<div class="wp-block-columns orillacart-checkout__columns"><!-- wp:column {"width":"60%"} -->
+<div class="wp-block-column" style="flex-basis:60%">'
+            . self::parts(
+                CheckoutContactBlock::class,
+                CheckoutBillingAddressBlock::class,
+                CheckoutBusinessBlock::class,
+                CheckoutShippingAddressBlock::class,
+                CheckoutNoteBlock::class,
+                CheckoutQuestionsBlock::class,
+                CheckoutAccountBlock::class,
+            )
+            . '</div>
+<!-- /wp:column -->
+
+<!-- wp:column {"width":"40%","className":"orillacart-checkout__summary"} -->
+<div class="wp-block-column orillacart-checkout__summary" style="flex-basis:40%">'
+            . self::parts(
+                CheckoutItemsBlock::class,
+                CheckoutTotalsBlock::class,
+                CheckoutCouponsBlock::class,
+                CheckoutGiftCardsBlock::class,
+                CheckoutShippingBlock::class,
+                CheckoutPaymentBlock::class,
+                CheckoutTermsBlock::class,
+                CheckoutPlaceOrderBlock::class,
+            )
+            . '</div>
+<!-- /wp:column --></div>
+<!-- /wp:columns -->';
+    }
+
+    /**
+     * @param class-string<CheckoutPartBlock> ...$parts
+     */
+    private static function parts(string ...$parts): string
+    {
+        return implode("\n", array_map(static fn(string $part): string => \sprintf('<!-- wp:%s %s/-->', $part::name(), \in_array($part, self::NEEDED, true) ? '{"lock":{"remove":true}} ' : ''), $parts));
     }
 
     public function render(array $attributes, BlockContext $context): string
@@ -114,16 +174,11 @@ final readonly class CheckoutFormBlock implements BlockDefinition
         );
         try {
             $summary = $this->checkout->summary($this->shopper->cart(), $details);
-            $problem = null;
         } catch (CheckoutRuleViolation $e) {
-            $summary = null;
-            $problem = $this->translations->text($e->text);
+            return $this->templates->render('storefront/_checkout_problem.html.twig', ['problem' => $this->translations->text($e->text), 'links' => $this->links->pages()]);
         }
-        $links = $this->links->pages();
-
-        return $this->templates->render('storefront/checkout.html.twig', [
+        $data = [
             'summary' => $summary,
-            'problem' => $problem,
             'email' => $customer->email ?? $given['email'] ?? '',
             'billing' => $billing ?? ['country' => $billingCountry, 'state' => $billingState],
             'shipping' => $shipping ?? ['country' => $billingCountry, 'state' => $billingState],
@@ -139,10 +194,18 @@ final readonly class CheckoutFormBlock implements BlockDefinition
             'newsletter_pending' => $customer !== null && $this->newsletter->isPending($customer->email),
             'address_checks' => $this->addressChecks->any(),
             'login_url' => wp_login_url((string) get_permalink()),
-            'links' => $links,
+            'links' => $this->links->pages(),
             'exemption_states' => $this->shopper->customerId() !== null && $this->certificates->accepts() ? $this->geography->states('US') : [],
             'legal' => $this->legal(),
-        ] + $this->addresses->all()) . ($summary !== null && $summary->lines !== [] ? $this->analytics->beginCheckout($summary) : '');
+        ] + $this->addresses->all();
+        $inside = $this->page->during(
+            $data,
+            array_map(static fn(string $part): string => $part::name(), self::NEEDED),
+            fn(): string => $context->inside($this->layout()),
+            static fn(array $names): string => do_blocks(implode('', array_map(static fn(string $name): string => "<!-- wp:{$name} /-->", $names))),
+        );
+
+        return $this->templates->render('storefront/_checkout_form.html.twig', ['inside' => $inside] + $data) . ($summary->lines !== [] ? $this->analytics->beginCheckout($summary) : '');
     }
 
     /**

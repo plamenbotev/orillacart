@@ -303,4 +303,98 @@ test.describe( 'The editor', () => {
 		expect( content ).toContain( '<!-- wp:orillacart/order-totals /-->' );
 		expect( content ).not.toContain( 'orillacart/order-again' );
 	} );
+
+	test( 'arranges the checkout, whose needed blocks cannot be removed, and shoppers see it so', async ( {
+		admin,
+		editor,
+		page,
+	} ) => {
+		await admin.createNewPost( {
+			postType: 'page',
+			title: 'E2E Arranged checkout',
+		} );
+		await editor.insertBlock( { name: 'orillacart/checkout' } );
+		const form = editor.canvas.locator(
+			'[data-type="orillacart/checkout-form"]'
+		);
+		await expect(
+			form.getByRole( 'cell', { name: /An example product/ } )
+		).toBeVisible();
+		await expect(
+			form.getByRole( 'button', { name: 'Place order' } )
+		).toBeVisible();
+		await expect(
+			editor.canvas.locator( '.block-editor-warning' )
+		).toHaveCount( 0 );
+
+		const options = async ( block: string ) => {
+			await form
+				.locator( `[data-type="orillacart/checkout-${ block }"]` )
+				.click();
+			await editor.clickBlockToolbarButton( 'Options' );
+		};
+		await options( 'payment' );
+		await expect(
+			page.getByRole( 'menuitem', { name: 'Duplicate' } )
+		).toHaveCount( 0 );
+		await expect(
+			page.getByRole( 'menuitem', { name: /^Delete/ } )
+		).toHaveCount( 0 );
+		await page.keyboard.press( 'Escape' );
+		await expect(
+			form.getByText( /Nobody can order without/ )
+		).toHaveCount( 0 );
+		await options( 'note' );
+		await page.getByRole( 'menuitem', { name: /^Delete/ } ).click();
+		// A needed block that goes with its column is named: shoppers see it above the order button.
+		const column = form.locator( '[data-type="core/column"]' ).first();
+		await editor.selectBlocks( column );
+		await editor.clickBlockOptionsMenuItem( 'Delete' );
+		await expect(
+			editor.canvas.getByText(
+				/Nobody can order without.*Checkout contact/
+			)
+		).toBeVisible();
+		const link = await publish( editor, page );
+		expect( await editor.getEditedPostContent() ).not.toContain(
+			'orillacart/checkout-note'
+		);
+
+		const visitor = await page.context().browser()?.newContext();
+		const shopper = await visitor?.newPage();
+		if ( ! visitor || ! shopper ) {
+			throw new Error( 'There is no browser.' );
+		}
+		try {
+			await shopper.goto( shop.urls.shop );
+			const card = shopper.locator( '.orillacart-product-card', {
+				hasText: 'E2E Lamp',
+			} );
+			await card.getByRole( 'button', { name: /Add to cart/ } ).click();
+			await expect( card.getByRole( 'status' ) ).toContainText(
+				'Added to your cart.'
+			);
+			await shopper.goto( link );
+			await expect(
+				shopper.getByRole( 'button', { name: 'Place order' } )
+			).toBeVisible();
+			// What the shopper typed stays when an address draws the totals anew.
+			const street = shopper.getByLabel( 'Street address' ).first();
+			await street.fill( '1 Main Street' );
+			const drawn = shopper.waitForResponse( ( response ) =>
+				response.url().includes( 'billing_country=BG' )
+			);
+			await shopper.getByLabel( 'Country' ).first().selectOption( 'BG' );
+			await drawn;
+			await expect(
+				shopper.locator( '.orillacart-checkout__form [aria-busy]' )
+			).toHaveCount( 0 );
+			await expect( street ).toHaveValue( '1 Main Street' );
+			await expect(
+				shopper.getByLabel( 'Notes about your order' )
+			).toHaveCount( 0 );
+		} finally {
+			await visitor.close();
+		}
+	} );
 } );

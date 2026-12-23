@@ -15,4 +15,16 @@ final class PartOfPage
     {
         return \sprintf('<div class="orillacart-part" data-orillacart-part="%s">%s</div>', esc_attr($name), trim($html));
     }
+
+    /** A part the script leaves as it is, with what the shopper typed in it. */
+    public static function kept(string $name, string $html): string
+    {
+        return \sprintf('<div class="orillacart-part" data-orillacart-kept="%s">%s</div>', esc_attr($name), trim($html));
+    }
+
+    /** Whether the page's HTML has the part: a block may be drawn and still not get there, hidden in the editor. */
+    public static function isIn(string $name, string $html): bool
+    {
+        return str_contains($html, \sprintf('data-orillacart-part="%s"', $name)) || str_contains($html, \sprintf('data-orillacart-kept="%s"', $name));
+    }
 }

@@ -83,7 +83,7 @@ final class ImportSchemesTest extends TestCase
         self::assertSame([], $this->taxes('DE'), '200 is over 150');
         $summary = $this->summary('DE');
         self::assertSame(['ioss', true], [$summary->importScheme, $summary->importCharges]);
-        self::assertStringContainsString('import VAT and duties may be due on delivery', $this->shop->templates->render('storefront/_checkout_summary.html.twig', ['summary' => $summary, 'address_known' => true]));
+        self::assertStringContainsString('import VAT and duties may be due on delivery', $this->shop->templates->render('storefront/_checkout_place_order.html.twig', ['summary' => $summary, 'address_known' => true]));
     }
 
     public function testAFeeGoesAsTheGoodsDoUnderAScheme(): void

@@ -1,0 +1,44 @@
+{# What the order comes to, and what is worth knowing of it: an estimate, the least order, free shipping. The names it reads: CheckoutOnPage::shown(). #}
+<table class="orillacart-table orillacart-checkout__totals">
+    <tbody>
+        <tr><th scope="row">{{ __('Subtotal') }}</th><td>{{ summary.subtotal|money(summary.currency) }}</td></tr>
+        {% if summary.discount > 0 %}
+            <tr class="orillacart-discount"><th scope="row">{{ __('Discount') }}</th><td>−{{ summary.discount|money(summary.currency) }}</td></tr>
+        {% endif %}
+        {% if summary.needs_shipping %}
+            <tr><th scope="row">{{ __('Shipping') }}</th><td>{{ summary.shipping_option ? summary.shipping|money(summary.currency) : '—' }}</td></tr>
+        {% endif %}
+        {% for fee in summary.fees %}
+            <tr class="orillacart-fee"><th scope="row">{{ fee.label }}{% if fee.quantity > 1 %} &times; {{ fee.quantity }}{% endif %}</th><td>{{ fee.amount|money(summary.currency) }}</td></tr>
+        {% endfor %}
+        {% if not summary.prices_include_tax %}
+            {% for tax in summary.taxes %}
+                <tr><th scope="row">{{ tax.name }} ({{ tax.percent }}%)</th><td>{{ tax.total|money(summary.currency) }}</td></tr>
+            {% endfor %}
+        {% endif %}
+        <tr class="orillacart-total"><th scope="row">{{ __('Total') }}</th><td>{{ summary.total|money(summary.currency) }}</td></tr>
+        {% if summary.gift_card_total > 0 %}
+            {% for card in summary.gift_cards|filter(card => not card.refused and card.amount > 0) %}
+                <tr class="orillacart-gift-card-paid"><th scope="row">{{ card.label }}</th><td>−{{ card.amount|money(summary.currency) }}</td></tr>
+            {% endfor %}
+            <tr class="orillacart-amount-due"><th scope="row">{{ __('To pay') }}</th><td>{{ summary.amount_due|money(summary.currency) }}</td></tr>
+        {% endif %}
+        {% if summary.prices_include_tax %}
+            {% for tax in summary.taxes %}
+                {# translators: 1: tax name, 2: its rate -#}
+                <tr class="orillacart-included-tax"><th scope="row">{{ __('Including %1$s (%2$s%%)')|format(tax.name, tax.percent) }}</th><td>{{ tax.total|money(summary.currency) }}</td></tr>
+            {% endfor %}
+        {% endif %}
+    </tbody>
+</table>
+{% if summary.estimated_for %}
+    <p class="orillacart-notice">{{ __('Tax and shipping are estimated until you enter your address.') }}</p>
+{% endif %}
+{% if summary.minimum_short %}
+    {# translators: 1: the least order, 2: how much more is needed -#}
+    <p class="orillacart-notice orillacart-notice--error orillacart-minimum-order">{{ __('Orders start at %1$s. Add %2$s more to order.')|format(summary.minimum_order|money(summary.currency), summary.minimum_short|money(summary.currency)) }}</p>
+{% endif %}
+{% if summary.free_shipping_short %}
+    {# translators: %s: an amount of money -#}
+    <p class="orillacart-notice orillacart-free-shipping">{{ __('Add %s more to your order for free shipping.')|format(summary.free_shipping_short|money(summary.currency)) }}</p>
+{% endif %}

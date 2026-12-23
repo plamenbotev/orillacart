@@ -1,0 +1,6 @@
+{# Whom the order is for, with the questions asked of them. The names it reads: CheckoutOnPage::shown(). #}
+{% import 'storefront/_macros.html.twig' as shop %}
+{% include 'storefront/_checkout_saved_addresses.html.twig' with {prefix: 'billing', use: 'billing'} %}
+{{ shop.address('billing', summary.needs_shipping ? __('Billing address') : __('Address'), billing, countries, states, 'billing') }}
+{{ shop.extra_fields(summary.fields, 'billing') }}
+{% if not (example ?? false) %}{{ slot('checkout_after_billing') }}{% endif %}

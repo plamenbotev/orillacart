@@ -1,0 +1,22 @@
+{# An account made with the order, or the addresses kept in the one there is. The names it reads: CheckoutOnPage::shown(). #}
+{% if logged_in %}
+    <p class="orillacart-field orillacart-field--check">
+        <input id="orillacart-remember" type="checkbox" name="remember_addresses" value="1" checked>
+        <label for="orillacart-remember">{{ __('Save these addresses for next time') }}</label>
+    </p>
+{% elseif accounts != 'disabled' %}
+    <fieldset class="orillacart-checkout__account">
+        <legend>{{ __('Account') }}</legend>
+        {% if accounts == 'required' %}
+            <input type="hidden" name="create_account" value="1">
+            <p>{{ __('An account comes with your order, so you can follow it and download what you buy: we email you a link to choose its password.') }}</p>
+        {% else %}
+            <p class="orillacart-field orillacart-field--check">
+                <input id="orillacart-create-account" type="checkbox" name="create_account" value="1" data-orillacart-create-account>
+                <label for="orillacart-create-account">{{ __('Make an account with this order') }}</label>
+            </p>
+            <p><small>{{ __('We email you a link to choose its password.') }}</small></p>
+        {% endif %}
+    </fieldset>
+{% endif %}
+{% if not (example ?? false) %}{{ slot('checkout_after_details') }}{% endif %}

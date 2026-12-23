@@ -8,13 +8,15 @@ import type { ApiResult, Violation } from './api';
 /**
  * Replaces the page's regions with the same regions rendered anew: the server's templates stay the only
  * place that knows how the shop looks. A region made of parts (design 86) that shows the same state with the same
- * parts keeps what the owner or an add-on put between them: only its parts are replaced.
+ * parts keeps what the owner or an add-on put between them: only its parts are replaced. A form's region is replaced
+ * by its parts alone, never whole, as that would lose what the shopper typed and what listens to it.
  * @param names  Regions to replace.
  * @param url    The page to render them from.
  * @param signal Stops the call (a newer one replaces it): it then throws, and nothing on the page changes.
  * @throws Error for an address on another site: only the shop's own pages are fetched, whatever a link says.
  * @return The regions on the page the fresh page did not have (a cart emptied meanwhile renders a page without
  *         the checkout's summary): those are left as they were, and the caller decides what to do.
+ *         A form whose parts are not those of the fresh page counts as one of them.
  */
 export async function reloadRegions(
 	names: string[],
@@ -46,13 +48,16 @@ export async function reloadRegions(
 		const replacements = fresh.querySelectorAll( selector );
 		document.querySelectorAll( selector ).forEach( ( region, index ) => {
 			const replacement = replacements[ index ];
-			if ( ! replacement ) {
+			const parts = replacement ? samePage( region, replacement ) : null;
+			if (
+				! replacement ||
+				( ! parts && region instanceof HTMLFormElement )
+			) {
 				if ( ! missing.includes( name ) ) {
 					missing.push( name );
 				}
 				return;
 			}
-			const parts = samePage( region, replacement );
 			if ( parts ) {
 				parts.forEach( ( [ part, fresher ] ) =>
 					replace( part, fresher )

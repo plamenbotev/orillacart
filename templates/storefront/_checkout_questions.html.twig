@@ -1,0 +1,3 @@
+{# What the shop and its add-ons ask about the order itself. The names it reads: CheckoutOnPage::shown(). #}
+{% import 'storefront/_macros.html.twig' as shop %}
+{{ shop.extra_fields(summary.fields, 'order') }}

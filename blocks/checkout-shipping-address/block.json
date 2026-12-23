@@ -1,0 +1,38 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "orillacart/checkout-shipping-address",
+	"title": "Shipping address",
+	"category": "widgets",
+	"icon": "location",
+	"description": "Where the order goes, when not to the billing address. Nothing for an order that is not shipped.",
+	"textdomain": "orillacart",
+	"ancestor": [
+		"orillacart/checkout-form"
+	],
+	"attributes": {
+		"preview": {
+			"type": "boolean",
+			"default": false
+		}
+	},
+	"supports": {
+		"html": false,
+		"multiple": false,
+		"reusable": false,
+		"color": {
+			"link": true
+		},
+		"spacing": {
+			"margin": true,
+			"padding": true
+		},
+		"typography": {
+			"fontSize": true
+		},
+		"lock": false
+	},
+	"editorScript": "orillacart-blocks",
+	"viewScript": "orillacart-storefront",
+	"style": "orillacart-storefront"
+}

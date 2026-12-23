@@ -1,0 +1,26 @@
+{# Who orders: their email, the boxes about it, and the way to log in. The names it reads: CheckoutOnPage::shown(). #}
+{% if not (example ?? false) %}{{ slot('checkout_before_details') }}{% endif %}
+<fieldset class="orillacart-checkout__contact">
+    <legend>{{ __('Contact') }}</legend>
+    <p class="orillacart-field">
+        <label for="orillacart-email">{{ __('Email') }} <span aria-hidden="true">*</span></label>
+        <input id="orillacart-email" type="email" name="email" value="{{ email }}" autocomplete="email" required data-orillacart-field="email">
+    </p>
+    {% if cart_reminders %}
+        <p class="orillacart-field orillacart-field--check">
+            <input id="orillacart-remind" type="checkbox" name="remind_cart" value="1"{{ remind_ticked ?? false ? ' checked' }} data-orillacart-remind>
+            <label for="orillacart-remind">{{ __('Remind me once about my cart if I leave without ordering') }}</label>
+        </p>
+    {% endif %}
+    {% if newsletter ?? null %}
+        <p class="orillacart-field orillacart-field--check">
+            <input id="orillacart-newsletter" type="checkbox" name="newsletter" value="1">
+            <label for="orillacart-newsletter">{{ newsletter }}</label>
+        </p>
+    {% elseif newsletter_pending ?? false %}
+        <p class="orillacart-notice">{{ __('Check your email: follow the link we sent you to confirm your sign-up for the newsletter.') }}</p>
+    {% endif %}
+    {% if not logged_in and links.account %}
+        <p class="orillacart-checkout__login">{{ __('Have an account?') }} <a href="{{ login_url }}">{{ __('Log in') }}</a></p>
+    {% endif %}
+</fieldset>

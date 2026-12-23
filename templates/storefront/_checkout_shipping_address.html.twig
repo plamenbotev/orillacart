@@ -1,0 +1,14 @@
+{# Where the order goes, when not to the billing address. Nothing for an order that is not shipped. The names it reads: CheckoutOnPage::shown(). #}
+{% import 'storefront/_macros.html.twig' as shop %}
+{% if summary.needs_shipping %}
+    <p class="orillacart-field orillacart-field--check">
+        <input id="orillacart-ship-elsewhere" type="checkbox" name="ship_elsewhere" value="1"{{ ship_elsewhere ? ' checked' }} data-orillacart-ship-elsewhere>
+        <label for="orillacart-ship-elsewhere">{{ __('Ship to a different address') }}</label>
+    </p>
+    <div data-orillacart-shipping-address{{ not ship_elsewhere ? ' hidden' }}>
+        {% include 'storefront/_checkout_saved_addresses.html.twig' with {prefix: 'shipping_address', use: 'shipping'} %}
+        {{ shop.address('shipping_address', __('Shipping address'), shipping, countries, states, 'shipping') }}
+    </div>
+    {{ shop.extra_fields(summary.fields, 'shipping') }}
+    {% if not (example ?? false) %}{{ slot('checkout_after_shipping') }}{% endif %}
+{% endif %}

@@ -122,7 +122,7 @@ final class ShownPricesTest extends TestCase
         self::assertSame(['10', '10', '10', '5', '18'], [$summary->lines[0]->unitPrice, $summary->lines[0]->total, $summary->subtotal, $summary->shipping, $summary->total]);
         self::assertSame([['VAT', '3']], array_map(static fn($tax): array => [$tax->name, $tax->total], $summary->taxes), 'the tax adds up to the total');
 
-        $html = $this->shop->templates->render('storefront/_checkout_summary.html.twig', ['summary' => $summary, 'address_known' => true]);
+        $html = $this->shop->templates->render('storefront/_checkout_totals.html.twig', ['summary' => $summary, 'address_known' => true]);
         self::assertStringNotContainsString('Including VAT', $html);
         self::assertStringContainsString('VAT (20%)', $html);
     }

@@ -77,7 +77,7 @@ final readonly class CheckoutBlock implements HoldsBlocks
 
     private function none(string $why): string
     {
-        return $this->templates->render('storefront/checkout.html.twig', ['summary' => null, 'problem' => $why, 'links' => $this->links->pages(), 'states' => []]);
+        return $this->templates->render('storefront/_checkout_problem.html.twig', ['problem' => $why, 'links' => $this->links->pages()]);
     }
 
     /**

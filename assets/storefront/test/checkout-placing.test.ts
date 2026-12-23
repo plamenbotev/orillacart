@@ -57,19 +57,20 @@ function serve( routes: { page: Route; checkout?: Route } ): void {
 const never = () => new Promise< Answer >( () => undefined );
 
 const summary = ( total: string ) => `
-	<div data-orillacart-region="checkout-summary">
+	<div data-orillacart-part="checkout-place-order">
 		<table><tr class="orillacart-total"><td>€${ total }</td></tr></table>
 		<input type="hidden" name="expected_total" value="${ total }">
+		<p data-orillacart-message></p>
 		<button type="submit" class="orillacart-checkout__place">Place order</button>
 	</div>`;
 
 const page = ( total: string ) => `
-	<form data-orillacart-checkout data-orillacart-cart-url="/cart/" data-orillacart-account-url="/account/">
+	<form data-orillacart-checkout data-orillacart-region="checkout" data-orillacart-cart-url="/cart/" data-orillacart-account-url="/account/">
 		<input name="email" value="ada@example.com" data-orillacart-field="email">
 		<input name="billing.postcode" value="1000">
 		<p class="orillacart-field"><input type="checkbox" name="accepts_terms" value="1" data-orillacart-field="accepts_terms"></p>
 		<p data-orillacart-total-said></p>
-		<p data-orillacart-message></p>
+		<div data-orillacart-coupons><p data-orillacart-message></p></div>
 		${ summary( total ) }
 	</form>`;
 
@@ -88,8 +89,11 @@ function open( total = '40.00' ): HTMLFormElement {
 
 const button = ( form: HTMLFormElement ) =>
 	form.querySelector( 'button[type="submit"]' ) as HTMLButtonElement;
+/** Beside the order button: the boxes for codes have messages of their own. */
+const PLACE = '[data-orillacart-part="checkout-place-order"]';
 const message = ( form: HTMLFormElement ) =>
-	form.querySelector( '[data-orillacart-message]' )?.textContent ?? '';
+	form.querySelector( `${ PLACE } [data-orillacart-message]` )?.textContent ??
+	'';
 const orders = () =>
 	sent.filter(
 		( call ) => call.method === 'POST' && call.url.endsWith( '/checkout' )
@@ -221,6 +225,66 @@ describe( 'placing the order', () => {
 		expect( summaryPage ).toHaveBeenCalled();
 	} );
 
+	it( 'draws only what the order costs anew, and keeps what the shopper typed and the owner put between', async () => {
+		const between = ( total: string, note: string ) =>
+			page( total ).replace(
+				'<input name="billing.postcode"',
+				`<p id="note">${ note }</p><input name="billing.postcode"`
+			);
+		serve( {
+			page: () =>
+				Promise.resolve( {
+					status: 200,
+					text: between( '45.00', 'Another copy' ),
+				} ),
+			checkout: never,
+		} );
+		document.body.innerHTML = between( '40.00', 'We pack by hand.' );
+		const form = document.querySelector( 'form' ) as HTMLFormElement;
+		bindCheckout( form );
+		const postcode = form.querySelector(
+			'[name="billing.postcode"]'
+		) as HTMLInputElement;
+		postcode.value = '9000';
+
+		postcode.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+		await settle();
+
+		expect( form.isConnected ).toBe( true );
+		expect( postcode.isConnected ).toBe( true );
+		expect( postcode.value ).toBe( '9000' );
+		expect( form.querySelector( '#note' )?.textContent ).toBe(
+			'We pack by hand.'
+		);
+		expect(
+			form.querySelector( '.orillacart-total td' )?.textContent
+		).toBe( '€45.00' );
+		expect( form.querySelector( '[aria-busy]' ) ).toBeNull();
+	} );
+
+	it( 'loads the page anew rather than lose the form when the checkout has other parts now', async () => {
+		serve( {
+			page: () =>
+				Promise.resolve( {
+					status: 200,
+					text: page( '45.00' ).replace(
+						'checkout-place-order',
+						'checkout-totals'
+					),
+				} ),
+			checkout: never,
+		} );
+		const form = open();
+
+		form.querySelector( '[name="billing.postcode"]' )?.dispatchEvent(
+			new Event( 'change', { bubbles: true } )
+		);
+		await settle();
+
+		expect( reloadPage ).toHaveBeenCalled();
+		expect( form.isConnected ).toBe( true );
+	} );
+
 	it( 'goes to the provider over http(s) only, and to the receipt otherwise', async () => {
 		for ( const [ redirect, to ] of [
 			[
@@ -290,7 +354,7 @@ describe( 'placing the order', () => {
 		expect( message( form ) ).toContain( 'may have been placed' );
 		expect(
 			form
-				.querySelector( '[data-orillacart-message] a' )
+				.querySelector( `${ PLACE } [data-orillacart-message] a` )
 				?.getAttribute( 'href' )
 		).toBe( '/account/' );
 		expect( button( form ).disabled ).toBe( false );

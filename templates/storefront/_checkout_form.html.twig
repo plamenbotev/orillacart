@@ -1,0 +1,29 @@
+{#
+ # The form around the blocks of the checkout: what sends the order and protects it. When an address or a choice
+ # changes, the storefront script asks for this page with it in the query string, and replaces the parts that show
+ # what the order costs; the parts the shopper fills in stay.
+ #
+ # inside: the blocks, as WordPress rendered them; the other names: CheckoutOnPage::shown().
+ #}
+{% import 'storefront/_macros.html.twig' as shop %}
+<div class="orillacart-checkout">
+    {{ shop.needs_script(__('Turn on JavaScript in your browser to check out: the shipping, the taxes and the payment depend on your address.')) }}
+    {% if exemption_states %}
+        {# A form of its own, so not inside the order's. #}
+        <details class="orillacart-checkout__exemption">
+            <summary>{{ __('Buying without tax, for resale or as a nonprofit? Send your certificate') }}</summary>
+            {% include 'storefront/_tax_exemption_form.html.twig' with {prefix: 'checkout-exemption'} %}
+        </details>
+    {% endif %}
+    {# The cart and the account, for an order refused for an emptied cart, or one that may have been placed unseen. #}
+    <form class="orillacart-checkout__form" data-orillacart-checkout data-orillacart-region="checkout"{{ address_checks ? ' data-orillacart-address-checks' }} data-orillacart-cart-url="{{ links.cart }}" data-orillacart-account-url="{{ links.account }}" novalidate>
+        {# What add-ons' address checks suggest, shown before the order is placed. #}
+        <div class="orillacart-checkout__addresses-checked" data-orillacart-address-suggestions aria-live="polite" hidden></div>
+        {# Says the new total when the summary changes, rather than reading the whole summary out again. #}
+        {# translators: %s: the order's total, with its currency -#}
+        <p class="screen-reader-text" data-orillacart-total-said aria-live="polite">{{ __('Total: %s')|format((summary.gift_card_total > 0 ? summary.amount_due : summary.total)|money(summary.currency)) }}</p>
+        {{ shop.honeypot() }}
+        {{ inside|raw }}
+    </form>
+</div>
+<script type="application/json" data-orillacart-states>{{ states|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP'))|raw }}</script>

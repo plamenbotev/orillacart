@@ -1206,21 +1206,29 @@ The templates print what add-ons echo in these actions:
 | `orillacart_product_before_form`, `orillacart_product_after_form`, `orillacart_product_after_details` | the product's buying panel | product id |
 | `orillacart_cart_before`, `orillacart_cart_after_totals`, `orillacart_cart_after` | the cart | |
 | `orillacart_checkout_before_details`, `orillacart_checkout_after_billing`, `orillacart_checkout_after_shipping`, `orillacart_checkout_after_details` | the checkout form | |
-| `orillacart_checkout_before_place_order` | above the "Place order" button (reloaded with the summary) | |
+| `orillacart_checkout_before_place_order` | above the "Place order" button (printed anew when the totals change) | |
 | `orillacart_receipt_after` | the receipt, after checkout and in the account | order number |
 | `orillacart_account_after` | the account page | the part shown: `orders`, `order`, `downloads` or `addresses` |
 | `orillacart_email_after_order` | each order email, after the addresses | order number, whether it is the shop's email |
 
 The cart is made of blocks the owner arranges. `cart_before` and `cart_after` are around them, and
 `cart_after_totals` is under the *Cart totals* block, wherever it is; a cart without that block prints it nowhere.
-There is no `storefront/cart.html.twig` to override any more: a theme or an extension overrides the template of one
-part, `storefront/_cart_items.html.twig`, `_cart_totals`, `_cart_notices`, `_cart_coupons`, `_cart_actions` or
+A theme or an extension overrides the template of one part, `storefront/_cart_items.html.twig`, `_cart_totals`, `_cart_notices`, `_cart_coupons`, `_cart_actions` or
 `_cart_cross_sells`.
 
 The page of an order is made of blocks too, after checkout and in the account: `receipt_after` is under them. Its
 parts' templates are `storefront/_order_thanks.html.twig`, `_order_facts`, `_order_notices`, `_order_pay_now`,
 `_order_downloads`, `_order_items`, `_order_totals`, `_order_messages`, `_order_addresses`, `_order_delivery`,
-`_order_returns`, `_order_answers` and `_order_again`; `storefront/receipt.html.twig` is gone.
+`_order_returns`, `_order_answers` and `_order_again`.
+
+So is the checkout. Each of its slots is printed by the block it is about, wherever the owner moved it:
+`checkout_before_details` over the contact, `checkout_after_billing` under the billing address,
+`checkout_after_shipping` under the shipping address (for an order that is shipped), `checkout_after_details` under
+the account, and `checkout_before_place_order` over the order button. These blocks cannot be left out, so what you
+print there always shows. The parts' templates are `storefront/_checkout_contact.html.twig`,
+`_checkout_billing_address`, `_checkout_business`, `_checkout_shipping_address`, `_checkout_note`,
+`_checkout_questions`, `_checkout_account`, `_checkout_items`, `_checkout_totals`, `_checkout_coupons`,
+`_checkout_gift_cards`, `_checkout_shipping`, `_checkout_payment`, `_checkout_terms` and `_checkout_place_order`.
 
 Escape what you print. A theme that overrides a template keeps the slots it copies. `slot()` in a template
 reaches these and no other action: `{{ slot('order_paid', 7) }}` is an error, not an order paid.

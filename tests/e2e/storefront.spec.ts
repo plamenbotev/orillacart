@@ -1013,7 +1013,7 @@ test.describe( 'A visitor', () => {
 			} );
 			await cash.check();
 			await expect(
-				page.locator( '.orillacart-checkout__lines .orillacart-fee' )
+				page.locator( '.orillacart-checkout__totals .orillacart-fee' )
 			).toContainText( /Cash on delivery fee.*2\.00/ );
 			await expect( page.locator( '.orillacart-total' ) ).toContainText(
 				'37.00'

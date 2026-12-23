@@ -1,0 +1,16 @@
+{# The ways to pay for the order. The names it reads: CheckoutOnPage::shown(). #}
+{% if summary.needs_payment %}
+    <fieldset class="orillacart-choices" data-orillacart-field="payment">
+        <legend>{{ __('Payment') }}</legend>
+        {% for method in summary.payment_methods %}
+            <div class="orillacart-choice">
+                <input id="orillacart-payment-{{ method.gateway }}" type="radio" name="payment" value="{{ method.gateway }}"{{ method.gateway == summary.payment_method ? ' checked' }} data-orillacart-payment>
+                {# translators: %s: an amount of money -#}
+                <label for="orillacart-payment-{{ method.gateway }}">{{ method.name }}{% if summary.payment_fees[method.gateway] is defined %} <small>{{ __('(+ %s fee)')|format(summary.payment_fees[method.gateway]|money(summary.currency)) }}</small>{% endif %}</label>
+                {% if method.instructions %}<p class="orillacart-choice__note">{{ method.instructions|nl2br }}</p>{% endif %}
+            </div>
+        {% else %}
+            <p class="orillacart-notice">{{ __('There is no way to pay for an order to this address.') }}</p>
+        {% endfor %}
+    </fieldset>
+{% endif %}

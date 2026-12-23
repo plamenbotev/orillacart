@@ -1,0 +1,171 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OrillaCart\Tests\Integration;
+
+use OrillaCart\Cart\Http\CartCookie;
+use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
+
+/**
+ * The checkout form made of blocks (design 86): the owner's arrangement shows, and none keeps the shop from orders.
+ */
+final class CheckoutInBlocksTest extends RestTestCase
+{
+    private int $lamp;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        unset($_COOKIE[CartCookie::NAME]);
+        $this->actAs('administrator');
+        $id = wp_insert_post(['post_type' => ProductPostType::NAME, 'post_title' => 'Brass lamp', 'post_status' => 'publish']);
+        self::assertIsInt($id);
+        $this->lamp = $id;
+        self::assertSame(200, $this->request('PUT', "/products/{$id}", ['price' => '30', 'stock_mode' => 'always_available'], nonce: true)->get_status());
+        wp_set_current_user(0);
+    }
+
+    protected function tearDown(): void
+    {
+        global $wpdb;
+        self::assertInstanceOf(\wpdb::class, $wpdb);
+        unset($_COOKIE[CartCookie::NAME]);
+        wp_delete_post($this->lamp, true);
+        foreach (['jobs', 'cart_lines', 'carts'] as $table) {
+            $wpdb->query("DELETE FROM {$wpdb->prefix}orillacart_{$table}");
+        }
+        parent::tearDown();
+    }
+
+    public function testABlockThatHoldsNothingShowsTheDefaultLayout(): void
+    {
+        $this->fill();
+
+        $checkout = do_blocks('<!-- wp:orillacart/checkout /-->');
+
+        self::assertSame(
+            ['contact', 'billing-address', 'business', 'shipping-address', 'note', 'questions', 'account', 'items', 'totals', 'coupons', 'gift-cards', 'shipping', 'payment', 'terms', 'place-order'],
+            self::blocks($checkout),
+        );
+        preg_match_all('/data-orillacart-part="([a-z-]+)"/', $checkout, $redrawn);
+        self::assertSame(['checkout-items', 'checkout-totals', 'checkout-coupons', 'checkout-gift-cards', 'checkout-shipping', 'checkout-payment', 'checkout-place-order'], $redrawn[1], 'what the shopper fills in is not drawn anew');
+        self::assertTakesAnOrder($checkout);
+    }
+
+    public function testTheOwnersArrangementShows(): void
+    {
+        $this->fill();
+
+        $checkout = self::arranged(
+            '<!-- wp:orillacart/checkout-items /--><!-- wp:orillacart/checkout-totals /-->'
+            . '<!-- wp:paragraph --><p>We pack by hand.</p><!-- /wp:paragraph -->'
+            . '<!-- wp:group --><div class="wp-block-group"><!-- wp:orillacart/checkout-shipping-address /--><!-- wp:orillacart/checkout-billing-address /--></div><!-- /wp:group -->'
+            . '<!-- wp:orillacart/checkout-contact /--><!-- wp:orillacart/checkout-questions /--><!-- wp:orillacart/checkout-account /-->'
+            . '<!-- wp:orillacart/checkout-shipping /--><!-- wp:orillacart/checkout-payment /--><!-- wp:orillacart/checkout-terms /--><!-- wp:orillacart/checkout-place-order /-->',
+        );
+
+        self::assertSame(['items', 'totals', 'shipping-address', 'billing-address', 'contact', 'questions', 'account', 'shipping', 'payment', 'terms', 'place-order'], self::blocks($checkout));
+        self::assertMatchesRegularExpression('#Your order.*We pack by hand\..*Ship to a different address#s', $checkout);
+        self::assertStringNotContainsString('name="note"', $checkout, 'a part an order can do without');
+        self::assertTakesAnOrder($checkout);
+    }
+
+    public function testWhatAnOrderNeedsIsPutBackAboveTheOrderButton(): void
+    {
+        $this->fill();
+
+        $checkout = self::arranged('<!-- wp:orillacart/checkout-items /--><!-- wp:orillacart/checkout-place-order /--><!-- wp:orillacart/checkout-contact /--><!-- wp:orillacart/checkout-payment {"metadata":{"blockVisibility":false}} /-->');
+
+        self::assertSame('items', self::blocks($checkout)[0]);
+        self::assertGreaterThan(strpos($checkout, 'orillacart-checkout__place"'), strpos($checkout, 'name="email"'), 'what the page has stays where the owner put it');
+        self::assertLessThan(strpos($checkout, 'orillacart-checkout__place"'), strpos($checkout, 'name="billing.country"'));
+        self::assertTakesAnOrder($checkout);
+
+        $bare = self::arranged('<!-- wp:paragraph --><p>Only words.</p><!-- /wp:paragraph -->');
+        self::assertStringContainsString('Only words.', $bare);
+        self::assertTakesAnOrder($bare);
+    }
+
+    public function testAPartThePageHoldsTwiceIsDrawnOnce(): void
+    {
+        $this->fill();
+
+        self::assertTakesAnOrder(self::arranged('<!-- wp:orillacart/checkout-contact /--><!-- wp:orillacart/checkout-contact /--><!-- wp:orillacart/checkout-place-order /--><!-- wp:orillacart/checkout-place-order /-->'));
+    }
+
+    public function testAPartOutsideTheCheckoutShowsNothing(): void
+    {
+        $this->fill();
+        do_blocks('<!-- wp:orillacart/checkout /-->');
+
+        self::assertSame('', do_blocks('<!-- wp:orillacart/checkout-contact /--><!-- wp:orillacart/checkout-place-order /-->'));
+    }
+
+    public function testTheEditorDrawsAPartFromAnExampleWithoutWhatAddOnsPrint(): void
+    {
+        $slots = ['orillacart_checkout_before_details', 'orillacart_checkout_after_billing', 'orillacart_checkout_after_shipping', 'orillacart_checkout_after_details', 'orillacart_checkout_before_place_order'];
+        $print = static function (): void {
+            echo '<p>' . esc_html((string) current_action()) . '</p>';
+        };
+        foreach ($slots as $slot) {
+            add_action($slot, $print);
+        }
+        try {
+            $example = '';
+            foreach (['contact', 'billing-address', 'business', 'shipping-address', 'note', 'questions', 'account', 'items', 'totals', 'coupons', 'gift-cards', 'shipping', 'payment', 'terms', 'place-order'] as $part) {
+                $example .= do_blocks("<!-- wp:orillacart/checkout-{$part} {\"preview\":true} /-->");
+            }
+            $this->fill();
+            $checkout = do_blocks('<!-- wp:orillacart/checkout /-->');
+        } finally {
+            foreach ($slots as $slot) {
+                remove_action($slot, $print);
+            }
+        }
+        self::assertStringContainsString('An example product', $example);
+        self::assertStringContainsString('60.00', $example);
+        self::assertStringContainsString('Place order', $example);
+        foreach ($slots as $slot) {
+            self::assertSame(0, substr_count($example, "<p>{$slot}</p>"));
+            // Without shipping addresses to fill in, nothing is printed after them.
+            self::assertSame($slot === 'orillacart_checkout_after_shipping' && !str_contains($checkout, 'name="ship_elsewhere"') ? 0 : 1, substr_count($checkout, "<p>{$slot}</p>"), $slot);
+        }
+    }
+
+    private static function arranged(string $blocks): string
+    {
+        return do_blocks("<!-- wp:orillacart/checkout --><!-- wp:orillacart/checkout-form -->{$blocks}<!-- /wp:orillacart/checkout-form --><!-- /wp:orillacart/checkout -->");
+    }
+
+    /** Each thing the order is sent with is in the form, once. */
+    private static function assertTakesAnOrder(string $checkout): void
+    {
+        self::assertSame(1, preg_match('#<form[^>]+data-orillacart-checkout.*</form>#s', $checkout, $form));
+        foreach (['name="email"', 'name="billing.country"', 'name="billing.street"', 'name="create_account"', 'name="payment"', 'name="expected_total"', 'orillacart-checkout__lines"', 'class="orillacart-total"', 'type="submit"'] as $one) {
+            self::assertStringContainsString($one, $form[0]);
+            if ($one !== 'name="payment"') {
+                self::assertSame(1, substr_count($form[0], $one), $one);
+            }
+        }
+    }
+
+    private function fill(): void
+    {
+        $added = $this->request('POST', '/cart/items', ['product_id' => $this->lamp, 'quantity' => 1], nonce: true);
+        self::assertSame(201, $added->get_status(), (string) wp_json_encode($added->get_data()));
+        $header = $added->get_headers()['Set-Cookie'] ?? '';
+        self::assertIsString($header);
+        $_COOKIE[CartCookie::NAME] = substr($header, \strlen(CartCookie::NAME) + 1, 64);
+    }
+
+    /**
+     * @return list<string> the checkout's blocks, in the order the page has them
+     */
+    private static function blocks(string $html): array
+    {
+        preg_match_all('/class="wp-block-orillacart-checkout-(?!form)([a-z-]+)/', $html, $found);
+
+        return $found[1];
+    }
+}
