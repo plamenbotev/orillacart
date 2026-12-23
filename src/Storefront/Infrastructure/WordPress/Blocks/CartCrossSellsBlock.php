@@ -28,13 +28,15 @@ final readonly class CartCrossSellsBlock extends CartPartBlock
         return 'orillacart/cart-cross-sells';
     }
 
-    protected function more(array $attributes): array
+    protected function read(): array
+    {
+        return ['products' => $this->cards->cards($this->merchandise->crossSells($this->cart->productIds()))];
+    }
+
+    protected function settings(array $attributes): array
     {
         $title = \is_string($attributes['title'] ?? null) ? trim($attributes['title']) : '';
 
-        return [
-            'title' => $title === '' ? __('You may also need', 'orillacart') : $title,
-            'products' => $this->cards->cards($this->merchandise->crossSells($this->cart->productIds())),
-        ];
+        return ['title' => $title === '' ? __('You may also need', 'orillacart') : $title];
     }
 }

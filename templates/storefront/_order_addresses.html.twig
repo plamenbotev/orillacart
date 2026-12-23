@@ -1,0 +1,15 @@
+{# Where the order is billed and sent. order, receipt, placed: OrderOnPage. #}
+{% import 'storefront/_macros.html.twig' as shop %}
+<div class="orillacart-receipt__addresses">
+    <div>
+        <h3 class="orillacart-heading">{{ order.shipping_address ? __('Billing address') : __('Address') }}</h3>
+        {{ shop.address_text(order.billing) }}
+        <p>{{ order.email }}</p>
+    </div>
+    {% if order.shipping_address %}
+        <div>
+            <h3 class="orillacart-heading">{{ __('Shipping address') }}</h3>
+            {{ shop.address_text(order.shipping_address) }}
+        </div>
+    {% endif %}
+</div>

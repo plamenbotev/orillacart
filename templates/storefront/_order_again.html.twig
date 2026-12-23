@@ -1,0 +1,5 @@
+{# Ordering the same again. links: the shop's pages. order, receipt, placed: OrderOnPage. #}
+<form class="orillacart-receipt__reorder" data-orillacart-reorder="{{ receipt }}"{{ (links ?? {}).cart ?? false ? ' data-orillacart-cart-url=' ~ links.cart }} novalidate>
+    <p class="orillacart-message" role="status" data-orillacart-message></p>
+    <button type="submit" class="wp-element-button orillacart-button orillacart-button--secondary">{{ __('Order these again') }}</button>
+</form>

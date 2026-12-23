@@ -44,8 +44,14 @@
 
 /* The script hides parts with the hidden attribute; layout rules must not show them again;
    and so does the editor with the state of a page that is not being arranged. */
-:where([class^="orillacart-"], .orillacart-cart) [hidden] {
+:where([class^="orillacart-"]) [hidden],
+[class*="wp-block-orillacart-"][hidden] {
 	display: none !important;
+}
+
+/* An order reads as a text does: its parts keep the margins of what is in them. */
+.orillacart-receipt .orillacart-part {
+	display: block;
 }
 
 /* A part of a page with nothing to show takes no room, nor does the block around it. */
@@ -531,6 +537,7 @@ fieldset[aria-invalid="true"] {
 
 .orillacart-table tfoot th,
 .orillacart-cart__totals th,
+.orillacart-receipt__totals th,
 .orillacart-total {
 	font-weight: 600;
 }
@@ -635,10 +642,18 @@ fieldset[aria-invalid="true"] {
 }
 
 .orillacart-receipt__addresses,
+.orillacart-order__places,
 .orillacart-account__entry {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
 	gap: calc(var(--orillacart-gap) * 2);
+}
+
+/* The addresses and the delivery stand in one row where the page groups them so; the editor keeps each block whole. */
+.orillacart-order__places > :not(.wp-block),
+.orillacart-order__places > :not(.wp-block) > .orillacart-part:not(:empty),
+.orillacart-order__places > :not(.wp-block) > .orillacart-part > .orillacart-receipt__addresses {
+	display: contents;
 }
 
 .orillacart-address-text {

@@ -267,4 +267,40 @@ test.describe( 'The editor', () => {
 			await shopper.close();
 		}
 	} );
+
+	test( 'arranges the page of an order placed, beside the checkout form', async ( {
+		admin,
+		editor,
+		page,
+	} ) => {
+		await admin.createNewPost( {
+			postType: 'page',
+			title: 'E2E Arranged order',
+		} );
+		await editor.insertBlock( { name: 'orillacart/checkout' } );
+		const order = editor.canvas.locator( '[data-type="orillacart/order"]' );
+		await expect( order ).toBeHidden();
+
+		await editor.clickBlockToolbarButton( 'Order placed' );
+		await expect(
+			order.getByRole( 'heading', { name: 'Thank you for your order' } )
+		).toBeVisible();
+		await expect(
+			order.getByRole( 'cell', { name: /An example product/ } )
+		).toBeVisible();
+		await expect(
+			editor.canvas.locator( '[data-type="orillacart/checkout-form"]' )
+		).toBeHidden();
+
+		// Every block of the default layout is one the editor takes as it is written.
+		await expect(
+			editor.canvas.locator( '.block-editor-warning' )
+		).toHaveCount( 0 );
+		await order.locator( '[data-type="orillacart/order-again"]' ).click();
+		await editor.clickBlockOptionsMenuItem( 'Delete' );
+		await publish( editor, page );
+		const content = await editor.getEditedPostContent();
+		expect( content ).toContain( '<!-- wp:orillacart/order-totals /-->' );
+		expect( content ).not.toContain( 'orillacart/order-again' );
+	} );
 } );

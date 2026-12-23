@@ -99,7 +99,7 @@ final class PricesIncludingTaxTest extends TestCase
 
         $order = $this->shop->orders->order($placed->number);
         self::assertSame([true, '18', '2'], [$order->pricesIncludeTax, $order->total, $order->itemsTax]);
-        $html = $this->shop->templates->render('storefront/receipt.html.twig', ['order' => $order, 'heading' => true, 'links' => []]);
+        $html = $this->shop->templates->render('storefront/_order_totals.html.twig', ['order' => $order]);
         self::assertStringContainsString('Including VAT (20%)', $html);
     }
 

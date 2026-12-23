@@ -1,0 +1,34 @@
+{# What was sent, and what was chosen for the delivery. shipments: what left, with how to follow it. order, receipt, placed: OrderOnPage. #}
+{% if shipments ?? [] or order.delivery_date or order.pickup_point %}
+    <div class="orillacart-receipt__addresses">
+        {% if shipments ?? [] %}
+            <div>
+                <h3 class="orillacart-heading">{{ __('Shipments') }}</h3>
+                <ul>
+                    {% for shipment in shipments %}
+                        <li>
+                            {{ shipment.carrier }} {{ shipment.number }}{% if shipment.tracking %}: {{ shipment.tracking }}{% endif %}{% if shipment.tracking_url %} — <a href="{{ shipment.tracking_url }}">{{ __('Follow it') }}</a>{% endif %}
+                            {% if shipments|length > 1 %}<br><small>{% for item in shipment.items %}{{ item.quantity }} × {{ item.name }}{{ not loop.last ? ', ' }}{% endfor %}</small>{% endif %}
+                            {% if shipment.parcels|length > 1 %}
+                                {# translators: shown before the tracking numbers of a shipment's parcels -#}
+                                <br><small>{{ __('Parcels:') }} {% for parcel in shipment.parcels %}{% if parcel.tracking_url %}<a href="{{ parcel.tracking_url }}">{{ parcel.number }}</a>{% else %}{{ parcel.number }}{% endif %}{{ not loop.last ? ', ' }}{% endfor %}</small>
+                            {% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+        {% if order.delivery_date %}
+            <div>
+                <h3 class="orillacart-heading">{{ __('Delivery') }}</h3>
+                <p>{{ order.delivery_date|shop_day }}{% if order.delivery_slot %}, {{ order.delivery_slot }}{% endif %}</p>
+            </div>
+        {% endif %}
+        {% if order.pickup_point %}
+            <div>
+                <h3 class="orillacart-heading">{{ __('Pickup point') }}</h3>
+                <p>{{ order.pickup_point }}</p>
+            </div>
+        {% endif %}
+    </div>
+{% endif %}

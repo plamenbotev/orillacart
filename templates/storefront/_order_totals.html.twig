@@ -1,0 +1,34 @@
+{# What the order came to. order, receipt, placed: OrderOnPage. #}
+<table class="orillacart-table orillacart-receipt__totals">
+    <tbody>
+        <tr><th scope="row">{{ __('Subtotal') }}</th><td>{{ order.subtotal|money(order.currency) }}</td></tr>
+        {% for discount in order.discounts %}
+            <tr class="orillacart-discount"><th scope="row">{{ discount.automatic ? discount.description : __('Coupon %s')|format(discount.code) }}</th><td>{{ discount.free_shipping ? __('Free shipping') : '−' ~ discount.amount|money(order.currency) }}</td></tr>
+        {% endfor %}
+        {% if order.shipping %}
+            <tr><th scope="row">{{ __('Shipping') }} ({{ order.shipping }})</th><td>{{ order.shipping_total|money(order.currency) }}</td></tr>
+        {% endif %}
+        {% for fee in order.fees %}
+            <tr class="orillacart-fee"><th scope="row">{{ fee.label }}</th><td>{{ fee.amount|money(order.currency) }}</td></tr>
+        {% endfor %}
+        {% if not order.prices_include_tax %}
+            {% for tax in order.taxes %}
+                <tr><th scope="row">{{ tax.name }} ({{ tax.percent }}%)</th><td>{{ tax.amount|money(order.currency) }}</td></tr>
+            {% endfor %}
+        {% endif %}
+        <tr class="orillacart-total"><th scope="row">{{ __('Total') }}</th><td>{{ order.total|money(order.currency) }}</td></tr>
+        {% for card in order.gift_cards %}
+            <tr class="orillacart-gift-card-paid"><th scope="row">{{ card.label }}</th><td>−{{ card.amount|money(order.currency) }}</td></tr>
+        {% endfor %}
+        {% if order.gift_cards %}<tr class="orillacart-amount-due"><th scope="row">{{ __('Paid the way you chose') }}</th><td>{{ order.amount_due|money(order.currency) }}</td></tr>{% endif %}
+        {% if order.prices_include_tax %}
+            {% for tax in order.taxes %}
+                {# translators: 1: tax name, 2: its rate -#}
+                <tr class="orillacart-included-tax"><th scope="row">{{ __('Including %1$s (%2$s%%)')|format(tax.name, tax.percent) }}</th><td>{{ tax.amount|money(order.currency) }}</td></tr>
+            {% endfor %}
+        {% endif %}
+        {% if order.refunded_total > 0 %}
+            <tr><th scope="row">{{ __('Refunded') }}</th><td>−{{ order.refunded_total|money(order.currency) }}</td></tr>
+        {% endif %}
+    </tbody>
+</table>

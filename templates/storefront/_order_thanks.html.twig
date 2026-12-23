@@ -1,0 +1,4 @@
+{# Thanks the customer who placed the order. order, receipt, placed: OrderOnPage. #}
+{% if placed %}
+    <h2 class="orillacart-heading">{{ order.status in ['failed', 'cancelled'] ? __('Your order was not completed') : __('Thank you for your order') }}</h2>
+{% endif %}

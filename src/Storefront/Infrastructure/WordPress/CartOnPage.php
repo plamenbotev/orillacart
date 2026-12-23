@@ -16,7 +16,7 @@ use OrillaCart\Checkout\Domain\CheckoutRuleViolation;
  * from. A part anywhere else on the site has no cart to draw, and shows nothing; the editor, which draws one part at
  * a time, is given an example of a cart.
  */
-final class CartOnPage
+final class CartOnPage implements PageData
 {
     /** @var array<string, mixed>|null */
     private ?array $shown = null;
@@ -45,21 +45,17 @@ final class CartOnPage
     }
 
     /**
-     * What a part's template draws from; null outside a Cart block.
-     *
      * cart: the cart (lines, items, subtotal, orderable); product_urls: {product id: url}; links: the shop's pages;
      * coupons and discount: the codes entered and what they take off, as checkout prices them; estimate: the
      * checkout summary at the customer's saved address or the shop's, and estimated_for: that country's name;
      * shown: that summary too whenever checkout priced the cart, whose lines and subtotal stand in for the cart's,
      * so they add up to the estimate (with tax or without as the cart shows prices, at the customer's rate).
      *
-     * @param array<string, mixed> $attributes the part's: `preview` is the editor's
-     *
      * @return array<string, mixed>|null
      */
-    public function shown(array $attributes): ?array
+    public function shown(): ?array
     {
-        return $this->shown ?? (($attributes['preview'] ?? false) === true ? $this->example() : null);
+        return $this->shown;
     }
 
     /**
@@ -104,10 +100,7 @@ final class CartOnPage
         ];
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function example(): array
+    public function example(): array
     {
         $line = static fn(int $id, string $name, int $quantity, string $price, string $total): CartLineView => new CartLineView($id, 0, null, $name, null, [], $quantity, $price, $total, null, null);
 

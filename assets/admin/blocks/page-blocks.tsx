@@ -80,7 +80,7 @@ const ShownState = createContext< string | null >( null );
 export function registerPage(
 	name: string,
 	states: Record< string, string >,
-	look: string
+	look = ''
 ): void {
 	const names = Object.keys( states );
 	registerBlockType( name, {
@@ -145,8 +145,9 @@ export function registerPage(
  * One state of a page, whose blocks the owner arranges as they like.
  *
  * @param name The block's name.
+ * @param look The class the site gives it.
  */
-export function registerState( name: string ): void {
+export function registerState( name: string, look = '' ): void {
 	registerBlockType( name, {
 		edit: function StateEdit( { clientId }: { clientId: string } ) {
 			const shown = useContext( ShownState );
@@ -160,6 +161,7 @@ export function registerState( name: string ): void {
 			};
 			const inside = useInnerBlocksProps(
 				useBlockProps( {
+					className: look,
 					hidden: shown !== null && shown !== name,
 				} ),
 				{ template: template( layout( name ) ), templateLock: false }
@@ -241,6 +243,35 @@ export function registerPart(
 							ErrorResponsePlaceholder={ placeholder }
 						/>
 					</Disabled>
+				</div>
+			);
+		},
+		save: () => null,
+	} as never );
+}
+
+/**
+ * One state of a page that has no parts to arrange: the editor says what is there.
+ *
+ * @param name  The block's name.
+ * @param label What it is called.
+ * @param note  What it shows.
+ */
+export function registerWhole(
+	name: string,
+	label: string,
+	note: string
+): void {
+	registerBlockType( name, {
+		edit: function WholeEdit() {
+			const shown = useContext( ShownState );
+			return (
+				<div
+					{ ...useBlockProps( {
+						hidden: shown !== null && shown !== name,
+					} ) }
+				>
+					<Placeholder label={ label } instructions={ note } />
 				</div>
 			);
 		},

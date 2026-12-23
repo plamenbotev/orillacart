@@ -1,0 +1,8 @@
+{#
+ # What is around the blocks of an order's page, after checkout and in the account. order: the order; inside: the
+ # blocks, as WordPress rendered them.
+ #}
+<div class="orillacart-receipt">
+    {{ inside|raw }}
+    {{ slot('receipt_after', order.number) }}
+</div>

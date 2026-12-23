@@ -318,6 +318,41 @@ final class StorefrontTest extends RestTestCase
         $_GET = [];
     }
 
+    public function testACustomersOrderInTheAccountShowsWhatItsReceiptDoes(): void
+    {
+        $this->actAs('administrator');
+        $stored = get_option('orillacart_settings');
+        $settings = $this->data($this->request('GET', '/settings'));
+        self::assertSame(200, $this->request('PUT', '/settings', ['currency' => $settings['currency'], 'fewer_decimals' => null, 'weight_unit' => $settings['weight_unit'], 'dimension_unit' => $settings['dimension_unit'], 'return_days' => 30], nonce: true)->get_status());
+        try {
+            $customer = $this->actAs(WordPressAccounts::ROLE);
+            $this->keepCookie($this->request('POST', '/cart/items', ['product_id' => $this->lamp, 'quantity' => 1], nonce: true));
+            $placed = $this->request('POST', '/checkout', [
+                'email' => 'ada@example.com',
+                'billing' => ['first_name' => 'Ada', 'last_name' => 'Lovelace', 'street' => '1 Vitosha Blvd', 'city' => 'Sofia', 'postcode' => '1000', 'country' => 'BG', 'phone' => '+359 2 000 0000'],
+                'shipping_option' => 'rate:' . $this->rate,
+                'payment' => 'bank_transfer',
+            ], nonce: true);
+            self::assertSame(201, $placed->get_status(), (string) wp_json_encode($placed->get_data()));
+            $number = $this->data($placed)['number'];
+            self::assertIsInt($number);
+            $this->actAs('administrator');
+            self::assertSame(200, $this->request('POST', "/orders/{$number}/paid", ['note' => 'The transfer came.'], nonce: true)->get_status());
+            self::assertSame(200, $this->request('PUT', "/orders/{$number}/status", ['status' => 'shipped'], nonce: true)->get_status());
+
+            wp_set_current_user($customer);
+            $_GET = ['order' => (string) $number];
+            $account = do_blocks('<!-- wp:orillacart/account /-->');
+            self::assertStringContainsString("Order #{$number}", $account);
+            self::assertStringContainsString('Brass lamp', $account);
+            self::assertStringNotContainsString('Thank you for your order', $account, 'it was placed before');
+            self::assertStringContainsString("data-orillacart-return=\"kept-{$number}\"", $account, 'sending items back is asked for here too');
+            self::assertStringNotContainsString('data-orillacart-pay-now', $account, 'paid');
+        } finally {
+            update_option('orillacart_settings', $stored);
+        }
+    }
+
     public function testAVisitorSeesTheCartChecksOutAndGetsTheReceiptOnTheCheckoutPage(): void
     {
         $added = $this->request('POST', '/cart/items', ['product_id' => $this->lamp, 'quantity' => 2], nonce: true);
@@ -373,6 +408,14 @@ final class StorefrontTest extends RestTestCase
         self::assertStringContainsString('Bulgaria', $receipt, 'countries by name');
         self::assertStringContainsString('<dt>Gift note</dt><dd>Happy birthday, Grace!</dd>', $receipt, 'the answer, with its question');
         self::assertStringContainsString('1000 Sofia<br>', $receipt, 'the address in its country\'s layout');
+
+        // As the owner arranged it: what they left out is out, and their words stand where they put them.
+        $arranged = do_blocks('<!-- wp:orillacart/checkout --><!-- wp:orillacart/checkout-form /--><!-- wp:orillacart/order --><!-- wp:orillacart/order-items /--><!-- wp:paragraph --><p>We write as it leaves.</p><!-- /wp:paragraph --><!-- wp:orillacart/order-facts /--><!-- /wp:orillacart/order --><!-- /wp:orillacart/checkout -->');
+        self::assertMatchesRegularExpression('#Brass lamp.*We write as it leaves\..*orillacart-receipt__facts#s', $arranged);
+        self::assertStringNotContainsString('Order these again', $arranged);
+        self::assertStringNotContainsString('data-orillacart-checkout', $arranged, 'the form is not on the page of an order');
+        self::assertSame('', do_blocks('<!-- wp:orillacart/order --><!-- wp:orillacart/order-items /--><!-- /wp:orillacart/order --><!-- wp:orillacart/order-facts /-->'), 'nothing outside the checkout or the account');
+        self::assertStringContainsString('An example product', do_blocks('<!-- wp:orillacart/order-items {"preview":true} /-->'), 'the editor\'s example');
 
         // Opened, the link's token goes to a cookie and the address says it is kept there (KeptTokens).
         $_GET = ['orillacart_order' => 'kept'];

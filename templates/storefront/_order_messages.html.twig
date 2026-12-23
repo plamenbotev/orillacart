@@ -1,0 +1,13 @@
+{# The customer's note, and what the shop wrote to them. order, receipt, placed: OrderOnPage. #}
+{% if order.note %}
+    <h3 class="orillacart-heading">{{ __('Your note') }}</h3>
+    <p>{{ order.note|nl2br }}</p>
+{% endif %}
+{% if order.notes %}
+    <h3 class="orillacart-heading">{{ __('Messages from the shop') }}</h3>
+    <ul class="orillacart-receipt__notes">
+        {% for note in order.notes %}
+            <li><time datetime="{{ note.created_at }}">{{ note.created_at|shop_date }}</time> {{ note.text|nl2br }}</li>
+        {% endfor %}
+    </ul>
+{% endif %}

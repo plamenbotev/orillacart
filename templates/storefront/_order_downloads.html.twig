@@ -1,0 +1,5 @@
+{# The files bought with the order. order, receipt, placed: OrderOnPage. #}
+{% if order.downloads %}
+    <h3 class="orillacart-heading">{{ __('Downloads') }}</h3>
+    {% include 'storefront/_downloads.html.twig' with {downloads: order.downloads, show_order: false} %}
+{% endif %}

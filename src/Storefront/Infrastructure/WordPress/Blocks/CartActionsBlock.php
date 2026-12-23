@@ -14,7 +14,7 @@ final readonly class CartActionsBlock extends CartPartBlock
         return 'orillacart/cart-actions';
     }
 
-    protected function more(array $attributes): array
+    protected function settings(array $attributes): array
     {
         return ['show_shop' => ($attributes['showShop'] ?? true) !== false];
     }

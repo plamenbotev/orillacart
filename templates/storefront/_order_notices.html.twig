@@ -1,0 +1,7 @@
+{# What the customer is to do or know now. newsletter_pending: their email signed up for the newsletter and has yet to confirm it. order, receipt, placed: OrderOnPage. #}
+{% if placed and newsletter_pending ?? false %}
+    <div class="orillacart-notice">{{ __('Check your email: follow the link we sent you to confirm your sign-up for the newsletter.') }}</div>
+{% endif %}
+{% if order.payment_note and order.status in ['pending_payment', 'on_hold'] %}
+    <div class="orillacart-notice">{{ order.payment_note|nl2br }}</div>
+{% endif %}

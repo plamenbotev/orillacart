@@ -1,0 +1,6 @@
+{# The answers to the checkout's further questions. order, receipt, placed: OrderOnPage. #}
+{% import 'storefront/_macros.html.twig' as shop %}
+{% if order.fields %}
+    <h3 class="orillacart-heading">{{ __('Other details') }}</h3>
+    {{ shop.field_answers(order.fields) }}
+{% endif %}

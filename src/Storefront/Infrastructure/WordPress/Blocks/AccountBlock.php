@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace OrillaCart\Storefront\Infrastructure\WordPress\Blocks;
 
-use OrillaCart\Checkout\Application\PayNow;
 use OrillaCart\Customers\Application\AddressBook;
 use OrillaCart\Customers\Application\CustomerService;
 use OrillaCart\Customers\Domain\CustomerNotFound;
 use OrillaCart\Geography\Application\GeographyService;
-use OrillaCart\Invoicing\Application\Invoices;
 use OrillaCart\Newsletter\Application\Newsletter;
 use OrillaCart\Notifications\Application\EmailSettingsService;
 use OrillaCart\Notifications\Domain\EmailKind;
@@ -27,8 +25,8 @@ use OrillaCart\Storefront\Application\StorefrontSettingsService;
 use OrillaCart\Storefront\Domain\WishlistPolicy;
 use OrillaCart\Storefront\Infrastructure\WordPress\AddressChoices;
 use OrillaCart\Storefront\Infrastructure\WordPress\Hooks\KeptTokens;
+use OrillaCart\Storefront\Infrastructure\WordPress\OrderOnPage;
 use OrillaCart\Storefront\Infrastructure\WordPress\PageWindow;
-use OrillaCart\Storefront\Infrastructure\WordPress\ReviewLinks;
 use OrillaCart\Storefront\Infrastructure\WordPress\ShopLinks;
 use OrillaCart\Storefront\Infrastructure\WordPress\Shopper;
 use OrillaCart\Storefront\Infrastructure\WordPress\StorefrontAccountLinks;
@@ -53,16 +51,14 @@ final readonly class AccountBlock implements BlockDefinition
         private Shopper $shopper,
         private ShopLinks $links,
         private TemplateRenderer $templates,
-        private PayNow $payNow,
-        private Invoices $invoices,
         private SettingsService $settings,
         private Newsletter $newsletter,
         private EmailSettingsService $emails,
-        private ReviewLinks $reviewLinks,
         private StorefrontSettingsService $storefront,
         private ExemptionCertificates $certificates,
         private GeographyService $geography,
         private LinkedAssistants $assistants,
+        private OrderOnPage $orderPage,
     ) {}
 
     public static function name(): string
@@ -102,7 +98,7 @@ final readonly class AccountBlock implements BlockDefinition
         $assistants = $this->assistants->ofCustomer($customerId);
         $section = \in_array($section, ['orders', 'order', 'downloads', 'addresses', 'emails', ...($assistants === [] ? [] : ['assistants']), ...($wishlist === WishlistPolicy::Off ? [] : ['wishlist']), ...($taxExemptions ? ['tax-exemptions'] : [])], true) ? $section : 'orders';
         $me = $this->customers->account($customerId);
-        $context = [
+        $given = [
             'logged_in' => true,
             'section' => $section,
             // Who is viewing, for the add-ons' account_after slot.
@@ -124,8 +120,8 @@ final readonly class AccountBlock implements BlockDefinition
             ],
         ];
 
-        return $this->templates->render('storefront/account.html.twig', $context + match ($section) {
-            'order' => $this->order($customerId, $orderId),
+        return $this->templates->render('storefront/account.html.twig', $given + match ($section) {
+            'order' => $this->order($customerId, $orderId, $context),
             'downloads' => ['downloads' => $this->downloads->ofCustomer($customerId)],
             'addresses' => $this->addressForm($customerId),
             'emails' => $this->emailChoices($customerId),
@@ -153,19 +149,17 @@ final readonly class AccountBlock implements BlockDefinition
     /**
      * @return array<string, mixed>
      */
-    private function order(int $customerId, int $orderId): array
+    private function order(int $customerId, int $orderId, BlockContext $context): array
     {
         try {
             $order = $this->orders->customerOrder($customerId, $orderId);
         } catch (OrderNotFound) {
-            $order = null;
-        }
-
-        if ($order === null) {
             return ['order' => null];
         }
+        $block = \sprintf('<!-- wp:%s /-->', OrderBlock::name());
+
         // The order's handle, not a token: the logged-in owner is enough for its forms (ReceiptHandles).
-        return ['order' => $order, 'receipt' => ReceiptHandles::of($order->number), 'pay_methods' => $this->payNow->methods($order), 'invoices' => $this->invoices->ofOrder($order->number), 'review_links' => $this->reviewLinks->forOrder($order)];
+        return ['order' => $order, 'order_html' => $this->orderPage->during($order, ReceiptHandles::of($order->number), false, static fn(): string => $context->state(OrderBlock::name(), $block))];
     }
 
     /**

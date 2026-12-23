@@ -1,3 +1,3 @@
 {# Products to add to the cart: title, products (ProductCards). The names it reads: CartOnPage::shown(). #}
 {# The form posts and the page shows the cart with it: the cart's own script does not redraw the table for it. #}
-{% include 'storefront/_product_row.html.twig' with {title: title, products: products, cart_url: links.cart, class: 'orillacart-cross-sells', script: false} only %}
+{% include 'storefront/_product_row.html.twig' with {title: title, products: products ?? [], cart_url: links.cart, class: 'orillacart-cross-sells', script: false} only %}

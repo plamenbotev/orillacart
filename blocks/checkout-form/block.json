@@ -1,0 +1,23 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "orillacart/checkout-form",
+	"title": "Checkout form",
+	"category": "widgets",
+	"icon": "money-alt",
+	"description": "Where shoppers enter their addresses and pay.",
+	"textdomain": "orillacart",
+	"parent": [
+		"orillacart/checkout"
+	],
+	"supports": {
+		"html": false,
+		"reusable": false,
+		"inserter": false,
+		"multiple": false,
+		"lock": false
+	},
+	"editorScript": "orillacart-blocks",
+	"viewScript": "orillacart-storefront",
+	"style": "orillacart-storefront"
+}

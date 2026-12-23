@@ -85,6 +85,20 @@ cart, and choose in its toolbar which of the two you see. Shoppers see the one t
 Keep *Cart items* and *Cart buttons*: without them a shopper cannot change the cart or go on to the checkout. A cart
 page you never arranged stays as the shop has it, and gets the improvements of later versions.
 
+### Arranging the page of an order
+
+After buying, a customer sees their order on the checkout page, and comes back to it from the links in your emails.
+Edit the checkout page, click the Checkout block, and choose **Order placed** in its toolbar.
+
+You find the parts of an order: *Thank you*, *Order facts*, *Order notices*, *Pay now*, *Order downloads*, *Order
+items*, *Order totals*, *Order messages*, *Order addresses*, *Order delivery*, *Order returns*, *Order answers* and
+*Order again*. Move or remove them, and put your own blocks between them: how you pack, when it arrives, a question
+to answer. A part with nothing to say for an order, such as *Order downloads* for one without files, shows nothing.
+
+Keep *Pay now* and *Order notices*: they are how a customer pays an order that still waits for its money.
+
+In their account, customers see an order with the shop's own arrangement.
+
 ## Filters
 
 **Shop › Catalog › Filters and search** decides what shoppers can narrow the shop by.

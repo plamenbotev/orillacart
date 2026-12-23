@@ -1217,6 +1217,11 @@ There is no `storefront/cart.html.twig` to override any more: a theme or an exte
 part, `storefront/_cart_items.html.twig`, `_cart_totals`, `_cart_notices`, `_cart_coupons`, `_cart_actions` or
 `_cart_cross_sells`.
 
+The page of an order is made of blocks too, after checkout and in the account: `receipt_after` is under them. Its
+parts' templates are `storefront/_order_thanks.html.twig`, `_order_facts`, `_order_notices`, `_order_pay_now`,
+`_order_downloads`, `_order_items`, `_order_totals`, `_order_messages`, `_order_addresses`, `_order_delivery`,
+`_order_returns`, `_order_answers` and `_order_again`; `storefront/receipt.html.twig` is gone.
+
 Escape what you print. A theme that overrides a template keeps the slots it copies. `slot()` in a template
 reaches these and no other action: `{{ slot('order_paid', 7) }}` is an error, not an order paid.
 
@@ -1232,7 +1237,7 @@ reaches these and no other action: `{{ slot('order_paid', 7) }}` is an error, no
   go out from a background job, so the filter runs there.
 - `orillacart_email_headers` filters the header lines, with the same arguments.
 - `orillacart_template_paths` adds folders of templates: the shop looks in the theme's `orillacart/` folder, then
-  in these, then in its own `templates/`. A file with the same path (`storefront/receipt.html.twig`) replaces the
+  in these, then in its own `templates/`. A file with the same path (`storefront/_order_items.html.twig`) replaces the
   shop's.
 - Email templates (`emails/`) can also be written by the shop on the Emails screen; its own comes before every
   file of the name. Emails render apart from the storefront, always in Twig's sandbox: a template may use Twig's
