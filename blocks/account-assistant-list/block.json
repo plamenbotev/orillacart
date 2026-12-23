@@ -1,0 +1,37 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "orillacart/account-assistant-list",
+	"title": "Linked assistants",
+	"category": "widgets",
+	"icon": "superhero",
+	"description": "The assistants that may shop as the customer. Nothing when they linked none.",
+	"textdomain": "orillacart",
+	"ancestor": [
+		"orillacart/account-customer"
+	],
+	"attributes": {
+		"preview": {
+			"type": "boolean",
+			"default": false
+		}
+	},
+	"supports": {
+		"html": false,
+		"multiple": false,
+		"reusable": false,
+		"color": {
+			"link": true
+		},
+		"spacing": {
+			"margin": true,
+			"padding": true
+		},
+		"typography": {
+			"fontSize": true
+		}
+	},
+	"editorScript": "orillacart-blocks",
+	"viewScript": "orillacart-storefront",
+	"style": "orillacart-storefront"
+}

@@ -9,6 +9,7 @@ use OrillaCart\Shared\WordPress\BlockContext;
 use OrillaCart\Shared\WordPress\BlockDefinition;
 use OrillaCart\Storefront\Application\StorefrontSettingsService;
 use OrillaCart\Storefront\Domain\WishlistPolicy;
+use OrillaCart\Storefront\Infrastructure\WordPress\AccountOnPage;
 use OrillaCart\Storefront\Infrastructure\WordPress\ShopLinks;
 
 /**
@@ -20,6 +21,7 @@ final readonly class WishlistBlock implements BlockDefinition
 {
     public function __construct(
         private StorefrontSettingsService $storefront,
+        private AccountOnPage $account,
         private ShopLinks $links,
         private TemplateRenderer $templates,
     ) {}
@@ -32,7 +34,8 @@ final readonly class WishlistBlock implements BlockDefinition
     public function render(array $attributes, BlockContext $context): string
     {
         $policy = $this->storefront->current()->wishlist;
-        if ($policy === WishlistPolicy::Off) {
+        // On the account page a visitor sees how to log in already.
+        if ($policy === WishlistPolicy::Off || ($policy === WishlistPolicy::Accounts && $this->account->isVisitors())) {
             return '';
         }
 

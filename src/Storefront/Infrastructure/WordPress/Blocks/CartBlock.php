@@ -7,6 +7,7 @@ namespace OrillaCart\Storefront\Infrastructure\WordPress\Blocks;
 use OrillaCart\Cart\Application\Dto\CartView;
 use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Shared\WordPress\BlockContext;
+use OrillaCart\Shared\WordPress\BlockMarkup;
 use OrillaCart\Shared\WordPress\HoldsBlocks;
 use OrillaCart\Storefront\Infrastructure\WordPress\CartOnPage;
 use OrillaCart\Storefront\Infrastructure\WordPress\Hooks\PrivatePages;
@@ -31,7 +32,7 @@ final readonly class CartBlock implements HoldsBlocks
 
     public function layout(): string
     {
-        return \sprintf("<!-- wp:%s /-->\n<!-- wp:%s /-->", FilledCartBlock::name(), EmptyCartBlock::name());
+        return BlockMarkup::of(FilledCartBlock::name(), EmptyCartBlock::name());
     }
 
     public function render(array $attributes, BlockContext $context): string

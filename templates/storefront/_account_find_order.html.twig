@@ -1,0 +1,14 @@
+{# The link to an order placed without an account, by email. The other names: AccountOnPage::shown(). #}
+{% import 'storefront/_macros.html.twig' as shop %}
+<section class="orillacart-account__find">
+    <h2 class="orillacart-heading">{{ __('Find an order') }}</h2>
+    {% if link_expired ?? false %}<p class="orillacart-notice" role="status">{{ __('The way back to your order has expired. Give its number and your email, and we email you a new link to it.') }}</p>{% endif %}
+    <form data-orillacart-find-order novalidate>
+        {{ shop.input('find', 'number', __('Order number'), '', 'off', 'text') }}
+        {{ shop.input('find', 'email', __('Email the order was placed with'), '', 'email', 'email') }}
+        {{ shop.honeypot('find.orillacart_website') }}
+        <p><small>{{ __('We email the link to your order to that address.') }}</small></p>
+        <p class="orillacart-message" role="status" data-orillacart-message></p>
+        <button type="submit" class="wp-element-button orillacart-button">{{ __('Email me the link') }}</button>
+    </form>
+</section>

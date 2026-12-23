@@ -50,7 +50,7 @@ final class ExitAuditTest extends TestCase
         yield 'a mistake inside a text, where it is' => ["fn f() {\n  let a = 1\n\n  return \"total: #{ a + $ }\"\n}\n", '(line 4, column 25)'];
         yield 'a mark that turns the text around' => ["fn f() { return \"a\u{202E}b\" }\n", 'A mark that changes the direction text is shown in'];
         yield 'a function named as the shop\'s money, and a constant of money' => ["let C = money(\"1.00\")\nfn money(x) { return 7 }\nfn f() { return C }\n", 'A constant is a value written out'];
-        yield 'data added to a template of the shop\'s' => ["extension \"x\" { }\ntemplate_data \"storefront/account.html.twig\" fn(context) { return {} }\n", '"template_data" is not something an extension declares'];
+        yield 'data added to a template of the shop\'s' => ["extension \"x\" { }\ntemplate_data \"storefront/_cart_items.html.twig\" fn(context) { return {} }\n", '"template_data" is not something an extension declares'];
     }
 
     #[DataProvider('refusedSources')]

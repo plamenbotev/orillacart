@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace OrillaCart\Storefront\Infrastructure\WordPress\Blocks;
 
-use OrillaCart\Shared\WordPress\BlockContext;
-use OrillaCart\Shared\WordPress\HoldsBlocks;
+use OrillaCart\Shared\WordPress\BlockMarkup;
 
 /**
  * What the Cart block shows while something is in the cart: its parts, and whatever the owner puts between them.
  */
-final readonly class FilledCartBlock implements HoldsBlocks
+final readonly class FilledCartBlock extends ArrangedBlock
 {
     public static function name(): string
     {
@@ -19,18 +18,13 @@ final readonly class FilledCartBlock implements HoldsBlocks
 
     public function layout(): string
     {
-        return implode("\n", array_map(static fn(string $block): string => "<!-- wp:{$block} /-->", [
+        return BlockMarkup::of(
             CartItemsBlock::name(),
             CartTotalsBlock::name(),
             CartNoticesBlock::name(),
             CartCouponsBlock::name(),
             CartActionsBlock::name(),
             CartCrossSellsBlock::name(),
-        ]));
-    }
-
-    public function render(array $attributes, BlockContext $context): string
-    {
-        return $context->inside($this->layout());
+        );
     }
 }

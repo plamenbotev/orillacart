@@ -1,0 +1,8 @@
+{# Which order is shown, and the way back to all. order: the order, null when there is none of that number in the account. The other names: AccountOnPage::shown(). #}
+<p><a href="{{ urls.orders }}">&larr; {{ __('All orders') }}</a></p>
+{% if order %}
+    {# translators: %d: order number -#}
+    <h2 class="orillacart-heading">{{ __('Order #%d')|format(order.number) }}</h2>
+{% else %}
+    <p class="orillacart-notice orillacart-notice--error">{{ __('There is no such order in your account.') }}</p>
+{% endif %}

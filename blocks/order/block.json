@@ -8,7 +8,8 @@
 	"description": "An order as its customer sees it after buying: what they bought, what it came to and where it goes.",
 	"textdomain": "orillacart",
 	"parent": [
-		"orillacart/checkout"
+		"orillacart/checkout",
+		"orillacart/account-order"
 	],
 	"usesContext": [
 		"postId",

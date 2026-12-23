@@ -26,7 +26,7 @@ abstract readonly class PartBlock implements BlockDefinition
         $shown = $this->page->shown();
         $given = match (true) {
             $shown !== null => [...$shown, ...$this->read()],
-            ($attributes['preview'] ?? false) === true => $this->page->example(),
+            ($attributes['preview'] ?? false) === true => [...$this->page->example(), ...$this->sample()],
             default => null,
         };
         if ($given === null) {
@@ -46,11 +46,21 @@ abstract readonly class PartBlock implements BlockDefinition
     }
 
     /**
-     * What this part alone shows beside the page's data, read only when the page has the part; never for an example.
+     * What this part alone shows beside the page's data, read only when the page has the part.
      *
      * @return array<string, mixed>
      */
     protected function read(): array
+    {
+        return [];
+    }
+
+    /**
+     * The same names of an example, for the editor.
+     *
+     * @return array<string, mixed>
+     */
+    protected function sample(): array
     {
         return [];
     }

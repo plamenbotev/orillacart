@@ -397,4 +397,59 @@ test.describe( 'The editor', () => {
 			await visitor.close();
 		}
 	} );
+
+	test( 'arranges the account, a section at a time', async ( {
+		admin,
+		editor,
+		page,
+	} ) => {
+		await admin.createNewPost( {
+			postType: 'page',
+			title: 'E2E Arranged account',
+		} );
+		await editor.insertBlock( { name: 'orillacart/account' } );
+		const block = ( name: string ) =>
+			editor.canvas.locator( `[data-type="orillacart/${ name }"]` );
+		await expect(
+			block( 'account-visitor' ).getByRole( 'heading', {
+				name: 'Find an order',
+			} )
+		).toBeVisible();
+		await expect( block( 'account-customer' ) ).toBeHidden();
+
+		await editor.clickBlockToolbarButton( 'Logged in' );
+		await expect( block( 'account-visitor' ) ).toBeHidden();
+		await expect(
+			block( 'account-orders' ).getByRole( 'cell', { name: '#1001' } )
+		).toBeVisible();
+		await expect( block( 'account-order' ) ).toBeHidden();
+
+		// The sections are chosen in the toolbar of their own block; one order has its own parts to arrange.
+		await editor.selectBlocks( block( 'account-sections' ) );
+		await editor.clickBlockToolbarButton( 'What to arrange' );
+		await page
+			.getByRole( 'menuitem', { name: 'One order', exact: true } )
+			.click();
+		await expect( block( 'account-orders' ) ).toBeHidden();
+		await expect(
+			block( 'account-order' ).getByRole( 'cell', {
+				name: /An example product/,
+			} )
+		).toBeVisible();
+		await expect(
+			editor.canvas.locator( '.block-editor-warning' )
+		).toHaveCount( 0 );
+
+		await block( 'account-order' )
+			.locator( '[data-type="orillacart/order-again"]' )
+			.click();
+		await editor.clickBlockOptionsMenuItem( 'Delete' );
+		const link = await publish( editor, page );
+
+		// Whoever edits is logged in: the page shows them their account.
+		await page.goto( link );
+		await expect(
+			page.getByRole( 'navigation', { name: 'Account' } )
+		).toBeVisible();
+	} );
 } );

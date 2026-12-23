@@ -35,6 +35,7 @@
 .orillacart-cart,
 .wp-block-orillacart-filled-cart,
 .wp-block-orillacart-empty-cart,
+.wp-block-orillacart-account-customer,
 .orillacart-part,
 .orillacart-checkout,
 .orillacart-account {
@@ -49,8 +50,10 @@
 	display: none !important;
 }
 
-/* An order and the checkout read as a text does: their parts keep the margins of what is in them, and no others. */
+/* An order, the checkout and the account read as a text does: their parts keep the margins of what is in them, and no
+   others. */
 .orillacart-receipt .orillacart-part,
+.orillacart-account .orillacart-part,
 .orillacart-checkout .orillacart-part {
 	display: block;
 }
@@ -67,7 +70,9 @@
 
 /* The blocks of a page stand apart by its gap, whatever margins the theme gives blocks that follow each other. */
 .wp-block-orillacart-filled-cart > *,
-.wp-block-orillacart-empty-cart > * {
+.wp-block-orillacart-empty-cart > *,
+.wp-block-orillacart-account-customer > *,
+.orillacart-account .orillacart-account__entry > * {
 	margin-block: 0;
 }
 

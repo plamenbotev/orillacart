@@ -10,6 +10,7 @@ use OrillaCart\Ordering\Application\ReceiptLinkExpired;
 use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Shared\WordPress\BlockContext;
+use OrillaCart\Shared\WordPress\BlockMarkup;
 use OrillaCart\Shared\WordPress\HoldsBlocks;
 use OrillaCart\Storefront\Infrastructure\WordPress\AnalyticsEvents;
 use OrillaCart\Storefront\Infrastructure\WordPress\Hooks\KeptTokens;
@@ -39,7 +40,7 @@ final readonly class CheckoutBlock implements HoldsBlocks
 
     public function layout(): string
     {
-        return \sprintf("<!-- wp:%s /-->\n<!-- wp:%s /-->", CheckoutFormBlock::name(), OrderBlock::name());
+        return BlockMarkup::of(CheckoutFormBlock::name(), OrderBlock::name());
     }
 
     public function render(array $attributes, BlockContext $context): string

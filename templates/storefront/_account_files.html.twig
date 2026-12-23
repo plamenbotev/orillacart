@@ -1,0 +1,6 @@
+{# The files the customer bought. downloads: AccountFilesBlock. #}
+{% if downloads %}
+    {% include 'storefront/_downloads.html.twig' with {show_order: true} %}
+{% else %}
+    <p class="orillacart-empty">{{ __('You have no files to download yet.') }}</p>
+{% endif %}

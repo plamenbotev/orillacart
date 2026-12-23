@@ -139,7 +139,7 @@ final readonly class ScriptReference
         'checkout_after_billing' => '[]',
         'checkout_after_shipping' => '[]',
         'checkout_before_place_order' => '[]',
-        'account_after' => 'needs customers: read. [section ("orders", "order", "downloads", "addresses", "emails", "wishlist", "tax-exemptions"), customer {id, email, first_name, last_name}]: the customer viewing their account; a who: account route of the extension can serve them',
+        'account_after' => 'needs customers: read. [section ("orders", "order", "downloads", "addresses", "emails", "wishlist", "assistants", "tax-exemptions"; null for a visitor), customer {id, email, first_name, last_name}]: the customer viewing their account; a who: account route of the extension can serve them',
         'receipt_after' => '[order number]: the order the customer is looking at',
         'email_after_order' => '[order number, for_shop (boolean: the shop\'s copy of the email, not the customer\'s)]',
     ];

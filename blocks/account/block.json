@@ -5,8 +5,12 @@
 	"title": "Customer account",
 	"category": "widgets",
 	"icon": "admin-users",
-	"description": "Logging in, making an account, and the customer's orders, files and addresses.",
+	"description": "The account page: the ways to log in, and the customer's orders, files, addresses and emails.",
 	"textdomain": "orillacart",
+	"usesContext": [
+		"postId",
+		"postType"
+	],
 	"supports": {
 		"html": false,
 		"align": [

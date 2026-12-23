@@ -15,7 +15,7 @@ interface Templates
     /**
      * The template's HTML.
      *
-     * @param string               $name    "storefront/account.html.twig", "sections/hero.twig"
+     * @param string               $name    "storefront/_cart_items.html.twig", "sections/hero.twig"
      * @param array<string, mixed> $context its variables: scalars, arrays and the shop's view objects
      *
      * @throws TemplateFailed when there is no such template, or it does what the sandbox refuses
@@ -26,7 +26,7 @@ interface Templates
     public function exists(string $name): bool;
 
     /**
-     * The shop's own storefront and email templates, by name ("storefront/account.html.twig"): those a theme or an
+     * The shop's own storefront and email templates, by name ("storefront/_cart_items.html.twig"): those a theme or an
      * untrusted folder may override. Since version 25.
      *
      * @return list<string>

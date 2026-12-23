@@ -1,0 +1,13 @@
+{# The sections of the account, and the way out of it. The other names: AccountOnPage::shown(). #}
+<nav class="orillacart-account__nav" aria-label="{{ __('Account') }}">
+    <ul>
+        <li><a href="{{ urls.orders }}"{{ section in ['orders', 'order'] ? ' aria-current="page"' }}>{{ __('Orders') }}</a></li>
+        <li><a href="{{ urls.downloads }}"{{ section == 'downloads' ? ' aria-current="page"' }}>{{ __('Downloads') }}</a></li>
+        <li><a href="{{ urls.addresses }}"{{ section == 'addresses' ? ' aria-current="page"' }}>{{ __('Addresses') }}</a></li>
+        <li><a href="{{ urls.emails }}"{{ section == 'emails' ? ' aria-current="page"' }}>{{ __('Emails') }}</a></li>
+        {% if assistants ?? [] %}<li><a href="{{ urls.assistants }}"{{ section == 'assistants' ? ' aria-current="page"' }}>{{ __('Assistants') }}</a></li>{% endif %}
+        {% if tax_exemptions ?? false %}<li><a href="{{ urls.tax_exemptions }}"{{ section == 'tax-exemptions' ? ' aria-current="page"' }}>{{ __('Tax exemption') }}</a></li>{% endif %}
+        {% if wishlist ?? false %}<li><a href="{{ urls.wishlist }}"{{ section == 'wishlist' ? ' aria-current="page"' }}>{{ __('Wishlist') }}</a></li>{% endif %}
+        <li><a href="{{ urls.logout }}">{{ __('Log out') }}</a></li>
+    </ul>
+</nav>

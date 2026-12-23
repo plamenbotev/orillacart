@@ -1208,7 +1208,7 @@ The templates print what add-ons echo in these actions:
 | `orillacart_checkout_before_details`, `orillacart_checkout_after_billing`, `orillacart_checkout_after_shipping`, `orillacart_checkout_after_details` | the checkout form | |
 | `orillacart_checkout_before_place_order` | above the "Place order" button (printed anew when the totals change) | |
 | `orillacart_receipt_after` | the receipt, after checkout and in the account | order number |
-| `orillacart_account_after` | the account page | the part shown: `orders`, `order`, `downloads` or `addresses` |
+| `orillacart_account_after` | under the account page | the section shown (`orders`, `order`, `downloads`, `addresses`, `emails`, `wishlist`, `assistants` or `tax-exemptions`; null for a visitor), the customer (`id`, `email`, `first_name`, `last_name`; null for a visitor) |
 | `orillacart_email_after_order` | each order email, after the addresses | order number, whether it is the shop's email |
 
 The cart is made of blocks the owner arranges. `cart_before` and `cart_after` are around them, and
@@ -1229,6 +1229,10 @@ print there always shows. The parts' templates are `storefront/_checkout_contact
 `_checkout_billing_address`, `_checkout_business`, `_checkout_shipping_address`, `_checkout_note`,
 `_checkout_questions`, `_checkout_account`, `_checkout_items`, `_checkout_totals`, `_checkout_coupons`,
 `_checkout_gift_cards`, `_checkout_shipping`, `_checkout_payment`, `_checkout_terms` and `_checkout_place_order`.
+
+The account's parts are `storefront/_account_login.html.twig`, `_account_register`, `_account_find_order`,
+`_account_menu`, `_account_order_list`, `_account_order_heading`, `_account_files`, `_account_address_book`,
+`_account_email_choices`, `_account_assistant_list` and `_account_tax_certificates`; `account_after` is under them all.
 
 Escape what you print. A theme that overrides a template keeps the slots it copies. `slot()` in a template
 reaches these and no other action: `{{ slot('order_paid', 7) }}` is an error, not an order paid.

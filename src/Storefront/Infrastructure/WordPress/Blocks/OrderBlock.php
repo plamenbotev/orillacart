@@ -6,6 +6,7 @@ namespace OrillaCart\Storefront\Infrastructure\WordPress\Blocks;
 
 use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Shared\WordPress\BlockContext;
+use OrillaCart\Shared\WordPress\BlockMarkup;
 use OrillaCart\Shared\WordPress\HoldsBlocks;
 use OrillaCart\Storefront\Infrastructure\WordPress\OrderOnPage;
 
@@ -27,20 +28,20 @@ final readonly class OrderBlock implements HoldsBlocks
 
     public function layout(): string
     {
-        return self::blocks(
-            OrderThanksBlock::name(),
-            OrderFactsBlock::name(),
-            OrderNoticesBlock::name(),
-            OrderPayNowBlock::name(),
-            OrderDownloadsBlock::name(),
-            OrderItemsBlock::name(),
-            OrderTotalsBlock::name(),
-            OrderMessagesBlock::name(),
-        )
-            . "\n<!-- wp:group {\"className\":\"orillacart-order__places\"} -->\n<div class=\"wp-block-group orillacart-order__places\">"
-            . self::blocks(OrderAddressesBlock::name(), OrderDeliveryBlock::name())
-            . "</div>\n<!-- /wp:group -->\n"
-            . self::blocks(OrderReturnsBlock::name(), OrderAnswersBlock::name(), OrderAgainBlock::name());
+        return implode("\n", [
+            BlockMarkup::of(
+                OrderThanksBlock::name(),
+                OrderFactsBlock::name(),
+                OrderNoticesBlock::name(),
+                OrderPayNowBlock::name(),
+                OrderDownloadsBlock::name(),
+                OrderItemsBlock::name(),
+                OrderTotalsBlock::name(),
+                OrderMessagesBlock::name(),
+            ),
+            BlockMarkup::group('orillacart-order__places', BlockMarkup::of(OrderAddressesBlock::name(), OrderDeliveryBlock::name())),
+            BlockMarkup::of(OrderReturnsBlock::name(), OrderAnswersBlock::name(), OrderAgainBlock::name()),
+        ]);
     }
 
     public function render(array $attributes, BlockContext $context): string
@@ -48,10 +49,5 @@ final readonly class OrderBlock implements HoldsBlocks
         $order = $this->orderPage->order();
 
         return $order === null ? '' : $this->templates->render('storefront/_order.html.twig', ['order' => $order, 'inside' => $context->inside($this->layout())]);
-    }
-
-    private static function blocks(string ...$names): string
-    {
-        return implode("\n", array_map(static fn(string $name): string => "<!-- wp:{$name} /-->", $names));
     }
 }

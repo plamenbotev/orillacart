@@ -29,6 +29,7 @@ import './listing-blocks';
 import './site-blocks';
 import './cart-blocks';
 import './checkout-blocks';
+import './account-blocks';
 
 type ProductsAttributes = {
 	perPage: number;
@@ -62,10 +63,6 @@ type CategoriesAttributes = {
 };
 
 const notes: Record< string, string > = {
-	'orillacart/account': __(
-		'Customers log in here and see their orders, files and addresses.',
-		'orillacart'
-	),
 	'orillacart/recently-viewed': __(
 		'Shoppers see the products they viewed lately here, which their browser keeps. Product pages show them by themselves.',
 		'orillacart'

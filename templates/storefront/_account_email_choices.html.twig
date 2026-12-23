@@ -1,0 +1,25 @@
+{# The emails the customer wants. newsletter: the words of its box, when there is one to choose; subscribed; newsletter_pending: signed up, the link that confirms it not yet followed; cart_reminders: whether the shop sends them. The other names: AccountOnPage::shown(). #}
+<form class="orillacart-account__emails" data-orillacart-emails novalidate>
+    {% if newsletter %}
+        <p class="orillacart-field orillacart-field--check">
+            <input id="emails-newsletter" type="checkbox" name="newsletter" value="1"{{ subscribed or newsletter_pending ? ' checked' }}>
+            <label for="emails-newsletter">{{ newsletter }}</label>
+        </p>
+        <p class="orillacart-notice" data-orillacart-newsletter-pending{{ newsletter_pending ? '' : ' hidden' }}>{{ __('Check your email: follow the link we sent you to confirm your sign-up for the newsletter.') }}</p>
+    {% endif %}
+    {% if cart_reminders %}
+        <p class="orillacart-field orillacart-field--check">
+            <input id="emails-cart-reminders" type="checkbox" name="cart_reminders" value="1"{{ customer.cart_reminders ?? true ? ' checked' }}>
+            <label for="emails-cart-reminders">{{ __('At checkout, offer to remind me of a cart I leave') }}</label>
+        </p>
+    {% else %}
+        <input type="hidden" name="cart_reminders" value="1">
+    {% endif %}
+    {% if newsletter or cart_reminders %}
+        <p><small>{{ __('Emails about your orders always come.') }}</small></p>
+        <p class="orillacart-message" role="status" data-orillacart-message></p>
+        <button type="submit" class="wp-element-button orillacart-button">{{ __('Save') }}</button>
+    {% else %}
+        <p class="orillacart-empty">{{ __('The shop only emails you about your orders.') }}</p>
+    {% endif %}
+</form>

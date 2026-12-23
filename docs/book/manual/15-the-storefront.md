@@ -115,7 +115,24 @@ to answer. A part with nothing to say for an order, such as *Order downloads* fo
 
 Keep *Pay now* and *Order notices*: they are how a customer pays an order that still waits for its money.
 
-In their account, customers see an order with the shop's own arrangement.
+In their account, customers see the same parts. They are arranged there, on the account page.
+
+### Arranging the account
+
+Edit the account page and click the Customer account block. Its toolbar chooses between **Logged out**, what a
+visitor sees, and **Logged in**, what a customer does.
+
+1. **Logged out** has *Log in*, *Make an account*, *Find an order* and the wishlist, where visitors keep one.
+2. **Logged in** has the *Account menu* and the *Account sections*. Put them in two columns if you want the menu at
+   the side.
+3. Click *Account sections* and choose a section in its toolbar: **Orders**, **One order**, **Downloads**,
+   **Addresses**, **Emails**, **Wishlist**, **Assistants** or **Tax exemption**. Each has its own blocks, and a
+   customer sees the section they pick in the menu.
+
+A part works in any section: put the *Address book* under the *Order list*, if you like. **One order** holds the
+parts of an order that the checkout page has too, arranged by themselves: a line on returns here, a thank-you there.
+
+Keep *Log in* and the *Account menu*: without them customers get neither in nor from one section to another.
 
 ## Filters
 

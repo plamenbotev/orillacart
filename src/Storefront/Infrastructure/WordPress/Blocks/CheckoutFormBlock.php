@@ -23,6 +23,7 @@ use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Shared\WordPress\BlockContext;
+use OrillaCart\Shared\WordPress\BlockMarkup;
 use OrillaCart\Shared\WordPress\HoldsBlocks;
 use OrillaCart\Shipping\Application\Dto\ShippingOptionView;
 use OrillaCart\Storefront\Infrastructure\WordPress\AddressChoices;
@@ -202,7 +203,7 @@ final readonly class CheckoutFormBlock implements HoldsBlocks
             $data,
             array_map(static fn(string $part): string => $part::name(), self::NEEDED),
             fn(): string => $context->inside($this->layout()),
-            static fn(array $names): string => do_blocks(implode('', array_map(static fn(string $name): string => "<!-- wp:{$name} /-->", $names))),
+            static fn(array $names): string => do_blocks(BlockMarkup::of(...$names)),
         );
 
         return $this->templates->render('storefront/_checkout_form.html.twig', ['inside' => $inside] + $data) . ($summary->lines !== [] ? $this->analytics->beginCheckout($summary) : '');

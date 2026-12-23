@@ -20,6 +20,7 @@ import {
 	PanelBody,
 	Placeholder,
 	ToolbarButton,
+	ToolbarDropdownMenu,
 	ToolbarGroup,
 } from '@wordpress/components';
 import { useDispatch, useSelect } from '@wordpress/data';
@@ -97,6 +98,9 @@ const seen = ( blocks: BlockInstance[] ): string[] =>
 		)
 		.flatMap( ( block ) => [ block.name, ...seen( block.innerBlocks ) ] );
 
+/** With more states than these, the toolbar lists them in a menu. */
+const MOST_BUTTONS = 3;
+
 /** The state the page's block shows while it is edited: the others are there, and not seen. */
 const ShownState = createContext< string | null >( null );
 
@@ -153,15 +157,31 @@ export function registerPage(
 				<ShownState.Provider value={ shown }>
 					<BlockControls>
 						<ToolbarGroup>
-							{ names.map( ( state ) => (
-								<ToolbarButton
-									key={ state }
-									isPressed={ shown === state }
-									onClick={ () => show( state ) }
-								>
-									{ states[ state ] }
-								</ToolbarButton>
-							) ) }
+							{ names.length > MOST_BUTTONS ? (
+								<ToolbarDropdownMenu
+									icon={ null }
+									text={ states[ shown ] ?? '' }
+									label={ __(
+										'What to arrange',
+										'orillacart'
+									) }
+									controls={ names.map( ( state ) => ( {
+										title: states[ state ] ?? state,
+										isActive: shown === state,
+										onClick: () => show( state ),
+									} ) ) }
+								/>
+							) : (
+								names.map( ( state ) => (
+									<ToolbarButton
+										key={ state }
+										isPressed={ shown === state }
+										onClick={ () => show( state ) }
+									>
+										{ states[ state ] }
+									</ToolbarButton>
+								) )
+							) }
 						</ToolbarGroup>
 					</BlockControls>
 					<div { ...inside } />
@@ -249,7 +269,10 @@ export function registerState( name: string, look = '' ): void {
 								) }
 							</Notice>
 						) }
-					<div { ...inside } />
+					{ /* A block inside may be a page of its own, or one state of another page's. */ }
+					<ShownState.Provider value={ null }>
+						<div { ...inside } />
+					</ShownState.Provider>
 				</>
 			);
 		},

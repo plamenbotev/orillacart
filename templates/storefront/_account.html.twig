@@ -1,0 +1,8 @@
+{#
+ # What is around the blocks of the account, and what add-ons print after them. inside: the blocks, as WordPress
+ # rendered them; section: the part of a customer's account shown, null for a visitor; me: the customer.
+ #}
+<div class="orillacart-account">
+    {{ inside|raw }}
+    {{ slot('account_after', section, me) }}
+</div>

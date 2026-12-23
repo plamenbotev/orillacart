@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-23T11:09:27+00:00\n"
+"POT-Creation-Date: 2026-12-23T11:32:35+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: orillacart\n"
@@ -337,7 +337,7 @@ msgstr ""
 
 #: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:79
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:68
-#: var/i18n/templates.php:615
+#: var/i18n/templates.php:691
 #: build/admin/blocks.js:1
 #: build/admin/product-editor.js:12
 #: build/admin/product-editor.js:16
@@ -349,9 +349,9 @@ msgstr ""
 #: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:133
 #: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:185
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:69
-#: var/i18n/templates.php:335
-#: var/i18n/templates.php:351
-#: var/i18n/templates.php:469
+#: var/i18n/templates.php:411
+#: var/i18n/templates.php:427
+#: var/i18n/templates.php:545
 #: build/admin/orders.js:38
 #: build/admin/price-rules.js:13
 #: build/admin/price-rules.js:16
@@ -372,10 +372,10 @@ msgstr ""
 #: src/Search/Infrastructure/WordPress/Hooks/CategoryFilterChoice.php:89
 #: var/i18n/templates.php:268
 #: var/i18n/templates.php:284
-#: var/i18n/templates.php:463
-#: var/i18n/templates.php:519
-#: var/i18n/templates.php:784
-#: var/i18n/templates.php:788
+#: var/i18n/templates.php:376
+#: var/i18n/templates.php:380
+#: var/i18n/templates.php:539
+#: var/i18n/templates.php:595
 #: build/admin/emails.js:3
 #: build/admin/forms.js:4
 #: build/admin/home.js:7
@@ -612,7 +612,7 @@ msgstr ""
 
 #: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:212
 #: var/i18n/templates.php:157
-#: var/i18n/templates.php:621
+#: var/i18n/templates.php:697
 #: build/storefront/storefront.js:12
 msgid "In stock"
 msgstr ""
@@ -626,7 +626,7 @@ msgid "Partly out of stock"
 msgstr ""
 
 #: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:215
-#: var/i18n/templates.php:616
+#: var/i18n/templates.php:692
 #: build/storefront/storefront.js:12
 msgid "Out of stock"
 msgstr ""
@@ -776,11 +776,11 @@ msgstr ""
 
 #: src/Catalog/Infrastructure/WordPress/Content/ProductPostType.php:27
 #: src/Storefront/Infrastructure/WordPress/Hooks/ProductTemplate.php:50
-#: var/i18n/templates.php:334
-#: var/i18n/templates.php:339
-#: var/i18n/templates.php:359
-#: var/i18n/templates.php:401
-#: var/i18n/templates.php:532
+#: var/i18n/templates.php:410
+#: var/i18n/templates.php:415
+#: var/i18n/templates.php:435
+#: var/i18n/templates.php:477
+#: var/i18n/templates.php:608
 #: build/admin/blocks.js:1
 #: build/admin/reports.js:8
 #: build/admin/stock.js:1
@@ -916,8 +916,8 @@ msgid "Choose a picture"
 msgstr ""
 
 #: src/Catalog/Infrastructure/WordPress/Hooks/CategoryThumbnail.php:160
-#: var/i18n/templates.php:338
-#: var/i18n/templates.php:781
+#: var/i18n/templates.php:330
+#: var/i18n/templates.php:414
 #: build/admin/blocks.js:3
 #: build/admin/blocks.js:4
 #: build/admin/customers.js:5
@@ -1033,10 +1033,10 @@ msgstr ""
 
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:34
 #: src/Platform/WordPress/Admin/StatusPage.php:20
-#: var/i18n/templates.php:521
-#: var/i18n/templates.php:766
-#: var/i18n/templates.php:786
-#: var/i18n/templates.php:790
+#: var/i18n/templates.php:378
+#: var/i18n/templates.php:382
+#: var/i18n/templates.php:396
+#: var/i18n/templates.php:597
 #: build/admin/coupons.js:13
 #: build/admin/home.js:7
 #: build/admin/orders.js:57
@@ -1059,8 +1059,8 @@ msgstr ""
 
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:37
 #: src/Storefront/Infrastructure/WordPress/Blocks/ProductShareBlock.php:76
-#: var/i18n/templates.php:385
-#: var/i18n/templates.php:733
+#: var/i18n/templates.php:390
+#: var/i18n/templates.php:461
 #: var/i18n/templates.php:825
 #: var/i18n/templates.php:894
 #: build/admin/blocks.js:1
@@ -1073,6 +1073,7 @@ msgstr ""
 
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:38
 #: src/Reviews/Infrastructure/WordPress/CommentReviewStore.php:69
+#: src/Storefront/Infrastructure/WordPress/Blocks/AccountAddressBookBlock.php:40
 #: src/Storefront/Infrastructure/WordPress/OrderOnPage.php:64
 #: var/i18n/templates.php:887
 #: build/admin/customers.js:8
@@ -1107,7 +1108,7 @@ msgid "Billing country"
 msgstr ""
 
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:44
-#: var/i18n/templates.php:505
+#: var/i18n/templates.php:581
 #: var/i18n/templates.php:826
 #: build/admin/customers.js:4
 #: build/admin/orders.js:2
@@ -1122,8 +1123,8 @@ msgstr ""
 
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:46
 #: var/i18n/templates.php:46
-#: var/i18n/templates.php:439
-#: var/i18n/templates.php:510
+#: var/i18n/templates.php:515
+#: var/i18n/templates.php:586
 #: build/admin/blocks.js:5
 #: build/admin/orders.js:4
 #: build/admin/orders.js:54
@@ -1131,7 +1132,7 @@ msgid "Shipping address"
 msgstr ""
 
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:47
-#: var/i18n/templates.php:531
+#: var/i18n/templates.php:607
 #: build/admin/orders.js:4
 #: build/admin/orders.js:54
 #: build/admin/reports.js:10
@@ -1146,16 +1147,16 @@ msgstr ""
 #: var/i18n/templates.php:25
 #: var/i18n/templates.php:89
 #: var/i18n/templates.php:309
-#: var/i18n/templates.php:365
-#: var/i18n/templates.php:444
-#: var/i18n/templates.php:570
+#: var/i18n/templates.php:441
+#: var/i18n/templates.php:520
+#: var/i18n/templates.php:646
 #: build/admin/orders.js:40
 msgid "Subtotal"
 msgstr ""
 
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:50
-#: var/i18n/templates.php:366
-#: var/i18n/templates.php:445
+#: var/i18n/templates.php:442
+#: var/i18n/templates.php:521
 #: build/admin/coupons.js:7
 #: build/admin/coupons.js:13
 #: build/admin/price-rules.js:10
@@ -1167,10 +1168,10 @@ msgstr ""
 #: src/Shipping/Infrastructure/WordPress/Admin/ShippingPage.php:20
 #: var/i18n/templates.php:28
 #: var/i18n/templates.php:312
-#: var/i18n/templates.php:425
-#: var/i18n/templates.php:446
-#: var/i18n/templates.php:573
-#: var/i18n/templates.php:779
+#: var/i18n/templates.php:328
+#: var/i18n/templates.php:501
+#: var/i18n/templates.php:522
+#: var/i18n/templates.php:649
 #: var/i18n/templates.php:901
 #: build/admin/customers.js:10
 #: build/admin/integrations.js:2
@@ -1204,16 +1205,16 @@ msgstr ""
 #: var/i18n/templates.php:300
 #: var/i18n/templates.php:306
 #: var/i18n/templates.php:313
-#: var/i18n/templates.php:337
-#: var/i18n/templates.php:355
-#: var/i18n/templates.php:360
-#: var/i18n/templates.php:402
-#: var/i18n/templates.php:447
-#: var/i18n/templates.php:522
-#: var/i18n/templates.php:533
-#: var/i18n/templates.php:574
-#: var/i18n/templates.php:787
-#: var/i18n/templates.php:791
+#: var/i18n/templates.php:379
+#: var/i18n/templates.php:383
+#: var/i18n/templates.php:413
+#: var/i18n/templates.php:431
+#: var/i18n/templates.php:436
+#: var/i18n/templates.php:478
+#: var/i18n/templates.php:523
+#: var/i18n/templates.php:598
+#: var/i18n/templates.php:609
+#: var/i18n/templates.php:650
 #: build/admin/home.js:7
 #: build/admin/orders.js:38
 #: build/admin/orders.js:41
@@ -1223,10 +1224,10 @@ msgstr ""
 
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:55
 #: var/i18n/templates.php:33
-#: var/i18n/templates.php:495
-#: var/i18n/templates.php:523
-#: var/i18n/templates.php:561
-#: var/i18n/templates.php:578
+#: var/i18n/templates.php:571
+#: var/i18n/templates.php:599
+#: var/i18n/templates.php:637
+#: var/i18n/templates.php:654
 #: build/admin/emails.js:1
 #: build/admin/home.js:1
 #: build/admin/orders.js:2
@@ -1237,7 +1238,7 @@ msgid "Refunded"
 msgstr ""
 
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:56
-#: var/i18n/templates.php:461
+#: var/i18n/templates.php:537
 #: build/admin/orders.js:57
 #: build/admin/settings.js:23
 #: build/admin/setup.js:3
@@ -1246,9 +1247,9 @@ msgstr ""
 
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:57
 #: var/i18n/templates.php:40
-#: var/i18n/templates.php:410
-#: var/i18n/templates.php:524
-#: var/i18n/templates.php:549
+#: var/i18n/templates.php:486
+#: var/i18n/templates.php:600
+#: var/i18n/templates.php:625
 #: var/i18n/templates.php:916
 #: build/admin/orders.js:57
 msgid "Payment"
@@ -1320,8 +1321,8 @@ msgid "Type"
 msgstr ""
 
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:70
-#: var/i18n/templates.php:485
-#: var/i18n/templates.php:715
+#: var/i18n/templates.php:561
+#: var/i18n/templates.php:791
 #: build/admin/product-editor.js:12
 #: build/admin/product-editor.js:16
 msgid "Sale price"
@@ -1480,7 +1481,7 @@ msgstr ""
 #: src/Forms/Infrastructure/WordPress/ServeOrderUpload.php:32
 #: src/Tax/Infrastructure/WordPress/ServeExemptionFile.php:26
 #: src/Tax/Infrastructure/WordPress/ServeExemptionFile.php:32
-#: var/i18n/templates.php:464
+#: var/i18n/templates.php:540
 msgid "File"
 msgstr ""
 
@@ -1802,7 +1803,8 @@ msgid "Unsubscribe %s from our newsletter?"
 msgstr ""
 
 #: src/Notifications/Infrastructure/WordPress/Admin/EmailsPage.php:20
-#: var/i18n/templates.php:746
+#: var/i18n/templates.php:367
+#: build/admin/blocks.js:5
 #: build/admin/emails.js:6
 #: build/admin/integrations.js:2
 #: build/admin/orders.js:54
@@ -1816,7 +1818,8 @@ msgstr ""
 #: src/Ordering/Infrastructure/WordPress/Hooks/OrdersInAdminBar.php:33
 #: src/Platform/Health/HealthStatusReport.php:70
 #: src/Shared/WordPress/MenuGroup.php:27
-#: var/i18n/templates.php:743
+#: var/i18n/templates.php:364
+#: build/admin/blocks.js:5
 #: build/admin/customers.js:11
 #: build/admin/integrations.js:2
 #: build/admin/orders.js:57
@@ -2522,7 +2525,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/Reviews/Infrastructure/WordPress/Admin/ReviewsInComments.php:52
-#: var/i18n/templates.php:700
+#: var/i18n/templates.php:776
 #: var/i18n/templates.php:888
 msgid "Verified buyer"
 msgstr ""
@@ -2716,8 +2719,25 @@ msgstr ""
 msgid "Category"
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Blocks/AccountBlock.php:202
+#: src/Storefront/Infrastructure/WordPress/Blocks/AccountAddressBookBlock.php:40
+#: src/Storefront/Infrastructure/WordPress/OrderOnPage.php:64
+msgid "Example"
+msgstr ""
+
+#: src/Storefront/Infrastructure/WordPress/Blocks/AccountEmailChoicesBlock.php:40
+#: src/Storefront/Infrastructure/WordPress/Blocks/AccountEmailChoicesBlock.php:49
 msgid "The shop's newsletter"
+msgstr ""
+
+#: src/Storefront/Infrastructure/WordPress/Blocks/AccountFilesBlock.php:36
+msgid "An example file"
+msgstr ""
+
+#: src/Storefront/Infrastructure/WordPress/Blocks/AccountFilesBlock.php:36
+#: src/Storefront/Infrastructure/WordPress/CartOnPage.php:109
+#: src/Storefront/Infrastructure/WordPress/CheckoutOnPage.php:110
+#: src/Storefront/Infrastructure/WordPress/OrderOnPage.php:67
+msgid "An example product"
 msgstr ""
 
 #: src/Storefront/Infrastructure/WordPress/Blocks/BreadcrumbsBlock.php:60
@@ -2730,11 +2750,11 @@ msgstr ""
 msgid "You may also need"
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Blocks/CheckoutBlock.php:64
+#: src/Storefront/Infrastructure/WordPress/Blocks/CheckoutBlock.php:65
 msgid "This page shows your order for an hour after you open its link: open the link in your email again."
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Blocks/CheckoutBlock.php:71
+#: src/Storefront/Infrastructure/WordPress/Blocks/CheckoutBlock.php:72
 msgid "There is no order at this address."
 msgstr ""
 
@@ -2785,14 +2805,14 @@ msgstr ""
 msgid "l, F j"
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Blocks/EmptyCartBlock.php:32
+#: src/Storefront/Infrastructure/WordPress/Blocks/EmptyCartBlock.php:30
 #: var/i18n/templates.php:830
 msgid "Your cart is empty."
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Blocks/EmptyCartBlock.php:41
+#: src/Storefront/Infrastructure/WordPress/Blocks/EmptyCartBlock.php:39
 #: var/i18n/templates.php:148
-#: var/i18n/templates.php:794
+#: var/i18n/templates.php:386
 #: var/i18n/templates.php:819
 msgid "Go to the shop"
 msgstr ""
@@ -2818,12 +2838,6 @@ msgstr ""
 msgid "Specifications"
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/CartOnPage.php:109
-#: src/Storefront/Infrastructure/WordPress/CheckoutOnPage.php:110
-#: src/Storefront/Infrastructure/WordPress/OrderOnPage.php:67
-msgid "An example product"
-msgstr ""
-
 #: src/Storefront/Infrastructure/WordPress/CartOnPage.php:110
 #: src/Storefront/Infrastructure/WordPress/CheckoutOnPage.php:111
 #: src/Storefront/Infrastructure/WordPress/OrderOnPage.php:68
@@ -2833,7 +2847,7 @@ msgstr ""
 #: src/Storefront/Infrastructure/WordPress/CheckoutOnPage.php:114
 #: src/Storefront/Infrastructure/WordPress/OrderOnPage.php:70
 #: var/i18n/templates.php:38
-#: var/i18n/templates.php:516
+#: var/i18n/templates.php:592
 msgid "Delivery"
 msgstr ""
 
@@ -3003,7 +3017,7 @@ msgid "One product with its pictures, price and buying form: choose it in the Si
 msgstr ""
 
 #: src/Storefront/Infrastructure/WordPress/Hooks/ShopPatterns.php:62
-#: var/i18n/templates.php:398
+#: var/i18n/templates.php:474
 #: build/admin/blocks.js:5
 msgid "Gift card"
 msgstr ""
@@ -3070,10 +3084,6 @@ msgstr ""
 #: src/Storefront/Infrastructure/WordPress/OptionShopPagesRepository.php:59
 #: src/Storefront/Infrastructure/WordPress/ShopPageLanguages.php:137
 msgid "My account"
-msgstr ""
-
-#: src/Storefront/Infrastructure/WordPress/OrderOnPage.php:64
-msgid "Example"
 msgstr ""
 
 #: src/Storefront/Infrastructure/WordPress/OrderOnPage.php:81
@@ -4610,7 +4620,7 @@ msgid "Another product or variation has the SKU \"%s\"."
 msgstr ""
 
 #: var/i18n/messages.php:462
-#: var/i18n/templates.php:556
+#: var/i18n/templates.php:632
 msgid "Another reason"
 msgstr ""
 
@@ -4663,7 +4673,7 @@ msgid "Businesses in other EU countries with a valid VAT number pay none (revers
 msgstr ""
 
 #: var/i18n/messages.php:478
-#: var/i18n/templates.php:416
+#: var/i18n/templates.php:492
 #: build/admin/settings.js:16
 #: build/admin/setup.js:8
 msgid "Buy now"
@@ -4913,8 +4923,8 @@ msgstr ""
 
 #: var/i18n/messages.php:546
 #: var/i18n/templates.php:282
-#: var/i18n/templates.php:785
-#: var/i18n/templates.php:789
+#: var/i18n/templates.php:377
+#: var/i18n/templates.php:381
 #: build/admin/forms.js:3
 msgid "Date"
 msgstr ""
@@ -5120,7 +5130,7 @@ msgid "How the shop charges %1$s, at the rates in force on %2$s."
 msgstr ""
 
 #: var/i18n/messages.php:604
-#: var/i18n/templates.php:555
+#: var/i18n/templates.php:631
 msgid "I no longer need it"
 msgstr ""
 
@@ -5195,7 +5205,7 @@ msgid "Invoices will say no tax is charged; add the reason the law of your count
 msgstr ""
 
 #: var/i18n/messages.php:626
-#: var/i18n/templates.php:552
+#: var/i18n/templates.php:628
 msgid "It arrived damaged"
 msgstr ""
 
@@ -5204,7 +5214,7 @@ msgid "It does not read as an SVG: the picture is refused."
 msgstr ""
 
 #: var/i18n/messages.php:628
-#: var/i18n/templates.php:554
+#: var/i18n/templates.php:630
 msgid "It is not as described"
 msgstr ""
 
@@ -5213,7 +5223,7 @@ msgid "It is not sold out: you can order it now."
 msgstr ""
 
 #: var/i18n/messages.php:630
-#: var/i18n/templates.php:553
+#: var/i18n/templates.php:629
 msgid "It is not what I ordered"
 msgstr ""
 
@@ -5664,7 +5674,7 @@ msgid "Order emails show with an order: the shop has none yet."
 msgstr ""
 
 #: var/i18n/messages.php:765
-#: var/i18n/templates.php:417
+#: var/i18n/templates.php:493
 #: build/admin/settings.js:16
 #: build/admin/setup.js:8
 msgid "Order with obligation to pay"
@@ -5725,7 +5735,7 @@ msgid "Pictures cannot be taken here; send a PDF."
 msgstr ""
 
 #: var/i18n/messages.php:784
-#: var/i18n/templates.php:418
+#: var/i18n/templates.php:494
 #: build/admin/settings.js:16
 #: build/admin/setup.js:8
 msgid "Place order"
@@ -8212,9 +8222,9 @@ msgstr ""
 #. translators: %s: the discount that gave the item, by its description or code.
 #: var/i18n/templates.php:18
 #: var/i18n/templates.php:307
-#: var/i18n/templates.php:341
-#: var/i18n/templates.php:404
-#: var/i18n/templates.php:535
+#: var/i18n/templates.php:417
+#: var/i18n/templates.php:480
+#: var/i18n/templates.php:611
 #: build/admin/orders.js:39
 #, php-format,js-format
 msgid "Free with %s"
@@ -8222,9 +8232,9 @@ msgstr ""
 
 #: var/i18n/templates.php:19
 #: var/i18n/templates.php:308
-#: var/i18n/templates.php:342
-#: var/i18n/templates.php:405
-#: var/i18n/templates.php:536
+#: var/i18n/templates.php:418
+#: var/i18n/templates.php:481
+#: var/i18n/templates.php:612
 #: build/admin/coupons.js:4
 #: build/admin/price-rules.js:4
 msgid "Free gift"
@@ -8238,16 +8248,16 @@ msgid "%d on backorder"
 msgstr ""
 
 #: var/i18n/templates.php:22
-#: var/i18n/templates.php:345
-#: var/i18n/templates.php:406
-#: var/i18n/templates.php:539
+#: var/i18n/templates.php:421
+#: var/i18n/templates.php:482
+#: var/i18n/templates.php:615
 #: build/admin/orders.js:39
 msgid "Holds"
 msgstr ""
 
 #. translators: %d: how many of the item
 #: var/i18n/templates.php:24
-#: var/i18n/templates.php:541
+#: var/i18n/templates.php:617
 #, php-format
 msgid "%d refunded"
 msgstr ""
@@ -8255,7 +8265,7 @@ msgstr ""
 #. translators: %s: coupon code
 #: var/i18n/templates.php:26
 #: var/i18n/templates.php:310
-#: var/i18n/templates.php:571
+#: var/i18n/templates.php:647
 #: build/admin/coupons.js:6
 #: build/admin/price-rules.js:12
 #, php-format,js-format
@@ -8264,8 +8274,8 @@ msgstr ""
 
 #: var/i18n/templates.php:27
 #: var/i18n/templates.php:311
-#: var/i18n/templates.php:572
-#: var/i18n/templates.php:659
+#: var/i18n/templates.php:648
+#: var/i18n/templates.php:735
 #: build/admin/coupons.js:4
 #: build/admin/orders.js:41
 #: build/admin/price-rules.js:4
@@ -8273,7 +8283,7 @@ msgid "Free shipping"
 msgstr ""
 
 #: var/i18n/templates.php:30
-#: var/i18n/templates.php:448
+#: var/i18n/templates.php:524
 msgid "To pay"
 msgstr ""
 
@@ -8281,9 +8291,9 @@ msgstr ""
 #: var/i18n/templates.php:32
 #: var/i18n/templates.php:302
 #: var/i18n/templates.php:315
-#: var/i18n/templates.php:372
-#: var/i18n/templates.php:450
-#: var/i18n/templates.php:577
+#: var/i18n/templates.php:448
+#: var/i18n/templates.php:526
+#: var/i18n/templates.php:653
 #, php-format
 msgid "Including %1$s (%2$s%%)"
 msgstr ""
@@ -8300,38 +8310,38 @@ msgid "follow it"
 msgstr ""
 
 #: var/i18n/templates.php:37
-#: var/i18n/templates.php:515
+#: var/i18n/templates.php:591
 msgid "Parcels:"
 msgstr ""
 
 #: var/i18n/templates.php:39
-#: var/i18n/templates.php:517
+#: var/i18n/templates.php:593
 #: build/admin/orders.js:4
 #: build/admin/orders.js:54
 msgid "Pickup point"
 msgstr ""
 
 #: var/i18n/templates.php:41
-#: var/i18n/templates.php:525
+#: var/i18n/templates.php:601
 msgid "reverse charge: no VAT"
 msgstr ""
 
 #: var/i18n/templates.php:42
-#: var/i18n/templates.php:526
+#: var/i18n/templates.php:602
 msgid "Import VAT and duties may be due on delivery."
 msgstr ""
 
 #. translators: %s: the customer's exemption certificate's number
 #: var/i18n/templates.php:44
 #: var/i18n/templates.php:325
-#: var/i18n/templates.php:528
+#: var/i18n/templates.php:604
 #, php-format
 msgid "Sold without tax under exemption certificate %s"
 msgstr ""
 
 #: var/i18n/templates.php:45
-#: var/i18n/templates.php:378
-#: var/i18n/templates.php:508
+#: var/i18n/templates.php:454
+#: var/i18n/templates.php:584
 #: build/admin/blocks.js:5
 #: build/admin/orders.js:4
 #: build/admin/orders.js:54
@@ -8381,7 +8391,7 @@ msgid "Choose your password to make your account."
 msgstr ""
 
 #: var/i18n/templates.php:58
-#: var/i18n/templates.php:723
+#: var/i18n/templates.php:344
 msgid "Choose your password"
 msgstr ""
 
@@ -8412,10 +8422,11 @@ msgid "Someone asked for an account with this email, which has one. Log in to it
 msgstr ""
 
 #: var/i18n/templates.php:67
-#: var/i18n/templates.php:389
-#: var/i18n/templates.php:722
-#: var/i18n/templates.php:728
+#: var/i18n/templates.php:361
+#: var/i18n/templates.php:465
+#: var/i18n/templates.php:798
 #: var/i18n/templates.php:898
+#: build/admin/blocks.js:5
 #: build/storefront/storefront.js:16
 msgid "Log in"
 msgstr ""
@@ -8588,12 +8599,12 @@ msgid "%1$s (%2$s) sent a certificate, with a copy of it. Their orders are taxed
 msgstr ""
 
 #: var/i18n/templates.php:118
-#: var/i18n/templates.php:763
+#: var/i18n/templates.php:393
 msgid "Certificate"
 msgstr ""
 
 #: var/i18n/templates.php:119
-#: var/i18n/templates.php:764
+#: var/i18n/templates.php:394
 msgid "States"
 msgstr ""
 
@@ -8831,7 +8842,7 @@ msgstr ""
 #: var/i18n/templates.php:194
 #: var/i18n/templates.php:204
 #: var/i18n/templates.php:232
-#: var/i18n/templates.php:546
+#: var/i18n/templates.php:622
 #: build/admin/blocks.js:5
 msgid "Pay now"
 msgstr ""
@@ -8857,7 +8868,7 @@ msgid "[%1$s] We received your order #%2$s"
 msgstr ""
 
 #: var/i18n/templates.php:201
-#: var/i18n/templates.php:569
+#: var/i18n/templates.php:645
 msgid "Thank you for your order"
 msgstr ""
 
@@ -8971,7 +8982,7 @@ msgid "[%1$s] The link to your order #%2$s"
 msgstr ""
 
 #: var/i18n/templates.php:239
-#: var/i18n/templates.php:400
+#: var/i18n/templates.php:476
 msgid "Your order"
 msgstr ""
 
@@ -9093,12 +9104,12 @@ msgid "Print or save as PDF"
 msgstr ""
 
 #: var/i18n/templates.php:279
-#: var/i18n/templates.php:529
+#: var/i18n/templates.php:605
 msgid "Credit note"
 msgstr ""
 
 #: var/i18n/templates.php:280
-#: var/i18n/templates.php:530
+#: var/i18n/templates.php:606
 msgid "Invoice"
 msgstr ""
 
@@ -9181,10 +9192,10 @@ msgid "Refund of order #%s"
 msgstr ""
 
 #: var/i18n/templates.php:304
-#: var/i18n/templates.php:336
-#: var/i18n/templates.php:352
-#: var/i18n/templates.php:599
-#: var/i18n/templates.php:605
+#: var/i18n/templates.php:412
+#: var/i18n/templates.php:428
+#: var/i18n/templates.php:675
+#: var/i18n/templates.php:681
 #: build/admin/orders.js:3
 #: build/admin/orders.js:4
 #: build/admin/orders.js:38
@@ -9232,137 +9243,32 @@ msgid "Bank details"
 msgstr ""
 
 #: var/i18n/templates.php:327
-msgid "Turn on JavaScript in your browser to change the cart and check out."
+#: build/admin/customers.js:10
+msgid "Billing"
 msgstr ""
 
-#. translators: %s: country name
 #: var/i18n/templates.php:329
-#, php-format
-msgid "Estimated for delivery to %s. Checkout works out tax and shipping for your address."
-msgstr ""
-
-#: var/i18n/templates.php:330
-msgid "Taxes and shipping are added at checkout."
+#: var/i18n/templates.php:538
+#: build/admin/customers.js:5
+#: build/admin/gift-cards.js:2
+#: build/admin/reports.js:8
+#: build/admin/settings.js:8
+#: build/admin/stock.js:1
+msgid "Change"
 msgstr ""
 
 #: var/i18n/templates.php:331
-msgid "Continue shopping"
+msgid "You have no saved addresses yet: checkout saves the ones you order with."
 msgstr ""
 
 #: var/i18n/templates.php:332
-msgid "Change the cart as marked above to check out."
+#: build/admin/customers.js:10
+msgid "Add an address"
 msgstr ""
 
 #: var/i18n/templates.php:333
-#: var/i18n/templates.php:834
-msgid "Check out"
-msgstr ""
-
-#. translators: %d: how many of the item wait for stock
-#: var/i18n/templates.php:344
-#: var/i18n/templates.php:408
-#: var/i18n/templates.php:538
-#, php-format
-msgid "%d on backorder: they ship when back in stock"
-msgstr ""
-
-#: var/i18n/templates.php:346
-msgid "This is no longer for sale; remove it to check out."
-msgstr ""
-
-#: var/i18n/templates.php:347
-msgid "Its choices changed: remove it and add it again."
-msgstr ""
-
-#. translators: %d: how many are in stock
-#: var/i18n/templates.php:349
-#, php-format
-msgid "Only %d in stock; lower the quantity to check out."
-msgstr ""
-
-#: var/i18n/templates.php:350
-msgid "Out of stock; remove it to check out."
-msgstr ""
-
-#. translators: %s: product name
-#: var/i18n/templates.php:354
-#, php-format
-msgid "Quantity of %s"
-msgstr ""
-
-#: var/i18n/templates.php:356
-msgid "Free"
-msgstr ""
-
-#. translators: %s: what is removed: a product, an attribute or a gift card
-#. translators: %s: a filter chosen, such as "Size: M"
-#. translators: %s: a role's name
-#: var/i18n/templates.php:358
-#: var/i18n/templates.php:395
-#: var/i18n/templates.php:816
-#: build/admin/attribute-sets.js:4
-#: build/admin/product-editor.js:4
-#: build/admin/settings.js:11
-#, php-format,js-format
-msgid "Remove %s"
-msgstr ""
-
-#. translators: 1: the least order, 2: how much more is needed
-#: var/i18n/templates.php:362
-#: var/i18n/templates.php:453
-#, php-format
-msgid "Orders start at %1$s. Add %2$s more to order."
-msgstr ""
-
-#. translators: %s: an amount of money
-#: var/i18n/templates.php:364
 #: var/i18n/templates.php:455
-#, php-format
-msgid "Add %s more to your order for free shipping."
-msgstr ""
-
-#: var/i18n/templates.php:367
-msgid "Shipping (estimated)"
-msgstr ""
-
-#. translators: 1: tax name, 2: its rate
-#: var/i18n/templates.php:369
-#, php-format
-msgid "%1$s (%2$s%%, estimated)"
-msgstr ""
-
-#: var/i18n/templates.php:370
-msgid "Estimated total"
-msgstr ""
-
-#: var/i18n/templates.php:373
-msgid "Save these addresses for next time"
-msgstr ""
-
-#: var/i18n/templates.php:374
-#: var/i18n/templates.php:742
-#: build/admin/blocks.js:5
-#: build/admin/orders.js:4
-#: build/admin/orders.js:7
-#: build/admin/settings.js:16
-msgid "Account"
-msgstr ""
-
-#: var/i18n/templates.php:375
-msgid "An account comes with your order, so you can follow it and download what you buy: we email you a link to choose its password."
-msgstr ""
-
-#: var/i18n/templates.php:376
-msgid "Make an account with this order"
-msgstr ""
-
-#: var/i18n/templates.php:377
-msgid "We email you a link to choose its password."
-msgstr ""
-
-#: var/i18n/templates.php:379
-#: var/i18n/templates.php:509
-#: var/i18n/templates.php:795
+#: var/i18n/templates.php:585
 #: build/admin/integrations.js:9
 #: build/admin/integrations.js:11
 #: build/admin/settings.js:13
@@ -9372,1132 +9278,81 @@ msgstr ""
 msgid "Address"
 msgstr ""
 
-#: var/i18n/templates.php:380
-msgid "VAT or tax number (businesses)"
+#: var/i18n/templates.php:334
+msgid "Use for billing"
 msgstr ""
 
-#: var/i18n/templates.php:381
-msgid "It goes on your invoice. Businesses in another EU country with a valid VAT number buy without VAT."
+#: var/i18n/templates.php:335
+msgid "Use for shipping"
 msgstr ""
 
-#: var/i18n/templates.php:382
-msgid "Your reference (businesses)"
+#: var/i18n/templates.php:336
+#: build/admin/customers.js:10
+msgid "Save address"
 msgstr ""
 
-#: var/i18n/templates.php:383
-msgid "Optional: your purchase order number, or the Leitweg-ID of a German public body. It goes on your invoice."
-msgstr ""
-
-#: var/i18n/templates.php:384
-#: build/admin/blocks.js:5
-msgid "Contact"
-msgstr ""
-
-#: var/i18n/templates.php:386
-msgid "Remind me once about my cart if I leave without ordering"
-msgstr ""
-
-#: var/i18n/templates.php:387
-#: var/i18n/templates.php:545
-#: var/i18n/templates.php:773
-msgid "Check your email: follow the link we sent you to confirm your sign-up for the newsletter."
-msgstr ""
-
-#: var/i18n/templates.php:388
-msgid "Have an account?"
-msgstr ""
-
-#: var/i18n/templates.php:390
-msgid "Turn on JavaScript in your browser to check out: the shipping, the taxes and the payment depend on your address."
-msgstr ""
-
-#: var/i18n/templates.php:391
-msgid "Buying without tax, for resale or as a nonprofit? Send your certificate"
-msgstr ""
-
-#. translators: %s: the order's total, with its currency
-#: var/i18n/templates.php:393
-#: build/storefront/storefront.js:3
-#, php-format,js-format
-msgid "Total: %s"
-msgstr ""
-
-#. translators: %s: an amount of money
-#: var/i18n/templates.php:397
-#, php-format
-msgid "Pay with my store credit (%s)"
-msgstr ""
-
-#: var/i18n/templates.php:399
-#: var/i18n/templates.php:460
-msgid "Apply"
-msgstr ""
-
-#: var/i18n/templates.php:409
-msgid "Notes about your order"
-msgstr ""
-
-#. translators: %s: an amount of money
-#: var/i18n/templates.php:412
-#, php-format
-msgid "(+ %s fee)"
-msgstr ""
-
-#: var/i18n/templates.php:413
-msgid "There is no way to pay for an order to this address."
-msgstr ""
-
-#: var/i18n/templates.php:414
-msgid "Your order ships from abroad: import VAT and duties may be due on delivery, paid to the carrier or customs."
-msgstr ""
-
-#: var/i18n/templates.php:415
-msgid "Reverse charge: your business accounts for the VAT, so none is charged."
-msgstr ""
-
-#. translators: %s: a link to the shop's page on the right of withdrawal
-#: var/i18n/templates.php:420
-#, php-format
-msgid "You may withdraw from the purchase: see the %s."
-msgstr ""
-
-#: var/i18n/templates.php:421
-msgid "right of withdrawal"
-msgstr ""
-
-#: var/i18n/templates.php:422
-#: build/admin/orders.js:4
-#: build/admin/settings.js:16
-msgid "Shipping and payment"
-msgstr ""
-
-#: var/i18n/templates.php:423
-msgid "Back to the cart"
-msgstr ""
-
-#: var/i18n/templates.php:424
-msgid "Saved addresses"
-msgstr ""
-
-#. translators: %s: an amount of money
-#: var/i18n/templates.php:427
-#, php-format
-msgid "Delivery to this address needs an order of at least %s."
-msgstr ""
-
-#: var/i18n/templates.php:428
-msgid "We cannot ship your order to this address."
-msgstr ""
-
-#: var/i18n/templates.php:429
-msgid "Enter your address to see the ways to ship."
-msgstr ""
-
-#: var/i18n/templates.php:430
-msgid "Day of delivery"
-msgstr ""
-
-#: var/i18n/templates.php:431
-msgid "Whenever the courier comes"
-msgstr ""
-
-#: var/i18n/templates.php:432
-msgid "Time of delivery"
-msgstr ""
-
-#. translators: %s: a time of day, such as 09:00–12:00
-#: var/i18n/templates.php:434
-#, php-format
-msgid "%s (fully booked)"
-msgstr ""
-
-#: var/i18n/templates.php:435
-msgid "There is no day left to deliver on soon. Choose another way to ship."
-msgstr ""
-
-#: var/i18n/templates.php:436
-msgid "Pick it up from"
-msgstr ""
-
-#: var/i18n/templates.php:437
-msgid "Choose an office or locker"
-msgstr ""
-
-#: var/i18n/templates.php:438
-#: build/admin/orders.js:4
-msgid "Ship to a different address"
-msgstr ""
-
-#. translators: %s: a link to the shop's terms of sale
-#: var/i18n/templates.php:441
-#, php-format
-msgid "I accept the %s."
-msgstr ""
-
-#: var/i18n/templates.php:442
-msgid "terms of sale"
-msgstr ""
-
-#: var/i18n/templates.php:443
-msgid "I accept the terms of sale."
-msgstr ""
-
-#: var/i18n/templates.php:451
-msgid "Tax and shipping are estimated until you enter your address."
-msgstr ""
-
-#: var/i18n/templates.php:456
-#: var/i18n/templates.php:628
-msgid "free shipping"
-msgstr ""
-
-#. translators: %s: coupon code
-#: var/i18n/templates.php:458
-#, php-format
-msgid "Remove the code %s"
-msgstr ""
-
-#: var/i18n/templates.php:459
-#: build/admin/blocks.js:5
-msgid "Coupon code"
-msgstr ""
-
-#: var/i18n/templates.php:462
-#: var/i18n/templates.php:780
-#: build/admin/customers.js:5
-#: build/admin/gift-cards.js:2
-#: build/admin/reports.js:8
-#: build/admin/settings.js:8
-#: build/admin/stock.js:1
-msgid "Change"
-msgstr ""
-
-#: var/i18n/templates.php:465
-#: build/admin/orders.js:9
-msgid "Downloads left"
-msgstr ""
-
-#: var/i18n/templates.php:466
-msgid "Available until"
-msgstr ""
-
-#: var/i18n/templates.php:467
-msgid "No limit"
-msgstr ""
-
-#: var/i18n/templates.php:468
-msgid "No end"
-msgstr ""
-
-#: var/i18n/templates.php:470
-#: build/admin/price-rules.js:18
-#: build/admin/reports.js:11
-#: build/admin/shipping.js:10
-#: build/admin/stock.js:1
-msgid "From"
-msgstr ""
-
-#: var/i18n/templates.php:471
-#: build/admin/reports.js:11
-#: build/admin/shipping.js:10
-msgid "To"
-msgstr ""
-
-#: var/i18n/templates.php:472
-msgid "Availability"
-msgstr ""
-
-#: var/i18n/templates.php:473
-#: var/i18n/templates.php:812
-msgid "In stock only"
-msgstr ""
-
-#: var/i18n/templates.php:474
-msgid "Clear the filters"
-msgstr ""
-
-#: var/i18n/templates.php:475
-msgid "Your order ships free."
-msgstr ""
-
-#. translators: %s: an amount of money
-#: var/i18n/templates.php:477
-#, php-format
-msgid "Spend %s more for free shipping."
-msgstr ""
-
-#: var/i18n/templates.php:478
-msgid "Towards free shipping"
-msgstr ""
-
-#. translators: 1: what the items come to, 2: the order value that ships free
-#. translators: 1: what the items come to, 2: the order value the promotion takes
-#: var/i18n/templates.php:480
-#: var/i18n/templates.php:694
-#, php-format
-msgid "%1$s of %2$s"
-msgstr ""
-
-#: var/i18n/templates.php:481
-msgid "Ask us for the price"
-msgstr ""
-
-#. translators: %s: the lowest price
-#: var/i18n/templates.php:483
-#, php-format
-msgid "From %s"
-msgstr ""
-
-#: var/i18n/templates.php:484
-#: var/i18n/templates.php:714
-msgid "Regular price"
-msgstr ""
-
-#. translators: %s: a price
-#: var/i18n/templates.php:487
-#: var/i18n/templates.php:717
-#, php-format
-msgid "Lowest price in the last 30 days: %s"
-msgstr ""
-
-#: var/i18n/templates.php:488
-msgid "Waiting for payment"
-msgstr ""
-
-#: var/i18n/templates.php:489
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-#: build/admin/orders.js:55
-msgid "On hold"
-msgstr ""
-
-#: var/i18n/templates.php:490
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "Processing"
-msgstr ""
-
-#: var/i18n/templates.php:491
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-#: build/admin/orders.js:57
-#: build/admin/product-editor.js:16
-msgid "Shipped"
-msgstr ""
-
-#: var/i18n/templates.php:492
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "Completed"
-msgstr ""
-
-#: var/i18n/templates.php:493
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-#: build/admin/orders.js:9
-msgid "Cancelled"
-msgstr ""
-
-#: var/i18n/templates.php:494
-#: build/admin/emails.js:1
-#: build/admin/home.js:1
-#: build/admin/orders.js:2
-msgid "Payment failed"
-msgstr ""
-
-#: var/i18n/templates.php:496
-#: var/i18n/templates.php:731
-#: build/admin/customers.js:4
-#: build/admin/orders.js:2
-msgid "First name"
-msgstr ""
-
-#: var/i18n/templates.php:497
-#: var/i18n/templates.php:732
-#: build/admin/customers.js:4
-#: build/admin/orders.js:2
-msgid "Last name"
-msgstr ""
-
-#: var/i18n/templates.php:498
-msgid "Street address"
-msgstr ""
-
-#: var/i18n/templates.php:499
-#: build/admin/customers.js:4
-#: build/admin/orders.js:2
-#: build/admin/setup.js:3
-msgid "City"
-msgstr ""
-
-#: var/i18n/templates.php:500
-#: build/admin/customers.js:4
-#: build/admin/orders.js:2
-#: build/admin/setup.js:3
-msgid "Postcode"
-msgstr ""
-
-#: var/i18n/templates.php:501
-#: build/admin/customers.js:4
-#: build/admin/orders.js:2
-#: build/admin/orders.js:51
-#: build/admin/orders.js:57
-#: build/admin/reports.js:8
-#: build/admin/tax.js:3
-#: build/admin/tax.js:10
-msgid "Country"
-msgstr ""
-
-#: var/i18n/templates.php:502
-#: build/admin/setup.js:3
-msgid "Choose a country"
-msgstr ""
-
-#: var/i18n/templates.php:503
-#: build/admin/customers.js:4
-#: build/admin/forms.js:5
-#: build/admin/orders.js:2
-#: build/admin/orders.js:51
-#: build/admin/reports.js:8
-#: build/admin/tax.js:9
-#: build/admin/tax.js:10
-msgid "State"
-msgstr ""
-
-#: var/i18n/templates.php:504
-#: build/admin/tax.js:9
-msgid "Choose a state"
-msgstr ""
-
-#: var/i18n/templates.php:506
-msgid "Leave this empty"
-msgstr ""
-
-#: var/i18n/templates.php:507
-#: build/admin/blocks.js:2
-#: build/admin/blocks.js:4
-msgid "Choose"
-msgstr ""
-
-#: var/i18n/templates.php:511
-msgid "Order these again"
-msgstr ""
-
-#: var/i18n/templates.php:512
-#: build/admin/orders.js:54
-msgid "Other details"
-msgstr ""
-
-#: var/i18n/templates.php:513
-#: build/admin/orders.js:9
-msgid "Shipments"
-msgstr ""
-
-#: var/i18n/templates.php:514
-#: build/admin/orders.js:10
-msgid "Follow it"
-msgstr ""
-
-#: var/i18n/templates.php:518
-#: var/i18n/templates.php:744
-#: build/admin/orders.js:8
-#: build/admin/orders.js:55
-#: build/admin/product-editor.js:16
-msgid "Downloads"
-msgstr ""
-
-#: var/i18n/templates.php:520
-#: build/admin/home.js:7
-#: build/admin/orders.js:57
-msgid "Placed"
-msgstr ""
-
-#: var/i18n/templates.php:542
-msgid "Review it"
-msgstr ""
-
-#: var/i18n/templates.php:543
-msgid "Your note"
-msgstr ""
-
-#: var/i18n/templates.php:544
-msgid "Messages from the shop"
-msgstr ""
-
-#: var/i18n/templates.php:547
-msgid "The payment did not go through. Try again, with the same or another way to pay."
-msgstr ""
-
-#: var/i18n/templates.php:548
-msgid "The order waits for its payment. Pay it now, or choose another way to pay."
-msgstr ""
-
-#. translators: %s: the order's total
-#: var/i18n/templates.php:551
-#, php-format
-msgid "Pay %s"
-msgstr ""
-
-#: var/i18n/templates.php:557
-msgid "Asked; the shop will answer"
-msgstr ""
-
-#: var/i18n/templates.php:558
-msgid "Approved: send the items back"
-msgstr ""
-
-#: var/i18n/templates.php:559
-#: build/admin/customers.js:5
-#: build/admin/orders.js:15
-msgid "Refused"
-msgstr ""
-
-#: var/i18n/templates.php:560
-#: build/admin/orders.js:15
-msgid "The items came back"
-msgstr ""
-
-#: var/i18n/templates.php:562
-#: build/admin/integrations.js:2
-#: build/admin/orders.js:15
-msgid "Returns"
-msgstr ""
-
-#. translators: %s: a date
-#: var/i18n/templates.php:564
-#, php-format
-msgid "You may ask to send items back until %s."
-msgstr ""
-
-#: var/i18n/templates.php:565
-#: build/admin/customers.js:5
-#: build/admin/gift-cards.js:2
-#: build/admin/stock.js:1
-msgid "Why"
-msgstr ""
-
-#: var/i18n/templates.php:566
-msgid "Anything to add"
-msgstr ""
-
-#: var/i18n/templates.php:567
-msgid "Ask to return these items"
-msgstr ""
-
-#: var/i18n/templates.php:568
-msgid "Your order was not completed"
-msgstr ""
-
-#: var/i18n/templates.php:575
-msgid "Paid the way you chose"
-msgstr ""
-
-#: var/i18n/templates.php:579
-msgid "Product pages"
-msgstr ""
-
-#: var/i18n/templates.php:580
-#: build/admin/settings.js:4
-#: build/admin/stock.js:5
-msgid "Previous"
-msgstr ""
-
-#: var/i18n/templates.php:581
-#: build/admin/settings.js:4
-#: build/admin/stock.js:6
-msgid "Next"
-msgstr ""
-
-#: var/i18n/templates.php:582
-#: var/i18n/templates.php:586
-#: build/admin/orders.js:57
-msgid "Details"
-msgstr ""
-
-#: var/i18n/templates.php:583
-#: var/i18n/templates.php:595
-#: var/i18n/templates.php:597
-#: var/i18n/templates.php:617
-#: build/admin/product-editor.js:5
-#: build/storefront/storefront.js:13
-msgid "Not available"
-msgstr ""
-
-#: var/i18n/templates.php:584
-#: var/i18n/templates.php:600
-msgid "Add to cart"
-msgstr ""
-
-#: var/i18n/templates.php:585
-msgid "Choose options"
-msgstr ""
-
-#: var/i18n/templates.php:587
-msgid "Files you get"
-msgstr ""
-
-#: var/i18n/templates.php:588
-msgid "In the box"
-msgstr ""
-
-#: var/i18n/templates.php:589
-msgid "Email me when it is back"
-msgstr ""
-
-#: var/i18n/templates.php:590
-msgid "Tell me"
-msgstr ""
-
-#: var/i18n/templates.php:591
-msgid "Choose an option"
-msgstr ""
-
-#: var/i18n/templates.php:592
-#: var/i18n/templates.php:596
-#: build/admin/orders.js:4
-#: build/admin/product-editor.js:16
-#: build/admin/settings.js:25
-msgid "None"
-msgstr ""
-
-#. translators: %s: product or option name
-#: var/i18n/templates.php:594
-#, php-format
-msgid "Add %s"
-msgstr ""
-
-#: var/i18n/templates.php:598
-msgid "Sending a file needs JavaScript in your browser."
-msgstr ""
-
-#: var/i18n/templates.php:601
-#: build/storefront/storefront.js:14
-msgid "Save to wishlist"
-msgstr ""
-
-#. translators: %d: image number
-#: var/i18n/templates.php:603
-#, php-format
-msgid "Show image %d"
-msgstr ""
-
-#: var/i18n/templates.php:604
-msgid "Buy more, pay less"
-msgstr ""
-
-#: var/i18n/templates.php:606
-msgid "Price each"
-msgstr ""
-
-#. translators: %d: quantity
-#: var/i18n/templates.php:608
-#, php-format
-msgid "%d or more"
-msgstr ""
-
-#. translators: %d: how many reviews
-#: var/i18n/templates.php:610
-#: var/i18n/templates.php:878
-#, php-format
-msgid "%d review"
-msgid_plural "%d reviews"
-msgstr[0] ""
-msgstr[1] ""
-
-#: var/i18n/templates.php:611
-msgid "Share"
-msgstr ""
-
-#: var/i18n/templates.php:612
-msgid "Share…"
-msgstr ""
-
-#: var/i18n/templates.php:613
-#: build/admin/blocks.js:1
-msgid "Copy link"
-msgstr ""
-
-#: var/i18n/templates.php:614
-msgid "(opens in a new tab)"
-msgstr ""
-
-#: var/i18n/templates.php:618
-#: build/storefront/storefront.js:12
-msgid "On backorder: ships when it is back in stock"
-msgstr ""
-
-#. translators: %d: how many are in stock
-#: var/i18n/templates.php:620
-#: build/storefront/storefront.js:13
-#, php-format,js-format
-msgid "%d in stock"
-msgstr ""
-
-#. translators: %s: a percentage, such as 10
-#: var/i18n/templates.php:623
-#: var/i18n/templates.php:654
-#, php-format
-msgid "%s%% off"
-msgstr ""
-
-#. translators: %s: an amount of money
-#. translators: %s: amount
-#: var/i18n/templates.php:625
-#: build/admin/price-rules.js:20
-#, php-format,js-format
-msgid "%s off"
-msgstr ""
-
-#. translators: %s: an amount of money taken off each item
-#: var/i18n/templates.php:627
-#: var/i18n/templates.php:658
-#, php-format
-msgid "%s off each"
-msgstr ""
-
-#. translators: 1: how many items, 2: the products or categories they are from
-#: var/i18n/templates.php:630
-#, php-format
-msgid "%1$d of %2$s free"
-msgstr ""
-
-#. translators: 1: how many items, 2: the products or categories they are from, 3: a percentage
-#: var/i18n/templates.php:632
-#, php-format
-msgid "%1$d of %2$s at %3$s%% off"
-msgstr ""
-
-#. translators: %d: how many items
-#: var/i18n/templates.php:634
-#, php-format
-msgid "%d free"
-msgid_plural "%d free"
-msgstr[0] ""
-msgstr[1] ""
-
-#. translators: 1: how many items, 2: a percentage
-#: var/i18n/templates.php:636
-#, php-format
-msgid "%1$d at %2$s%% off"
-msgstr ""
-
-#. translators: 1: how many of the gift, 2: the gift, a product's name
-#: var/i18n/templates.php:638
-#, php-format
-msgid "a free %2$s"
-msgid_plural "%1$d free of %2$s"
-msgstr[0] ""
-msgstr[1] ""
-
-#. translators: 1: how many items, 2: an amount of money, the price of each
-#: var/i18n/templates.php:640
-#, php-format
-msgid "Buy %1$d or more: %2$s each"
-msgstr ""
-
-#. translators: %d: how many items
-#: var/i18n/templates.php:642
-#, php-format
-msgid "Buy %d or more: less each"
-msgstr ""
-
-#. translators: 1: how many of the gift, 2: the gift, a product's name
-#: var/i18n/templates.php:644
-#, php-format
-msgid "Free %2$s"
-msgid_plural "%1$d × %2$s free"
-msgstr[0] ""
-msgstr[1] ""
-
-#. translators: 1: how many to buy, 2: how many it gives, 3: the products or categories those are from
-#: var/i18n/templates.php:646
-#, php-format
-msgid "Buy %1$d, get %2$d of %3$s free"
-msgstr ""
-
-#. translators: 1: how many to buy, 2: how many it gives, 3: the products or categories those are from, 4: a percentage
-#: var/i18n/templates.php:648
-#, php-format
-msgid "Buy %1$d, get %2$d of %3$s at %4$s%% off"
-msgstr ""
-
-#. translators: 1: how many to buy, 2: how many it gives
-#. translators: 1: how many to buy, 2: how many free
-#: var/i18n/templates.php:650
-#: build/admin/coupons.js:12
-#: build/admin/price-rules.js:9
-#, php-format,js-format
-msgid "Buy %1$d, get %2$d free"
-msgstr ""
-
-#. translators: 1: how many to buy, 2: how many it gives, 3: a percentage
-#: var/i18n/templates.php:652
-#, php-format
-msgid "Buy %1$d, get %2$d at %3$s%% off"
-msgstr ""
-
-#. translators: %s: an amount of money
-#: var/i18n/templates.php:656
-#, php-format
-msgid "%s off your order"
-msgstr ""
-
-#. translators: 1: a deal, such as 10% off, 2: an amount of money
-#: var/i18n/templates.php:661
-#, php-format
-msgid "%1$s on orders of %2$s or more"
-msgstr ""
-
-#. translators: 1: a deal, such as 10% off, 2: how many items
-#: var/i18n/templates.php:663
-#, php-format
-msgid "%1$s when you buy %2$d or more"
-msgstr ""
-
-#. translators: 1: how many items, 2: the categories or brands they are from
-#: var/i18n/templates.php:665
-#, php-format
-msgid "%1$d more item from %2$s"
-msgid_plural "%1$d more items from %2$s"
-msgstr[0] ""
-msgstr[1] ""
-
-#. translators: 1: how many items, 2: the products, by name
-#: var/i18n/templates.php:667
-#, php-format
-msgid "%1$d more %2$s"
-msgid_plural "%1$d more of %2$s"
-msgstr[0] ""
-msgstr[1] ""
-
-#. translators: %d: how many items
-#: var/i18n/templates.php:669
-#, php-format
-msgid "%d more item"
-msgid_plural "%d more items"
-msgstr[0] ""
-msgstr[1] ""
-
-#. translators: %s: a promotion, such as Buy 2, get 1 free
-#: var/i18n/templates.php:671
-#, php-format
-msgid "%s — you removed the free item."
-msgstr ""
-
-#. translators: 1: a promotion, such as Buy 2, get 1 free, 2: an amount of money
-#: var/i18n/templates.php:673
-#, php-format
-msgid "%1$s — applied, you save %2$s."
-msgstr ""
-
-#. translators: %s: a promotion, such as Free shipping
-#: var/i18n/templates.php:675
-#, php-format
-msgid "%s — applied."
-msgstr ""
-
-#. translators: 1: items to add, such as 1 more Lamp, 2: an amount of money, the price of each then
-#: var/i18n/templates.php:677
-#, php-format
-msgid "Add %1$s to pay %2$s each."
-msgstr ""
-
-#. translators: %s: items to add, such as 1 more Lamp
-#: var/i18n/templates.php:679
-#, php-format
-msgid "Add %s to pay less for each."
-msgstr ""
-
-#. translators: 1: an amount of money, 2: items to add, such as 1 more item, 3: what the promotion gives, such as 10% off
-#: var/i18n/templates.php:681
-#, php-format
-msgid "Spend %1$s more and add %2$s to get %3$s."
-msgstr ""
-
-#. translators: 1: an amount of money, 2: what the promotion gives, such as 10% off
-#: var/i18n/templates.php:683
-#, php-format
-msgid "Spend %1$s more to get %2$s."
-msgstr ""
-
-#. translators: 1: items to add, such as 1 more Lamp, 2: what the promotion gives, such as 1 free
-#. translators: 1: the products or categories to add one of, 2: what the promotion gives, such as 1 free
-#: var/i18n/templates.php:685
-#: var/i18n/templates.php:687
-#, php-format
-msgid "Add %1$s to get %2$s."
-msgstr ""
-
-#. translators: 1: a coupon code, 2: what the promotion gives, such as 10% off
-#: var/i18n/templates.php:689
-#, php-format
-msgid "Use the code %1$s to get %2$s."
-msgstr ""
-
-#. translators: %s: a coupon code
-#: var/i18n/templates.php:691
-#, php-format
-msgid "Then use the code %s."
-msgstr ""
-
-#: var/i18n/templates.php:692
-msgid "Add it back"
-msgstr ""
-
-#. translators: 1: the items in the cart, 2: how many the promotion takes
-#: var/i18n/templates.php:696
-#, php-format
-msgid "%1$d of %2$d item"
-msgid_plural "%1$d of %2$d items"
-msgstr[0] ""
-msgstr[1] ""
-
-#. translators: %s: a promotion, such as 10% off
-#: var/i18n/templates.php:698
-#, php-format
-msgid "Towards %s"
-msgstr ""
-
-#: var/i18n/templates.php:699
-msgid "Recently viewed"
-msgstr ""
-
-#. translators: %s: the stars, such as 4.5
-#: var/i18n/templates.php:702
-#, php-format
-msgid "Rated %s out of 5"
-msgstr ""
-
-#: var/i18n/templates.php:703
-msgid "Why you buy without tax"
-msgstr ""
-
-#: var/i18n/templates.php:704
-msgid "To sell again (resale certificate)"
-msgstr ""
-
-#: var/i18n/templates.php:705
-msgid "A nonprofit organisation"
-msgstr ""
-
-#: var/i18n/templates.php:706
-msgid "A government body"
-msgstr ""
-
-#: var/i18n/templates.php:707
-msgid "Another exemption"
-msgstr ""
-
-#: var/i18n/templates.php:708
-#: build/admin/customers.js:5
-msgid "Certificate number"
-msgstr ""
-
-#: var/i18n/templates.php:709
-msgid "States it holds in"
-msgstr ""
-
-#: var/i18n/templates.php:710
-msgid "Last day it holds (optional)"
-msgstr ""
-
-#: var/i18n/templates.php:711
-msgid "A copy of the certificate: a PDF or a photo, up to 10 MB"
-msgstr ""
-
-#: var/i18n/templates.php:712
-msgid "The shop checks it and emails you. Until it approves it, your orders are taxed."
-msgstr ""
-
-#: var/i18n/templates.php:713
-msgid "Send the certificate"
-msgstr ""
-
-#: var/i18n/templates.php:718
-#: var/i18n/templates.php:719
-#: var/i18n/templates.php:749
-#: build/admin/blocks.js:1
-msgid "Wishlist"
-msgstr ""
-
-#: var/i18n/templates.php:720
-msgid "Nothing saved yet. Save products from their pages to find them here."
-msgstr ""
-
-#: var/i18n/templates.php:721
-#: build/storefront/storefront.js:16
-msgid "Log in to keep a wishlist."
-msgstr ""
-
-#: var/i18n/templates.php:724
-msgid "Your account is made as soon as you choose its password."
-msgstr ""
-
-#: var/i18n/templates.php:725
-#: build/admin/settings.js:13
-msgid "Password"
-msgstr ""
-
-#: var/i18n/templates.php:726
-msgid "At least 8 characters."
-msgstr ""
-
-#: var/i18n/templates.php:727
-msgid "Make my account"
-msgstr ""
-
-#: var/i18n/templates.php:729
-msgid "Forgot your password?"
-msgstr ""
-
-#: var/i18n/templates.php:730
-#: var/i18n/templates.php:735
-msgid "Make an account"
-msgstr ""
-
-#: var/i18n/templates.php:734
-msgid "We email you a link to choose your password."
-msgstr ""
-
-#: var/i18n/templates.php:736
-msgid "Find an order"
-msgstr ""
-
-#: var/i18n/templates.php:737
-msgid "The way back to your order has expired. Give its number and your email, and we email you a new link to it."
-msgstr ""
-
-#: var/i18n/templates.php:738
-#: var/i18n/templates.php:927
-msgid "Order number"
-msgstr ""
-
-#: var/i18n/templates.php:739
-msgid "Email the order was placed with"
-msgstr ""
-
-#: var/i18n/templates.php:740
-msgid "We email the link to your order to that address."
-msgstr ""
-
-#: var/i18n/templates.php:741
-msgid "Email me the link"
-msgstr ""
-
-#: var/i18n/templates.php:745
-#: build/admin/customers.js:8
-msgid "Addresses"
-msgstr ""
-
-#: var/i18n/templates.php:747
-msgid "Assistants"
-msgstr ""
-
-#: var/i18n/templates.php:748
-msgid "Tax exemption"
-msgstr ""
-
-#: var/i18n/templates.php:750
-msgid "Log out"
-msgstr ""
-
-#: var/i18n/templates.php:751
-#: build/admin/home.js:9
-#: build/admin/orders.js:4
-#: build/admin/orders.js:36
-msgid "All orders"
-msgstr ""
-
-#. translators: %d: order number
-#: var/i18n/templates.php:753
-#, php-format
-msgid "Order #%d"
-msgstr ""
-
-#: var/i18n/templates.php:754
-msgid "There is no such order in your account."
-msgstr ""
-
-#: var/i18n/templates.php:755
+#: var/i18n/templates.php:337
 msgid "These assistants may shop here as you. Unlink one and it stops at once; changing your password unlinks them all."
 msgstr ""
 
-#: var/i18n/templates.php:756
+#: var/i18n/templates.php:338
 msgid "Prepares carts and checkouts as you, with your prices and your saved addresses."
 msgstr ""
 
-#: var/i18n/templates.php:757
+#: var/i18n/templates.php:339
 msgid "Reads the orders you placed here."
 msgstr ""
 
-#: var/i18n/templates.php:758
+#: var/i18n/templates.php:340
 #, php-format
 msgid "Linked on %s."
 msgstr ""
 
-#: var/i18n/templates.php:759
+#: var/i18n/templates.php:341
 #, php-format
 msgid "Last used on %s."
 msgstr ""
 
-#: var/i18n/templates.php:760
+#: var/i18n/templates.php:342
 msgid "Not used yet."
 msgstr ""
 
-#: var/i18n/templates.php:761
+#: var/i18n/templates.php:343
 msgid "Unlink"
 msgstr ""
 
-#: var/i18n/templates.php:762
-msgid "You have no files to download yet."
+#: var/i18n/templates.php:345
+msgid "Your account is made as soon as you choose its password."
 msgstr ""
 
-#: var/i18n/templates.php:765
-#: build/admin/orders.js:9
-msgid "Last day"
+#: var/i18n/templates.php:346
+#: build/admin/settings.js:13
+msgid "Password"
 msgstr ""
 
-#: var/i18n/templates.php:767
-#: var/i18n/templates.php:904
-#: build/admin/customers.js:5
-#: build/admin/setup.js:3
-msgid "Everywhere"
+#: var/i18n/templates.php:347
+msgid "At least 8 characters."
 msgstr ""
 
-#: var/i18n/templates.php:768
-msgid "The shop is checking it"
+#: var/i18n/templates.php:348
+msgid "Make my account"
 msgstr ""
 
-#: var/i18n/templates.php:769
-msgid "Approved: your orders into its states are not taxed"
+#: var/i18n/templates.php:349
+#: var/i18n/templates.php:463
+#: var/i18n/templates.php:621
+msgid "Check your email: follow the link we sent you to confirm your sign-up for the newsletter."
 msgstr ""
 
-#: var/i18n/templates.php:770
-msgid "Not approved"
-msgstr ""
-
-#: var/i18n/templates.php:771
-msgid "You have sent no tax exemption certificate."
-msgstr ""
-
-#: var/i18n/templates.php:772
-msgid "Send a certificate"
-msgstr ""
-
-#: var/i18n/templates.php:774
+#: var/i18n/templates.php:350
 msgid "At checkout, offer to remind me of a cart I leave"
 msgstr ""
 
-#: var/i18n/templates.php:775
+#: var/i18n/templates.php:351
 msgid "Emails about your orders always come."
 msgstr ""
 
-#: var/i18n/templates.php:776
+#: var/i18n/templates.php:352
 #: build/admin/customers.js:2
 #: build/admin/emails.js:3
 #: build/admin/emails.js:6
@@ -10511,43 +9366,1206 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
-#: var/i18n/templates.php:777
+#: var/i18n/templates.php:353
 msgid "The shop only emails you about your orders."
 msgstr ""
 
-#: var/i18n/templates.php:778
-#: build/admin/customers.js:10
-msgid "Billing"
+#: var/i18n/templates.php:354
+msgid "You have no files to download yet."
 msgstr ""
 
-#: var/i18n/templates.php:782
-msgid "You have no saved addresses yet: checkout saves the ones you order with."
+#: var/i18n/templates.php:355
+#: build/admin/blocks.js:5
+msgid "Find an order"
 msgstr ""
 
-#: var/i18n/templates.php:783
-#: build/admin/customers.js:10
-msgid "Add an address"
+#: var/i18n/templates.php:356
+msgid "The way back to your order has expired. Give its number and your email, and we email you a new link to it."
 msgstr ""
 
-#: var/i18n/templates.php:792
+#: var/i18n/templates.php:357
+#: var/i18n/templates.php:927
+msgid "Order number"
+msgstr ""
+
+#: var/i18n/templates.php:358
+msgid "Email the order was placed with"
+msgstr ""
+
+#: var/i18n/templates.php:359
+msgid "We email the link to your order to that address."
+msgstr ""
+
+#: var/i18n/templates.php:360
+msgid "Email me the link"
+msgstr ""
+
+#: var/i18n/templates.php:362
+msgid "Forgot your password?"
+msgstr ""
+
+#: var/i18n/templates.php:363
+#: var/i18n/templates.php:450
+#: build/admin/blocks.js:5
+#: build/admin/orders.js:4
+#: build/admin/orders.js:7
+#: build/admin/settings.js:16
+msgid "Account"
+msgstr ""
+
+#: var/i18n/templates.php:365
+#: var/i18n/templates.php:594
+#: build/admin/blocks.js:5
+#: build/admin/orders.js:8
+#: build/admin/orders.js:55
+#: build/admin/product-editor.js:16
+msgid "Downloads"
+msgstr ""
+
+#: var/i18n/templates.php:366
+#: build/admin/blocks.js:5
+#: build/admin/customers.js:8
+msgid "Addresses"
+msgstr ""
+
+#: var/i18n/templates.php:368
+#: build/admin/blocks.js:5
+msgid "Assistants"
+msgstr ""
+
+#: var/i18n/templates.php:369
+#: build/admin/blocks.js:5
+msgid "Tax exemption"
+msgstr ""
+
+#: var/i18n/templates.php:370
+#: var/i18n/templates.php:794
+#: var/i18n/templates.php:795
+#: build/admin/blocks.js:1
+#: build/admin/blocks.js:5
+msgid "Wishlist"
+msgstr ""
+
+#: var/i18n/templates.php:371
+msgid "Log out"
+msgstr ""
+
+#: var/i18n/templates.php:372
+#: build/admin/home.js:9
+#: build/admin/orders.js:4
+#: build/admin/orders.js:36
+msgid "All orders"
+msgstr ""
+
+#. translators: %d: order number
+#: var/i18n/templates.php:374
+#, php-format
+msgid "Order #%d"
+msgstr ""
+
+#: var/i18n/templates.php:375
+msgid "There is no such order in your account."
+msgstr ""
+
+#: var/i18n/templates.php:384
 msgid "Order pages"
 msgstr ""
 
-#: var/i18n/templates.php:793
+#: var/i18n/templates.php:385
 msgid "You have not ordered anything yet."
 msgstr ""
 
+#: var/i18n/templates.php:387
+#: var/i18n/templates.php:392
+#: build/admin/blocks.js:5
+msgid "Make an account"
+msgstr ""
+
+#: var/i18n/templates.php:388
+#: var/i18n/templates.php:572
+#: build/admin/customers.js:4
+#: build/admin/orders.js:2
+msgid "First name"
+msgstr ""
+
+#: var/i18n/templates.php:389
+#: var/i18n/templates.php:573
+#: build/admin/customers.js:4
+#: build/admin/orders.js:2
+msgid "Last name"
+msgstr ""
+
+#: var/i18n/templates.php:391
+msgid "We email you a link to choose your password."
+msgstr ""
+
+#: var/i18n/templates.php:395
+#: build/admin/orders.js:9
+msgid "Last day"
+msgstr ""
+
+#: var/i18n/templates.php:397
+#: var/i18n/templates.php:904
+#: build/admin/customers.js:5
+#: build/admin/setup.js:3
+msgid "Everywhere"
+msgstr ""
+
+#: var/i18n/templates.php:398
+msgid "The shop is checking it"
+msgstr ""
+
+#: var/i18n/templates.php:399
+msgid "Approved: your orders into its states are not taxed"
+msgstr ""
+
+#: var/i18n/templates.php:400
+msgid "Not approved"
+msgstr ""
+
+#: var/i18n/templates.php:401
+msgid "You have sent no tax exemption certificate."
+msgstr ""
+
+#: var/i18n/templates.php:402
+msgid "Send a certificate"
+msgstr ""
+
+#: var/i18n/templates.php:403
+msgid "Turn on JavaScript in your browser to change the cart and check out."
+msgstr ""
+
+#. translators: %s: country name
+#: var/i18n/templates.php:405
+#, php-format
+msgid "Estimated for delivery to %s. Checkout works out tax and shipping for your address."
+msgstr ""
+
+#: var/i18n/templates.php:406
+msgid "Taxes and shipping are added at checkout."
+msgstr ""
+
+#: var/i18n/templates.php:407
+msgid "Continue shopping"
+msgstr ""
+
+#: var/i18n/templates.php:408
+msgid "Change the cart as marked above to check out."
+msgstr ""
+
+#: var/i18n/templates.php:409
+#: var/i18n/templates.php:834
+msgid "Check out"
+msgstr ""
+
+#. translators: %d: how many of the item wait for stock
+#: var/i18n/templates.php:420
+#: var/i18n/templates.php:484
+#: var/i18n/templates.php:614
+#, php-format
+msgid "%d on backorder: they ship when back in stock"
+msgstr ""
+
+#: var/i18n/templates.php:422
+msgid "This is no longer for sale; remove it to check out."
+msgstr ""
+
+#: var/i18n/templates.php:423
+msgid "Its choices changed: remove it and add it again."
+msgstr ""
+
+#. translators: %d: how many are in stock
+#: var/i18n/templates.php:425
+#, php-format
+msgid "Only %d in stock; lower the quantity to check out."
+msgstr ""
+
+#: var/i18n/templates.php:426
+msgid "Out of stock; remove it to check out."
+msgstr ""
+
+#. translators: %s: product name
+#: var/i18n/templates.php:430
+#, php-format
+msgid "Quantity of %s"
+msgstr ""
+
+#: var/i18n/templates.php:432
+msgid "Free"
+msgstr ""
+
+#. translators: %s: what is removed: a product, an attribute or a gift card
+#. translators: %s: a filter chosen, such as "Size: M"
+#. translators: %s: a role's name
+#: var/i18n/templates.php:434
+#: var/i18n/templates.php:471
+#: var/i18n/templates.php:816
+#: build/admin/attribute-sets.js:4
+#: build/admin/product-editor.js:4
+#: build/admin/settings.js:11
+#, php-format,js-format
+msgid "Remove %s"
+msgstr ""
+
+#. translators: 1: the least order, 2: how much more is needed
+#: var/i18n/templates.php:438
+#: var/i18n/templates.php:529
+#, php-format
+msgid "Orders start at %1$s. Add %2$s more to order."
+msgstr ""
+
+#. translators: %s: an amount of money
+#: var/i18n/templates.php:440
+#: var/i18n/templates.php:531
+#, php-format
+msgid "Add %s more to your order for free shipping."
+msgstr ""
+
+#: var/i18n/templates.php:443
+msgid "Shipping (estimated)"
+msgstr ""
+
+#. translators: 1: tax name, 2: its rate
+#: var/i18n/templates.php:445
+#, php-format
+msgid "%1$s (%2$s%%, estimated)"
+msgstr ""
+
+#: var/i18n/templates.php:446
+msgid "Estimated total"
+msgstr ""
+
+#: var/i18n/templates.php:449
+msgid "Save these addresses for next time"
+msgstr ""
+
+#: var/i18n/templates.php:451
+msgid "An account comes with your order, so you can follow it and download what you buy: we email you a link to choose its password."
+msgstr ""
+
+#: var/i18n/templates.php:452
+msgid "Make an account with this order"
+msgstr ""
+
+#: var/i18n/templates.php:453
+msgid "We email you a link to choose its password."
+msgstr ""
+
+#: var/i18n/templates.php:456
+msgid "VAT or tax number (businesses)"
+msgstr ""
+
+#: var/i18n/templates.php:457
+msgid "It goes on your invoice. Businesses in another EU country with a valid VAT number buy without VAT."
+msgstr ""
+
+#: var/i18n/templates.php:458
+msgid "Your reference (businesses)"
+msgstr ""
+
+#: var/i18n/templates.php:459
+msgid "Optional: your purchase order number, or the Leitweg-ID of a German public body. It goes on your invoice."
+msgstr ""
+
+#: var/i18n/templates.php:460
+#: build/admin/blocks.js:5
+msgid "Contact"
+msgstr ""
+
+#: var/i18n/templates.php:462
+msgid "Remind me once about my cart if I leave without ordering"
+msgstr ""
+
+#: var/i18n/templates.php:464
+msgid "Have an account?"
+msgstr ""
+
+#: var/i18n/templates.php:466
+msgid "Turn on JavaScript in your browser to check out: the shipping, the taxes and the payment depend on your address."
+msgstr ""
+
+#: var/i18n/templates.php:467
+msgid "Buying without tax, for resale or as a nonprofit? Send your certificate"
+msgstr ""
+
+#. translators: %s: the order's total, with its currency
+#: var/i18n/templates.php:469
+#: build/storefront/storefront.js:3
+#, php-format,js-format
+msgid "Total: %s"
+msgstr ""
+
+#. translators: %s: an amount of money
+#: var/i18n/templates.php:473
+#, php-format
+msgid "Pay with my store credit (%s)"
+msgstr ""
+
+#: var/i18n/templates.php:475
+#: var/i18n/templates.php:536
+msgid "Apply"
+msgstr ""
+
+#: var/i18n/templates.php:485
+msgid "Notes about your order"
+msgstr ""
+
+#. translators: %s: an amount of money
+#: var/i18n/templates.php:488
+#, php-format
+msgid "(+ %s fee)"
+msgstr ""
+
+#: var/i18n/templates.php:489
+msgid "There is no way to pay for an order to this address."
+msgstr ""
+
+#: var/i18n/templates.php:490
+msgid "Your order ships from abroad: import VAT and duties may be due on delivery, paid to the carrier or customs."
+msgstr ""
+
+#: var/i18n/templates.php:491
+msgid "Reverse charge: your business accounts for the VAT, so none is charged."
+msgstr ""
+
+#. translators: %s: a link to the shop's page on the right of withdrawal
+#: var/i18n/templates.php:496
+#, php-format
+msgid "You may withdraw from the purchase: see the %s."
+msgstr ""
+
+#: var/i18n/templates.php:497
+msgid "right of withdrawal"
+msgstr ""
+
+#: var/i18n/templates.php:498
+#: build/admin/orders.js:4
+#: build/admin/settings.js:16
+msgid "Shipping and payment"
+msgstr ""
+
+#: var/i18n/templates.php:499
+msgid "Back to the cart"
+msgstr ""
+
+#: var/i18n/templates.php:500
+msgid "Saved addresses"
+msgstr ""
+
+#. translators: %s: an amount of money
+#: var/i18n/templates.php:503
+#, php-format
+msgid "Delivery to this address needs an order of at least %s."
+msgstr ""
+
+#: var/i18n/templates.php:504
+msgid "We cannot ship your order to this address."
+msgstr ""
+
+#: var/i18n/templates.php:505
+msgid "Enter your address to see the ways to ship."
+msgstr ""
+
+#: var/i18n/templates.php:506
+msgid "Day of delivery"
+msgstr ""
+
+#: var/i18n/templates.php:507
+msgid "Whenever the courier comes"
+msgstr ""
+
+#: var/i18n/templates.php:508
+msgid "Time of delivery"
+msgstr ""
+
+#. translators: %s: a time of day, such as 09:00–12:00
+#: var/i18n/templates.php:510
+#, php-format
+msgid "%s (fully booked)"
+msgstr ""
+
+#: var/i18n/templates.php:511
+msgid "There is no day left to deliver on soon. Choose another way to ship."
+msgstr ""
+
+#: var/i18n/templates.php:512
+msgid "Pick it up from"
+msgstr ""
+
+#: var/i18n/templates.php:513
+msgid "Choose an office or locker"
+msgstr ""
+
+#: var/i18n/templates.php:514
+#: build/admin/orders.js:4
+msgid "Ship to a different address"
+msgstr ""
+
+#. translators: %s: a link to the shop's terms of sale
+#: var/i18n/templates.php:517
+#, php-format
+msgid "I accept the %s."
+msgstr ""
+
+#: var/i18n/templates.php:518
+msgid "terms of sale"
+msgstr ""
+
+#: var/i18n/templates.php:519
+msgid "I accept the terms of sale."
+msgstr ""
+
+#: var/i18n/templates.php:527
+msgid "Tax and shipping are estimated until you enter your address."
+msgstr ""
+
+#: var/i18n/templates.php:532
+#: var/i18n/templates.php:704
+msgid "free shipping"
+msgstr ""
+
+#. translators: %s: coupon code
+#: var/i18n/templates.php:534
+#, php-format
+msgid "Remove the code %s"
+msgstr ""
+
+#: var/i18n/templates.php:535
+#: build/admin/blocks.js:5
+msgid "Coupon code"
+msgstr ""
+
+#: var/i18n/templates.php:541
+#: build/admin/orders.js:9
+msgid "Downloads left"
+msgstr ""
+
+#: var/i18n/templates.php:542
+msgid "Available until"
+msgstr ""
+
+#: var/i18n/templates.php:543
+msgid "No limit"
+msgstr ""
+
+#: var/i18n/templates.php:544
+msgid "No end"
+msgstr ""
+
+#: var/i18n/templates.php:546
+#: build/admin/price-rules.js:18
+#: build/admin/reports.js:11
+#: build/admin/shipping.js:10
+#: build/admin/stock.js:1
+msgid "From"
+msgstr ""
+
+#: var/i18n/templates.php:547
+#: build/admin/reports.js:11
+#: build/admin/shipping.js:10
+msgid "To"
+msgstr ""
+
+#: var/i18n/templates.php:548
+msgid "Availability"
+msgstr ""
+
+#: var/i18n/templates.php:549
+#: var/i18n/templates.php:812
+msgid "In stock only"
+msgstr ""
+
+#: var/i18n/templates.php:550
+msgid "Clear the filters"
+msgstr ""
+
+#: var/i18n/templates.php:551
+msgid "Your order ships free."
+msgstr ""
+
+#. translators: %s: an amount of money
+#: var/i18n/templates.php:553
+#, php-format
+msgid "Spend %s more for free shipping."
+msgstr ""
+
+#: var/i18n/templates.php:554
+msgid "Towards free shipping"
+msgstr ""
+
+#. translators: 1: what the items come to, 2: the order value that ships free
+#. translators: 1: what the items come to, 2: the order value the promotion takes
+#: var/i18n/templates.php:556
+#: var/i18n/templates.php:770
+#, php-format
+msgid "%1$s of %2$s"
+msgstr ""
+
+#: var/i18n/templates.php:557
+msgid "Ask us for the price"
+msgstr ""
+
+#. translators: %s: the lowest price
+#: var/i18n/templates.php:559
+#, php-format
+msgid "From %s"
+msgstr ""
+
+#: var/i18n/templates.php:560
+#: var/i18n/templates.php:790
+msgid "Regular price"
+msgstr ""
+
+#. translators: %s: a price
+#: var/i18n/templates.php:563
+#: var/i18n/templates.php:793
+#, php-format
+msgid "Lowest price in the last 30 days: %s"
+msgstr ""
+
+#: var/i18n/templates.php:564
+msgid "Waiting for payment"
+msgstr ""
+
+#: var/i18n/templates.php:565
+#: build/admin/emails.js:1
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+#: build/admin/orders.js:55
+msgid "On hold"
+msgstr ""
+
+#: var/i18n/templates.php:566
+#: build/admin/emails.js:1
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "Processing"
+msgstr ""
+
+#: var/i18n/templates.php:567
+#: build/admin/emails.js:1
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+#: build/admin/orders.js:57
+#: build/admin/product-editor.js:16
+msgid "Shipped"
+msgstr ""
+
+#: var/i18n/templates.php:568
+#: build/admin/emails.js:1
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "Completed"
+msgstr ""
+
+#: var/i18n/templates.php:569
+#: build/admin/emails.js:1
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+#: build/admin/orders.js:9
+msgid "Cancelled"
+msgstr ""
+
+#: var/i18n/templates.php:570
+#: build/admin/emails.js:1
+#: build/admin/home.js:1
+#: build/admin/orders.js:2
+msgid "Payment failed"
+msgstr ""
+
+#: var/i18n/templates.php:574
+msgid "Street address"
+msgstr ""
+
+#: var/i18n/templates.php:575
+#: build/admin/customers.js:4
+#: build/admin/orders.js:2
+#: build/admin/setup.js:3
+msgid "City"
+msgstr ""
+
+#: var/i18n/templates.php:576
+#: build/admin/customers.js:4
+#: build/admin/orders.js:2
+#: build/admin/setup.js:3
+msgid "Postcode"
+msgstr ""
+
+#: var/i18n/templates.php:577
+#: build/admin/customers.js:4
+#: build/admin/orders.js:2
+#: build/admin/orders.js:51
+#: build/admin/orders.js:57
+#: build/admin/reports.js:8
+#: build/admin/tax.js:3
+#: build/admin/tax.js:10
+msgid "Country"
+msgstr ""
+
+#: var/i18n/templates.php:578
+#: build/admin/setup.js:3
+msgid "Choose a country"
+msgstr ""
+
+#: var/i18n/templates.php:579
+#: build/admin/customers.js:4
+#: build/admin/forms.js:5
+#: build/admin/orders.js:2
+#: build/admin/orders.js:51
+#: build/admin/reports.js:8
+#: build/admin/tax.js:9
+#: build/admin/tax.js:10
+msgid "State"
+msgstr ""
+
+#: var/i18n/templates.php:580
+#: build/admin/tax.js:9
+msgid "Choose a state"
+msgstr ""
+
+#: var/i18n/templates.php:582
+msgid "Leave this empty"
+msgstr ""
+
+#: var/i18n/templates.php:583
+#: build/admin/blocks.js:2
+#: build/admin/blocks.js:4
+msgid "Choose"
+msgstr ""
+
+#: var/i18n/templates.php:587
+msgid "Order these again"
+msgstr ""
+
+#: var/i18n/templates.php:588
+#: build/admin/orders.js:54
+msgid "Other details"
+msgstr ""
+
+#: var/i18n/templates.php:589
+#: build/admin/orders.js:9
+msgid "Shipments"
+msgstr ""
+
+#: var/i18n/templates.php:590
+#: build/admin/orders.js:10
+msgid "Follow it"
+msgstr ""
+
+#: var/i18n/templates.php:596
+#: build/admin/home.js:7
+#: build/admin/orders.js:57
+msgid "Placed"
+msgstr ""
+
+#: var/i18n/templates.php:618
+msgid "Review it"
+msgstr ""
+
+#: var/i18n/templates.php:619
+msgid "Your note"
+msgstr ""
+
+#: var/i18n/templates.php:620
+msgid "Messages from the shop"
+msgstr ""
+
+#: var/i18n/templates.php:623
+msgid "The payment did not go through. Try again, with the same or another way to pay."
+msgstr ""
+
+#: var/i18n/templates.php:624
+msgid "The order waits for its payment. Pay it now, or choose another way to pay."
+msgstr ""
+
+#. translators: %s: the order's total
+#: var/i18n/templates.php:627
+#, php-format
+msgid "Pay %s"
+msgstr ""
+
+#: var/i18n/templates.php:633
+msgid "Asked; the shop will answer"
+msgstr ""
+
+#: var/i18n/templates.php:634
+msgid "Approved: send the items back"
+msgstr ""
+
+#: var/i18n/templates.php:635
+#: build/admin/customers.js:5
+#: build/admin/orders.js:15
+msgid "Refused"
+msgstr ""
+
+#: var/i18n/templates.php:636
+#: build/admin/orders.js:15
+msgid "The items came back"
+msgstr ""
+
+#: var/i18n/templates.php:638
+#: build/admin/integrations.js:2
+#: build/admin/orders.js:15
+msgid "Returns"
+msgstr ""
+
+#. translators: %s: a date
+#: var/i18n/templates.php:640
+#, php-format
+msgid "You may ask to send items back until %s."
+msgstr ""
+
+#: var/i18n/templates.php:641
+#: build/admin/customers.js:5
+#: build/admin/gift-cards.js:2
+#: build/admin/stock.js:1
+msgid "Why"
+msgstr ""
+
+#: var/i18n/templates.php:642
+msgid "Anything to add"
+msgstr ""
+
+#: var/i18n/templates.php:643
+msgid "Ask to return these items"
+msgstr ""
+
+#: var/i18n/templates.php:644
+msgid "Your order was not completed"
+msgstr ""
+
+#: var/i18n/templates.php:651
+msgid "Paid the way you chose"
+msgstr ""
+
+#: var/i18n/templates.php:655
+msgid "Product pages"
+msgstr ""
+
+#: var/i18n/templates.php:656
+#: build/admin/settings.js:4
+#: build/admin/stock.js:5
+msgid "Previous"
+msgstr ""
+
+#: var/i18n/templates.php:657
+#: build/admin/settings.js:4
+#: build/admin/stock.js:6
+msgid "Next"
+msgstr ""
+
+#: var/i18n/templates.php:658
+#: var/i18n/templates.php:662
+#: build/admin/orders.js:57
+msgid "Details"
+msgstr ""
+
+#: var/i18n/templates.php:659
+#: var/i18n/templates.php:671
+#: var/i18n/templates.php:673
+#: var/i18n/templates.php:693
+#: build/admin/product-editor.js:5
+#: build/storefront/storefront.js:13
+msgid "Not available"
+msgstr ""
+
+#: var/i18n/templates.php:660
+#: var/i18n/templates.php:676
+msgid "Add to cart"
+msgstr ""
+
+#: var/i18n/templates.php:661
+msgid "Choose options"
+msgstr ""
+
+#: var/i18n/templates.php:663
+msgid "Files you get"
+msgstr ""
+
+#: var/i18n/templates.php:664
+msgid "In the box"
+msgstr ""
+
+#: var/i18n/templates.php:665
+msgid "Email me when it is back"
+msgstr ""
+
+#: var/i18n/templates.php:666
+msgid "Tell me"
+msgstr ""
+
+#: var/i18n/templates.php:667
+msgid "Choose an option"
+msgstr ""
+
+#: var/i18n/templates.php:668
+#: var/i18n/templates.php:672
+#: build/admin/orders.js:4
+#: build/admin/product-editor.js:16
+#: build/admin/settings.js:25
+msgid "None"
+msgstr ""
+
+#. translators: %s: product or option name
+#: var/i18n/templates.php:670
+#, php-format
+msgid "Add %s"
+msgstr ""
+
+#: var/i18n/templates.php:674
+msgid "Sending a file needs JavaScript in your browser."
+msgstr ""
+
+#: var/i18n/templates.php:677
+#: build/storefront/storefront.js:14
+msgid "Save to wishlist"
+msgstr ""
+
+#. translators: %d: image number
+#: var/i18n/templates.php:679
+#, php-format
+msgid "Show image %d"
+msgstr ""
+
+#: var/i18n/templates.php:680
+msgid "Buy more, pay less"
+msgstr ""
+
+#: var/i18n/templates.php:682
+msgid "Price each"
+msgstr ""
+
+#. translators: %d: quantity
+#: var/i18n/templates.php:684
+#, php-format
+msgid "%d or more"
+msgstr ""
+
+#. translators: %d: how many reviews
+#: var/i18n/templates.php:686
+#: var/i18n/templates.php:878
+#, php-format
+msgid "%d review"
+msgid_plural "%d reviews"
+msgstr[0] ""
+msgstr[1] ""
+
+#: var/i18n/templates.php:687
+msgid "Share"
+msgstr ""
+
+#: var/i18n/templates.php:688
+msgid "Share…"
+msgstr ""
+
+#: var/i18n/templates.php:689
+#: build/admin/blocks.js:1
+msgid "Copy link"
+msgstr ""
+
+#: var/i18n/templates.php:690
+msgid "(opens in a new tab)"
+msgstr ""
+
+#: var/i18n/templates.php:694
+#: build/storefront/storefront.js:12
+msgid "On backorder: ships when it is back in stock"
+msgstr ""
+
+#. translators: %d: how many are in stock
+#: var/i18n/templates.php:696
+#: build/storefront/storefront.js:13
+#, php-format,js-format
+msgid "%d in stock"
+msgstr ""
+
+#. translators: %s: a percentage, such as 10
+#: var/i18n/templates.php:699
+#: var/i18n/templates.php:730
+#, php-format
+msgid "%s%% off"
+msgstr ""
+
+#. translators: %s: an amount of money
+#. translators: %s: amount
+#: var/i18n/templates.php:701
+#: build/admin/price-rules.js:20
+#, php-format,js-format
+msgid "%s off"
+msgstr ""
+
+#. translators: %s: an amount of money taken off each item
+#: var/i18n/templates.php:703
+#: var/i18n/templates.php:734
+#, php-format
+msgid "%s off each"
+msgstr ""
+
+#. translators: 1: how many items, 2: the products or categories they are from
+#: var/i18n/templates.php:706
+#, php-format
+msgid "%1$d of %2$s free"
+msgstr ""
+
+#. translators: 1: how many items, 2: the products or categories they are from, 3: a percentage
+#: var/i18n/templates.php:708
+#, php-format
+msgid "%1$d of %2$s at %3$s%% off"
+msgstr ""
+
+#. translators: %d: how many items
+#: var/i18n/templates.php:710
+#, php-format
+msgid "%d free"
+msgid_plural "%d free"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: how many items, 2: a percentage
+#: var/i18n/templates.php:712
+#, php-format
+msgid "%1$d at %2$s%% off"
+msgstr ""
+
+#. translators: 1: how many of the gift, 2: the gift, a product's name
+#: var/i18n/templates.php:714
+#, php-format
+msgid "a free %2$s"
+msgid_plural "%1$d free of %2$s"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: how many items, 2: an amount of money, the price of each
+#: var/i18n/templates.php:716
+#, php-format
+msgid "Buy %1$d or more: %2$s each"
+msgstr ""
+
+#. translators: %d: how many items
+#: var/i18n/templates.php:718
+#, php-format
+msgid "Buy %d or more: less each"
+msgstr ""
+
+#. translators: 1: how many of the gift, 2: the gift, a product's name
+#: var/i18n/templates.php:720
+#, php-format
+msgid "Free %2$s"
+msgid_plural "%1$d × %2$s free"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: how many to buy, 2: how many it gives, 3: the products or categories those are from
+#: var/i18n/templates.php:722
+#, php-format
+msgid "Buy %1$d, get %2$d of %3$s free"
+msgstr ""
+
+#. translators: 1: how many to buy, 2: how many it gives, 3: the products or categories those are from, 4: a percentage
+#: var/i18n/templates.php:724
+#, php-format
+msgid "Buy %1$d, get %2$d of %3$s at %4$s%% off"
+msgstr ""
+
+#. translators: 1: how many to buy, 2: how many it gives
+#. translators: 1: how many to buy, 2: how many free
+#: var/i18n/templates.php:726
+#: build/admin/coupons.js:12
+#: build/admin/price-rules.js:9
+#, php-format,js-format
+msgid "Buy %1$d, get %2$d free"
+msgstr ""
+
+#. translators: 1: how many to buy, 2: how many it gives, 3: a percentage
+#: var/i18n/templates.php:728
+#, php-format
+msgid "Buy %1$d, get %2$d at %3$s%% off"
+msgstr ""
+
+#. translators: %s: an amount of money
+#: var/i18n/templates.php:732
+#, php-format
+msgid "%s off your order"
+msgstr ""
+
+#. translators: 1: a deal, such as 10% off, 2: an amount of money
+#: var/i18n/templates.php:737
+#, php-format
+msgid "%1$s on orders of %2$s or more"
+msgstr ""
+
+#. translators: 1: a deal, such as 10% off, 2: how many items
+#: var/i18n/templates.php:739
+#, php-format
+msgid "%1$s when you buy %2$d or more"
+msgstr ""
+
+#. translators: 1: how many items, 2: the categories or brands they are from
+#: var/i18n/templates.php:741
+#, php-format
+msgid "%1$d more item from %2$s"
+msgid_plural "%1$d more items from %2$s"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: how many items, 2: the products, by name
+#: var/i18n/templates.php:743
+#, php-format
+msgid "%1$d more %2$s"
+msgid_plural "%1$d more of %2$s"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: how many items
+#: var/i18n/templates.php:745
+#, php-format
+msgid "%d more item"
+msgid_plural "%d more items"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: a promotion, such as Buy 2, get 1 free
+#: var/i18n/templates.php:747
+#, php-format
+msgid "%s — you removed the free item."
+msgstr ""
+
+#. translators: 1: a promotion, such as Buy 2, get 1 free, 2: an amount of money
+#: var/i18n/templates.php:749
+#, php-format
+msgid "%1$s — applied, you save %2$s."
+msgstr ""
+
+#. translators: %s: a promotion, such as Free shipping
+#: var/i18n/templates.php:751
+#, php-format
+msgid "%s — applied."
+msgstr ""
+
+#. translators: 1: items to add, such as 1 more Lamp, 2: an amount of money, the price of each then
+#: var/i18n/templates.php:753
+#, php-format
+msgid "Add %1$s to pay %2$s each."
+msgstr ""
+
+#. translators: %s: items to add, such as 1 more Lamp
+#: var/i18n/templates.php:755
+#, php-format
+msgid "Add %s to pay less for each."
+msgstr ""
+
+#. translators: 1: an amount of money, 2: items to add, such as 1 more item, 3: what the promotion gives, such as 10% off
+#: var/i18n/templates.php:757
+#, php-format
+msgid "Spend %1$s more and add %2$s to get %3$s."
+msgstr ""
+
+#. translators: 1: an amount of money, 2: what the promotion gives, such as 10% off
+#: var/i18n/templates.php:759
+#, php-format
+msgid "Spend %1$s more to get %2$s."
+msgstr ""
+
+#. translators: 1: items to add, such as 1 more Lamp, 2: what the promotion gives, such as 1 free
+#. translators: 1: the products or categories to add one of, 2: what the promotion gives, such as 1 free
+#: var/i18n/templates.php:761
+#: var/i18n/templates.php:763
+#, php-format
+msgid "Add %1$s to get %2$s."
+msgstr ""
+
+#. translators: 1: a coupon code, 2: what the promotion gives, such as 10% off
+#: var/i18n/templates.php:765
+#, php-format
+msgid "Use the code %1$s to get %2$s."
+msgstr ""
+
+#. translators: %s: a coupon code
+#: var/i18n/templates.php:767
+#, php-format
+msgid "Then use the code %s."
+msgstr ""
+
+#: var/i18n/templates.php:768
+msgid "Add it back"
+msgstr ""
+
+#. translators: 1: the items in the cart, 2: how many the promotion takes
+#: var/i18n/templates.php:772
+#, php-format
+msgid "%1$d of %2$d item"
+msgid_plural "%1$d of %2$d items"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: a promotion, such as 10% off
+#: var/i18n/templates.php:774
+#, php-format
+msgid "Towards %s"
+msgstr ""
+
+#: var/i18n/templates.php:775
+msgid "Recently viewed"
+msgstr ""
+
+#. translators: %s: the stars, such as 4.5
+#: var/i18n/templates.php:778
+#, php-format
+msgid "Rated %s out of 5"
+msgstr ""
+
+#: var/i18n/templates.php:779
+msgid "Why you buy without tax"
+msgstr ""
+
+#: var/i18n/templates.php:780
+msgid "To sell again (resale certificate)"
+msgstr ""
+
+#: var/i18n/templates.php:781
+msgid "A nonprofit organisation"
+msgstr ""
+
+#: var/i18n/templates.php:782
+msgid "A government body"
+msgstr ""
+
+#: var/i18n/templates.php:783
+msgid "Another exemption"
+msgstr ""
+
+#: var/i18n/templates.php:784
+#: build/admin/customers.js:5
+msgid "Certificate number"
+msgstr ""
+
+#: var/i18n/templates.php:785
+msgid "States it holds in"
+msgstr ""
+
+#: var/i18n/templates.php:786
+msgid "Last day it holds (optional)"
+msgstr ""
+
+#: var/i18n/templates.php:787
+msgid "A copy of the certificate: a PDF or a photo, up to 10 MB"
+msgstr ""
+
+#: var/i18n/templates.php:788
+msgid "The shop checks it and emails you. Until it approves it, your orders are taxed."
+msgstr ""
+
+#: var/i18n/templates.php:789
+msgid "Send the certificate"
+msgstr ""
+
 #: var/i18n/templates.php:796
-msgid "Use for billing"
+msgid "Nothing saved yet. Save products from their pages to find them here."
 msgstr ""
 
 #: var/i18n/templates.php:797
-msgid "Use for shipping"
-msgstr ""
-
-#: var/i18n/templates.php:798
-#: build/admin/customers.js:10
-msgid "Save address"
+#: build/storefront/storefront.js:16
+msgid "Log in to keep a wishlist."
 msgstr ""
 
 #: var/i18n/templates.php:799
@@ -11736,6 +11754,10 @@ msgid "Nothing to show with these settings."
 msgstr ""
 
 #: build/admin/blocks.js:4
+msgid "What to arrange"
+msgstr ""
+
+#: build/admin/blocks.js:4
 msgid "Move, remove and add blocks as you like. “Start again” puts back the blocks as the shop has them by default; undo brings yours back."
 msgstr ""
 
@@ -12007,7 +12029,91 @@ msgid "A button that puts the same items in the cart again."
 msgstr ""
 
 #: build/admin/blocks.js:5
-msgid "Customers log in here and see their orders, files and addresses."
+msgid "Logged out"
+msgstr ""
+
+#: build/admin/blocks.js:5
+msgid "Logged in"
+msgstr ""
+
+#: build/admin/blocks.js:5
+msgid "One order"
+msgstr ""
+
+#: build/admin/blocks.js:5
+msgid "The log-in of your customers."
+msgstr ""
+
+#: build/admin/blocks.js:5
+msgid "Asks for an account. Nothing when the shop makes none."
+msgstr ""
+
+#: build/admin/blocks.js:5
+msgid "Emails the link to an order placed without an account."
+msgstr ""
+
+#: build/admin/blocks.js:5
+msgid "Account menu"
+msgstr ""
+
+#: build/admin/blocks.js:5
+msgid "The sections of the account, and the way to log out."
+msgstr ""
+
+#: build/admin/blocks.js:5
+msgid "Order list"
+msgstr ""
+
+#: build/admin/blocks.js:5
+msgid "The customer’s orders, a page of them at a time."
+msgstr ""
+
+#: build/admin/blocks.js:5
+msgid "Order heading"
+msgstr ""
+
+#: build/admin/blocks.js:5
+msgid "The number of the order, and the way back to all orders."
+msgstr ""
+
+#: build/admin/blocks.js:5
+msgid "Bought files"
+msgstr ""
+
+#: build/admin/blocks.js:5
+msgid "The files the customer bought, with how long they can be downloaded."
+msgstr ""
+
+#: build/admin/blocks.js:5
+msgid "Address book"
+msgstr ""
+
+#: build/admin/blocks.js:5
+msgid "The customer’s saved addresses, and a form for each."
+msgstr ""
+
+#: build/admin/blocks.js:5
+msgid "Email choices"
+msgstr ""
+
+#: build/admin/blocks.js:5
+msgid "Whether the customer gets the newsletter and reminders of a cart they left."
+msgstr ""
+
+#: build/admin/blocks.js:5
+msgid "Linked assistants"
+msgstr ""
+
+#: build/admin/blocks.js:5
+msgid "The assistants that may shop as the customer. Nothing when they linked none."
+msgstr ""
+
+#: build/admin/blocks.js:5
+msgid "Tax certificates"
+msgstr ""
+
+#: build/admin/blocks.js:5
+msgid "The customer’s tax exemption certificates, and the form to send one."
 msgstr ""
 
 #: build/admin/blocks.js:5
@@ -19963,6 +20069,226 @@ msgstr ""
 msgid "Enter a quantity of 1 or more, or remove the item."
 msgstr ""
 
+#: blocks/account-address-book/block.json
+msgctxt "block title"
+msgid "Address book"
+msgstr ""
+
+#: blocks/account-address-book/block.json
+msgctxt "block description"
+msgid "The customer’s saved addresses, and a form for each."
+msgstr ""
+
+#: blocks/account-addresses/block.json
+msgctxt "block title"
+msgid "Addresses section"
+msgstr ""
+
+#: blocks/account-addresses/block.json
+msgctxt "block description"
+msgid "The saved addresses of the customer."
+msgstr ""
+
+#: blocks/account-assistant-list/block.json
+msgctxt "block title"
+msgid "Linked assistants"
+msgstr ""
+
+#: blocks/account-assistant-list/block.json
+msgctxt "block description"
+msgid "The assistants that may shop as the customer. Nothing when they linked none."
+msgstr ""
+
+#: blocks/account-assistants/block.json
+msgctxt "block title"
+msgid "Assistants section"
+msgstr ""
+
+#: blocks/account-assistants/block.json
+msgctxt "block description"
+msgid "The assistants that may shop as the customer."
+msgstr ""
+
+#: blocks/account-customer/block.json
+msgctxt "block title"
+msgid "Account logged in"
+msgstr ""
+
+#: blocks/account-customer/block.json
+msgctxt "block description"
+msgid "What a customer sees on the account page: the menu and the section they chose."
+msgstr ""
+
+#: blocks/account-downloads/block.json
+msgctxt "block title"
+msgid "Downloads section"
+msgstr ""
+
+#: blocks/account-downloads/block.json
+msgctxt "block description"
+msgid "The files the customer bought."
+msgstr ""
+
+#: blocks/account-email-choices/block.json
+msgctxt "block title"
+msgid "Email choices"
+msgstr ""
+
+#: blocks/account-email-choices/block.json
+msgctxt "block description"
+msgid "Whether the customer gets the newsletter and reminders of a cart they left."
+msgstr ""
+
+#: blocks/account-emails/block.json
+msgctxt "block title"
+msgid "Emails section"
+msgstr ""
+
+#: blocks/account-emails/block.json
+msgctxt "block description"
+msgid "The emails the customer wants."
+msgstr ""
+
+#: blocks/account-files/block.json
+msgctxt "block title"
+msgid "Bought files"
+msgstr ""
+
+#: blocks/account-files/block.json
+msgctxt "block description"
+msgid "The files the customer bought, with how long they can be downloaded."
+msgstr ""
+
+#: blocks/account-find-order/block.json
+msgctxt "block title"
+msgid "Find an order"
+msgstr ""
+
+#: blocks/account-find-order/block.json
+msgctxt "block description"
+msgid "Emails the link to an order placed without an account."
+msgstr ""
+
+#: blocks/account-login/block.json
+msgctxt "block title"
+msgid "Log in"
+msgstr ""
+
+#: blocks/account-login/block.json
+msgctxt "block description"
+msgid "The log-in of your customers."
+msgstr ""
+
+#: blocks/account-menu/block.json
+msgctxt "block title"
+msgid "Account menu"
+msgstr ""
+
+#: blocks/account-menu/block.json
+msgctxt "block description"
+msgid "The sections of the account, and the way to log out."
+msgstr ""
+
+#: blocks/account-order-heading/block.json
+msgctxt "block title"
+msgid "Order heading"
+msgstr ""
+
+#: blocks/account-order-heading/block.json
+msgctxt "block description"
+msgid "The number of the order, and the way back to all orders."
+msgstr ""
+
+#: blocks/account-order-list/block.json
+msgctxt "block title"
+msgid "Order list"
+msgstr ""
+
+#: blocks/account-order-list/block.json
+msgctxt "block description"
+msgid "The customer’s orders, a page of them at a time."
+msgstr ""
+
+#: blocks/account-order/block.json
+msgctxt "block title"
+msgid "Order section"
+msgstr ""
+
+#: blocks/account-order/block.json
+msgctxt "block description"
+msgid "One order of the customer."
+msgstr ""
+
+#: blocks/account-orders/block.json
+msgctxt "block title"
+msgid "Orders section"
+msgstr ""
+
+#: blocks/account-orders/block.json
+msgctxt "block description"
+msgid "The orders of the customer."
+msgstr ""
+
+#: blocks/account-register/block.json
+msgctxt "block title"
+msgid "Make an account"
+msgstr ""
+
+#: blocks/account-register/block.json
+msgctxt "block description"
+msgid "Asks for an account. Nothing when the shop makes none."
+msgstr ""
+
+#: blocks/account-sections/block.json
+msgctxt "block title"
+msgid "Account sections"
+msgstr ""
+
+#: blocks/account-sections/block.json
+msgctxt "block description"
+msgid "The sections of the account. A customer sees the one they choose in the menu."
+msgstr ""
+
+#: blocks/account-tax-certificates/block.json
+msgctxt "block title"
+msgid "Tax certificates"
+msgstr ""
+
+#: blocks/account-tax-certificates/block.json
+msgctxt "block description"
+msgid "The customer’s tax exemption certificates, and the form to send one."
+msgstr ""
+
+#: blocks/account-tax-exemptions/block.json
+msgctxt "block title"
+msgid "Tax exemption section"
+msgstr ""
+
+#: blocks/account-tax-exemptions/block.json
+msgctxt "block description"
+msgid "The tax exemption of the customer."
+msgstr ""
+
+#: blocks/account-visitor/block.json
+msgctxt "block title"
+msgid "Account logged out"
+msgstr ""
+
+#: blocks/account-visitor/block.json
+msgctxt "block description"
+msgid "What a visitor sees on the account page: the ways to log in, to make an account and to find an order."
+msgstr ""
+
+#: blocks/account-wishlist/block.json
+msgctxt "block title"
+msgid "Wishlist section"
+msgstr ""
+
+#: blocks/account-wishlist/block.json
+msgctxt "block description"
+msgid "The products the customer saved for later."
+msgstr ""
+
 #: blocks/account/block.json
 msgctxt "block title"
 msgid "Customer account"
@@ -19970,7 +20296,7 @@ msgstr ""
 
 #: blocks/account/block.json
 msgctxt "block description"
-msgid "Logging in, making an account, and the customer's orders, files and addresses."
+msgid "The account page: the ways to log in, and the customer's orders, files, addresses and emails."
 msgstr ""
 
 #: blocks/active-filters/block.json

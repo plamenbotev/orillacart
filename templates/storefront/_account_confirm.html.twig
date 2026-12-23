@@ -1,0 +1,17 @@
+{# The form an emailed link opens to make the account: its password. confirm_token: the link's. #}
+<div class="orillacart-account">
+    <section class="orillacart-account__confirm">
+        <h2 class="orillacart-heading">{{ __('Choose your password') }}</h2>
+        <p>{{ __('Your account is made as soon as you choose its password.') }}</p>
+        <form data-orillacart-confirm novalidate>
+            <input type="hidden" name="token" value="{{ confirm_token }}">
+            <p class="orillacart-field">
+                <label for="confirm-password">{{ __('Password') }} <span aria-hidden="true">*</span></label>
+                <input id="confirm-password" type="password" name="password" autocomplete="new-password" minlength="8" required data-orillacart-field="password">
+                <small>{{ __('At least 8 characters.') }}</small>
+            </p>
+            <p class="orillacart-message" role="alert" data-orillacart-message></p>
+            <button type="submit" class="wp-element-button orillacart-button">{{ __('Make my account') }}</button>
+        </form>
+    </section>
+</div>

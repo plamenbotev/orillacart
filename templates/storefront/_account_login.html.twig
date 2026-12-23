@@ -1,0 +1,6 @@
+{# WordPress's log-in, for the shop's customers. The other names: AccountOnPage::shown(). #}
+<section class="orillacart-account__login">
+    <h2 class="orillacart-heading">{{ __('Log in') }}</h2>
+    {{ login_form|raw }}
+    <p><a href="{{ lost_password_url }}">{{ __('Forgot your password?') }}</a></p>
+</section>

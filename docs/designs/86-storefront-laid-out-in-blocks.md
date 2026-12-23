@@ -95,10 +95,10 @@ template deleted.
 
 1. **The base and the cart** (1341, done): containers, states, default layouts, regions. The cart is the smallest page
    that needs all four.
-2. **The order** (1342, done), which the checkout and the account both show. It is arranged on the checkout page;
-   the account shows the default layout until its own page is made of blocks (1344).
+2. **The order** (1342, done), which the checkout and the account both show. It is arranged in each by
+   itself.
 3. **The checkout** (1343, done), with the parts that cannot be removed and the server's check of them.
-4. **The account** (1344).
+4. **The account** (1344, done): a block for visitors and one for customers, which holds a block for each section.
 5. **The product list** (1345): the list's row as blocks, the settings gone.
 6. **The buying box and classic themes** (1346).
 7. **Add-ons** (1347): blocks placed by themselves, the guides.

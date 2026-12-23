@@ -1,0 +1,26 @@
+{# The customer's tax exemption certificates, and the form to send one. exemptions, accepts_certificates, exemption_states: AccountTaxCertificatesBlock. #}
+{% if exemptions %}
+    <table class="orillacart-table">
+        <thead><tr><th>{{ __('Certificate') }}</th><th>{{ __('States') }}</th><th>{{ __('Last day') }}</th><th>{{ __('Status') }}</th></tr></thead>
+        <tbody>
+            {% for exemption in exemptions %}
+                <tr>
+                    <td>{{ exemption.certificate }}</td>
+                    <td>{{ exemption.regions ? exemption.regions|join(', ') : __('Everywhere') }}</td>
+                    <td>{{ exemption.expires_on ?? '—' }}</td>
+                    <td>
+                        {% if exemption.status == 'pending' %}{{ __('The shop is checking it') }}
+                        {% elseif exemption.status == 'approved' %}{{ __('Approved: your orders into its states are not taxed') }}
+                        {% else %}{{ __('Not approved') }}{% if exemption.refusal %}: {{ exemption.refusal }}{% endif %}{% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+{% else %}
+    <p class="orillacart-empty">{{ __('You have sent no tax exemption certificate.') }}</p>
+{% endif %}
+{% if accepts_certificates %}
+    <h2 class="orillacart-heading">{{ __('Send a certificate') }}</h2>
+    {% include 'storefront/_tax_exemption_form.html.twig' with {prefix: 'account-exemption', reload: true} %}
+{% endif %}

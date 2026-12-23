@@ -1,0 +1,40 @@
+{# The customer's orders, a page of them. orders; order_urls: {number: the order's address}; page_links. The other names: AccountOnPage::shown(). #}
+{% import 'storefront/_macros.html.twig' as shop %}
+{% if orders.orders %}
+    <table class="orillacart-table orillacart-account__orders">
+        <thead>
+            <tr>
+                <th scope="col">{{ __('Order') }}</th>
+                <th scope="col">{{ __('Date') }}</th>
+                <th scope="col">{{ __('Status') }}</th>
+                <th scope="col">{{ __('Total') }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for summary in orders.orders %}
+                <tr>
+                    <td data-label="{{ __('Order') }}"><a href="{{ order_urls[summary.number] }}">#{{ summary.number }}</a></td>
+                    <td data-label="{{ __('Date') }}">{{ summary.placed_at|shop_date(false) }}</td>
+                    <td data-label="{{ __('Status') }}">{{ shop.status(summary.status) }}</td>
+                    <td data-label="{{ __('Total') }}">{{ summary.total|money(summary.currency) }}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% if orders.pages > 1 %}
+        <nav class="orillacart-pagination" aria-label="{{ __('Order pages') }}">
+            <ul>
+                {% for link in page_links %}
+                    {% if link.number is null %}
+                        <li class="orillacart-pagination__gap" aria-hidden="true">…</li>
+                    {% else %}
+                        <li>{% if link.number == orders.page %}<span aria-current="page">{{ link.number }}</span>{% else %}<a href="{{ link.url }}">{{ link.number }}</a>{% endif %}</li>
+                    {% endif %}
+                {% endfor %}
+            </ul>
+        </nav>
+    {% endif %}
+{% else %}
+    <p class="orillacart-empty">{{ __('You have not ordered anything yet.') }}</p>
+    {% if links.shop %}<p><a class="wp-element-button orillacart-button" href="{{ links.shop }}">{{ __('Go to the shop') }}</a></p>{% endif %}
+{% endif %}
