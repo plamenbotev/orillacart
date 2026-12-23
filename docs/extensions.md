@@ -1211,6 +1211,12 @@ The templates print what add-ons echo in these actions:
 | `orillacart_account_after` | the account page | the part shown: `orders`, `order`, `downloads` or `addresses` |
 | `orillacart_email_after_order` | each order email, after the addresses | order number, whether it is the shop's email |
 
+The cart is made of blocks the owner arranges. `cart_before` and `cart_after` are around them, and
+`cart_after_totals` is under the *Cart totals* block, wherever it is; a cart without that block prints it nowhere.
+There is no `storefront/cart.html.twig` to override any more: a theme or an extension overrides the template of one
+part, `storefront/_cart_items.html.twig`, `_cart_totals`, `_cart_notices`, `_cart_coupons`, `_cart_actions` or
+`_cart_cross_sells`.
+
 Escape what you print. A theme that overrides a template keeps the slots it copies. `slot()` in a template
 reaches these and no other action: `{{ slot('order_paid', 7) }}` is an error, not an order paid.
 

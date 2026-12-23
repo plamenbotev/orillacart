@@ -228,7 +228,9 @@ log, go in a daily schedule of their own, which asks `Registry::shop()->historyD
 - `assets/admin/<screen>/`: a React and TypeScript app per admin screen, on WordPress's components and DataViews;
   what screens share is in `assets/admin/shared`.
 - `assets/storefront`: the shop's own script. The shop's pages are blocks (`blocks/`), whose PHP in Storefront
-  renders Twig templates (`templates/`).
+  renders Twig templates (`templates/`). A page in blocks ([design 86](designs/86-storefront-laid-out-in-blocks.md);
+  the cart so far) is a block that `HoldsBlocks`: it reads the data once for the parts inside (`CartOnPage`), draws
+  only the state that holds, and owns the default layout. A template writes one part and places none beside another.
 
 Which script may import which is in [.dependency-cruiser.cjs](../.dependency-cruiser.cjs), what Deptrac is to the
 PHP; `npm run lint:deps` checks it, and so does CI. Nothing is excepted:

@@ -5,6 +5,17 @@ declare module '@wordpress/block-editor' {
 	export function useBlockProps(
 		props?: Record< string, unknown >
 	): Record< string, unknown >;
+	// The block's wrapper and the blocks inside it as one element, as the site renders them.
+	export function useInnerBlocksProps(
+		props?: Record< string, unknown >,
+		options?: {
+			allowedBlocks?: string[];
+			template?: [ string, Record< string, unknown >, unknown[]? ][];
+			templateLock?: false | 'all' | 'insert' | 'contentOnly';
+		}
+	): Record< string, unknown >;
+	// The block's toolbar.
+	export function BlockControls( props: { children?: ReactNode } ): ReactNode;
 	export function InspectorControls( props: {
 		children?: ReactNode;
 	} ): ReactNode;

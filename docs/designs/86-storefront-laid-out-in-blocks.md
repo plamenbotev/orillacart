@@ -38,9 +38,10 @@ between them: the cart with items and the empty cart; the checkout, the order pl
 account's log-in and each of its sections. Only the state that is shown is rendered
 (`skip_inner_blocks`): the others cost no query, and their contents are not in the page.
 
-**One owner for each default layout.** It is written once, as blocks, in the plugin. A new shop's pages are made
-from it, the editor's "start again" puts it back, a page whose block holds nothing shows it, and a classic theme's
-product page is drawn from it. So a page nobody changed follows the plugin's later versions.
+**One owner for each default layout.** It is written once, as blocks, in the plugin (`HoldsBlocks::layout()`). A
+page whose block holds nothing shows it, and a new shop's pages are made so; the editor starts from it, and its
+"Start again" puts it back; a classic theme's product page is drawn from it. So a page nobody changed follows the
+plugin's later versions. A state the page does not hold, as an import may leave it, is drawn from it too.
 
 ## The parts
 
@@ -69,8 +70,9 @@ The Products block's on/off settings go: a part is there when its block is.
 
 ## The script
 
-Today it replaces a region of the page, such as `checkout-summary`, after each change. Each part becomes a region of
-its own; one request brings the page, and every part that changed is replaced by its name. What the shopper typed is
+It replaced a region of the page, such as `checkout-summary`, after each change. Each part of a page in blocks is
+marked (`PartOfPage`); one request brings the page, and each part is replaced by its new copy, while what is between
+them stays. When the page shows another state now, or other parts, all of the region is replaced. What the shopper typed is
 in parts that are not replaced. The page announces a new total once, not each part. PLAN 1332 (an extension's part
 on the checkout) is built on this.
 
@@ -91,7 +93,7 @@ on the checkout) is built on this.
 Each step is whole by itself: blocks, editor, default layout, script, tests, the page of the book, and the old
 template deleted.
 
-1. **The base and the cart** (1341): containers, states, default layouts, regions. The cart is the smallest page
+1. **The base and the cart** (1341, done): containers, states, default layouts, regions. The cart is the smallest page
    that needs all four.
 2. **The order** (1342), which the checkout and the account both show.
 3. **The checkout** (1343), with the parts that cannot be removed and the server's check of them.

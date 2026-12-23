@@ -1,0 +1,77 @@
+{# The cart's items. A quantity or a removal goes to the REST API; the storefront script then draws the page's parts anew. The names it reads: CartOnPage::shown(). #}
+{% import 'storefront/_macros.html.twig' as shop %}
+<table class="orillacart-table orillacart-cart__table">
+    <thead>
+        <tr>
+            <th scope="col">{{ __('Product') }}</th>
+            <th scope="col">{{ __('Price') }}</th>
+            <th scope="col">{{ __('Quantity') }}</th>
+            <th scope="col">{{ __('Total') }}</th>
+            <th scope="col"><span class="screen-reader-text">{{ __('Remove') }}</span></th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for line in cart.lines %}
+            <tr data-orillacart-line="{{ line.id }}"{{ line.type == 'given' ? ' class="orillacart-cart__given"' }}>
+                <td data-label="{{ __('Product') }}">
+                    {% if product_urls[line.product_id] is defined %}<a href="{{ product_urls[line.product_id] }}">{{ line.name }}</a>{% else %}{{ line.name }}{% endif %}
+                    {% if line.type == 'given' %}
+                        {# translators: %s: the offer that gives the item, as the shop describes it -#}
+                        <br><small class="orillacart-gift">{{ line.given_label ? __('Free with %s')|format(line.given_label) : __('Free gift') }}</small>
+                    {% elseif line.type == 'add_on' and line.given_label %}
+                        <br><small class="orillacart-cart__kept">{{ line.given_label }}</small>
+                    {% endif %}
+                    {% for option in line.options %}
+                        <br><small>{{ option.attribute }}: {{ option.option }}</small>
+                    {% endfor %}
+                    {{ shop.line_answers(line.personalisation) }}
+                    {# translators: %d: how many of the item wait for stock -#}
+                    {% if line.backordered > 0 %}<br><small class="orillacart-backorder">{{ __('%d on backorder: they ship when back in stock')|format(line.backordered) }}</small>{% endif %}
+                    {% if line.contents %}<br><small class="orillacart-bundle">{{ __('Holds') }}: {% for item in line.contents %}{{ item.quantity }} × {{ item.name }}{{ not loop.last ? ', ' }}{% endfor %}</small>{% endif %}
+                    {% if line.problem %}
+                        <p class="orillacart-notice orillacart-notice--error">
+                            {%- if line.problem == 'unavailable' -%}
+                                {{ __('This is no longer for sale; remove it to check out.') }}
+                            {%- elseif line.problem == 'changed' -%}
+                                {{ __('Its choices changed: remove it and add it again.') }}
+                            {%- elseif line.problem == 'insufficient_stock' -%}
+                                {% if line.available > 0 %}{# translators: %d: how many are in stock -#}{{ __('Only %d in stock; lower the quantity to check out.')|format(line.available) }}{% else %}{{ __('Out of stock; remove it to check out.') }}{% endif %}
+                            {%- else -%}
+                                {{ line.message }}
+                            {%- endif -%}
+                        </p>
+                    {% endif %}
+                </td>
+                {% set priced = shown and line.type != 'charge' ? shown.lines[loop.index0] : line %}
+                <td data-label="{{ __('Price') }}">{{ priced.unit_price|money(cart.currency) }}</td>
+                <td data-label="{{ __('Quantity') }}">
+                    {% if not line.quantity_changeable %}
+                        {{ line.quantity }}
+                    {% else %}
+                    <input class="orillacart-quantity" type="number" min="1" max="{{ line.available ?? 999 }}" step="1" inputmode="numeric" value="{{ line.quantity }}"
+                        {# translators: %s: product name -#}
+                        aria-label="{{ __('Quantity of %s')|format(line.name) }}" data-orillacart-quantity="{{ line.id }}">
+                    {% endif %}
+                </td>
+                <td data-label="{{ __('Total') }}">{{ line.type == 'given' ? __('Free') : priced.total|money(cart.currency) }}</td>
+                <td>
+                    {# translators: %s: what is removed: a product, an attribute or a gift card -#}
+                    {% if line.removable %}<button type="button" class="orillacart-remove" data-orillacart-remove="{{ line.id }}" aria-label="{{ __('Remove %s')|format(line.name) }}">&times;</button>{% endif %}
+                </td>
+            </tr>
+        {% endfor %}
+        {# Fees an add-on shows as lines of their own; its charges are the cart's lines above. #}
+        {% for fee in estimate ? estimate.fees : [] %}
+            {% if fee.as_line and not fee.charge %}
+                <tr class="orillacart-cart__fee">
+                    <td data-label="{{ __('Product') }}">{{ fee.label }}</td>
+                    <td></td>
+                    <td></td>
+                    <td data-label="{{ __('Total') }}">{{ fee.amount|money(estimate.currency) }}</td>
+                    <td></td>
+                </tr>
+            {% endif %}
+        {% endfor %}
+    </tbody>
+</table>
+<p class="orillacart-message" role="status" data-orillacart-message></p>

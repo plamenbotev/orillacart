@@ -7,7 +7,8 @@ import type { ApiResult, Violation } from './api';
 
 /**
  * Replaces the page's regions with the same regions rendered anew: the server's templates stay the only
- * place that knows how the shop looks.
+ * place that knows how the shop looks. A region made of parts (design 86) that shows the same state with the same
+ * parts keeps what the owner or an add-on put between them: only its parts are replaced.
  * @param names  Regions to replace.
  * @param url    The page to render them from.
  * @param signal Stops the call (a newer one replaces it): it then throws, and nothing on the page changes.
@@ -51,13 +52,64 @@ export async function reloadRegions(
 				}
 				return;
 			}
-			const next = document.importNode( replacement, true );
-			const restore = keepTyping( region, next );
-			region.replaceWith( next );
-			restore();
+			const parts = samePage( region, replacement );
+			if ( parts ) {
+				parts.forEach( ( [ part, fresher ] ) =>
+					replace( part, fresher )
+				);
+			} else {
+				replace( region, replacement );
+			}
 		} );
 	}
 	return missing;
+}
+
+/**
+ * Puts the new copy of an element in its place, with what the customer is doing in it.
+ * @param old   The element on the page.
+ * @param fresh Its new copy, in the page fetched.
+ */
+function replace( old: Element, fresh: Element ): void {
+	const next = document.importNode( fresh, true );
+	const restore = keepTyping( old, next );
+	old.replaceWith( next );
+	restore();
+}
+
+/**
+ * The parts of a region, each with its new copy; null when the region has none, or its state or its parts are not
+ * those the new page shows (the cart is empty now), so that all of it must be replaced.
+ * @param region The region on the page.
+ * @param fresh  Its new copy.
+ */
+function samePage(
+	region: Element,
+	fresh: Element
+): [ Element, Element ][] | null {
+	const parts = Array.from(
+		region.querySelectorAll( '[data-orillacart-part]' )
+	);
+	const copies = Array.from(
+		fresh.querySelectorAll( '[data-orillacart-part]' )
+	);
+	const pairs: [ Element, Element ][] = [];
+	for ( const [ index, part ] of parts.entries() ) {
+		const copy = copies[ index ];
+		if (
+			copy?.getAttribute( 'data-orillacart-part' ) !==
+			part.getAttribute( 'data-orillacart-part' )
+		) {
+			return null;
+		}
+		pairs.push( [ part, copy ] );
+	}
+	return pairs.length > 0 &&
+		copies.length === parts.length &&
+		region.getAttribute( 'data-orillacart-state' ) ===
+			fresh.getAttribute( 'data-orillacart-state' )
+		? pairs
+		: null;
 }
 
 /**

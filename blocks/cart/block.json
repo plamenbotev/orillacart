@@ -5,8 +5,12 @@
 	"title": "Cart",
 	"category": "widgets",
 	"icon": "cart",
-	"description": "What the shopper put in the cart, with quantities and the way to the checkout.",
+	"description": "The cart page: what shoppers see while something is in their cart, and while it is empty. Arrange the blocks inside as you like.",
 	"textdomain": "orillacart",
+	"usesContext": [
+		"postId",
+		"postType"
+	],
 	"supports": {
 		"html": false,
 		"align": [

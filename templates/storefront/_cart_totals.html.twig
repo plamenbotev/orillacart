@@ -1,0 +1,42 @@
+{# What the cart comes to. The names it reads: CartOnPage::shown(). #}
+<table class="orillacart-table orillacart-cart__totals">
+    <tbody>
+        <tr>
+            <th scope="row">{{ __('Subtotal') }}</th>
+            <td>{{ (shown ? shown.subtotal : cart.subtotal)|money(cart.currency) }}</td>
+        </tr>
+        {% if discount > 0 %}
+            <tr class="orillacart-discount">
+                <th scope="row">{{ __('Discount') }}</th>
+                <td>−{{ discount|money(cart.currency) }}</td>
+            </tr>
+        {% endif %}
+        {% if estimate %}
+            {% if estimate.needs_shipping %}
+                <tr class="orillacart-estimate">
+                    <th scope="row">{{ __('Shipping (estimated)') }}</th>
+                    <td>{{ estimate.shipping_option ? estimate.shipping|money(estimate.currency) : '—' }}</td>
+                </tr>
+            {% endif %}
+            {% for fee in estimate.fees %}
+                {% if not fee.as_line %}
+                    <tr class="orillacart-estimate orillacart-fee"><th scope="row">{{ fee.label }}</th><td>{{ fee.amount|money(estimate.currency) }}</td></tr>
+                {% endif %}
+            {% endfor %}
+            {% if not estimate.prices_include_tax %}
+                {% for tax in estimate.taxes %}
+                    {# translators: 1: tax name, 2: its rate -#}
+                    <tr class="orillacart-estimate"><th scope="row">{{ __('%1$s (%2$s%%, estimated)')|format(tax.name, tax.percent) }}</th><td>{{ tax.total|money(estimate.currency) }}</td></tr>
+                {% endfor %}
+            {% endif %}
+            <tr class="orillacart-total"><th scope="row">{{ __('Estimated total') }}</th><td>{{ estimate.total|money(estimate.currency) }}</td></tr>
+            {% if estimate.prices_include_tax %}
+                {% for tax in estimate.taxes %}
+                    {# translators: 1: tax name, 2: its rate -#}
+                    <tr class="orillacart-included-tax"><th scope="row">{{ __('Including %1$s (%2$s%%)')|format(tax.name, tax.percent) }}</th><td>{{ tax.total|money(estimate.currency) }}</td></tr>
+                {% endfor %}
+            {% endif %}
+        {% endif %}
+    </tbody>
+</table>
+{{ slot('cart_after_totals') }}

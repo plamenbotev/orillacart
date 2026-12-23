@@ -1,0 +1,11 @@
+{#
+ # What is around the blocks of the cart: the region the storefront script draws anew, and what add-ons print before
+ # and after it. state: the block shown, which the script compares; inside: the blocks, as WordPress rendered them.
+ #}
+{% import 'storefront/_macros.html.twig' as shop %}
+<div class="orillacart-cart" data-orillacart-region="cart" data-orillacart-state="{{ state }}">
+    <div class="orillacart-part" data-orillacart-part="cart-before">{{ slot('cart_before') }}</div>
+    {{ shop.needs_script(__('Turn on JavaScript in your browser to change the cart and check out.')) }}
+    {{ inside|raw }}
+    <div class="orillacart-part" data-orillacart-part="cart-after">{{ slot('cart_after') }}</div>
+</div>

@@ -1,0 +1,37 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "orillacart/cart-totals",
+	"title": "Cart totals",
+	"category": "widgets",
+	"icon": "money-alt",
+	"description": "What the cart comes to, with the tax and shipping estimated so far.",
+	"textdomain": "orillacart",
+	"ancestor": [
+		"orillacart/filled-cart"
+	],
+	"attributes": {
+		"preview": {
+			"type": "boolean",
+			"default": false
+		}
+	},
+	"supports": {
+		"html": false,
+		"multiple": false,
+		"reusable": false,
+		"color": {
+			"link": true
+		},
+		"spacing": {
+			"margin": true,
+			"padding": true
+		},
+		"typography": {
+			"fontSize": true
+		}
+	},
+	"editorScript": "orillacart-blocks",
+	"viewScript": "orillacart-storefront",
+	"style": "orillacart-storefront"
+}

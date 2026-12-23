@@ -369,7 +369,7 @@ final class ScriptedObjectsTest extends RestTestCase
             $offer = $catalog->offers([$id])[$id] ?? null;
             self::assertNotNull($offer);
             self::assertSame(['tickets' => ['product' => ['lead_time' => 8.0, 'note' => null, 'material' => 'wool', 'score' => null]]], $context->add('storefront/product.html.twig', ['offer' => $offer]));
-            self::assertSame([], $context->add('storefront/cart.html.twig', ['lines' => []]), 'a template without one of the shop\'s records gets nothing');
+            self::assertSame([], $context->add('storefront/_cart_items.html.twig', ['lines' => []]), 'a template without one of the shop\'s records gets nothing');
         } finally {
             wp_delete_post($id, true);
         }

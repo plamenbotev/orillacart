@@ -122,3 +122,59 @@ describe( 'field errors', () => {
 		expect( field.hasAttribute( 'aria-invalid' ) ).toBe( false );
 	} );
 } );
+
+describe( 'reloading a region made of parts', () => {
+	const page = ( state: string, parts: Record< string, string > ) => `
+		<div data-orillacart-region="cart" data-orillacart-state="${ state }">
+			${ Object.entries( parts )
+				.map(
+					( [ name, html ] ) =>
+						`<div data-orillacart-part="${ name }">${ html }</div>`
+				)
+				.join( '<p class="between">The owner’s words</p>' ) }
+		</div>`;
+
+	it( 'replaces the parts, and leaves what is between them', async () => {
+		document.body.innerHTML = page( 'filled', {
+			items: 'One lamp',
+			totals: '10.00',
+			notices: '',
+		} );
+		const between = document.querySelector( '.between' );
+		window.fetch = answering(
+			page( 'filled', {
+				items: 'Two lamps',
+				totals: '20.00',
+				notices: 'Ships free',
+			} )
+		);
+
+		expect( await reloadRegions( [ 'cart' ] ) ).toEqual( [] );
+
+		expect(
+			Array.from(
+				document.querySelectorAll( '[data-orillacart-part]' )
+			).map( ( part ) => part.textContent )
+		).toEqual( [ 'Two lamps', '20.00', 'Ships free' ] );
+		expect( document.querySelector( '.between' ) ).toBe( between );
+	} );
+
+	it.each( [
+		[ 'state', page( 'empty', { items: 'Nothing', totals: '0' } ) ],
+		[ 'parts', page( 'filled', { items: 'Nothing' } ) ],
+		[ 'order', page( 'filled', { totals: '0', items: 'Nothing' } ) ],
+	] )( 'replaces all of it when its %s changed', async ( _what, html ) => {
+		document.body.innerHTML = page( 'filled', {
+			items: 'One lamp',
+			totals: '10.00',
+		} );
+		window.fetch = answering( html );
+
+		await reloadRegions( [ 'cart' ] );
+
+		const shown = new DOMParser().parseFromString( html, 'text/html' );
+		expect( document.body.innerHTML.replace( /\s+/g, ' ' ).trim() ).toBe(
+			shown.body.innerHTML.replace( /\s+/g, ' ' ).trim()
+		);
+	} );
+} );

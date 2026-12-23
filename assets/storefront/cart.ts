@@ -30,7 +30,7 @@ export function bindCart( root: Document ): void {
 		if ( ! Number.isInteger( quantity ) || quantity < 1 ) {
 			input.value = input.defaultValue;
 			showMessage(
-				cartRegion(),
+				cartItems(),
 				__(
 					'Enter a quantity of 1 or more, or remove the item.',
 					'orillacart'
@@ -64,6 +64,14 @@ export function bindCart( root: Document ): void {
 
 function cartRegion(): Element | null {
 	return document.querySelector( '[data-orillacart-region="cart"]' );
+}
+
+/** The items, whose message says why a change of theirs failed: the coupons beside them have one of their own. */
+function cartItems(): Element | null {
+	return (
+		cartRegion()?.querySelector( '[data-orillacart-part="cart-items"]' ) ??
+		null
+	);
 }
 
 function queue( method: 'PUT' | 'DELETE', path: string, body?: unknown ): void {
@@ -107,7 +115,7 @@ async function change(
 			?.focus();
 	}
 	if ( failed !== null ) {
-		showMessage( cartRegion(), failed, 'error' );
+		showMessage( cartItems(), failed, 'error' );
 		failed = null;
 	}
 }

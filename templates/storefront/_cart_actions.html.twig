@@ -1,0 +1,15 @@
+{# The way to the checkout. show_shop: whether the way back to the shop is beside it. The names it reads: CartOnPage::shown(). #}
+{% if estimate %}
+    {# translators: %s: country name -#}
+    <p class="orillacart-cart__note">{{ __('Estimated for delivery to %s. Checkout works out tax and shipping for your address.')|format(estimated_for) }}</p>
+{% else %}
+    <p class="orillacart-cart__note">{{ __('Taxes and shipping are added at checkout.') }}</p>
+{% endif %}
+<div class="orillacart-cart__actions">
+    {% if show_shop and links.shop %}<a href="{{ links.shop }}">{{ __('Continue shopping') }}</a>{% endif %}
+    {% if not cart.orderable %}
+        <p class="orillacart-notice orillacart-notice--error">{{ __('Change the cart as marked above to check out.') }}</p>
+    {% elseif links.checkout %}
+        <a class="wp-element-button orillacart-button" href="{{ links.checkout }}">{{ __('Check out') }}</a>
+    {% endif %}
+</div>

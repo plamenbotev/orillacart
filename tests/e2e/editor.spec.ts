@@ -7,11 +7,13 @@ import type { Editor } from '@wordpress/e2e-test-utils-playwright';
 import type { Page } from '@playwright/test';
 
 import { remove, setUpShop, tearDownShop } from './shop';
+import type { Shop } from './shop';
 
 const pages: number[] = [];
+let shop: Shop;
 
 test.beforeAll( async ( { requestUtils } ) => {
-	await setUpShop( requestUtils );
+	shop = await setUpShop( requestUtils );
 } );
 
 test.afterAll( async ( { requestUtils } ) => {
@@ -164,5 +166,105 @@ test.describe( 'The editor', () => {
 		await expect(
 			page.getByRole( 'button', { name: 'Add to cart' } )
 		).toBeVisible();
+	} );
+
+	test( 'arranges the cart, with items and empty, and shoppers see it so', async ( {
+		admin,
+		browser,
+		editor,
+		page,
+	} ) => {
+		await admin.createNewPost( {
+			postType: 'page',
+			title: 'E2E Arranged cart',
+		} );
+		await editor.insertBlock( { name: 'orillacart/cart' } );
+
+		// It starts from the shop's own layout, each part drawn from an example.
+		const filled = editor.canvas.locator(
+			'[data-type="orillacart/filled-cart"]'
+		);
+		const empty = editor.canvas.locator(
+			'[data-type="orillacart/empty-cart"]'
+		);
+		await expect(
+			filled.getByRole( 'cell', {
+				name: 'An example product',
+				exact: true,
+			} )
+		).toBeVisible();
+		await expect( empty ).toBeHidden();
+
+		// The coupons go, and the owner's words come.
+		await filled.locator( '[data-type="orillacart/cart-coupons"]' ).click();
+		await editor.clickBlockOptionsMenuItem( 'Delete' );
+		await expect(
+			filled.locator( '[data-type="orillacart/cart-coupons"]' )
+		).toHaveCount( 0 );
+
+		// "Start again" puts them back, and undo takes them out again.
+		await editor.selectBlocks( filled );
+		await editor.openDocumentSettingsSidebar();
+		await page.getByRole( 'button', { name: 'Start again' } ).click();
+		await expect(
+			filled.locator( '[data-type="orillacart/cart-coupons"]' )
+		).toHaveCount( 1 );
+		await page.getByRole( 'button', { name: 'Undo' } ).click();
+		await expect(
+			filled.locator( '[data-type="orillacart/cart-coupons"]' )
+		).toHaveCount( 0 );
+
+		// The toolbar of the cart shows the empty one, whose words are the owner's to write.
+		await editor.selectBlocks(
+			editor.canvas.locator( '[data-type="orillacart/cart"]' )
+		);
+		await editor.clickBlockToolbarButton( 'Empty cart' );
+		await expect( filled ).toBeHidden();
+		const words = empty.locator( '[data-type="core/paragraph"]' );
+		await expect( words ).toHaveText( 'Your cart is empty.' );
+		await words.fill( 'Nothing here yet.' );
+
+		const link = await publish( editor, page );
+		const shopper = await browser.newPage( {
+			storageState: { cookies: [], origins: [] },
+		} );
+		try {
+			await shopper.goto( link );
+			await expect(
+				shopper.getByText( 'Nothing here yet.' )
+			).toBeVisible();
+
+			await shopper.goto( shop.urls.shop );
+			const card = shopper.locator( '.orillacart-product-card', {
+				hasText: 'E2E Lamp',
+			} );
+			await card.getByRole( 'button', { name: /Add to cart/ } ).click();
+			await expect( card.getByRole( 'status' ) ).toContainText(
+				'Added to your cart.'
+			);
+			await shopper.goto( link );
+			await expect(
+				shopper.locator( '.orillacart-cart__totals' )
+			).toContainText( '30.00' );
+			await expect( shopper.getByLabel( 'Coupon code' ) ).toHaveCount(
+				0
+			);
+
+			// A change draws the parts anew; emptied, the page shows the other blocks.
+			const quantity = shopper.getByLabel( 'Quantity of E2E Lamp' );
+			await quantity.fill( '2' );
+			await quantity.dispatchEvent( 'change' );
+			await expect(
+				shopper.locator( '.orillacart-cart__totals' )
+			).toContainText( '60.00' );
+			await shopper
+				.getByRole( 'button', { name: 'Remove E2E Lamp' } )
+				.click();
+			await expect(
+				shopper.getByText( 'Nothing here yet.' )
+			).toBeVisible();
+		} finally {
+			await shopper.close();
+		}
 	} );
 } );

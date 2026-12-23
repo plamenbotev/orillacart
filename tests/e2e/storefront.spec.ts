@@ -176,11 +176,11 @@ test.describe( 'A visitor', () => {
 		await quantity.fill( '2' );
 		await quantity.dispatchEvent( 'change' );
 		await expect(
-			page.locator( '.orillacart-cart__table tfoot' )
+			page.locator( '.orillacart-cart__totals' )
 		).toContainText( '60.00' );
 		// Before an address, shipping and tax are estimated at the shop's.
 		await expect(
-			page.locator( '.orillacart-cart__table .orillacart-total' )
+			page.locator( '.orillacart-cart__totals .orillacart-total' )
 		).toContainText( /Estimated total.*65\.00/ );
 
 		await page.getByRole( 'link', { name: 'Check out' } ).click();

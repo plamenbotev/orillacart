@@ -10,12 +10,14 @@ use OrillaCart\Platform\WordPress\Registrar;
 use OrillaCart\Shared\Container\LocatedServices;
 use OrillaCart\Shared\WordPress\BlockContext;
 use OrillaCart\Shared\WordPress\BlockDefinition;
+use OrillaCart\Shared\WordPress\HoldsBlocks;
 use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 
 /**
  * Registers the shop's blocks on init from their block.json (blocks/<name>), so the editor, translations and the
- * block directory read them as WordPress expects. A block is built only when a page renders it.
+ * block directory read them as WordPress expects. A block is built only when a page renders it. The editor is
+ * given the default layout of each block that holds others (assets/admin/blocks/page-blocks.tsx).
  */
 final readonly class BlockRegistrar implements Registrar
 {
@@ -31,6 +33,7 @@ final readonly class BlockRegistrar implements Registrar
     public function register(): void
     {
         add_action('init', $this->registerBlocks(...));
+        add_action('enqueue_block_editor_assets', $this->giveLayouts(...));
     }
 
     public function registerBlocks(): void
@@ -41,8 +44,21 @@ final readonly class BlockRegistrar implements Registrar
             }
             register_block_type($this->context->path('blocks/' . substr($name, \strlen('orillacart/'))), [
                 'render_callback' => fn(array $attributes, string $content = '', ?\WP_Block $block = null): string => self::wrap($this->blocks->get($name)->render(self::named($attributes), BlockContext::of($content, $block))),
+                'skip_inner_blocks' => is_a($class, HoldsBlocks::class, true),
             ]);
         }
+    }
+
+    public function giveLayouts(): void
+    {
+        $layouts = [];
+        foreach (LocatedServices::classes($this->blocks) as $name => $class) {
+            if (is_a($class, HoldsBlocks::class, true)) {
+                $block = $this->blocks->get($name);
+                $layouts[$name] = $block instanceof HoldsBlocks ? $block->layout() : '';
+            }
+        }
+        wp_add_inline_script(StorefrontScripts::EDITOR, 'window.orillacartLayouts = ' . wp_json_encode($layouts, \JSON_HEX_TAG) . ';', 'before');
     }
 
     /**

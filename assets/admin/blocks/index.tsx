@@ -27,6 +27,7 @@ import './product-blocks';
 import './shop-blocks';
 import './listing-blocks';
 import './site-blocks';
+import './cart-blocks';
 
 type ProductsAttributes = {
 	perPage: number;
@@ -60,7 +61,6 @@ type CategoriesAttributes = {
 };
 
 const notes: Record< string, string > = {
-	'orillacart/cart': __( 'Shoppers see their cart here.', 'orillacart' ),
 	'orillacart/checkout': __(
 		'Shoppers enter their addresses and pay here, and see their receipt after ordering.',
 		'orillacart'

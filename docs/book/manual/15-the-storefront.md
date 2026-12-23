@@ -13,7 +13,7 @@ The setup made four pages. **Settings › Pages and legal › Shop pages** says 
 | Page | Holds | Without it |
 | --- | --- | --- |
 | **Shop** | The **Products** block: the catalogue | Nothing is listed |
-| **Cart** | The **Cart** block | Products cannot be bought |
+| **Cart** | The **Cart** block, whose parts you arrange (below) | Products cannot be bought |
 | **Checkout** | The **Checkout** block. Receipts are shown there too. | Nobody can order |
 | **Account** | The **Customer account** block | Customers cannot log in |
 
@@ -69,6 +69,21 @@ you reach for when you want a page to be different.
 | **Currency switcher** | Prices in another currency the shop offers (Chapter 18) |
 | **Shipping and payment**, **Legal notice**, **Withdraw from contract** | Pages the law asks for, kept up to date from your settings (Chapter 17) |
 | **Extension page** | A page that an extension brings (Chapter 21) |
+
+### Arranging the cart
+
+The Cart block holds two arrangements: the **Cart with items** and the **Empty cart**. Edit the cart page, click the
+cart, and choose in its toolbar which of the two you see. Shoppers see the one that fits their cart.
+
+1. In **Cart with items** you find the shop's parts: *Cart items*, *Cart totals*, *Cart notices*, *Cart coupons*,
+   *Cart buttons* and *Products to add*. Move them, put them in columns, remove the ones you do not want, and put
+   any other block between them: a picture, your delivery times, an extension's block. The editor draws them from an
+   example, not from a real cart.
+2. **Empty cart** holds ordinary blocks. Write your own words, or put a **Products** block there.
+3. **Start again**, in the sidebar of each of the two, puts back the shop's own arrangement.
+
+Keep *Cart items* and *Cart buttons*: without them a shopper cannot change the cart or go on to the checkout. A cart
+page you never arranged stays as the shop has it, and gets the improvements of later versions.
 
 ## Filters
 

@@ -33,15 +33,31 @@
 
 .orillacart-products,
 .orillacart-cart,
+.wp-block-orillacart-filled-cart,
+.wp-block-orillacart-empty-cart,
+.orillacart-part,
 .orillacart-checkout,
 .orillacart-account {
 	display: grid;
 	gap: var(--orillacart-gap);
 }
 
-/* The script hides parts with the hidden attribute; layout rules must not show them again. */
-:where([class^="orillacart-"]) [hidden] {
+/* The script hides parts with the hidden attribute; layout rules must not show them again;
+   and so does the editor with the state of a page that is not being arranged. */
+:where([class^="orillacart-"], .orillacart-cart) [hidden] {
 	display: none !important;
+}
+
+/* A part of a page with nothing to show takes no room, nor does the block around it. */
+.orillacart-part:empty,
+:has(> .orillacart-part:only-child:empty) {
+	display: none;
+}
+
+/* The blocks of a page stand apart by its gap, whatever margins the theme gives blocks that follow each other. */
+.wp-block-orillacart-filled-cart > *,
+.wp-block-orillacart-empty-cart > * {
+	margin-block: 0;
 }
 
 /* Fields */
@@ -514,6 +530,7 @@ fieldset[aria-invalid="true"] {
 }
 
 .orillacart-table tfoot th,
+.orillacart-cart__totals th,
 .orillacart-total {
 	font-weight: 600;
 }
@@ -561,6 +578,11 @@ fieldset[aria-invalid="true"] {
 		content: attr(data-label) ": ";
 		color: var(--orillacart-muted);
 	}
+}
+
+/* The totals under the items read as one table. */
+.wp-block-orillacart-cart-items + .wp-block-orillacart-cart-totals {
+	margin-top: calc(-1 * var(--orillacart-gap));
 }
 
 .orillacart-cart__actions {
