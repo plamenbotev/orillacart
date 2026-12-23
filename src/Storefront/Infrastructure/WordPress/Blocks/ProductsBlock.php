@@ -37,10 +37,9 @@ final readonly class ProductsBlock implements HoldsBlocks
         return implode("\n", [
             BlockMarkup::of(ProductsCategoriesBlock::name()),
             BlockMarkup::group('orillacart-products__choices', BlockMarkup::of(ProductSearchBlock::name(), ProductsSortBlock::name())),
+            BlockMarkup::of(ProductFiltersBlock::name()),
+            BlockMarkup::group('orillacart-products__bar', BlockMarkup::of(ProductsCountBlock::name(), ProductsLayoutsBlock::name())),
             BlockMarkup::of(
-                ProductFiltersBlock::name(),
-                ProductsCountBlock::name(),
-                ProductsLayoutsBlock::name(),
                 ProductsListBlock::name(),
                 ProductsNoneBlock::name(),
                 ProductsPaginationBlock::name(),

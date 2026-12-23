@@ -5,8 +5,8 @@
 <div data-orillacart-region="products-search">
     <form class="orillacart-products-search" method="get" action="{{ action }}" role="search" data-orillacart-filters>
         {% for field in hidden %}<input type="hidden" name="{{ field.name }}" value="{{ field.value }}">{% endfor %}
-        <label for="{{ id }}">{{ __('Search products') }}</label>
-        <input id="{{ id }}" type="search" name="q" value="{{ search }}" placeholder="{{ placeholder }}">
+        <label for="{{ id }}" class="screen-reader-text">{{ __('Search products') }}</label>
+        <input id="{{ id }}" type="search" name="q" value="{{ search }}" placeholder="{{ placeholder ?: __('Search products') }}">
         <button type="submit" class="wp-element-button orillacart-button">{{ __('Search') }}</button>
     </form>
 </div>

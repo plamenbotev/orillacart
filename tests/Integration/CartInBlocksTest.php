@@ -47,7 +47,7 @@ final class CartInBlocksTest extends RestTestCase
 
         $this->fill();
         $cart = do_blocks('<!-- wp:orillacart/cart /-->');
-        self::assertSame(['cart-before', 'cart-items', 'cart-totals', 'cart-notices', 'cart-coupons', 'cart-actions', 'cart-cross-sells', 'cart-after'], self::parts($cart));
+        self::assertSame(['cart-before', 'cart-items', 'cart-coupons', 'cart-totals', 'cart-notices', 'cart-actions', 'cart-cross-sells', 'cart-after'], self::parts($cart));
         self::assertStringNotContainsString('Your cart is empty.', $cart);
         self::assertStringContainsString('<div class="orillacart-part" data-orillacart-part="cart-cross-sells"></div>', $cart, 'a part with nothing to show is there, empty, for the script to fill');
     }

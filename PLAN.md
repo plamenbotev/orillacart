@@ -1901,6 +1901,16 @@ What is wrong and why, screen by screen: [design 88](docs/designs/88-an-admin-th
 | ✅ | 1362 | P2 | A customer’s page shows their orders, and its forms for a tax exemption and for store credit open when asked for | |
 | ✅ | 1363 | P1 | Two pages opened at the same moment while one extension keeps failing: one of the pages came without any extension at all. Counting the failure now waits its turn | |
 
+**The storefront's design pass** ([design 89](docs/designs/89-a-storefront-that-sells-quietly.md)):
+
+| | No. | Priority | What | Commit |
+|---|---|---|---|---|
+| ✅ | 1364 | P2 | The shop shows its products first: filters fold away on a phone, two products beside each other, quieter buttons, one row for search and sorting | |
+| ✅ | 1365 | P2 | A product's few choices are buttons, not lists; the wishlist stands clear of the buy button; "Recently viewed" shows no heading over nothing | |
+| ✅ | 1366 | P2 | The cart shows pictures, and what it comes to stands beside the items with the way to the checkout | |
+| ✅ | 1367 | P2 | The checkout asks for delivery and payment with its other questions; the summary shows pictures and ends in the order button; a delivery's price is the one the total counts | |
+| ✅ | 1368 | P3 | The finished order looks like the slip that was ordered; the account asks one thing first | |
+
 ## Deliberately not carried over
 
 Per-file prices and choosing which files to buy; download limits multiplied by quantity; editing the country list (ISO

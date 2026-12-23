@@ -53,7 +53,7 @@ final readonly class ProductTemplate
                     <!-- /wp:column -->
                 </div>
                 <!-- /wp:columns -->
-                <!-- wp:post-content {"layout":{"type":"constrained"}} /-->
+                <!-- wp:post-content {"align":"wide","layout":{"type":"constrained","justifyContent":"left"}} /-->
                 AFTER
                 HTML),
         ]);
@@ -64,7 +64,7 @@ final readonly class ProductTemplate
             'content' => self::page('orillacart-product-page orillacart-product-page--wide', <<<'HTML'
                 <!-- wp:orillacart/product-gallery {"align":"wide"} /-->
                 BUY
-                <!-- wp:post-content {"layout":{"type":"constrained"}} /-->
+                <!-- wp:post-content {"align":"wide","layout":{"type":"constrained","justifyContent":"left"}} /-->
                 AFTER
                 HTML),
         ]);
@@ -74,7 +74,7 @@ final readonly class ProductTemplate
             'post_types' => [ProductPostType::NAME],
             'content' => self::page('orillacart-product-page orillacart-product-page--text', <<<'HTML'
                 BUY
-                <!-- wp:post-content {"layout":{"type":"constrained"}} /-->
+                <!-- wp:post-content {"align":"wide","layout":{"type":"constrained","justifyContent":"left"}} /-->
                 AFTER
                 HTML),
         ]);
@@ -92,7 +92,7 @@ final readonly class ProductTemplate
             self::HEADER,
             '<!-- wp:group {"tagName":"main","className":"' . $class . '","style":{"spacing":{"margin":{"top":"var:preset|spacing|60"}}},"layout":{"type":"constrained"}} -->',
             '<main class="wp-block-group ' . $class . '" style="margin-top:var(--wp--preset--spacing--60)">',
-            '<!-- wp:orillacart/breadcrumbs /-->',
+            '<!-- wp:orillacart/breadcrumbs {"align":"wide"} /-->',
             str_replace(['BUY', 'AFTER'], [self::BUY, ProductPageLayout::AFTER], $blocks),
             '</main>',
             '<!-- /wp:group -->',

@@ -65,6 +65,7 @@ test.describe( 'A visitor', () => {
 				1
 			);
 
+			await page.getByText( 'Filters', { exact: true } ).click();
 			await page
 				.getByRole( 'group', { name: 'E2E Size' } )
 				.getByRole( 'checkbox', { name: /^M/ } )
@@ -118,6 +119,7 @@ test.describe( 'A visitor', () => {
 				page.getByRole( 'button', { name: 'Sort', exact: true } )
 			).toBeHidden();
 
+			await page.getByText( 'Filters', { exact: true } ).click();
 			await page
 				.getByRole( 'group', { name: 'Availability' } )
 				.getByRole( 'checkbox', { name: 'In stock only' } )
@@ -249,7 +251,7 @@ test.describe( 'A visitor', () => {
 			// would show the new total before the click, and the order would rightly be placed for it.
 			await page.waitForLoadState( 'networkidle' );
 			await expect(
-				page.locator( '.orillacart-checkout__summary' )
+				page.locator( '.orillacart-slip' )
 			).not.toHaveAttribute( 'aria-busy', 'true' );
 			const before = await page
 				.locator( '[name="expected_total"]' )
@@ -347,7 +349,10 @@ test.describe( 'A visitor', () => {
 			/From 48\.00/
 		);
 
-		await page.getByLabel( 'Size' ).selectOption( { label: 'M' } );
+		await page
+			.getByRole( 'group', { name: 'Size' } )
+			.getByRole( 'radio', { name: 'M' } )
+			.check( { force: true } );
 		await expect( page.locator( '[data-orillacart-price]' ) ).toHaveText(
 			/52\.00/
 		);
@@ -1169,7 +1174,7 @@ test.describe( 'A visitor', () => {
 			const place = page.getByRole( 'radio', { name: /Sofia shop/ } );
 			await expect( place ).toBeVisible();
 			await expect(
-				page.getByText( '1 Vitosha Blvd, Sofia · Mon–Fri 9–18' )
+				page.getByText( /1 Vitosha Blvd, Sofia\s*Mon–Fri 9–18/ )
 			).toBeVisible();
 			await place.check();
 			await expect( page.locator( '.orillacart-total' ) ).toContainText(

@@ -87,36 +87,27 @@ final readonly class CheckoutFormBlock implements HoldsBlocks
 
     public function layout(): string
     {
-        return '<!-- wp:columns {"className":"orillacart-checkout__columns"} -->
-<div class="wp-block-columns orillacart-checkout__columns"><!-- wp:column {"width":"60%"} -->
-<div class="wp-block-column" style="flex-basis:60%">'
-            . self::parts(
+        return BlockMarkup::besideSlip(
+            self::parts(
                 CheckoutContactBlock::class,
                 CheckoutBillingAddressBlock::class,
                 CheckoutBusinessBlock::class,
                 CheckoutShippingAddressBlock::class,
+                CheckoutShippingBlock::class,
                 CheckoutNoteBlock::class,
                 CheckoutQuestionsBlock::class,
+                CheckoutPaymentBlock::class,
                 CheckoutAccountBlock::class,
-            )
-            . '</div>
-<!-- /wp:column -->
-
-<!-- wp:column {"width":"40%","className":"orillacart-checkout__summary"} -->
-<div class="wp-block-column orillacart-checkout__summary" style="flex-basis:40%">'
-            . self::parts(
+            ),
+            self::parts(
                 CheckoutItemsBlock::class,
-                CheckoutTotalsBlock::class,
                 CheckoutCouponsBlock::class,
                 CheckoutGiftCardsBlock::class,
-                CheckoutShippingBlock::class,
-                CheckoutPaymentBlock::class,
+                CheckoutTotalsBlock::class,
                 CheckoutTermsBlock::class,
                 CheckoutPlaceOrderBlock::class,
-            )
-            . '</div>
-<!-- /wp:column --></div>
-<!-- /wp:columns -->';
+            ),
+        );
     }
 
     /**

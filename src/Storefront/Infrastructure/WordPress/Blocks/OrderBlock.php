@@ -35,10 +35,9 @@ final readonly class OrderBlock implements HoldsBlocks
                 OrderNoticesBlock::name(),
                 OrderPayNowBlock::name(),
                 OrderDownloadsBlock::name(),
-                OrderItemsBlock::name(),
-                OrderTotalsBlock::name(),
-                OrderMessagesBlock::name(),
             ),
+            BlockMarkup::group('orillacart-slip', BlockMarkup::of(OrderItemsBlock::name(), OrderTotalsBlock::name())),
+            BlockMarkup::of(OrderMessagesBlock::name()),
             BlockMarkup::group('orillacart-order__places', BlockMarkup::of(OrderAddressesBlock::name(), OrderDeliveryBlock::name())),
             BlockMarkup::of(OrderReturnsBlock::name(), OrderAnswersBlock::name(), OrderAgainBlock::name()),
         ]);

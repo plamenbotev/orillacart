@@ -40,14 +40,17 @@
 .wp-block-orillacart-account-customer,
 .orillacart-part,
 .orillacart-checkout,
+.orillacart-receipt,
 .orillacart-account {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: var(--orillacart-gap);
 }
 
 /* The script hides parts with the hidden attribute; layout rules must not show them again;
    and so does the editor with the state of a page that is not being arranged. */
 :where([class^="orillacart-"]) [hidden],
+[class^="orillacart-"][hidden],
 [class*="wp-block-orillacart-"][hidden] {
 	display: none !important;
 }
@@ -93,8 +96,11 @@
 .wp-block-orillacart-filled-cart > *,
 .wp-block-orillacart-empty-cart > *,
 .orillacart-products > *,
+.orillacart-receipt > *,
 .wp-block-orillacart-account-customer > *,
-.orillacart-account .orillacart-account__entry > * {
+.orillacart-account .orillacart-account__entry > *,
+.wp-block-group.orillacart-products__choices > *,
+.wp-block-group.orillacart-products__bar > * {
 	margin-block: 0;
 }
 
@@ -255,6 +261,66 @@ fieldset[aria-invalid="true"] {
 	max-width: 24rem;
 }
 
+/* A product's few options, each a button that shows whether it can be had */
+.orillacart-options {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin: 0 0 1rem;
+	padding: 0;
+	border: 0;
+	min-width: 0;
+}
+
+.orillacart-options legend {
+	margin-bottom: 0.5rem;
+	padding: 0;
+}
+
+.orillacart-options__one {
+	position: relative;
+	cursor: pointer;
+}
+
+.orillacart-options__one input {
+	position: absolute;
+	inset: 0;
+	margin: 0;
+	opacity: 0;
+	cursor: inherit;
+}
+
+.orillacart-options__one > span {
+	display: block;
+	min-width: 2.75rem;
+	box-sizing: border-box;
+	padding: 0.5rem 0.875rem;
+	border: 1px solid var(--orillacart-border);
+	border-radius: var(--orillacart-radius);
+	text-align: center;
+}
+
+.orillacart-options__one:hover > span {
+	border-color: currentcolor;
+}
+
+.orillacart-options__one input:checked + span {
+	border-color: currentcolor;
+	box-shadow: inset 0 0 0 1px currentcolor;
+}
+
+.orillacart-options__one input:focus-visible + span {
+	outline: 2px solid currentcolor;
+	outline-offset: 2px;
+}
+
+.orillacart-options__one.is-gone > span {
+	color: var(--orillacart-muted);
+	--orillacart-strike: transparent calc(50% - 1px), var(--orillacart-border) 50%, transparent calc(50% + 1px);
+
+	background: linear-gradient(to top right, var(--orillacart-strike));
+}
+
 /* The shop's grid */
 .orillacart-categories ul,
 .orillacart-pagination ul,
@@ -282,26 +348,42 @@ fieldset[aria-invalid="true"] {
 .wp-block-group.orillacart-products__choices {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: flex-end;
+	align-items: stretch;
 	gap: 1rem;
 }
 
 .orillacart-products__choices > *,
 .orillacart-products__choices > .wp-block-group__inner-container > * {
-	flex: 1 1 12rem;
+	flex: 1 1 16rem;
+	min-width: 0;
+	margin-block: 0;
+}
+
+/* How many there are at one end, how they are shown at the other. */
+.wp-block-group.orillacart-products__bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 0.5rem 1rem;
+}
+
+.orillacart-products__bar > *,
+.orillacart-products__bar > .wp-block-group__inner-container > *,
+.orillacart-products__bar .orillacart-layouts {
 	margin-block: 0;
 }
 
 .orillacart-products-search,
 .orillacart-products-sort form {
 	display: flex;
-	flex-wrap: wrap;
-	gap: 0.25rem 0.5rem;
+	align-items: stretch;
+	gap: 0.5rem;
 }
 
-.orillacart-products-search label,
 .orillacart-products-sort label {
-	flex: 1 0 100%;
+	align-self: center;
+	white-space: nowrap;
 }
 
 .orillacart-products-search input[type="search"],
@@ -315,47 +397,67 @@ fieldset[aria-invalid="true"] {
 	font: inherit;
 }
 
-.orillacart-facets {
-	display: flex;
-	flex: 1 1 100%;
-	flex-wrap: wrap;
-	gap: 0.5rem 1.5rem;
-	align-items: flex-start;
-	margin-bottom: 1rem;
+.orillacart-filters__open {
+	width: fit-content;
+	padding: 0.5rem 1rem;
+	border: 1px solid currentcolor;
+	border-radius: var(--orillacart-radius);
+	cursor: pointer;
 }
 
-/* Side by side across a page, one below the other in a column. */
+.orillacart-facets {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+	gap: var(--orillacart-gap);
+	align-items: start;
+	margin-block: var(--orillacart-gap);
+}
+
 .orillacart-product-filters {
 	container-type: inline-size;
 }
 
-@container (max-width: 40rem) {
+/* A column beside the products has room for the filters: open, with nothing to press. A browser that cannot do so
+   leaves them folded there too. */
+@supports selector(::details-content) {
 
-	.orillacart-product-filters .orillacart-facets {
-		flex-direction: column;
-		gap: 1rem;
-	}
+	@media (min-width: 782px) {
 
-	.orillacart-product-filters .orillacart-facet {
-		width: 100%;
-		box-sizing: border-box;
+		@container (max-width: 30rem) {
+
+			.orillacart-filters::details-content {
+				content-visibility: visible;
+			}
+
+			.orillacart-filters__open {
+				display: none;
+			}
+
+			.orillacart-facets {
+				margin-block: 0 var(--orillacart-gap);
+			}
+		}
 	}
 }
 
 .orillacart-facet {
-	min-width: 10rem;
+	min-width: 0;
 	margin: 0;
-	padding: 0.5rem 0.75rem;
-	border: 1px solid var(--orillacart-border);
+	padding: 0;
+	border: 0;
 }
 
 .orillacart-facet legend {
-	padding: 0 0.25rem;
+	margin-bottom: 0.25rem;
+	padding: 0;
 	font-weight: 600;
 }
 
 .orillacart-facet__value {
-	display: block;
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	padding-block: 0.25rem;
 }
 
 .orillacart-facet__count {
@@ -395,13 +497,6 @@ fieldset[aria-invalid="true"] {
 
 	.orillacart-products__grid {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-	}
-}
-
-@media (max-width: 480px) {
-
-	.orillacart-products__grid {
-		grid-template-columns: minmax(0, 1fr);
 	}
 }
 
@@ -614,6 +709,21 @@ fieldset[aria-invalid="true"] {
 	margin-top: auto;
 }
 
+/* As wide as the card, whatever the product: they stand in one line across the row. */
+.orillacart-products__grid .orillacart-button {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	padding-inline: 0.5rem;
+	text-align: center;
+}
+
+.orillacart-products__grid .orillacart-stock--out {
+	margin: 0;
+	padding-block: 0.5rem;
+	color: var(--orillacart-muted);
+}
+
 .orillacart-pagination [aria-current] {
 	font-weight: 600;
 }
@@ -658,35 +768,165 @@ fieldset[aria-invalid="true"] {
 	cursor: pointer;
 }
 
-@media (max-width: 600px) {
+/* Something bought: its picture, its name and what is chosen of it, how many, and what they come to. */
+.orillacart-line {
+	display: flex;
+	gap: 1rem;
+	align-items: flex-start;
+}
 
-	.orillacart-cart__table thead {
-		display: none;
-	}
+/* Whatever size a theme writes on the picture itself. */
+.orillacart-line__image {
+	flex: none;
+	width: var(--orillacart-line-picture, 4rem) !important;
+	height: var(--orillacart-line-picture, 4rem) !important;
+	object-fit: cover;
+	border-radius: var(--orillacart-radius);
+	background: color-mix(in srgb, currentcolor 6%, transparent);
+}
+
+.orillacart-line__text {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.orillacart-line__text small {
+	color: var(--orillacart-muted);
+}
+
+.orillacart-line__total {
+	text-align: right;
+	white-space: nowrap;
+}
+
+.orillacart-cart__table .orillacart-line {
+	--orillacart-line-picture: 5.5rem;
+}
+
+.orillacart-cart__table td {
+	padding: 1rem 0.5rem;
+}
+
+.orillacart-cart__table td:first-child {
+	padding-inline-start: 0;
+}
+
+.orillacart-cart__table .orillacart-line__remove {
+	width: 1%;
+	padding-inline: 0;
+}
+
+.orillacart-cart__table .orillacart-remove {
+	min-width: 2.25rem;
+	min-height: 2.25rem;
+	padding: 0;
+}
+
+@media (max-width: 600px) {
 
 	.orillacart-cart__table tbody tr {
 		display: grid;
-		grid-template-columns: 1fr auto;
+		grid-template-columns: minmax(0, 1fr) auto auto;
+		align-items: center;
+		padding-block: 1rem;
 		border-bottom: 1px solid var(--orillacart-border);
 	}
 
 	.orillacart-cart__table tbody td {
+		padding: 0;
 		border: 0;
 	}
 
-	.orillacart-cart__table tbody td:first-child {
+	.orillacart-cart__table td:first-child {
 		grid-column: 1 / -1;
 	}
 
-	.orillacart-cart__table tbody td[data-label]::before {
-		content: attr(data-label) ": ";
-		color: var(--orillacart-muted);
+	.orillacart-cart__table .orillacart-line__quantity {
+		padding-inline-start: 6.5rem;
 	}
 }
 
-/* The totals under the items read as one table. */
-.wp-block-orillacart-cart-items + .wp-block-orillacart-cart-totals {
-	margin-top: calc(-1 * var(--orillacart-gap));
+/* The slip (design 89): what is bought, what it comes to, and the way on. It looks the same from the cart to the
+   finished order, on a quiet ground of the page's own ink. */
+.orillacart-slip {
+	align-self: start;
+	box-sizing: border-box;
+	padding: var(--orillacart-gap, 1.5rem);
+	border-radius: var(--orillacart-radius, 4px);
+	background: color-mix(in srgb, currentcolor 4%, transparent);
+}
+
+.orillacart-beside-slip {
+	gap: calc(var(--orillacart-gap, 1.5rem) * 2);
+}
+
+@media (min-width: 782px) {
+
+	.orillacart-beside-slip > .orillacart-slip {
+		position: sticky;
+		top: 2rem;
+	}
+}
+
+.orillacart-slip .orillacart-table :is(th, td) {
+	padding-inline: 0;
+}
+
+.orillacart-slip .orillacart-table .orillacart-line__total {
+	padding-inline-start: 1rem;
+}
+
+/* An amount is read in one piece. */
+.orillacart-slip .orillacart-table td:last-child {
+	white-space: nowrap;
+}
+
+/* Alone on the page of an order: a name is not far from its amount. */
+.orillacart-receipt > .orillacart-slip {
+	width: 100%;
+	max-width: 45rem;
+}
+
+/* The amounts are read down one column; a line stands only over what they come to. */
+.orillacart-slip :is(
+.orillacart-cart__totals,
+.orillacart-checkout__totals,
+.orillacart-receipt__totals
+) :is(th, td) {
+	padding-block: 0.25rem;
+	border: 0;
+	font-weight: 400;
+}
+
+.orillacart-slip :is(
+.orillacart-cart__totals,
+.orillacart-checkout__totals,
+.orillacart-receipt__totals
+) .orillacart-total :is(th, td) {
+	padding-block: 0.75rem 0.25rem;
+	border-top: 1px solid var(--orillacart-border);
+	font-size: 1.25em;
+	font-weight: 600;
+}
+
+.orillacart-slip .orillacart-included-tax {
+	color: var(--orillacart-muted);
+	font-size: 0.875em;
+}
+
+.orillacart-slip > * {
+	margin-block: 0;
+}
+
+.orillacart-slip > * + *:not(:empty) {
+	margin-top: 1rem;
+}
+
+.orillacart-slip .orillacart-cart__actions .orillacart-button {
+	flex: 1 0 100%;
+	order: -1;
+	box-sizing: border-box;
+	text-align: center;
 }
 
 .orillacart-cart__actions {
@@ -703,17 +943,57 @@ fieldset[aria-invalid="true"] {
 }
 
 /* Checkout */
-.orillacart-checkout__columns {
-	gap: calc(var(--orillacart-gap) * 2);
+
+/* The parts of the form are asked one after another, each under its name. */
+.orillacart-checkout :is(fieldset > legend, .orillacart-heading) {
+	font-size: 1.25em;
+	font-weight: 600;
 }
 
-.orillacart-checkout__summary {
-	align-self: start;
-	position: sticky;
-	top: 2rem;
-	padding: var(--orillacart-gap);
+/* Ways to ship and to pay, to be read against each other: a row each, the price at its end. */
+.orillacart-checkout .orillacart-choices .orillacart-choice {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 0 0.5rem;
+	margin: 0;
+	padding: 0.75rem 1rem;
 	border: 1px solid var(--orillacart-border);
+}
+
+.orillacart-checkout .orillacart-choices .orillacart-choice + .orillacart-choice {
+	border-top: 0;
+}
+
+.orillacart-checkout .orillacart-choices .orillacart-choice:first-of-type {
+	border-radius: var(--orillacart-radius) var(--orillacart-radius) 0 0;
+}
+
+.orillacart-checkout .orillacart-choices .orillacart-choice:last-of-type {
+	border-radius: 0 0 var(--orillacart-radius) var(--orillacart-radius);
+}
+
+.orillacart-checkout .orillacart-choices .orillacart-choice:only-of-type {
 	border-radius: var(--orillacart-radius);
+}
+
+.orillacart-checkout .orillacart-choices .orillacart-choice:has(input:checked) {
+	background: color-mix(in srgb, currentcolor 4%, transparent);
+}
+
+.orillacart-checkout .orillacart-choice > :not(input, label) {
+	grid-column: 2;
+	margin-inline-start: 0;
+}
+
+.orillacart-choice--priced label {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 0 1rem;
+}
+
+.orillacart-choice--priced .orillacart-choice__note {
+	grid-column: 1 / -1;
+	margin: 0;
 }
 
 .orillacart-checkout__place {
@@ -735,6 +1015,13 @@ fieldset[aria-invalid="true"] {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
 	gap: calc(var(--orillacart-gap) * 2);
+}
+
+/* Logging in, making an account and finding an order stand beside each other; what follows, such as the wishlist,
+   takes the next row. */
+.wp-block-group.orillacart-account__entry {
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+	align-items: start;
 }
 
 /* The addresses and the delivery stand in one row where the page groups them so; the editor keeps each block whole. */
@@ -838,10 +1125,22 @@ fieldset[aria-invalid="true"] {
 	gap: 0.5rem;
 }
 
-.orillacart-button--secondary {
+.orillacart-button.orillacart-button--secondary {
 	background: transparent;
 	color: inherit;
 	border: 1px solid currentcolor;
+	border-radius: var(--orillacart-radius);
+}
+
+.orillacart-button.orillacart-button--secondary:is(:hover, :focus-visible) {
+	background: color-mix(in srgb, currentcolor 8%, transparent);
+	color: inherit;
+}
+
+/* The page's name begins where the shop's part below it does: a theme sets it as narrow as a text, the shop's parts
+   stand wider. */
+body:has(.wp-block-post-content > [class*="wp-block-orillacart-"].alignwide) .wp-block-post-title {
+	max-width: var(--wp--style--global--wide-size, none) !important;
 }
 
 /* Product gallery: thumbnails that show their picture in the page's main image */
@@ -911,9 +1210,10 @@ fieldset[aria-invalid="true"] {
 	font: inherit;
 }
 
-/* Coupon codes on the cart and checkout */
-.orillacart-coupons {
-	margin: 1em 0;
+/* Codes on the cart and checkout: a coupon's, a gift card's */
+.orillacart-coupons,
+.orillacart-gift-cards {
+	margin: 0;
 }
 
 .orillacart-coupon {
@@ -930,14 +1230,20 @@ fieldset[aria-invalid="true"] {
 .orillacart-coupons__field {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.5em;
-	align-items: center;
+	gap: 0.25rem 0.5rem;
+	align-items: stretch;
+	max-width: 24rem;
 	margin: 0;
 }
 
+.orillacart-coupons__field label {
+	flex: 1 0 100%;
+}
+
 .orillacart-coupons__field input {
-	flex: 1 1 10em;
-	max-width: 16em;
+	flex: 1 1 8rem;
+	width: auto;
+	min-width: 0;
 }
 
 .orillacart-discount td {
@@ -962,6 +1268,10 @@ fieldset[aria-invalid="true"] {
 	gap: 0.5em;
 	align-items: center;
 	margin: 0;
+}
+
+.orillacart-add-to-cart .orillacart-wishlist__button {
+	padding-block: 0.5rem;
 }
 
 .orillacart-wishlist__button,

@@ -98,6 +98,8 @@ final readonly class CheckoutSummary
                     array_map(static fn(array $answer): array => ['label' => $answer['label'], 'answer' => $answer['answer']], $line['personalisation']),
                     $line['given'] === null ? null : ($descriptions[$line['given']] ?? ''),
                     $line['add_on']['label'] ?? null,
+                    $line['quote']->productId,
+                    $line['quote']->variationId,
                 );
             }, $lines),
             $priced['needs_shipping'],

@@ -476,6 +476,8 @@ export function formBody(
 		) {
 			continue;
 		}
+		// Radio buttons of one name are one choice: those of a list name the choice too, as in option_ids[12].
+		const name = element.name.replace( /\[[^\]]*\]$/, '' );
 		let value: Json = element.value;
 		if (
 			element instanceof HTMLInputElement &&
@@ -486,24 +488,23 @@ export function formBody(
 			}
 			// A checked box is a flag, unless it is one of a list's values.
 			value =
-				element.type === 'checkbox' &&
-				! types.lists?.includes( element.name )
+				element.type === 'checkbox' && ! types.lists?.includes( name )
 					? true
 					: element.value;
 		}
-		if ( types.flags?.includes( element.name ) ) {
+		if ( types.flags?.includes( name ) ) {
 			value = true;
 		}
 		if (
-			types.numbers?.includes( element.name ) ||
-			types.lists?.includes( element.name )
+			types.numbers?.includes( name ) ||
+			types.lists?.includes( name )
 		) {
 			if ( value === '' ) {
 				continue;
 			}
 			value = Number( value );
 		}
-		const path = element.name.split( '.' );
+		const path = name.split( '.' );
 		const last = path.pop() as string;
 		let target = body;
 		for ( const key of path ) {
@@ -515,7 +516,7 @@ export function formBody(
 					? next
 					: ( target[ key ] = {} );
 		}
-		if ( types.lists?.includes( element.name ) ) {
+		if ( types.lists?.includes( name ) ) {
 			const list = Array.isArray( target[ last ] ) ? target[ last ] : [];
 			list.push( value );
 			target[ last ] = list;

@@ -79,7 +79,9 @@ test.describe( 'The editor', () => {
 		const buying = editor.canvas.locator(
 			'[data-type="orillacart/add-to-cart"]'
 		);
-		await expect( buying.getByLabel( /Size/ ) ).toBeVisible();
+		await expect(
+			buying.getByRole( 'group', { name: /Size/ } )
+		).toBeVisible();
 		await expect(
 			buying.getByRole( 'button', { name: 'Add to cart' } )
 		).toBeVisible();
@@ -215,10 +217,7 @@ test.describe( 'The editor', () => {
 			'[data-type="orillacart/empty-cart"]'
 		);
 		await expect(
-			filled.getByRole( 'cell', {
-				name: 'An example product',
-				exact: true,
-			} )
+			filled.getByRole( 'cell', { name: /^An example product/ } )
 		).toBeVisible();
 		await expect( empty ).toBeHidden();
 

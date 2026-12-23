@@ -155,8 +155,10 @@ final readonly class ShopPatterns
             <div class="wp-block-group orillacart-products__choices"><!-- wp:orillacart/product-search /-->
             <!-- wp:orillacart/products-sort /--></div>
             <!-- /wp:group -->
-            <!-- wp:orillacart/products-count /-->
-            <!-- wp:orillacart/products-layouts /-->
+            <!-- wp:group {"className":"orillacart-products__bar"} -->
+            <div class="wp-block-group orillacart-products__bar"><!-- wp:orillacart/products-count /-->
+            <!-- wp:orillacart/products-layouts /--></div>
+            <!-- /wp:group -->
             <!-- wp:orillacart/products-list /-->
             <!-- wp:orillacart/products-none /-->
             <!-- wp:orillacart/products-pagination /--></div>

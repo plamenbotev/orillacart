@@ -11,6 +11,9 @@ const page = ( grid: string ) => `
 		<div data-orillacart-region="products-list"><ul class="orillacart-products__grid">${ grid }</ul></div>
 	</div>`;
 
+const FOLDED =
+	'<div data-orillacart-region="filters"><details class="orillacart-filters"><summary>Filters</summary></details></div>';
+
 const flush = () => new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
 
 describe( 'the shop page', () => {
@@ -62,6 +65,35 @@ describe( 'the shop page', () => {
 		expect(
 			document.querySelector( '.orillacart-products__grid' )?.textContent
 		).toBe( 'After' );
+	} );
+
+	it( 'keeps the filters open when a choice draws them anew', async () => {
+		document.body.innerHTML = page( '' ) + FOLDED;
+		window.history.replaceState( {}, '', '/shop/' );
+		window.fetch = jest.fn( () =>
+			Promise.resolve( {
+				ok: true,
+				text: () => Promise.resolve( page( '' ) + FOLDED ),
+			} as Response )
+		) as typeof fetch;
+		const pushState = jest
+			.spyOn( window.history, 'pushState' )
+			.mockImplementation( () => undefined );
+		// The page listens since the test before.
+		const filters = () =>
+			document.querySelector( 'details' ) as HTMLDetailsElement;
+		const before = filters();
+		before.open = true;
+
+		document
+			.querySelector( '[name="in_stock"]' )
+			?.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+		await flush();
+		await flush();
+
+		expect( filters() ).not.toBe( before );
+		expect( filters().open ).toBe( true );
+		pushState.mockRestore();
 	} );
 
 	it( 'shows the products of the last change, whichever answer comes last', async () => {

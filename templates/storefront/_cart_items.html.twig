@@ -1,10 +1,9 @@
-{# The cart's items. A quantity or a removal goes to the REST API; the storefront script then draws the page's parts anew. The names it reads: CartOnPage::shown(). #}
+{# The cart's items. A quantity or a removal goes to the REST API; the storefront script then draws the page's parts anew. The names it reads: CartOnPage::shown(); pictures: an img for each line, or ''. #}
 {% import 'storefront/_macros.html.twig' as shop %}
 <table class="orillacart-table orillacart-cart__table">
-    <thead>
+    <thead class="screen-reader-text">
         <tr>
             <th scope="col">{{ __('Product') }}</th>
-            <th scope="col">{{ __('Price') }}</th>
             <th scope="col">{{ __('Quantity') }}</th>
             <th scope="col">{{ __('Total') }}</th>
             <th scope="col"><span class="screen-reader-text">{{ __('Remove') }}</span></th>
@@ -13,8 +12,13 @@
     <tbody>
         {% for line in cart.lines %}
             <tr data-orillacart-line="{{ line.id }}"{{ line.type == 'given' ? ' class="orillacart-cart__given"' }}>
-                <td data-label="{{ __('Product') }}">
+                {% set priced = shown and line.type != 'charge' ? shown.lines[loop.index0] : line %}
+                <td><div class="orillacart-line">
+                    {{ shop.line_picture((pictures ?? [])[loop.index0] ?? '') }}
+                    <div class="orillacart-line__text">
                     {% if product_urls[line.product_id] is defined %}<a href="{{ product_urls[line.product_id] }}">{{ line.name }}</a>{% else %}{{ line.name }}{% endif %}
+                    {# translators: %s: the price of one piece; not said of a single one, whose line costs the same -#}
+                    {% if line.quantity > 1 and line.type != 'given' %}<br><small class="orillacart-line__unit">{{ __('%s each')|format(priced.unit_price|money(cart.currency)) }}</small>{% endif %}
                     {% if line.type == 'given' %}
                         {# translators: %s: the offer that gives the item, as the shop describes it -#}
                         <br><small class="orillacart-gift">{{ line.given_label ? __('Free with %s')|format(line.given_label) : __('Free gift') }}</small>
@@ -41,10 +45,9 @@
                             {%- endif -%}
                         </p>
                     {% endif %}
-                </td>
-                {% set priced = shown and line.type != 'charge' ? shown.lines[loop.index0] : line %}
-                <td data-label="{{ __('Price') }}">{{ priced.unit_price|money(cart.currency) }}</td>
-                <td data-label="{{ __('Quantity') }}">
+                    </div>
+                </div></td>
+                <td class="orillacart-line__quantity">
                     {% if not line.quantity_changeable %}
                         {{ line.quantity }}
                     {% else %}
@@ -53,8 +56,8 @@
                         aria-label="{{ __('Quantity of %s')|format(line.name) }}" data-orillacart-quantity="{{ line.id }}">
                     {% endif %}
                 </td>
-                <td data-label="{{ __('Total') }}">{{ line.type == 'given' ? __('Free') : priced.total|money(cart.currency) }}</td>
-                <td>
+                <td class="orillacart-line__total">{{ line.type == 'given' ? __('Free') : priced.total|money(cart.currency) }}</td>
+                <td class="orillacart-line__remove">
                     {# translators: %s: what is removed: a product, an attribute or a gift card -#}
                     {% if line.removable %}<button type="button" class="orillacart-remove" data-orillacart-remove="{{ line.id }}" aria-label="{{ __('Remove %s')|format(line.name) }}">&times;</button>{% endif %}
                 </td>
@@ -64,10 +67,9 @@
         {% for fee in estimate ? estimate.fees : [] %}
             {% if fee.as_line and not fee.charge %}
                 <tr class="orillacart-cart__fee">
-                    <td data-label="{{ __('Product') }}">{{ fee.label }}</td>
+                    <td>{{ fee.label }}</td>
                     <td></td>
-                    <td></td>
-                    <td data-label="{{ __('Total') }}">{{ fee.amount|money(estimate.currency) }}</td>
+                    <td class="orillacart-line__total">{{ fee.amount|money(estimate.currency) }}</td>
                     <td></td>
                 </tr>
             {% endif %}

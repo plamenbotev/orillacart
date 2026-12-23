@@ -357,6 +357,57 @@ function showSku(
 }
 
 /**
+ * The option chosen of an attribute, whether it is a list or buttons; 0 for none.
+ * @param attribute The list, or what holds the buttons.
+ */
+function chosenOption( attribute: HTMLElement ): number {
+	const field =
+		attribute instanceof HTMLSelectElement
+			? attribute
+			: attribute.querySelector< HTMLInputElement >( 'input:checked' );
+	return Number( field?.value ?? 0 );
+}
+
+/**
+ * Marks the options that cannot be bought with what is chosen of the other attributes. They can still be chosen:
+ * the page says why, and may offer to write when one is back.
+ * @param attribute  What holds an attribute's buttons.
+ * @param attributes All the attributes of the form.
+ * @param variations The product's variations.
+ */
+function markGone(
+	attribute: HTMLElement,
+	attributes: HTMLElement[],
+	variations: Variation[]
+): void {
+	const others = attributes
+		.filter( ( other ) => other !== attribute )
+		.map( chosenOption )
+		.filter( ( id ) => id > 0 );
+	attribute
+		.querySelectorAll< HTMLInputElement >( 'input[type="radio"]' )
+		.forEach( ( input ) => {
+			const wanted = [ ...others, Number( input.value ) ];
+			const gone = ! variations.some(
+				( variation ) =>
+					variation.for_sale &&
+					! variation.sold_out &&
+					wanted.every( ( id ) =>
+						variation.option_ids.includes( id )
+					)
+			);
+			const label = input.closest( 'label' );
+			label?.classList.toggle( 'is-gone', gone );
+			const words = label?.querySelector< HTMLElement >(
+				'[data-orillacart-gone]'
+			);
+			if ( words ) {
+				words.hidden = ! gone;
+			}
+		} );
+}
+
+/**
  * Shows the price, SKU and stock of the variation the chosen options make, once every choice is made.
  * @param form       The add-to-cart form.
  * @param variations The product's variations.
@@ -367,12 +418,16 @@ function showVariation(
 	variations: Variation[],
 	gallery: Gallery | null
 ): void {
-	const chosen = Array.from(
-		form.querySelectorAll< HTMLSelectElement >( '[data-orillacart-option]' )
-	)
-		.map( ( select ) => Number( select.value ) )
+	const attributes = Array.from(
+		form.querySelectorAll< HTMLElement >( '[data-orillacart-option]' )
+	);
+	const chosen = attributes
+		.map( chosenOption )
 		.filter( ( id ) => id > 0 )
 		.sort( ( a, b ) => a - b );
+	attributes.forEach( ( attribute ) =>
+		markGone( attribute, attributes, variations )
+	);
 	const variation = variations.find(
 		( candidate ) =>
 			candidate.option_ids.length === chosen.length &&
@@ -390,7 +445,7 @@ function showVariation(
 	const parts = own.length > 0 || ! product ? own : [ product ];
 	const stocks = findIn( parts, '[data-orillacart-stock]' );
 	const skus = findIn( parts, '[data-orillacart-sku]' );
-	const choices = form.querySelectorAll( '[data-orillacart-option]' ).length;
+	const choices = attributes.length;
 
 	const descriptions = findIn(
 		parts,

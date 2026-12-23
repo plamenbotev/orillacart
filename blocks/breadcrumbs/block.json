@@ -23,6 +23,10 @@
 		"postType"
 	],
 	"supports": {
+		"align": [
+			"wide",
+			"full"
+		],
 		"html": false,
 		"spacing": {
 			"margin": true,

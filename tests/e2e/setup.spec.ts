@@ -368,9 +368,9 @@ test( 'sets up a German shop for consumers in the EU, opens it, and a visitor bu
 	await expect( visit.locator( '.orillacart-total' ) ).toContainText(
 		'34.90'
 	);
-	await expect(
-		visit.locator( '.orillacart-checkout__summary' )
-	).toContainText( 'MwSt.' );
+	await expect( visit.locator( '.orillacart-slip' ) ).toContainText(
+		'MwSt.'
+	);
 	await visit.getByRole( 'radio', { name: 'Bank transfer' } ).check();
 	const buy = visit.getByRole( 'button', { name: 'Buy now' } );
 	await expect( buy ).toBeVisible();
@@ -534,17 +534,18 @@ test( 'sets up a US shop collecting sales tax in California, and a visitor there
 	await visit.locator( '#billing-state' ).selectOption( 'CA' );
 	await visit.locator( '#billing-postcode' ).fill( '94105' );
 	await visit.locator( '#billing-phone' ).fill( '+1 415 000 0000' );
-	await expect(
-		visit.locator( '.orillacart-checkout__summary' )
-	).toContainText( 'Sales tax' );
+	await expect( visit.locator( '.orillacart-slip' ) ).toContainText(
+		'Sales tax'
+	);
 	await visit.getByRole( 'radio', { name: 'Cheque' } ).check();
 	await expect( visit.getByLabel( /I accept the/ ) ).toHaveCount( 0 );
 	// The postcode and the payment each draw the summary anew: the order is placed for the total they settle on,
 	// not while one is still on its way (the button clicked could be the one being replaced).
 	await visit.waitForLoadState( 'networkidle' );
-	await expect(
-		visit.locator( '.orillacart-checkout__summary' )
-	).not.toHaveAttribute( 'aria-busy', 'true' );
+	await expect( visit.locator( '.orillacart-slip' ) ).not.toHaveAttribute(
+		'aria-busy',
+		'true'
+	);
 	await visit.getByRole( 'button', { name: 'Place order' } ).click();
 
 	await expect(

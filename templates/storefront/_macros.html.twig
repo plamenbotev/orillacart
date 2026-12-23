@@ -21,6 +21,11 @@
     {%- endif -%}
 {% endmacro %}
 
+{# The small picture beside something bought; a quiet square where it has none, so that the names stay in line. #}
+{% macro line_picture(image) %}
+    {%- if image -%}{{ image|raw }}{%- else -%}<span class="orillacart-line__image" aria-hidden="true"></span>{%- endif -%}
+{% endmacro %}
+
 {% macro status(status) %}
     {%- set labels = {
         pending_payment: __('Waiting for payment'),

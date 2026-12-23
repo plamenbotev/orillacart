@@ -1,5 +1,5 @@
 import { bindDeliveryEstimate, deliveryText } from '../delivery';
-import { showMessage } from '../dom';
+import { formBody, showMessage } from '../dom';
 import { bindAddToCart, stockText } from '../product';
 import { bindShare } from '../share';
 
@@ -101,6 +101,28 @@ describe( 'the product page’s own blocks', () => {
 
 		choose( form, '' );
 		expect( apart?.hidden ).toBe( true );
+	} );
+
+	it( 'reads options shown as buttons, and marks those that cannot be had', () => {
+		const form = page();
+		( form.querySelector( 'select' ) as HTMLSelectElement ).outerHTML = `
+			<fieldset data-orillacart-option>
+				<label><input type="radio" name="option_ids[3]" value="5">S<span data-orillacart-gone hidden>(Not available)</span></label>
+				<label><input type="radio" name="option_ids[3]" value="6">M<span data-orillacart-gone hidden>(Not available)</span></label>
+			</fieldset>`;
+		( form.querySelector( '[value="5"]' ) as HTMLInputElement ).checked =
+			true;
+		form.dispatchEvent( new Event( 'change' ) );
+
+		expect( all( '[data-orillacart-sku]' )[ 0 ]?.textContent ).toBe(
+			'H-S'
+		);
+		expect(
+			all( '[data-orillacart-gone]' ).map( ( words ) => words.hidden )
+		).toEqual( [ true, false ] );
+		expect( formBody( form, { lists: [ 'option_ids' ] } ) ).toEqual( {
+			option_ids: [ 5 ],
+		} );
 	} );
 
 	it( 'says in its own place what the form did, not in that of the wishlist inside it', () => {

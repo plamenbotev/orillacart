@@ -77,8 +77,9 @@ you reach for when you want a page to be different.
 
 Edit the shop page and click the Products block. Its settings say which products it lists, how many to a page, how
 many columns, and whether they start as a grid or a list. Everything you see is a block inside it: the category
-links, the search, the sorting, the filters, how many there are, the grid or list switch and the page links. Move
-them, put them in columns, or delete the ones you do not want.
+links, the search, the sorting, the filters, how many there are, the grid or list switch and the page links. The
+filters fold behind a button, so that the products come first; on a wide screen, a column at the side shows them open.
+Move the blocks, put them in columns, or delete the ones you do not want.
 
 1. **Products found** holds the **Product card**, for the grid, and the **Product row**, for the list. Its toolbar
    chooses which one you arrange. Every product is shown the same way: change one, and all change.
@@ -98,7 +99,8 @@ delete them as you like, or add others.
 
 The **Add to cart** block holds the form that buys the product: the stock, the choices, what you ask for a
 personalised product, the quantity, the button and the wishlist. Arrange those inside it, and put your own words
-between them, such as "Ships today". The choices, the personalisation and the button cannot be deleted, as nobody
+between them, such as "Ships today". Up to eight options of a choice show as buttons, those that cannot be had struck
+through; more are a list. The choices, the personalisation and the button cannot be deleted, as nobody
 could buy without them. Without the quantity, shoppers buy one at a time.
 
 An older theme, not made of blocks, shows the product's name, large picture and description itself; the shop puts
@@ -109,8 +111,9 @@ the same blocks under them. To arrange those pages, use a theme made of blocks.
 The Cart block holds two arrangements: the **Cart with items** and the **Empty cart**. Edit the cart page, click the
 cart, and choose in its toolbar which of the two you see. Shoppers see the one that fits their cart.
 
-1. In **Cart with items** you find the shop's parts: *Cart items*, *Cart totals*, *Cart notices*, *Cart coupons*,
-   *Cart buttons* and *Products to add*. Move them, put them in columns, remove the ones you do not want, and put
+1. In **Cart with items** you find the shop's parts: *Cart items*, with their pictures, and *Cart coupons* on the
+   left; on the right, on a quiet ground, *Cart totals*, *Cart notices* and *Cart buttons*; *Products to add* below.
+   On a phone they stand under each other. Move them, change the columns, remove the ones you do not want, and put
    any other block between them: a picture, your delivery times, an extension's block. The editor draws them from an
    example, not from a real cart.
 2. **Empty cart** holds ordinary blocks. Write your own words, or put a **Products** block there.
@@ -128,9 +131,9 @@ Edit the checkout page and click the Checkout block. Its toolbar chooses between
 placed**, what a customer sees after buying.
 
 The form starts as two columns. On the left are *Checkout contact*, *Billing address*, *Business details*, *Shipping
-address*, *Order note*, *Further questions* and *Account at checkout*; on the right *Checkout items*, *Checkout
-totals*, *Checkout coupon code*, *Checkout gift card*, *Shipping choice*, *Payment choice*, *Terms of sale* and the
-*Order button*. Move them, change the columns, and put your own blocks between them: how you pack, a line on safe
+address*, *Shipping choice*, *Order note*, *Further questions*, *Payment choice* and *Account at checkout*; on the
+right, on a quiet ground that stays in sight, *Checkout items*, *Checkout coupon code*, *Checkout gift card*,
+*Checkout totals*, *Terms of sale* and the *Order button*. Move them, change the columns, and put your own blocks between them: how you pack, a line on safe
 payment, an extension's block.
 
 - You can remove *Business details*, *Order note*, *Checkout coupon code* and *Checkout gift card*. **An order needs
@@ -149,6 +152,8 @@ You find the parts of an order: *Thank you*, *Order facts*, *Order notices*, *Pa
 items*, *Order totals*, *Order messages*, *Order addresses*, *Order delivery*, *Order returns*, *Order answers* and
 *Order again*. Move or remove them, and put your own blocks between them: how you pack, when it arrives, a question
 to answer. A part with nothing to say for an order, such as *Order downloads* for one without files, shows nothing.
+
+*Order items* and *Order totals* stand together, looking as they did at the checkout.
 
 Keep *Pay now* and *Order notices*: they are how a customer pays an order that still waits for its money.
 

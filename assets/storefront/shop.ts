@@ -20,6 +20,8 @@ const REGIONS = [
 	'active-filters',
 ];
 
+const FILTERS = 'details.orillacart-filters';
+
 /** With the script, choices apply as they change: the filters and sort blocks need no button. */
 function hideApplyButtons(): void {
 	document
@@ -49,6 +51,23 @@ export function filtersUrl( form: HTMLFormElement ): string {
 /** The latest filters asked for, and the way to stop the one before: an older answer arriving late is dropped. */
 let latest: AbortController | null = null;
 
+/**
+ * Draws the shop's parts anew. Opened filters stay open: a shopper often chooses more than one.
+ * @param url    The address of the products wanted.
+ * @param signal Stops it.
+ */
+async function redraw( url: string, signal: AbortSignal ): Promise< void > {
+	const filters = () =>
+		Array.from(
+			document.querySelectorAll< HTMLDetailsElement >( FILTERS )
+		);
+	const open = filters().map( ( each ) => each.open );
+	await reloadRegions( REGIONS, url, signal );
+	filters().forEach( ( each, index ) => {
+		each.open = open[ index ] ?? false;
+	} );
+}
+
 async function show( url: string ): Promise< void > {
 	latest?.abort();
 	const asked = new AbortController();
@@ -57,7 +76,7 @@ async function show( url: string ): Promise< void > {
 		.querySelectorAll( '[data-orillacart-region="products-list"]' )
 		.forEach( ( region ) => region.setAttribute( 'aria-busy', 'true' ) );
 	try {
-		await reloadRegions( REGIONS, url, asked.signal );
+		await redraw( url, asked.signal );
 	} catch {
 		if ( ! asked.signal.aborted ) {
 			window.location.assign( url );

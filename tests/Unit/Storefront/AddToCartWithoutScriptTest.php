@@ -27,4 +27,13 @@ final class AddToCartWithoutScriptTest extends TestCase
         self::assertFalse(AddToCartWithoutScript::fromThisSite(['HTTP_REFERER' => 'not an address'], $csrf));
         self::assertTrue(AddToCartWithoutScript::fromThisSite([], $csrf), 'a browser that names no page');
     }
+
+    public function testAFormKeepsEveryChoiceWhetherAListOrButtonsAskedIt(): void
+    {
+        self::assertSame(
+            ['product_id' => ['7'], 'option_ids' => ['12', '15', ''], 'personalisation.name' => ['Ann & Lee']],
+            AddToCartWithoutScript::fields('product_id=7&option_ids%5B3%5D=12&option_ids%5B4%5D=15&option_ids=&personalisation.name=Ann+%26+Lee'),
+            'each attribute of buttons has a name of its own, option_ids[3]',
+        );
+    }
 }

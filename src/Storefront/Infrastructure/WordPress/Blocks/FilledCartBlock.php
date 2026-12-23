@@ -18,13 +18,9 @@ final readonly class FilledCartBlock extends ArrangedBlock
 
     public function layout(): string
     {
-        return BlockMarkup::of(
-            CartItemsBlock::name(),
-            CartTotalsBlock::name(),
-            CartNoticesBlock::name(),
-            CartCouponsBlock::name(),
-            CartActionsBlock::name(),
-            CartCrossSellsBlock::name(),
-        );
+        return BlockMarkup::besideSlip(
+            BlockMarkup::of(CartItemsBlock::name(), CartCouponsBlock::name()),
+            BlockMarkup::of(CartTotalsBlock::name(), CartNoticesBlock::name(), CartActionsBlock::name()),
+        ) . "\n" . BlockMarkup::of(CartCrossSellsBlock::name());
     }
 }

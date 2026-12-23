@@ -3,12 +3,29 @@
  # variation's text, where the page has no short description to show it. offer: the product.
  #}
 {% for attribute in offer.attributes %}
+    {% set needed = attribute.required or offer.variations %}
+    {% if attribute.options|length <= 8 %}
+    {# A few options are seen at once; many are a list. A choice's name ends in its attribute, as radio buttons of one name are one choice. #}
+    <fieldset class="orillacart-options" data-orillacart-option>
+        <legend>{{ attribute.name }}{% if needed %} <span aria-hidden="true">*</span>{% endif %}</legend>
+        {% for option in needed ? attribute.options : [{id: '', name: __('None'), adjustment: '0'}]|merge(attribute.options) %}
+            <label class="orillacart-options__one">
+                <input type="radio" name="option_ids[{{ attribute.id }}]" value="{{ option.id }}"{{ needed ? ' required' : (option.id == '' ? ' checked' : '') }}>
+                <span>
+                    {{- option.name -}}
+                    {%- if not offer.variations and not attribute.price_hidden and option.adjustment != '0' %} ({{ option.adjustment starts with '-' ? '' : '+' }}{{ option.adjustment_kind == 'percent' ? option.adjustment ~ '%' : option.adjustment|money }}){% endif -%}
+                    {%- if offer.variations %}<span class="screen-reader-text" data-orillacart-gone hidden> ({{ __('Not available') }})</span>{% endif -%}
+                </span>
+            </label>
+        {% endfor %}
+    </fieldset>
+    {% else %}
     <p class="orillacart-field">
         <label for="orillacart-attribute-{{ attribute.id }}">
-            {{ attribute.name }}{% if attribute.required or offer.variations %} <span aria-hidden="true">*</span>{% endif %}
+            {{ attribute.name }}{% if needed %} <span aria-hidden="true">*</span>{% endif %}
         </label>
-        <select id="orillacart-attribute-{{ attribute.id }}" name="option_ids" data-orillacart-option{{ attribute.required or offer.variations ? ' required' }}>
-            <option value="">{{ attribute.required or offer.variations ? __('Choose an option') : __('None') }}</option>
+        <select id="orillacart-attribute-{{ attribute.id }}" name="option_ids" data-orillacart-option{{ needed ? ' required' }}>
+            <option value="">{{ needed ? __('Choose an option') : __('None') }}</option>
             {% for option in attribute.options %}
                 <option value="{{ option.id }}">
                     {{- option.name -}}
@@ -17,6 +34,7 @@
             {% endfor %}
         </select>
     </p>
+    {% endif %}
 {% endfor %}
 {% for item in offer.bundle_choices %}
     {% set label = item.quantity > 1 ? item.quantity ~ ' × ' ~ item.name : item.name %}

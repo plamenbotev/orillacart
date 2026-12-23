@@ -312,7 +312,7 @@ class Order
             $this->lines->add(OrderLine::of($this, $line, $position));
         }
         $this->shippingOption = $draft->shipping?->option;
-        $this->shippingName = $draft->shipping === null ? null : mb_substr("{$draft->shipping->carrier} – {$draft->shipping->rate}", 0, 200);
+        $this->shippingName = $draft->shipping === null ? null : mb_substr(ShippingChoice::named($draft->shipping->carrier, $draft->shipping->rate), 0, 200);
         $this->pickupPointId = $draft->shipping?->pickupPointId;
         $this->pickupPoint = $draft->shipping?->pickupPoint === null ? null : mb_substr($draft->shipping->pickupPoint, 0, 255);
         if ($draft->delivery !== null && $draft->shipping === null) {
@@ -1188,7 +1188,7 @@ class Order
         }
         $this->shippingAddress = $shippingAddress ?? Address::none();
         $this->shippingOption = $shipping?->option;
-        $this->shippingName = $shipping === null ? null : mb_substr("{$shipping->carrier} – {$shipping->rate}", 0, 200);
+        $this->shippingName = $shipping === null ? null : mb_substr(ShippingChoice::named($shipping->carrier, $shipping->rate), 0, 200);
         $this->pickupPointId = $shipping?->pickupPointId;
         $this->index();
         $this->pickupPoint = $shipping?->pickupPoint === null ? null : mb_substr($shipping->pickupPoint, 0, 255);

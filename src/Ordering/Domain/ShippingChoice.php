@@ -28,8 +28,14 @@ final readonly class ShippingChoice
     /** The shop's own words, where they differ from the shopper's. */
     public function shopName(): ?string
     {
-        $name = ($this->shopCarrier ?? $this->carrier) . ' – ' . ($this->shopRate ?? $this->rate);
+        $name = self::named($this->shopCarrier ?? $this->carrier, $this->shopRate ?? $this->rate);
 
-        return $name === "{$this->carrier} – {$this->rate}" ? null : $name;
+        return $name === self::named($this->carrier, $this->rate) ? null : $name;
+    }
+
+    /** A way of shipping as an order names it: the carrier and its rate, said once where both are called the same. */
+    public static function named(string $carrier, string $rate): string
+    {
+        return $carrier === $rate ? $carrier : "{$carrier} – {$rate}";
     }
 }

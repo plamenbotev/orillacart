@@ -6,6 +6,12 @@
 <div class="orillacart-product-filters" data-orillacart-region="filters">
     <form method="get" action="{{ action }}" data-orillacart-filters aria-label="{{ __('Filter products') }}">
         {% for field in hidden %}<input type="hidden" name="{{ field.name }}" value="{{ field.value }}">{% endfor %}
+        {% set chosen = (panel.price and (panel.price.min or panel.price.max) ? 1 : 0) + (panel.in_stock ? 1 : 0) %}
+        {% for facet in panel.filters %}{% set chosen = chosen + facet.values|filter(value => value.checked)|length %}{% endfor %}
+        {# Folded across a page and on a phone, where it would stand before the products; open in a column beside them (storefront.css). #}
+        <details class="orillacart-filters">
+        {# translators: %d: how many filters are chosen -#}
+        <summary class="orillacart-filters__open">{{ chosen > 0 ? __('Filters (%d)')|format(chosen) : __('Filters') }}</summary>
         <div class="orillacart-facets">
             {% for facet in panel.filters %}
                 <fieldset class="orillacart-facet">
@@ -34,5 +40,6 @@
             {% endif %}
         </div>
         <button type="submit" class="wp-element-button orillacart-button orillacart-product-filters__apply">{{ __('Show products') }}</button>
+        </details>
     </form>
 </div>

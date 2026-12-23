@@ -36,5 +36,8 @@ final readonly class CheckoutLineView
         public ?string $givenWith = null,
         /** For an add-on's item: its line type's label. */
         public ?string $addOnLabel = null,
+        /** What is bought, for its picture; null in a quote for an order made by hand. */
+        public ?int $productId = null,
+        public ?int $variationId = null,
     ) {}
 }

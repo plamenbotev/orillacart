@@ -23,10 +23,10 @@
             <label for="orillacart-store-credit">{{ __('Pay with my store credit (%s)')|format(summary.store_credit|money(summary.currency)) }}</label>
         </p>
     {% endif %}
-    <p class="orillacart-gift-cards__field">
+    <p class="orillacart-coupons__field">
         <label for="orillacart-gift-card-code">{{ __('Gift card') }}</label>
         <input id="orillacart-gift-card-code" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" data-orillacart-gift-card-code>
-        <button type="button" class="wp-element-button orillacart-button" data-orillacart-apply-gift-card>{{ __('Apply') }}</button>
+        <button type="button" class="wp-element-button orillacart-button orillacart-button--secondary" data-orillacart-apply-gift-card>{{ __('Apply') }}</button>
     </p>
     <p class="orillacart-message" role="alert" data-orillacart-message></p>
 </div>

@@ -1,14 +1,16 @@
-{# What is being ordered. The names it reads: CheckoutOnPage::shown(). #}
+{# What is being ordered. The names it reads: CheckoutOnPage::shown(); pictures: an img for each line, or ''. #}
 {% import 'storefront/_macros.html.twig' as shop %}
 <h2 class="orillacart-heading">{{ __('Your order') }}</h2>
 <table class="orillacart-table orillacart-checkout__lines">
-    <thead>
+    <thead class="screen-reader-text">
         <tr><th scope="col">{{ __('Product') }}</th><th scope="col">{{ __('Total') }}</th></tr>
     </thead>
     <tbody>
         {% for line in summary.lines %}
             <tr>
-                <td>
+                <td><div class="orillacart-line">
+                    {{ shop.line_picture((pictures ?? [])[loop.index0] ?? '') }}
+                    <div class="orillacart-line__text">
                     {{ line.name }} &times; {{ line.quantity }}
                     {# translators: %s: the offer that gives the item, as the shop describes it -#}
                     {% if line.gift %}<br><small class="orillacart-gift">{{ line.given_with ? __('Free with %s')|format(line.given_with) : __('Free gift') }}</small>{% endif %}
@@ -18,8 +20,9 @@
                     {% if line.contents %}<br><small class="orillacart-bundle">{{ __('Holds') }}: {% for item in line.contents %}{{ item.quantity }} × {{ item.name }}{{ not loop.last ? ', ' }}{% endfor %}</small>{% endif %}
                     {# translators: %d: how many of the item wait for stock -#}
                     {% if line.backordered > 0 %}<br><small class="orillacart-backorder">{{ __('%d on backorder: they ship when back in stock')|format(line.backordered) }}</small>{% endif %}
-                </td>
-                <td>{{ line.total|money(summary.currency) }}</td>
+                    </div>
+                </div></td>
+                <td class="orillacart-line__total">{{ line.total|money(summary.currency) }}</td>
             </tr>
         {% endfor %}
     </tbody>

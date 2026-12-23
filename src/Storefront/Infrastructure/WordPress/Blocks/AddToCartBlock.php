@@ -31,8 +31,7 @@ final readonly class AddToCartBlock implements HoldsBlocks
         return implode("\n", [
             BlockMarkup::of(ProductStockBlock::name()),
             BlockMarkup::needed(ProductChoicesBlock::name(), ProductPersonalisationBlock::name()),
-            BlockMarkup::group('orillacart-add-to-cart__buy', BlockMarkup::of(ProductQuantityBlock::name()) . "\n" . BlockMarkup::needed(AddToCartButtonBlock::name())),
-            BlockMarkup::of(ProductWishlistBlock::name()),
+            BlockMarkup::group('orillacart-add-to-cart__buy', BlockMarkup::of(ProductQuantityBlock::name()) . "\n" . BlockMarkup::needed(AddToCartButtonBlock::name()) . "\n" . BlockMarkup::of(ProductWishlistBlock::name())),
         ]);
     }
 

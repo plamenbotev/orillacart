@@ -278,7 +278,7 @@ final class StorefrontTest extends RestTestCase
         $html = $this->productPage($shirt, '<p>Soft cotton.</p>');
         self::assertStringContainsString('<p>Soft cotton.</p>', $html, 'the description stays');
         self::assertStringContainsString('20.00', $html);
-        self::assertMatchesRegularExpression('#<select[^>]+name="option_ids"[^>]+required#', $html);
+        self::assertMatchesRegularExpression('#<input type="radio" name="option_ids\[\d+\]"[^>]+required#', $html, 'a few options are seen at once');
         self::assertStringContainsString('XL (+2.50', $html, 'options show what they add to the price');
         self::assertStringContainsString('data-cart-url="' . get_permalink((int) $this->pages()['cart']) . '"', $html);
 

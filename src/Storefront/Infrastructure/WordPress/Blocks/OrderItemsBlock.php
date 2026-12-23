@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Storefront\Infrastructure\WordPress\Blocks;
 
 use OrillaCart\Shared\View\TemplateRenderer;
+use OrillaCart\Storefront\Infrastructure\WordPress\LinePictures;
 use OrillaCart\Storefront\Infrastructure\WordPress\OrderOnPage;
 use OrillaCart\Storefront\Infrastructure\WordPress\ReviewLinks;
 
@@ -30,6 +31,6 @@ final readonly class OrderItemsBlock extends OrderPartBlock
     {
         $order = $this->orderPage->order();
 
-        return $order === null ? [] : ['review_links' => $this->reviewLinks->forOrder($order)];
+        return $order === null ? [] : ['review_links' => $this->reviewLinks->forOrder($order), 'pictures' => LinePictures::of($order->lines)];
     }
 }

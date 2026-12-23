@@ -46,7 +46,7 @@ final readonly class AddToCartWithoutScript
         if (!self::fromThisSite($_SERVER, $this->csrf)) {
             wp_die(esc_html__('Add the product to your cart from its page in this shop.', 'orillacart'), esc_html__('Not added to the cart', 'orillacart'), ['response' => 403, 'back_link' => true]);
         }
-        $fields = self::fields();
+        $fields = self::fields((string) file_get_contents('php://input'));
         try {
             $result = $this->carts->add($this->shopper->cart(), new AddToCart(
                 (int) ($fields['product_id'][0] ?? 0),
@@ -101,19 +101,20 @@ final readonly class AddToCartWithoutScript
 
     /**
      * The form's fields as it sent them: a field the form repeats, such as one option per attribute, keeps every
-     * value, which $_POST keeps only for names ending in [].
+     * value, which $_POST keeps only for names ending in []. A choice of buttons is named by its attribute too, as in
+     * option_ids[12]: one more value of the list.
      *
      * @return array<string, list<string>>
      */
-    private static function fields(): array
+    public static function fields(string $body): array
     {
         $fields = [];
-        foreach (explode('&', (string) file_get_contents('php://input')) as $pair) {
+        foreach (explode('&', $body) as $pair) {
             if ($pair === '') {
                 continue;
             }
             [$name, $value] = array_pad(explode('=', $pair, 2), 2, '');
-            $fields[urldecode($name)][] = urldecode($value);
+            $fields[(string) preg_replace('/\[[^\]]*\]\z/', '', urldecode($name))][] = urldecode($value);
         }
 
         return $fields;

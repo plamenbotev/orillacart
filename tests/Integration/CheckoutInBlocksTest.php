@@ -6,6 +6,8 @@ namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Cart\Http\CartCookie;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
+use OrillaCart\Checkout\Application\Dto\ShippingChoiceView;
+use OrillaCart\Shared\View\TemplateRenderer;
 
 /**
  * The checkout form made of blocks (design 86): the owner's arrangement shows, and none keeps the shop from orders.
@@ -47,12 +49,48 @@ final class CheckoutInBlocksTest extends RestTestCase
         $checkout = do_blocks('<!-- wp:orillacart/checkout /-->');
 
         self::assertSame(
-            ['contact', 'billing-address', 'business', 'shipping-address', 'note', 'questions', 'account', 'items', 'totals', 'coupons', 'gift-cards', 'shipping', 'payment', 'terms', 'place-order'],
+            ['contact', 'billing-address', 'business', 'shipping-address', 'shipping', 'note', 'questions', 'payment', 'account', 'items', 'coupons', 'gift-cards', 'totals', 'terms', 'place-order'],
             self::blocks($checkout),
         );
         preg_match_all('/data-orillacart-part="([a-z-]+)"/', $checkout, $redrawn);
-        self::assertSame(['checkout-items', 'checkout-totals', 'checkout-coupons', 'checkout-gift-cards', 'checkout-shipping', 'checkout-payment', 'checkout-place-order'], $redrawn[1], 'what the shopper fills in is not drawn anew');
+        self::assertSame(['checkout-shipping', 'checkout-payment', 'checkout-items', 'checkout-coupons', 'checkout-gift-cards', 'checkout-totals', 'checkout-place-order'], $redrawn[1], 'what the shopper fills in is not drawn anew');
         self::assertTakesAnOrder($checkout);
+    }
+
+    public function testAWayToShipCostsWhatTheTotalsCountForIt(): void
+    {
+        $templates = self::kernel()->container()->get(TemplateRenderer::class);
+        self::assertInstanceOf(TemplateRenderer::class, $templates);
+        $draw = static fn(bool $withTax): string => $templates->render('storefront/_checkout_shipping.html.twig', ['address_known' => true, 'summary' => [
+            'needs_shipping' => true,
+            'delivery' => null,
+            'pickup_points' => [],
+            'currency' => 'USD',
+            'prices_include_tax' => $withTax,
+            'shipping_option' => 'rate:1',
+            'shipping_options' => [new ShippingChoiceView('rate:1', 'Ground shipping', 'Ground shipping', '7.95', '0.58', '8.53'), new ShippingChoiceView('rate:2', 'Courier', 'Express', '20', '1.45', '21.45')],
+        ]]);
+
+        self::assertMatchesRegularExpression('#>Ground shipping\s*<strong>7\.95#', $draw(false), 'the tax stands in a line of its own; one name is said once');
+        self::assertMatchesRegularExpression('#>Courier: Express\s*<strong>21\.45#', $draw(true));
+    }
+
+    public function testAPictureStandsBesideWhatIsBought(): void
+    {
+        $file = wp_upload_bits('lamp.png', null, (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', true));
+        self::assertIsString($file['file']);
+        $picture = wp_insert_attachment(['post_mime_type' => 'image/png', 'post_title' => 'Lamp', 'post_status' => 'inherit'], $file['file']);
+        self::assertGreaterThan(0, $picture);
+        wp_update_attachment_metadata($picture, ['width' => 1, 'height' => 1, 'file' => _wp_relative_upload_path($file['file'])]);
+        self::assertNotFalse(set_post_thumbnail($this->lamp, $picture));
+        try {
+            $this->fill();
+            foreach (['cart', 'checkout'] as $page) {
+                self::assertMatchesRegularExpression('#<img[^>]+class="orillacart-line__image"[^>]*>\s*<div class="orillacart-line__text">.{0,200}Brass lamp#s', do_blocks("<!-- wp:orillacart/{$page} /-->"), $page);
+            }
+        } finally {
+            wp_delete_attachment($picture, true);
+        }
     }
 
     public function testTheOwnersArrangementShows(): void
