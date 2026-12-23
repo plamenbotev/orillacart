@@ -7,6 +7,7 @@ namespace OrillaCartExtensions\Platform\WordPress\Extensions;
 use OrillaCart\Extension\Storefront\Page;
 use OrillaCartExtensions\Packages\Application\ExtensionAssets;
 use OrillaCartExtensions\Packages\Application\ExtensionFrames;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\CartFunctions;
 use OrillaCartExtensions\Platform\OwnPlugin;
 
 /**
@@ -33,6 +34,8 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         . ':where(h1,h2,h3,h4,h5,h6){color:var(--oc-theme-heading);font-family:var(--oc-theme-heading-font);font-weight:var(--oc-theme-heading-weight)}'
         . ':where(button,.wp-element-button,.wp-block-button__link){background:var(--oc-theme-button);color:var(--oc-theme-button-text);border:0;border-radius:var(--oc-theme-button-radius);padding:.6em 1.2em;cursor:pointer}'
         . ':where(button,input,select,textarea){font:inherit}';
+    /** What a manager grants for a frame on the checkout. */
+    private const string ON_CHECKOUT = 'checkout:show';
     /** WordPress's admin styles the screen wears, by handle. */
     private const array STYLES = ['dashicons', 'buttons', 'forms', 'common', 'list-tables', 'edit'];
 
@@ -47,7 +50,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
 
     public function render(string $extension, string $html, string $title, string $name, array $files = []): string
     {
-        return $this->frame($extension, $this->document($extension, $html, $files), $title, $name, 'min-height:120px', []);
+        return $this->frame($extension, $this->document($extension, $html, $files), $title, $name, 'min-height:120px', [], $this->assets->embeds($extension));
     }
 
     public function shown(string $extension, string $html, string $title, string $name, array $files, bool $themed = true): string
@@ -56,8 +59,10 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
             /* translators: %s: the name of an extension's block */
             return '<p>' . esc_html(\sprintf(__('%s shows here on the shop’s pages.', 'orillacart-extensions'), $title)) . '</p>';
         }
-        // No frame of an extension's shows where the shop asks for an address, a payment or a password.
-        if ($this->page->isPrivate()) {
+        // No frame of an extension's shows where the shop asks for a payment or a password, nor on the checkout one the
+        // manager did not let there (design 87).
+        $checkout = $this->page->isCheckout() && $this->assets->allows($extension, self::ON_CHECKOUT);
+        if (!$checkout && $this->page->isPrivate()) {
             return '';
         }
         $this->side(self::SHOP, 'extension-storefront', [Page::SCRIPT]);
@@ -75,7 +80,21 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         $fetched = $this->fetched($extension, $files);
         $given = ['page' => $page] + ($fetched === [] ? ['scripts' => array_values($this->scripts($extension, $files))] : ['missing' => __('This part of the page could not be loaded.', 'orillacart-extensions')]);
 
-        return $this->frame($extension, $this->page($extension, $html, $files, ($fetched === [] ? '' : self::SCRIPTS_PLACE) . $styles, '', $given), $title, $name, '', $fetched, $themed);
+        // Other sites' pages and pictures show in no frame on the checkout.
+        $embeds = $checkout ? [] : $this->assets->embeds($extension);
+        $document = $this->page($extension, $html, $files, ($fetched === [] ? '' : self::SCRIPTS_PLACE) . $styles, '', $given, $embeds);
+        $more = ($themed ? ' data-orillacart-theme' : '') . ($checkout ? ' data-place="checkout"' . ($this->assets->allows($extension, CartFunctions::PERMISSION) ? '' : ' data-cart="closed"') : '');
+        $frame = $this->frame($extension, $document, $title, $name, '', $fetched, $embeds, $more);
+
+        // The page's script leaves it, the shopper's work in it and all, where a page drawn anew has the same one.
+        return \sprintf('<div data-orillacart-stays="%s">%s%s</div>', substr(hash('sha256', $frame), 0, 16), $checkout ? self::whose($name) : '', $frame);
+    }
+
+    /** Whose part of the checkout it is, above the frame and out of its reach: a form in it is not taken for the shop's. */
+    private static function whose(string $name): string
+    {
+        /* translators: %s: the name of an extension */
+        return '<p class="orillacart-extension-name"><small>' . esc_html(\sprintf(__('Added by %s', 'orillacart-extensions'), $name)) . '</small></p>';
     }
 
     /**
@@ -156,16 +175,18 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
 
     /**
      * @param list<array{name: string, url: string, integrity: string}> $fetched the scripts the page's script brings
+     * @param list<string>                                              $embeds  the other sites it shows
+     * @param string                                                    $more    attributes the page's script reads
      */
-    private function frame(string $extension, string $document, string $title, string $name, string $style, array $fetched, bool $themed = false): string
+    private function frame(string $extension, string $document, string $title, string $name, string $style, array $fetched, array $embeds, string $more = ''): string
     {
         // Printed empty, its document beside it: the admin's side gives the frame its document with the key its
         // messages must carry (PLAN 968), so the screen's code runs once, never before that (PLAN 972).
         return \sprintf(
             '<iframe class="orillacart-extension-frame" data-orillacart-frame%s data-extension="%s" data-embeds="%s" data-extension-name="%s" sandbox="allow-scripts" referrerpolicy="no-referrer" title="%s" style="display:block;width:100%%;border:0;%s"%s data-document="%s"></iframe>',
-            $themed ? ' data-orillacart-theme' : '',
+            $more,
             esc_attr($extension),
-            esc_attr(implode(' ', $this->assets->embeds($extension))),
+            esc_attr(implode(' ', $embeds)),
             esc_attr($name),
             esc_attr($title),
             esc_attr($style),
@@ -184,7 +205,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
             }
         }
 
-        return $this->page($extension, $html, $files, $styles, 'wp-core-ui', ['scripts' => array_values($this->scripts($extension, $files))]);
+        return $this->page($extension, $html, $files, $styles, 'wp-core-ui', ['scripts' => array_values($this->scripts($extension, $files))], $this->assets->embeds($extension));
     }
 
     /**
@@ -193,8 +214,9 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
      *
      * @param list<string>         $files
      * @param array<string, mixed> $more  what else the shop's script is given: the scripts, or what it says without them
+     * @param list<string>         $embeds the other sites whose pictures and films it may show
      */
-    private function page(string $extension, string $html, array $files, string $styles, string $class, array $more): string
+    private function page(string $extension, string $html, array $files, string $styles, string $class, array $more, array $embeds): string
     {
         $sheets = '';
         foreach ($files as $file) {
@@ -208,7 +230,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         // The uploads may be another host's (a CDN); named once when they are the site's.
         $uploads = self::origin($folder) === $site ? '' : ' ' . self::origin($folder);
         // Pictures and films of the sites the manager granted; their pages are the page's to show (embeds.ts).
-        $others = implode('', array_map(static fn(string $host): string => ' https://' . $host, $this->assets->embeds($extension)));
+        $others = implode('', array_map(static fn(string $host): string => ' https://' . $host, $embeds));
         $policy = implode('; ', [
             "default-src 'none'",
             'script-src ' . self::source($runtime) . ' ' . self::source($worker),

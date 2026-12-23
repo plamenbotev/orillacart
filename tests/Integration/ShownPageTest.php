@@ -64,6 +64,23 @@ final class ShownPageTest extends TestCase
         self::assertFalse($this->page()->isPrivate(), 'a pattern that holds itself ends');
     }
 
+    public function testOnlyThePageThatTakesOrdersIsTheCheckout(): void
+    {
+        $checkout = $this->post('page', '<!-- wp:orillacart/checkout /-->');
+        $this->show(['page_id' => $checkout]);
+        self::assertTrue($this->page()->isCheckout());
+        $_GET['orillacart_order'] = 'token';
+        self::assertFalse($this->page()->isCheckout(), 'a receipt, on the same page');
+        $_GET = [];
+
+        foreach (['<!-- wp:orillacart/checkout /--><!-- wp:orillacart/account /-->', '<!-- wp:orillacart/withdrawal /-->', 'Hello.'] as $content) {
+            $this->show(['page_id' => $this->post('page', $content)]);
+            self::assertFalse($this->page()->isCheckout(), $content);
+        }
+        $GLOBALS['wp_query'] = new \WP_Query();
+        self::assertFalse($this->page()->isCheckout(), 'before the page is known');
+    }
+
     /** @return iterable<string, array{string}> */
     public static function links(): iterable
     {

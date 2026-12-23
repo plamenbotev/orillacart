@@ -25,11 +25,13 @@ use OrillaCart\Platform\WordPress\Extensions\CallAddOnRoute;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Platform\WordPress\Security\TransientRateLimiter;
 use OrillaCart\Shared\Http\HttpException;
+use OrillaCart\Shared\Http\Middleware\CsrfMiddleware;
 use OrillaCart\Shared\Http\Output\FileResponder;
 use OrillaCart\Shared\Http\Output\JsonResponder;
 use OrillaCart\Shared\Http\Output\RedirectResponder;
 use OrillaCart\Shared\Http\RedirectTargets;
 use OrillaCart\Shared\Http\Routing\RouteDefinition;
+use OrillaCart\Shared\Http\Security\PageCall;
 use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\Security\ReadOnlyRequest;
 use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
@@ -46,10 +48,12 @@ use Psr\Http\Message\ResponseInterface;
 final class AddOnRoutesTest extends TestCase
 {
     private MemoryLogger $logger;
+    private PageCall $page;
 
     protected function setUp(): void
     {
         $this->logger = new MemoryLogger();
+        $this->page = new PageCall();
     }
 
     public function testARouteKnownAtRunTimeIsAnsweredByItsClosure(): void
@@ -57,6 +61,21 @@ final class AddOnRoutesTest extends TestCase
         $answer = $this->called(new Route('GET', '/bookings/days/{day}', Access::Anyone), static fn(Request $request): array => ['day' => $request->params['day']], params: ['day' => 'a%20b']);
 
         self::assertSame([200, '{"day":"a b"}'], [$answer->getStatusCode(), (string) $answer->getBody()]);
+    }
+
+    public function testTheShoppersPageIsThereOnlyWhileTheRouteItAskedAnswers(): void
+    {
+        $route = new Route('POST', '/bookings/ask', Access::Anyone);
+        $open = fn(): array => [$this->page->isOpen()];
+
+        self::assertSame('[true]', (string) $this->called($route, $open, fromPage: true)->getBody());
+        self::assertSame('[false]', (string) $this->called($route, $open)->getBody());
+        try {
+            $this->called($route, static fn(): never => throw new Refused('No.'), fromPage: true);
+            self::fail('It answered.');
+        } catch (HttpException) {
+            self::assertFalse($this->page->isOpen(), 'closed however it ends');
+        }
     }
 
     public function testARouteIsClosedToKeysUnlessItOpens(): void
@@ -331,7 +350,7 @@ final class AddOnRoutesTest extends TestCase
      * @param array<string, string>    $params as they stand in the path sent
      * @param array<string, SentFile>  $files
      */
-    private function called(Route $route, \Closure $answer, array $params = [], bool $loggedIn = false, array $files = [], bool $readOnly = false): ResponseInterface
+    private function called(Route $route, \Closure $answer, array $params = [], bool $loggedIn = false, array $files = [], bool $readOnly = false, bool $fromPage = false): ResponseInterface
     {
         $registry = $this->registered(static fn(Registry $registry) => $registry->route($route, $answer));
         self::assertCount(1, $registry->routes(), (string) json_encode($this->logger->records));
@@ -362,6 +381,7 @@ final class AddOnRoutesTest extends TestCase
             new FakeAuthorization($loggedIn),
             new AddOnAnswers($json, new FileResponder($psr17, $psr17), new RedirectResponder($psr17), $targets),
             $scope,
-        )->handle($request);
+            $this->page,
+        )->handle($request->withAttribute(CsrfMiddleware::FROM_PAGE, $fromPage));
     }
 }

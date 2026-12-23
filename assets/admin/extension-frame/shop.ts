@@ -5,7 +5,7 @@
  * the shopper or fills their cart waits for something they did in the frame, which its window tells (runtime.ts).
  */
 import { attach, notOwn, ownCall, tell, type Framed } from './channel';
-import type { CartAnswer, FrameMessage } from './protocol';
+import { CART_CHANGED, type CartAnswer, type FrameMessage } from './protocol';
 import { onSchemeChange, themeFonts, themeValues, wearing } from './theme';
 
 /** Sent on the document for a theme with a cart drawer, which opens it and stops the event. */
@@ -28,6 +28,8 @@ export type ShopFrame = {
 	page: string;
 	/** Whether it looks as the page around it does. */
 	themed: boolean;
+	/** Whether it may fill the cart: on the checkout, only an extension granted `cart: change`. */
+	fillsCart: boolean;
 };
 
 /**
@@ -137,6 +139,11 @@ async function answer(
 			};
 		}
 		case 'cart.add':
+			if ( ! frame.fillsCart ) {
+				throw new Error(
+					'On the checkout a frame fills the cart only with needs: { cart: change }.'
+				);
+			}
 			return add( shop, message.payload );
 		case 'cart.open':
 			return ! document.dispatchEvent(
@@ -190,5 +197,11 @@ export function attachToShop(
 			tell( framed, { theme: themeValues( frame.element ) } )
 		);
 	}
-	return attach( framed );
+	const heard = (): void => tell( framed, { cartChanged: true } );
+	document.addEventListener( CART_CHANGED, heard );
+	const release = attach( framed );
+	return () => {
+		document.removeEventListener( CART_CHANGED, heard );
+		release();
+	};
 }

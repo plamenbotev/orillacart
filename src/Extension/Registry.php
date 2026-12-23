@@ -11,6 +11,7 @@ use OrillaCart\Extension\Assistant\Tool;
 use OrillaCart\Extension\Background\Jobs;
 use OrillaCart\Extension\Cart\CartLineType;
 use OrillaCart\Extension\Cart\CartRule;
+use OrillaCart\Extension\Cart\ShopperCart;
 use OrillaCart\Extension\Catalog\AttributeSets;
 use OrillaCart\Extension\Catalog\Catalog;
 use OrillaCart\Extension\Catalog\Categories;
@@ -164,6 +165,9 @@ interface Registry
 
     /** The shop's products as shoppers find them: its listing, filters and counts (API 29). */
     public function catalog(): Catalog;
+
+    /** The cart of the shopper whose page calls a route of the add-on's, read and changed. Since version 45. */
+    public function shopperCart(): ShopperCart;
 
     /** Which post is the product where Polylang or WPML translates products. Since version 17. */
     public function productLanguages(): ProductLanguages;

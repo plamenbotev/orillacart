@@ -72,8 +72,15 @@ export type ThemeFont = {
 	data: ArrayBuffer;
 };
 
-/** What the page tells a frame of itself: first when it says hello, and again when the theme changes. */
-export type FromPage = { theme?: ThemeValues; fonts?: ThemeFont[] };
+/** What the page tells a frame of itself: first when it says hello, and again when the theme or the cart changes. */
+export type FromPage = {
+	theme?: ThemeValues;
+	fonts?: ThemeFont[];
+	cartChanged?: true;
+};
+
+/** Sent on the shop's page after a call changed the cart (assets/storefront/api.ts), and on a frame's window. */
+export const CART_CHANGED = 'orillacart:cart-changed';
 
 /** The page of the shop a frame is on: the product or the category it shows; null for neither. */
 export type ShopPage = { product: number | null; category: number | null };

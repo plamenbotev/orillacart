@@ -141,6 +141,8 @@ add_action('wp_enqueue_scripts', static function () use ($registry): void {
 - **`isReadOnly()`** is whether this request may only look, as with an API key that may only read: change nothing then.
 - **`isPrivate()`** is a safeguard, so it also says yes when the shop cannot tell: before WordPress's `wp` action, in the
   admin and in the REST API. `product()` and `category()` are null there.
+- **`isCheckout()`** (version 45) is the page that takes an order, for what belongs just there. Print nothing beside the
+  payment: the shopper takes it for the shop's.
 - **`Page::SCRIPT`** is the handle of the storefront's script and stylesheet, for the dependencies of your own.
 
 ## Settings
@@ -688,6 +690,35 @@ if ($registry->version() >= 29) {
     // $page->total, ->pages; $page->facets: each CatalogFacet's values with their counts; ->cards with cards: true
 }
 ```
+
+## Changing the shopper's cart
+
+From API 45 `$registry->shopperCart()` is the cart of the shopper whose page calls one of your routes. It is changed as
+the shop's own buttons change it: at the catalog's price, with the stock and every add-on's cart rules checked.
+
+```php
+use OrillaCart\Extension\Cart\CartRefused;
+use OrillaCart\Extension\Rest\Refused;
+
+$registry->route(new Route('POST', '/wrap', Access::Anyone), static function (Request $request) use ($registry, $paper): array {
+    try {
+        $cart = $registry->shopperCart()->add($paper);       // change($lineId, $quantity) too; 0 takes the line out
+    } catch (CartRefused $e) {
+        throw new Refused($e->getMessage(), 422);            // the words the shopper would have read
+    }
+
+    return ['items' => $cart->items];
+});
+```
+
+- **Only where there is a shopper**: a route other than a `GET` that a page of the site called with its nonce, as
+  `window.orillacart.api()` does. `isHere()` says so; elsewhere the calls throw a `LogicException`.
+- **The page follows by itself.** The answer says that the cart changed, and the cart page, the checkout's summary or the
+  small cart is drawn anew. The document hears `orillacart:cart-changed`, and `orillacart:drawn` once parts of the page
+  are new: bind to them again there.
+- **Mark what must stay** with `data-orillacart-stays="…"`, a value that changes with what is in it. An element of yours
+  with the same mark in the page drawn anew is left as it is, a frame or a map with the shopper's work in it.
+- `forTrying()` is an empty cart apart from any shopper's, for tests: run them in a transaction undone afterwards.
 
 ## Making customers and quoting orders
 

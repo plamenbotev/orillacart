@@ -56,8 +56,11 @@ final class ExtensionDeclarationsTest extends TestCase
         yield 'order notes without the orders' => ['on order_note_added fn(event) { }', 'on order_note_added is given every note written on an order, those for the staff only included: ask for it with needs: { orders: read }'];
         yield 'an order needing attention without the orders' => ['on order_needs_attention fn(event) { }', 'ask for it with needs: { orders: read }'];
         yield 'an order search without the orders' => ['order_filter "refs" { label: "Ref"; fn find(text) { return [] } }', 'what the staff type to search the orders'];
-        yield 'a frame on the checkout' => ['slot "checkout_after_details" { template: "x.html", assets: ["x.js"] }', 'no frame shows on the checkout, the account, a receipt or in an email'];
-        yield 'a frame in an email' => ['slot "email_after_order" { template: "x.html", assets: ["x.js"] }', 'no frame shows on the checkout'];
+        yield 'a frame on the checkout not asked for' => ['slot "checkout_after_details" { template: "x.html", assets: ["x.js"] }', 'ask for it with needs: { checkout: show }'];
+        yield 'a block in a frame beside a part of the checkout not asked for' => ['site_block "x" { title: "X", beside: { "checkout-items": "after" }, template: "x.html", assets: ["x.js"]; fn render(settings) { return {} } }', 'ask for it with needs: { checkout: show }'];
+        yield 'a frame before the order button' => ['slot "checkout_before_place_order" { template: "x.html", assets: ["x.js"] }', 'no frame shows before the order button'];
+        yield 'a frame next to the payment' => ['site_block "x" { title: "X", beside: { "checkout-shipping": "after" }, template: "x.html", assets: ["x.js"]; fn render(settings) { return {} } }', 'no frame stands next to the payment'];
+        yield 'a frame in an email' => ['slot "email_after_order" { template: "x.html", assets: ["x.js"] }', 'in an email'];
         yield 'a frame with nothing to begin as' => ['site_block "x" { title: "X", assets: ["x.js"]; fn render(settings) { return {} } }', 'add template: "….html"'];
         yield 'a theme for what is in the page' => ['page "/x" { template: "x.html", theme: false } fn(request) { return {} }', 'theme is for a frame, which names assets'];
         yield 'a theme that is no yes or no' => ['page "/x" { template: "x.html", assets: ["x.js"], theme: "dark" } fn(request) { return {} }', 'theme is true or false'];

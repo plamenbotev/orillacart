@@ -45,6 +45,37 @@ const EXPIRED = [ 'orillacart_invalid_nonce', 'rest_cookie_invalid_nonce' ];
 /** Sent on the document after a call changed the cart. */
 export const CART_CHANGED = 'orillacart:cart-changed';
 
+/**
+ * Who changed the cart, where the page that shows it is not the one that did: an item added (from a product's card, or
+ * an extension's frame), or the server while it answered an add-on's route. The cart page and the checkout draw
+ * themselves anew for these; after a change of their own (a quantity, a code) they do already, and it says nothing.
+ */
+export type ChangedBy = 'adding' | 'add-on';
+
+/** The header by which the server says that an add-on's route changed the cart (AddOnShopperCart). */
+const CART_HEADER = 'X-OrillaCart-Cart';
+
+function sayCartChanged( by: ChangedBy | null ): void {
+	document.dispatchEvent(
+		new CustomEvent( CART_CHANGED, { detail: { by } } )
+	);
+}
+
+/**
+ * Calls back when something the listener did not do itself changed the cart.
+ *
+ * @param listener Draws the cart, or what follows it, anew.
+ */
+export function onCartChanged( listener: ( by: ChangedBy ) => void ): void {
+	document.addEventListener( CART_CHANGED, ( event ) => {
+		const by = ( event as CustomEvent< { by: ChangedBy | null } | null > )
+			.detail?.by;
+		if ( by ) {
+			listener( by );
+		}
+	} );
+}
+
 // Undefined until the first change reads the page's (logged-in users) or asks GET /session (visitors).
 let nonce: string | null | undefined;
 
@@ -105,7 +136,9 @@ export async function api< T >(
 		const result = await call< T >( method, path, body, ownOnly );
 		if ( result.ok && method !== 'GET' && /^\/cart(\/|$)/.test( path ) ) {
 			// Whatever changed the cart (an item, a quantity, a code), the parts of the page that show it hear so.
-			document.dispatchEvent( new CustomEvent( CART_CHANGED ) );
+			sayCartChanged(
+				method === 'POST' && path === '/cart/items' ? 'adding' : null
+			);
 		}
 		return result;
 	} catch {
@@ -178,6 +211,11 @@ async function call< T >(
 	) {
 		response = await send( await freshNonce() );
 		data = await readJson( response );
+	}
+
+	// Whatever else it answered: the cart may have changed before the add-on failed.
+	if ( response.headers.get( CART_HEADER ) === 'changed' ) {
+		sayCartChanged( 'add-on' );
 	}
 
 	if ( response.ok && data === NOT_JSON ) {

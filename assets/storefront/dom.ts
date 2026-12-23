@@ -5,6 +5,15 @@ import { __ } from '@wordpress/i18n';
 
 import type { ApiResult, Violation } from './api';
 
+/** Sent on the document once parts of the page were drawn anew, for what binds to them or starts in them. */
+export const DRAWN = 'orillacart:drawn';
+
+/**
+ * Marks an element that stays as it is where the page drawn anew has one with the same mark: an extension's frame,
+ * which would start again and lose what the shopper did in it.
+ */
+const STAYS = 'data-orillacart-stays';
+
 /**
  * Replaces the page's regions with the same regions rendered anew: the server's templates stay the only
  * place that knows how the shop looks. A region made of parts (design 86) that shows the same state with the same
@@ -67,6 +76,7 @@ export async function reloadRegions(
 			}
 		} );
 	}
+	document.dispatchEvent( new CustomEvent( DRAWN ) );
 	return missing;
 }
 
@@ -78,8 +88,96 @@ export async function reloadRegions(
 function replace( old: Element, fresh: Element ): void {
 	const next = document.importNode( fresh, true );
 	const restore = keepTyping( old, next );
-	old.replaceWith( next );
+	const staying = whatStays( old, next );
+	if ( staying.length > 0 ) {
+		drawAround( old, next, staying );
+	} else {
+		old.replaceWith( next );
+	}
 	restore();
+}
+
+/** An element that stays, and its copy in the new page, which goes. */
+type Staying = [ Element, Element ];
+
+/**
+ * The elements marked to stay that the new copy has too, in their order.
+ * @param old  The part on the page.
+ * @param next Its new copy.
+ */
+function whatStays( old: Element, next: Element ): Staying[] {
+	const copies = Array.from( next.querySelectorAll( `[${ STAYS }]` ) );
+	const staying: Staying[] = [];
+	old.querySelectorAll( `[${ STAYS }]` ).forEach( ( element ) => {
+		const at = copies.findIndex(
+			( copy ) =>
+				copy.getAttribute( STAYS ) === element.getAttribute( STAYS )
+		);
+		if ( at !== -1 ) {
+			// In their order: none before this one is looked at again.
+			staying.push( [ element, copies[ at ]! ] );
+			copies.splice( 0, at + 1 );
+		}
+	} );
+	return staying;
+}
+
+/**
+ * Makes an element what its new copy is without taking out what stays: a frame taken out of the page, even to be put
+ * back at once, starts again. One whose place in the new copy is another gives way to its copy.
+ * @param old     The element on the page, which stays too.
+ * @param next    Its new copy.
+ * @param staying What stays in it.
+ */
+function drawAround( old: Element, next: Element, staying: Staying[] ): void {
+	Array.from( old.attributes ).forEach( ( { name } ) => {
+		if ( ! next.hasAttribute( name ) ) {
+			old.removeAttribute( name );
+		}
+	} );
+	Array.from( next.attributes ).forEach( ( { name, value } ) =>
+		old.setAttribute( name, value )
+	);
+	const fresh = Array.from( next.childNodes );
+	const holding = ( parent: Element, element: Element ): Element =>
+		Array.from( parent.children ).find( ( child ) =>
+			child.contains( element )
+		)!;
+	// By the new child each is in, the old one that stays there.
+	const kept = new Map< Node, { child: Element; inside: Staying[] } >();
+	for ( const pair of staying ) {
+		const child = holding( old, pair[ 0 ] );
+		const copy = holding( next, pair[ 1 ] );
+		const known = kept.get( copy );
+		const taken = Array.from( kept.values() ).some(
+			( other ) => other.child === child
+		);
+		if ( known?.child === child ) {
+			known.inside.push( pair );
+		} else if ( ! known && ! taken && child.nodeName === copy.nodeName ) {
+			kept.set( copy, { child, inside: [ pair ] } );
+		}
+	}
+	const stay = new Set< Node >(
+		Array.from( kept.values() ).map( ( { child } ) => child )
+	);
+	Array.from( old.childNodes ).forEach( ( child ) => {
+		if ( ! stay.has( child ) ) {
+			child.remove();
+		}
+	} );
+	let before = old.firstChild;
+	for ( const node of fresh ) {
+		const held = kept.get( node );
+		if ( ! held ) {
+			old.insertBefore( node, before );
+			continue;
+		}
+		if ( ! held.inside.some( ( [ element ] ) => element === held.child ) ) {
+			drawAround( held.child, node as Element, held.inside );
+		}
+		before = held.child.nextSibling;
+	}
 }
 
 /**

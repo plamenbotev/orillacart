@@ -8,6 +8,7 @@ import { api, type ApiResult } from './api';
 import { showBackInStock } from './backinstock';
 import {
 	clearErrors,
+	DRAWN,
 	failure,
 	formBody,
 	messageBox,
@@ -127,7 +128,26 @@ export async function addToCart(
 	return result;
 }
 
+/** The forms bound already: a part of the page drawn anew brings new ones among them. */
+const bound = new WeakSet< HTMLFormElement >();
+
+/** Binds the forms that add a product to the cart, and those the page draws later. */
+export function startAddToCart(): void {
+	const bindAll = (): void =>
+		document
+			.querySelectorAll< HTMLFormElement >(
+				'form[data-orillacart-add-to-cart]'
+			)
+			.forEach( bindAddToCart );
+	bindAll();
+	document.addEventListener( DRAWN, bindAll );
+}
+
 export function bindAddToCart( form: HTMLFormElement ): void {
+	if ( bound.has( form ) ) {
+		return;
+	}
+	bound.add( form );
 	const variations = JSON.parse(
 		form.dataset.variations ?? '[]'
 	) as Variation[];

@@ -105,6 +105,8 @@ final class Version
      * brings for others: whose their settings are (SettingsHolder), and forgetting those (Registry::savedSettings).
      * 44: a block that takes its place by itself beside one of the shop's, on the cart, the checkout or a product's page
      * (Storefront\StandsBeside).
+     * 45: the shopper's cart, read and changed in a route their page calls (Registry::shopperCart, Cart\ShopperCart),
+     * and whether the page shown is the checkout (Storefront\Page::isCheckout).
      */
-    public const int CURRENT = 44;
+    public const int CURRENT = 45;
 }

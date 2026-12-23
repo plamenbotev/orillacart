@@ -17,14 +17,14 @@ import {
 	bindRegister,
 } from './account';
 import { startAnalytics } from './analytics';
-import { api } from './api';
+import { api, onCartChanged } from './api';
 import { bindBackInStock } from './backinstock';
 import { bindCart } from './cart';
 import { bindCheckout } from './checkout';
 import { bindDeliveryEstimate } from './delivery';
 import { bindGallery, partsOf } from './gallery';
 import { bindPayNow, bindReceiptLink, bindReorder, bindReturn } from './paynow';
-import { addToCart, bindAddToCart, refreshCartCount } from './product';
+import { addToCart, refreshCartCount, startAddToCart } from './product';
 import { startRecentlyViewed } from './recent';
 import { bindReviewForm } from './reviews';
 import { bindShare } from './share';
@@ -63,11 +63,7 @@ function start(): void {
 			bindGallery( parts );
 		}
 	} );
-	document
-		.querySelectorAll< HTMLFormElement >(
-			'form[data-orillacart-add-to-cart]'
-		)
-		.forEach( bindAddToCart );
+	startAddToCart();
 	document
 		.querySelectorAll< HTMLFormElement >( 'form[data-orillacart-checkout]' )
 		.forEach( bindCheckout );
@@ -165,6 +161,12 @@ function start(): void {
 		bindCart( document );
 	} else {
 		void refreshCartCount();
+		// What adds an item is answered the count, and shows it.
+		onCartChanged( ( by ) => {
+			if ( by === 'add-on' ) {
+				void refreshCartCount();
+			}
+		} );
 	}
 }
 

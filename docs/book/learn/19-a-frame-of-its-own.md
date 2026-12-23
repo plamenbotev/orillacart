@@ -22,8 +22,8 @@ that is enough:
 | Show another site's map or video | **a frame** |
 | A design of your own, with a stylesheet | **a frame** |
 
-Prefer the first kind. Plain HTML is there as soon as the page is, search engines read it, and it shows at the
-checkout and in the account too, where no frame does.
+Prefer the first kind. Plain HTML is there as soon as the page is, search engines read it, and it shows in the
+account and on a receipt too, where no frame does.
 
 ## What a frame is
 
@@ -219,6 +219,34 @@ document.getElementById('add').addEventListener('click', async (event) => {
 (`orillacart.navigate(url)`) work only in the few seconds after the shopper clicks or types *in the frame*. Call
 `cart.add` as the script starts, and it fails.
 
+## On the checkout
+
+A gift wrap is chosen best just before paying. A frame shows on the checkout when the extension asks for it and the
+owner agrees, and a route changes the cart when it asks for that:
+
+```ocs
+extension "wrap" {
+  name: "Gift wrap"
+  needs: { assets: serve, checkout: show, cart: change }
+}
+
+route POST "/wrap" { who: public } fn(request) {
+  return { items: shop.cart.add({ product_id: PAPER, quantity: 1 }).items }
+}
+
+slot "checkout_after_details" { template: "wrap.html", assets: ["wrap.js"] }
+```
+
+The script in the frame calls the route with `orillacart.api('POST', '/addons/x/wrap/wrap')`. The rest is the shop's:
+the price is the product's own, a sold-out paper is refused with words you can show, and the summary shows the new total
+a moment later. What the shopper typed stays, and your frame is not started again.
+
+- `shop.cart` also has `show()`, `change(line_id, quantity)` and `remove(line_id)`. There is a cart only while the
+  shop's page asks: in a job or a `GET` route there is no shopper, and the call is an error.
+- The shop writes your extension's name above the frame, so nobody takes it for the shop's own form.
+- It never stands next to the payment or the order button.
+- When the cart changed, whoever changed it, the frame's window hears `orillacart:cart-changed`.
+
 ## What a frame may not do
 
 | You try | What happens |
@@ -229,7 +257,8 @@ document.getElementById('add').addEventListener('click', async (event) => {
 | `onclick="…"` in the template | not drawn: use `addEventListener` |
 | An `<iframe>`, picture or film of another site | not loaded, unless `needs: { embed: ["its.host"] }` names the site and the owner granted it |
 | Ask for the size of an element with `getBoundingClientRect()` | an error: `await orillacart.measure(element)` answers it |
-| Show at the checkout, in the account, on a receipt or in an email | no frame shows there, and the check refuses `assets` on their slots |
+| Show in the account, on a receipt or in an email | no frame shows there, and the check refuses `assets` on their slots |
+| Show at the checkout | only with `needs: { checkout: show }` granted, and never next to the payment |
 
 The last one is the reason to keep important things in plain HTML. What was left out of a frame is named in the
 browser's console, so look there first when something is missing.
@@ -258,7 +287,8 @@ lines would do.
   and answers `{ ok, data }` or `{ ok, message }`.
 - The route decides and checks; the script asks and shows.
 - What changes something for the shopper waits for their click in the frame.
-- No frame shows where a shopper pays or signs in.
+- On the checkout a frame shows with `checkout: show`, and a route fills the cart with `cart: change`; the page follows by
+  itself. No frame shows where a shopper signs in.
 - Scripts are plain: bundle modules and libraries into one file.
 
 ## Exercises
@@ -269,7 +299,8 @@ lines would do.
 3. Add the cart button. Then call `orillacart.cart.add` as the script starts, and catch the error. What does it say?
 4. Put `fetch('https://example.com')` in the script and read the browser's console. How would you get that answer
    to the shopper instead?
-5. Try `assets` on the slot `checkout_after_details` and save. What does the check say?
+5. Try `assets` on the slot `checkout_after_details` without `checkout: show`, and on `checkout_before_place_order`,
+   and save. What does the check say to each?
 6. Remove `assets` from the slot and save. Which parts of the template would be taken out of the shop's page, and
    why?
 7. Build the same calculator as a `page` without a frame, with links or a second address. Which would you keep?

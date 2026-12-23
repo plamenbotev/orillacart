@@ -4,7 +4,7 @@
  */
 import { __ } from '@wordpress/i18n';
 
-import { api } from './api';
+import { api, onCartChanged, type ApiResult } from './api';
 import { bindCoupons } from './coupons';
 import { failure, reloadRegions, showMessage } from './dom';
 
@@ -39,9 +39,8 @@ export function bindCart( root: Document ): void {
 			);
 			return;
 		}
-		queue( 'PUT', `/cart/items/${ input.dataset.orillacartQuantity }`, {
-			quantity,
-		} );
+		const line = input.dataset.orillacartQuantity;
+		queue( () => api( 'PUT', `/cart/items/${ line }`, { quantity } ) );
 	} );
 
 	root.addEventListener( 'click', ( event ) => {
@@ -55,11 +54,12 @@ export function bindCart( root: Document ): void {
 			return;
 		}
 		button.disabled = true;
-		queue(
-			'DELETE',
-			`/cart/items/${ button.dataset.orillacartRemove ?? '' }`
-		);
+		const line = button.dataset.orillacartRemove ?? '';
+		queue( () => api( 'DELETE', `/cart/items/${ line }` ) );
 	} );
+
+	// Changed by something else on the page, an extension's part or a product's card: only shown anew.
+	onCartChanged( () => queue() );
 }
 
 function cartRegion(): Element | null {
@@ -74,19 +74,17 @@ function cartItems(): Element | null {
 	);
 }
 
-function queue( method: 'PUT' | 'DELETE', path: string, body?: unknown ): void {
+function queue( work?: () => Promise< ApiResult< unknown > > ): void {
 	++waiting;
 	cartRegion()?.setAttribute( 'aria-busy', 'true' );
-	changes = changes.then( () => change( method, path, body ) );
+	changes = changes.then( () => change( work ) );
 }
 
 async function change(
-	method: 'PUT' | 'DELETE',
-	path: string,
-	body?: unknown
+	work?: () => Promise< ApiResult< unknown > >
 ): Promise< void > {
-	const result = await api( method, path, body );
-	if ( ! result.ok ) {
+	const result = await work?.();
+	if ( result && ! result.ok ) {
 		failed = failure( result );
 	}
 	if ( --waiting > 0 ) {

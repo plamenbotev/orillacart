@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Platform\WordPress\Extensions;
 
 use OrillaCart\Assistant\Application\McpServer;
+use OrillaCart\Cart\Infrastructure\WordPress\AddOnShopperCart;
 use OrillaCart\Catalog\Application\AddOnAttributeSets;
 use OrillaCart\Catalog\Application\AddOnProducts;
 use OrillaCart\Catalog\Application\ProductTranslations;
@@ -22,6 +23,7 @@ use OrillaCart\Extension\Background\Job;
 use OrillaCart\Extension\Background\Jobs;
 use OrillaCart\Extension\Cart\CartLineType;
 use OrillaCart\Extension\Cart\CartRule;
+use OrillaCart\Extension\Cart\ShopperCart;
 use OrillaCart\Extension\Catalog\AttributeSets;
 use OrillaCart\Extension\Catalog\Catalog;
 use OrillaCart\Extension\Catalog\Categories;
@@ -135,6 +137,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
      * @param \Closure(): AttributeSets  $attributeSets  a closure, as orders
      * @param \Closure(): Categories     $categories     a closure, as orders
      * @param \Closure(): Catalog        $catalog        a closure, as orders (design 74)
+     * @param \Closure(): ShopperCart    $shopperCart    a closure, as orders (design 87)
      * @param \Closure(): AddOnJobs      $jobs           a closure, as orders (design 84)
      * @param \Closure(): AddOnTables    $tables         a closure, as orders (design 84)
      * @param \Closure(): WordLists      $words          a closure, as orders (design 84)
@@ -177,6 +180,8 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         private readonly \Closure $categories,
         #[AutowireServiceClosure(AddOnCatalog::class)]
         private readonly \Closure $catalog,
+        #[AutowireServiceClosure(AddOnShopperCart::class)]
+        private readonly \Closure $shopperCart,
         #[AutowireServiceClosure(AddOnJobs::class)]
         private readonly \Closure $jobs,
         #[AutowireServiceClosure(AddOnTables::class)]
@@ -861,6 +866,11 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     public function shop(): Shop
     {
         return self::given($this->shop, Shop::class);
+    }
+
+    public function shopperCart(): ShopperCart
+    {
+        return self::given($this->shopperCart, ShopperCart::class);
     }
 
     public function page(): Page

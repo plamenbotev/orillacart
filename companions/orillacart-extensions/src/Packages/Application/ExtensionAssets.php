@@ -72,15 +72,28 @@ final class ExtensionAssets
      */
     public function embeds(string $extension): array
     {
-        $package = $this->packages->find($extension);
         $hosts = [];
-        foreach ($package?->state() === PackageState::Enabled ? $package->granted() : [] as $permission) {
+        foreach ($this->granted($extension) as $permission) {
             if (str_starts_with($permission, self::EMBED)) {
                 $hosts[] = strtolower(substr($permission, \strlen(self::EMBED)));
             }
         }
 
         return $hosts;
+    }
+
+    /** Whether a manager granted the extension's frames a place on the checkout, or the cart there (design 87). */
+    public function allows(string $extension, string $permission): bool
+    {
+        return \in_array($permission, $this->granted($extension), true);
+    }
+
+    /** @return list<string> what an extension that runs was granted; nothing for one that does not */
+    private function granted(string $extension): array
+    {
+        $package = $this->packages->find($extension);
+
+        return $package?->state() === PackageState::Enabled ? $package->granted() : [];
     }
 
     /**

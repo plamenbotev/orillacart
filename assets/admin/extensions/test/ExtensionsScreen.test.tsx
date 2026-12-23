@@ -928,7 +928,12 @@ describe( 'ExtensionsScreen', () => {
 			path === '/orillacart/v1/addons/extensions/greeter'
 				? Promise.resolve( {
 						...greeter,
-						needs: [ 'prices:change', 'payments:take' ],
+						needs: [
+							'prices:change',
+							'payments:take',
+							'cart:change',
+							'checkout:show',
+						],
 					} )
 				: undefined
 		);
@@ -944,6 +949,10 @@ describe( 'ExtensionsScreen', () => {
 		const dialog = await screen.findByRole( 'dialog' );
 		expect( dialog ).toHaveTextContent( 'it changes what customers pay' );
 		expect( dialog ).toHaveTextContent( 'it takes customers’ payments' );
+		expect( screen.getByText( /adds, changes and removes/ ) ).toBeVisible();
+		expect(
+			screen.getByText( /on the checkout, under its/ )
+		).toBeVisible();
 	} );
 
 	it( 'names the sites an extension may call and the headers it reads', async () => {

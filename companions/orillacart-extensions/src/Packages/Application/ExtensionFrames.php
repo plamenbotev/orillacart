@@ -25,9 +25,9 @@ interface ExtensionFrames
     public function render(string $extension, string $html, string $title, string $name, array $files = []): string;
 
     /**
-     * A frame on one of the shop's pages, ready to print: started when the shopper comes near it. Nothing on the
-     * checkout, a payment or an account page, where a frame could ask for what those pages ask for; in the editor,
-     * its name in its place.
+     * A frame on one of the shop's pages, ready to print: started when the shopper comes near it. Nothing on a
+     * payment or an account page, where a frame could ask for what those pages ask for; on the checkout only for an
+     * extension granted it, under its name (design 87); in the editor, its name in its place.
      *
      * @param string       $html  as render()'s
      * @param list<string> $files as render()'s

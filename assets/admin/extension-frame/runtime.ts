@@ -7,6 +7,7 @@ import { drawing, type Drawing } from './draw';
 import { watching } from './embeds';
 import { acts, hearing } from './events';
 import {
+	CART_CHANGED,
 	FROM_FRAME,
 	FROM_HOST,
 	KEY_META,
@@ -20,6 +21,7 @@ import {
 import { broughtScripts, type Script } from './scripts';
 import type {
 	FromWorker,
+	Happened,
 	LocalRequest,
 	Read,
 	Size,
@@ -109,7 +111,11 @@ port.onmessage = ( event: MessageEvent ) => {
 		return;
 	}
 	if ( message.id === -1 ) {
-		wear( message.value ?? {} );
+		const told = ( message.value ?? {} ) as FromPage;
+		wear( told );
+		if ( told.cartChanged ) {
+			tell( { happened: windowEvent( CART_CHANGED ) } );
+		}
 		ready = true;
 		queued.splice( 0 ).forEach( post );
 		height();
@@ -145,6 +151,19 @@ const size = (): Size => ( {
 	height: window.innerHeight,
 	ratio: window.devicePixelRatio,
 } );
+
+/**
+ * An event of the window's, as the worker hears of it.
+ *
+ * @param type   The event.
+ * @param fields What it says besides.
+ */
+function windowEvent(
+	type: string,
+	fields: Happened[ 'fields' ] = {}
+): Happened {
+	return { type, target: 0, bubbles: false, fields, states: [] };
+}
 
 /**
  * The screen's HTML as the browser reads it, in a document that runs and loads nothing.
@@ -237,15 +256,7 @@ const heard = hearing(
 );
 
 window.addEventListener( 'resize', () =>
-	tell( {
-		happened: {
-			type: 'resize',
-			target: 0,
-			bubbles: false,
-			fields: size(),
-			states: [],
-		},
-	} )
+	tell( { happened: windowEvent( 'resize', size() ) } )
 );
 
 function local( id: number, request: LocalRequest ): boolean {

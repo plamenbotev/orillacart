@@ -1,4 +1,4 @@
-import { clearErrors, reloadRegions, showErrors } from '../dom';
+import { clearErrors, DRAWN, reloadRegions, showErrors } from '../dom';
 
 const answering = ( html: string ) =>
 	jest.fn( () =>
@@ -176,5 +176,83 @@ describe( 'reloading a region made of parts', () => {
 		expect( document.body.innerHTML.replace( /\s+/g, ' ' ).trim() ).toBe(
 			shown.body.innerHTML.replace( /\s+/g, ' ' ).trim()
 		);
+	} );
+} );
+
+describe( 'what stays while the page is drawn around it', () => {
+	const cart = ( total: string, mark: string, more = '' ) => `
+		<div data-orillacart-region="cart" data-orillacart-state="filled">
+			<div data-orillacart-part="cart-after" class="part-${ total }"><p>${ total }</p><div class="box"><div data-orillacart-stays="${ mark }"><iframe></iframe></div>${ more }</div><p class="last">end ${ total }</p></div>
+		</div>`;
+	const frame = () => document.querySelector( 'iframe' ) as HTMLIFrameElement;
+
+	it( 'is never taken out of the page, and everything else is new', async () => {
+		document.body.innerHTML = cart( '1', 'a' );
+		const before = frame();
+		const notice = document.createElement( 'p' );
+		notice.textContent = 'Added';
+		before.before( notice );
+		const taken: Node[] = [];
+		const watching = new MutationObserver( ( changes ) =>
+			changes.forEach( ( { removedNodes } ) =>
+				taken.push( ...Array.from( removedNodes ) )
+			)
+		);
+		watching.observe( document.body, { childList: true, subtree: true } );
+		window.fetch = answering( cart( '2', 'a', '<b>new</b>' ) );
+		const drawn = jest.fn();
+		document.addEventListener( DRAWN, drawn );
+
+		await reloadRegions( [ 'cart' ] );
+		await Promise.resolve();
+		watching.disconnect();
+		document.removeEventListener( DRAWN, drawn );
+
+		expect( frame() ).toBe( before );
+		expect( taken.some( ( node ) => node.contains( before ) ) ).toBe(
+			false
+		);
+		const part = document.querySelector(
+			'[data-orillacart-part]'
+		) as HTMLElement;
+		expect( part.className ).toBe( 'part-2' );
+		expect( part.textContent ).toBe( '2Addednewend 2' );
+		expect( drawn ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'gives way to its copy when that one is another', async () => {
+		document.body.innerHTML = cart( '1', 'a' );
+		const before = frame();
+		window.fetch = answering( cart( '2', 'b' ) );
+
+		await reloadRegions( [ 'cart' ] );
+
+		expect( frame() ).not.toBe( before );
+		expect( document.querySelectorAll( 'iframe' ) ).toHaveLength( 1 );
+	} );
+
+	it( 'keeps those there are in their order, and brings the new one in between', async () => {
+		const part = ( marks: string ) =>
+			`<div data-orillacart-region="cart" data-orillacart-state="filled"><div data-orillacart-part="p">${ Array.from(
+				marks
+			)
+				.map(
+					( mark ) =>
+						`<i data-orillacart-stays="${ mark }">${ mark }</i>`
+				)
+				.join( '' ) }</div></div>`;
+		document.body.innerHTML = part( 'abc' );
+		const [ a, , c ] = Array.from( document.querySelectorAll( 'i' ) );
+		window.fetch = answering( part( 'axc' ) );
+
+		await reloadRegions( [ 'cart' ] );
+
+		const now = Array.from( document.querySelectorAll( 'i' ) );
+		expect( now.map( ( { textContent } ) => textContent ) ).toEqual( [
+			'a',
+			'x',
+			'c',
+		] );
+		expect( [ now[ 0 ], now[ 2 ] ] ).toEqual( [ a, c ] );
 	} );
 } );

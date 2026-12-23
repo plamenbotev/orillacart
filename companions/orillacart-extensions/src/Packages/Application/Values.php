@@ -6,6 +6,8 @@ namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Cart\CheckedCart;
 use OrillaCart\Extension\Cart\CheckedLine;
+use OrillaCart\Extension\Cart\ShownCart;
+use OrillaCart\Extension\Cart\ShownCartLine;
 use OrillaCart\Extension\Catalog\AttributeDraft;
 use OrillaCart\Extension\Catalog\AttributeSetSummary;
 use OrillaCart\Extension\Catalog\AttributeSummary;
@@ -582,6 +584,31 @@ final class Values
             'customer_id' => $cart->customerId,
             'currency' => $cart->currency,
             'lines' => array_map(static fn(CheckedLine $line): array => ['id' => $line->id, 'product_id' => $line->productId, 'variation_id' => $line->variationId, 'sku' => $line->sku, 'name' => $line->name, 'quantity' => $line->quantity, 'unit_price' => Money::of($line->unitPrice)], $cart->lines),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function shownCart(ShownCart $cart): array
+    {
+        return [
+            'items' => $cart->items,
+            'subtotal' => Money::of($cart->subtotal),
+            'currency' => $cart->currency,
+            'orderable' => $cart->orderable,
+            'lines' => array_map(static fn(ShownCartLine $line): array => [
+                'id' => $line->id,
+                'type' => $line->type,
+                'product_id' => $line->productId,
+                'variation_id' => $line->variationId,
+                'sku' => $line->sku,
+                'name' => $line->name,
+                'quantity' => $line->quantity,
+                'unit_price' => Money::of($line->unitPrice),
+                'total' => Money::of($line->total),
+                'changeable' => $line->changeable,
+                'removable' => $line->removable,
+                'problem' => $line->problem,
+            ], $cart->lines),
         ];
     }
 

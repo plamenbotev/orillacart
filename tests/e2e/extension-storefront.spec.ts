@@ -1,6 +1,6 @@
 /**
  * Design 83: an extension's own code on the shop's pages, in a frame that starts when the shopper comes near it: it
- * calls its routes and fills the cart after a click, and shows nowhere the shopper pays.
+ * calls its routes and fills the cart after a click, and shows beside a checkout only where the owner let it (design 87).
  */
 import { expect, test } from '@wordpress/e2e-test-utils-playwright';
 
@@ -47,6 +47,27 @@ document.getElementById('add').addEventListener('click', async () => {
   orillacart.notice(answer.ok ? 'Wrapped, ' + answer.items + ' in the cart' : answer.message);
 });
 document.getElementById('admin').addEventListener('click', () => orillacart.navigate('/wp-admin/').catch((error) => say(error.message)));
+`;
+
+/** An extension let on the checkout: a wrap chosen in its frame is put in the cart by its route. */
+const WRAPS = `
+extension "wraps" {
+  name: "Wraps"
+  needs: { assets: serve, cart: change, checkout: show }
+}
+route POST "/wrap" { who: public } fn(request) {
+  return shop.cart.add({ product_id: request.body.id, quantity: 1 })
+}
+slot "checkout_after_details" { template: "wrap.html", assets: ["wrap.js"] } fn(context) { return { id: LAMP } }
+`;
+const WRAPS_CODE = `
+const said = document.getElementById('said');
+let heard = 0;
+document.getElementById('wrap').addEventListener('click', async (event) => {
+  const answer = await orillacart.api('POST', '/addons/x/wraps/wrap', { id: Number(event.target.dataset.id) });
+  document.getElementById('items').textContent = answer.ok ? 'items ' + answer.data.items : answer.message;
+});
+window.addEventListener('orillacart:cart-changed', () => { heard += 1; said.textContent = 'heard ' + heard; });
 `;
 
 const FRAME = 'iframe[data-orillacart-frame]';
@@ -205,6 +226,58 @@ test( 'no frame shows beside a checkout', async ( { page } ) => {
 	await page.goto( `/?page_id=${ paying }` );
 	await expect( page.locator( 'body' ) ).toBeVisible();
 	await expect( page.locator( FRAME ) ).toHaveCount( 0 );
+} );
+
+test( 'a frame let on the checkout changes the cart, and the summary follows without a word typed lost', async ( {
+	page,
+	requestUtils,
+} ) => {
+	await requestUtils.rest( {
+		path: '/orillacart/v1/addons/extensions',
+		method: 'POST',
+		data: {
+			id: 'wraps',
+			name: 'Wraps',
+			files: {
+				'main.ocs': WRAPS.replace( 'LAMP', String( shop.lamp ) ),
+				'templates/wrap.html':
+					'<p id="said">Quiet</p><p id="items">None</p><button id="wrap" data-id="{{ id }}">One more</button><input aria-label="Note">',
+				'assets/wrap.js': WRAPS_CODE,
+			},
+		},
+	} );
+	try {
+		await requestUtils.rest( {
+			path: '/orillacart/v1/addons/extensions/wraps/enable',
+			method: 'POST',
+			data: { grant: [ 'assets', 'cart:change', 'checkout:show' ] },
+		} );
+		await page.goto( shop.lampUrl );
+		await page
+			.getByRole( 'button', { name: /Add to cart/ } )
+			.first()
+			.click();
+		await expect( page.getByText( /added to/i ).first() ).toBeVisible();
+		await page.goto( shop.urls.checkout );
+		await expect( page.getByText( 'Added by Wraps' ) ).toBeVisible();
+		const total = page.locator( '.orillacart-total' ).last();
+		const before = await total.innerText();
+		const email = page.locator( '[name="email"]' );
+		await email.fill( 'ada@example.com' );
+
+		await page.locator( FRAME ).scrollIntoViewIfNeeded();
+		const frame = framed( page );
+		await frame.getByLabel( 'Note' ).fill( 'To Bo' );
+		await frame.getByRole( 'button', { name: 'One more' } ).click();
+		await expect( frame.locator( '#items' ) ).toHaveText( 'items 2' );
+		await expect( total ).not.toHaveText( before );
+		await expect( frame.locator( '#said' ) ).toHaveText( /heard \d/ );
+		await expect( email ).toHaveValue( 'ada@example.com' );
+		// Not started again: what was typed in it is there.
+		await expect( frame.getByLabel( 'Note' ) ).toHaveValue( 'To Bo' );
+	} finally {
+		await remove( requestUtils, '/orillacart/v1/addons/extensions/wraps' );
+	}
 } );
 
 test( 'a frame runs its script only as its page named it', async ( {

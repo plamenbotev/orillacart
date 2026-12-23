@@ -71,7 +71,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
     ];
 
     /** The slots a frame may show in: not the checkout's, the account's or the receipt's, nor an email's (design 83). */
-    private const array FRAMED_SLOTS = ['product_before_form', 'product_after_form', 'product_after_details', 'cart_before', 'cart_after_totals', 'cart_after'];
+    private const array FRAMED_SLOTS = ['product_before_form', 'product_after_form', 'product_after_details', 'cart_before', 'cart_after_totals', 'cart_after', 'checkout_before_details', 'checkout_after_details', 'checkout_after_billing', 'checkout_after_shipping'];
 
     /**
      * A host by its name, and nothing else: no address, port, path, number or *, which would name more than the one
@@ -86,6 +86,8 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'customers' => ['read', 'create'],
         'prices' => ['change'],
         'payments' => ['take'],
+        'cart' => ['change'],
+        'checkout' => ['show'],
         'email' => ['send'],
         'assets' => ['serve'],
         'http' => null,
@@ -159,6 +161,13 @@ final readonly class ExtensionDeclarations implements DeclarationRules
                 $findings[] = self::finding($declaration, \sprintf('%s %s: ask for it with needs: { %s } in the extension', Compiler::label($declaration->kind, $declaration->words, $declaration->name), $money[1], str_replace(':', ': ', $money[0])));
             }
         }
+        if (!\in_array('checkout:show', $needs, true)) {
+            foreach ($program->declarations as $declaration) {
+                if (self::isFramedOnTheCheckout($declaration)) {
+                    $findings[] = self::finding($declaration, \sprintf('%s shows a frame on the checkout: ask for it with needs: { checkout: show } in the extension', Compiler::label($declaration->kind, $declaration->words, $declaration->name)));
+                }
+            }
+        }
         foreach (self::calls($program) as $call) {
             $finding = self::named($call, $jobs, $objects);
             if ($finding !== null) {
@@ -167,6 +176,18 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         }
 
         return $findings;
+    }
+
+    /** Whether it says itself that its frame shows on the checkout: a slot of it, or a place beside a block of it. */
+    private static function isFramedOnTheCheckout(Declaration $declaration): bool
+    {
+        if (!isset($declaration->props['assets'])) {
+            return false;
+        }
+        $beside = $declaration->props['beside'] ?? null;
+
+        return ($declaration->kind === 'slot' && str_starts_with((string) $declaration->name, 'checkout_'))
+            || ($beside instanceof MapLit && array_any($beside->pairs, static fn(array $pair): bool => $pair[0] instanceof Str && str_starts_with($pair[0]->value, 'checkout-')));
     }
 
     /**
@@ -258,7 +279,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         }
         array_push($findings, ...self::framed($declaration, $label));
         if (isset($declaration->props['beside']) && \in_array('beside', $rules['props'], true)) {
-            array_push($findings, ...self::beside($declaration->props['beside'], $label));
+            array_push($findings, ...self::beside($declaration->props['beside'], $label, isset($declaration->props['assets'])));
         }
         // A page's, an admin page's, a slot's or a block's template is one of the extension's own: its name is checked as
         // the shop will use it (ViewParser::PATH), so a name that climbs out of its folder is refused here.
@@ -335,7 +356,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
             $findings[] = self::finding($files, \sprintf('%s: what names assets shows in a frame, which begins as a template: add template: "….html"', $label));
         }
         if ($declaration->kind === 'slot' && $declaration->name !== null && isset(ScriptReference::SLOTS[$declaration->name]) && !\in_array($declaration->name, self::FRAMED_SLOTS, true)) {
-            $findings[] = self::finding($files, \sprintf('%s: no frame shows on the checkout, the account, a receipt or in an email: leave out assets, or use %s', $label, implode(', ', self::FRAMED_SLOTS)));
+            $findings[] = self::finding($files, \sprintf('%s: no frame shows before the order button, in the account, on a receipt or in an email: leave out assets, or use %s', $label, implode(', ', self::FRAMED_SLOTS)));
         }
         if ($declaration->kind === 'site_block' && isset($declaration->props['inner'])) {
             $findings[] = self::finding($files, \sprintf('%s: a block in a frame holds no blocks of the page: leave out inner, or assets', $label));
@@ -345,11 +366,12 @@ final readonly class ExtensionDeclarations implements DeclarationRules
     }
 
     /**
-     * `beside: { "cart-totals": "after" }` on a block: the shop's blocks it takes its place beside by itself.
+     * `beside: { "cart-totals": "after" }` on a block: the shop's blocks it takes its place beside by itself; one in a
+     * frame, never next to the payment (design 87).
      *
      * @return list<Finding>
      */
-    private static function beside(Expr $beside, string $label): array
+    private static function beside(Expr $beside, string $label, bool $framed): array
     {
         if (!$beside instanceof MapLit || $beside->pairs === []) {
             return [self::finding($beside, \sprintf('%s: beside names the shop\'s blocks it stands by, each with a side: beside: { "cart-totals": "after" }', $label))];
@@ -362,6 +384,9 @@ final readonly class ExtensionDeclarations implements DeclarationRules
             }
             if (!$side instanceof Str || !\in_array($side->value, self::SIDES, true)) {
                 $findings[] = self::finding($side, \sprintf('%s: a block stands "before" or "after" another', $label));
+            }
+            if ($framed && $name instanceof Str && $side instanceof Str && \in_array($side->value, ScriptReference::BY_THE_PAYMENT[$name->value] ?? [], true)) {
+                $findings[] = self::finding($name, \sprintf('%s: no frame stands next to the payment or the order button: leave out assets, or stand elsewhere, as after checkout-items', $label));
             }
         }
 

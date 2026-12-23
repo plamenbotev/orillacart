@@ -1032,6 +1032,24 @@ function GrantDialog( {
 										) }
 									</>
 								) }
+								{ need === 'cart:change' && (
+									<>
+										{ ' ' }
+										{ __(
+											'(it reads a shopper’s cart, and adds, changes and removes items in it at the shop’s prices)',
+											'orillacart'
+										) }
+									</>
+								) }
+								{ need === 'checkout:show' && (
+									<>
+										{ ' ' }
+										{ __(
+											'(it shows parts of its own on the checkout, under its name; they cannot read what customers type into the shop’s form)',
+											'orillacart'
+										) }
+									</>
+								) }
 								{ need === 'http' &&
 									!! extension.hosts?.length && (
 										<>

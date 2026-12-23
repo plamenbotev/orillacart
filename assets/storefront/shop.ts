@@ -5,7 +5,6 @@
  * browser's history keeps.
  */
 import { reloadRegions } from './dom';
-import { bindAddToCart } from './product';
 
 /** The regions a change renders anew: the products, and the blocks that show the same choices. */
 const REGIONS = [
@@ -69,11 +68,6 @@ async function show( url: string ): Promise< void > {
 		return;
 	}
 	hideApplyButtons();
-	document
-		.querySelectorAll< HTMLFormElement >(
-			'[data-orillacart-region="products-list"] form[data-orillacart-add-to-cart]'
-		)
-		.forEach( bindAddToCart );
 }
 
 /**

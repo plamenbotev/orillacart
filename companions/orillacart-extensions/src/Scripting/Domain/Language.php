@@ -34,6 +34,8 @@ final class Language
      * to check; `notified` gets those and the usual ones, no more every header of the request.
      * 8: `beside` on a site_block and a product_block, which then takes its place by itself beside a block of the shop's
      * (design 86).
+     * 9: `shop.cart`, the cart of the shopper whose page calls a route, with `needs: { cart: change }`; `assets` on the
+     * slots of the checkout but the one before the order button, with `needs: { checkout: show }` (design 87).
      */
-    public const int VERSION = 8;
+    public const int VERSION = 9;
 }

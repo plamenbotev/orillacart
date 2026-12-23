@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-23T13:08:05+00:00\n"
+"POT-Creation-Date: 2026-12-23T13:53:31+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: orillacart-extensions\n"
@@ -102,16 +102,22 @@ msgid "The extension could not show this page; the Extensions screen says why."
 msgstr ""
 
 #. translators: %s: the name of an extension's block
-#: src/Platform/WordPress/Extensions/WordPressExtensionFrames.php:57
+#: src/Platform/WordPress/Extensions/WordPressExtensionFrames.php:60
 #, php-format
 msgid "%s shows here on the shop’s pages."
 msgstr ""
 
-#: src/Platform/WordPress/Extensions/WordPressExtensionFrames.php:76
+#: src/Platform/WordPress/Extensions/WordPressExtensionFrames.php:81
 msgid "This part of the page could not be loaded."
 msgstr ""
 
-#: src/Platform/WordPress/Extensions/WordPressExtensionFrames.php:229
+#. translators: %s: the name of an extension
+#: src/Platform/WordPress/Extensions/WordPressExtensionFrames.php:97
+#, php-format
+msgid "Added by %s"
+msgstr ""
+
+#: src/Platform/WordPress/Extensions/WordPressExtensionFrames.php:251
 msgid "The extension’s script has a mistake and did not start:"
 msgstr ""
 
@@ -1007,6 +1013,14 @@ msgstr ""
 
 #: build/admin/extensions.js:16
 msgid "(it takes customers’ payments, and says which orders are paid)"
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "(it reads a shopper’s cart, and adds, changes and removes items in it at the shop’s prices)"
+msgstr ""
+
+#: build/admin/extensions.js:16
+msgid "(it shows parts of its own on the checkout, under its name; they cannot read what customers type into the shop’s form)"
 msgstr ""
 
 #. translators: %s: names of other sites, such as "api.example.com, pay.example.com"

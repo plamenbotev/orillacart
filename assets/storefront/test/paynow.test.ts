@@ -1,4 +1,5 @@
 import { bindPayNow } from '../paynow';
+import { NO_HEADERS } from './support/no-headers';
 
 const flush = () => new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
 
@@ -10,6 +11,7 @@ describe( 'Pay now', () => {
 		};
 		window.fetch = jest.fn( () =>
 			Promise.resolve( {
+				headers: NO_HEADERS,
 				status: 200,
 				ok: true,
 				json: () =>

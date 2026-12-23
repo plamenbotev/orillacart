@@ -1,4 +1,5 @@
 import { bindWithdrawal } from '../withdrawal';
+import { NO_HEADERS } from './support/no-headers';
 
 type Call = { url: string; body: unknown };
 
@@ -20,6 +21,7 @@ function serve( itemsLoad: Promise< void > ): Call[] {
 		return ( items ? itemsLoad : Promise.resolve() ).then(
 			() =>
 				( {
+					headers: NO_HEADERS,
 					status: 200,
 					ok: true,
 					json: () =>

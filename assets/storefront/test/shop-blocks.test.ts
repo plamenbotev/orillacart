@@ -5,6 +5,7 @@ import {
 	startFreeShipping,
 	startPromotions,
 } from '../shop-blocks';
+import { NO_HEADERS } from './support/no-headers';
 
 type Call = { url: string; init: RequestInit };
 
@@ -19,6 +20,7 @@ function serve( answers: [ number, unknown ][] ): Call[] {
 		calls.push( { url: String( url ), init: init ?? {} } );
 		const [ status, body ] = answers.shift() ?? [ 500, null ];
 		return Promise.resolve( {
+			headers: NO_HEADERS,
 			status,
 			ok: status >= 200 && status < 300,
 			json: () => Promise.resolve( body ),

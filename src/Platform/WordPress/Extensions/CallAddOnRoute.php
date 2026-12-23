@@ -9,9 +9,11 @@ use OrillaCart\Extension\Rest\Request;
 use OrillaCart\Extension\Rest\UploadedFile;
 use OrillaCart\Shared\Http\HttpException;
 use OrillaCart\Shared\Http\Input\PathParameter;
+use OrillaCart\Shared\Http\Middleware\CsrfMiddleware;
 use OrillaCart\Shared\Http\Routing\RouteDefinition;
 use OrillaCart\Shared\Http\Security\Authorization;
 use OrillaCart\Shared\Http\Security\CallerKeys;
+use OrillaCart\Shared\Http\Security\PageCall;
 use OrillaCart\Shared\Http\Security\RateLimiter;
 use OrillaCart\Shared\Security\ReadOnlyRequest;
 use Psr\Http\Message\ResponseInterface;
@@ -36,6 +38,7 @@ final readonly class CallAddOnRoute implements RequestHandlerInterface
         private Authorization $authorization,
         private AddOnAnswers $answers,
         private ReadOnlyRequest $scope,
+        private PageCall $page,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -63,7 +66,7 @@ final readonly class CallAddOnRoute implements RequestHandlerInterface
             $headers[strtolower((string) $name)] = $request->getHeaderLine((string) $name);
         }
         try {
-            $answer = ($route->answer)(new Request(
+            $asked = new Request(
                 $request->getMethod(),
                 $params,
                 $request->getQueryParams(),
@@ -73,7 +76,9 @@ final readonly class CallAddOnRoute implements RequestHandlerInterface
                 $userId,
                 $files,
                 $this->scope->readOnly(),
-            ));
+            );
+            // The shopper's cart is open to it only when their own page asked.
+            $answer = $this->page->during($request->getAttribute(CsrfMiddleware::FROM_PAGE) === true, static fn(): mixed => ($route->answer)($asked));
         } catch (Refused $e) {
             // In the shop's own shape, a 429 with its Retry-After (ErrorMiddleware).
             throw new HttpException($e->status, $e->errorCode, $e->getMessage(), $e->details, $e);

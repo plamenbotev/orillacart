@@ -835,6 +835,8 @@ final readonly class PackageService
             ...array_filter([
                 \in_array('prices:change', $grant, true) ? 'It changes what customers pay: prices, discounts or fees, down to nothing.' : null,
                 \in_array('payments:take', $grant, true) ? 'It takes customers\' payments, and says which orders are paid.' : null,
+                \in_array('cart:change', $grant, true) ? 'It reads a shopper\'s cart, and adds, changes and removes items in it at the shop\'s prices.' : null,
+                \in_array('checkout:show', $grant, true) ? 'It shows parts of its own on the checkout, in a frame that cannot read what customers type into the shop\'s form.' : null,
             ]),
             $hosts === [] ? 'It sends requests to no other site.' : 'It may send requests to: ' . implode(', ', $hosts) . '.',
             ...($headers === [] ? [] : ['To check who sent a request, it also reads these headers: ' . implode(', ', $headers) . '.']),

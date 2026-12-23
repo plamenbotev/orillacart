@@ -133,7 +133,8 @@ Extensions no longer replace the shop's templates. They add to pages only throug
 
 **On the storefront**
 - Frames load lazily and carry a title for screen readers.
-- They are never placed on the checkout, payment or account-security pages.
+- They are never placed on payment or account-security pages. On the checkout they show since design 87, with a
+  permission of their own.
 - Their document comes from a cacheable address of the shop, with the package's files cached for long.
 
 ## The theme inside frames
@@ -227,8 +228,8 @@ the examples, the guide and the book's script course.
   does: each route declares and checks who may call it. The answer to `cart.add` is how many items the cart holds, not
   what they are.
 - **Where no frame shows** is decided twice: the check allows `assets` on a list of slots, and the server prints no
-  frame on the checkout and account pages, a receipt, or a page holding the checkout, account or withdrawal block. The
-  storefront's script also starts none beside a checkout or payment form.
+  frame on the account page, a receipt, or a page holding the account or withdrawal block, and on the checkout only one
+  granted `checkout: show` (design 87). The storefront's script also starts no other beside a checkout or payment form.
 
 ## A frame's scripts fetched once (PLAN 1291)
 
@@ -277,7 +278,7 @@ and no other.
   again. An extension that asks first adds its `<iframe>` after a click.
 - **Each host is a permission of its own** (`embed:www.youtube-nocookie.com`), so the manager reads it by name, and one
   added later waits for the extension to be enabled again.
-- None of it shows on the checkout, the account or a receipt, as no frame does there.
+- None of it shows on the checkout, in a frame that may show there (design 87), nor on the account or a receipt.
 - A map library that measures the page as it draws (Leaflet, Google's script) does not run in the worker as it is,
   since a worker has no layout to measure. Its map goes in as an `<iframe>`, or is drawn on a `<canvas>` or from tiles.
 

@@ -4,7 +4,7 @@
 import { __, sprintf } from '@wordpress/i18n';
 
 import { addressesConfirmed, confirmAddresses } from './address-check';
-import { api } from './api';
+import { api, onCartChanged } from './api';
 import { bindCoupons } from './coupons';
 import { bindGiftCards } from './gift-cards';
 import {
@@ -18,7 +18,7 @@ import {
 } from './dom';
 import { bindConditions } from './forms';
 import { navigate, reloadPage } from './navigation';
-import { lockDrawn, send } from './send';
+import { isSending, lockDrawn, send } from './send';
 import { isWebUrl } from './web-url';
 
 type PlacedOrder = { receipt_url: string; redirect_url: string | null };
@@ -47,18 +47,35 @@ export function bindCheckout( form: HTMLFormElement ): void {
 	bindContact( form );
 	bindSavedAddresses( form );
 
-	bindCoupons( form, () => {
-		summary = summary.then( () => refreshSummary( form ) );
-		return summary;
-	} );
-	bindGiftCards( form, () => {
-		summary = summary.then( () => refreshSummary( form ) );
-		return summary;
-	} );
+	bindCoupons( form, () => drawnAnew() );
+	bindGiftCards( form, () => drawnAnew() );
 
 	// Refreshes run one after another, so the last change wins; placing the order waits for them, since
 	// the way to ship it comes with the refreshed summary.
 	let summary: Promise< void > = Promise.resolve();
+	const drawnAnew = (): Promise< void > => {
+		summary = summary.then( () => refreshSummary( form ) );
+		return summary;
+	};
+	// Something else on the page changed the cart, such as an extension's part. While the order is being placed the
+	// summary waits for the answer: the page may be on its way to the receipt, with the cart emptied.
+	let behind = false;
+	onCartChanged( () => {
+		if ( ! form.isConnected ) {
+			return;
+		}
+		if ( isSending( form ) ) {
+			behind = true;
+			return;
+		}
+		void drawnAnew();
+	} );
+	const catchUp = async (): Promise< void > => {
+		if ( behind ) {
+			behind = false;
+			await drawnAnew();
+		}
+	};
 	form.addEventListener( 'change', ( event ) => {
 		const target = event.target as HTMLElement;
 		if ( target === elsewhere ) {
@@ -99,6 +116,7 @@ export function bindCheckout( form: HTMLFormElement ): void {
 			form,
 			async () => {
 				await summary;
+				await catchUp();
 				const body = formBody( form, { flags: [ 'create_account' ] } );
 				delete body.ship_elsewhere;
 				delete body.remind_cart;
@@ -136,8 +154,10 @@ export function bindCheckout( form: HTMLFormElement ): void {
 				) {
 					// The summary shows what the order costs now; the message goes in after it is drawn. A page that
 					// cannot show it any more (an item no longer sold) is loaded anew by the refresh, and says why.
-					summary = refreshSummary( form );
-					await summary;
+					behind = false;
+					await drawnAnew();
+				} else if ( ! answer.ok ) {
+					await catchUp();
 				}
 				return answer;
 			},
@@ -145,6 +165,7 @@ export function bindCheckout( form: HTMLFormElement ): void {
 				// The provider's page, the receipt, or the cart: the page stays locked until Back shows it again.
 				leaves: ( answer ) =>
 					answer.ok || answer.code === 'orillacart_cart_empty',
+				opened: () => void catchUp(),
 			}
 		);
 		if ( result === null ) {
@@ -199,7 +220,7 @@ export function bindCheckout( form: HTMLFormElement ): void {
 		if ( ! event.persisted || ! form.isConnected ) {
 			return;
 		}
-		summary = summary.then( () => refreshSummary( form ) );
+		void drawnAnew();
 	} );
 }
 

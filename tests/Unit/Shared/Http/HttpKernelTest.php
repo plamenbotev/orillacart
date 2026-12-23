@@ -139,6 +139,23 @@ final class HttpKernelTest extends TestCase
         self::assertSame(200, $this->kernel()->handle($request->withAttribute(CsrfMiddleware::CHECKED, true))->getStatusCode());
     }
 
+    public function testOnlyAChangeAPageOfTheSiteAskedForIsMarkedSo(): void
+    {
+        $route = $this->route(['GET', 'POST'], Route::PUBLIC);
+        $marked = function (string $method, array $headers = [], bool $checked = false) use ($route): mixed {
+            $request = new ServerRequest($method, '/wp-json/orillacart/v1/test', $headers)->withAttribute(RouteDefinition::ATTRIBUTE, $route);
+            self::assertSame(200, $this->kernel()->handle($checked ? $request->withAttribute(CsrfMiddleware::CHECKED, true) : $request)->getStatusCode());
+
+            return $this->action->request?->getAttribute(CsrfMiddleware::FROM_PAGE);
+        };
+
+        self::assertTrue($marked('POST', [CsrfMiddleware::HEADER => 'good-token']));
+        self::assertNull($marked('GET', [CsrfMiddleware::HEADER => 'good-token']), 'a read changes nothing');
+        self::assertNull($marked('POST', checked: true), 'the assistant\'s call has no shopper');
+        $this->csrf->required = false;
+        self::assertNull($marked('POST', [CsrfMiddleware::HEADER => 'good-token']), 'nor has a key\'s');
+    }
+
     public function testABrowserRequestFromAnotherSiteIsRefusedNonceOrNot(): void
     {
         $route = $this->route(['POST'], Route::PUBLIC);

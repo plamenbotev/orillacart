@@ -32,6 +32,7 @@ final class Parts
             Catalog\AttributeSets::class => 'attributeSets',
             Catalog\Categories::class => 'categories',
             Catalog\Catalog::class => 'catalog',
+            Cart\ShopperCart::class => 'shopperCart',
             Catalog\ProductLanguages::class => 'productLanguages',
             Order\OrderPrices::class => 'orderPrices',
             Storefront\Templates::class => 'templates',

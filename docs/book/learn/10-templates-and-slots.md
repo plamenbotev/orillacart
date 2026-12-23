@@ -231,8 +231,8 @@ A `style` attribute is fine for a frame and some padding. There is no stylesheet
 a stylesheet styles the whole page, the checkout's fields included. An extension that needs a design of its own,
 or code that runs in the browser, names those files under `assets` and shows in a frame of its own, where it cannot
 reach the page around it. Lesson 19 builds one. A video or a map goes there too, as an
-ordinary `<iframe>`, once `needs: { embed: ["its.host"] }` names its site. No frame shows on the checkout or the
-account page.
+ordinary `<iframe>`, once `needs: { embed: ["its.host"] }` names its site. No frame shows on the account
+page, and on the checkout only one the owner allowed (`needs: { checkout: show }`).
 
 The full list is in the [reference guide](../../../companions/orillacart-extensions/docs/extension-scripts-guide.md#10-templates-and-slots), under "What
 a template may print".

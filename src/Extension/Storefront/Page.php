@@ -25,4 +25,10 @@ interface Page
      * true when the shop cannot tell, as before WordPress knows the page, in the admin and in the REST API.
      */
     public function isPrivate(): bool;
+
+    /**
+     * Whether it is the page that takes an order from the shopper's cart, and nothing else that is private: not a
+     * receipt, nor an order paid later. Since version 45.
+     */
+    public function isCheckout(): bool;
 }

@@ -74,8 +74,8 @@ The Products block's on/off settings go: a part is there when its block is.
 It replaced a region of the page, such as `checkout-summary`, after each change. Each part of a page in blocks is
 marked (`PartOfPage`); one request brings the page, and each part is replaced by its new copy, while what is between
 them stays. When the page shows another state now, or other parts, all of the region is replaced. What the shopper typed is
-in parts that are not replaced. The page announces a new total once, not each part. PLAN 1332 (an extension's part
-on the checkout) is built on this.
+in parts that are not replaced. The page announces a new total once, not each part. An extension's part on
+the checkout ([design 87](87-extensions-on-the-checkout.md)) is built on this.
 
 ## Add-ons and extensions
 

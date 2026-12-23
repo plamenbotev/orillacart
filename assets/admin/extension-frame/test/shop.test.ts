@@ -1,7 +1,7 @@
 /**
  * Design 83: what the shop's pages let an extension's frame do.
  */
-import { attach } from '../channel';
+import { attach, tell } from '../channel';
 import { acts } from '../events';
 import type { FrameMessage } from '../protocol';
 import { attachToShop, OPEN_MINI_CART, siteUrl } from '../shop';
@@ -9,6 +9,7 @@ import { attachToShop, OPEN_MINI_CART, siteUrl } from '../shop';
 jest.mock( '../channel', () => ( {
 	...jest.requireActual( '../channel' ),
 	attach: jest.fn( () => () => undefined ),
+	tell: jest.fn(),
 } ) );
 
 const SITE = {
@@ -71,6 +72,7 @@ describe( 'a frame of the shop', () => {
 				name: 'Gifts',
 				page: '',
 				themed: false,
+				fillsCart: true,
 			},
 			shop,
 			SITE
@@ -78,6 +80,41 @@ describe( 'a frame of the shop', () => {
 		const { answer } = jest.mocked( attach ).mock.lastCall![ 0 ];
 		ask = ( kind, payload = null ) =>
 			answer( { kind, payload } as unknown as FrameMessage );
+	} );
+
+	it( 'fills no cart from the checkout without the leave to, and hears of every change of it until let go', async () => {
+		const release = attachToShop(
+			{
+				element,
+				extension: 'gifts',
+				name: 'Gifts',
+				page: '',
+				themed: false,
+				fillsCart: false,
+			},
+			shop,
+			SITE
+		);
+		const framed = jest.mocked( attach ).mock.lastCall![ 0 ];
+		await expect(
+			framed.answer( {
+				kind: 'cart.add',
+				payload: { product_id: 7 },
+			} as unknown as FrameMessage )
+		).rejects.toThrow( 'needs: { cart: change }' );
+		expect( shop.addToCart ).not.toHaveBeenCalled();
+
+		jest.mocked( tell ).mockClear();
+		const change = () =>
+			document.dispatchEvent(
+				new CustomEvent( 'orillacart:cart-changed' )
+			);
+		change();
+		expect( tell ).toHaveBeenCalledWith( framed, { cartChanged: true } );
+		jest.mocked( tell ).mockClear();
+		release();
+		change();
+		expect( tell ).not.toHaveBeenCalledWith( framed, expect.anything() );
 	} );
 
 	it( 'calls its own routes through the shop and no others', async () => {

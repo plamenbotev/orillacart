@@ -1,5 +1,6 @@
 import { bindCheckout } from '../checkout';
 import { navigate, reloadPage } from '../navigation';
+import { NO_HEADERS } from './support/no-headers';
 
 jest.mock( '../navigation', () => ( {
 	navigate: jest.fn(),
@@ -42,6 +43,7 @@ function serve( routes: { page: Route; checkout?: Route } ): void {
 		return answer.then(
 			( { status, json, text } ) =>
 				( {
+					headers: NO_HEADERS,
 					status,
 					ok: status >= 200 && status < 300,
 					json: () =>
@@ -196,6 +198,80 @@ describe( 'placing the order', () => {
 		await settle();
 
 		expect( reloadPage ).toHaveBeenCalled();
+	} );
+
+	const changedByAnAddOn = () =>
+		document.dispatchEvent(
+			new CustomEvent( 'orillacart:cart-changed', {
+				detail: { by: 'add-on' },
+			} )
+		);
+
+	it( 'draws the summary anew when an extension changed the cart, and keeps what was typed', async () => {
+		const form = open( '40.00' );
+		serve( {
+			page: async () => ( { status: 200, text: page( '52.00' ) } ),
+		} );
+		const email = form.querySelector(
+			'[name="email"]'
+		) as HTMLInputElement;
+		email.value = 'new@example.com';
+
+		changedByAnAddOn();
+		await settle();
+
+		expect( form.textContent ).toContain( '€52.00' );
+		expect( form.querySelector( '[name="email"]' ) ).toBe( email );
+		expect( email.value ).toBe( 'new@example.com' );
+	} );
+
+	it( 'leaves the page alone when the cart changed on the way to the receipt', async () => {
+		const form = open();
+		const shown = jest.fn( async () => ( {
+			status: 200,
+			text: page( '52.00' ),
+		} ) );
+		let place: ( answer: Answer ) => void = () => undefined;
+		serve( {
+			page: shown,
+			checkout: () =>
+				new Promise( ( resolve ) => {
+					place = resolve;
+				} ),
+		} );
+		form.requestSubmit();
+		await settle();
+		changedByAnAddOn();
+		await settle();
+		expect( shown ).not.toHaveBeenCalled();
+
+		place( {
+			status: 201,
+			json: { receipt_url: '/receipt/', redirect_url: null },
+		} );
+		await settle();
+		expect( navigate ).toHaveBeenCalledWith( '/receipt/' );
+		expect( shown ).not.toHaveBeenCalled();
+	} );
+
+	it( 'shows the new total, and why there is no order, when the cart changed while one was refused', async () => {
+		const form = open();
+		let place: ( answer: Answer ) => void = () => undefined;
+		serve( {
+			page: async () => ( { status: 200, text: page( '52.00' ) } ),
+			checkout: () =>
+				new Promise( ( resolve ) => {
+					place = resolve;
+				} ),
+		} );
+		form.requestSubmit();
+		await settle();
+		changedByAnAddOn();
+		place( { status: 422, json: { code: 'x', message: 'No stock.' } } );
+		await settle();
+
+		expect( form.textContent ).toContain( '€52.00' );
+		expect( form.textContent ).toContain( 'No stock.' );
 	} );
 
 	it( 'draws the summary anew when the cart was joined with the one the account held', async () => {

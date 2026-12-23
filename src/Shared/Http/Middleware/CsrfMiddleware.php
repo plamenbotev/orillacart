@@ -38,6 +38,12 @@ final readonly class CsrfMiddleware implements MiddlewareInterface
      */
     public const string CHECKED = '_orillacart_csrf_checked';
 
+    /**
+     * A request attribute for one that changes something and came with the nonce a page of the site gave: what acts for
+     * the shopper at the browser (their cart, PLAN 1332) asks for it, as a key's call or the assistant's has none.
+     */
+    public const string FROM_PAGE = '_orillacart_from_page';
+
     public function __construct(private CsrfProtection $csrf) {}
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
@@ -54,6 +60,7 @@ final readonly class CsrfMiddleware implements MiddlewareInterface
             if ($token === '' || !$this->csrf->isTokenValid($token, $route->nonce)) {
                 throw HttpException::invalidNonce();
             }
+            $request = $request->withAttribute(self::FROM_PAGE, true);
         }
 
         return $handler->handle($request);

@@ -15,12 +15,15 @@ use Psr\Http\Server\RequestHandlerInterface;
 final class RecordingAction implements RequestHandlerInterface
 {
     public int $calls = 0;
+    /** What it was asked last. */
+    public ?ServerRequestInterface $request = null;
 
     public function __construct(public ?\Throwable $throw = null) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         ++$this->calls;
+        $this->request = $request;
         if ($this->throw !== null) {
             throw $this->throw;
         }

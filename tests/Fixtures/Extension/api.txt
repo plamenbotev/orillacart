@@ -1,4 +1,4 @@
-version 44
+version 45
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -89,6 +89,9 @@ OrillaCart\Extension\Cart\CartRefusal::$lineId: ?int readonly
 OrillaCart\Extension\Cart\CartRefusal::$message: string readonly
 OrillaCart\Extension\Cart\CartRefusal::cart(string $message): OrillaCart\Extension\Cart\CartRefusal static
 OrillaCart\Extension\Cart\CartRefusal::line(int $lineId, string $message): OrillaCart\Extension\Cart\CartRefusal static
+OrillaCart\Extension\Cart\CartRefused is final class extends RuntimeException implements Stringable, Throwable
+OrillaCart\Extension\Cart\CartRefused::$errorCode: string readonly
+OrillaCart\Extension\Cart\CartRefused::__construct(string $message, string $errorCode, ?Throwable $previous = optional): mixed
 OrillaCart\Extension\Cart\CartRule is interface
 OrillaCart\Extension\Cart\CartRule::check(OrillaCart\Extension\Cart\CheckedCart $cart): array
 OrillaCart\Extension\Cart\CartRule::id(): string
@@ -119,6 +122,33 @@ OrillaCart\Extension\Cart\KeptItem::$optionIds: array readonly
 OrillaCart\Extension\Cart\KeptItem::$productId: int readonly
 OrillaCart\Extension\Cart\KeptItem::$quantity: int readonly
 OrillaCart\Extension\Cart\KeptItem::__construct(int $productId, int $quantity, array $optionIds = optional): mixed
+OrillaCart\Extension\Cart\ShopperCart is interface
+OrillaCart\Extension\Cart\ShopperCart::add(int $productId, int $quantity = optional, array $optionIds = optional, array $bundleChoices = optional): OrillaCart\Extension\Cart\ShownCart
+OrillaCart\Extension\Cart\ShopperCart::change(int $lineId, int $quantity): OrillaCart\Extension\Cart\ShownCart
+OrillaCart\Extension\Cart\ShopperCart::forTrying(): OrillaCart\Extension\Cart\ShopperCart
+OrillaCart\Extension\Cart\ShopperCart::isHere(): bool
+OrillaCart\Extension\Cart\ShopperCart::show(): OrillaCart\Extension\Cart\ShownCart
+OrillaCart\Extension\Cart\ShownCart is final readonly class
+OrillaCart\Extension\Cart\ShownCart::$currency: ?string readonly
+OrillaCart\Extension\Cart\ShownCart::$items: int readonly
+OrillaCart\Extension\Cart\ShownCart::$lines: array readonly
+OrillaCart\Extension\Cart\ShownCart::$orderable: bool readonly
+OrillaCart\Extension\Cart\ShownCart::$subtotal: string readonly
+OrillaCart\Extension\Cart\ShownCart::__construct(array $lines, int $items, string $subtotal, ?string $currency, bool $orderable): mixed
+OrillaCart\Extension\Cart\ShownCartLine is final readonly class
+OrillaCart\Extension\Cart\ShownCartLine::$changeable: bool readonly
+OrillaCart\Extension\Cart\ShownCartLine::$id: int readonly
+OrillaCart\Extension\Cart\ShownCartLine::$name: string readonly
+OrillaCart\Extension\Cart\ShownCartLine::$problem: ?string readonly
+OrillaCart\Extension\Cart\ShownCartLine::$productId: int readonly
+OrillaCart\Extension\Cart\ShownCartLine::$quantity: int readonly
+OrillaCart\Extension\Cart\ShownCartLine::$removable: bool readonly
+OrillaCart\Extension\Cart\ShownCartLine::$sku: ?string readonly
+OrillaCart\Extension\Cart\ShownCartLine::$total: string readonly
+OrillaCart\Extension\Cart\ShownCartLine::$type: string readonly
+OrillaCart\Extension\Cart\ShownCartLine::$unitPrice: string readonly
+OrillaCart\Extension\Cart\ShownCartLine::$variationId: ?int readonly
+OrillaCart\Extension\Cart\ShownCartLine::__construct(int $id, string $type, int $productId, ?int $variationId, ?string $sku, string $name, int $quantity, string $unitPrice, string $total, bool $changeable, bool $removable, ?string $problem): mixed
 OrillaCart\Extension\Catalog\AttributeDraft is final readonly class
 OrillaCart\Extension\Catalog\AttributeDraft::$name: string readonly
 OrillaCart\Extension\Catalog\AttributeDraft::$options: array readonly
@@ -1031,6 +1061,7 @@ OrillaCart\Extension\Registry::secrets(): OrillaCart\Extension\Security\Secrets
 OrillaCart\Extension\Registry::settingRules(): OrillaCart\Extension\SettingRules
 OrillaCart\Extension\Registry::shippingMethod(OrillaCart\Extension\Shipping\ShippingMethod $method): void
 OrillaCart\Extension\Registry::shop(): OrillaCart\Extension\Shop
+OrillaCart\Extension\Registry::shopperCart(): OrillaCart\Extension\Cart\ShopperCart
 OrillaCart\Extension\Registry::siteBlock(OrillaCart\Extension\Storefront\SiteBlock $block): void
 OrillaCart\Extension\Registry::staffRight(OrillaCart\Extension\Staff\StaffRight $right): void
 OrillaCart\Extension\Registry::store(OrillaCart\Extension\Data\StoreDeclaration $declaration): OrillaCart\Extension\Data\Store
@@ -1288,6 +1319,7 @@ OrillaCart\Extension\Storefront\BlockPlace::__construct(?int $postId = optional,
 OrillaCart\Extension\Storefront\Page is interface
 OrillaCart\Extension\Storefront\Page::SCRIPT const = "orillacart-storefront"
 OrillaCart\Extension\Storefront\Page::category(): ?int
+OrillaCart\Extension\Storefront\Page::isCheckout(): bool
 OrillaCart\Extension\Storefront\Page::isPrivate(): bool
 OrillaCart\Extension\Storefront\Page::product(): ?int
 OrillaCart\Extension\Storefront\PlacedSiteBlock is interface extends OrillaCart\Extension\Storefront\SiteBlock

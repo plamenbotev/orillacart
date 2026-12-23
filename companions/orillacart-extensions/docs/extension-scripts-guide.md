@@ -1206,14 +1206,34 @@ admin screen); past them the render fails.
     button and add the `<iframe>` when it is clicked. A library that measures the page as it draws (Leaflet, Google's
     map script) does not run in a worker: use the map's `<iframe>`, or draw on a `<canvas>`. In an admin screen it
     works the same; in a block's settings (`editor`) only pictures and films do.
-  - **When plain HTML is enough**, use it: it is there with the page, search engines read it, and it shows at the
-    checkout and in the account. A frame is for what must answer at once, be drawn, or look its own way. Lesson 19 of
+  - **When plain HTML is enough**, use it: it is there with the page, search engines read it, and it shows in
+    the account and on a receipt. A frame is for what must answer at once, be drawn, or look its own way. Lesson 19 of
     [the book](../../../docs/book/learn/19-a-frame-of-its-own.md) builds one from start to end.
   - `cart.add`, `cart.open` and `navigate` work only within five seconds of a click or a key **in the frame**. A frame
     does nothing to a shopper who only looks at the page.
-  - **No frame shows where a shopper pays or signs in**: the checkout, the account, a receipt, a page the owner put
-    one of those blocks on, or an email. The check refuses `assets` on their slots; a block or a page placed there
-    shows nothing.
+  - **On the checkout** a frame shows with `needs: { checkout: show }`, which the manager grants: in the slots
+    `checkout_before_details`, `checkout_after_details`, `checkout_after_billing` and `checkout_after_shipping`, or in a
+    block (`beside: { "checkout-items": "after" }`). The shop writes the extension's name above it. It shows no other
+    site there, `cart.add` needs `cart: change` too, and it never stands next to the payment or the order button: the
+    check refuses it, and one the owner moved there is taken out, with a line in the console.
+  - **Changing the cart.** A route the frame calls with `api()` changes the shopper's cart with `needs: { cart: change }`:
+
+    ```ocs
+    extension "wrap" { name: "Gift wrap", needs: { assets: serve, checkout: show, cart: change } }
+    route POST "/wrap" { who: public } fn(request) {
+      return { items: shop.cart.add({ product_id: settings.paper, quantity: 1 }).items }
+    }
+    ```
+
+    `shop.cart` has `show()`, `add({ … })`, `change(line_id, quantity)` and `remove(line_id)`, at the shop's prices and
+    under its rules; a refusal has the words for the shopper. It works only in a route that is no `GET`, called from the
+    shop's page: elsewhere there is no shopper. **The page follows by itself**: the cart, the checkout's summary and the
+    small cart are drawn anew, what the shopper typed stays, and your frame is not started again. In a `test` it is a
+    cart of the test's own.
+  - `window.addEventListener('orillacart:cart-changed', …)` in the frame hears that the cart changed, whoever did it.
+  - **No other frame shows where a shopper pays or signs in**: the account, a receipt, the page that pays an order later,
+    a page the owner put one of those blocks on, or an email. The check refuses `assets` on their slots; a block or a
+    page placed there shows nothing.
   - A route the frame calls is open to anyone who writes the request: check what it is sent, as for any public route.
   - The page's script fetches the frame's scripts as the shopper comes near it, and the browser keeps them for the
     next page. Each is held to a hash the page carries, so a plugin or a CDN that rewrites scripts (a minifier) must
