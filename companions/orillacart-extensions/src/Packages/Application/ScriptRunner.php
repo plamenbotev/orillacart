@@ -10,6 +10,7 @@ use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
 use OrillaCartExtensions\Packages\Domain\ExtensionRecording;
 use OrillaCartExtensions\Packages\Domain\ExtensionRun;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Packages\Domain\PackageNotFound;
 use OrillaCartExtensions\Scripting\Application\Dto\Budget;
 use OrillaCartExtensions\Scripting\Application\Dto\Grant;
 use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
@@ -91,9 +92,14 @@ final readonly class ScriptRunner
      */
     private function ran(LoadedPackage $loaded, string $method, array $args, Budget $budget, ?\Closure $spending = null, bool $onlyReads = false, bool $callsOut = true): mixed
     {
+        try {
+            $package = $loaded->package;
+        } catch (PackageNotFound $e) {
+            // Deleted since this request read what runs: the page or the order it was asked for goes on without it.
+            throw new HandlerFailed(HandlerFailed::UNAVAILABLE, $e->getMessage());
+        }
         // A run a reading one set off only reads too.
         $onlyReads = $this->reading->enter($onlyReads) || $onlyReads;
-        $package = $loaded->package;
         $grant = new Grant($package->slug(), $package->granted(), $loaded->manifest->hosts(), $package->settings(), Debugging::secrets($package, $loaded->manifest), Debugging::secretKeys($loaded->manifest));
         $script = null;
         $now = $this->clock->now();

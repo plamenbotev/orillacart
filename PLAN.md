@@ -1878,6 +1878,7 @@ through `OrillaCart\Extension` and makes its own objects as it likes ([design 84
 | ✅ | 1346 | P2 | The box that buys a product is made of blocks, and a classic theme's product page is drawn from the same layout ([design 86](docs/designs/86-storefront-laid-out-in-blocks.md)) | |
 | ✅ | 1347 | P2 | An extension's block can take its place on the cart or the checkout by itself ([design 86](docs/designs/86-storefront-laid-out-in-blocks.md)) | |
 | ✅ | 1348 | P3 | A check refuses a storefront template that lays out a page ([design 86](docs/designs/86-storefront-laid-out-in-blocks.md)) | |
+| ✅ | 1349 | P3 | An extension deleted while a page is being made no longer breaks that page: it goes on without the extension | |
 
 ## Deliberately not carried over
 
