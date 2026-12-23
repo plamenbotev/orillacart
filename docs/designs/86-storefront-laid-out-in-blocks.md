@@ -1,6 +1,6 @@
 # 86. The storefront laid out in blocks
 
-Status: agreed with the owner (2026-12-23), being built. PLAN 1341–1348.
+Status: agreed with the owner (2026-12-23), built. PLAN 1341–1348.
 
 The owner asked that no page of the storefront rely on Twig for its layout, so that the block editor has its full
 power over all of them.
@@ -107,8 +107,9 @@ template deleted.
 7. **Add-ons** (1347, done): a block names the shop's blocks it stands beside, and WordPress's block hooks put it
    there, also into the default layouts (`HookedLayout`). Never inside one of the shop's: a block put into an empty
    one would take the place of its layout.
-8. **The rule is checked** (1348): a check refuses a storefront template that includes another part or a slot
-   where a block should place it.
+8. **The rule is checked** (1348, done): `TemplatesDrawOnePartTest` reads every storefront template. One that puts in
+   another that is not a named piece (the stars of a rating, a card of a row), or prints a slot that is not its own,
+   fails.
 
 Held to on each step: the page looks as before when nobody changed it (browser tests and pictures of it, before and
 after), and asks the database no more than before (the query counts the tests hold).

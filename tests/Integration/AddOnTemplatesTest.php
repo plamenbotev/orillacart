@@ -33,7 +33,7 @@ final class AddOnTemplatesTest extends RestTestCase
         $this->dir = sys_get_temp_dir() . '/oc-untrusted-' . bin2hex(random_bytes(4));
         mkdir($this->dir . '/storefront', 0o755, true);
         mkdir($this->dir . '/sections', 0o755, true);
-        file_put_contents($this->dir . '/storefront/_pagination.html.twig', '<nav class="theirs">{{ "next"|shout(2) }} {{ "a"|upper }}</nav>');
+        file_put_contents($this->dir . '/storefront/products-pagination.html.twig', '<nav class="theirs">{{ "next"|shout(2) }} {{ "a"|upper }}</nav>');
         file_put_contents($this->dir . '/sections/hero.twig', '<h2>{{ heading }}</h2>');
         file_put_contents($this->dir . '/sections/escape.twig', '{{ constant("DB_PASSWORD") }}');
         file_put_contents($this->dir . '/sections/loop.twig', '{% for i in 1..100000 %}{% for j in 1..1000 %}.{% endfor %}{% endfor %}');
@@ -43,7 +43,7 @@ final class AddOnTemplatesTest extends RestTestCase
         self::assertInstanceOf(AddOnTemplates::class, $templates, 'what the shop gives add-ons');
         self::assertTrue($templates->exists('sections/hero.twig'));
         self::assertSame('<h2>Fresh &amp; warm</h2>', $templates->render('sections/hero.twig', ['heading' => 'Fresh & warm']), 'escaped as any template');
-        self::assertSame('<nav class="theirs">NEXT!! A</nav>', $templates->render('storefront/_pagination.html.twig', ['page' => 1, 'pages' => 1]), 'their override, with the add-on\'s filter and the shop\'s');
+        self::assertSame('<nav class="theirs">NEXT!! A</nav>', $templates->render('storefront/products-pagination.html.twig', ['page' => 1, 'pages' => 1]), 'their override, with the add-on\'s filter and the shop\'s');
 
         foreach (['sections/escape.twig' => 'constant', 'sections/loop.twig' => 'budget'] as $name => $why) {
             try {

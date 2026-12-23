@@ -82,6 +82,12 @@ one file. Fix what it found, or change the rule for everyone and say why in the 
 - No two files whose names differ only in letter case, nor two scripts that differ so without their extension
   (`bin/case-collisions`): on macOS and Windows one hides the other, and an import reaches the wrong one.
 
+**Storefront pages** ([design 86](docs/designs/86-storefront-laid-out-in-blocks.md))
+
+- Blocks say what is where, a template writes one part. What the owner could move or leave out is a block, placed by
+  the layout of the block that holds it (`HoldsBlocks`). A template puts in another only where that one is a piece
+  named in `TemplatesDrawOnePartTest`, and prints a slot only where it is the slot's.
+
 **Safe to change** ([design 79](docs/designs/79-safe-by-construction.md))
 
 Most bugs found in this code were a rule written out again, or a safeguard one place forgot. So:
