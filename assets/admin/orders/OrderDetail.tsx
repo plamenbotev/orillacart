@@ -17,6 +17,7 @@ import {
 	TextareaControl,
 } from '@wordpress/components';
 import { useState } from '@wordpress/element';
+import type { ReactNode } from 'react';
 import { __, sprintf } from '@wordpress/i18n';
 import { moreVertical } from '@wordpress/icons';
 
@@ -72,7 +73,8 @@ import { type ItemRow, ItemRows } from './ItemRows';
 import { RefundsCard } from './RefundsCard';
 import { fetchGroups, type TaxGroup } from '../tax/api';
 import { useOtherLanguages } from '../shared/Translations';
-import { Badge, Columns, Page, Skeleton } from '../shared/ui';
+import { Badge, Columns, Page, Section, Skeleton } from '../shared/ui';
+import { AddressText } from '../shared/AddressText';
 import { ExtensionFieldsSection } from '../shared/ExtensionFields';
 import { may } from '../shared/rights';
 import { MoneyControl } from '../shared/MoneyControl';
@@ -90,13 +92,6 @@ interface OrderDetailProps {
 	onBack: () => void;
 }
 
-/**
- * One order: what was bought, by whom, its history, and what the shop can do with it next.
- *
- * @param props        The order to show and how to leave it.
- * @param props.id     The order number.
- * @param props.onBack Goes back to the list.
- */
 /**
  * Why the shop has to look at the order, such as a payment disputed after it was paid, and a way to say it did.
  * @param props
@@ -141,9 +136,64 @@ function AttentionNotice( {
 	);
 }
 
+/**
+ * When the order was placed, how it is paid and whether it is, in a sentence or two.
+ *
+ * @param order The order.
+ */
+function whereItStands( order: Order ): string {
+	const free = order.payment_name === '';
+	return [
+		free
+			? sprintf(
+					/* translators: %s: date and time */
+					__( 'Placed %s, nothing to pay.', 'orillacart' ),
+					when( order.placed_at )
+				)
+			: sprintf(
+					/* translators: 1: date and time, 2: payment method */
+					__( 'Placed %1$s, paying by %2$s.', 'orillacart' ),
+					when( order.placed_at ),
+					order.payment_name
+				),
+		order.paid_at === null
+			? __( 'Not paid yet.', 'orillacart' )
+			: sprintf(
+					/* translators: %s: date and time */
+					__( 'Paid %s.', 'orillacart' ),
+					when( order.paid_at )
+				),
+		order.transaction_id === null
+			? ''
+			: sprintf(
+					/* translators: %s: the payment provider's number of the payment */
+					__( 'Transaction %s.', 'orillacart' ),
+					order.transaction_id
+				),
+	]
+		.filter( Boolean )
+		.join( ' ' );
+}
+
+/**
+ * One order: what was bought, by whom, its history, and what the shop can do with it next.
+ *
+ * @param props        The order to show and how to leave it.
+ * @param props.id     The order number.
+ * @param props.onBack Goes back to the list.
+ */
 export function OrderDetail( { id, onBack }: OrderDetailProps ) {
 	const [ message, setMessage ] = useState< Message >( null );
 	const [ leaving, guard, Guarded ] = useLeaveGuard();
+	// The part of the order being changed: one at a time, and none as the order opens (design 88).
+	const [ changing, setChanging ] = useState<
+		'items' | 'charges' | 'price' | null
+	>( null );
+	// Closing it, or opening another part, asks about what was typed in it alone.
+	const [ closing, guardChange, Changing ] = useLeaveGuard();
+	const open = ( part: typeof changing ) =>
+		guardChange( () => setChanging( part ) );
+	const close = () => open( null );
 
 	const fail = ( error: unknown ) =>
 		setMessage( { status: 'error', text: errorMessage( error ) } );
@@ -186,6 +236,8 @@ export function OrderDetail( { id, onBack }: OrderDetailProps ) {
 	const unpaid =
 		order.paid_at === null && ! CLOSED_STATUSES.includes( order.status );
 	const reload = () => void reloadOrder( order.number );
+	// Its items and prices can change while it waits for its payment.
+	const changeable = order.status === 'on_hold' && may( 'orillacart_orders' );
 
 	return (
 		<Page
@@ -204,15 +256,7 @@ export function OrderDetail( { id, onBack }: OrderDetailProps ) {
 							</Badge>{ ' ' }
 						</>
 					) }
-					{ sprintf(
-						/* translators: 1: date and time, 2: payment method, 3: "Paid" or "Not paid yet" */
-						__( 'Placed %1$s · %2$s · %3$s', 'orillacart' ),
-						when( order.placed_at ),
-						order.payment_name,
-						order.paid_at === null
-							? __( 'Not paid yet', 'orillacart' )
-							: __( 'Paid', 'orillacart' )
-					) }
+					{ whereItStands( order ) }
 				</>
 			}
 			back={ back }
@@ -234,6 +278,7 @@ export function OrderDetail( { id, onBack }: OrderDetailProps ) {
 			}
 		>
 			{ leaving }
+			{ closing }
 			<Guarded>
 				{ notice }
 				{ order.attention !== null && (
@@ -326,41 +371,91 @@ export function OrderDetail( { id, onBack }: OrderDetailProps ) {
 						</>
 					}
 				>
-					<Summary order={ order } />
-					<InvoicesList order={ order } />
-					{ order.status === 'on_hold' && (
-						<ItemsCard
-							// Seeded from the order: a fresh one, from another card or a refund, seeds it again.
-							key={ JSON.stringify( [
-								order.lines,
-								order.shipping_option,
-								order.pickup_point,
-							] ) }
+					{ changing !== 'items' && (
+						<Summary
 							order={ order }
-							onSaved={ done(
-								__( 'The items were changed.', 'orillacart' )
-							) }
-							onError={ fail }
+							action={
+								changeable && (
+									<>
+										<Button
+											variant="secondary"
+											size="compact"
+											onClick={ () => open( 'items' ) }
+										>
+											{ __(
+												'Change the items',
+												'orillacart'
+											) }
+										</Button>
+										<Button
+											variant="tertiary"
+											size="compact"
+											onClick={ () => open( 'charges' ) }
+										>
+											{ __( 'Charges', 'orillacart' ) }
+										</Button>
+										<Button
+											variant="tertiary"
+											size="compact"
+											onClick={ () => open( 'price' ) }
+										>
+											{ __(
+												'Price changes',
+												'orillacart'
+											) }
+										</Button>
+									</>
+								)
+							}
 						/>
 					) }
-					{ order.status === 'on_hold' && (
-						<ChargesCard
-							order={ order }
-							onSaved={ done(
-								__( 'The charges were changed.', 'orillacart' )
-							) }
-							onError={ fail }
-						/>
-					) }
-					{ order.status === 'on_hold' && (
-						<PriceChangesCard
-							order={ order }
-							onSaved={ done(
-								__( 'The price was changed.', 'orillacart' )
-							) }
-							onError={ fail }
-						/>
-					) }
+					<Changing>
+						{ changeable && changing === 'items' && (
+							<ItemsCard
+								onClose={ close }
+								// Seeded from the order: a fresh one, from another card or a refund, seeds it again.
+								key={ JSON.stringify( [
+									order.lines,
+									order.shipping_option,
+									order.pickup_point,
+								] ) }
+								order={ order }
+								onSaved={ ( saved ) => {
+									setChanging( null );
+									done(
+										__(
+											'The items were changed.',
+											'orillacart'
+										)
+									)( saved );
+								} }
+								onError={ fail }
+							/>
+						) }
+						{ changeable && changing === 'charges' && (
+							<ChargesCard
+								onClose={ close }
+								order={ order }
+								onSaved={ done(
+									__(
+										'The charges were changed.',
+										'orillacart'
+									)
+								) }
+								onError={ fail }
+							/>
+						) }
+						{ changeable && changing === 'price' && (
+							<PriceChangesCard
+								onClose={ close }
+								order={ order }
+								onSaved={ done(
+									__( 'The price was changed.', 'orillacart' )
+								) }
+								onError={ fail }
+							/>
+						) }
+					</Changing>
 					{ order.lines.some( ( line ) => line.restockable > 0 ) && (
 						<RestockCard
 							order={ order }
@@ -373,6 +468,7 @@ export function OrderDetail( { id, onBack }: OrderDetailProps ) {
 							onError={ fail }
 						/>
 					) }
+					<InvoicesList order={ order } />
 					<ReturnsCard
 						order={ order }
 						onChanged={ reload }
@@ -717,17 +813,23 @@ function ChangeStatusModal( { order, onClose, onSaved, onError }: ModalProps ) {
 	);
 }
 
-function Summary( { order }: { order: Order } ) {
+function Summary( { order, action }: { order: Order; action?: ReactNode } ) {
 	return (
-		<Card className="orillacart-card">
-			<CardBody>
+		<Section title={ __( 'Items', 'orillacart' ) } action={ action }>
+			<div className="oc-table-wrap">
 				<table className="oc-table">
 					<thead>
 						<tr>
 							<th>{ __( 'Item', 'orillacart' ) }</th>
-							<th>{ __( 'Quantity', 'orillacart' ) }</th>
-							<th>{ __( 'Price', 'orillacart' ) }</th>
-							<th>{ __( 'Total', 'orillacart' ) }</th>
+							<th className="oc-table__end">
+								{ __( 'Quantity', 'orillacart' ) }
+							</th>
+							<th className="oc-table__end">
+								{ __( 'Price', 'orillacart' ) }
+							</th>
+							<th className="oc-table__end">
+								{ __( 'Total', 'orillacart' ) }
+							</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -842,220 +944,192 @@ function Summary( { order }: { order: Order } ) {
 										</div>
 									) }
 								</td>
-								<td>{ line.quantity }</td>
-								<td>
+								<td className="oc-table__end">
+									{ line.quantity }
+								</td>
+								<td className="oc-table__end">
 									{ money( line.unit_price, order.currency ) }
 								</td>
-								<td>{ money( line.total, order.currency ) }</td>
+								<td className="oc-table__end">
+									{ money( line.total, order.currency ) }
+								</td>
 							</tr>
 						) ) }
 					</tbody>
 				</table>
-				<dl className="orillacart-totals">
-					<dt>{ __( 'Subtotal', 'orillacart' ) }</dt>
-					<dd>{ money( order.subtotal, order.currency ) }</dd>
-					{ order.discounts.map( ( discount ) => (
-						<FragmentRow
-							key={ discount.code }
-							label={
-								discount.automatic
-									? discount.description
-									: sprintf(
-											/* translators: 1: coupon code, 2: its description */
-											__(
-												'Coupon %1$s %2$s',
-												'orillacart'
-											),
-											discount.code,
-											discount.description
-										).trim()
-							}
-							value={
-								discount.free_shipping
-									? __( 'Free shipping', 'orillacart' )
-									: `−${ money( discount.amount, order.currency ) }`
-							}
-						/>
-					) ) }
-					{ order.shipping !== null && (
-						<>
-							<dt>
-								{ order.shipping }
-								{ order.pickup_point !== null && (
-									<>
-										<br />
-										<small>{ order.pickup_point }</small>
-									</>
-								) }
-							</dt>
-							<dd>
-								{ money(
-									order.shipping_total,
-									order.currency
-								) }
-							</dd>
-						</>
-					) }
-					{ order.fees.map( ( fee ) => (
-						<FragmentRow
-							key={ fee.label }
-							label={ fee.label }
-							value={ money( fee.amount, order.currency ) }
-						/>
-					) ) }
-					{ ! order.prices_include_tax &&
-						order.taxes.map( ( tax ) => (
-							<FragmentRow
-								key={ tax.name + tax.percent }
-								label={ `${ tax.name } (${ tax.percent } %)` }
-								value={ money( tax.amount, order.currency ) }
-							/>
-						) ) }
-					<dt>
-						<strong>{ __( 'Total', 'orillacart' ) }</strong>
-					</dt>
-					<dd>
-						<strong>
-							{ money( order.total, order.currency ) }
-						</strong>
-					</dd>
-					{ order.prices_include_tax &&
-						order.taxes.map( ( tax ) => (
-							<FragmentRow
-								key={ tax.name + tax.percent }
-								label={ sprintf(
-									/* translators: 1: tax name, 2: its rate */
-									__(
-										'Includes %1$s (%2$s %%)',
-										'orillacart'
-									),
-									tax.name,
-									tax.percent
-								) }
-								value={ money( tax.amount, order.currency ) }
-							/>
-						) ) }
-					{ ( order.gift_cards ?? [] ).map( ( card, index ) => (
-						<FragmentRow
-							key={ `${ card.label }-${ index }` }
-							label={ card.label }
-							value={ `−${ money( card.amount, order.currency ) }` }
-						/>
-					) ) }
-					{ ( order.gift_cards ?? [] ).length > 0 && (
-						<FragmentRow
-							label={ __( 'Paid the way chosen', 'orillacart' ) }
-							value={ money(
-								order.amount_due ?? order.total,
-								order.currency
+			</div>
+			<dl className="oc-totals">
+				<dt>{ __( 'Subtotal', 'orillacart' ) }</dt>
+				<dd>{ money( order.subtotal, order.currency ) }</dd>
+				{ order.discounts.map( ( discount ) => (
+					<FragmentRow
+						key={ discount.code }
+						label={
+							discount.automatic
+								? discount.description
+								: sprintf(
+										/* translators: 1: coupon code, 2: its description */
+										__( 'Coupon %1$s %2$s', 'orillacart' ),
+										discount.code,
+										discount.description
+									).trim()
+						}
+						value={
+							discount.free_shipping
+								? __( 'Free shipping', 'orillacart' )
+								: `−${ money( discount.amount, order.currency ) }`
+						}
+					/>
+				) ) }
+				{ order.shipping !== null && (
+					<>
+						<dt>
+							{ order.shipping }
+							{ order.pickup_point !== null && (
+								<>
+									<br />
+									<small>{ order.pickup_point }</small>
+								</>
 							) }
-						/>
-					) }
-				</dl>
-				{ order.tax_exemption && (
-					<p>
-						{ sprintf(
-							/* translators: 1: why the customer buys without tax, 2: their certificate's number */
-							__(
-								'Sold without tax: %1$s, certificate %2$s.',
-								'orillacart'
-							),
-							order.tax_exemption.reason,
-							order.tax_exemption.certificate
-						) }
-					</p>
+						</dt>
+						<dd>
+							{ money( order.shipping_total, order.currency ) }
+						</dd>
+					</>
 				) }
-				<TaxByJurisdiction order={ order } />
+				{ order.fees.map( ( fee ) => (
+					<FragmentRow
+						key={ fee.label }
+						label={ fee.label }
+						value={ money( fee.amount, order.currency ) }
+					/>
+				) ) }
+				{ ! order.prices_include_tax &&
+					order.taxes.map( ( tax ) => (
+						<FragmentRow
+							key={ tax.name + tax.percent }
+							label={ `${ tax.name } (${ tax.percent } %)` }
+							value={ money( tax.amount, order.currency ) }
+						/>
+					) ) }
+				<dt className="oc-totals__sum">
+					{ __( 'Total', 'orillacart' ) }
+				</dt>
+				<dd className="oc-totals__sum">
+					{ money( order.total, order.currency ) }
+				</dd>
+				{ order.prices_include_tax &&
+					order.taxes.map( ( tax ) => (
+						<FragmentRow
+							key={ tax.name + tax.percent }
+							label={ sprintf(
+								/* translators: 1: tax name, 2: its rate */
+								__( 'Includes %1$s (%2$s %%)', 'orillacart' ),
+								tax.name,
+								tax.percent
+							) }
+							value={ money( tax.amount, order.currency ) }
+						/>
+					) ) }
+				{ ( order.gift_cards ?? [] ).map( ( card, index ) => (
+					<FragmentRow
+						key={ `${ card.label }-${ index }` }
+						label={ card.label }
+						value={ `−${ money( card.amount, order.currency ) }` }
+					/>
+				) ) }
+				{ ( order.gift_cards ?? [] ).length > 0 && (
+					<FragmentRow
+						label={ __( 'Paid the way chosen', 'orillacart' ) }
+						value={ money(
+							order.amount_due ?? order.total,
+							order.currency
+						) }
+					/>
+				) }
+			</dl>
+			{ order.tax_exemption && (
 				<p>
 					{ sprintf(
-						/* translators: 1: date, 2: payment method */
-						__( 'Placed %1$s, paying by %2$s.', 'orillacart' ),
-						when( order.placed_at ),
-						order.payment_name === ''
-							? __( 'nothing (free)', 'orillacart' )
-							: order.payment_name
+						/* translators: 1: why the customer buys without tax, 2: their certificate's number */
+						__(
+							'Sold without tax: %1$s, certificate %2$s.',
+							'orillacart'
+						),
+						order.tax_exemption.reason,
+						order.tax_exemption.certificate
 					) }
-					{ order.transaction_id !== null &&
-						` ${ __( 'Transaction', 'orillacart' ) } ${ order.transaction_id }.` }{ ' ' }
-					{ order.paid_at === null
-						? __( 'Not paid yet.', 'orillacart' )
+				</p>
+			) }
+			<TaxByJurisdiction order={ order } />
+			<OrderLanguage locale={ order.locale ?? null } />
+			{ typeof order.source === 'string' && (
+				<p>
+					{ order.source.startsWith( `${ AGENT }:` )
+						? sprintf(
+								/* translators: %s: the host name of the AI agent's platform */
+								__(
+									'Prepared by an AI agent: %s. The customer checked it and paid at the shop’s checkout.',
+									'orillacart'
+								),
+								order.source.slice( AGENT.length + 1 )
+							)
 						: sprintf(
-								/* translators: %s: date */
-								__( 'Paid %s.', 'orillacart' ),
-								when( order.paid_at )
+								/* translators: %s: where the order came from */
+								__( 'Came from %s.', 'orillacart' ),
+								sourceLabel( order.source )
 							) }
 				</p>
-				<OrderLanguage locale={ order.locale ?? null } />
-				{ typeof order.source === 'string' && (
-					<p>
-						{ order.source.startsWith( `${ AGENT }:` )
-							? sprintf(
-									/* translators: %s: the host name of the AI agent's platform */
-									__(
-										'Prepared by an AI agent: %s. The customer checked it and paid at the shop’s checkout.',
-										'orillacart'
-									),
-									order.source.slice( AGENT.length + 1 )
-								)
-							: sprintf(
-									/* translators: %s: where the order came from */
-									__( 'Came from %s.', 'orillacart' ),
-									sourceLabel( order.source )
-								) }
-					</p>
-				) }
-				{ order.delivery_date !== null && (
-					<p>
-						{ sprintf(
-							/* translators: 1: the day, 2: the time of day, or nothing */
-							__( 'Delivery on %1$s%2$s.', 'orillacart' ),
-							new Date(
-								`${ order.delivery_date }T12:00:00Z`
-							).toLocaleDateString( undefined, {
-								weekday: 'long',
-								year: 'numeric',
-								month: 'long',
-								day: 'numeric',
-								timeZone: 'UTC',
-							} ),
-							order.delivery_slot === null
-								? ''
-								: `, ${ order.delivery_slot }`
-						) }
-					</p>
-				) }
-				{ order.vat_number !== null && (
-					<p>
-						{ sprintf(
-							/* translators: %s: VAT number */
-							__( 'VAT number %s.', 'orillacart' ),
-							order.vat_number
-						) }{ ' ' }
-						{ order.reverse_charge &&
-							__(
-								'Reverse charge: sold without VAT.',
-								'orillacart'
-							) }
-					</p>
-				) }
-				{ order.anonymised && (
-					<p>
-						{ __(
-							'The customer’s details were erased, as a privacy request asked.',
+			) }
+			{ order.delivery_date !== null && (
+				<p>
+					{ sprintf(
+						/* translators: 1: the day, 2: the time of day, or nothing */
+						__( 'Delivery on %1$s%2$s.', 'orillacart' ),
+						new Date(
+							`${ order.delivery_date }T12:00:00Z`
+						).toLocaleDateString( undefined, {
+							weekday: 'long',
+							year: 'numeric',
+							month: 'long',
+							day: 'numeric',
+							timeZone: 'UTC',
+						} ),
+						order.delivery_slot === null
+							? ''
+							: `, ${ order.delivery_slot }`
+					) }
+				</p>
+			) }
+			{ order.vat_number !== null && (
+				<p>
+					{ sprintf(
+						/* translators: %s: VAT number */
+						__( 'VAT number %s.', 'orillacart' ),
+						order.vat_number
+					) }{ ' ' }
+					{ order.reverse_charge &&
+						__(
+							'Reverse charge: sold without VAT.',
 							'orillacart'
 						) }
-					</p>
-				) }
-				{ order.note !== '' && (
-					<p>
-						<strong>
-							{ __( 'Customer’s note:', 'orillacart' ) }
-						</strong>{ ' ' }
-						{ order.note }
-					</p>
-				) }
-			</CardBody>
-		</Card>
+				</p>
+			) }
+			{ order.anonymised && (
+				<p>
+					{ __(
+						'The customer’s details were erased, as a privacy request asked.',
+						'orillacart'
+					) }
+				</p>
+			) }
+			{ order.note !== '' && (
+				<p>
+					<strong>{ __( 'Customer’s note:', 'orillacart' ) }</strong>{ ' ' }
+					{ order.note }
+				</p>
+			) }
+		</Section>
 	);
 }
 
@@ -1207,6 +1281,19 @@ interface CardProps {
 	onError: ( error: unknown ) => void;
 }
 
+/** A card that opens to change something, and closes again. */
+interface ClosableCardProps extends CardProps {
+	onClose: () => void;
+}
+
+function CloseButton( { onClose }: { onClose: () => void } ) {
+	return (
+		<Button variant="tertiary" size="compact" onClick={ onClose }>
+			{ __( 'Close', 'orillacart' ) }
+		</Button>
+	);
+}
+
 /**
  * The shop's and add-ons' changes to the price of an order on hold, and a form to add one, for the whole order
  * (spread over its items) or one item: taxes are worked out again.
@@ -1226,7 +1313,12 @@ interface CardProps {
 /** A charge not typed yet. tax: '' for the shop's default tax group, 'none' for no tax, else a group's id. */
 const NEW_CHARGE = { label: '', amount: '', quantity: '1', tax: '' };
 
-function ChargesCard( { order, onSaved, onError }: CardProps ) {
+function ChargesCard( {
+	order,
+	onSaved,
+	onError,
+	onClose,
+}: ClosableCardProps ) {
 	const [ removing, run ] = useBusy();
 	const [ confirmation, confirm ] = useConfirm();
 	// A charge half typed asks before the order is left.
@@ -1250,10 +1342,11 @@ function ChargesCard( { order, onSaved, onError }: CardProps ) {
 		Number( quantity ) >= 1;
 
 	return (
-		<Card className="orillacart-card">
+		<Card className="oc-section orillacart-card">
 			{ confirmation }
 			<CardHeader>
 				<h2>{ __( 'Charges', 'orillacart' ) }</h2>
+				<CloseButton onClose={ onClose } />
 			</CardHeader>
 			<CardBody>
 				{ charges.map( ( charge ) => (
@@ -1390,7 +1483,12 @@ function ChargesCard( { order, onSaved, onError }: CardProps ) {
 /** A price change not typed yet. line: '' for the whole order, else the item's place. */
 const NEW_PRICE_CHANGE = { amount: '', label: '', line: '', reason: '' };
 
-function PriceChangesCard( { order, onSaved, onError }: CardProps ) {
+function PriceChangesCard( {
+	order,
+	onSaved,
+	onError,
+	onClose,
+}: ClosableCardProps ) {
 	const [ removing, run ] = useBusy();
 	const [ confirmation, confirm ] = useConfirm();
 	// A price change half typed asks before the order is left.
@@ -1403,10 +1501,11 @@ function PriceChangesCard( { order, onSaved, onError }: CardProps ) {
 		label.trim() !== '';
 
 	return (
-		<Card className="orillacart-card">
+		<Card className="oc-section orillacart-card">
 			{ confirmation }
 			<CardHeader>
 				<h2>{ __( 'Price changes', 'orillacart' ) }</h2>
+				<CloseButton onClose={ onClose } />
 			</CardHeader>
 			<CardBody>
 				{ ( order.price_changes ?? [] ).map( ( change ) => (
@@ -1581,7 +1680,7 @@ function RestockCard( { order, onSaved, onError }: CardProps ) {
 		);
 
 	return (
-		<Card className="orillacart-card">
+		<Card className="oc-section orillacart-card">
 			<CardHeader>
 				<h2>{ __( 'Items that came back', 'orillacart' ) }</h2>
 			</CardHeader>
@@ -1643,7 +1742,7 @@ function NotesCard( { order, onSaved, onError }: CardProps ) {
 	useUnsavedChanges( text.trim() !== '' );
 
 	return (
-		<Card className="orillacart-card">
+		<Card className="oc-section orillacart-card">
 			<CardHeader>
 				<h2>{ __( 'History', 'orillacart' ) }</h2>
 			</CardHeader>
@@ -1677,7 +1776,7 @@ function NotesCard( { order, onSaved, onError }: CardProps ) {
 				>
 					{ __( 'Add note', 'orillacart' ) }
 				</Button>
-				<ol className="oc-timeline">
+				<ol className="oc-timeline oc-timeline--under">
 					{ [ ...order.notes ].reverse().map( ( note, index ) => (
 						<li
 							key={ index }
@@ -1701,7 +1800,7 @@ function NotesCard( { order, onSaved, onError }: CardProps ) {
 	);
 }
 
-function ItemsCard( { order, onSaved, onError }: CardProps ) {
+function ItemsCard( { order, onSaved, onError, onClose }: ClosableCardProps ) {
 	const [ busy, run ] = useBusy();
 	const [ rows, setRows ] = useState< ItemRow[] >(
 		order.lines.map( ( line, index ) => ( {
@@ -1749,9 +1848,10 @@ function ItemsCard( { order, onSaved, onError }: CardProps ) {
 			: NO_POINTS;
 
 	return (
-		<Card className="orillacart-card">
+		<Card className="oc-section orillacart-card">
 			<CardHeader>
-				<h2>{ __( 'Items', 'orillacart' ) }</h2>
+				<h2>{ __( 'Change the items', 'orillacart' ) }</h2>
+				<CloseButton onClose={ onClose } />
 			</CardHeader>
 			<CardBody>
 				<p>
@@ -1817,7 +1917,96 @@ function ItemsCard( { order, onSaved, onError }: CardProps ) {
 	);
 }
 
+/**
+ * Who the order is for and where it goes, as text; "Edit" opens the form that corrects it.
+ *
+ * @param props
+ * @param props.order
+ * @param props.onSaved
+ * @param props.onError
+ */
 function ContactCard( { order, onSaved, onError }: CardProps ) {
+	const [ editing, setEditing ] = useState( false );
+	const [ leaving, guard, Guarded ] = useLeaveGuard();
+	const same =
+		order.shipping_address !== null &&
+		! differs( order.shipping_address, order.billing );
+
+	if ( editing ) {
+		return (
+			<>
+				{ leaving }
+				<Guarded>
+					<ContactForm
+						order={ order }
+						onSaved={ ( saved ) => {
+							setEditing( false );
+							onSaved( saved );
+						} }
+						onError={ onError }
+						onClose={ () => guard( () => setEditing( false ) ) }
+					/>
+				</Guarded>
+			</>
+		);
+	}
+
+	return (
+		<Section
+			title={ __( 'Customer', 'orillacart' ) }
+			action={
+				may( 'orillacart_orders' ) && (
+					<Button
+						variant="tertiary"
+						size="compact"
+						onClick={ () => setEditing( true ) }
+					>
+						{ __( 'Edit', 'orillacart' ) }
+					</Button>
+				)
+			}
+		>
+			<p className="oc-fact">
+				<a href={ `mailto:${ order.email }` }>{ order.email }</a>
+			</p>
+			<h3>
+				{ same
+					? __( 'Billing and shipping address', 'orillacart' )
+					: __( 'Billing address', 'orillacart' ) }
+			</h3>
+			<AddressText address={ order.billing } />
+			{ order.shipping_address !== null && ! same && (
+				<>
+					<h3>{ __( 'Shipping address', 'orillacart' ) }</h3>
+					<AddressText address={ order.shipping_address } />
+				</>
+			) }
+			{ order.fields.some( ( field ) => field.answer !== '' ) && (
+				<>
+					<h3>{ __( 'Other details', 'orillacart' ) }</h3>
+					<dl className="oc-facts">
+						{ order.fields
+							.filter( ( field ) => field.answer !== '' )
+							.map( ( field ) => (
+								<FragmentRow
+									key={ field.id }
+									label={ field.label }
+									value={ field.answer }
+								/>
+							) ) }
+					</dl>
+				</>
+			) }
+		</Section>
+	);
+}
+
+function ContactForm( {
+	order,
+	onSaved,
+	onError,
+	onClose,
+}: ClosableCardProps ) {
 	const [ busy, run ] = useBusy();
 	const [ email, setEmail ] = useState( order.email );
 	const [ billing, setBilling ] = useState< Address >( order.billing );
@@ -1835,9 +2024,10 @@ function ContactCard( { order, onSaved, onError }: CardProps ) {
 	);
 
 	return (
-		<Card className="orillacart-card">
+		<Card className="oc-section orillacart-card">
 			<CardHeader>
 				<h2>{ __( 'Customer', 'orillacart' ) }</h2>
+				<CloseButton onClose={ onClose } />
 			</CardHeader>
 			<CardBody>
 				<TextControl
@@ -1878,7 +2068,7 @@ function ContactCard( { order, onSaved, onError }: CardProps ) {
 					</>
 				) }
 				<Button
-					variant="secondary"
+					variant="primary"
 					isBusy={ busy }
 					disabled={ busy }
 					onClick={ () =>
@@ -1933,7 +2123,7 @@ function ActionsCard( {
 	}
 
 	return (
-		<Card className="orillacart-card">
+		<Card className="oc-section orillacart-card">
 			<CardHeader>
 				<h2>{ __( 'Actions', 'orillacart' ) }</h2>
 			</CardHeader>
@@ -1980,7 +2170,7 @@ function EmailCard( {
 	const [ busy, run ] = useBusy();
 
 	return (
-		<Card className="orillacart-card">
+		<Card className="oc-section orillacart-card">
 			<CardHeader>
 				<h2>{ __( 'Emails', 'orillacart' ) }</h2>
 			</CardHeader>

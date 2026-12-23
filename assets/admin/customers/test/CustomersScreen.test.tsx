@@ -108,6 +108,39 @@ describe( 'CustomersScreen', () => {
 		).toBe( true );
 	} );
 
+	it( 'opens the customer an order links to', async () => {
+		window.history.replaceState( null, '', '?customer=3' );
+		mockedFetch.mockImplementation( ( options ) => {
+			const { path } = options as Request;
+			if ( path === '/orillacart/v1/customers/3' ) {
+				return Promise.resolve( {
+					id: 3,
+					email: 'ada@example.com',
+					first_name: 'Ada',
+					last_name: 'Lovelace',
+					registered_at: '2026-10-17T12:00:00+00:00',
+					orders: 2,
+					lifetime_value: null,
+					group_ids: [],
+				} );
+			}
+			return path.startsWith( '/orillacart/v1/customers?' )
+				? Promise.resolve( {
+						customers: [],
+						total: 0,
+						page: 1,
+						pages: 1,
+					} )
+				: new Promise( () => {} );
+		} );
+		render( <CustomersScreen /> );
+		window.history.replaceState( null, '', '?' );
+
+		expect(
+			await screen.findByRole( 'heading', { name: 'Ada Lovelace' } )
+		).toBeVisible();
+	} );
+
 	it( 'lists customers and opens one as its own view', async () => {
 		const ada = {
 			id: 3,

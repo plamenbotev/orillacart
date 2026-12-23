@@ -37,8 +37,8 @@ final readonly class ProblemsHealth implements HealthCheck
                 $lately,
             ),
             __('Such as a payment or refund it could not record, an email that did not go, or a courier or add-on that failed. Each says what to do.', 'orillacart'),
-            admin_url('admin.php?page=orillacart-status'),
-            __('Open Status', 'orillacart'),
+            admin_url('admin.php?page=orillacart-status#orillacart-problems'),
+            __('See the problems', 'orillacart'),
         );
     }
 

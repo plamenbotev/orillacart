@@ -33,7 +33,8 @@ import {
 	type Shipment,
 	type ShipItems,
 } from './api';
-import { Skeleton } from '../shared/ui';
+import { may } from '../shared/rights';
+import { Section, Skeleton } from '../shared/ui';
 
 interface CardProps {
 	order: Order;
@@ -42,7 +43,7 @@ interface CardProps {
 }
 
 /**
- * Whose account the order is in: moved to another customer's, or made a guest's order.
+ * Whose account the order is in; "Change" moves it to another customer's, or makes it a guest's order.
  *
  * @param props         The card's properties.
  * @param props.order   The order.
@@ -50,6 +51,59 @@ interface CardProps {
  * @param props.onError Receives what went wrong.
  */
 export function AccountCard( { order, onSaved, onError }: CardProps ) {
+	const [ changing, setChanging ] = useState( false );
+	const saved = ( changed: Order ) => {
+		setChanging( false );
+		onSaved( changed );
+	};
+
+	return (
+		<Section
+			title={ __( 'Account', 'orillacart' ) }
+			action={
+				may( 'orillacart_orders' ) && (
+					<Button
+						variant="tertiary"
+						size="compact"
+						onClick={ () => setChanging( ! changing ) }
+					>
+						{ changing
+							? __( 'Close', 'orillacart' )
+							: __( 'Change', 'orillacart' ) }
+					</Button>
+				)
+			}
+		>
+			<p className="oc-fact">
+				{ order.customer_id === null ? (
+					__(
+						'A guest’s order: it is in no customer’s account.',
+						'orillacart'
+					)
+				) : (
+					<a
+						href={ `admin.php?page=orillacart-customers&customer=${ order.customer_id }` }
+					>
+						{ sprintf(
+							/* translators: %d: customer id */
+							__( 'Customer #%d', 'orillacart' ),
+							order.customer_id
+						) }
+					</a>
+				) }
+			</p>
+			{ changing && (
+				<MoveOrder
+					order={ order }
+					onSaved={ saved }
+					onError={ onError }
+				/>
+			) }
+		</Section>
+	);
+}
+
+function MoveOrder( { order, onSaved, onError }: CardProps ) {
 	const [ search, setSearch ] = useState( '' );
 	// Only the answer for the words typed last shows.
 	const found: Customer[] =
@@ -65,77 +119,50 @@ export function AccountCard( { order, onSaved, onError }: CardProps ) {
 			{ delay: 250 }
 		).data?.customers ?? [];
 	const [ chosen, setChosen ] = useState< number | null >( null );
+	const move = ( customer: number | null ) =>
+		void assignOrder( order.number, customer )
+			.then( onSaved )
+			.catch( onError );
 
 	return (
-		<Card className="orillacart-card">
-			<CardHeader>
-				<h2>{ __( 'Account', 'orillacart' ) }</h2>
-			</CardHeader>
-			<CardBody>
-				<p>
-					{ order.customer_id === null
-						? __(
-								'A guest’s order: it is in no customer’s account.',
-								'orillacart'
-							)
-						: sprintf(
-								/* translators: %d: customer id */
-								__(
-									'In the account of customer #%d.',
-									'orillacart'
-								),
-								order.customer_id
-							) }
-				</p>
-				<Flex align="flex-end" wrap>
-					<FlexItem isBlock>
-						<ComboboxControl
-							__next40pxDefaultSize
-							label={ __(
-								'Move it to the account of',
-								'orillacart'
-							) }
-							value={ chosen === null ? null : String( chosen ) }
-							options={ found.map( ( customer ) => ( {
-								label: `${ customer.first_name } ${ customer.last_name } <${ customer.email }>`.trim(),
-								value: String( customer.id ),
-							} ) ) }
-							onFilterValueChange={ setSearch }
-							onChange={ ( value ) =>
-								setChosen( value ? Number( value ) : null )
-							}
-						/>
-					</FlexItem>
-					<FlexItem>
-						<Button
-							variant="secondary"
-							disabled={
-								chosen === null || chosen === order.customer_id
-							}
-							onClick={ () =>
-								assignOrder( order.number, chosen )
-									.then( onSaved )
-									.catch( onError )
-							}
-						>
-							{ __( 'Move', 'orillacart' ) }
-						</Button>
-					</FlexItem>
-				</Flex>
-				{ order.customer_id !== null && (
-					<Button
-						variant="tertiary"
-						onClick={ () =>
-							assignOrder( order.number, null )
-								.then( onSaved )
-								.catch( onError )
+		<>
+			<Flex align="flex-end" wrap className="oc-move-order">
+				<FlexItem isBlock>
+					<ComboboxControl
+						__next40pxDefaultSize
+						label={ __(
+							'Move it to the account of',
+							'orillacart'
+						) }
+						value={ chosen === null ? null : String( chosen ) }
+						options={ found.map( ( customer ) => ( {
+							label: `${ customer.first_name } ${ customer.last_name } <${ customer.email }>`.trim(),
+							value: String( customer.id ),
+						} ) ) }
+						onFilterValueChange={ setSearch }
+						onChange={ ( value ) =>
+							setChosen( value ? Number( value ) : null )
 						}
+					/>
+				</FlexItem>
+				<FlexItem>
+					<Button
+						variant="secondary"
+						disabled={
+							chosen === null || chosen === order.customer_id
+						}
+						onClick={ () => move( chosen ) }
 					>
-						{ __( 'Make it a guest’s order', 'orillacart' ) }
+						{ __( 'Move', 'orillacart' ) }
 					</Button>
-				) }
-			</CardBody>
-		</Card>
+				</FlexItem>
+			</Flex>
+			{ order.customer_id !== null && (
+				<Button variant="link" onClick={ () => move( null ) }>
+					{ __( 'Make it a guest’s order', 'orillacart' ) }
+				</Button>
+			) }
+		</>
 	);
 }
 
@@ -149,7 +176,7 @@ export function AccountCard( { order, onSaved, onError }: CardProps ) {
  */
 export function DownloadsCard( { order, onSaved, onError }: CardProps ) {
 	return (
-		<Card className="orillacart-card">
+		<Card className="oc-section orillacart-card">
 			<CardHeader>
 				<h2>{ __( 'Downloads', 'orillacart' ) }</h2>
 			</CardHeader>
@@ -315,7 +342,7 @@ export function ShipmentsCard( {
 	};
 
 	return (
-		<Card className="orillacart-card">
+		<Card className="oc-section orillacart-card">
 			<CardHeader>
 				<h2>{ __( 'Shipments', 'orillacart' ) }</h2>
 			</CardHeader>

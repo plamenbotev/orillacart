@@ -17,7 +17,7 @@ import { InvitationsSection } from './InvitationsSection';
 import { money } from '../shared/money';
 import { reload, remember, useServer } from '../shared/query';
 import { shopDate } from '../shared/dates';
-import { EmptyState, Page, notify } from '../shared/ui';
+import { EmptyState, Page, Skeleton, notify } from '../shared/ui';
 
 const NO_GROUPS: CustomerGroup[] = [];
 
@@ -51,6 +51,16 @@ const FIELDS: Field< Customer >[] = [
 	},
 ];
 
+/** A customer known by their number alone, from the page's address. */
+type Linked = Pick< Customer, 'id' >;
+
+function linked(): Linked | null {
+	const id = Number(
+		new URLSearchParams( window.location.search ).get( 'customer' )
+	);
+	return Number.isInteger( id ) && id > 0 ? { id } : null;
+}
+
 /**
  * The Shop → Customers screen: the customers who made an account, and one at a time to work on.
  */
@@ -65,7 +75,8 @@ export function CustomersScreen() {
 		layout: {},
 	} );
 	// The row opened; the customer shown is read whole under its key, the row's copy shown meanwhile.
-	const [ row, setRowNow ] = useState< Customer | null >( null );
+	// An order links to its customer (?customer=2): the number alone, until the customer comes.
+	const [ row, setRowNow ] = useState< Customer | Linked | null >( linked );
 	const [ leaving, guard, Guarded ] = useLeaveGuard();
 	// Another row, or none, only once unsaved changes are let go; the row open stays as it is.
 	const setSelected = ( next: Customer | null ) =>
@@ -96,9 +107,24 @@ export function CustomersScreen() {
 		() => fetchCustomer( row?.id ?? 0 ),
 		{ enabled: row !== null, onError: fail }
 	).data;
-	const selected = row === null ? null : ( whole ?? row );
+	const selected = whole ?? ( row !== null && 'email' in row ? row : null );
 
-	if ( selected !== null ) {
+	if ( row !== null && selected === null ) {
+		return (
+			<Page
+				title={ __( 'Customer', 'orillacart' ) }
+				back={ {
+					label: __( 'All customers', 'orillacart' ),
+					onClick: () => setRowNow( null ),
+				} }
+				error={ error }
+			>
+				{ error === null && <Skeleton lines={ 4 } /> }
+			</Page>
+		);
+	}
+
+	if ( row !== null && selected !== null ) {
 		return (
 			<Page
 				title={

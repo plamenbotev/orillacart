@@ -77,7 +77,6 @@ final readonly class SearchHealth implements HealthCheck
 
         return [
             'indexed' => ['label' => __('Products in the index', 'orillacart'), 'value' => (string) \count($this->index->productIds())],
-            'published' => ['label' => __('Published products', 'orillacart'), 'value' => (string) self::published()],
             'due' => ['label' => __('Products waiting to be indexed', 'orillacart'), 'value' => (string) $status->due],
         ];
     }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Settings\Domain;
 
 /**
- * Where the currency sign stands next to an amount: $100, $ 100, 100$ or 100 $.
+ * Where the currency sign stands next to an amount: $100, $ 100, 100$ or 100 $; a minus is before both: -$100.
  */
 enum CurrencyPosition: string
 {
@@ -17,7 +17,10 @@ enum CurrencyPosition: string
     /** The amount with the sign in its place. */
     public function place(string $amount, string $sign): string
     {
-        return match ($this) {
+        $minus = str_starts_with($amount, '-') ? '-' : '';
+        $amount = substr($amount, \strlen($minus));
+
+        return $minus . match ($this) {
             self::Before => $sign . $amount,
             self::BeforeWithSpace => $sign . ' ' . $amount,
             self::After => $amount . $sign,

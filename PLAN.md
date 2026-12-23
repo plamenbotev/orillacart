@@ -1880,6 +1880,26 @@ through `OrillaCart\Extension` and makes its own objects as it likes ([design 84
 | ✅ | 1348 | P3 | A check refuses a storefront template that lays out a page ([design 86](docs/designs/86-storefront-laid-out-in-blocks.md)) | |
 | ✅ | 1349 | P3 | An extension deleted while a page is being made no longer breaks that page: it goes on without the extension | |
 
+## An admin that reads first (design 88, 2026-12-23)
+
+What is wrong and why, screen by screen: [design 88](docs/designs/88-an-admin-that-reads-first.md).
+
+| | # | | Item | Commit |
+|---|---|---|---|---|
+| ✅ | 1350 | P1 | Plain faults of the admin: a customer’s name and email run together in the orders list, the payment column is cut off, an order’s amounts stand under their labels, the status screen links to itself | |
+| ✅ | 1351 | P1 | An order reads before it edits: its items once, its amounts at the right, the customer and the addresses as text, each part with one Edit | |
+| ⬜ | 1352 | P1 | Everything about products in one place, under Products: stock, prices, attributes, filters, import and export; “Catalog” leaves the Shop menu | |
+| ⬜ | 1353 | P1 | The settings have a grouped list at the side and a search that finds a setting by its name, in place of twelve tabs | |
+| ⬜ | 1354 | P2 | Quieter forms on every screen: labels in sentence case, a page titled by its own name, a save bar that comes only with a change | |
+| ⬜ | 1355 | P2 | Home says what needs the owner in plain words, then how the week goes | |
+| ⬜ | 1356 | P2 | The lists: how many orders each quick view holds, columns that fit, lists that can be read on a phone, a clearer stock sheet | |
+| ⬜ | 1357 | P2 | The status screen shows problems first and folds what is well | |
+| ⬜ | 1358 | P2 | Payments, shipping and emails: on or off at a glance, sorted by moving and not by a typed number | |
+| ⬜ | 1359 | P2 | The reports show the figures that matter large and the rest small, with no red for a shop that has not sold yet | |
+| ⬜ | 1360 | P3 | The product list and the product’s data box in the look of the other screens | |
+| ⬜ | 1361 | P3 | The setup shows which steps are done, and a currency is picked by its name | |
+| ⬜ | 1362 | P2 | A customer’s page shows their orders, and its forms for a tax exemption and for store credit open when asked for | |
+
 ## Deliberately not carried over
 
 Per-file prices and choosing which files to buy; download limits multiplied by quantity; editing the country list (ISO

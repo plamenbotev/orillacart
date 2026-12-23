@@ -100,8 +100,10 @@ export function money( amount: string, currency: string ): string {
 	const decimals = amountDecimals( currency );
 	const exact = roundDecimal( amount, decimals );
 	let digits = amount;
+	let minus = '';
 	if ( exact !== null ) {
-		const negative = exact.startsWith( '-' );
+		// Before the sign too: -$9.00, as the storefront writes it.
+		minus = exact.startsWith( '-' ) ? '-' : '';
 		const [ whole = '0', fraction = '' ] = exact
 			.replace( '-', '' )
 			.split( '.' );
@@ -110,7 +112,6 @@ export function money( amount: string, currency: string ): string {
 			shop.thousands ?? ','
 		);
 		digits =
-			( negative ? '-' : '' ) +
 			grouped +
 			( fraction === '' ? '' : ( shop.point ?? '.' ) + fraction );
 	}
@@ -118,13 +119,13 @@ export function money( amount: string, currency: string ): string {
 		currency === shop.currency && shop.sign !== '' ? shop.sign : currency;
 	switch ( shop.position ) {
 		case 'before':
-			return `${ sign }${ digits }`;
+			return `${ minus }${ sign }${ digits }`;
 		case 'before_space':
-			return `${ sign } ${ digits }`;
+			return `${ minus }${ sign } ${ digits }`;
 		case 'after':
-			return `${ digits }${ sign }`;
+			return `${ minus }${ digits }${ sign }`;
 		default:
-			return `${ digits } ${ sign }`;
+			return `${ minus }${ digits } ${ sign }`;
 	}
 }
 

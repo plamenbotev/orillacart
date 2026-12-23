@@ -19,6 +19,15 @@ const status: Status = {
 			action_url: 'admin.php?page=orillacart-jobs',
 			action_label: 'Background jobs',
 		},
+		{
+			id: 'problems',
+			check: 'Problems the shop logged',
+			status: 'good',
+			finding: 'The shop logged no problems in the last day',
+			description: '',
+			action_url: 'admin.php?page=orillacart-status',
+			action_label: 'Open Status',
+		},
 	],
 	sections: [
 		{ title: 'Server', fields: [ { label: 'PHP', value: '8.4.26' } ] },
@@ -85,6 +94,10 @@ describe( 'StatusScreen', () => {
 				.getByRole( 'link', { name: 'Background jobs' } )
 				.getAttribute( 'href' )
 		).toBe( 'admin.php?page=orillacart-jobs' );
+		// The status screen is no way on from the status screen.
+		expect(
+			screen.queryByRole( 'link', { name: 'Open Status' } )
+		).toBeNull();
 		screen.getByText( '8.4.26' );
 		await screen.findByText( 'PUT /payment-methods/{gateway}' );
 		await screen.findByText(
@@ -169,6 +182,7 @@ describe( 'StatusScreen', () => {
 				'### Checks',
 				'',
 				'The shop’s background jobs: critical — Nothing runs the shop’s background jobs',
+				'Problems the shop logged: good — The shop logged no problems in the last day',
 				'',
 				'### Server',
 				'',

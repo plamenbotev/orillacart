@@ -15,6 +15,7 @@ import {
 import { useEffect, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
+import { countryName } from '../shared/countryName';
 import { money } from '../shared/money';
 import { errorMessage } from '../shared/api';
 import { useServer } from '../shared/query';
@@ -737,17 +738,6 @@ function SalesTab( { report }: { report: SalesReport } ) {
 			</div>
 		</>
 	);
-}
-
-function countryName( code: string ): string {
-	try {
-		return (
-			new Intl.DisplayNames( undefined, { type: 'region' } ).of( code ) ??
-			code
-		);
-	} catch {
-		return code;
-	}
 }
 
 /**

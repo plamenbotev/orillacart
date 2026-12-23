@@ -40,6 +40,7 @@ import {
 } from './listView';
 import { AGENT, sourceLabel } from './source';
 import { STATUS_LABELS } from './labels';
+import { countryName } from '../shared/countryName';
 import { money } from '../shared/money';
 import { NewOrder } from './NewOrder';
 import { OrderDetail } from './OrderDetail';
@@ -84,22 +85,6 @@ const HAS_LABELS: Record< string, string > = {
 	return: __( 'An open return', 'orillacart' ),
 };
 
-/**
- * A country's name in the admin's language, its code where the browser knows none.
- * @param code ISO 3166 code.
- */
-const countryName = ( code: string ): string => {
-	try {
-		return (
-			new Intl.DisplayNames( [ document.documentElement.lang || 'en' ], {
-				type: 'region',
-			} ).of( code ) ?? code
-		);
-	} catch {
-		return code;
-	}
-};
-
 /** Fields the list filters by but does not show as columns. */
 const filterOnly = {
 	enableHiding: false,
@@ -130,11 +115,10 @@ const fields = (
 		label: __( 'Customer', 'orillacart' ),
 		enableSorting: false,
 		render: ( { item } ) => (
-			<>
-				{ item.customer }
-				<br />
+			<div className="oc-two-lines">
+				<span>{ item.customer }</span>
 				<small>{ item.email }</small>
-			</>
+			</div>
 		),
 	},
 	{
@@ -147,22 +131,11 @@ const fields = (
 		} ) ),
 		filterBy: { operators: [ 'isAny' ] },
 		render: ( { item } ) => (
-			<StatusBadge
-				status={ item.status }
-				label={ STATUS_LABELS[ item.status ] }
-			/>
-		),
-	},
-	{
-		id: 'attention',
-		label: __( 'Attention', 'orillacart' ),
-		enableSorting: false,
-		elements: [
-			{ value: 'yes', label: __( 'Needs attention', 'orillacart' ) },
-		],
-		filterBy: { operators: [ 'is' ] },
-		render: ( { item } ) => (
-			<>
+			<div className="oc-badges">
+				<StatusBadge
+					status={ item.status }
+					label={ STATUS_LABELS[ item.status ] }
+				/>
 				{ item.needs_attention && (
 					<Badge tone="danger">
 						{ __( 'Needs attention', 'orillacart' ) }
@@ -171,8 +144,17 @@ const fields = (
 				{ item.test && (
 					<Badge tone="neutral">{ __( 'Test', 'orillacart' ) }</Badge>
 				) }
-			</>
+			</div>
 		),
+	},
+	{
+		...filterOnly,
+		id: 'attention',
+		label: __( 'Attention', 'orillacart' ),
+		elements: [
+			{ value: 'yes', label: __( 'Needs attention', 'orillacart' ) },
+		],
+		filterBy: { operators: [ 'is' ] },
 	},
 	{
 		id: 'total',
@@ -311,14 +293,7 @@ const DEFAULT_VIEW: View = {
 	perPage: 20,
 	search: '',
 	filters: [],
-	fields: [
-		'placed_at',
-		'customer',
-		'status',
-		'attention',
-		'total',
-		'payment',
-	],
+	fields: [ 'placed_at', 'customer', 'status', 'total', 'payment' ],
 	titleField: 'number',
 	layout: {},
 };

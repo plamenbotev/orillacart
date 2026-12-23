@@ -121,6 +121,9 @@ describe( 'RefundsCard', () => {
 			/>
 		);
 
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Refund…' } )
+		);
 		const items = await screen.findByLabelText(
 			'Bottle: items to refund (of 6)'
 		);
@@ -201,6 +204,9 @@ describe( 'RefundsCard', () => {
 			/>
 		);
 
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Refund…' } )
+		);
 		const items = await screen.findByLabelText(
 			'Bottle: items to refund (of 6)'
 		);
@@ -308,6 +314,9 @@ describe( 'RefundsCard', () => {
 		);
 
 		expect( await screen.findByText( 'Arrived broken.' ) ).toBeVisible();
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Refund…' } )
+		);
 		const items = screen.getByLabelText( 'Lamp: items to refund (of 2)' );
 		await user.clear( items );
 		await user.type( items, '2' );

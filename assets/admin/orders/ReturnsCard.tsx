@@ -79,7 +79,7 @@ export function ReturnsCard( {
 	};
 
 	return (
-		<Card className="orillacart-card">
+		<Card className="oc-section orillacart-card">
 			<CardHeader>
 				<h2>{ __( 'Returns', 'orillacart' ) }</h2>
 			</CardHeader>

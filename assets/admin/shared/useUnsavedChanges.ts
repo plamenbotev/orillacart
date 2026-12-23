@@ -1,13 +1,14 @@
 import { createContext, useContext, useEffect } from '@wordpress/element';
 
 /**
- * The part of the screen a leave guard looks after (useLeaveGuard): the forms inside it register there, so the
- * guard asks only about what it would close, not about another form that stays open.
+ * The parts of the screen leave guards look after (useLeaveGuard), the outermost first: the forms inside register
+ * there, so a guard asks only about what it would close, not about another form that stays open. A part inside
+ * another is in both: closing one card asks about that card, leaving the screen about every card.
  */
-export const UnsavedScope = createContext< symbol | null >( null );
+export const UnsavedScope = createContext< readonly symbol[] >( [] );
 
-/** The forms on the page that have changes not saved, each with the guard's part it is in. */
-const unsaved = new Map< symbol, symbol | null >();
+/** The forms on the page that have changes not saved, each with the guards' parts it is in. */
+const unsaved = new Map< symbol, readonly symbol[] >();
 
 /**
  * While a form has changes not saved, leaving the page (a link, closing the tab, reloading) asks first, as the
@@ -19,13 +20,12 @@ const unsaved = new Map< symbol, symbol | null >();
  */
 export function useUnsavedChanges( dirty: boolean, scope?: symbol ): void {
 	const around = useContext( UnsavedScope );
-	const part = scope ?? around;
 	useEffect( () => {
 		if ( ! dirty ) {
 			return undefined;
 		}
 		const form = Symbol( 'unsaved form' );
-		unsaved.set( form, part );
+		unsaved.set( form, scope === undefined ? around : [ scope ] );
 		const warn = ( event: BeforeUnloadEvent ) => {
 			event.preventDefault();
 			// Older browsers show the prompt only for a returnValue.
@@ -36,7 +36,7 @@ export function useUnsavedChanges( dirty: boolean, scope?: symbol ): void {
 			unsaved.delete( form );
 			window.removeEventListener( 'beforeunload', warn );
 		};
-	}, [ dirty, part ] );
+	}, [ dirty, around, scope ] );
 }
 
 /**
@@ -47,7 +47,9 @@ export function useUnsavedChanges( dirty: boolean, scope?: symbol ): void {
 export const hasUnsavedChanges = ( scope?: symbol ): boolean =>
 	scope === undefined
 		? unsaved.size > 0
-		: Array.from( unsaved.values() ).includes( scope );
+		: Array.from( unsaved.values() ).some( ( parts ) =>
+				parts.includes( scope )
+			);
 
 /** A decimal as the shop saves it or the owner types it: "2.5", "2.50", "-3", "4.". */
 const DECIMAL = /^\s*-?\d+(?:\.\d*)?\s*$/;

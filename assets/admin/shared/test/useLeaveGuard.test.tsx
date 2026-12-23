@@ -31,7 +31,29 @@ function Screen( {
 	);
 }
 
+function Nested( { onLeave }: { onLeave: () => void } ) {
+	const [ dialog, guard, Guarded ] = useLeaveGuard();
+	return (
+		<>
+			{ dialog }
+			<Guarded>
+				<Screen dirty onLeave={ () => {} } />
+			</Guarded>
+			<button onClick={ () => guard( onLeave ) }>Leave the screen</button>
+		</>
+	);
+}
+
 describe( 'useLeaveGuard', () => {
+	it( 'asks about a form in a part inside its own', () => {
+		const leave = jest.fn();
+		render( <Nested onLeave={ leave } /> );
+
+		act( () => screen.getByText( 'Leave the screen' ).click() );
+
+		expect( leave ).not.toHaveBeenCalled();
+	} );
+
 	it( 'goes straight on without changes', () => {
 		const leave = jest.fn();
 		render( <Screen dirty={ false } onLeave={ leave } /> );

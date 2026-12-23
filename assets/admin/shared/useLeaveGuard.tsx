@@ -1,5 +1,7 @@
 import {
 	useCallback,
+	useContext,
+	useMemo,
 	useState,
 	type Element as WPElement,
 } from '@wordpress/element';
@@ -43,11 +45,15 @@ export function useLeaveGuard(): [
 		[ confirm, scope ]
 	);
 	const [ Guarded ] = useState( () => {
-		const Part = ( { children }: { children: ReactNode } ) => (
-			<UnsavedScope.Provider value={ scope }>
-				{ children }
-			</UnsavedScope.Provider>
-		);
+		const Part = ( { children }: { children: ReactNode } ) => {
+			const around = useContext( UnsavedScope );
+			const parts = useMemo( () => [ ...around, scope ], [ around ] );
+			return (
+				<UnsavedScope.Provider value={ parts }>
+					{ children }
+				</UnsavedScope.Provider>
+			);
+		};
 		return Part;
 	} );
 

@@ -221,6 +221,60 @@ describe( 'OrdersScreen', () => {
 		).toBeVisible();
 	} );
 
+	it( 'reads before it edits: the customer as text, and a form only once asked for', async () => {
+		mockedFetch.mockImplementation( ( options ) => {
+			const request = options as Request;
+			if ( request.path.endsWith( '/actions' ) ) {
+				return Promise.resolve( [] );
+			}
+			if ( request.path.endsWith( '/returns' ) ) {
+				return Promise.resolve( {
+					accepting: false,
+					until: null,
+					returnable: [],
+					returns: [],
+				} );
+			}
+			if ( request.path.endsWith( '/refunds' ) ) {
+				return Promise.resolve( {
+					refundable: '0',
+					currency: 'EUR',
+					paid: false,
+					provider: null,
+					refunds: [],
+				} );
+			}
+			if ( request.path.includes( '/customers' ) ) {
+				return Promise.resolve( { customers: [], total: 0 } );
+			}
+			return Promise.resolve( order );
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render( <OrderDetail id={ 7 } onBack={ () => {} } /> );
+
+		expect( await screen.findByText( '1 Vitosha Blvd' ) ).toBeVisible();
+		expect( screen.getByText( '1000 Sofia' ) ).toBeVisible();
+		expect( screen.getByText( 'Bulgaria' ) ).toBeVisible();
+		expect( screen.queryByLabelText( 'Street' ) ).not.toBeInTheDocument();
+		expect( screen.queryByLabelText( 'Quantity' ) ).not.toBeInTheDocument();
+
+		await user.click( screen.getByRole( 'button', { name: 'Edit' } ) );
+		await user.type( screen.getByLabelText( 'Street' ), ' 2' );
+		// Closing it asks: what was typed is not saved.
+		await user.click( screen.getByRole( 'button', { name: 'Close' } ) );
+		await user.click(
+			await screen.findByRole( 'button', {
+				name: 'Leave without saving',
+			} )
+		);
+		expect( await screen.findByText( '1 Vitosha Blvd' ) ).toBeVisible();
+
+		await user.click(
+			screen.getByRole( 'button', { name: 'Change the items' } )
+		);
+		expect( screen.getByLabelText( 'Quantity' ) ).toHaveValue( 1 );
+	} );
+
 	it( "shows the answers to add-ons' questions and runs their actions", async () => {
 		mockedFetch.mockImplementation( ( options ) => {
 			const request = options as Request;
@@ -258,9 +312,7 @@ describe( 'OrdersScreen', () => {
 		const user = userEvent.setup( { delay: null } );
 		render( <OrderDetail id={ 7 } onBack={ () => {} } /> );
 
-		expect( await screen.findByLabelText( 'VAT number' ) ).toHaveValue(
-			'BG123'
-		);
+		expect( await screen.findByText( 'BG123' ) ).toBeVisible();
 		await user.click(
 			await screen.findByRole( 'button', { name: 'Export' } )
 		);
@@ -485,6 +537,9 @@ describe( 'OrdersScreen', () => {
 		answerDetail( () => undefined );
 		const user = userEvent.setup( { delay: null } );
 		render( <OrderDetail id={ 7 } onBack={ () => {} } /> );
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Charges' } )
+		);
 
 		const card = within(
 			(
@@ -540,6 +595,9 @@ describe( 'OrdersScreen', () => {
 		const onBack = jest.fn();
 		const user = userEvent.setup( { delay: null } );
 		render( <OrderDetail id={ 7 } onBack={ onBack } /> );
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Price changes' } )
+		);
 
 		const changes = within(
 			(

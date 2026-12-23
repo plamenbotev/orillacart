@@ -15,6 +15,17 @@ import { reload, useServer } from '../shared/query';
 import { clearProblems, fetchProblems, statusKeys } from './api';
 
 /**
+ * Brings the card in view when the address names it: it is drawn after the browser looked for it.
+ *
+ * @param card The card, or null as it leaves the page.
+ */
+function showWhenNamed( card: HTMLElement | null ): void {
+	if ( card !== null && window.location.hash === `#${ card.id }` ) {
+		card.scrollIntoView( { block: 'center' } );
+	}
+}
+
+/**
  * What went wrong that the shop should hear of: a payment or refund it could not record, an email that did not
  * go, a courier or add-on that failed, settings or credentials it could not read. The same problem once, with how
  * often it happened; kept a month.
@@ -38,7 +49,11 @@ export function ProblemsCard() {
 			: Math.max( 1, Math.ceil( problems.total / problems.per_page ) );
 
 	return (
-		<Card className="orillacart-card">
+		<Card
+			id="orillacart-problems"
+			className="orillacart-card"
+			ref={ showWhenNamed }
+		>
 			{ confirmation }
 			<CardHeader>
 				<h2>{ __( 'Problems', 'orillacart' ) }</h2>

@@ -41,6 +41,7 @@ final class MoneyFilterTest extends TestCase
         $money = $this->money(new StoreSettings(new Currency('JPY'), null, WeightUnit::Kilogram, DimensionUnit::Centimetre, currencySign: '¥', currencyPosition: CurrencyPosition::Before));
 
         self::assertSame('¥1,235', $money('1234.5'));
+        self::assertSame('-¥9', $money('-9'), 'the minus is before the sign');
     }
 
     public function testAShopPriceShowsInTheCurrencyTheShopperChoseAndAmountsInTheirsInItsDecimals(): void

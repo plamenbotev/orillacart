@@ -483,6 +483,80 @@ body.folded .oc-toasts {
 	padding: var(--oc-space-4) 0;
 }
 
+/* A cell of two facts, one under the other: a name and its email */
+.oc-two-lines {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.oc-two-lines small {
+	color: var(--oc-text-muted);
+}
+
+.oc-badges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--oc-space-1);
+}
+
+/* Facts one reads: an address as on a parcel, a question and its answer */
+.oc-fact {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.oc-address {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	font-style: normal;
+	overflow-wrap: anywhere;
+}
+
+.oc-facts {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: var(--oc-space-1) var(--oc-space-4);
+	margin: 0;
+}
+
+.oc-facts dt {
+	color: var(--oc-text-muted);
+}
+
+.oc-facts dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+/* What an order comes to: the amounts at the right, under the items' own */
+.oc-totals {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) max-content;
+	gap: var(--oc-space-2) 0;
+	max-width: 24rem;
+	margin: var(--oc-space-4) 0 var(--oc-space-5) auto;
+}
+
+.oc-totals dt,
+.oc-totals dd {
+	margin: 0;
+}
+
+.oc-totals dd {
+	padding-left: var(--oc-space-5);
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
+.oc-totals__sum {
+	padding-top: var(--oc-space-2);
+	border-top: 1px solid var(--oc-border);
+	font-size: 15px;
+	font-weight: 600;
+}
+
 /* Numbers that line up */
 .oc-num {
 	font-variant-numeric: tabular-nums;
@@ -695,6 +769,14 @@ body.folded .oc-toasts {
 	margin: 0;
 	padding: 0;
 	list-style: none;
+}
+
+.oc-timeline--under {
+	margin-top: var(--oc-space-5);
+}
+
+.oc-move-order {
+	margin: var(--oc-space-4) 0 var(--oc-space-2);
 }
 
 .oc-timeline__entry {

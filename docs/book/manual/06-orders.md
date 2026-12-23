@@ -5,8 +5,8 @@ that can happen on the way: a late payment, a change, a shipment, a refund, a re
 
 ## The list
 
-**Shop › Orders** lists every order, newest first: number, when it was placed, customer, status, whether it
-needs your attention, total, and how it is paid.
+**Shop › Orders** lists every order, newest first: number, when it was placed, customer, status, total,
+and how it is paid. An order that needs your attention says so beside its status.
 
 Above the list are **quick views**, one press each:
 
@@ -50,15 +50,18 @@ sense from where the order stands. You may add a **Note for the history**.
 
 Opening an order shows it on one screen. From the top:
 
-**The heading** says where it stands: *Order #165 — On hold*, when it was placed, how it is paid, and whether
-it is paid. The buttons beside it are the usual next steps.
+**The heading** says where it stands: *Order #165 — On hold*, when it was placed, how it is paid, and when it
+was paid. The buttons beside it are the usual next steps.
 
-**The items and the sum**: each line, then subtotal, shipping, fees, tax and total. **Tax by jurisdiction**
-opens the detail an accountant asks for.
+The order opens to be read. What can be changed has a button at the top of its card, which opens the form, and
+**Close** puts it away again.
 
-**Items**, **Charges** and **Price changes**: while an order waits for its payment, it can still change.
+**Items**: each line, then subtotal, shipping, fees, tax and total. **Tax by jurisdiction** opens the detail an
+accountant asks for.
 
-- **Items**: change a quantity or a unit price, remove a line, **Add a product**, choose another way to ship,
+While an order waits for its payment, it can still change. The buttons above its items are:
+
+- **Change the items**: change a quantity or a unit price, remove a line, **Add a product**, choose another way to ship,
   then **Save the items**. Taxes, shipping and stock follow.
 - **Charges**: a price with no product behind it, such as gift wrapping or a rush fee. You say what the
   customer sees, how much each, how many, and how it is taxed.
@@ -79,10 +82,10 @@ again (see *Emails* below). Once an order is paid its items are settled; from th
 **Email it to the customer** to send the note as well.
 
 **Customer**: email, billing and shipping address, and what the customer answered at checkout under *Other
-details*. All can be corrected and saved.
+details*. **Edit** corrects any of it. The email and the phone number are links: a press writes or calls.
 
-**Account**: whose account the order is in. You can move a guest's order into a customer's account, or make
-an order a guest's.
+**Account**: whose account the order is in, with a link to the customer. **Change** moves a guest's order into a
+customer's account, or makes an order a guest's.
 
 **Emails**: **Send again** sends any of the order's emails once more.
 
@@ -128,7 +131,8 @@ shipment emails the customer its own tracking.
 
 ## Refunds
 
-A paid order has a **Refunds** section. A refund is built from what you are giving back:
+A paid order has a **Refunds** section, which says how much is left to refund. **Refund…** opens the form. A
+refund is built from what you are giving back:
 
 1. For each line, how many **items to refund**.
 2. Whether to **refund the shipping**.

@@ -22,6 +22,22 @@ describe( 'money', () => {
 		expect( money( '-3.456', 'EUR' ) ).toBe( '-3,46 €' );
 	} );
 
+	it( 'puts the minus before the sign', () => {
+		for ( const [ position, text ] of [
+			[ 'before', '-€9,00' ],
+			[ 'before_space', '-€ 9,00' ],
+			[ 'after', '-9,00€' ],
+		] as const ) {
+			window.orillacartMoney = {
+				...( window.orillacartMoney as NonNullable<
+					typeof window.orillacartMoney
+				> ),
+				position,
+			};
+			expect( money( '-9', 'EUR' ) ).toBe( text );
+		}
+	} );
+
 	it( 'shows another currency with its own decimals and code, as the storefront does', () => {
 		expect( currencyDecimals( 'JPY' ) ).toBe( 0 );
 		expect( money( '1500.4', 'JPY' ) ).toBe( '1.500 JPY' );

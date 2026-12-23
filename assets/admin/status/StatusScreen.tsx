@@ -7,6 +7,7 @@ import {
 } from '@wordpress/components';
 import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
+import { getQueryArg } from '@wordpress/url';
 
 import { errorMessage } from '../shared/api';
 import { type Check, fetchStatus, reportText, statusKeys } from './api';
@@ -22,6 +23,19 @@ const LABELS: Record< Check[ 'status' ], string > = {
 	recommended: __( 'Worth a look', 'orillacart' ),
 	critical: __( 'Needs fixing', 'orillacart' ),
 };
+
+/**
+ * Whether a check's link leads somewhere: Site Health sends its reader here, and here that is no way on.
+ *
+ * @param check The check.
+ */
+function leadsElsewhere( check: Check ): boolean {
+	return (
+		check.action_url !== '' &&
+		( check.action_url.includes( '#' ) ||
+			getQueryArg( check.action_url, 'page' ) !== 'orillacart-status' )
+	);
+}
 
 /**
  * Shop → Status: the shop's checks (as Site Health and `wp orillacart doctor` run them), then what the shop,
@@ -88,7 +102,7 @@ export function StatusScreen() {
 													onAnswer={ read.reload }
 												/>
 											) }
-										{ check.action_url !== '' && (
+										{ leadsElsewhere( check ) && (
 											<a href={ check.action_url }>
 												{ check.action_label }
 											</a>

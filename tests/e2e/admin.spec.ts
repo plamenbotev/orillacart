@@ -116,6 +116,7 @@ test.describe( 'The admin', () => {
 		await page
 			.getByRole( 'button', { name: `#${ second.number }` } )
 			.click();
+		await page.getByRole( 'button', { name: 'Change the items' } ).click();
 		await page
 			.getByRole( 'combobox', { name: 'Add a product' } )
 			.pressSequentially( 'E2E Hood' );
@@ -130,8 +131,7 @@ test.describe( 'The admin', () => {
 				.getByText( 'The items were changed.' )
 		).toBeVisible();
 		await expect(
-			// In the summary's table and in the items being edited.
-			page.getByRole( 'cell', { name: /E2E Hoodie – S/ } ).first()
+			page.getByRole( 'cell', { name: /E2E Hoodie – S/ } )
 		).toBeVisible();
 	} );
 
