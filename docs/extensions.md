@@ -54,6 +54,7 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   (`blockPattern()`); 29 since the shop's listing as shoppers find it (`catalog()`); 30 since finding orders
   (`Orders::search` with an `OrderQuery`); 39 since classes with attributes (`add()`);
   40 since work in the background (`jobs()`);
+  46 since parts of the shop's emails (`emailPart()`);
   41 since routes (`Rest\Route`) and staff rights (`staffRight()`);
   42 since being asked before a change (`Event\Asked`), the events of shipments, returns, invoices and customers,
   `CustomerSummary::$test`, screens in the Shop menu (`adminScreen()`), tables of the add-on's own (`tables()`),
@@ -1328,6 +1329,42 @@ reaches these and no other action: `{{ slot('order_paid', 7) }}` is an error, no
   emails about them, as `{order.courier.note}` in a text; the shop finds it in the editor under the extension's name. One
   on products can also be shown under each item of an order: the shop picks those on the Emails screen. Lists, maps and
   fields without `themes` are not offered.
+
+### Parts of the emails
+
+An add-on can have something to say in the shop's emails: the points an order earned, how to care for what was bought.
+It brings a part, and the owner puts it in an email under **Add**, where they want it
+([design 91](designs/91-extensions-parts-in-emails.md), version 46):
+
+```php
+$registry->emailPart(new class implements OrillaCart\Extension\Notifications\EmailPart {
+    public function id(): string { return 'acme_points'; }
+    public function title(): string { return __('Points earned', 'acme'); }
+    public function description(): string { return __('The points of the order.', 'acme'); }
+    public function addOn(): string { return 'Acme Loyalty'; }
+    public function about(): array { return [OrillaCart\Extension\Data\ShopRecord::Order]; }
+    public function pieces(OrillaCart\Extension\Notifications\ShownEmail $email): array
+    {
+        return $email->order === null ? [] : [
+            ['type' => 'text', 'text' => sprintf(__('This order earned <strong>%d points</strong>.', 'acme'), points_of($email->order))],
+            ['type' => 'button', 'text' => __('Spend them', 'acme'), 'url' => home_url('/points')],
+        ];
+    }
+    public function sites(): array { return []; }
+});
+```
+
+- **Pieces, not HTML.** The shop writes them as it writes its own, in the owner's colours and font, for every mail
+  program. `EmailPart::pieces()` lists the kinds. In a text escape what a person typed.
+- **`about()`** says which emails offer it (`Order`, `Customer`, `Product`), and it is told the number or id of those only.
+- **Links and pictures** go to the shop's own site, or to a host `sites()` names.
+- **It only reads**, and quickly: it runs for each email sent and each preview, in the language of the email. No request
+  to another server: an email may be written inside a transaction.
+- **An email never fails for it.** A part that throws or breaks a rule is left out whole, and the log says why. So is one
+  over 30 pieces or 32 KB. An email that names the part of an add-on no longer there goes out without it.
+
+The action `orillacart_email_after_order` stays for plugins, for HTML of their own; the owner moves or removes what they
+all print there as one part, "From extensions". Script extensions have parts alone.
 
 ## Addresses
 

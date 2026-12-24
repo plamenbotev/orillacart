@@ -46,6 +46,7 @@ final readonly class EmailEditor
         private EmailPreviews $previews,
         private EmailWording $wording,
         private EmailFields $fields,
+        private AddOnEmailParts $addOns,
         private Mailer $mailer,
         private Site $site,
         private ClockInterface $clock,
@@ -91,11 +92,11 @@ final readonly class EmailEditor
             EmailLayoutView::of($default),
             [...$this->labelled($message->values), ...$this->fields->declared($message->records)],
             $this->labelled($message->places),
-            array_map(function (string $part): EmailPartView {
+            [...array_map(function (string $part): EmailPartView {
                 [$label, $help] = EmailParts::described($part);
 
                 return new EmailPartView($part, $this->words->text($label), $this->words->text($help));
-            }, $message->parts),
+            }, $message->parts), ...$this->addOns->offered($message)],
             $message->needs->parts,
             $message->needs->places,
             $message->needs->values,

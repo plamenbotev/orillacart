@@ -18,5 +18,5 @@ interface AccountMail
 
     public function exists(string $email, string $loginUrl, string $lostPasswordUrl): void;
 
-    public function welcome(string $email, string $firstName, string $accountUrl): void;
+    public function welcome(int $customerId, string $email, string $firstName, string $accountUrl): void;
 }

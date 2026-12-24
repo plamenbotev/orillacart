@@ -22,6 +22,7 @@ use OrillaCart\Extension\Home\HomeContributor;
 use OrillaCart\Extension\Invoice\EInvoiceSender;
 use OrillaCart\Extension\Limit\RateLimit;
 use OrillaCart\Extension\Marketing\MailingList;
+use OrillaCart\Extension\Notifications\EmailPart;
 use OrillaCart\Extension\Order\FindsOrders;
 use OrillaCart\Extension\Order\OrderAction;
 use OrillaCart\Extension\Order\OrderColumn;
@@ -91,6 +92,8 @@ final class RegisteredParts
     public array $productBlocks = [];
     /** @var array<string, HomeContributor> */
     public array $homeContributors = [];
+    /** @var array<string, EmailPart> */
+    public array $emailParts = [];
     /** @var array<string, SiteBlock> */
     public array $siteBlocks = [];
     /** @var array<string, BlockPattern> */

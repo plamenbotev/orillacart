@@ -9,6 +9,7 @@ use OrillaCart\Notifications\Domain\Layout\ButtonPiece;
 use OrillaCart\Notifications\Domain\Layout\EmailLayout;
 use OrillaCart\Notifications\Domain\Layout\EmailPiece;
 use OrillaCart\Notifications\Domain\Layout\PartPiece;
+use OrillaCart\Notifications\Domain\Layout\PicturePiece;
 use OrillaCart\Notifications\Domain\Layout\TextPiece;
 use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shared\I18n\Translations;
@@ -16,6 +17,9 @@ use OrillaCart\Shared\I18n\Translations;
 /** One of the emails the shop sends: what it starts as, and what its pieces may show (design 90). */
 final readonly class EmailMessage
 {
+    /** Before the id of a part an add-on brings (AddOnEmailParts); none of the shop's own starts so. */
+    public const string ADD_ON = 'add-on-';
+
     /**
      * @param string                      $name   "order-shipped"
      * @param string                      $kind   the kind of email it is written for, "order_shipped"; two emails may be of
@@ -62,8 +66,14 @@ final readonly class EmailMessage
             }
         }
         foreach ($layout->parts() as $part) {
-            if (!\in_array($part, $this->parts, true)) {
+            // An add-on's is taken without asking the add-on, as its fields are.
+            if (!\in_array($part, $this->parts, true) && !($this->records !== [] && str_starts_with($part, self::ADD_ON))) {
                 throw new EmailRuleViolation('This email has no part "%s".', 'orillacart_email_part', values: [$part]);
+            }
+        }
+        foreach ($layout->all() as $piece) {
+            if ($piece instanceof PicturePiece && $piece->source !== null) {
+                throw new EmailRuleViolation('Choose the picture in the media library: an email names it by its "image".', 'orillacart_email_picture');
             }
         }
     }

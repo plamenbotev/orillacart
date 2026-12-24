@@ -36,6 +36,8 @@ final class Language
      * (design 86).
      * 9: `shop.cart`, the cart of the shopper whose page calls a route, with `needs: { cart: change }`; `assets` on the
      * slots of the checkout but the one before the order button, with `needs: { checkout: show }` (design 87).
+     * 10: `email_part`, something the extension says in the shop's emails, where the owner puts it (design 91). In its place the slot email_after_order is
+     * gone, taken back before any shop ran an extension: its HTML went into the emails past the part's rules.
      */
-    public const int VERSION = 9;
+    public const int VERSION = 10;
 }

@@ -128,6 +128,7 @@ use OrillaCart\Invoicing\Application\SendEInvoices;
 use OrillaCart\Invoicing\Infrastructure\Events\IssueInvoices;
 use OrillaCart\Newsletter\Application\Newsletter;
 use OrillaCart\Newsletter\Application\SyncSubscriber;
+use OrillaCart\Notifications\Application\AddOnEmailParts;
 use OrillaCart\Notifications\Application\CartReminders;
 use OrillaCart\Notifications\Application\EmailComposer;
 use OrillaCart\Notifications\Application\EmailFields;
@@ -473,6 +474,7 @@ final class TestShop
     public readonly EmailPreviews $emailPreviews;
     public readonly EmailWording $emailWording;
     public readonly EmailFields $emailFields;
+    public readonly AddOnEmailParts $addOnEmailParts;
     public readonly EmailComposer $emailComposer;
     /** What add-ons keep, for the values their fields give the emails. */
     public readonly InMemoryObjectStore $recordFields;
@@ -798,7 +800,7 @@ final class TestShop
         $writing = new RecordFieldWriting($this->recordFields, $accounts = new InMemoryAccounts(), $this->transactions, static fn(): never => throw new \LogicException('No field here is one shoppers filter by.'));
         $this->emailFields = new EmailFields(new RecordFields(new PluginStores($this->extensions, $this->recordFields, $writing, $accounts, $this->transactions, new SofiaCalendar(), $this->currencies, $this->logger), $this->recordFields, $writing, new SofiaCalendar(), $this->logger));
         $emailTemplates = new TwigRenderer(new EmailTwig($context, $twigFiles, $shopExtension)->create(), new SerializerFactory()->create(), $this->logger);
-        $this->emailComposer = new EmailComposer($emailTemplates, $this->emailWording, $this->emailLook, $this->emailFields, $this->emailSettings, $this->site = new FakeSite(), $this->contentTranslations, $this->emailPreviews);
+        $this->emailComposer = new EmailComposer($emailTemplates, $this->emailWording, $this->emailLook, $this->emailFields, $this->addOnEmailParts = new AddOnEmailParts($this->extensions, $this->site = new FakeSite(), $this->logger), $this->emailSettings, $this->site, $this->contentTranslations, $this->emailPreviews);
         $this->consignmentRecords = new InMemoryConsignmentRepository();
         $this->consignmentRecords->transactions = $this->transactions;
         $this->orderLookups->add(new ShipmentNumbers($this->consignmentRecords), new InvoiceNumbers($this->invoiceRecords), new CouponOrders($this->couponRecords, $this->redemptions), new ReturnedOrders($this->returnRecords));

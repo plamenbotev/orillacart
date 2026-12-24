@@ -103,6 +103,9 @@ An email is a subject and a list of **pieces**. Click one to change it, press **
   empty is left out, so "Your note: …" is not sent to someone who wrote none.
 - **Your extensions' fields** are among those values. An extension that keeps a courier's note on an order lets you
   write that note into the order's emails.
+- **Your extensions' own parts** stand under **Add** too, each with its extension's name, such as the points an order
+  earned. They link only to your site and to sites you granted the extension. One that fails is left out, and the email
+  still goes.
 - **Some things an email cannot go without**: the link that confirms an address, the code of a gift card, what the law
   asks for when an order is confirmed. Leave one out, and the editor says so under **Added when it is sent**, and the shop
   puts it at the end.

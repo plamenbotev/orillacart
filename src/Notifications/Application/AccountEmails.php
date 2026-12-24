@@ -35,10 +35,10 @@ final readonly class AccountEmails implements AccountMail
         $this->send($email, 'account-exists', ['login_url' => $loginUrl, 'lost_password_url' => $lostPasswordUrl]);
     }
 
-    public function welcome(string $email, string $firstName, string $accountUrl): void
+    public function welcome(int $customerId, string $email, string $firstName, string $accountUrl): void
     {
         if ($this->settings->load()->sends(EmailKind::AccountWelcome)) {
-            $this->send($email, 'account-welcome', ['first_name' => $firstName, 'account_url' => $accountUrl]);
+            $this->send($email, 'account-welcome', ['first_name' => $firstName, 'account_url' => $accountUrl, 'customer_id' => $customerId]);
         }
     }
 

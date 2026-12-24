@@ -26,7 +26,7 @@ final class CustomerMessages
                 ->subject(Text::of('[%s] Your account is ready', self::SITE))
                 ->title(Text::of('Welcome, %s', '{first_name}'))
                 ->text(Text::of('Your account is ready. In it you follow your orders, download what you bought and keep your addresses for next time.'))
-                ->button(Text::of('Go to your account'), 'account')),
+                ->button(Text::of('Go to your account'), 'account'), records: ['customer']),
             new EmailMessage('cart-reminder', EmailKind::CartReminder->value, [...$site, 'cart_total' => Text::of('What the cart comes to'), 'coupon_code' => Text::of('The code of the coupon the reminder offers'), 'coupon_description' => Text::of('What the coupon gives')], ['cart' => Text::of('The cart, as it was left'), ...$shop], [EmailParts::CART_ITEMS], static fn(EmailDraft $email): EmailDraft => $email
                 ->subject(Text::of('[%s] Your cart is waiting for you', self::SITE))
                 ->title(Text::of('Your cart is waiting for you'))
@@ -34,7 +34,7 @@ final class CustomerMessages
                 ->parts(EmailParts::CART_ITEMS)
                 ->text(Text::of('Use the code %1$s at checkout. %2$s The button below puts it in your cart.', '{coupon_code}', '{coupon_description}'))
                 ->button(Text::of('Back to your cart'), 'cart')
-                ->small(Text::of('You asked us at checkout to remind you of your cart. This is the only reminder we send for it.')), needs: new EmailNeeds(places: ['cart'])),
+                ->small(Text::of('You asked us at checkout to remind you of your cart. This is the only reminder we send for it.')), needs: new EmailNeeds(places: ['cart']), records: ['customer']),
             new EmailMessage('back-in-stock', EmailKind::BackInStock->value, [...$site, 'product_name' => Text::of('The product, with its choices')], ['product' => Text::of('The product’s page'), ...$shop], [], static fn(EmailDraft $email): EmailDraft => $email
                 ->subject(Text::of('[%1$s] %2$s is back in stock', self::SITE, '{product_name}'))
                 ->title(Text::of('It is back in stock'))

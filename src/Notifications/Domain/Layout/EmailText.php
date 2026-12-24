@@ -65,6 +65,18 @@ final class EmailText
     }
 
     /**
+     * Where the links of a cleaned text go.
+     *
+     * @return list<string>
+     */
+    public static function links(string $text): array
+    {
+        preg_match_all('/<a href="([^"]*)"/', $text, $found);
+
+        return array_map(static fn(string $address): string => html_entity_decode($address, \ENT_QUOTES | \ENT_HTML5, 'UTF-8'), $found[1]);
+    }
+
+    /**
      * The values the text names.
      *
      * @return list<string>

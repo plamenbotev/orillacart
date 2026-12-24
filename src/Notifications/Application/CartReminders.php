@@ -78,6 +78,7 @@ final readonly class CartReminders
                 'cart' => self::cart($reminder->cart, $this->shop->current()->currency),
                 'cart_url' => $this->links->reminderUrl($reminder->recoverToken, $coupon?->code),
                 'coupon' => $coupon === null ? null : ['code' => $coupon->code, 'description' => $coupon->description],
+                'customer_id' => $reminder->customerId,
             ]);
             if (!$this->mailer->send($email)) {
                 throw new EmailNotSent('The cart reminder was not sent: the mail system refused it.');

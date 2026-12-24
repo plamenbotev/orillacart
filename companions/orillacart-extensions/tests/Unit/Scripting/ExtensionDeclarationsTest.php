@@ -60,7 +60,12 @@ final class ExtensionDeclarationsTest extends TestCase
         yield 'a block in a frame beside a part of the checkout not asked for' => ['site_block "x" { title: "X", beside: { "checkout-items": "after" }, template: "x.html", assets: ["x.js"]; fn render(settings) { return {} } }', 'ask for it with needs: { checkout: show }'];
         yield 'a frame before the order button' => ['slot "checkout_before_place_order" { template: "x.html", assets: ["x.js"] }', 'no frame shows before the order button'];
         yield 'a frame next to the payment' => ['site_block "x" { title: "X", beside: { "checkout-shipping": "after" }, template: "x.html", assets: ["x.js"]; fn render(settings) { return {} } }', 'no frame stands next to the payment'];
-        yield 'a frame in an email' => ['slot "email_after_order" { template: "x.html", assets: ["x.js"] }', 'in an email'];
+        yield 'a part of an email about nothing' => ['email_part "x" { title: "X"; fn pieces(email) { return [] } }', 'says which emails it is for'];
+        yield 'a part of an email about what the shop has not' => ['email_part "x" { about: ["order", "cart"]; fn pieces(email) { return [] } }', 'says which emails it is for'];
+        yield 'a part of an email given the customer without asking' => ['email_part "x" { about: ["order", "customer"]; fn pieces(email) { return [] } }', 'ask for it with needs: { customers: read }'];
+        yield 'a part of an email that says nothing' => ['email_part "x" { about: "order" }', 'needs "fn pieces(…)"'];
+        yield 'HTML in an email' => ['slot "email_after_order" { template: "x.html" }', 'through an email_part'];
+        yield 'a frame on a receipt' => ['slot "receipt_after" { template: "x.html", assets: ["x.js"] }', 'on a receipt'];
         yield 'a frame with nothing to begin as' => ['site_block "x" { title: "X", assets: ["x.js"]; fn render(settings) { return {} } }', 'add template: "….html"'];
         yield 'a theme for what is in the page' => ['page "/x" { template: "x.html", theme: false } fn(request) { return {} }', 'theme is for a frame, which names assets'];
         yield 'a theme that is no yes or no' => ['page "/x" { template: "x.html", assets: ["x.js"], theme: "dark" } fn(request) { return {} }', 'theme is true or false'];

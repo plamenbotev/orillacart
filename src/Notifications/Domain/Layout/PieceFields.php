@@ -46,6 +46,17 @@ final class PieceFields
         return $text;
     }
 
+    /** Where a file of the web is; null where the piece says none. */
+    public function address(string $name): ?string
+    {
+        $url = $this->string($name, 2000);
+        if ($url === '') {
+            return null;
+        }
+
+        return preg_match('#^https?://#i', $url) === 1 ? EmailText::address($url) ?? throw $this->wrong($name) : throw $this->wrong($name);
+    }
+
     /** The name of a place or a part. */
     public function name(string $name): string
     {

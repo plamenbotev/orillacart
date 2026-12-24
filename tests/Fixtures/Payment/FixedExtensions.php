@@ -42,6 +42,8 @@ final class FixedExtensions implements InstalledExtensions
 
     /** @var list<\OrillaCart\Extension\Storefront\SiteBlock> */
     public array $siteBlocks = [];
+    /** @var list<\OrillaCart\Extension\Notifications\EmailPart> */
+    public array $emailParts = [];
 
     /** @var list<StaffRight> */
     public array $staffRights = [];
@@ -201,6 +203,11 @@ final class FixedExtensions implements InstalledExtensions
     public function productBlocks(): array
     {
         return [];
+    }
+
+    public function emailParts(): array
+    {
+        return $this->emailParts;
     }
 
     public function homeContributors(): array

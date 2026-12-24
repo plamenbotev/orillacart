@@ -107,6 +107,8 @@ final class Version
      * (Storefront\StandsBeside).
      * 45: the shopper's cart, read and changed in a route their page calls (Registry::shopperCart, Cart\ShopperCart),
      * and whether the page shown is the checkout (Storefront\Page::isCheckout).
+     * 46: parts of the add-on's own in the shop's emails, which the owner places (Registry::emailPart,
+     * Notifications\EmailPart, Notifications\ShownEmail).
      */
-    public const int CURRENT = 45;
+    public const int CURRENT = 46;
 }

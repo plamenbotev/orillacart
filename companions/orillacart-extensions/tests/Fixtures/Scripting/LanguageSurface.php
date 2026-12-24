@@ -23,7 +23,8 @@ final class LanguageSurface
     /**
      * The language as version 1 froze it, never rewritten: `language.txt` follows the code, and is as easy to edit
      * or delete as the code is, so what must not break is measured against this. Frozen anew on 2026-12-22, when
-     * design 83 took Twig out of extensions before any shop ran one (Language).
+     * design 83 took Twig out of extensions before any shop ran one (Language). The slot email_after_order left it on
+     * 2026-12-24, before any shop ran one still: extensions speak in the emails through email_part (design 91).
      */
     public const string FIRST = __DIR__ . '/language-1.txt';
 

@@ -19,6 +19,7 @@ use OrillaCart\Extension\Event\EventDeclaration;
 use OrillaCart\Extension\Home\HomeContributor;
 use OrillaCart\Extension\Invoice\EInvoiceSender;
 use OrillaCart\Extension\Marketing\MailingList;
+use OrillaCart\Extension\Notifications\EmailPart;
 use OrillaCart\Extension\Order\FindsOrders;
 use OrillaCart\Extension\Order\OrderAction;
 use OrillaCart\Extension\Order\OrderColumn;
@@ -160,6 +161,13 @@ interface InstalledExtensions
      * @return list<HomeContributor>
      */
     public function homeContributors(): array;
+
+    /**
+     * What add-ons say in the shop's emails, by id (extension API 46).
+     *
+     * @return list<EmailPart>
+     */
+    public function emailParts(): array;
 
     /**
      * Add-ons' blocks for the whole site, by id (extension API 24).

@@ -520,7 +520,7 @@ final readonly class CustomerService
     public function welcome(int $id): CustomerView
     {
         $customer = $this->customer($id);
-        $this->accountMail->welcome($customer->email, $customer->firstName, $this->links->accountUrl());
+        $this->accountMail->welcome($id, $customer->email, $customer->firstName, $this->links->accountUrl());
 
         return $customer;
     }
@@ -538,7 +538,7 @@ final readonly class CustomerService
         if (!$joined) {
             $this->accounts->logIn($id);
         }
-        $this->accountMail->welcome($account->email(), $account->firstName(), $this->links->accountUrl());
+        $this->accountMail->welcome($id, $account->email(), $account->firstName(), $this->links->accountUrl());
 
         return $this->account($id);
     }

@@ -129,6 +129,8 @@ export interface EmailPart {
 	name: string;
 	label: string;
 	help: string;
+	/** The extension that brings it; null for the shop's own. */
+	extension: string | null;
 }
 
 /** One text of an email in another of the site's languages. */

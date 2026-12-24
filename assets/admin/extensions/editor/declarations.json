@@ -205,6 +205,17 @@
         "blocks": [],
         "functions": []
     },
+    "email_part": {
+        "options": [
+            "title",
+            "description",
+            "about"
+        ],
+        "blocks": [],
+        "functions": [
+            "pieces"
+        ]
+    },
     "mailing_list": {
         "options": [
             "name"

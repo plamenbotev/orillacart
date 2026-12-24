@@ -33,7 +33,7 @@ final class RecordingAccountMail implements AccountMail, AccountLinks
         });
     }
 
-    public function welcome(string $email, string $firstName, string $accountUrl): void
+    public function welcome(int $customerId, string $email, string $firstName, string $accountUrl): void
     {
         // The confirming emails go whatever the settings say: an account is not made without them.
         if (!$this->sends(EmailKind::AccountWelcome)) {

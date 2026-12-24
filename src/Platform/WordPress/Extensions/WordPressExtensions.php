@@ -54,6 +54,7 @@ use OrillaCart\Extension\Limit\RateLimit;
 use OrillaCart\Extension\Log;
 use OrillaCart\Extension\Marketing\MailingList;
 use OrillaCart\Extension\Markup\Markup;
+use OrillaCart\Extension\Notifications\EmailPart;
 use OrillaCart\Extension\Notifications\Emails;
 use OrillaCart\Extension\Order\CreatesOrders;
 use OrillaCart\Extension\Order\FindsOrders;
@@ -465,6 +466,20 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         \assert($templates instanceof Templates);
 
         return $templates;
+    }
+
+    public function emailPart(EmailPart $part): void
+    {
+        if ($this->accepts('email part', $part->id(), $this->parts->emailParts[$part->id()] ?? null, $part)) {
+            $this->parts->emailParts[$part->id()] = $part;
+        }
+    }
+
+    public function emailParts(): array
+    {
+        $this->collect();
+
+        return array_values($this->parts->emailParts);
     }
 
     public function homeContributor(HomeContributor $contributor): void

@@ -1082,7 +1082,7 @@ function GrantDialog( {
 									<>
 										{ ' ' }
 										{ __(
-											'(its pages, pictures and videos show in the extension; that site learns your visitors’ network addresses)',
+											'(its pages, pictures and videos show in the extension, and its parts of your emails may link there; that site learns your visitors’ network addresses)',
 											'orillacart'
 										) }
 									</>

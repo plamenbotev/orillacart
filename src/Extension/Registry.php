@@ -38,6 +38,7 @@ use OrillaCart\Extension\Limit\Limits;
 use OrillaCart\Extension\Limit\RateLimit;
 use OrillaCart\Extension\Marketing\MailingList;
 use OrillaCart\Extension\Markup\Markup;
+use OrillaCart\Extension\Notifications\EmailPart;
 use OrillaCart\Extension\Notifications\Emails;
 use OrillaCart\Extension\Order\CreatesOrders;
 use OrillaCart\Extension\Order\FindsOrders;
@@ -183,6 +184,9 @@ interface Registry
 
     /** Figures and "Needs you" lines on the Home screen (version 20). */
     public function homeContributor(HomeContributor $contributor): void;
+
+    /** Something the add-on says in the shop's emails, where the owner puts it. Since version 46. */
+    public function emailPart(EmailPart $part): void;
 
     /** A block for anywhere on the site, with settings the owner fills. Since version 24. */
     public function siteBlock(SiteBlock $block): void;

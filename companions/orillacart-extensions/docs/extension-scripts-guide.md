@@ -879,6 +879,42 @@ pattern "hero" { title: "Hero with a button", categories: ["banner"], file: "pat
   (a block prints its attributes as it likes, and the page then runs shortcodes) is left out, as cleaned.
 - A `mailing_list` is a list the newsletter sign-up can subscribe to. `subscriber` has `email` and `name`.
 
+### Parts of the emails
+
+```
+email_part "points" {
+  title: "Points earned"
+  description: "The points an order earned, and where to spend them"
+  about: "order"
+  fn pieces(email) {
+    let points = email.order == null ? null : fields.get("order", email.order, "points")
+    if points == null or email.for_shop { return [] }
+    return [
+      { type: "heading", level: 2, text: "Thank you" },
+      { type: "text", text: "This order earned <strong>" ~ points ~ " points</strong>." }
+    ]
+  }
+}
+```
+
+A part is something the extension says in the shop's emails. The owner finds it under **Add** in an email's editor, with
+the extension's name beside it, and puts it where it belongs, or nowhere.
+
+- **`about`**: `"order"`, `"customer"`, `"product"` or a list. Emails about any of these offer the part. `"customer"` needs
+  `customers: read`.
+- **`email`** is `{ kind, order, customer, product, for_shop, preview }`: which email it is (`"order_shipped"`), the
+  order's number, the customer's and the product's id (null where the part is not about them or the email has none),
+  whether it is the shop's own copy, and whether the owner is only looking: a preview may have no customer or order, and
+  a part can then say an example.
+- **`pieces`** answers a list of pieces, never HTML: `text`, `heading`, `list`, `button`, `picture`, `columns`, `line` and
+  `space`, up to 30. The shop writes them in the owner's look. `[]` says nothing. A text takes `<strong>`, `<em>`, `<u>`,
+  `<s>`, `<br>` and links; `html.escape` what a person typed.
+- **Links and pictures** are of the shop's site, or of the hosts under `needs: { embed: [...] }` the manager granted. A
+  picture is one of the media library (`image: 12`) or an address (`src: "https://…"`).
+- **It only reads.** A function that changes the shop or calls another site is refused there: keep what the email needs
+  before, in a field or an object.
+- **What breaks is left out**: the email goes without the part, and the log says why.
+
 ## 9. Routes and pages
 
 ```
@@ -1148,7 +1184,6 @@ admin screen); past them the render fails.
   | `checkout_before_details`, `checkout_after_details`, `checkout_after_billing`, `checkout_after_shipping`, `checkout_before_place_order` | `[]`                                                                                                                     |
   | `account_after`                                                                                      | `[section, customer]`: the section shown (`orders`, `order`, `downloads`, `addresses`, `emails`, `wishlist`, `assistants`, `tax-exemptions`; null for a visitor) and the customer viewing, `{ id, email, first_name, last_name }` |
   | `receipt_after`                                                                                      | `[order_number]`                                                                                                         |
-  | `email_after_order`                                                                                  | `[order_number, for_shop]`: `for_shop` is true in the shop's own copy of the email                                       |
 
 - **Extensions add to pages; they do not replace them.** An extension adds to the shop's pages through slots and
   blocks only: it does not replace the shop's templates, and it adds nothing to their data. A theme still

@@ -1930,6 +1930,16 @@ email's words and layout in the block editor; the Twig box goes.
 | ✅ | 1375 | P2 | The fields extensions add to orders, products and customers are values an email can name | |
 | ✅ | 1376 | P3 | An order's items in an email show the products' extension fields the shop picks | |
 
+**Extensions' parts in the emails ([design 91](docs/designs/91-extensions-parts-in-emails.md)), agreed 2026-12-24:** what an
+extension has to say in an email, placed by the owner.
+
+| | No. | Priority | What | Commit |
+|---|---|---|---|---|
+| ✅ | 1377 | P2 | Add-ons bring parts to the emails (API 46): pieces the shop writes in its look, with links and pictures only of the shop's site and the sites named; one that fails is left out | |
+| ✅ | 1378 | P2 | `email_part` in extension scripts (language 10): it only reads, and links to the sites the manager granted | |
+| ✅ | 1379 | P3 | The email editor offers extensions' parts with the extension's name | |
+| ✅ | 1380 | P2 | The slot `email_after_order` is gone from extension scripts: they speak in the emails through `email_part` alone, by its rules | |
+
 ## Deliberately not carried over
 
 Per-file prices and choosing which files to buy; download limits multiplied by quantity; editing the country list (ISO

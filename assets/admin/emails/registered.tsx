@@ -33,7 +33,7 @@ import {
 import { dispatch, useDispatch, useSelect } from '@wordpress/data';
 import { useEffect, useState } from '@wordpress/element';
 import { addFilter } from '@wordpress/hooks';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import {
 	button as buttonIcon,
 	columns as columnsIcon,
@@ -1127,7 +1127,14 @@ export function offerParts( parts: EmailPart[] ) {
 	parts.forEach( ( part, at ) =>
 		registerBlockVariation( type, {
 			name: part.name,
-			title: part.label,
+			title: part.extension
+				? sprintf(
+						/* translators: 1: what a part of an email shows, 2: the extension that brings it */
+						__( '%1$s – %2$s', 'orillacart' ),
+						part.label,
+						part.extension
+					)
+				: part.label,
 			description: part.help,
 			attributes: { part: part.name },
 			isDefault: at === 0,

@@ -56,6 +56,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'product_block' => ['name' => true, 'props' => ['title', 'description', 'beside', 'template', 'assets', 'theme'], 'functions' => ['render' => 2], 'required' => ['render']],
         'site_block' => ['name' => true, 'props' => ['title', 'description', 'beside', 'settings', 'inner', 'editor', 'template', 'assets', 'theme'], 'functions' => ['render' => 2], 'required' => ['render']],
         'pattern' => ['name' => true, 'props' => ['title', 'description', 'categories', 'file']],
+        'email_part' => ['name' => true, 'props' => ['title', 'description', 'about'], 'functions' => ['pieces' => 1], 'required' => ['pieces']],
         'mailing_list' => ['name' => true, 'props' => ['name'], 'functions' => ['subscribe' => 1, 'unsubscribe' => 1, 'forget' => 1], 'required' => ['subscribe', 'unsubscribe']],
         'route' => ['name' => true, 'props' => ['who', 'tool', 'title', 'description', 'input', 'risk', 'limit', 'cache', 'right', 'headers'], 'handler' => 1, 'handler_required' => true],
         'page' => ['name' => true, 'props' => ['template', 'title', 'assets', 'theme'], 'handler' => 1, 'handler_required' => true],
@@ -70,7 +71,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'test' => ['name' => true, 'props' => ['http', 'now', 'settings', 'shop'], 'handler' => 0, 'handler_required' => true],
     ];
 
-    /** The slots a frame may show in: not the checkout's, the account's or the receipt's, nor an email's (design 83). */
+    /** The slots a frame may show in: not the one before the order button, the account's or the receipt's (design 83). */
     private const array FRAMED_SLOTS = ['product_before_form', 'product_after_form', 'product_after_details', 'cart_before', 'cart_after_totals', 'cart_after', 'checkout_before_details', 'checkout_after_details', 'checkout_after_billing', 'checkout_after_shipping'];
 
     /**
@@ -161,6 +162,11 @@ final readonly class ExtensionDeclarations implements DeclarationRules
                 $findings[] = self::finding($declaration, \sprintf('%s %s: ask for it with needs: { %s } in the extension', Compiler::label($declaration->kind, $declaration->words, $declaration->name), $money[1], str_replace(':', ': ', $money[0])));
             }
         }
+        foreach ($program->declarations as $declaration) {
+            if ($declaration->kind === 'email_part' && \in_array('customer', self::recordsOf($declaration) ?? [], true) && !\in_array('customers:read', $needs, true)) {
+                $findings[] = self::finding($declaration, \sprintf('%s is given the customer\'s id: ask for it with needs: { customers: read } in the extension', Compiler::label($declaration->kind, $declaration->words, $declaration->name)));
+            }
+        }
         if (!\in_array('checkout:show', $needs, true)) {
             foreach ($program->declarations as $declaration) {
                 if (self::isFramedOnTheCheckout($declaration)) {
@@ -176,6 +182,19 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         }
 
         return $findings;
+    }
+
+    /**
+     * The shop's records an email_part says it is about; null when it names none, or what is none.
+     *
+     * @return non-empty-list<string>|null
+     */
+    private static function recordsOf(Declaration $declaration): ?array
+    {
+        $about = $declaration->props['about'] ?? null;
+        $records = array_map(static fn(mixed $item): string => $item instanceof Str ? $item->value : '', $about instanceof ListLit ? $about->items : [$about]);
+
+        return $records !== [] && array_diff($records, self::OWNERS) === [] ? array_values($records) : null;
     }
 
     /** Whether it says itself that its frame shows on the checkout: a slot of it, or a place beside a block of it. */
@@ -289,6 +308,9 @@ final readonly class ExtensionDeclarations implements DeclarationRules
                 $findings[] = self::finding($template, \sprintf('%s: template is a path in the extension\'s templates folder in quotes, such as "card.html" (lowercase letters, digits, _, ., - and /, no ".." and no "./")', $label));
             }
         }
+        if ($declaration->kind === 'email_part' && self::recordsOf($declaration) === null) {
+            $findings[] = self::finding($declaration->props['about'] ?? $declaration, \sprintf('%s says which emails it is for: about: "order", "customer" or "product", or a list of them', $label));
+        }
         if ($declaration->kind === 'extension' && isset($declaration->props['language'])) {
             $written = $declaration->props['language'];
             $version = $written instanceof Literal && \is_int($written->value) ? $written->value : null;
@@ -356,7 +378,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
             $findings[] = self::finding($files, \sprintf('%s: what names assets shows in a frame, which begins as a template: add template: "….html"', $label));
         }
         if ($declaration->kind === 'slot' && $declaration->name !== null && isset(ScriptReference::SLOTS[$declaration->name]) && !\in_array($declaration->name, self::FRAMED_SLOTS, true)) {
-            $findings[] = self::finding($files, \sprintf('%s: no frame shows before the order button, in the account, on a receipt or in an email: leave out assets, or use %s', $label, implode(', ', self::FRAMED_SLOTS)));
+            $findings[] = self::finding($files, \sprintf('%s: no frame shows before the order button, in the account or on a receipt: leave out assets, or use %s', $label, implode(', ', self::FRAMED_SLOTS)));
         }
         if ($declaration->kind === 'site_block' && isset($declaration->props['inner'])) {
             $findings[] = self::finding($files, \sprintf('%s: a block in a frame holds no blocks of the page: leave out inner, or assets', $label));
@@ -437,7 +459,11 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         }
         if ($declaration->kind === 'slot' && $name !== null && !isset(ScriptReference::SLOTS[$name])) {
             $near = self::nearest($name, array_keys(ScriptReference::SLOTS));
-            $findings[] = self::finding($declaration, \sprintf('The storefront has no slot "%s"%s', $name, $near === null ? '' : \sprintf(': did you mean "%s"?', $near)));
+            $findings[] = self::finding($declaration, \sprintf('The storefront has no slot "%s"%s', $name, match (true) {
+                str_starts_with($name, 'email') => ': an extension speaks in the shop\'s emails through an email_part, which the owner places',
+                $near === null => '',
+                default => \sprintf(': did you mean "%s"?', $near),
+            }));
         }
 
         return $findings;

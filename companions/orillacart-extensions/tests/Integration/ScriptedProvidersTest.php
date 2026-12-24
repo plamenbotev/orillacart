@@ -241,6 +241,7 @@ final class ScriptedProvidersTest extends RestTestCase
               label: "Sent to the warehouse"
               fn find(text) { return text starts with "W-" ? [num(text|slice(2))] : [] }
             }
+            email_part "points" { title: "Points", description: "What the order earned", about: "order"; fn pieces(email) { return [{ type: "text", text: "Order " ~ email.order ~ " earned points" }] } }
             home "warehouse_home" {
               fn tiles() { return [home.tile("Pallets", "12", "ready", "orders")] }
               fn needs_you() { return [home.line("A pallet waits", "orders", "info")] }
@@ -322,6 +323,12 @@ final class ScriptedProvidersTest extends RestTestCase
         $filter = $this->provider('warehouse_sent');
         self::assertInstanceOf(\OrillaCartExtensions\Packages\Application\Adapters\ScriptedFilter::class, $filter);
         self::assertSame(['Sent to the warehouse', true, [100], []], [$filter->label(), $filter->searches(), $filter->findOrders('W-100'), $filter->findOrders('nope')]);
+
+        $part = $this->provider('scripted_points');
+        self::assertInstanceOf(\OrillaCartExtensions\Packages\Application\Adapters\ScriptedEmailPart::class, $part);
+        self::assertSame(['Points', 'What the order earned', 'Scripted providers (scripted)'], [$part->title(), $part->description(), $part->addOn()]);
+        self::assertSame([\OrillaCart\Extension\Data\ShopRecord::Order], $part->about());
+        self::assertSame([['type' => 'text', 'text' => 'Order 12 earned points']], $part->pieces(new \OrillaCart\Extension\Notifications\ShownEmail('order_shipped', 12)));
 
         $home = $this->provider('warehouse_home');
         self::assertInstanceOf(\OrillaCartExtensions\Packages\Application\Adapters\ScriptedHomeContributor::class, $home);

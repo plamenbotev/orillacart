@@ -9,7 +9,8 @@ import {
 	withTexts,
 	wordsOf,
 } from '../pieces';
-import { registerEmailBlocks } from '../registered';
+import { getBlockVariations } from '@wordpress/blocks';
+import { offerParts, registerEmailBlocks } from '../registered';
 
 const PIECES: EmailPiece[] = [
 	{
@@ -129,9 +130,33 @@ it( 'says what is not finished', () => {
 	] );
 } );
 
+it( 'names the extension beside a part it brings', () => {
+	const part = { help: '', extension: null };
+	offerParts( [
+		{ ...part, name: 'order-items', label: 'Items' },
+		{
+			...part,
+			name: 'add-on-loyalty_points',
+			label: 'Points',
+			extension: 'Loyalty',
+		},
+	] );
+	expect(
+		( getBlockVariations( 'orillacart-email/part' ) ?? [] ).map(
+			( { title } ) => title
+		)
+	).toEqual( [ 'Items', 'Points – Loyalty' ] );
+	const piece: EmailPiece[] = [
+		{ type: 'part', part: 'add-on-loyalty_points' },
+	];
+	expect( toPieces( toBlocks( piece ) ) ).toEqual( piece );
+} );
+
 it( 'names what comes at the end of the email because it lacks it', () => {
 	const content = {
-		parts: [ { name: 'legal-texts', label: 'Terms', help: '' } ],
+		parts: [
+			{ name: 'legal-texts', label: 'Terms', help: '', extension: null },
+		],
 		places: [ { name: 'link', label: 'The link', extension: null } ],
 		values: [ { name: 'note', label: 'The note', extension: null } ],
 		needs_parts: [ 'legal-texts' ],

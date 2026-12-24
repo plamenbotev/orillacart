@@ -1,4 +1,4 @@
-version 45
+version 46
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -703,9 +703,25 @@ OrillaCart\Extension\Markup\TakenOut::$line: int readonly
 OrillaCart\Extension\Markup\TakenOut::$runs: bool readonly
 OrillaCart\Extension\Markup\TakenOut::$why: string readonly
 OrillaCart\Extension\Markup\TakenOut::__construct(int $line, string $why, bool $runs = optional): mixed
+OrillaCart\Extension\Notifications\EmailPart is interface
+OrillaCart\Extension\Notifications\EmailPart::about(): array
+OrillaCart\Extension\Notifications\EmailPart::addOn(): string
+OrillaCart\Extension\Notifications\EmailPart::description(): string
+OrillaCart\Extension\Notifications\EmailPart::id(): string
+OrillaCart\Extension\Notifications\EmailPart::pieces(OrillaCart\Extension\Notifications\ShownEmail $email): array
+OrillaCart\Extension\Notifications\EmailPart::sites(): array
+OrillaCart\Extension\Notifications\EmailPart::title(): string
 OrillaCart\Extension\Notifications\Emails is interface
 OrillaCart\Extension\Notifications\Emails::check(string $to, string $subject, string $html, ?string $replyTo = optional): void
 OrillaCart\Extension\Notifications\Emails::send(string $to, string $subject, string $html, ?string $replyTo = optional): bool
+OrillaCart\Extension\Notifications\ShownEmail is final readonly class
+OrillaCart\Extension\Notifications\ShownEmail::$customerId: ?int readonly
+OrillaCart\Extension\Notifications\ShownEmail::$forShop: bool readonly
+OrillaCart\Extension\Notifications\ShownEmail::$kind: string readonly
+OrillaCart\Extension\Notifications\ShownEmail::$order: ?int readonly
+OrillaCart\Extension\Notifications\ShownEmail::$preview: bool readonly
+OrillaCart\Extension\Notifications\ShownEmail::$productId: ?int readonly
+OrillaCart\Extension\Notifications\ShownEmail::__construct(string $kind, ?int $order = optional, ?int $customerId = optional, ?int $productId = optional, bool $forShop = optional, bool $preview = optional): mixed
 OrillaCart\Extension\Order\CreatesOrders is interface
 OrillaCart\Extension\Order\CreatesOrders::create(OrillaCart\Extension\Order\NewOrderRequest $request): OrillaCart\Extension\Order\OrderSummary
 OrillaCart\Extension\Order\CreatesOrders::quote(OrillaCart\Extension\Order\NewOrderRequest $request): OrillaCart\Extension\Order\OrderQuote
@@ -1024,6 +1040,7 @@ OrillaCart\Extension\Registry::categories(): OrillaCart\Extension\Catalog\Catego
 OrillaCart\Extension\Registry::checkoutField(OrillaCart\Extension\Checkout\CheckoutField $field): void
 OrillaCart\Extension\Registry::customers(): OrillaCart\Extension\Customer\Customers
 OrillaCart\Extension\Registry::eInvoiceSender(OrillaCart\Extension\Invoice\EInvoiceSender $sender): void
+OrillaCart\Extension\Registry::emailPart(OrillaCart\Extension\Notifications\EmailPart $part): void
 OrillaCart\Extension\Registry::emails(): OrillaCart\Extension\Notifications\Emails
 OrillaCart\Extension\Registry::event(OrillaCart\Extension\Event\EventDeclaration $event): void
 OrillaCart\Extension\Registry::events(): OrillaCart\Extension\Event\Events

@@ -23,7 +23,7 @@ final class AccountEmailsTest extends TestCase
 
     public function testANewAccountIsWelcomedWithTheWayToIt(): void
     {
-        $this->emails->welcome('ada@example.com', 'Ada', 'https://shop.test/account/');
+        $this->emails->welcome(7, 'ada@example.com', 'Ada', 'https://shop.test/account/');
 
         self::assertSame(['ada@example.com: [Lamp Shop] Your account is ready'], $this->shop->mail->summary());
         self::assertStringContainsString('Welcome, Ada', $this->shop->mail->emails[0]->html);
@@ -35,7 +35,7 @@ final class AccountEmailsTest extends TestCase
     {
         $this->shop->emailSettings->save(new EmailSettings(disabled: [EmailKind::AccountWelcome]));
 
-        $this->emails->welcome('ada@example.com', 'Ada', 'https://shop.test/account/');
+        $this->emails->welcome(7, 'ada@example.com', 'Ada', 'https://shop.test/account/');
 
         self::assertSame([], $this->shop->mail->summary());
     }

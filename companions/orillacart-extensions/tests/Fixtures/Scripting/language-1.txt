@@ -442,7 +442,6 @@ slot checkout_after_details
 slot checkout_after_shipping
 slot checkout_before_details
 slot checkout_before_place_order
-slot email_after_order
 slot product_after_details
 slot product_after_form
 slot product_before_form

@@ -36,7 +36,7 @@ abstract class AccountMailContract extends TestCase
         $mail->confirm(self::TO, 'Grace', 'https://shop.example.org/account/?orillacart_account=abc', new \DateTimeImmutable('+1 day'));
         $mail->confirm(self::TO, 'Grace', 'https://shop.example.org/account/?orillacart_account=abc', new \DateTimeImmutable('+1 day'), invited: true);
         $mail->exists(self::TO, 'https://shop.example.org/wp-login.php', 'https://shop.example.org/wp-login.php?action=lostpassword');
-        $mail->welcome(self::TO, 'Grace', 'https://shop.example.org/account/');
+        $mail->welcome(7, self::TO, 'Grace', 'https://shop.example.org/account/');
         $this->sendQueued();
 
         self::assertSame([self::TO, self::TO, self::TO, self::TO], $this->ours());
@@ -48,7 +48,7 @@ abstract class AccountMailContract extends TestCase
         $this->inTransaction(static fn() => $mail->exists(self::TO, 'https://shop.example.org/wp-login.php', 'https://shop.example.org/wp-login.php?action=lostpassword'));
         try {
             $this->inTransaction(static function () use ($mail): void {
-                $mail->welcome(self::TO, 'Grace', 'https://shop.example.org/account/');
+                $mail->welcome(7, self::TO, 'Grace', 'https://shop.example.org/account/');
 
                 throw new \DomainException('The account could not be saved.');
             });
@@ -64,7 +64,7 @@ abstract class AccountMailContract extends TestCase
     {
         $this->switchOff(EmailKind::AccountWelcome);
         $mail = $this->mail();
-        $mail->welcome(self::TO, 'Grace', 'https://shop.example.org/account/');
+        $mail->welcome(7, self::TO, 'Grace', 'https://shop.example.org/account/');
         $mail->confirm(self::TO, 'Grace', 'https://shop.example.org/account/?orillacart_account=abc', new \DateTimeImmutable('+1 day'));
         $this->sendQueued();
 

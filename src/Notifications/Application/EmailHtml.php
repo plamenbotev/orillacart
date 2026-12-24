@@ -127,7 +127,7 @@ final readonly class EmailHtml
 
     private function picture(PicturePiece $piece, int $width): string
     {
-        $source = ($this->pictures)($piece->image);
+        $source = $piece->source ?? ($this->pictures)($piece->image);
         if ($source === null) {
             return '';
         }

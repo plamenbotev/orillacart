@@ -117,8 +117,12 @@ final readonly class EmailFields
         return $values;
     }
 
-    /** @param array<string, mixed> $context */
-    private static function id(string $record, array $context): ?int
+    /**
+     * The record the email is about, by its kind: "order", "customer", "product".
+     *
+     * @param array<string, mixed> $context what the email is written with
+     */
+    public static function id(string $record, array $context): ?int
     {
         $order = $context['order'] ?? null;
         $id = match ($record) {

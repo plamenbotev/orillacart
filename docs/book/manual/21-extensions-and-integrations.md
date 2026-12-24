@@ -93,7 +93,7 @@ does not take the checkout down with it: where it fails, the shop goes on withou
 
 An extension can add, each under its own name: a shipping or payment method; a tile on **Home**; fields on
 products, orders and customers, with columns and filters in their lists and their exports; a page in the
-**Shop** menu; blocks and pages on the storefront; tools for the AI assistant.
+**Shop** menu; blocks and pages on the storefront; parts you place in your emails (Chapter 16); tools for the AI assistant.
 
 What an extension prints on your pages is cleaned as it is printed: it cannot bring scripts of its own onto a
 page, except files you allowed it to serve.

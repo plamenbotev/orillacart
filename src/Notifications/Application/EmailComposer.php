@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Notifications\Application;
 
+use OrillaCart\Notifications\Application\Dto\EmailPartView;
 use OrillaCart\Notifications\Application\Messages\EmailMessage;
 use OrillaCart\Notifications\Application\Messages\EmailParts;
 use OrillaCart\Notifications\Domain\EmailLook;
@@ -28,6 +29,7 @@ final readonly class EmailComposer
         private EmailWording $wording,
         private EmailLookRepository $looks,
         private EmailFields $fields,
+        private AddOnEmailParts $addOns,
         private EmailSettingsRepository $settings,
         private Site $site,
         private ContentTranslations $translations,
@@ -60,9 +62,11 @@ final readonly class EmailComposer
         [$values, $parts] = $this->drawn(
             [...array_values(array_filter($named, static fn(string $name): bool => isset($message->values[$name]))), ...array_map(static fn(string $place): string => "to_{$place}", $layout->places())],
             array_values(array_filter($named, static fn(string $name): bool => str_contains($name, '.'))),
-            $previewing ? $message->parts : $layout->parts(),
+            $previewing ? $message->parts : array_values(array_intersect($layout->parts(), $message->parts)),
             $context,
         );
+        $brought = $previewing ? array_map(static fn(EmailPartView $part): string => $part->name, $this->addOns->offered($message)) : array_values(array_diff($layout->parts(), $message->parts));
+        $parts += $this->addOns->drawn($brought, $message, $look, $context, $previewing);
         if ($previewing) {
             $this->previews->drew($parts);
         }

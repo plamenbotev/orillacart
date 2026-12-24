@@ -14,5 +14,7 @@ final readonly class EmailPartView
         public string $name,
         public string $label,
         public string $help,
+        /** The extension that brings it; null for the shop's own. */
+        public ?string $extension = null,
     ) {}
 }

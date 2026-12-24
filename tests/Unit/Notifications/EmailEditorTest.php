@@ -15,8 +15,11 @@ use OrillaCart\Extension\Data\Kind;
 use OrillaCart\Extension\Data\RecordField;
 use OrillaCart\Extension\Data\ShopRecord;
 use OrillaCart\Extension\Data\StoreDeclaration;
+use OrillaCart\Extension\Notifications\EmailPart;
+use OrillaCart\Extension\Notifications\ShownEmail;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Notifications\Application\Dto\EmailItemView;
+use OrillaCart\Notifications\Application\Dto\EmailPartView;
 use OrillaCart\Notifications\Application\Dto\EmailValueView;
 use OrillaCart\Notifications\Application\Dto\EmailWords;
 use OrillaCart\Notifications\Application\Dto\PreviewEmail;
@@ -70,7 +73,7 @@ final class EmailEditorTest extends TestCase
         $low = new LowStockAlerts(new LowStock($shop->productRecords, new StockItemNames($shop->productRecords, $shop->content), $shop->stock, $shop->stockrooms, $shop->settingsService), $alerted, $shop->emailSettings, $shop->writer, $shop->mail, $shop->logger);
         $samples = new EmailSamples($shop->emails, $low, $shop->cartReminders, $shop->orders, $shop->writer, $shop->site, $shop->clock, $this->authorization);
         $words = new GettextTranslations(fn(string $english): string => $this->shop->words[$this->shop->languages->current()][$english] ?? $english);
-        $this->editor = new EmailEditor($shop->editedEmails, $samples, $shop->emailPreviews, $shop->emailWording, $shop->emailFields, $shop->mail, $shop->site, $shop->clock, $words, $shop->languages, $shop->contentTranslations, $shop->transactions, $shop->translationPackages);
+        $this->editor = new EmailEditor($shop->editedEmails, $samples, $shop->emailPreviews, $shop->emailWording, $shop->emailFields, $shop->addOnEmailParts, $shop->mail, $shop->site, $shop->clock, $words, $shop->languages, $shop->contentTranslations, $shop->transactions, $shop->translationPackages);
     }
 
     public function testEveryEmailShowsAsItComesAndMayBeSavedAsItIs(): void
@@ -211,6 +214,28 @@ final class EmailEditorTest extends TestCase
         self::assertSame([$id], [...$packages->ids()]);
         self::assertSame([self::SUBJECT, 'On its way, {first_name}', 'See it'], array_map(static fn($string): string => $string->value, $packages->package($id)->strings ?? []));
         self::assertNull($packages->package(EmailTranslations::id('order-received')), 'the plugin\'s own are translated with it');
+    }
+
+    public function testAnExtensionsPartStandsWhereTheShopPutsItWithTheNumberOfTheOrder(): void
+    {
+        $order = $this->place();
+        $part = self::createStub(EmailPart::class);
+        $part->method('id')->willReturn('loyalty_points');
+        $part->method('title')->willReturn('Points');
+        $part->method('addOn')->willReturn('Loyalty');
+        $part->method('about')->willReturn([ShopRecord::Order]);
+        $part->method('pieces')->willReturnCallback(static fn(ShownEmail $email): array => [['type' => 'text', 'text' => "Order {$email->order} earned 12 points"]]);
+        $this->shop->extensions->emailParts = [$part];
+        $pieces = [['type' => 'text', 'text' => 'Before'], ['type' => 'part', 'part' => 'add-on-loyalty_points'], ['type' => 'text', 'text' => 'After']];
+
+        $saved = $this->editor->save('order-shipped', new SaveEmail('Sent', $pieces), 7);
+        self::assertContainsEquals(new EmailPartView('add-on-loyalty_points', 'Points', '', 'Loyalty'), $saved->parts);
+        self::assertMatchesRegularExpression("/Before.*Order {$order->number} earned 12 points.*After/s", $this->editor->preview('order-shipped', new PreviewEmail())->html);
+        self::assertArrayHasKey('add-on-loyalty_points', $this->editor->preview('order-completed', new PreviewEmail())->parts, 'drawn for the editor to show, once it is added');
+
+        $this->shop->extensions->emailParts = [];
+        self::assertMatchesRegularExpression('/Before.*After/s', $this->editor->preview('order-shipped', new PreviewEmail())->html);
+        $this->editor->save('order-shipped', new SaveEmail('Sent', $pieces), 7);
     }
 
     public function testAnOrdersItemsShowTheFieldsOfTheirProductsTheShopPicks(): void

@@ -1,4 +1,4 @@
-version 9
+version 10
 beside cart-actions
 beside cart-coupons
 beside cart-cross-sells
@@ -81,6 +81,12 @@ declaration checkout_field option label
 declaration checkout_field option longest
 declaration checkout_field option required
 declaration checkout_field option section
+declaration email_part = named
+declaration email_part fn pieces = given 1
+declaration email_part option about
+declaration email_part option description
+declaration email_part option title
+declaration email_part requires fn pieces
 declaration every = named
 declaration every handler = given 0
 declaration every requires handler
@@ -531,7 +537,6 @@ slot checkout_after_details
 slot checkout_after_shipping
 slot checkout_before_details
 slot checkout_before_place_order
-slot email_after_order
 slot product_after_details
 slot product_after_form
 slot product_before_form

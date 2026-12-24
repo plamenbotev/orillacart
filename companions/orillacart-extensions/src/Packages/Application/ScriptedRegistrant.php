@@ -11,6 +11,7 @@ use OrillaCartExtensions\Packages\Application\Adapters\ScriptedBlockPattern;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedCartRule;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedColumn;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedCourier;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedEmailPart;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedFieldCheck;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedFieldColumn;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedFilter;
@@ -102,6 +103,7 @@ final readonly class ScriptedRegistrant
                 'product_block' => new ScriptedProductBlock($loaded, $declaration, $this->runner, $this->markup->of($loaded->slug), $this->views),
                 'site_block' => new ScriptedSiteBlock($loaded, $declaration, $this->runner, $this->markup->of($loaded->slug), $this->assets, $this->frames, $this->views),
                 'pattern' => new ScriptedBlockPattern($loaded, $declaration, $this->runner),
+                'email_part' => new ScriptedEmailPart($loaded, $declaration, $this->runner, $this->assets),
                 'mailing_list' => new ScriptedMailingList($loaded, $declaration, $this->runner),
                 default => null,
             };
@@ -156,6 +158,7 @@ final readonly class ScriptedRegistrant
             $provider instanceof ScriptedProductBlock => $registry->productBlock($provider),
             $provider instanceof ScriptedSiteBlock => $registry->siteBlock($provider),
             $provider instanceof ScriptedBlockPattern => $registry->blockPattern($provider),
+            $provider instanceof ScriptedEmailPart => $registry->emailPart($provider),
             $provider instanceof ScriptedMailingList => $registry->mailingList($provider),
             default => null,
         };
