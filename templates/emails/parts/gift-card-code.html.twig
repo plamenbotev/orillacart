@@ -1,0 +1,4 @@
+{# The code of a gift card, and until when it can be spent. card: code, expires_at. #}
+<p style="font-size:13px;color:#71717a;margin:0;">{{ __('Your code') }}</p>
+<p style="font-size:22px;font-family:monospace;letter-spacing:2px;margin:4px 0 16px;"><strong>{{ card.code }}</strong></p>
+{% if card.expires_at %}{# translators: %s: a date -#}<p style="margin:0 0 16px;">{{ __('Use it by %s.')|format(card.expires_at|shop_day) }}</p>{% endif %}

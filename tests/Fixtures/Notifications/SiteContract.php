@@ -25,6 +25,9 @@ abstract class SiteContract extends TestCase
     /** A product that was and is gone. */
     abstract protected function goneProduct(): int;
 
+    /** A picture in the site's media library. */
+    abstract protected function picture(): int;
+
     /** @return array{int, string} a user the site has, with their email */
     abstract protected function user(): array;
 
@@ -46,6 +49,16 @@ abstract class SiteContract extends TestCase
         self::assertIsString($url);
         ReadLink::assertWhole($url);
         self::assertNull($site->productUrl($this->goneProduct()));
+    }
+
+    public function testAPictureHasAnAddressAndOneThatIsNotHasNone(): void
+    {
+        $site = $this->site();
+        $url = $site->imageUrl($this->picture());
+
+        self::assertIsString($url);
+        ReadLink::assertWhole($url);
+        self::assertNull($site->imageUrl($this->goneProduct()));
     }
 
     public function testAUserHasTheirEmailAndOneThatIsNotHasNone(): void

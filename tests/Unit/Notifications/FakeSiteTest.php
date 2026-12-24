@@ -35,6 +35,11 @@ final class FakeSiteTest extends SiteContract
         return 13;
     }
 
+    protected function picture(): int
+    {
+        return 5;
+    }
+
     protected function user(): array
     {
         return [7, 'manager@shop.test'];

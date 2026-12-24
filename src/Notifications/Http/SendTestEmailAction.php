@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace OrillaCart\Notifications\Http;
 
 use OrillaCart\Notifications\Application\Dto\PreviewEmail;
+use OrillaCart\Notifications\Application\EmailEditor;
 use OrillaCart\Notifications\Application\EmailNotWritten;
-use OrillaCart\Notifications\Application\EmailTemplateEditor;
 use OrillaCart\Shared\Http\Input\PathParameter;
 use OrillaCart\Shared\Http\Input\RequestMapper;
 use OrillaCart\Shared\Http\Output\JsonResponder;
@@ -20,11 +20,11 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /** Sends the preview to whoever asks. */
 #[Tool(unasked: 'goes to the manager who asks, not to customers')]
-#[Route('/email-templates/{name}/test', methods: ['POST'], capability: Capability::SETTINGS, requirements: ['name' => '[a-z_-]+'])]
+#[Route('/emails/{name}/test', methods: ['POST'], capability: Capability::SETTINGS, requirements: ['name' => '[a-z-]+'])]
 final readonly class SendTestEmailAction implements RequestHandlerInterface
 {
     public function __construct(
-        private EmailTemplateEditor $editor,
+        private EmailEditor $editor,
         private RequestMapper $input,
         private JsonResponder $responder,
         private Authorization $authorization,

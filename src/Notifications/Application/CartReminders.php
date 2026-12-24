@@ -74,7 +74,7 @@ final readonly class CartReminders
             $reminder = $this->abandoned->withLink($reminder);
             $coupon = $settings->cartReminderCoupon === null ? null : $this->coupons->offerable($settings->cartReminderCoupon, $this->clock->now());
             // The cart's page in the shopper's language.
-            $email = $this->writer->write(EmailKind::CartReminder->template(), EmailKind::CartReminder->value, $reminder->email, $reminder->locale, fn(): array => [
+            $email = $this->writer->write('cart-reminder', $reminder->email, $reminder->locale, fn(): array => [
                 'cart' => self::cart($reminder->cart, $this->shop->current()->currency),
                 'cart_url' => $this->links->reminderUrl($reminder->recoverToken, $coupon?->code),
                 'coupon' => $coupon === null ? null : ['code' => $coupon->code, 'description' => $coupon->description],
@@ -90,7 +90,7 @@ final readonly class CartReminders
     }
 
     /**
-     * The reminder with a cart of two items, for the template editor.
+     * The reminder with a cart of two items, for the email editor.
      *
      * @throws EmailNotWritten
      */
@@ -99,7 +99,7 @@ final readonly class CartReminders
         $currency = $this->shop->current()->currency;
         $coupon = $this->settings->load()->cartReminderCoupon;
 
-        return $this->writer->write(EmailKind::CartReminder->template(), EmailKind::CartReminder->value, $to, null, [
+        return $this->writer->write('cart-reminder', $to, null, [
             'cart' => [
                 'lines' => [
                     ['name' => 'Desk lamp', 'options' => [['attribute' => 'Colour', 'option' => 'Green']], 'personalisation' => [['label' => 'Engraving', 'answer' => 'For Ada', 'price' => '5.00']], 'quantity' => 1, 'total' => '40.00'],

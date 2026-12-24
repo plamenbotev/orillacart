@@ -18,6 +18,9 @@ interface Site
     /** A product's page; null for one gone. */
     public function productUrl(int $productId): ?string;
 
+    /** Where a picture of the media library is, no larger than an email needs it; null for one gone, or no picture. */
+    public function imageUrl(int $id): ?string;
+
     /** The email of a WordPress user; null for one that does not exist. */
     public function userEmail(int $userId): ?string;
 }

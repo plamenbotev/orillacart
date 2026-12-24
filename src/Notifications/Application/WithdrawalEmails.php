@@ -15,9 +15,6 @@ use Psr\Log\LoggerInterface;
  */
 final readonly class WithdrawalEmails
 {
-    public const string KIND = 'withdrawal_received';
-    private const string TEMPLATE = 'emails/withdrawal-received.html.twig';
-
     public function __construct(
         private EmailWriter $writer,
         private Mailer $mailer,
@@ -36,7 +33,7 @@ final readonly class WithdrawalEmails
         $to = array_values(array_unique(array_map(strtolower(...), [$withdrawal->confirmationEmail, $withdrawal->orderEmail])));
         foreach ($to as $address) {
             try {
-                $email = $this->writer->write(self::TEMPLATE, self::KIND, $address, $withdrawal->locale, $context, EmailRegarding::order($withdrawal->orderNumber));
+                $email = $this->writer->write('withdrawal-received', $address, $withdrawal->locale, $context, EmailRegarding::order($withdrawal->orderNumber));
             } catch (EmailNotWritten $e) {
                 $this->logger->error('The acknowledgement of the withdrawal from order {order} could not be written: {message}', ['order' => $withdrawal->orderNumber, 'message' => $e->getMessage(), 'exception' => $e]);
 

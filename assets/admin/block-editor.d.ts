@@ -21,7 +21,40 @@ declare module '@wordpress/block-editor' {
 		}
 	): Record< string, unknown >;
 	// The block's toolbar.
-	export function BlockControls( props: { children?: ReactNode } ): ReactNode;
+	export function BlockControls( props: {
+		group?: 'block' | 'inline' | 'other' | 'parent';
+		children?: ReactNode;
+	} ): ReactNode;
+	export function AlignmentControl( props: {
+		value: string | undefined;
+		onChange: ( value: string | undefined ) => void;
+	} ): ReactNode;
+	// Words written in place, as HTML.
+	export function RichText( props: Record< string, unknown > ): ReactNode;
+
+	// An editor of its own, outside a post: its blocks, the canvas they are in, and the settings of the chosen one.
+	export function BlockEditorProvider( props: {
+		value: unknown[];
+		onInput: ( blocks: never[] ) => void;
+		onChange: ( blocks: never[] ) => void;
+		settings: Record< string, unknown >;
+		children?: ReactNode;
+	} ): ReactNode;
+	export function BlockCanvas( props: {
+		height: string;
+		styles: { css: string }[];
+		children?: ReactNode;
+	} ): ReactNode;
+	export function BlockList( props: { className?: string } ): ReactNode;
+	export function BlockInspector(): ReactNode;
+	export function Inserter( props: {
+		position?: string;
+		renderToggle: ( toggle: {
+			onToggle: () => void;
+			isOpen: boolean;
+			disabled: boolean;
+		} ) => ReactNode;
+	} ): ReactNode;
 	export function InspectorControls( props: {
 		children?: ReactNode;
 	} ): ReactNode;

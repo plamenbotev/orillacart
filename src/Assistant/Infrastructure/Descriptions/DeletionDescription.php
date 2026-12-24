@@ -17,7 +17,7 @@ use OrillaCart\Shared\Http\Routing\Tool;
 final readonly class DeletionDescription implements CallDescription
 {
     /** Described by others, with more than a name. */
-    private const array ELSEWHERE = ['anonymise_order', 'delete_failed_jobs', 'remove_sample_data', 'reset_email_template'];
+    private const array ELSEWHERE = ['anonymise_order', 'delete_failed_jobs', 'remove_sample_data', 'reset_email'];
 
     public function __construct(
         private RouteReads $reads,

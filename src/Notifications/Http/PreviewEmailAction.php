@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace OrillaCart\Notifications\Http;
 
 use OrillaCart\Notifications\Application\Dto\PreviewEmail;
+use OrillaCart\Notifications\Application\EmailEditor;
 use OrillaCart\Notifications\Application\EmailNotWritten;
-use OrillaCart\Notifications\Application\EmailTemplateEditor;
 use OrillaCart\Shared\Http\Input\PathParameter;
 use OrillaCart\Shared\Http\Input\RequestMapper;
 use OrillaCart\Shared\Http\Output\JsonResponder;
@@ -16,12 +16,12 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
-/** The email a template makes, saved or as edited; a template that fails as it renders says why (422). */
-#[Route('/email-templates/{name}/preview', methods: ['POST'], capability: Capability::SETTINGS, requirements: ['name' => '[a-z_-]+'], changes: false)]
+/** An email as it would go, saved or as it is being written; when a template it shows fails, why (422). */
+#[Route('/emails/{name}/preview', methods: ['POST'], capability: Capability::SETTINGS, requirements: ['name' => '[a-z-]+'], changes: false)]
 final readonly class PreviewEmailAction implements RequestHandlerInterface
 {
     public function __construct(
-        private EmailTemplateEditor $editor,
+        private EmailEditor $editor,
         private RequestMapper $input,
         private JsonResponder $responder,
     ) {}

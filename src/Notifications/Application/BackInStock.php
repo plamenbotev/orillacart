@@ -123,7 +123,8 @@ final readonly class BackInStock
             }
             $checked = true;
             // The product's page in the language of the one who asked.
-            $email = $this->writer->write(EmailKind::BackInStock->template(), EmailKind::BackInStock->value, $request->email(), $request->locale(), fn(): array => [
+            $email = $this->writer->write('back-in-stock', $request->email(), $request->locale(), fn(): array => [
+                'product_id' => $offer->id,
                 'product' => ['name' => $offer->name, 'variation' => $variation?->label, 'url' => $this->site->productUrl($request->productId()) ?? $this->site->url()],
             ]);
             // Each settled in its own transaction once its email went or was refused: the mail is not sent inside one.

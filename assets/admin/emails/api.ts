@@ -1,5 +1,45 @@
 import apiFetch from '@wordpress/api-fetch';
 
+export type Align = 'left' | 'center' | 'right';
+export type TextSize = 'small' | 'normal' | 'large' | 'huge';
+export type ColumnWidths = 'equal' | 'wide_first' | 'wide_last';
+
+/** Where a text stands and its colours. */
+export interface PieceStyle {
+	align?: Align;
+	color?: string;
+	background?: string;
+}
+
+/** Where a button or a picture leads: one of the email's places, or an address. */
+export interface Destination {
+	to?: string;
+	url?: string;
+}
+
+/** What an email is made of (design 90), as the server keeps it. */
+export type EmailPiece =
+	| ( { type: 'heading'; text: string; level: number } & PieceStyle )
+	| ( { type: 'text'; text: string; size?: TextSize } & PieceStyle )
+	| { type: 'list'; items: string[]; numbered?: boolean }
+	| ( {
+			type: 'picture';
+			image: number;
+			alt: string;
+			width: number;
+			align?: Align;
+	  } & Destination )
+	| ( {
+			type: 'button';
+			text: string;
+			link?: boolean;
+			align?: Align;
+	  } & Destination )
+	| { type: 'columns'; columns: EmailPiece[][]; widths?: ColumnWidths }
+	| { type: 'line' }
+	| { type: 'space'; height: number }
+	| { type: 'part'; part: string };
+
 export interface EmailSettings {
 	from_name: string | null;
 	from_address: string | null;
@@ -15,6 +55,10 @@ export interface EmailSettings {
 	cart_reminder_hours: number;
 	/** The code of the coupon the cart reminder offers. */
 	cart_reminder_coupon: string | null;
+	/** The products' extension fields shown under an order's items, by name. */
+	item_fields: string[];
+	/** Those there are to choose from. */
+	item_fields_offered: EmailValue[];
 }
 
 export type EmailSettingsInput = Pick<
@@ -26,6 +70,7 @@ export type EmailSettingsInput = Pick<
 	| 'reminder_days'
 	| 'cart_reminder_hours'
 	| 'cart_reminder_coupon'
+	| 'item_fields'
 >;
 
 const BASE = '/orillacart/v1';
@@ -33,18 +78,17 @@ const BASE = '/orillacart/v1';
 /** The keys of the emails' data in the page's cache (shared/query). */
 export const emailKeys = {
 	settings: [ 'email-settings' ] as const,
-	templates: [ 'email-templates' ] as const,
-	template: ( name: string, locale: string ) =>
-		[ 'email-template', name, locale ] as const,
+	emails: [ 'emails' ] as const,
+	email: ( name: string ) => [ 'email', name ] as const,
+	look: [ 'email-look' ] as const,
 	/**
-	 * A preview asked for: each click of Preview is a turn of its own, so it shows the shop as it is then.
+	 * An email as it would go; what is asked is part of the key, so an older answer never shows for a newer question.
 	 *
-	 * @param name  The template.
+	 * @param name  The email.
 	 * @param input What the preview shows.
-	 * @param turn  How many previews were asked before.
 	 */
-	preview: ( name: string, input: PreviewInput, turn: number ) =>
-		[ 'email-preview', name, input, turn ] as const,
+	preview: ( name: string, input: PreviewInput ) =>
+		[ 'email-preview', name, input ] as const,
 };
 
 export function fetchEmailSettings(): Promise< EmailSettings > {
@@ -61,37 +105,92 @@ export function saveEmailSettings(
 	} );
 }
 
-export interface EmailTemplate {
-	/** As the files name it, without emails/ and .html.twig: "order-shipped", "layout". */
+/** One of the shop's emails. */
+export interface EmailItem {
+	/** "order-shipped" */
 	name: string;
+	/** The kind the settings turn on and off; a link asked for is always sent, and has one they do not name. */
+	kind: string;
+	/** Whether the shop wrote it itself. */
 	edited: boolean;
-	/** The email it shows in a preview: an email kind, account_confirm or account_exists. */
-	previews: string;
 	updated_at: string | null;
-	/** The locales that have a template of their own in place of this one. */
-	languages: string[];
 }
 
-export interface EmailTemplateSource extends EmailTemplate {
-	/** What the shop uses now: its own, or the file's. */
-	source: string;
-	/** The theme's or the plugin's file; null when there is none. */
-	file_source: string | null;
-	/** The site's language it is for (de_DE); empty for every language. */
+/** A value a text may name, as {order_number}, or a place a button may go to. */
+export interface EmailValue {
+	name: string;
+	label: string;
+	/** The extension whose field it is; null for the shop's own. */
+	extension: string | null;
+}
+
+/** Something the shop draws in an email, such as an order's items. */
+export interface EmailPart {
+	name: string;
+	label: string;
+	help: string;
+}
+
+/** One text of an email in another of the site's languages. */
+export interface EmailWords {
+	text: string;
 	locale: string;
-	/** For a language: the shop's template for every language, which its readers get until it has its own. */
-	every_language: string | null;
+	words: string;
 }
 
+/** An email to edit: what it says, what it starts as, and what it may show. */
+export interface EmailContent {
+	name: string;
+	kind: string;
+	edited: boolean;
+	updated_at: string | null;
+	layout: { subject: string; pieces: EmailPiece[] };
+	default: { subject: string; pieces: EmailPiece[] };
+	values: EmailValue[];
+	places: EmailValue[];
+	parts: EmailPart[];
+	/** What is put at its end where it is missing: parts, buttons to places, values. */
+	needs_parts: string[];
+	needs_places: string[];
+	needs_values: string[];
+	translations: EmailWords[];
+	/** The plugin's own words for the texts it starts with. */
+	provided: EmailWords[];
+}
+
+/** The frame every email has. */
+export interface EmailLook {
+	logo: number | null;
+	logo_width: number;
+	accent: string;
+	background: string;
+	paper: string;
+	ink: string;
+	font: string;
+	corners: number;
+	/** The words at the foot; null for the shop's name with a link to it. */
+	foot: string | null;
+	foot_translations: Record< string, string >;
+}
+
+export interface EmailLookAnswer extends EmailLook {
+	logo_url: string | null;
+	/** What is written on the accent: black or white, whichever reads better. */
+	accent_ink: string;
+	/** The fonts to choose from, by name, as CSS. */
+	fonts: Record< string, string >;
+}
+
+/** What to show; a field left out is as it is saved. */
 export interface PreviewInput {
-	/** The template as edited; null for the one in use. */
-	source: string | null;
-	/** The email to show; null for the one the template makes. */
-	kind: string | null;
-	/** The order an order email is about; null for the latest. */
-	order: number | null;
-	/** The language's template, written in it; empty for every language's. */
-	locale: string;
+	subject?: string;
+	pieces?: EmailPiece[];
+	translations?: EmailWords[];
+	/** The order an order's email is about; the latest when left out. */
+	order?: number;
+	/** The site's language it is written in; its own when left out. */
+	locale?: string;
+	look?: EmailLook;
 }
 
 export interface EmailPreview {
@@ -99,103 +198,88 @@ export interface EmailPreview {
 	subject: string;
 	html: string;
 	text: string;
+	/** Every part the email may show, as HTML, by name. */
+	parts: Record< string, string >;
 }
 
-export function fetchEmailTemplates(): Promise< EmailTemplate[] > {
-	return apiFetch< EmailTemplate[] >( { path: `${ BASE }/email-templates` } );
-}
+export const fetchEmails = (): Promise< EmailItem[] > =>
+	apiFetch< EmailItem[] >( { path: `${ BASE }/emails` } );
+
+export const fetchEmail = ( name: string ): Promise< EmailContent > =>
+	apiFetch< EmailContent >( { path: `${ BASE }/emails/${ name }` } );
 
 /**
- * The address of a template, for one language or (empty) every language.
+ * Writes an email as the shop wants it.
  *
- * @param name   The template, as the files name it.
- * @param locale A site's language, or empty.
+ * @param name               The email.
+ * @param input              What it says.
+ * @param input.subject      Its subject.
+ * @param input.pieces       Its pieces.
+ * @param input.translations Its words in the site's other languages.
  */
-const templatePath = ( name: string, locale: string ): string =>
-	`${ BASE }/email-templates/${ name }${
-		locale === '' ? '' : `?locale=${ encodeURIComponent( locale ) }`
-	}`;
-
-/**
- * One template, with the file it started from.
- *
- * @param name   The template, as the files name it.
- * @param locale One of the site's languages; empty for every language.
- */
-export function fetchEmailTemplate(
+export const saveEmail = (
 	name: string,
-	locale = ''
-): Promise< EmailTemplateSource > {
-	return apiFetch< EmailTemplateSource >( {
-		path: templatePath( name, locale ),
-	} );
-}
-
-/**
- * Keeps the shop's own template in place of the file's, for every language or one.
- *
- * @param name   The template, as the files name it.
- * @param source Its Twig.
- * @param locale One of the site's languages; empty for every language.
- */
-export function saveEmailTemplate(
-	name: string,
-	source: string,
-	locale = ''
-): Promise< EmailTemplateSource > {
-	return apiFetch< EmailTemplateSource >( {
-		path: `${ BASE }/email-templates/${ name }`,
+	input: {
+		subject: string;
+		pieces: EmailPiece[];
+		translations: EmailWords[];
+	}
+): Promise< EmailContent > =>
+	apiFetch< EmailContent >( {
+		path: `${ BASE }/emails/${ name }`,
 		method: 'PUT',
-		data: { source, locale },
+		data: input,
 	} );
-}
 
 /**
- * Goes back to the template's file; a language's, to the template for every language.
+ * Goes back to the plugin's email.
  *
- * @param name   The template, as the files name it.
- * @param locale One of the site's languages; empty for every language.
+ * @param name The email.
  */
-export function resetEmailTemplate(
-	name: string,
-	locale = ''
-): Promise< EmailTemplateSource > {
-	return apiFetch< EmailTemplateSource >( {
-		path: templatePath( name, locale ),
+export const resetEmail = ( name: string ): Promise< EmailContent > =>
+	apiFetch< EmailContent >( {
+		path: `${ BASE }/emails/${ name }`,
 		method: 'DELETE',
 	} );
-}
 
 /**
- * The email the template makes, saved or as edited.
+ * An email as it would go, saved or as it is being written.
  *
- * @param name  The template, as the files name it.
- * @param input What to show, and with which order.
+ * @param name  The email.
+ * @param input What to show.
  */
-export function previewEmail(
+export const previewEmail = (
 	name: string,
 	input: PreviewInput
-): Promise< EmailPreview > {
-	return apiFetch< EmailPreview >( {
-		path: `${ BASE }/email-templates/${ name }/preview`,
+): Promise< EmailPreview > =>
+	apiFetch< EmailPreview >( {
+		path: `${ BASE }/emails/${ name }/preview`,
 		method: 'POST',
 		data: input,
 	} );
-}
 
 /**
  * Sends the preview to whoever asks.
  *
- * @param name  The template, as the files name it.
- * @param input What to send, and with which order.
+ * @param name  The email.
+ * @param input What to send.
  */
-export function sendTestEmail(
+export const sendTestEmail = (
 	name: string,
 	input: PreviewInput
-): Promise< { to: string; sent: boolean } > {
-	return apiFetch< { to: string; sent: boolean } >( {
-		path: `${ BASE }/email-templates/${ name }/test`,
+): Promise< { to: string; sent: boolean } > =>
+	apiFetch< { to: string; sent: boolean } >( {
+		path: `${ BASE }/emails/${ name }/test`,
 		method: 'POST',
 		data: input,
 	} );
-}
+
+export const fetchEmailLook = (): Promise< EmailLookAnswer > =>
+	apiFetch< EmailLookAnswer >( { path: `${ BASE }/email-look` } );
+
+export const saveEmailLook = ( look: EmailLook ): Promise< EmailLookAnswer > =>
+	apiFetch< EmailLookAnswer >( {
+		path: `${ BASE }/email-look`,
+		method: 'PUT',
+		data: look,
+	} );

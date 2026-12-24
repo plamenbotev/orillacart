@@ -48,6 +48,15 @@ final class WordPressSiteTest extends SiteContract
         return $id;
     }
 
+    protected function picture(): int
+    {
+        $id = wp_insert_attachment(['post_title' => 'Site contract logo', 'post_mime_type' => 'image/png', 'post_status' => 'inherit'], 'site-contract.png');
+        self::assertIsInt($id);
+        $this->posts[] = $id;
+
+        return $id;
+    }
+
     protected function user(): array
     {
         $email = 'site-contract-' . bin2hex(random_bytes(4)) . '@mail-contract.org';

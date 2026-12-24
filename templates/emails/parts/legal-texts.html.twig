@@ -1,0 +1,7 @@
+{# The terms of sale and the right of withdrawal, with an order's confirmation. legal_texts: title, html. #}
+{% for text in legal_texts|default([]) %}
+<div style="margin-top:32px;padding-top:16px;border-top:1px solid #e4e4e7;font-size:13px;">
+<h2 style="margin:0 0 8px;font-size:16px;">{{ text.title }}</h2>
+{{ text.html|raw }}
+</div>
+{% endfor %}

@@ -84,7 +84,6 @@ final readonly class TranslationPackages
     {
         $kindTitle = $source->title();
         $theirs = $this->service->translated($package, $kindTitle);
-        $kept = $source instanceof KeepsItsTranslations ? $source->translationsOf($package) : null;
         $idsByType = [];
         foreach ($package->strings as $string) {
             $idsByType[$string->type][] = $string->id;
@@ -92,11 +91,11 @@ final readonly class TranslationPackages
         $oursByType = [];
         $copiesByType = [];
         foreach ($idsByType as $type => $ids) {
-            $oursByType[$type] = $kept === null ? $this->translations->of($type, array_values(array_unique($ids))) : [];
+            $oursByType[$type] = $this->translations->of($type, array_values(array_unique($ids)));
             $copiesByType[$type] = $this->translations->serviceCopiesOf($type, $ids);
         }
         foreach ($package->strings as $string) {
-            $ours = $kept === null ? ($oursByType[$string->type][$string->id][$string->field] ?? []) : ($kept[$string->key()] ?? []);
+            $ours = $oursByType[$string->type][$string->id][$string->field] ?? [];
             $copies = $copiesByType[$string->type][$string->id][$string->field] ?? [];
             $sent = [];
             foreach ($ours as $locale => $value) {
@@ -187,7 +186,7 @@ final readonly class TranslationPackages
     /**
      * Takes back one object's translations: what the service finished for its package alone (WPML's finished job).
      *
-     * @return array{int, int} the objects (or kept words) whose translations changed, and those refused
+     * @return array{int, int} the objects whose translations changed, and those refused
      */
     public function pullOne(string $kind, int $id): array
     {
@@ -263,7 +262,7 @@ final readonly class TranslationPackages
     }
 
     /**
-     * @return array{int, int} the objects (or kept words) whose translations changed, and those refused
+     * @return array{int, int} the objects whose translations changed, and those refused
      */
     private function pullObject(TranslationPackageSource $source, int $id): array
     {
@@ -272,9 +271,6 @@ final readonly class TranslationPackages
             return [0, 0];
         }
         $found = $this->service->translated($package, $source->title());
-        if ($source instanceof KeepsItsTranslations) {
-            return $this->keep($source, $package, $found);
-        }
         // By type, id, field and locale: an attribute set's package has its options' words too.
         $objects = [];
         foreach ($package->strings as $string) {
@@ -293,42 +289,6 @@ final readonly class TranslationPackages
         }
 
         return [$changed, $refused];
-    }
-
-    /**
-     * The service's words a source keeps itself, those changed since the service last gave them.
-     *
-     * @param array<string, array<string, string>> $found by key and locale
-     *
-     * @return array{int, int} the words taken, and those the shop refused
-     */
-    private function keep(KeepsItsTranslations $source, TranslationPackage $package, array $found): array
-    {
-        $took = 0;
-        $refused = 0;
-        foreach ($package->strings as $string) {
-            $copies = $this->translations->serviceCopies($string->type, $string->id)[$string->field] ?? [];
-            foreach ($found[$string->key()] ?? [] as $locale => $value) {
-                if (($copies[$locale] ?? null) === $value) {
-                    continue;
-                }
-                $kept = $this->transactions->run(function () use ($source, $package, $string, $locale, $value): bool {
-                    if (!$source->keep($package, $string, $locale, $value)) {
-                        return false;
-                    }
-                    $this->translations->keepServiceCopies($string->type, $string->id, [$string->field => [$locale => $value]]);
-
-                    return true;
-                });
-                if (!$kept) {
-                    ++$refused;
-                    continue;
-                }
-                ++$took;
-            }
-        }
-
-        return [$took, $refused];
     }
 
     /**

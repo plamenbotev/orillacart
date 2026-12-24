@@ -4,28 +4,31 @@ declare(strict_types=1);
 
 namespace OrillaCart\Notifications\Application\Dto;
 
-use OrillaCart\Notifications\Application\EmailTemplateEditor;
-use OrillaCart\Notifications\Domain\EmailTemplate;
+use OrillaCart\Notifications\Domain\Layout\EmailLayout;
 use Symfony\Component\Validator\Constraints as Assert;
 
-/**
- * Command: show an email as a template would make it, saved or as edited and not saved yet.
- *
- * @param string|null $source the template as edited; null for the one in use
- * @param string|null $kind   the email to show; null for the one the template makes
- * @param int|null    $order  the order an order email is about; null for the latest
- */
+/** Command: show an email as it is saved, or as it is being written. */
 final readonly class PreviewEmail
 {
+    /**
+     * @param array<array-key, mixed>|null $pieces       as edited, with the subject; null for the email in use
+     * @param list<EmailWords>|null        $translations its texts in other languages as edited; null for the saved
+     */
     public function __construct(
-        #[Assert\Length(max: EmailTemplate::MAX_LENGTH)]
-        public ?string $source = null,
-        #[Assert\Choice(callback: [EmailTemplateEditor::class, 'previewKinds'])]
-        public ?string $kind = null,
+        #[Assert\Length(max: EmailLayout::LONGEST_SUBJECT)]
+        public ?string $subject = null,
+        public ?array $pieces = null,
+        #[Assert\Valid]
+        #[Assert\Count(max: 2000)]
+        public ?array $translations = null,
+        /** The order an order's email is about; null for the latest. */
         #[Assert\Positive]
         public ?int $order = null,
-        /** The language's template, written in it, a WordPress locale such as de_DE; empty for every language. */
-        #[Assert\Regex(pattern: '/^([a-z]{2,3}(_[A-Za-z0-9]{2,8}){0,2})?$/')]
+        /** The language to write it in, a WordPress locale such as de_DE; empty for the site's. */
+        #[Assert\Regex(pattern: '/^([a-z]{2,3}(_[A-Za-z0-9]{2,8}){0,2})?\z/')]
         public string $locale = '',
+        /** The look being tried; null for the saved. */
+        #[Assert\Valid]
+        public ?UpdateEmailLook $look = null,
     ) {}
 }

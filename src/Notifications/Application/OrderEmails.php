@@ -33,8 +33,8 @@ use Psr\Log\LoggerInterface;
  * or stops the order, and a mail it refused is tried again (SendOrderEmails). Sending again from the order's
  * screen is immediate, so the shop sees whether it went.
  *
- * A template renders the body and has a "subject" block; the shop writes its own on the Emails screen, and a
- * theme overrides the file by placing one of the same name in its orillacart/emails/ folder.
+ * What each says the shop writes on the Emails screen; the parts it shows of the order are templates, which a theme
+ * overrides by placing one of the same name in its orillacart/emails/parts/ folder.
  */
 final readonly class OrderEmails
 {
@@ -174,7 +174,7 @@ final readonly class OrderEmails
         try {
             $this->send($orderId, $kind);
         } catch (EmailNotWritten) {
-            return new ResentEmailView(false, new Text('The email\'s template failed as it was written. Fix it under Settings, Emails, then send it again.'));
+            return new ResentEmailView(false, new Text('The email could not be written: a template of the theme or an extension failed. The shop\'s log says which.'));
         } catch (EmailNotSent $e) {
             $this->logger->warning($e->getMessage());
 
@@ -221,13 +221,13 @@ final readonly class OrderEmails
     }
 
     /**
-     * An order's email as it would go, for the shop to look at while editing its template: a note, what needed
+     * An order's email as it would go, for the shop to look at while editing it: a note, what needed
      * attention and a refund are made up when the order has none.
      *
      * @throws OrderNotFound
      * @throws EmailNotWritten
      */
-    public function preview(int $orderId, EmailKind $kind): Email
+    public function preview(int $orderId, EmailKind $kind, bool $inPart = false): Email
     {
         $order = $this->orders->order($orderId);
         $note = match ($kind) {
@@ -236,7 +236,7 @@ final readonly class OrderEmails
             default => '',
         };
         $refund = \in_array($kind, [EmailKind::OrderRefunded, EmailKind::RefundMade], true)
-            ? ['amount' => $order->total, 'full' => true, 'quantities' => array_map(static fn(int $line, OrderLineView $view): array => ['line' => $line, 'quantity' => $view->quantity], array_keys($order->lines), array_values($order->lines))]
+            ? ['amount' => $order->total, 'full' => !$inPart, 'quantities' => array_map(static fn(int $line, OrderLineView $view): array => ['line' => $line, 'quantity' => $view->quantity], array_keys($order->lines), array_values($order->lines))]
             : null;
 
         return $this->write($order, $kind, $note, $refund);
@@ -275,11 +275,13 @@ final readonly class OrderEmails
             'legal_texts' => \in_array($kind, [EmailKind::OrderReceived, EmailKind::OrderProcessing], true) ? $this->legal->confirmationTexts() : [],
         ] + $extra;
 
+        // A refund of all of it and of a part are two emails.
+        $name = $kind === EmailKind::OrderRefunded && $refund !== null && !$refund['full'] ? 'order-refunded-in-part' : str_replace('_', '-', $kind->value);
         // The customer reads it in the language they ordered in; the shop in the site's.
         if ($kind->isForShop()) {
-            return $this->writer->write($kind->template(), $kind->value, $this->writer->shopAddress(), null, $context, EmailRegarding::order($order->number, $order->email));
+            return $this->writer->write($name, $this->writer->shopAddress(), null, $context, EmailRegarding::order($order->number, $order->email));
         }
-        $email = $this->writer->write($kind->template(), $kind->value, $order->email, $order->locale, $context, EmailRegarding::order($order->number));
+        $email = $this->writer->write($name, $order->email, $order->locale, $context, EmailRegarding::order($order->number));
         $files = match ($kind) {
             EmailKind::OrderProcessing, EmailKind::OrderCompleted => $this->attachments->files($order->number, InvoiceKind::Invoice, $order->locale),
             EmailKind::OrderRefunded => $this->attachments->files($order->number, InvoiceKind::CreditNote, $order->locale, $refund['credit_note'] ?? null),

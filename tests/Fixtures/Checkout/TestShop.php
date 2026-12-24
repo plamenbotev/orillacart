@@ -129,6 +129,12 @@ use OrillaCart\Invoicing\Infrastructure\Events\IssueInvoices;
 use OrillaCart\Newsletter\Application\Newsletter;
 use OrillaCart\Newsletter\Application\SyncSubscriber;
 use OrillaCart\Notifications\Application\CartReminders;
+use OrillaCart\Notifications\Application\EmailComposer;
+use OrillaCart\Notifications\Application\EmailFields;
+use OrillaCart\Notifications\Application\EmailLookTranslations;
+use OrillaCart\Notifications\Application\EmailPreviews;
+use OrillaCart\Notifications\Application\EmailTranslations;
+use OrillaCart\Notifications\Application\EmailWording;
 use OrillaCart\Notifications\Application\EmailWriter;
 use OrillaCart\Notifications\Application\OrderEmails;
 use OrillaCart\Notifications\Application\SendCartReminder;
@@ -187,13 +193,13 @@ use OrillaCart\Payment\Infrastructure\Events\SettleOrdersByPayment;
 use OrillaCart\Platform\I18n\GettextTranslations;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\Serialization\SerializerFactory;
-use OrillaCart\Platform\Twig\EditedTemplateLoader;
-use OrillaCart\Platform\Twig\EmailTemplateEditing;
 use OrillaCart\Platform\Twig\EmailTwig;
 use OrillaCart\Platform\Twig\ShopExtension;
-use OrillaCart\Platform\Twig\Strictness;
 use OrillaCart\Platform\Twig\TwigFactory;
 use OrillaCart\Platform\Twig\TwigRenderer;
+use OrillaCart\Records\Application\PluginStores;
+use OrillaCart\Records\Application\RecordFields;
+use OrillaCart\Records\Application\RecordFieldWriting;
 use OrillaCart\Returns\Application\ItemRefunds;
 use OrillaCart\Returns\Application\ReturnAmounts;
 use OrillaCart\Returns\Application\ReturnedOrders;
@@ -291,8 +297,9 @@ use OrillaCart\Tests\Fixtures\Newsletter\InMemoryNewsletterSettings;
 use OrillaCart\Tests\Fixtures\Newsletter\InMemorySubscribers;
 use OrillaCart\Tests\Fixtures\Newsletter\RecordingConfirmations;
 use OrillaCart\Tests\Fixtures\Notifications\FakeSite;
+use OrillaCart\Tests\Fixtures\Notifications\InMemoryEditedEmails;
+use OrillaCart\Tests\Fixtures\Notifications\InMemoryEmailLook;
 use OrillaCart\Tests\Fixtures\Notifications\InMemoryEmailSettingsRepository;
-use OrillaCart\Tests\Fixtures\Notifications\InMemoryEmailTemplates;
 use OrillaCart\Tests\Fixtures\Notifications\InMemorySentEmails;
 use OrillaCart\Tests\Fixtures\Notifications\SentMail;
 use OrillaCart\Tests\Fixtures\Ordering\FakeOrderLinks;
@@ -307,6 +314,7 @@ use OrillaCart\Tests\Fixtures\Payment\InMemoryNotifiedEvents;
 use OrillaCart\Tests\Fixtures\Payment\InMemoryPaymentMethodRepository;
 use OrillaCart\Tests\Fixtures\Payment\InMemoryPaymentRepository;
 use OrillaCart\Tests\Fixtures\Payment\InMemoryRefundRepository;
+use OrillaCart\Tests\Fixtures\Records\InMemoryObjectStore;
 use OrillaCart\Tests\Fixtures\Returns\InMemoryReturnRepository;
 use OrillaCart\Tests\Fixtures\Settings\ChosenCurrency;
 use OrillaCart\Tests\Fixtures\Settings\InMemoryLegalSettings;
@@ -458,9 +466,16 @@ final class TestShop
     public readonly InMemoryPriceHistory $pricePoints;
     public readonly FakeVatRegistry $vies;
     public readonly TwigRenderer $templates;
-    public readonly TwigRenderer $emailTemplates;
-    public readonly InMemoryEmailTemplates $emailTemplateRecords;
-    public readonly EmailTemplateEditing $templateEditing;
+    /** @var array<string, array<string, string>> the plugin's words in other languages, by locale and English */
+    public array $words = [];
+    public readonly InMemoryEditedEmails $editedEmails;
+    public readonly InMemoryEmailLook $emailLook;
+    public readonly EmailPreviews $emailPreviews;
+    public readonly EmailWording $emailWording;
+    public readonly EmailFields $emailFields;
+    public readonly EmailComposer $emailComposer;
+    /** What add-ons keep, for the values their fields give the emails. */
+    public readonly InMemoryObjectStore $recordFields;
     public readonly Invoices $invoices;
     public readonly InMemoryInvoices $invoiceRecords;
     public readonly MemoryInvoiceSettings $invoiceSettings;
@@ -570,7 +585,7 @@ final class TestShop
         $this->contentLanguages = new FakeContentLanguages([]);
         $this->contentLanguages->follows = $this->languages;
         $this->productTranslations = new ProductTranslations($this->contentLanguages, $productRecords, $this->content);
-        $this->translationRecords = new InMemoryTranslations()->add(new AttributeTranslations(), new OptionTranslations(), new CarrierTranslations(), new RateTranslations(), new PaymentMethodTranslations(), new FormTranslations(), new SearchFilterTranslations(), new CouponTranslations());
+        $this->translationRecords = new InMemoryTranslations()->add(new AttributeTranslations(), new OptionTranslations(), new CarrierTranslations(), new RateTranslations(), new PaymentMethodTranslations(), new FormTranslations(), new SearchFilterTranslations(), new CouponTranslations(), new EmailTranslations(), new EmailLookTranslations());
         $this->translationRecords->transactions = $this->transactions;
         // One locale, as WordPress has: the request's, an email's, an order edited in its customer's language.
         $this->languageOfRequest = $this->languages;
@@ -773,13 +788,17 @@ final class TestShop
         $shopExtension = new ShopExtension($settings, $geography, $taxes, $this->currencies);
         $twigFiles = new TwigFactory($context, $shopExtension);
         $this->templates = $templates = new TwigRenderer($twigFiles->create(), new SerializerFactory()->create(), $this->logger);
-        $this->emailTemplateRecords = new InMemoryEmailTemplates();
-        $this->emailTemplateRecords->transactions = $this->transactions;
-        $edited = new EditedTemplateLoader($this->emailTemplateRecords, $this->languages);
-        $strictness = new Strictness();
-        $emailTwig = new EmailTwig($context, $twigFiles, $edited, $shopExtension)->create();
-        $this->emailTemplates = new TwigRenderer($emailTwig, new SerializerFactory()->create(), $this->logger, $strictness);
-        $this->templateEditing = new EmailTemplateEditing($context, $twigFiles, $edited, $strictness, $emailTwig);
+        $this->editedEmails = new InMemoryEditedEmails();
+        $this->emailLook = new InMemoryEmailLook();
+        $this->editedEmails->transactions = $this->emailLook->transactions = $this->transactions;
+        $this->emailPreviews = new EmailPreviews();
+        $this->emailWording = new EmailWording($this->editedEmails, $this->contentTranslations, new GettextTranslations($this->words(...)), $this->languages, $this->emailPreviews, $this->logger);
+        $this->recordFields = new InMemoryObjectStore($this->clock);
+        $this->recordFields->transactions = $this->transactions;
+        $writing = new RecordFieldWriting($this->recordFields, $accounts = new InMemoryAccounts(), $this->transactions, static fn(): never => throw new \LogicException('No field here is one shoppers filter by.'));
+        $this->emailFields = new EmailFields(new RecordFields(new PluginStores($this->extensions, $this->recordFields, $writing, $accounts, $this->transactions, new SofiaCalendar(), $this->currencies, $this->logger), $this->recordFields, $writing, new SofiaCalendar(), $this->logger));
+        $emailTemplates = new TwigRenderer(new EmailTwig($context, $twigFiles, $shopExtension)->create(), new SerializerFactory()->create(), $this->logger);
+        $this->emailComposer = new EmailComposer($emailTemplates, $this->emailWording, $this->emailLook, $this->emailFields, $this->emailSettings, $this->site = new FakeSite(), $this->contentTranslations, $this->emailPreviews);
         $this->consignmentRecords = new InMemoryConsignmentRepository();
         $this->consignmentRecords->transactions = $this->transactions;
         $this->orderLookups->add(new ShipmentNumbers($this->consignmentRecords), new InvoiceNumbers($this->invoiceRecords), new CouponOrders($this->couponRecords, $this->redemptions), new ReturnedOrders($this->returnRecords));
@@ -793,7 +812,7 @@ final class TestShop
         $this->consignments = new Consignments($this->consignmentRecords, $carrierRecords, $shippingMethodList, $this->orders, $quotes, $settings, $this->clock, $this->logger, $this->events, $this->paymentOptions, $this->transactions, $this->orderRecords);
         $this->sentEmails = new InMemorySentEmails();
         $this->sentEmails->transactions = $this->transactions;
-        $this->writer = new EmailWriter($this->emailTemplates, $this->emailSettings, $this->site = new FakeSite(), $this->languages);
+        $this->writer = new EmailWriter($this->emailComposer, $this->emailSettings, $this->site, $this->languages, $this->emailPreviews);
         $this->jobs->with(new SendNewsletterConfirmation($this->newsletter, new RecordingConfirmations(), $this->writer, $this->mail));
         $this->jobs->with(new \OrillaCart\Notifications\Application\SendEmailConfirmation(new FakeEmailConfirmationLinks(), $this->writer, $this->mail));
         $this->jobs->with(new \OrillaCart\Notifications\Application\SendWithdrawalLink($this->orders, new \OrillaCart\Tests\Fixtures\Returns\FakeWithdrawalLinks(), $this->writer, $this->mail));
@@ -862,5 +881,10 @@ final class TestShop
         }
 
         return ['token' => $reference] + ($payment === null ? [] : $this->paymentUrls->query($gateway, $payment->id()));
+    }
+
+    private function words(string $english): string
+    {
+        return $this->words[$this->languages->current()][$english] ?? $english;
     }
 }

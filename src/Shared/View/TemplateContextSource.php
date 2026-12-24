@@ -13,7 +13,7 @@ interface TemplateContextSource
     public const string TAG = 'orillacart.template_context';
 
     /**
-     * @param array<string, mixed> $context as the template will see it
+     * @param array<string, mixed> $context what the shop gives the template: its views, not yet the arrays the template sees
      *
      * @return array<string, mixed> what to add, merged under the key `ext`
      */

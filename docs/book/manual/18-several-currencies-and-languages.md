@@ -77,7 +77,7 @@ original:
 - the names of carriers, rates and payment methods;
 - form questions and their choices;
 - the names of shop filters;
-- email templates, which can have a template for a single language (Chapter 16).
+- the words of the emails, written where they stand in the email (Chapter 16).
 
 Categories, brands and tags are translated by Polylang or WPML, as for any WordPress site.
 
@@ -93,7 +93,7 @@ rather hide such products until they are translated, switch off *List products n
 language shown* under **Settings › Storefront**; the setting appears on a site in several languages.
 
 **With WPML's translation services,** the shop's own words (carriers, payment methods, forms, filters,
-attributes, email templates) are offered to WPML's translators, and what they finish comes back by itself.
+attributes, emails) are offered to WPML's translators, and what they finish comes back by itself.
 With Polylang, you type the translations on the shop's screens.
 
 **Words of other plugins**, such as the services of a bookings plugin, are under **Settings › Advanced › Words of

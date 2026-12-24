@@ -253,7 +253,7 @@ export function testShippingSettings(
 /** Sends the order confirmation, as a test, to the logged-in manager. */
 export function sendTestEmail(): Promise< { to: string; sent: boolean } > {
 	return apiFetch( {
-		path: '/orillacart/v1/email-templates/order-received/test',
+		path: '/orillacart/v1/emails/order-received/test',
 		method: 'POST',
 		data: {},
 	} );

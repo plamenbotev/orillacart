@@ -6,6 +6,7 @@ namespace OrillaCart\Notifications\Application;
 
 use OrillaCart\Extension\Notifications\Emails;
 use OrillaCart\Notifications\Application\Dto\EmailRegarding;
+use OrillaCart\Notifications\Application\Messages\EmailMessages;
 use OrillaCart\Shared\View\HtmlCleaner;
 use Psr\Log\LoggerInterface;
 
@@ -15,8 +16,6 @@ use Psr\Log\LoggerInterface;
  */
 final readonly class ExtensionEmails implements Emails
 {
-    public const string TEMPLATE = 'emails/extension.html.twig';
-    public const string KIND = 'extension';
     public const int MAX_SUBJECT = 200;
     public const int MAX_BODY = 64 * 1024;
 
@@ -36,7 +35,7 @@ final readonly class ExtensionEmails implements Emails
     {
         [$to, $subject] = self::checked($to, $subject, $html, $replyTo);
         try {
-            $email = $this->writer->write(self::TEMPLATE, self::KIND, $to, null, ['subject' => $subject, 'body' => $this->cleaner->clean($html)], EmailRegarding::replyTo($replyTo === null ? null : trim($replyTo)));
+            $email = $this->writer->write(EmailMessages::EXTENSION, $to, null, ['subject' => $subject, 'body' => $this->cleaner->clean($html)], EmailRegarding::replyTo($replyTo === null ? null : trim($replyTo)));
         } catch (EmailNotWritten $e) {
             $this->logger->error('An extension\'s email could not be written: {message}', ['message' => $e->getMessage(), 'exception' => $e]);
 

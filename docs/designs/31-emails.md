@@ -37,18 +37,15 @@ again is new again.
 
 ## Templates
 
-- Every file under `templates/emails/` (as a theme overrides it) can be replaced by the shop's own source, kept in
-  `email_templates` and reset to the file at any time. The shop's own comes before every file of the name.
+The shop's own source of each template, in a text box, is gone: emails are written in blocks
+([design 90](90-emails-in-blocks.md)). What stays:
+
 - Emails render in a Twig environment of their own (`EmailTwig`), always in the sandbox (`Twig\Sandbox\Sandbox`,
   strict policy): Twig's tags, filters and tests except `constant`, `source`, `attribute` and calling methods, the
   shop's `__`, `_n`, `money`, `shop_date`, `address_lines`, `prices_include_tax` and `slot`, and the arrays the email
   is given. The plugin's own templates keep to that too.
-- Saving checks the edit (`TemplateEditing::check()`): it compiles, and renders once so the sandbox's checks run; a
-  missing variable is left to the preview.
-- The preview shows the email the template makes, saved or as edited, with the latest order or one the shop names,
-  strictly (`Strictness`): a variable the email is not given fails there instead of being logged. Account emails and
-  the stock email show made-up details. The frame (`layout`) and the parts (`_order`, `_address`) show in the email
-  the shop picks. "Send me a test" mails the preview, "Test:" before its subject, to the user who asks.
+- The preview shows the email as written, with the latest order or one the shop names. Account emails and the stock
+  email show made-up details. "Send me a test" mails the preview, "Test:" before its subject, to the user who asks.
 
 ## Invoices
 

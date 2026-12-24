@@ -1,0 +1,75 @@
+{#
+ # What the texts of the emails name, a block each: {order_number} in a text is the block "order_number". The places
+ # their buttons go to are the blocks "to_…". An empty one leaves out the text that names nothing else.
+ #}
+{% block site_name %}{{ site_name }}{% endblock %}
+{% block to_shop %}{{ site_url }}{% endblock %}
+
+{# About an order. #}
+{% block order_number %}{{ order is defined ? order.number : number }}{% endblock %}
+{% block order_date %}{{ order.placed_at|shop_date(false) }}{% endblock %}
+{% block order_total %}{{ order.total|money(order.currency) }}{% endblock %}
+{% block first_name %}{{ order is defined ? order.billing.first_name : first_name }}{% endblock %}
+{% block last_name %}{{ order.billing.last_name }}{% endblock %}
+{% block payment_name %}{{ order.payment_name }}{% endblock %}
+{% block shipping_name %}{{ order.shipping }}{% endblock %}
+{% block pickup_point %}{{ order.pickup_point }}{% endblock %}
+{% block note %}{{ note|nl2br }}{% endblock %}
+{% block attention %}{{ note|nl2br }}{% endblock %}
+{% block order_note %}{{ order.note|default('')|nl2br }}{% endblock %}
+{% block payment_state %}{{ order.paid_at ? __('The order is paid and waits for you.') : __('The customer pays offline, by bank transfer, cheque or on delivery; mark the order paid once the money arrives.') }}{% endblock %}
+{# translators: 1: shipment number, 2: carrier name -#}
+{% block shipment %}{% for shipment in shipments %}{% if loop.last %}{{ __('Shipment %1$s with %2$s')|format(shipment.number, shipment.carrier) }}{% endif %}{% endfor %}{% endblock %}
+{% block refund_amount %}{{ refund ? refund.amount|money(order.currency) }}{% endblock %}
+{% block refund %}
+{% if not refund %}{{ __('We have refunded your order.') }}
+{% elseif refund.credit|default(null) == 'store_credit' %}
+{# translators: %s: amount -#}
+{{ __('We gave you %s back as store credit, to spend in our shop. It is in your account.')|format(refund.amount|money(order.currency)) }}
+{% elseif refund.credit|default(null) == 'gift_card' %}
+{# translators: %s: amount -#}
+{{ __('We gave you %s back as a gift card, to spend in our shop. Its code comes in a separate email.')|format(refund.amount|money(order.currency)) }}
+{% else %}
+{# translators: %s: amount -#}
+{{ __('We refunded %s to you.')|format(refund.amount|money(order.currency)) }}
+{% endif %}
+{% endblock %}
+{# translators: %s: amount -#}
+{% block refund_made %}{{ refund ? (refund.full ? __('%s went back to the customer; the order is refunded in full.') : __('%s went back to the customer.'))|format(refund.amount|money(order.currency)) }}{% endblock %}
+{% block to_order %}{{ receipt_url }}{% endblock %}
+{% block to_pay %}{{ receipt_url }}#pay{% endblock %}
+{% block to_tracking %}{% for shipment in shipments %}{% if loop.last %}{{ shipment.tracking_url }}{% endif %}{% endfor %}{% endblock %}
+
+{# To a customer. #}
+{% block to_account %}{{ account_url }}{% endblock %}
+{% block cart_total %}{{ cart.subtotal|money(cart.currency) }}{% endblock %}
+{% block coupon_code %}{{ coupon ? coupon.code }}{% endblock %}
+{% block coupon_description %}{{ coupon ? coupon.description }}{% endblock %}
+{% block to_cart %}{{ cart_url }}{% endblock %}
+{# translators: 1: the product, 2: the variation -#}
+{% block product_name %}{{ product.variation ? __('%1$s – %2$s')|format(product.name, product.variation) : product.name }}{% endblock %}
+{% block to_product %}{{ product.url }}{% endblock %}
+{% block recipient_name %}{{ card.recipient_name }}{% endblock %}
+{% block amount %}{{ card.amount|money(card.currency) }}{% endblock %}
+{% block gift_message %}{{ card.message|default('')|nl2br }}{% endblock %}
+{% block certificate %}{{ exemption.certificate }}{% endblock %}
+{% block states %}{{ exemption.regions|join(', ') }}{% endblock %}
+{% block expires_on %}{{ exemption.expires_on }}{% endblock %}
+{% block refusal %}{{ exemption.refusal|default('')|nl2br }}{% endblock %}
+
+{# With a link someone asked for. #}
+{% block to_link %}{{ link }}{% endblock %}
+{% block until %}{{ until|shop_date }}{% endblock %}
+{% block guest_orders %}{{ (guest_orders ?? true) ? __('The orders you placed with this email come with your account.') }}{% endblock %}
+{% block to_login %}{{ login_url }}{% endblock %}
+{% block to_password %}{{ lost_password_url }}{% endblock %}
+{% block hours %}{{ hours }}{% endblock %}
+{% block asked_at %}{{ asked_at|date('Y-m-d H:i T') }}{% endblock %}
+
+{# To the shop. #}
+{% block new_items %}{{ items|filter(item => item.new)|length }}{% endblock %}
+{% block customer_name %}{{ customer.name }}{% endblock %}
+{% block customer_email %}{{ customer.email }}{% endblock %}
+
+{# From an extension. #}
+{% block subject %}{{ subject }}{% endblock %}

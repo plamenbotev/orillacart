@@ -22,8 +22,6 @@ use OrillaCart\Returns\Application\WithdrawalRequests;
  */
 final readonly class SendWithdrawalLink implements JobHandler, ShowsPayload
 {
-    public const string KIND = 'withdrawal_link';
-
     public function __construct(
         private OrderService $orders,
         private WithdrawalLinks $links,
@@ -76,7 +74,7 @@ final readonly class SendWithdrawalLink implements JobHandler, ShowsPayload
                 continue;
             }
             $askedAt = explode('.', $token)[1] ?? '';
-            $write = fn(): Email => $this->writer->write('emails/withdrawal-link.html.twig', self::KIND, $order->email, $order->locale, ['number' => $order->number, 'link' => $this->links->url($token), 'asked_at' => is_numeric($askedAt) ? gmdate(\DATE_ATOM, (int) $askedAt) : ''], EmailRegarding::order($order->number));
+            $write = fn(): Email => $this->writer->write('withdrawal-link', $order->email, $order->locale, ['number' => $order->number, 'link' => $this->links->url($token), 'asked_at' => is_numeric($askedAt) ? gmdate(\DATE_ATOM, (int) $askedAt) : ''], EmailRegarding::order($order->number));
             $progress->done($job, LetterOutcome::of($write, $this->mailer, 'The withdrawal link was not sent: the mail system refused it.'));
         }
 

@@ -13,7 +13,9 @@ use OrillaCart\Invoicing\Domain\InvoiceSettingsRepository;
 use OrillaCart\Invoicing\Infrastructure\WordPress\OptionInvoiceSettingsRepository;
 use OrillaCart\Newsletter\Domain\NewsletterSettingsRepository;
 use OrillaCart\Newsletter\Infrastructure\WordPress\OptionNewsletterSettingsRepository;
+use OrillaCart\Notifications\Domain\EmailLookRepository;
 use OrillaCart\Notifications\Domain\EmailSettingsRepository;
+use OrillaCart\Notifications\Infrastructure\WordPress\OptionEmailLookRepository;
 use OrillaCart\Notifications\Infrastructure\WordPress\OptionEmailSettingsRepository;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\WordPress\Files\WebServerFileDelivery;
@@ -45,7 +47,7 @@ use Psr\Clock\ClockInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 
 /**
- * The settings each screen saves, as their options hold them: the shop's, tax, emails, invoices, customers, the
+ * The settings each screen saves, as their options hold them: the shop's, tax, emails and their look, invoices, customers, the
  * newsletter, reviews, the storefront, export columns, downloads and the search engine. The shop's pages and
  * download folder are this site's own and stay out; so do secrets, which an import leaves as this site has them.
  * Each section declares its secrets in SECRETS, with the settings that say where each goes or whose it is (a
@@ -68,6 +70,7 @@ final readonly class OptionSettingsArchive implements SettingsArchive
         'nexus' => [],
         'import_schemes' => [],
         'emails' => [],
+        'email_look' => [],
         'invoices' => [],
         'customers' => [],
         'newsletter' => [],
@@ -84,6 +87,7 @@ final readonly class OptionSettingsArchive implements SettingsArchive
         private SettingsRepository $shop,
         private TaxSettingsRepository $tax,
         private EmailSettingsRepository $emails,
+        private EmailLookRepository $emailLook,
         private InvoiceSettingsRepository $invoices,
         private CustomerSettingsRepository $customers,
         private NewsletterSettingsRepository $newsletter,
@@ -285,6 +289,7 @@ final readonly class OptionSettingsArchive implements SettingsArchive
             'nexus' => [OptionNexusThresholdsRepository::OPTION, fn() => $this->nexus->save($this->nexus->load())],
             'import_schemes' => [OptionImportRegistrationsRepository::OPTION, fn() => $this->importSchemes->save($this->importSchemes->load())],
             'emails' => [OptionEmailSettingsRepository::OPTION, fn() => $this->emails->save($this->emails->load())],
+            'email_look' => [OptionEmailLookRepository::OPTION, fn() => $this->emailLook->save($this->emailLook->load())],
             'invoices' => [OptionInvoiceSettingsRepository::OPTION, fn() => $this->invoices->save($this->invoices->load())],
             'customers' => [OptionCustomerSettingsRepository::OPTION, fn() => $this->customers->save($this->customers->load())],
             'newsletter' => [OptionNewsletterSettingsRepository::OPTION, fn() => $this->newsletter->save($this->newsletter->load())],

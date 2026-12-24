@@ -1,0 +1,3 @@
+{# A link to each invoice and credit note. invoices: url, kind, number. #}
+{# translators: %s: the invoice or credit note number -#}
+{% if invoices ?? [] %}<p style="margin:8px 0 0;">{% for invoice in invoices %}<a href="{{ invoice.url }}" style="color:{{ look.accent }};">{{ (invoice.kind == 'credit_note' ? __('Credit note %s') : __('Invoice %s'))|format(invoice.number) }}</a>{{ not loop.last ? ' · ' }}{% endfor %}</p>{% endif %}

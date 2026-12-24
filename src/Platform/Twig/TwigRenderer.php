@@ -16,8 +16,7 @@ use Twig\Error\RuntimeError;
 /**
  * Renders templates with view DTOs turned into the same arrays the REST API sends, so templates name fields
  * as the API does: {{ order.shipping_total }}. Twig is strict about variables: with WP_DEBUG a template naming
- * one it was not given fails; on a live site that is logged, and the template rendered again as if it were empty,
- * unless Strictness says otherwise.
+ * one it was not given fails; on a live site that is logged, and the template rendered again as if it were empty.
  */
 final readonly class TwigRenderer implements TemplateRenderer
 {
@@ -28,36 +27,30 @@ final readonly class TwigRenderer implements TemplateRenderer
         private Environment $twig,
         private ?NormalizerInterface $normalizer = null,
         private LoggerInterface $logger = new NullLogger(),
-        private ?Strictness $strictness = null,
         #[AutowireIterator(TemplateContextSource::TAG)]
         private iterable $sources = [],
     ) {}
 
     public function render(string $template, array $context = []): string
     {
-        $context = $this->contributed($template, $this->normalized($context));
+        $context = $this->shown($template, $context);
 
         return $this->begun($template, $context, fn(): string => $this->budgeted(fn(): string => $this->leniently($template, fn(): string => $this->twig->render($template, $context))));
     }
 
-    public function renderBlock(string $template, string $block, array $context = []): string
-    {
-        $context = $this->contributed($template, $this->normalized($context));
-
-        return $this->begun($template, $context, fn(): string => $this->budgeted(fn(): string => $this->leniently($template, fn(): string => $this->twig->load($template)->renderBlock($block, $context))));
-    }
-
     /**
-     * What the extensions add to a template's context, under `ext`.
+     * The context as the template sees it: arrays, with what the extensions add under `ext`. They find theirs by the
+     * records themselves (an order, a product), so they are asked with what the page was given, not with its arrays.
      *
-     * @param array<string, mixed> $context
+     * @param array<string, mixed> $given
      *
      * @return array<string, mixed>
      */
-    private function contributed(string $template, array $context): array
+    private function shown(string $template, array $given): array
     {
+        $context = $this->normalized($given);
         foreach ($this->sources as $source) {
-            $added = $source->add($template, $context);
+            $added = $source->add($template, $given);
             if ($added === []) {
                 continue;
             }
@@ -114,7 +107,7 @@ final readonly class TwigRenderer implements TemplateRenderer
      */
     private function leniently(string $template, \Closure $render): string
     {
-        if (!$this->twig->isStrictVariables() || $this->twig->isDebug() || $this->strictness?->on() === true) {
+        if (!$this->twig->isStrictVariables() || $this->twig->isDebug()) {
             return $render();
         }
         try {

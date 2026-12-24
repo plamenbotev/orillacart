@@ -15,6 +15,8 @@ final readonly class EmailSettingsView
     /**
      * @param list<string> $disabled
      * @param list<string> $kinds    every email the shop can send
+     * @param list<string> $itemFields the products' fields of extensions shown under an order's items
+     * @param list<EmailValueView> $itemFieldsOffered those there are to choose from
      */
     public function __construct(
         public ?string $fromName,
@@ -30,5 +32,7 @@ final readonly class EmailSettingsView
         public int $cartReminderHours,
         /** The code of the coupon the cart reminder offers. */
         public ?string $cartReminderCoupon,
+        public array $itemFields,
+        public array $itemFieldsOffered,
     ) {}
 }

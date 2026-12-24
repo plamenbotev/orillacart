@@ -1,0 +1,4 @@
+{# A tax exemption certificate. exemption: certificate, regions, expires_on. #}
+<p style="margin:0 0 16px;">{{ __('Certificate') }}: <strong>{{ exemption.certificate }}</strong><br>
+{{ __('States') }}: {{ exemption.regions|join(', ') }}<br>
+{% if exemption.expires_on %}{{ __('Runs out') }}: {{ exemption.expires_on }}{% else %}{{ __('Does not run out') }}{% endif %}</p>

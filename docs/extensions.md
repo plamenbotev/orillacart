@@ -1317,11 +1317,17 @@ reaches these and no other action: `{{ slot('order_paid', 7) }}` is an error, no
 - `orillacart_template_paths` adds folders of templates: the shop looks in the theme's `orillacart/` folder, then
   in these, then in its own `templates/`. A file with the same path (`storefront/_order_items.html.twig`) replaces the
   shop's.
-- Email templates (`emails/`) can also be written by the shop on the Emails screen; its own comes before every
-  file of the name. Emails render apart from the storefront, always in Twig's sandbox: a template may use Twig's
-  tags, filters and tests (not `constant`, `source` or calling methods), the shop's `__`, `_n`, `money`,
-  `shop_date`, `address_lines` and `slot`, and the values the email is given. A theme's or add-on's email
-  template has to keep to that too.
+- The shop writes its emails on the Emails screen, as a subject and a list of pieces
+  ([design 90](designs/90-emails-in-blocks.md)). Templates draw what the pieces hold: the frame
+  (`emails/layout.html.twig`), the values (`emails/values.html.twig`) and one file for each part
+  (`emails/parts/order-items.html.twig` and its neighbours); a theme or an add-on may replace each. Emails render apart
+  from the storefront, always in Twig's sandbox: a template may use Twig's tags, filters and tests (not `constant`,
+  `source` or calling methods), the shop's `__`, `_n`, `money`, `shop_date`, `address_lines` and `slot`, and the values
+  the email is given.
+- A field an extension declares on orders, customers or products with `themes: true` is a value the shop can put in the
+  emails about them, as `{order.courier.note}` in a text; the shop finds it in the editor under the extension's name. One
+  on products can also be shown under each item of an order: the shop picks those on the Emails screen. Lists, maps and
+  fields without `themes` are not offered.
 
 ## Addresses
 

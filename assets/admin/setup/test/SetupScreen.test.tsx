@@ -124,7 +124,7 @@ function serve(
 				return Promise.resolve( { opens_soon: method !== 'PUT' } );
 			case '/orillacart/v1/setup':
 				return Promise.resolve( { finished: method === 'PUT' } );
-			case '/orillacart/v1/email-templates/order-received/test':
+			case '/orillacart/v1/emails/order-received/test':
 				return Promise.resolve( { to: 'owner@shop.test', sent: true } );
 			default:
 				return Promise.resolve(

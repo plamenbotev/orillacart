@@ -67,7 +67,7 @@ final class BackInStockTest extends TestCase
         self::assertContains('de_DE', $this->shop->languages->switched);
 
         $this->shop->stock->setLevels(StockItemRef::variation($this->small), new SetStockLevels([new SetStockLevel($this->room, 1)]));
-        self::assertSame('grace@example.com: [Lamp Shop] Hoodie is back in stock', $this->shop->mail->summary()[1]);
+        self::assertSame('grace@example.com: [Lamp Shop] Hoodie – S is back in stock', $this->shop->mail->summary()[1]);
         self::assertStringContainsString('Hoodie – S is back', $this->shop->mail->emails[1]->html);
         self::assertSame([], $this->requests->requests, 'forgotten once written to');
     }

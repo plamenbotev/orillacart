@@ -22,7 +22,7 @@ abstract class EmailSettingsRepositoryContract extends TestCase
         $settings = $this->settings();
         self::assertEquals(EmailSettings::defaults(), $settings->load());
 
-        $chosen = new EmailSettings('Lamp Shop', 'hello@example.com', 'orders@example.com', [EmailKind::OrderShipped, EmailKind::PaymentReminder], 5, 12, 'COMEBACK');
+        $chosen = new EmailSettings('Lamp Shop', 'hello@example.com', 'orders@example.com', [EmailKind::OrderShipped, EmailKind::PaymentReminder], 5, 12, 'COMEBACK', ['product.courier.fragile']);
         $settings->save($chosen);
         self::assertEquals($chosen, $settings->load(), 'every choice, none at its default');
 

@@ -19,8 +19,6 @@ use OrillaCart\Notifications\Application\Dto\Email;
  */
 final readonly class SendEmailConfirmation implements JobHandler, ShowsPayload
 {
-    public const string KIND = 'email_confirmation';
-
     public function __construct(
         private EmailConfirmationLinks $links,
         private EmailWriter $writer,
@@ -62,7 +60,7 @@ final readonly class SendEmailConfirmation implements JobHandler, ShowsPayload
                 $progress->done($job, JobOutcome::fail('The job names no email or link.'));
                 continue;
             }
-            $write = fn(): Email => $this->writer->write('emails/email-confirmation.html.twig', self::KIND, $email, \is_string($locale) ? $locale : null, fn(): array => ['link' => $this->links->url($token), 'hours' => EmailConfirmations::VALID_HOURS]);
+            $write = fn(): Email => $this->writer->write('email-confirmation', $email, \is_string($locale) ? $locale : null, fn(): array => ['link' => $this->links->url($token), 'hours' => EmailConfirmations::VALID_HOURS]);
             $progress->done($job, LetterOutcome::of($write, $this->mailer, 'The link to confirm the email was not sent: the mail system refused it.'));
         }
 

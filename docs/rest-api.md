@@ -1213,6 +1213,31 @@ Says whose a downloads folder the shop no longer knows as its own is, after the 
 - Body (JSON):
   - `answer` (string): required; one of adopt, new
 
+## /email-look
+
+### `GET /email-look`
+
+The logo, colours, font and foot every email has; nothing changes.
+
+- Who: staff who may see the settings (`orillacart_view_settings`)
+
+### `PUT /email-look`
+
+Changes the logo, colours, font and foot of every email the shop sends.
+
+- Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
+- Body (JSON):
+  - `logo` (int|null): more than 0
+  - `logo_width` (int): 40 to 400; default 180
+  - `accent` (string): css color; default '#2271b1'
+  - `background` (string): css color; default '#f4f4f5'
+  - `paper` (string): css color; default '#ffffff'
+  - `ink` (string): css color; default '#1e1e1e'
+  - `font` (string): one of system, arial, verdana, trebuchet, georgia, times; default 'system'
+  - `corners` (int): 0 to 24; default 6
+  - `foot` (string|null): at most 5000 characters
+  - `foot_translations` (array): each at most 5000 characters
+
 ## /email-settings
 
 ### `GET /email-settings`
@@ -1234,59 +1259,63 @@ Changes who the shop's emails come from, where the shop's own go, which are turn
   - `reminder_days` (int): 1 to 60; default 3
   - `cart_reminder_hours` (int): 1 to 168; default 4
   - `cart_reminder_coupon` (string|null): at most 100 characters
+  - `item_fields` (list<string>)
 
-## /email-templates
+## /emails
 
-### `GET /email-templates`
+### `GET /emails`
 
-The shop's email templates, which the shop has edited and when, and which a preview can show; nothing changes.
+The shop's emails: which the shop wrote itself, and when; nothing changes.
+
+- Who: staff who may see the settings (`orillacart_view_settings`)
+
+### `GET /emails/{name}`
+
+What one email says, as subject and pieces, with the values, places and parts it may show; nothing changes.
 
 - Who: staff who may see the settings (`orillacart_view_settings`)
 
-### `GET /email-templates/{name}`
+### `PUT /emails/{name}`
 
-One email template's source, as the shop edited it or from its file, with the file's own; nothing changes.
-
-- Who: staff who may see the settings (`orillacart_view_settings`)
-- Query:
-  - `locale` (string): matches `/^([a-z]{2,3}(_[A-Za-z0-9]{2,8}){0,2})?$/`
-
-### `PUT /email-templates/{name}`
-
-Replaces an email's template with the shop's own Twig, checked before it is saved; that email is written with it from then on.
+Writes an email as the shop wants it, in place of what it says now; it is sent so from then on. "pieces" is a list from the first to the last, each an object with its "type": "heading" (text, level 1 or 2), "text" (text, size small, normal, large or huge), "list" (items, numbered), "picture" (image, the media library's id; alt, width, to or url), "button" (text, to a place's name or url; link true for a plain link), "columns" (columns, two or three lists of pieces; widths equal, wide_first or wide_last), "line", "space" (height), "part" (part, a name the email offers). Headings, texts, pictures and buttons take align left, center or right; headings and texts a color and a background, as #2271b1. A text holds bold, italic and links as HTML, and values by name, {first_name}; ask for the email first to see which.
 
 - Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
-  - `source` (string): required; not empty; at most 100000 characters
-  - `locale` (string): matches `/^([a-z]{2,3}(_[A-Za-z0-9]{2,8}){0,2})?$/`
+  - `subject` (string): required; not empty; at most 300 characters
+  - `pieces` (array): required
+  - `translations` (list<EmailWords>|null): at most 2000 items
 
-### `DELETE /email-templates/{name}`
+### `DELETE /emails/{name}`
 
-Goes back to the template's file; answers with it.
+Goes back to the plugin's email; the shop's own, with its translations, is gone. Answers with the plugin's.
 
 - Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 
-### `POST /email-templates/{name}/preview`
+### `POST /emails/{name}/preview`
 
-The email a template makes, saved or as edited; a template that fails as it renders says why (422).
+An email as it would go, saved or as it is being written; when a template it shows fails, why (422).
 
 - Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
-  - `source` (string|null): at most 100000 characters
-  - `kind` (string|null): one of order_received, order_processing, order_backordered, tracking_added, order_shipped, ready_for_pickup, order_completed, payment_reminder, order_cancelled, order_failed, order_refunded, customer_note, receipt_link, cart_reminder, back_in_stock, account_welcome, gift_card, new_order, order_attention, payment_failed, refund_made, low_stock, exemption_received, exemption_reviewed, exemption_expiring, account_confirm, account_exists
+  - `subject` (string|null): at most 300 characters
+  - `pieces` (array|null)
+  - `translations` (list<EmailWords>|null): at most 2000 items
   - `order` (int|null): more than 0
-  - `locale` (string): matches `/^([a-z]{2,3}(_[A-Za-z0-9]{2,8}){0,2})?$/`
+  - `locale` (string): matches `/^([a-z]{2,3}(_[A-Za-z0-9]{2,8}){0,2})?\z/`
+  - `look` (UpdateEmailLook|null)
 
-### `POST /email-templates/{name}/test`
+### `POST /emails/{name}/test`
 
 Sends the preview to whoever asks.
 
 - Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
-  - `source` (string|null): at most 100000 characters
-  - `kind` (string|null): one of order_received, order_processing, order_backordered, tracking_added, order_shipped, ready_for_pickup, order_completed, payment_reminder, order_cancelled, order_failed, order_refunded, customer_note, receipt_link, cart_reminder, back_in_stock, account_welcome, gift_card, new_order, order_attention, payment_failed, refund_made, low_stock, exemption_received, exemption_reviewed, exemption_expiring, account_confirm, account_exists
+  - `subject` (string|null): at most 300 characters
+  - `pieces` (array|null)
+  - `translations` (list<EmailWords>|null): at most 2000 items
   - `order` (int|null): more than 0
-  - `locale` (string): matches `/^([a-z]{2,3}(_[A-Za-z0-9]{2,8}){0,2})?$/`
+  - `locale` (string): matches `/^([a-z]{2,3}(_[A-Za-z0-9]{2,8}){0,2})?\z/`
+  - `look` (UpdateEmailLook|null)
 
 ## /exports
 
@@ -3427,6 +3456,12 @@ The objects fields above take.
 - `bundle_choices` (list<int>): at most 100 items; each more than 0
 - `line` (int|null): 0 or more
 
+### EmailWords
+
+- `text` (string): required; not empty
+- `locale` (string): required; matches `/^[a-z]{2,3}(_[A-Za-z0-9]{2,8}){0,2}\z/`
+- `words` (string): required
+
 ### OfferedCurrencyView
 
 - `code` (string): required; matches `/^[A-Z]{3}$/D`
@@ -3595,3 +3630,16 @@ The objects fields above take.
 
 - `line` (int): required; 0 or more
 - `quantity` (int): required; more than 0
+
+### UpdateEmailLook
+
+- `logo` (int|null): more than 0
+- `logo_width` (int): 40 to 400; default 180
+- `accent` (string): css color; default '#2271b1'
+- `background` (string): css color; default '#f4f4f5'
+- `paper` (string): css color; default '#ffffff'
+- `ink` (string): css color; default '#1e1e1e'
+- `font` (string): one of system, arial, verdana, trebuchet, georgia, times; default 'system'
+- `corners` (int): 0 to 24; default 6
+- `foot` (string|null): at most 5000 characters
+- `foot_translations` (array): each at most 5000 characters

@@ -170,7 +170,9 @@ export const SETTINGS_AREAS: SettingsArea[] = [
 						'Remind of a cart left at checkout after (hours)',
 						'orillacart'
 					),
-					__( 'Other templates', 'orillacart' ),
+					__( 'Change the look', 'orillacart' ),
+					__( 'Under each item of an order', 'orillacart' ),
+					__( 'Emails always sent', 'orillacart' ),
 				],
 			},
 			{ id: 'forms', finds: [ __( 'Questions', 'orillacart' ) ] },

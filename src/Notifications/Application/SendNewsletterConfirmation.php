@@ -65,7 +65,7 @@ final readonly class SendNewsletterConfirmation implements JobHandler, ShowsPayl
                 continue;
             }
             // Anyone can type any address: nothing they typed goes in it but the address.
-            $write = fn(): Email => $this->writer->write('emails/newsletter-confirm.html.twig', 'newsletter_confirm', $email, \is_string($locale) ? $locale : null, ['link' => $this->links->for($email)]);
+            $write = fn(): Email => $this->writer->write('newsletter-confirm', $email, \is_string($locale) ? $locale : null, ['link' => $this->links->for($email)]);
             $progress->done($job, LetterOutcome::of($write, $this->mailer, 'The newsletter confirmation email was not sent: the mail system refused it.'));
         }
 

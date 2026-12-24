@@ -61,7 +61,7 @@ final readonly class LowStockAlerts
     }
 
     /**
-     * The email as it would go now, for the shop to look at while editing its template; with an item made up
+     * The email as it would go now, for the shop to look at while editing it; with an item made up
      * when nothing is low.
      *
      * @throws EmailNotWritten
@@ -80,7 +80,7 @@ final readonly class LowStockAlerts
      */
     private function write(array $items): Email
     {
-        return $this->writer->write(EmailKind::LowStock->template(), EmailKind::LowStock->value, $this->writer->shopAddress(), null, ['items' => $items]);
+        return $this->writer->write('low-stock', $this->writer->shopAddress(), null, ['items' => $items]);
     }
 
     /**

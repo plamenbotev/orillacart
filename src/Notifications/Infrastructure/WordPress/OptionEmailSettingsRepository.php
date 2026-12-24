@@ -40,6 +40,7 @@ final readonly class OptionEmailSettingsRepository implements EmailSettingsRepos
                 \is_int($stored['reminder_days'] ?? null) ? $stored['reminder_days'] : EmailSettings::DEFAULT_REMINDER_DAYS,
                 \is_int($stored['cart_reminder_hours'] ?? null) ? $stored['cart_reminder_hours'] : EmailSettings::DEFAULT_CART_REMINDER_HOURS,
                 $text('cart_reminder_coupon'),
+                array_values(array_filter(\is_array($stored['item_fields'] ?? null) ? $stored['item_fields'] : [], \is_string(...))),
             );
         } catch (RuleViolation) {
             $this->logger->warning('Stored email settings are not valid, using the defaults.');
@@ -58,6 +59,7 @@ final readonly class OptionEmailSettingsRepository implements EmailSettingsRepos
             'reminder_days' => $settings->reminderDays,
             'cart_reminder_hours' => $settings->cartReminderHours,
             'cart_reminder_coupon' => $settings->cartReminderCoupon,
+            'item_fields' => $settings->itemFields,
         ], true);
     }
 

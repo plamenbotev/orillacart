@@ -21,7 +21,6 @@ final readonly class GiftCardEmails implements GiftCardMail
         private EmailWriter $writer,
         private Mailer $mailer,
         private EmailSettingsRepository $settings,
-        private Site $site,
         private LoggerInterface $logger,
     ) {}
 
@@ -31,14 +30,13 @@ final readonly class GiftCardEmails implements GiftCardMail
             return false;
         }
         try {
-            $email = $this->writer->write(EmailKind::GiftCard->template(), EmailKind::GiftCard->value, $letter->to, $letter->locale, ['card' => [
+            $email = $this->writer->write('gift-card', $letter->to, $letter->locale, ['card' => [
                 'code' => $letter->code,
                 'amount' => $letter->amount,
                 'currency' => $letter->currency,
                 'expires_at' => $letter->expiresOn,
                 'recipient_name' => $letter->recipientName,
                 'message' => $letter->message,
-                'shop_url' => $this->site->url(),
             ]]);
         } catch (EmailNotWritten $e) {
             $this->logger->error('The gift card email could not be written: {message}', ['message' => $e->getMessage(), 'exception' => $e]);

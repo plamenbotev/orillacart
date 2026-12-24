@@ -1,0 +1,5 @@
+{# The billing and shipping address. order. #}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:24px;font-size:14px;"><tr>
+<td valign="top" style="padding-right:16px;"><strong>{{ __('Billing address') }}</strong>{% include 'emails/parts/_address.html.twig' with {address: order.billing} %}<br>{{ order.email }}</td>
+{% if order.shipping_address %}<td valign="top"><strong>{{ __('Shipping address') }}</strong>{% include 'emails/parts/_address.html.twig' with {address: order.shipping_address} %}</td>{% endif %}
+</tr></table>

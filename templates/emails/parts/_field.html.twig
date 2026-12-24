@@ -1,0 +1,7 @@
+{# What an extension keeps in a field, written as its kind is; nothing for one not set. field: kind, value. #}
+{% if field.value is null or field.value is same as('') %}
+{% elseif field.kind == 'boolean' %}{{ field.value ? __('Yes') : __('No') }}
+{% elseif field.kind == 'date' %}{{ field.value|shop_day }}
+{% elseif field.kind == 'datetime' %}{{ field.value|shop_date }}
+{% elseif field.kind == 'money' %}{{ field.value.amount|money(field.value.currency) }}
+{% else %}{{ field.value|nl2br }}{% endif %}

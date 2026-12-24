@@ -1,0 +1,8 @@
+{#
+ # The values and parts an email shows, all drawn at once and told apart by the mark after each. email_values: names of
+ # blocks in emails/values.html.twig; email_fields: fields of extensions, with their kind; email_parts: files in
+ # emails/parts/. All are chosen by the shop, never by who wrote the email.
+ #}
+{% for name in email_values %}{{ block(name, 'emails/values.html.twig') }}{{ email_mark|raw }}{% endfor %}
+{% for field in email_fields %}{{ include('emails/parts/_field.html.twig', {field: field}) }}{{ email_mark|raw }}{% endfor %}
+{% for part in email_parts %}{{ include('emails/parts/' ~ part ~ '.html.twig') }}{{ email_mark|raw }}{% endfor %}

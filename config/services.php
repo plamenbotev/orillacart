@@ -178,6 +178,7 @@ use OrillaCart\Newsletter\Domain\SubscriberRepository;
 use OrillaCart\Newsletter\Infrastructure\Doctrine\DoctrineSubscriberRepository;
 use OrillaCart\Newsletter\Infrastructure\WordPress\OptionNewsletterSettingsRepository;
 use OrillaCart\Notifications\Application\AccountEmails;
+use OrillaCart\Notifications\Application\EmailComposer;
 use OrillaCart\Notifications\Application\EmailWriter;
 use OrillaCart\Notifications\Application\ExemptionEmails;
 use OrillaCart\Notifications\Application\GiftCardEmails;
@@ -189,15 +190,17 @@ use OrillaCart\Notifications\Application\Site;
 use OrillaCart\Notifications\Application\Undeliverable;
 use OrillaCart\Notifications\Domain\AlertedStock;
 use OrillaCart\Notifications\Domain\BackInStockRequests;
+use OrillaCart\Notifications\Domain\EditedEmails;
+use OrillaCart\Notifications\Domain\EmailLookRepository;
 use OrillaCart\Notifications\Domain\EmailSettingsRepository;
-use OrillaCart\Notifications\Domain\EmailTemplateRepository;
 use OrillaCart\Notifications\Domain\QueuedMails;
 use OrillaCart\Notifications\Domain\SentEmails;
 use OrillaCart\Notifications\Infrastructure\Doctrine\DoctrineBackInStockRequests;
-use OrillaCart\Notifications\Infrastructure\Doctrine\DoctrineEmailTemplates;
+use OrillaCart\Notifications\Infrastructure\Doctrine\DoctrineEditedEmails;
 use OrillaCart\Notifications\Infrastructure\Doctrine\DoctrineQueuedMails;
 use OrillaCart\Notifications\Infrastructure\Doctrine\DoctrineSentEmails;
 use OrillaCart\Notifications\Infrastructure\WordPress\OptionAlertedStock;
+use OrillaCart\Notifications\Infrastructure\WordPress\OptionEmailLookRepository;
 use OrillaCart\Notifications\Infrastructure\WordPress\OptionEmailSettingsRepository;
 use OrillaCart\Notifications\Infrastructure\WordPress\WordPressMailer;
 use OrillaCart\Notifications\Infrastructure\WordPress\WordPressSite;
@@ -252,7 +255,6 @@ use OrillaCart\Platform\Security\SealedValues;
 use OrillaCart\Platform\Serialization\SerializerFactory;
 use OrillaCart\Platform\Serialization\ValidatorFactory;
 use OrillaCart\Platform\Settings\OptionSettingsArchive;
-use OrillaCart\Platform\Twig\EmailTemplateEditing;
 use OrillaCart\Platform\Twig\EmailTwig;
 use OrillaCart\Platform\Twig\TwigFactory;
 use OrillaCart\Platform\Twig\TwigRenderer;
@@ -365,9 +367,7 @@ use OrillaCart\Shared\Users\ShopManagers;
 use OrillaCart\Shared\Users\StaffRoles;
 use OrillaCart\Shared\Users\StaffRoleStore;
 use OrillaCart\Shared\Users\UserNames;
-use OrillaCart\Shared\View\EditedTemplates;
 use OrillaCart\Shared\View\MoneyText;
-use OrillaCart\Shared\View\TemplateEditing;
 use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Shipping\Application\DeliveryBookings;
 use OrillaCart\Shipping\Application\RateCache;
@@ -464,6 +464,8 @@ return static function (ContainerConfigurator $container): void {
             '../src/Shared/Security/',
             '../src/Shared/WordPress/AsHook.php',
             '../src/Records/Application/Plugin/',
+            '../src/Notifications/Application/Messages/',
+            '../src/Notifications/Application/{EmailHtml,EmailTrial}.php',
             '../src/Search/Infrastructure/Doctrine/SqlParams.php',
             '../src/Shared/Persistence/FullTextQuery.php',
             '../src/Exchange/Application/JsonFile.php',
@@ -473,7 +475,7 @@ return static function (ContainerConfigurator $container): void {
 
     // Application services are each area's API: other areas, WordPress hooks and WP-CLI commands call them.
     $services->load('OrillaCart\\', '../src/*/Application/')
-        ->exclude(['../src/*/Application/Dto/', '../src/Records/Application/Plugin/', '../src/Exchange/Application/JsonFile.php', '../src/Translations/Application/{AddOnWords,HeldWordType,HeldWordPackages}.php', '../src/Payment/Application/PayPal/PayPalWebhookSignature.php', '../src/Agents/Application/{Ucp,UcpError,EcdsaForm}.php'])
+        ->exclude(['../src/*/Application/Dto/', '../src/Records/Application/Plugin/', '../src/Notifications/Application/Messages/', '../src/Notifications/Application/{EmailHtml,EmailTrial}.php', '../src/Exchange/Application/JsonFile.php', '../src/Translations/Application/{AddOnWords,HeldWordType,HeldWordPackages}.php', '../src/Payment/Application/PayPal/PayPalWebhookSignature.php', '../src/Agents/Application/{Ucp,UcpError,EcdsaForm}.php'])
         ->public();
     // Every module's eraser, for Customers and Ordering to call when a privacy request erases someone.
     $services->set(PersonalDataErasers::class)->args([tagged_iterator(ErasesPersonalData::TAG)]);
@@ -604,8 +606,8 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(CartLinks::class, CartFromReminder::class);
     $services->alias(AbandonedCartRepository::class, DoctrineAbandonedCartRepository::class);
     $services->alias(ProductImportRepository::class, DoctrineProductImports::class);
-    $services->alias(EmailTemplateRepository::class, DoctrineEmailTemplates::class);
-    $services->alias(EditedTemplates::class, DoctrineEmailTemplates::class);
+    $services->alias(EditedEmails::class, DoctrineEditedEmails::class);
+    $services->alias(EmailLookRepository::class, OptionEmailLookRepository::class);
     $services->alias(VatRegistry::class, ViesVatRegistry::class);
     $services->alias(PriceHistoryRepository::class, DoctrinePriceHistoryRepository::class);
     $services->alias(InvoiceRepository::class, DoctrineInvoiceRepository::class);
@@ -770,16 +772,14 @@ return static function (ContainerConfigurator $container): void {
     $services->set(Environment::class)
         ->factory([service(TwigFactory::class), 'create'])
         ->lazy();
-    // Email templates: the shop's edits before the files, always sandboxed
+    // Email templates: always sandboxed
     $services->set('orillacart.email_twig', Environment::class)
         ->factory([service(EmailTwig::class), 'create'])
         ->lazy();
     $services->set('orillacart.email_templates', TwigRenderer::class)
         ->arg('$twig', service('orillacart.email_twig'));
-    $services->get(EmailWriter::class)->arg('$templates', service('orillacart.email_templates'));
-    $services->get(EmailTemplateEditing::class)->arg('$twig', service('orillacart.email_twig'));
+    $services->get(EmailComposer::class)->arg('$templates', service('orillacart.email_templates'));
     // Built when first asked for: the package service needs what needs these functions.
-    $services->alias(TemplateEditing::class, EmailTemplateEditing::class);
     $services->alias(TemplateRenderer::class, TwigRenderer::class)->public();
     $services->alias(MoneyText::class, ShopMoneyText::class);
     $services->alias(Translations::class, GettextTranslations::class);

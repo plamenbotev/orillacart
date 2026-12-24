@@ -83,25 +83,48 @@ failed, or the mail system did not take it.
 
 ## Changing what an email says
 
-**Edit** beside an email opens its template. **Other templates**, at the end of the page, holds the parts the
-emails share (the frame, the address, the order's details) and the emails that are always sent, such as the link to
-confirm an address.
+**Edit** beside an email opens it as it looks, and you write in it. **Emails always sent**, at the end of the page,
+holds those you cannot turn off, such as the link to confirm an address; their words are yours to change too.
 
-- What you see first is **the file's template**: the one that comes with the shop.
-- Saving keeps **your own** in its place. From then on a theme's file of the same name no longer applies.
-- **Send me a test** sends the email as it now reads to your own address.
-- An order's email shows a real order, its customer's address and what they bought, so its preview and test are
-  for staff who may look at orders: with the Settings right alone, they are refused.
-- **Reset to the file** deletes your own and uses the shop's again.
+An email is a subject and a list of **pieces**. Click one to change it, press **Enter** for the next, and use
+**Add** to put in another kind:
 
-In a shop with several languages, an email has a template **for every language**, and may have one of its own
-for a single language. Readers in a language without its own get the one for every language.
+| Piece | Is |
+| --- | --- |
+| **Heading**, **Text**, **List** | Words, with their size, colours and place |
+| **Picture** | An image of your media library, which may link somewhere |
+| **Button** | A place to go: the shop, the order, a page of yours |
+| **Columns** | Two or three pieces beside each other |
+| **Line**, **Space** | What keeps pieces apart |
+| **From the shop** | What the shop fills in: the items ordered, the addresses, the tracking, the invoice's details and such |
 
-Templates are written in Twig. They run in a sandbox: a template can print the values it is given and use the
-shop's filters such as `money` and `shop_date`, and nothing else. (Extensions write their templates in a smaller
-language of their own, Part III, Lesson 10.)
+- **Insert a value** puts something the shop knows into a text or the subject: the customer's first name, the order's
+  number. It shows as a name while you write and as the real thing when the email goes. A text whose values are all
+  empty is left out, so "Your note: …" is not sent to someone who wrote none.
+- **Your extensions' fields** are among those values. An extension that keeps a courier's note on an order lets you
+  write that note into the order's emails.
+- **Some things an email cannot go without**: the link that confirms an address, the code of a gift card, what the law
+  asks for when an order is confirmed. Leave one out, and the editor says so under **Added when it is sent**, and the shop
+  puts it at the end.
+- **Preview and test** shows the email as a computer or a phone would, with a real order. **Send me a test** sends it to
+  your own address. An order's email shows its customer's address and what they bought, so its preview is for staff who
+  may look at orders.
+- **Reset** brings the original back.
 
-Change words freely. Before changing structure, send yourself a test, and look at it on a phone.
+### The look of them all
+
+**Look › Change the look** sets what every email shares: the logo, the colours, the font, the corners, and the words
+at the foot, such as your company's address. The preview beside it shows an email in the new look before you save.
+
+### Under each item of an order
+
+When an extension keeps something about your products, such as how to wash them, **Under each item of an order** lists
+it. Tick what customers should see in the emails that show an order's items; a product with nothing there shows nothing.
+
+### In other languages
+
+An email has one layout, and its words in each language. Choose the **Language** at the top of the editor and write over
+the words where they stand. What you leave keeps the plugin's own translation, or your words where there is none.
 
 ## Forms
 
@@ -172,6 +195,6 @@ orders (Chapter 5).
   fun.
 - **Ask only what you will use.** Every question at checkout costs orders.
 - **Prefer a choice to free text** where the answers are known. Choices can be counted, filtered and priced.
-- **Change email templates in small steps**, testing each.
+- **Look at a changed email on a phone**, with **Send me a test**, before customers get it.
 
 Next: Chapter 17, *Pages and legal*.

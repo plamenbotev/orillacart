@@ -29,9 +29,16 @@ functions = [
 [[meant]]
 why = "One route, one action: each calls its own service method; the rules are in the services"
 functions = [
+    "src/Customers/Http/AddCustomerNoteAction.php::handle",
+    "src/GiftCards/Http/AdjustGiftCardAction.php::handle",
+    "src/GiftCards/Http/AdjustStoreCreditAction.php::handle",
     "src/Returns/Http/ApproveReturnAction.php::handle",
+    "src/Returns/Http/RefundOrderAction.php::handle",
     "src/Returns/Http/RefundReturnAction.php::handle",
     "src/Returns/Http/RefuseReturnAction.php::handle",
+    "src/Reviews/Http/WriteReviewAction.php::handle",
+    "src/Shipping/Http/BookShipmentAction.php::handle",
+    "src/Shipping/Http/SendShipmentAction.php::handle",
     "src/Shipping/Http/ShipmentArrivedAction.php::handle",
 ]
 

@@ -5,43 +5,50 @@ declare(strict_types=1);
 namespace OrillaCart\Notifications\Application;
 
 /**
- * Whether the emails written now are previews (the template editor's, its test emails): they carry no reader's own
- * links, such as the one that takes the customer off the newsletter. A preview of a language's template is written
- * in that language, whoever the sample's reader is.
+ * Whether the emails written now are previews (the email editor's, its test emails): they carry no reader's own
+ * links, such as the one that takes the customer off the newsletter, and are written with what is tried, not what is
+ * saved. Everything the shop could put in the email is drawn, for the editor to show.
  */
 final class EmailPreviews
 {
-    private bool $previewing = false;
-    private ?string $locale = null;
+    private ?EmailTrial $trial = null;
+    /** @var array<string, string> */
+    private array $drawn = [];
 
     /**
      * @template T
      *
      * @param \Closure(): T $work
-     * @param string|null   $locale the language every email is written in; null for each reader's own
      *
      * @return T
      */
-    public function during(\Closure $work, ?string $locale = null): mixed
+    public function during(\Closure $work, EmailTrial $trial): mixed
     {
-        [$was, $wasIn] = [$this->previewing, $this->locale];
-        $this->previewing = true;
-        $this->locale = $locale;
+        $was = $this->trial;
+        $this->trial = $trial;
+        $this->drawn = [];
         try {
             return $work();
         } finally {
-            [$this->previewing, $this->locale] = [$was, $wasIn];
+            $this->trial = $was;
         }
     }
 
-    public function active(): bool
+    /** What is tried; null outside a preview. */
+    public function trial(): ?EmailTrial
     {
-        return $this->previewing;
+        return $this->trial;
     }
 
-    /** The language a preview is written in; null for the reader's. */
-    public function locale(): ?string
+    /** @param array<string, string> $parts by name, as HTML */
+    public function drew(array $parts): void
     {
-        return $this->locale;
+        $this->drawn = $parts;
+    }
+
+    /** @return array<string, string> every part the last preview's email may show, by name, as HTML */
+    public function drawn(): array
+    {
+        return $this->drawn;
     }
 }

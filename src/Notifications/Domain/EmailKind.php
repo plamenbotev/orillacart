@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Notifications\Domain;
 
 /**
- * The emails the shop can turn off, each from its template in templates/emails/: those about orders, the welcome
+ * The emails the shop can turn off: those about orders, the welcome
  * to a new account, and those to customers who asked for them.
  */
 enum EmailKind: string
@@ -57,11 +57,6 @@ enum EmailKind: string
     case ExemptionReviewed = 'exemption_reviewed';
     /** To the customer, a month before: their tax exemption certificate runs out. */
     case ExemptionExpiring = 'exemption_expiring';
-
-    public function template(): string
-    {
-        return 'emails/' . str_replace('_', '-', $this->value) . '.html.twig';
-    }
 
     public function isForShop(): bool
     {

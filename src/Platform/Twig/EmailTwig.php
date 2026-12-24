@@ -7,14 +7,13 @@ namespace OrillaCart\Platform\Twig;
 use OrillaCart\Platform\CacheFolders;
 use OrillaCart\Platform\PluginContext;
 use Twig\Environment;
-use Twig\Loader\ChainLoader;
 use Twig\Loader\FilesystemLoader;
 use Twig\Sandbox\Sandbox;
 use Twig\Sandbox\SecurityPolicy;
 
 /**
- * The Twig environment emails render in, apart from the storefront's: the shop's edits before the theme's and
- * the plugin's files, always in Twig's sandbox, as the shop writes its emails in the admin. A template may use
+ * The Twig environment emails render in, apart from the storefront's: the theme's files before
+ * the plugin's, always in Twig's sandbox, as extensions add to an order's emails. A template may use
  * what the shop's own emails use, and read the arrays it is given, but calls no PHP: no methods, no properties,
  * no constants, no files.
  */
@@ -33,13 +32,12 @@ final readonly class EmailTwig
     public function __construct(
         private PluginContext $context,
         private TwigFactory $files,
-        private EditedTemplateLoader $edited,
         private ?ShopExtension $extension = null,
     ) {}
 
     public function create(): Environment
     {
-        $twig = new Environment(new ChainLoader([$this->edited, new FilesystemLoader($this->files->templatePaths())]), [
+        $twig = new Environment(new FilesystemLoader($this->files->templatePaths()), [
             'autoescape' => 'html',
             'strict_variables' => true,
             'debug' => \defined('WP_DEBUG') && WP_DEBUG,

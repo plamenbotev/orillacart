@@ -17,6 +17,7 @@ final readonly class UpdateEmailSettings
 {
     /**
      * @param list<string> $disabled
+     * @param list<string> $itemFields the products' fields of extensions shown under an order's items, as item_fields_offered names them
      */
     public function __construct(
         #[Assert\Length(max: 100)]
@@ -33,5 +34,7 @@ final readonly class UpdateEmailSettings
         public int $cartReminderHours = EmailSettings::DEFAULT_CART_REMINDER_HOURS,
         #[Assert\Length(max: 100)]
         public ?string $cartReminderCoupon = null,
+        #[Assert\All([new Assert\Type('string')])]
+        public array $itemFields = [],
     ) {}
 }

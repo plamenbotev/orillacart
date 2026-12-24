@@ -36,17 +36,17 @@ final readonly class ExemptionEmails implements ExemptionMail
 
     public function received(TaxExemptionView $exemption, string $customerName, string $customerEmail): void
     {
-        $this->send(EmailKind::ExemptionReceived, $this->writer->shopAddress(), null, ['customer' => ['name' => $customerName, 'email' => $customerEmail], 'exemption' => self::context($exemption)], $customerEmail);
+        $this->send(EmailKind::ExemptionReceived, 'exemption-received', $this->writer->shopAddress(), null, ['customer' => ['name' => $customerName, 'email' => $customerEmail], 'customer_id' => $exemption->customerId, 'exemption' => self::context($exemption)], $customerEmail);
     }
 
     public function reviewed(TaxExemptionView $exemption, string $email, string $firstName): void
     {
-        $this->send(EmailKind::ExemptionReviewed, $email, $this->localeOf($exemption->customerId, $email), ['first_name' => $firstName, 'account_url' => $this->links->accountUrl(), 'exemption' => self::context($exemption)]);
+        $this->send(EmailKind::ExemptionReviewed, $exemption->status === 'approved' ? 'exemption-approved' : 'exemption-refused', $email, $this->localeOf($exemption->customerId, $email), ['first_name' => $firstName, 'account_url' => $this->links->accountUrl(), 'customer_id' => $exemption->customerId, 'exemption' => self::context($exemption)]);
     }
 
     public function expiring(TaxExemptionView $exemption, string $email, string $firstName): void
     {
-        $this->send(EmailKind::ExemptionExpiring, $email, $this->localeOf($exemption->customerId, $email), ['first_name' => $firstName, 'account_url' => $this->links->accountUrl(), 'exemption' => self::context($exemption)]);
+        $this->send(EmailKind::ExemptionExpiring, 'exemption-expiring', $email, $this->localeOf($exemption->customerId, $email), ['first_name' => $firstName, 'account_url' => $this->links->accountUrl(), 'customer_id' => $exemption->customerId, 'exemption' => self::context($exemption)]);
     }
 
     /**
@@ -78,13 +78,13 @@ final readonly class ExemptionEmails implements ExemptionMail
     /**
      * @param array<string, mixed> $context
      */
-    private function send(EmailKind $kind, string $to, ?string $locale, array $context, ?string $replyTo = null): void
+    private function send(EmailKind $kind, string $name, string $to, ?string $locale, array $context, ?string $replyTo = null): void
     {
         if (!$this->settings->load()->sends($kind)) {
             return;
         }
         try {
-            $email = $this->writer->write($kind->template(), $kind->value, $to, $locale, $context, EmailRegarding::replyTo($replyTo));
+            $email = $this->writer->write($name, $to, $locale, $context, EmailRegarding::replyTo($replyTo));
         } catch (EmailNotWritten $e) {
             $this->logger->error('The {kind} email could not be written: {message}', ['kind' => $kind->value, 'message' => $e->getMessage(), 'exception' => $e]);
 

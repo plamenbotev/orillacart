@@ -480,48 +480,97 @@ test.describe( 'The admin', () => {
 		).toBeVisible();
 	} );
 
-	test( 'writes, previews and resets an email template on the Emails screen', async ( {
+	test( 'writes an email in place, previews, saves and resets it', async ( {
 		admin,
 		page,
 		requestUtils,
 	} ) => {
-		await remove(
-			requestUtils,
-			'/orillacart/v1/email-templates/account-welcome'
-		);
+		await remove( requestUtils, '/orillacart/v1/emails/account-welcome' );
 		await admin.visitAdminPage( 'admin.php', 'page=orillacart-emails' );
 		await page
 			.getByRole( 'row', { name: /Welcome to a new account/ } )
 			.getByRole( 'button', { name: /^Edit/ } )
 			.click();
-		const source = page.getByLabel( 'Template (Twig)' );
-		await expect( source ).toHaveValue( /Your account is ready/ );
-		await source.fill(
-			"{% extends 'emails/layout.html.twig' %}{% block subject %}Hello {{ first_name }}{% endblock %}{% block content %}<p>Shop with us</p>{% endblock %}"
+		const canvas = page.frameLocator( 'iframe[name="editor-canvas"]' );
+		const add = async ( piece: string ) => {
+			await page
+				.getByRole( 'button', { name: 'Add', exact: true } )
+				.click();
+			await page
+				.getByRole( 'option', { name: piece, exact: true } )
+				.click();
+		};
+		await canvas.getByText( 'Your account is ready' ).click();
+		await page.keyboard.press( 'Control+End' );
+		await page.keyboard.press( 'Enter' );
+		await page.keyboard.type( 'We sell' );
+		await page.keyboard.press( 'Enter' );
+		await add( 'List' );
+		const items = canvas.locator(
+			'li[data-type="orillacart-email/list-item"]'
 		);
-		await page.getByRole( 'button', { name: 'Preview' } ).click();
-		await expect(
-			page.getByRole( 'heading', { name: /Hello Ada/ } )
-		).toBeVisible();
-		await expect(
-			page
-				.frameLocator( 'iframe[title="Preview"]' )
-				.getByText( 'Shop with us' )
-		).toBeVisible();
+		await expect( items ).toBeFocused();
+		await page.keyboard.type( 'Lamps' );
+		await page.keyboard.press( 'Enter' );
+		await page.keyboard.type( 'Mugs' );
+		// Twice leaves the list.
+		await page.keyboard.press( 'Enter' );
+		await page.keyboard.press( 'Enter' );
+		await page.keyboard.type( 'Shop with us' );
+		await expect( items ).toHaveCount( 2 );
+
+		await page.getByRole( 'button', { name: 'Preview and test' } ).click();
+		const preview = page.frameLocator( 'iframe[title="Preview"]' );
+		await expect( preview.getByText( 'Welcome, Ada' ) ).toBeVisible();
+		await expect( preview.getByRole( 'listitem' ) ).toHaveText( [
+			'Lamps',
+			'Mugs',
+		] );
+		await expect( preview.getByText( 'Shop with us' ) ).toBeVisible();
+		await page
+			.getByRole( 'dialog' )
+			.getByRole( 'button', { name: 'Close' } )
+			.click();
 
 		await page.getByRole( 'button', { name: 'Save', exact: true } ).click();
-		await expect(
-			page.getByText( 'Template saved.' ).first()
-		).toBeVisible();
-		await page.getByRole( 'button', { name: 'Reset to the file' } ).click();
+		await expect( page.getByText( 'Email saved.' ).first() ).toBeVisible();
+		await page.reload();
+		await page
+			.getByRole( 'row', { name: /Welcome to a new account/ } )
+			.getByRole( 'button', { name: /^Edit/ } )
+			.click();
+		await expect( canvas.getByText( 'Shop with us' ) ).toBeVisible();
+		await page
+			.getByRole( 'button', { name: 'Reset', exact: true } )
+			.click();
 		await page
 			.getByRole( 'dialog' )
 			.getByRole( 'button', { name: 'Reset' } )
 			.click();
 		await expect(
-			page.getByText( 'Back to the file’s template.' ).first()
+			page.getByText( 'Back to the original email.' ).first()
 		).toBeVisible();
-		await expect( source ).toHaveValue( /Your account is ready/ );
+		await expect( canvas.getByText( 'Shop with us' ) ).toBeHidden();
+	} );
+
+	test( 'tries the look of the emails on one of them', async ( {
+		admin,
+		page,
+	} ) => {
+		await admin.visitAdminPage( 'admin.php', 'page=orillacart-emails' );
+		await page.getByRole( 'button', { name: 'Change the look' } ).click();
+		await page.getByLabel( 'Buttons and links' ).fill( '#aa0000' );
+		await page
+			.frameLocator( 'iframe[name="editor-canvas"]' )
+			.first()
+			.locator( 'p' )
+			.click();
+		await page.keyboard.type( 'Lamps Ltd, Sofia' );
+		const preview = page.frameLocator( 'iframe[title="Preview"]' );
+		await expect( preview.getByText( 'Lamps Ltd, Sofia' ) ).toBeVisible();
+		await expect(
+			preview.locator( 'td[bgcolor="#aa0000"]' )
+		).toBeVisible();
 	} );
 
 	test( 'raises the prices of the products chosen with bulk edit', async ( {

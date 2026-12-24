@@ -43,6 +43,13 @@ final readonly class WordPressSite implements Site
         return \is_string($url) ? $url : null;
     }
 
+    public function imageUrl(int $id): ?string
+    {
+        $url = wp_get_attachment_image_url($id, 'large');
+
+        return \is_string($url) ? $url : null;
+    }
+
     public function userEmail(int $userId): ?string
     {
         $user = get_userdata($userId);

@@ -1917,6 +1917,19 @@ What is wrong and why, screen by screen: [design 88](docs/designs/88-an-admin-th
 |---|---|---|---|---|
 | ✅ | 1369 | P2 | After making a product, an assistant was told to set its price with a tool that does not exist (`update_product`; it is `save_product`), and lost a call finding the right one. A test holds the tools' texts to the tools there are | |
 
+**The emails made of blocks ([design 90](docs/designs/90-emails-in-blocks.md)), agreed 2026-12-24:** the shop edits an
+email's words and layout in the block editor; the Twig box goes.
+
+| | No. | Priority | What | Commit |
+|---|---|---|---|---|
+| ✅ | 1370 | P2 | Found on the way: the fields extensions keep on products and orders never reached a template (`ext.courier.order.note` was always missing): they were looked for by the order itself, after it was turned into an array. The old test asked the source and not the template | |
+| ✅ | 1371 | P2 | One look for every email: logo, colours, font, corners and the words at the foot, as settings | |
+| ✅ | 1372 | P2 | Emails are a subject and a list of pieces: text with values, buttons, pictures, columns, and the parts the shop draws; turned into what mail programs show, Outlook too. What the law or the email's purpose asks for is put back where it is missing | |
+| ✅ | 1373 | P2 | The block editor for an email's pieces, with previews and tests, in place of the Twig box | |
+| ✅ | 1374 | P2 | An email's words in the site's other languages, for the shop's screen and WPML's translators; words nobody changed keep the plugin's translation | |
+| ✅ | 1375 | P2 | The fields extensions add to orders, products and customers are values an email can name | |
+| ✅ | 1376 | P3 | An order's items in an email show the products' extension fields the shop picks | |
+
 ## Deliberately not carried over
 
 Per-file prices and choosing which files to buy; download limits multiplied by quantity; editing the country list (ISO

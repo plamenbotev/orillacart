@@ -11,7 +11,7 @@ use OrillaCart\Shared\View\TemplateContextSource;
 
 /**
  * The add-ons' fields on the record a template shows, under `ext.<add-on>.product`, `.order` or
- * `.customer`: on the product page `ext.lead_times.product.lead_time`, in an order's emails and invoice
+ * `.customer`: on the product page `ext.lead_times.product.lead_time`, in an order's emails
  * `ext.courier.order.courier_ref`. A template whose context has none of the shop's records gets nothing.
  */
 final readonly class RecordFieldsContext implements TemplateContextSource

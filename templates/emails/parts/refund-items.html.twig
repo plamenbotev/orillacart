@@ -1,0 +1,2 @@
+{# The items a refund is for. refund: lines (name, quantity), or null. #}
+{% if refund and refund.lines %}<ul style="margin:8px 0 0;padding-left:20px;">{% for line in refund.lines %}<li>{{ line.name }} × {{ line.quantity }}</li>{% endfor %}</ul>{% endif %}

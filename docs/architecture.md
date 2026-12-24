@@ -471,7 +471,7 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   and shipping classes, the products, attribute sets and products' posts, the gift cards and invoices with their
   settings, the tax groups, exemptions, import schemes and tax settings, the forms and their uploads, the reviews and
   review settings, the newsletter's sign-ups and settings, the queued and sent emails, the back in stock requests, the
-  low stock alerts, the email templates and settings, the change log, the agents' checkout sessions and activity
+  low stock alerts, the emails the shop wrote, their look and settings, the change log, the agents' checkout sessions and activity
   counts, the product imports, chosen export columns and column names, the reports' facts, the failed jobs, the
   workers' registry and the place jobs run in, the compiled scripts, the customer accounts (real WordPress users,
   made and deleted) and their links, the confirmed emails, the shoppers' turns, the kept shipping answers and the

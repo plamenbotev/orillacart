@@ -1,6 +1,0 @@
-{% extends 'emails/layout.html.twig' %}
-{# translators: 1: site name, 2: order number, 3: customer's first name, 4: last name -#}
-{% block subject %}{{ __('[%1$s] New order #%2$s from %3$s %4$s')|format(site_name, order.number, order.billing.first_name, order.billing.last_name) }}{% endblock %}
-{# translators: %s: order number -#}
-{% block heading %}{{ __('New order #%s')|format(order.number) }}{% endblock %}
-{% block intro %}<p>{{ order.paid_at ? __('The order is paid and waits for you.') : __('The customer pays offline, by bank transfer, cheque or on delivery; mark the order paid once the money arrives.') }}</p>{% if order.note %}<p><strong>{{ __('Customer note') }}:</strong> {{ order.note }}</p>{% endif %}{% endblock %}

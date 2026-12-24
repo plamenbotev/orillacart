@@ -203,7 +203,7 @@ final class OrderEmailsTest extends TestCase
         $this->shop->orders->addNote($order->number, new AddOrderNote("Your parcel leaves tomorrow.\nThanks!", forCustomer: true), 1);
 
         self::assertCount(3, $this->shop->mail->emails);
-        self::assertStringContainsString("Your parcel leaves tomorrow.\nThanks!", $this->shop->mail->emails[2]->html);
+        self::assertStringContainsString("Your parcel leaves tomorrow.<br />\nThanks!", $this->shop->mail->emails[2]->html);
         self::assertSame(['Order placed.', 'Status changed from pending payment to on hold.', 'Called the courier.', "Your parcel leaves tomorrow.\nThanks!"], array_column($this->shop->orders->order($order->number)->notes, 'text'));
         self::assertSame(["Your parcel leaves tomorrow.\nThanks!"], array_column($this->shop->orders->byReceipt($this->shop->receipts->issue($order->number))->notes, 'text'), 'the customer sees only notes for them');
     }

@@ -15,6 +15,7 @@ final readonly class EmailSettingsService
     public function __construct(
         private EmailSettingsRepository $settings,
         private Site $site,
+        private EmailFields $fields,
     ) {}
 
     public function current(): EmailSettingsView
@@ -33,6 +34,7 @@ final readonly class EmailSettingsService
             $command->reminderDays,
             $command->cartReminderHours,
             $blank($command->cartReminderCoupon),
+            array_values(array_unique($command->itemFields)),
         );
         $this->settings->save($settings);
 
@@ -52,6 +54,8 @@ final readonly class EmailSettingsService
             $settings->reminderDays,
             $settings->cartReminderHours,
             $settings->cartReminderCoupon,
+            $settings->itemFields,
+            $this->fields->declared(['product']),
         );
     }
 
@@ -60,6 +64,6 @@ final readonly class EmailSettingsService
     {
         $current = $this->current();
 
-        return $this->update(new UpdateEmailSettings($fromName, $fromAddress, $shopAddress, $current->disabled, $current->reminderDays, $current->cartReminderHours, $current->cartReminderCoupon));
+        return $this->update(new UpdateEmailSettings($fromName, $fromAddress, $shopAddress, $current->disabled, $current->reminderDays, $current->cartReminderHours, $current->cartReminderCoupon, $current->itemFields));
     }
 }

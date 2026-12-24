@@ -11,7 +11,7 @@ use OrillaCart\Shared\Security\SecretKeys;
 
 /**
  * What changes for the whole shop: opening it, an "opening soon" page, settings with what each was and becomes, a
- * settings file taken in, the sample data and failed jobs cleared, an email template set back.
+ * settings file taken in, the sample data and failed jobs cleared, an email set back.
  */
 final readonly class ShopDescription implements CallDescription
 {
@@ -28,7 +28,7 @@ final readonly class ShopDescription implements CallDescription
             'import_settings' => $this->archive($arguments),
             'remove_sample_data' => 'Deletes the sample products, categories, customers and orders the shop added, for good; what you made yourself stays.',
             'delete_failed_jobs', 'retry_failed_jobs' => $this->failedJobs($tool, $arguments),
-            'reset_email_template' => $this->template($tool, $arguments),
+            'reset_email' => $this->template($tool, $arguments),
             default => null,
         };
     }
@@ -107,8 +107,6 @@ final readonly class ShopDescription implements CallDescription
      */
     private function template(ToolDefinition $tool, array $arguments): string
     {
-        $locale = Words::string($arguments, 'locale');
-
-        return 'Sets the "' . str_replace('_', ' ', Words::string($arguments, 'name')) . '" email back to the shop\'s own template' . ($locale === '' ? '' : " in {$locale}") . ': your changes to it are lost.';
+        return 'Sets the "' . str_replace('-', ' ', Words::string($arguments, 'name')) . '" email back to how it came: what the shop wrote in it, and its translations, are lost.';
     }
 }

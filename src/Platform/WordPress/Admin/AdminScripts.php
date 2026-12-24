@@ -46,9 +46,33 @@ final readonly class AdminScripts
         wp_add_inline_script($handle, 'window.orillacartExport = ' . wp_json_encode(['url' => admin_url('admin-post.php'), 'nonces' => array_combine($downloads, array_map(wp_create_nonce(...), $downloads))]) . ';', 'before');
         wp_enqueue_script($handle);
         wp_enqueue_style('wp-components');
+        $script = wp_scripts()->query($handle);
+        if ($script !== false && \in_array('wp-format-library', $script->deps, true)) {
+            $this->writesInPlace($handle);
+        }
         if (wp_style_is($handle, 'registered')) {
             wp_enqueue_style($handle);
         }
+    }
+
+    /**
+     * What a screen with an editor of WordPress's blocks in it needs besides its script, as the emails' has: the editor's
+     * styles, those within its canvas (a document of its own), and the media library.
+     */
+    private function writesInPlace(string $handle): void
+    {
+        wp_enqueue_media();
+        wp_enqueue_style('wp-block-editor');
+        wp_enqueue_style('wp-format-library');
+        $canvas = '';
+        foreach (['wp-theme', 'wp-base-styles', 'wp-components', 'wp-block-editor-content'] as $style) {
+            $known = wp_styles()->query($style);
+            $source = $known === false ? false : $known->src;
+            if (\is_string($source)) {
+                $canvas .= '<link rel="stylesheet" href="' . esc_url(str_starts_with($source, '/') ? site_url($source) : $source) . '">';
+            }
+        }
+        wp_add_inline_script($handle, 'window.orillacartCanvas = ' . wp_json_encode(['styles' => $canvas]) . ';', 'before');
     }
 
     /**

@@ -198,7 +198,7 @@ Three kinds, all stored in the site's database and all rendered in Twig's sandbo
    override can still get a value through a slot or a block.
 
 The admin's template editor shows the plugin's original beside the override with a diff, and an override marked
-stale when a release changes the original, as design 53's email templates do.
+stale when a release changes the original.
 
 ## Storage, installing and the cache
 

@@ -1,5 +1,6 @@
 import {
 	Button,
+	CheckboxControl,
 	ComboboxControl,
 	FormToggle,
 	Notice,
@@ -10,21 +11,23 @@ import { __, sprintf } from '@wordpress/i18n';
 import type { FormEvent } from 'react';
 
 import { couponKeys, fetchCoupons } from '../coupons/api';
+import { EMAIL_LABELS } from '../orders/labels';
 import { errorMessage } from '../shared/api';
 import { useLeaveGuard } from '../shared/useLeaveGuard';
 import { reload, remember, useSearch, useServer } from '../shared/query';
 import { useForm } from '../shared/useForm';
 import {
 	emailKeys,
+	type EmailItem,
 	type EmailSettings,
-	type EmailTemplate,
+	fetchEmails,
 	fetchEmailSettings,
-	fetchEmailTemplates,
 	saveEmailSettings,
 } from './api';
 import './emails.css';
-import { TemplateEditor } from './TemplateEditor';
-import { templateLabel } from './templates';
+import { EmailEditor } from './EmailEditor';
+import { emailName } from './labels';
+import { LookEditor } from './LookEditor';
 import {
 	Badge,
 	DataTable,
@@ -37,7 +40,10 @@ import {
 
 type Message = { status: 'success' | 'error'; text: string } | null;
 
-const NO_TEMPLATES: EmailTemplate[] = [];
+const NONE: EmailItem[] = [];
+
+/** What is open in place of the list, when it is no email: their look. */
+const LOOK = 'look';
 
 const FORM = 'orillacart-email-settings';
 
@@ -45,60 +51,63 @@ const FORM = 'orillacart-email-settings';
 const REMINDERS = [ 'payment_reminder', 'cart_reminder' ];
 
 /**
- * An email's name for the shop: its template's.
+ * The name of a kind of emails.
  *
- * @param kind The email.
+ * @param kind The kind, "order_shipped".
  */
-const emailLabel = ( kind: string ) =>
-	templateLabel( kind.replaceAll( '_', '-' ) );
+const kindName = ( kind: string ): string => EMAIL_LABELS[ kind ] ?? kind;
 
 /**
- * Says that the shop wrote a template itself.
+ * Says that the shop wrote an email itself.
  *
  * @param props
- * @param props.template The template.
+ * @param props.emails The email, or all of a kind.
  */
-function Edited( { template }: { template: EmailTemplate | undefined } ) {
-	return template?.edited ? (
+function Edited( { emails }: { emails: EmailItem[] } ) {
+	return emails.some( ( email ) => email.edited ) ? (
 		<Badge tone="info">{ __( 'The shop’s own', 'orillacart' ) }</Badge>
 	) : null;
 }
 
 /**
- * Opens a template.
+ * Opens an email; one link for each where a kind has several, as a refund in full and one in part.
  *
  * @param props
- * @param props.template The template; none for an email without one.
- * @param props.of       What it is, for those who do not see the row.
- * @param props.onEdit   Receives its name.
+ * @param props.emails The emails.
+ * @param props.onEdit Receives the name of the one to open.
  */
-function EditTemplate( {
-	template,
-	of,
+function EditEmails( {
+	emails,
 	onEdit,
 }: {
-	template: EmailTemplate | undefined;
-	of: string;
+	emails: EmailItem[];
 	onEdit: ( name: string ) => void;
 } ) {
-	return template === undefined ? null : (
-		<Button
-			variant="link"
-			aria-label={ sprintf(
-				/* translators: %s: the email whose text is edited, such as Order shipped */
-				__( 'Edit: %s', 'orillacart' ),
-				of
-			) }
-			onClick={ () => onEdit( template.name ) }
-		>
-			{ __( 'Edit', 'orillacart' ) }
-		</Button>
+	return (
+		<span className="orillacart-email-links">
+			{ emails.map( ( email ) => (
+				<Button
+					key={ email.name }
+					variant="link"
+					aria-label={ sprintf(
+						/* translators: %s: the email whose text is edited, such as Order shipped */
+						__( 'Edit: %s', 'orillacart' ),
+						emailName( email.name )
+					) }
+					onClick={ () => onEdit( email.name ) }
+				>
+					{ emails.length === 1
+						? __( 'Edit', 'orillacart' )
+						: emailName( email.name ) }
+				</Button>
+			) ) }
+		</span>
 	);
 }
 
 /**
- * The Shop → Emails screen: who the shop's emails come from, where the shop's own go, which are sent, and the
- * templates they are written from, which the shop can write itself (a theme can too, in orillacart/emails/).
+ * The Shop → Emails screen: who the shop's emails come from, where the shop's own go, which are sent, how they look, and
+ * what each says, which the shop writes in place (design 90).
  */
 export function EmailsScreen() {
 	const [ editing, setEditing ] = useState< string | null >( null );
@@ -109,7 +118,7 @@ export function EmailsScreen() {
 	const saved =
 		useServer( emailKeys.settings, fetchEmailSettings, { onError: fail } )
 			.data ?? null;
-	// The settings form keeps its changes while a template is open: leaving the page asks first.
+	// The settings form keeps its changes while an email is open: leaving the page asks first.
 	const form = useForm< EmailSettings | null >( saved, { onError: fail } );
 	const settings = form.draft;
 	const setSettings = ( next: EmailSettings ) => form.set( next );
@@ -131,30 +140,31 @@ export function EmailsScreen() {
 		).data?.coupons ?? []
 	).map( ( coupon ) => coupon.code );
 
-	const templates =
-		useServer( emailKeys.templates, fetchEmailTemplates ).data ??
-		NO_TEMPLATES;
-	const templateOf = ( kind: string ) =>
-		templates.find(
-			( template ) => template.name === kind.replaceAll( '_', '-' )
-		);
-	const closeTemplate = () => {
+	const emails = useServer( emailKeys.emails, fetchEmails ).data ?? NONE;
+	const ofKind = ( kind: string ) =>
+		emails.filter( ( email ) => email.kind === kind );
+	const close = () => {
 		setEditing( null );
-		// The list says which templates the shop has written.
-		void reload( emailKeys.templates );
+		// The list says which emails the shop has written.
+		void reload( emailKeys.emails );
 	};
 
 	if ( editing !== null ) {
 		return (
-			<Page title={ __( 'Emails', 'orillacart' ) }>
+			<>
 				{ leaving }
 				<Guarded>
-					<TemplateEditor
-						name={ editing }
-						onClose={ () => guard( closeTemplate ) }
-					/>
+					{ editing === LOOK ? (
+						<LookEditor onClose={ () => guard( close ) } />
+					) : (
+						<EmailEditor
+							name={ editing }
+							siteName={ saved?.default_name ?? '' }
+							onClose={ () => guard( close ) }
+						/>
+					) }
 				</Guarded>
-			</Page>
+			</>
 		);
 	}
 
@@ -192,6 +202,7 @@ export function EmailsScreen() {
 								reminder_days: sent.reminder_days,
 								cart_reminder_hours: sent.cart_reminder_hours,
 								cart_reminder_coupon: sent.cart_reminder_coupon,
+								item_fields: sent.item_fields,
 							} ),
 				{ form: ( answer ) => answer }
 			)
@@ -260,6 +271,20 @@ export function EmailsScreen() {
 					</Field>
 				</Section>
 				<Section
+					title={ __( 'Look', 'orillacart' ) }
+					description={ __(
+						'The logo, colors and foot of every email.',
+						'orillacart'
+					) }
+				>
+					<Button
+						variant="secondary"
+						onClick={ () => setEditing( LOOK ) }
+					>
+						{ __( 'Change the look', 'orillacart' ) }
+					</Button>
+				</Section>
+				<Section
 					title={ __( 'Emails sent', 'orillacart' ) }
 					description={ __(
 						'Switch off the ones you do not want. Edit opens what the email says.',
@@ -275,7 +300,7 @@ export function EmailsScreen() {
 								width: '5rem',
 								render: ( kind ) => (
 									<FormToggle
-										aria-label={ emailLabel( kind ) }
+										aria-label={ kindName( kind ) }
 										checked={
 											! settings.disabled.includes( kind )
 										}
@@ -305,10 +330,8 @@ export function EmailsScreen() {
 								label: __( 'Email', 'orillacart' ),
 								render: ( kind ) => (
 									<>
-										{ emailLabel( kind ) }{ ' ' }
-										<Edited
-											template={ templateOf( kind ) }
-										/>
+										{ kindName( kind ) }{ ' ' }
+										<Edited emails={ ofKind( kind ) } />
 									</>
 								),
 							},
@@ -317,9 +340,8 @@ export function EmailsScreen() {
 								label: '',
 								align: 'end',
 								render: ( kind ) => (
-									<EditTemplate
-										template={ templateOf( kind ) }
-										of={ emailLabel( kind ) }
+									<EditEmails
+										emails={ ofKind( kind ) }
 										onEdit={ setEditing }
 									/>
 								),
@@ -424,6 +446,43 @@ export function EmailsScreen() {
 						) }
 					</Section>
 				) }
+				{ settings.item_fields_offered.length > 0 && (
+					<Section
+						title={ __(
+							'Under each item of an order',
+							'orillacart'
+						) }
+						description={ __(
+							'What your extensions know of the products, shown in the emails that list an order’s items.',
+							'orillacart'
+						) }
+					>
+						{ settings.item_fields_offered.map( ( field ) => (
+							<CheckboxControl
+								key={ field.name }
+								label={ field.label }
+								help={ field.extension ?? undefined }
+								checked={ settings.item_fields.includes(
+									field.name
+								) }
+								onChange={ ( shown ) =>
+									setSettings( {
+										...settings,
+										item_fields: shown
+											? [
+													...settings.item_fields,
+													field.name,
+												]
+											: settings.item_fields.filter(
+													( name ) =>
+														name !== field.name
+												),
+									} )
+								}
+							/>
+						) ) }
+					</Section>
+				) }
 				<SaveBar
 					dirty={ form.dirty }
 					busy={ form.busy }
@@ -432,22 +491,22 @@ export function EmailsScreen() {
 				/>
 			</form>
 			<Section
-				title={ __( 'Other templates', 'orillacart' ) }
+				title={ __( 'Emails always sent', 'orillacart' ) }
 				description={ __(
-					'The frame every email shares, and the emails about accounts, which are always sent.',
+					'A customer asked for them, or cannot go on without them.',
 					'orillacart'
 				) }
 			>
 				<DataTable
-					caption={ __( 'Other templates', 'orillacart' ) }
+					caption={ __( 'Emails always sent', 'orillacart' ) }
 					columns={ [
 						{
 							id: 'name',
-							label: __( 'Template', 'orillacart' ),
-							render: ( template ) => (
+							label: __( 'Email', 'orillacart' ),
+							render: ( email ) => (
 								<>
-									{ templateLabel( template.name ) }{ ' ' }
-									<Edited template={ template } />
+									{ emailName( email.name ) }{ ' ' }
+									<Edited emails={ [ email ] } />
 								</>
 							),
 						},
@@ -455,22 +514,18 @@ export function EmailsScreen() {
 							id: 'edit',
 							label: '',
 							align: 'end',
-							render: ( template ) => (
-								<EditTemplate
-									template={ template }
-									of={ templateLabel( template.name ) }
+							render: ( email ) => (
+								<EditEmails
+									emails={ [ email ] }
 									onEdit={ setEditing }
 								/>
 							),
 						},
 					] }
-					rows={ templates.filter(
-						( template ) =>
-							! settings.kinds.some(
-								( kind ) => templateOf( kind ) === template
-							)
+					rows={ emails.filter(
+						( email ) => ! settings.kinds.includes( email.kind )
 					) }
-					rowKey={ ( template ) => template.name }
+					rowKey={ ( email ) => email.name }
 				/>
 			</Section>
 		</Page>

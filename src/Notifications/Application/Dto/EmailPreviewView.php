@@ -21,5 +21,7 @@ final readonly class EmailPreviewView
         public string $text,
         #[Shows(Capability::VIEW_ORDERS)]
         public ?int $order = null,
+        /** @var array<string, string> every part the email may show, as HTML, by name: the editor shows them where they are put */
+        public array $parts = [],
     ) {}
 }
