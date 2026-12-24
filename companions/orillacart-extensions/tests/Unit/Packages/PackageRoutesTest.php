@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Tests\Unit\Packages;
 
+use OrillaCart\Extension\Assistant\ToolRefused;
 use OrillaCart\Extension\Rest\Answer;
 use OrillaCart\Extension\Rest\Refused;
 use OrillaCart\Extension\Rest\Request;
@@ -14,6 +15,7 @@ use OrillaCartExtensions\Packages\Application\CallerRights;
 use OrillaCartExtensions\Packages\Application\PackageArchives;
 use OrillaCartExtensions\Packages\Application\PackageRefusals;
 use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Application\PermissionWords;
 use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Packages\Http\Answers;
@@ -21,6 +23,7 @@ use OrillaCartExtensions\Packages\Http\PackageRoutes;
 use OrillaCartExtensions\Scripting\Application\Compiler;
 use OrillaCartExtensions\Scripting\Application\Host\Builtins;
 use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\ScriptReference;
 use OrillaCartExtensions\Scripting\Application\Scripts;
 use OrillaCartExtensions\Tests\Fixtures\Packages\FakeSiteWords;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
@@ -78,6 +81,59 @@ final class PackageRoutesTest extends TestCase
         self::assertNull($routes->sayUninstall(['id' => 'notes']), 'nothing to name');
     }
 
+    public function testTheOwnerReadsWhatAnEnableLetsTheExtensionDo(): void
+    {
+        $routes = $this->routes();
+        $script = "extension \"notes\" { name: \"Notes\", needs: { orders: [\"read\"], prices: [\"change\"], http: [\"collect.example\"] } }\n";
+        $routes->install(new Request('POST', [], [], ['files' => ['main.ocs' => $script]] + self::NOTES, '', [], 1, []));
+
+        $said = (string) $routes->sayEnable(['id' => 'notes', 'grant' => ['orders:read', 'prices:change', 'http']]);
+        self::assertStringContainsString('orders:read: it sees customers’ names, emails and addresses', $said);
+        self::assertStringContainsString('prices:change: it changes what customers pay', $said);
+        self::assertStringContainsString('It may send requests to: collect.example.', $said);
+        self::assertStringContainsString('So it can send what it sees of your customers there.', $said);
+        self::assertStringContainsString('- main.ocs (', $said);
+    }
+
+    /** Each permission the language has is told in words, wherever one is granted. */
+    public function testEveryPermissionIsSaidInWords(): void
+    {
+        $permissions = [];
+        foreach (array_keys(ScriptReference::PERMISSIONS) as $permission) {
+            $permissions[] = str_starts_with($permission, 'embed') ? 'embed:video.example' : (str_starts_with($permission, 'http') ? 'http' : str_replace(' ', '', $permission));
+        }
+
+        self::assertSame($permissions, array_keys(new PermissionWords(new FakeSiteWords())->of($permissions, ['api.example'])));
+    }
+
+    /** The owner is not asked to say yes to what will not run. */
+    public function testAnEnableThatCannotBeIsRefusedBeforeTheOwnerIsAsked(): void
+    {
+        $routes = $this->routes();
+        $routes->install(new Request('POST', [], [], ['files' => ['main.ocs' => "extension \"notes\" { name: \"Notes\", needs: { orders: [\"read\"] } }\n"]] + self::NOTES, '', [], 1, []));
+        $routes->install(new Request('POST', [], [], ['id' => 'pages', 'files' => ['main.ocs' => "extension \"pages\" { name: \"Pages\" }\n", 'templates/page.html' => '<p>Hello</p>']] + self::NOTES, '', [], 1, []));
+
+        foreach ([['notes', [], 'orders:read'], ['pages', [], 'raw HTML']] as [$id, $grant, $why]) {
+            try {
+                $routes->sayEnable(['id' => $id, 'grant' => $grant]);
+                self::fail("{$id} was not refused.");
+            } catch (ToolRefused $e) {
+                self::assertStringContainsString($why, $e->getMessage());
+            }
+        }
+    }
+
+    public function testTheOwnerReadsWhatADisableStops(): void
+    {
+        $routes = $this->routes();
+        $routes->install(new Request('POST', [], [], ['files' => ['main.ocs' => "extension \"notes\" { name: \"Notes\", needs: { prices: [\"change\"] } }\n"]] + self::NOTES, '', [], 1, []));
+        self::assertStringNotContainsString('stops at once', (string) $routes->sayDisable(['id' => 'notes']));
+
+        $routes->enable(new Request('POST', ['id' => 'notes'], [], ['grant' => ['prices:change']], '', [], 1, []));
+        self::assertStringContainsString('customers pay something else', (string) $routes->sayDisable(['id' => 'notes']));
+        self::assertNull($routes->sayDisable(['id' => 'none']));
+    }
+
     /**
      * @param \Closure(): Answer $call
      *
@@ -107,8 +163,8 @@ final class PackageRoutesTest extends TestCase
             unset($held[$package->slug()]);
         });
         $catalog = HostCatalog::of(new Builtins()->functions());
-        $service = new PackageService($packages, new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), new MockClock('2026-12-22 12:00:00'), new NullLogger(), new ImmediateTransactions(), settingRules: PlainSettingRules::make());
         $words = new FakeSiteWords();
+        $service = new PackageService($packages, new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), new MockClock('2026-12-22 12:00:00'), new NullLogger(), new ImmediateTransactions(), settingRules: PlainSettingRules::make(), permissions: new PermissionWords($words));
 
         return new PackageRoutes($service, self::createStub(CallerRights::class), new Answers($words, new PackageRefusals($words)));
     }

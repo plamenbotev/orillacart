@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace OrillaCart\Platform\WordPress\Extensions;
 
 use OrillaCart\Assistant\Application\CallDescription;
+use OrillaCart\Assistant\Application\CallRefused;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Application\Dto\ToolDefinition;
 use OrillaCart\Extension\Assistant\AssistantTool;
 use OrillaCart\Extension\Assistant\DescribesCalls;
+use OrillaCart\Extension\Assistant\ToolRefused;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use Psr\Log\LoggerInterface;
 
@@ -26,6 +28,8 @@ final readonly class AddOnCallDescription implements CallDescription
         $describe = $tool->addOn ? $this->describing($tool->name) : null;
         try {
             $said = $describe === null ? null : $describe($arguments);
+        } catch (ToolRefused $e) {
+            throw new CallRefused($e->getMessage(), previous: $e);
         } catch (\Throwable $e) {
             $this->logger->error('The add-on could not say what the tool {tool} would do: {message}', ['tool' => $tool->name, 'message' => $e->getMessage(), 'exception' => $e]);
 

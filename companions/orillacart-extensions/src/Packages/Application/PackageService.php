@@ -86,6 +86,7 @@ final readonly class PackageService
         private ?ListedExtensions $listedExtensions = null,
         private ?SettingRules $settingRules = null,
         private ?SavedSettings $savedSettings = null,
+        private ?PermissionWords $permissions = null,
     ) {}
 
     /** The guard that lets one anonymous caller's failures count once an hour (ExtensionLimits). */
@@ -199,14 +200,7 @@ final readonly class PackageService
     public function enable(string $slug, EnablePackage $command, bool $mayPublishHtml = false): PackageView
     {
         $package = $this->get($slug);
-        $browser = $package->browserFiles();
-        if ($browser !== [] && !$mayPublishHtml) {
-            throw new PackageRuleViolation('The extension has templates or browser files (%s): they run as script for whoever views the page, so only a user who may publish raw HTML (an administrator; a super admin on a network) enables it.', 'orillacart_extension_needs_unfiltered_html', values: [implode(', ', \array_slice($browser, 0, 5))]);
-        }
-        $compiled = $this->compile($package);
-        if (!$compiled->ok()) {
-            throw new PackageRuleViolation('The extension does not compile: %s', 'orillacart_extension_does_not_compile', values: [implode('; ', $this->findings($package, $compiled))]);
-        }
+        $compiled = $this->mustRun($package, $command->grant, $mayPublishHtml);
         $manifest = $this->manifest($package);
         $this->transactions->run(function () use ($package, $manifest, $command, $compiled, $slug): void {
             $package->enable($manifest->needs(), $command->grant, $this->clock->now());
@@ -222,6 +216,28 @@ final readonly class PackageService
         $this->logger->info('The extension "{extension}" was enabled with the permissions {granted}.', ['extension' => $slug, 'granted' => $package->granted() === [] ? 'none' : implode(', ', $package->granted())]);
 
         return $this->view($package, $compiled, [], $filesNotRight);
+    }
+
+    /**
+     * Refuses what enabling would refuse, before anybody is asked or anything changes.
+     *
+     * @param list<string> $grant
+     *
+     * @throws PackageRuleViolation
+     */
+    private function mustRun(Package $package, array $grant, bool $mayPublishHtml): Compiled
+    {
+        $browser = $package->browserFiles();
+        if ($browser !== [] && !$mayPublishHtml) {
+            throw new PackageRuleViolation('The extension has templates or browser files (%s): they run as script for whoever views the page, so only a user who may publish raw HTML (an administrator; a super admin on a network) enables it.', 'orillacart_extension_needs_unfiltered_html', values: [implode(', ', \array_slice($browser, 0, 5))]);
+        }
+        $compiled = $this->compile($package);
+        if (!$compiled->ok()) {
+            throw new PackageRuleViolation('The extension does not compile: %s', 'orillacart_extension_does_not_compile', values: [implode('; ', $this->findings($package, $compiled))]);
+        }
+        $package->mustBeGranted($this->manifest($package)->needs(), $grant);
+
+        return $compiled;
     }
 
     public function disable(string $slug): PackageView
@@ -824,30 +840,53 @@ final readonly class PackageService
      * Null for an extension the shop does not have.
      *
      * @param list<string> $grant
+     * @param bool         $mayPublishHtml as enable() takes it
+     *
+     * @throws PackageRuleViolation when enabling would be refused whatever the owner said
      */
-    public function enableSummary(string $slug, array $grant): ?string
+    public function enableSummary(string $slug, array $grant, bool $mayPublishHtml): ?string
     {
         $package = $this->packages->find($slug);
         if ($package === null) {
             return null;
         }
-        $manifest = $this->compile($package)->ok() ? $this->manifest($package) : null;
-        $hosts = $manifest?->hosts() ?? [];
-        $headers = $manifest?->headers() ?? [];
+        $this->mustRun($package, $grant, $mayPublishHtml);
+        $manifest = $this->manifest($package);
+        $hosts = $manifest->hosts();
+        $headers = $manifest->headers();
+        $said = $this->permissions?->of($grant, $hosts) ?? [];
         $lines = [
-            \sprintf('Switches on the extension "%s" (%s) with these permissions: %s.', $package->name(), $slug, $grant === [] ? 'none' : implode(', ', $grant)),
-            ...array_filter([
-                \in_array('prices:change', $grant, true) ? 'It changes what customers pay: prices, discounts or fees, down to nothing.' : null,
-                \in_array('payments:take', $grant, true) ? 'It takes customers\' payments, and says which orders are paid.' : null,
-                \in_array('cart:change', $grant, true) ? 'It reads a shopper\'s cart, and adds, changes and removes items in it at the shop\'s prices.' : null,
-                \in_array('checkout:show', $grant, true) ? 'It shows parts of its own on the checkout, in a frame that cannot read what customers type into the shop\'s form.' : null,
-            ]),
+            \sprintf('Switches on the extension "%s" (%s): code of its own runs in the shop from then on, until it is switched off.', $package->name(), $slug),
+            $grant === [] ? 'It asks for no permissions: it can read nothing of the shop, change no price and take no payment.' : 'You grant it these permissions:',
+            ...array_map(static fn(string $permission): string => '- ' . $permission . (isset($said[$permission]) ? ': ' . $said[$permission] : ''), $grant),
             $hosts === [] ? 'It sends requests to no other site.' : 'It may send requests to: ' . implode(', ', $hosts) . '.',
+            ...($hosts !== [] && array_intersect(['orders:read', 'customers:read'], $grant) !== [] ? ['So it can send what it sees of your customers there.'] : []),
             ...($headers === [] ? [] : ['To check who sent a request, it also reads these headers: ' . implode(', ', $headers) . '.']),
-            'It runs these files as they are now; if any of them changes before the call runs, the call does not run:',
+            'It runs these files as they are now, which you can read in Shop → Settings → Extensions. If any of them changes before the call runs, the call does not run:',
         ];
         foreach ($package->files() as $file) {
             $lines[] = '- ' . $file->path() . ' (' . substr(hash('sha256', $file->content()), 0, 16) . ')';
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /** What switching an extension off would take from the shop, for the owner who is asked. Null for one the shop does not have. */
+    public function disableSummary(string $slug): ?string
+    {
+        $package = $this->packages->find($slug);
+        if ($package === null) {
+            return null;
+        }
+        $lines = [\sprintf('Switches off the extension "%s" (%s). Its files, settings and data stay, but nothing of it runs until it is enabled again.', $package->name(), $slug)];
+        if ($package->state() === PackageState::Enabled) {
+            $lines[] = 'What it does now stops at once.';
+            if (\in_array('payments:take', $package->granted(), true)) {
+                $lines[] = 'Its ways to pay go from the checkout.';
+            }
+            if (\in_array('prices:change', $package->granted(), true)) {
+                $lines[] = 'The prices, discounts and fees it sets go, so customers pay something else.';
+            }
         }
 
         return implode("\n", $lines);
@@ -1022,7 +1061,7 @@ final readonly class PackageService
             ], $shown);
         }
 
-        return PackageView::shown($package, new PackageDetails($needs, $contents, $settings, $this->findings($package, $compiled), $routes, $filesNotRight, $hosts, $headers));
+        return PackageView::shown($package, new PackageDetails($needs, $contents, $settings, $this->findings($package, $compiled), $routes, $filesNotRight, $hosts, $headers, $this->permissions?->of($needs, $hosts)));
     }
 
     /**

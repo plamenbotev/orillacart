@@ -59,6 +59,7 @@ final readonly class WordPressToolSource implements ToolSource
         private ProductTranslations $translations,
         private ContentLanguages $languages,
         private TemplateTools $templates,
+        private WrittenBlocks $blocks,
     ) {}
 
     public function tools(): array
@@ -218,7 +219,7 @@ final readonly class WordPressToolSource implements ToolSource
     {
         $name = self::requiredString($arguments, 'name', 200);
         $images = self::images($arguments);
-        $change = self::change($arguments, null);
+        $change = $this->change($arguments, null);
         $id = $this->posts->create($name, 'draft');
         $this->posts->change($id, $change);
         if ($images !== null) {
@@ -250,7 +251,7 @@ final readonly class WordPressToolSource implements ToolSource
         if ($publishing) {
             $status = self::shownAs($status, \is_string($current) ? $current : '');
         }
-        $this->posts->change($id, self::change($arguments, $status, $id));
+        $this->posts->change($id, $this->change($arguments, $status, $id));
         if ($images !== null) {
             self::setImages($id, $images);
         }
@@ -569,7 +570,7 @@ final readonly class WordPressToolSource implements ToolSource
         }
         $content = self::optionalString($arguments, 'content');
         if ($content !== null && $content !== '') {
-            $parts[] = WrittenBlocks::page($content, '');
+            $parts[] = $this->blocks->page($content, '');
         }
         $id = wp_insert_post(wp_slash([
             'post_type' => 'page',
@@ -610,7 +611,7 @@ final readonly class WordPressToolSource implements ToolSource
             $post['post_title'] = self::requiredString($arguments, 'title', 200);
         }
         if (\array_key_exists('content', $arguments)) {
-            $post['post_content'] = WrittenBlocks::page(self::optionalString($arguments, 'content') ?? '', get_post($id)->post_content ?? '');
+            $post['post_content'] = $this->blocks->page(self::optionalString($arguments, 'content') ?? '', get_post($id)->post_content ?? '');
         }
         if ($status !== null) {
             $post['post_status'] = $status;
@@ -626,13 +627,13 @@ final readonly class WordPressToolSource implements ToolSource
     /**
      * @param array<string, mixed> $arguments
      */
-    private static function change(array $arguments, ?string $status, ?int $id = null): ProductPostChange
+    private function change(array $arguments, ?string $status, ?int $id = null): ProductPostChange
     {
         $post = $id === null ? null : get_post($id);
-        $text = static function (string $key, string $was) use ($arguments): ?string {
+        $text = function (string $key, string $was) use ($arguments): ?string {
             $given = self::optionalString($arguments, $key);
 
-            return $given === null ? null : WrittenBlocks::page($given, $was);
+            return $given === null ? null : $this->blocks->page($given, $was);
         };
 
         return new ProductPostChange(

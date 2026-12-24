@@ -19,6 +19,8 @@ interface CallDescription
      * Null for a tool this one does not describe.
      *
      * @param array<string, mixed> $arguments
+     *
+     * @throws CallRefused when the shop would refuse the call whatever the owner said
      */
     public function describe(ToolDefinition $tool, array $arguments, Caller $caller): ?string;
 }

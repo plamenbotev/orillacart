@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Assistant\Infrastructure\WordPress;
 
 use OrillaCart\Assistant\Application\CallDescription;
+use OrillaCart\Assistant\Application\CallRefused;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Application\Dto\ToolDefinition;
 use OrillaCart\Shared\Http\Routing\Tool;
@@ -82,8 +83,7 @@ final readonly class TemplateTools implements CallDescription
 
             return implode("\n", $lines);
         } catch (\InvalidArgumentException $e) {
-            // The call will be refused with the same words.
-            return $e->getMessage();
+            throw new CallRefused($e->getMessage(), previous: $e);
         }
     }
 

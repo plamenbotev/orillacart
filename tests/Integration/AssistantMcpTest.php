@@ -690,6 +690,32 @@ final class AssistantMcpTest extends RestTestCase
         $this->request('DELETE', '/addons/extensions/approved', nonce: true);
     }
 
+    public function testSwitchingAnExtensionOnOrOffAsksWhateverOneRiskTheOwnerLeftOut(): void
+    {
+        $this->actAs('administrator');
+        foreach (['quiet' => 'main.ocs', 'paged' => 'templates/page.html'] as $id => $other) {
+            $this->request('POST', '/addons/extensions', ['id' => $id, 'name' => ucfirst($id), 'files' => ['main.ocs' => "extension \"{$id}\" { name: \"{$id}\" }\n"] + [$other => '<p>Hello</p>']], nonce: true);
+        }
+        $this->connect('read_write', array_values(array_diff(Tool::RISKS, [Tool::OPENING])));
+        try {
+            foreach (['extensions_enable', 'extensions_disable'] as $tool) {
+                $asked = $this->mcp('tools/call', ['name' => $tool, 'arguments' => ['id' => 'quiet'] + ($tool === 'extensions_enable' ? ['grant' => []] : [])]);
+                self::assertStringContainsString('waits for the owner\'s yes', self::textAt($asked, 'result', 'content', 0, 'text'), $tool);
+            }
+            // A key may never publish raw HTML, which a template is: the owner is not asked for nothing.
+            $never = self::textAt($this->mcp('tools/call', ['name' => 'extensions_enable', 'arguments' => ['id' => 'paged', 'grant' => []]]), 'result', 'content', 0, 'text');
+            self::assertStringContainsString('raw HTML', $never);
+            self::assertStringNotContainsString('waits for the owner', $never);
+        } finally {
+            unset($_SERVER['HTTP_AUTHORIZATION']);
+            apply_filters('determine_current_user', 0);
+            $this->actAs('administrator');
+            foreach (['quiet', 'paged'] as $id) {
+                $this->request('DELETE', '/addons/extensions/' . $id, nonce: true);
+            }
+        }
+    }
+
     public function testAReadOnlyKeyIsOfferedOnlyWhatReads(): void
     {
         $this->connect('read');

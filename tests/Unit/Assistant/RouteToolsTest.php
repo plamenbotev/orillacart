@@ -139,7 +139,6 @@ final class RouteToolsTest extends TestCase
         'create_tax_group',
         'extensions_delete_file',
         'extensions_delete_recording',
-        'extensions_disable',
         'extensions_import',
         'extensions_install',
         'extensions_preview',

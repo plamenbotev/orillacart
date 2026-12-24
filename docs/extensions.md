@@ -1692,7 +1692,8 @@ $registry->route(new Route('GET', '/bookings/feeds/' . $name, Access::Anyone), f
   add-on's name, the first part of the path in words ("parcel-co" is Parcel Co). It waits for their yes by its `risk:`:
   `DELETING` for a DELETE and `CHANGES` for any other change when it names none. One that needs no yes says why with
   `unasked:`. `describe:` tells the owner what one call would do; an `AssistantTool` does the same by implementing
-  `DescribesCalls`. The tool works for the assistant's key though the route is closed to keys elsewhere. One
+  `DescribesCalls`. Where the call would be refused whatever the owner says, it throws `ToolRefused` and nobody is
+  asked. The tool works for the assistant's key though the route is closed to keys elsewhere. One
   that takes the form's field `file` says `file: true`; one that runs code somebody wrote has the risk `AssistantTool::CODE`,
   which asks whenever the owner is asked about any risk.
 

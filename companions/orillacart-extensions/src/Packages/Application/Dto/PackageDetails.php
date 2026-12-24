@@ -32,5 +32,7 @@ final readonly class PackageDetails
         public ?array $hosts = null,
         /** @var list<string>|null the headers its routes and gateways read besides those every script does, when they compile */
         public ?array $headers = null,
+        /** @var array<string, string>|null what each permission it needs lets it do, in words */
+        public ?array $needsSaid = null,
     ) {}
 }

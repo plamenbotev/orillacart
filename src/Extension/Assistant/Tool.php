@@ -29,7 +29,9 @@ final readonly class Tool
      * @param string|null $unasked why what it changes needs no yes of the owner's; it then has no risk
      * @param \Closure|string|null $describe says in a sentence what a call would do, for the owner who is asked: a
      *                            public method of the class by its name, or a closure for Registry::route(). It is given
-     *                            the arguments, an array as the model sent it, and returns plain text
+     *                            the arguments, an array as the model sent it, and returns plain text; where the call
+     *                            would be refused whatever the owner says it throws ToolRefused, and nobody is asked
+     *                            (since version 47)
      * @param bool        $file   whether a file goes with the call: the assistant sends its name and contents, or an
      *                            address, and the route finds it as the form's field "file" (Rest\Request::$files)
      */

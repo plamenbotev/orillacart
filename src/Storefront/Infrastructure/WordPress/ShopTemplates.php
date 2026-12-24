@@ -35,6 +35,8 @@ final readonly class ShopTemplates
     /** What the product had chosen before its trial. */
     private const string BEFORE = '_orillacart_template_before_trial';
 
+    public function __construct(private WrittenBlocks $blocks) {}
+
     /** @return array{templates: list<array<string, mixed>>, trials: list<array<string, mixed>>, blocks: list<string>} */
     public function all(): array
     {
@@ -67,7 +69,7 @@ final readonly class ShopTemplates
     public function change(string $name, string $was, string $content): array
     {
         $template = self::unchanged($name, $was);
-        self::save($template, $template->slug, $template->title, WrittenBlocks::template($content, $template->content));
+        self::save($template, $template->slug, $template->title, $this->blocks->template($content, $template->content));
 
         return $this->show($name);
     }
@@ -94,7 +96,7 @@ final readonly class ShopTemplates
         }
         $chosen = get_post_meta($productId, self::CHOSEN, true);
         $trial = self::trial($productId);
-        $blocks = WrittenBlocks::template($content, $trial->content ?? self::template('product')->content);
+        $blocks = $this->blocks->template($content, $trial->content ?? self::template('product')->content);
         self::save($trial, self::TRIAL . $productId, "Trial on product {$productId}", $blocks);
         if ($trial === null) {
             update_post_meta($productId, self::BEFORE, \is_string($chosen) ? $chosen : '');
@@ -134,7 +136,7 @@ final readonly class ShopTemplates
     /** The template's blocks with this content, as change() would save them. */
     public function written(string $name, string $content): string
     {
-        return WrittenBlocks::template($content, self::template($name)->content);
+        return $this->blocks->template($content, self::template($name)->content);
     }
 
     /** What the owner calls it, such as "Product". */

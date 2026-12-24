@@ -4,13 +4,19 @@ declare(strict_types=1);
 
 namespace OrillaCart\Storefront\Infrastructure\WordPress;
 
+use OrillaCart\Shared\View\Addresses;
+use OrillaCart\Shared\View\OwnSites;
+use Uri\WhatWg\Url;
+
 /**
  * What the assistant may write into the shop's templates, pages and product texts, and how it is told to the owner
  * (design 85): an allow-list of WordPress's blocks, the shop's and add-ons'. No raw HTML, shortcode or reusable block. What
  * was there before stays as it is, such as a block its owner put there in the editor. What is kept is what was
  * checked, written anew, and checking it again changes nothing: cleaning can make a block of what was none.
+ * Pictures, films and files come from the shop's own site: one elsewhere tells whoever runs it what its address
+ * holds, as soon as the owner looks at a draft. A link may lead anywhere, as only who follows it goes there.
  */
-final class WrittenBlocks
+final readonly class WrittenBlocks
 {
     /** WordPress's: layout, text, pictures, and what a product's or a category's own page is made of. */
     private const array CORE = [
@@ -40,6 +46,8 @@ final class WrittenBlocks
     /** Add-ons' blocks, which the shop registers for them. */
     private const string ADD_ONS = 'orillacart-addon/';
 
+    public function __construct(private OwnSites $sites) {}
+
     /**
      * A template's: blocks alone.
      *
@@ -47,13 +55,13 @@ final class WrittenBlocks
      *
      * @throws \InvalidArgumentException for what is no block, or none it may have
      */
-    public static function template(string $content, string $current): string
+    public function template(string $content, string $current): string
     {
         if (array_all(self::parsed($content), static fn(array $block): bool => $block['blockName'] === null && trim($block['innerHTML']) === '')) {
             throw new \InvalidArgumentException('The content has no blocks.');
         }
 
-        return self::checked($content, $current, false);
+        return $this->checked($content, $current, false);
     }
 
     /**
@@ -63,9 +71,9 @@ final class WrittenBlocks
      *
      * @throws \InvalidArgumentException for a block it may not have
      */
-    public static function page(string $content, string $current): string
+    public function page(string $content, string $current): string
     {
-        return self::checked($content, $current, true);
+        return $this->checked($content, $current, true);
     }
 
     /**
@@ -84,11 +92,14 @@ final class WrittenBlocks
         return array_values(array_filter(array_map(strval(...), array_keys(\WP_Block_Type_Registry::get_instance()->get_all_registered())), self::allowed(...)));
     }
 
-    private static function checked(string $content, string $current, bool $loose): string
+    private function checked(string $content, string $current, bool $loose): string
     {
         $kept = [];
-        self::all(self::parsed($current), $kept);
-        $write = static fn(string $text): string => serialize_blocks(array_map(static fn(array $block): array => self::block($block, $kept, $loose), self::parsed($text)));
+        $fetched = [];
+        self::all(self::parsed($current), $kept, $fetched);
+        $own = new Addresses($this->sites, static fn(): array => []);
+        $isOurs = fn(string $address): bool => isset($fetched[$address]) || !$this->isOfTheWeb($address) || $own->allows($address);
+        $write = static fn(string $text): string => serialize_blocks(array_map(static fn(array $block): array => self::block($block, $kept, $loose, $isOurs), self::parsed($text)));
         $written = $write($content);
         if ($write($written) !== $written) {
             throw new \InvalidArgumentException('The content has HTML that reads one way before it is cleaned and another after: write it plainly.');
@@ -100,10 +111,11 @@ final class WrittenBlocks
     /**
      * @param array{blockName: string|null, attrs: array<array-key, mixed>, innerBlocks: list<array<mixed>>, innerHTML: string, innerContent: list<string|null>} $block
      * @param array<string, true> $kept
+     * @param \Closure(string): bool $isOurs whether an address the block fetches is one it may
      *
      * @return array{blockName: string|null, attrs: array<array-key, mixed>, innerBlocks: list<array<mixed>>, innerHTML: string, innerContent: list<string|null>}
      */
-    private static function block(array $block, array $kept, bool $loose): array
+    private static function block(array $block, array $kept, bool $loose, \Closure $isOurs): array
     {
         $name = $block['blockName'];
         $as = serialize_block($block);
@@ -131,14 +143,36 @@ final class WrittenBlocks
                 throw new \InvalidArgumentException('There is a comment in the HTML of ' . ($name ?? 'the text') . ', which would not show: leave it out.');
             }
             // A bracket as text, in the form this WordPress gives it: no shortcode is run from it.
-            $html[] = $part === null ? null : wp_kses_normalize_entities(str_replace(['[', ']'], ['&#91;', '&#93;'], self::html($part)));
+            $html[] = $part === null ? null : wp_kses_normalize_entities(self::unfetched(str_replace(['[', ']'], ['&#91;', '&#93;'], self::html($part))));
         }
         $block['attrs'] = self::cleaned($block['attrs']);
+        $style = $block['attrs']['style'] ?? null;
+        if (\is_array($style) && \array_key_exists('css', $style)) {
+            throw new \InvalidArgumentException("The block {$name} has CSS of its own, which only a person may write, in the editor: use its settings for colours and spacing.");
+        }
+        $elsewhere = array_find(FetchedAddresses::of($name, $block['attrs'], $html), static fn(string $address): bool => !$isOurs($address));
+        if ($elsewhere !== null) {
+            throw new \InvalidArgumentException('Pictures, films and files come from the shop\'s own site, and this is elsewhere: "' . mb_substr($elsewhere, 0, 120) . '". Put a picture into the media library with upload_image and use the address it gives; a link may lead anywhere.');
+        }
         $block['innerContent'] = $html;
         $block['innerHTML'] = implode('', $html);
-        $block['innerBlocks'] = array_map(static fn(array $inner): array => self::block(self::shaped($inner), $kept, $loose), $block['innerBlocks']);
+        $block['innerBlocks'] = array_map(static fn(array $inner): array => self::block(self::shaped($inner), $kept, $loose, $isOurs), $block['innerBlocks']);
 
         return $block;
+    }
+
+    /** Whether a browser on a page of the shop would ask a web server for it: what is not an address is of the shop's own. */
+    private function isOfTheWeb(string $address): bool
+    {
+        $home = Url::parse($this->sites->home());
+
+        return \in_array(($home === null ? Url::parse($address) : Url::parse($address, $home))?->getScheme(), ['http', 'https'], true);
+    }
+
+    /** An address standing in the text reads the same, but WordPress does not fetch it to show what is there (an embed). */
+    private static function unfetched(string $html): string
+    {
+        return (string) preg_replace_callback('#<[^>]*>|https?:(?=//)#i', static fn(array $found): string => str_starts_with($found[0], '<') ? $found[0] : substr($found[0], 0, -1) . '&#058;', $html);
     }
 
     /** @param array<array-key, mixed> $settings */
@@ -234,16 +268,18 @@ final class WrittenBlocks
     }
 
     /**
-     * Every part of what is there now, each as it is written.
+     * Every part of what is there now, each as it is written, and the addresses it fetches.
      *
      * @param list<array{blockName: string|null, attrs: array<array-key, mixed>, innerBlocks: list<array<mixed>>, innerHTML: string, innerContent: list<string|null>}> $blocks
      * @param array<string, true> $kept
+     * @param array<array-key, true> $fetched
      */
-    private static function all(array $blocks, array &$kept): void
+    private static function all(array $blocks, array &$kept, array &$fetched): void
     {
         foreach ($blocks as $block) {
             $kept[serialize_block($block)] = true;
-            self::all(array_map(self::shaped(...), $block['innerBlocks']), $kept);
+            $fetched += array_fill_keys(FetchedAddresses::of($block['blockName'], $block['attrs'], $block['innerContent']), true);
+            self::all(array_map(self::shaped(...), $block['innerBlocks']), $kept, $fetched);
         }
     }
 

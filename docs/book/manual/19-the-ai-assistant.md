@@ -56,7 +56,7 @@ Six boxes, all ticked to start:
 | **customers hear of it** | An email, a note sent to the customer |
 | **the shop opens or closes** | Switching "Opening soon" off |
 | **a page customers read goes live, changes or comes down** | The terms, shipping and payment; putting a product on sale; the design of every product page |
-| **something else in the shop changes** | Any other change that is not plainly harmless |
+| **something else in the shop changes** | Any other change that is not plainly harmless: a rate, a stock count, an extension switched off |
 
 The question says what the call would do, in the shop's own words: a refund with its amount, the order and
 the customer, how the money goes back and whether the items return to stock; a setting, from what it is to
@@ -64,6 +64,9 @@ what it becomes; a page, with its text and every block in it.
 
 **A yes covers what you read.** If the thing changed between your reading and the call (the order's items
 were edited, a file was changed), the call does not run and the assistant must ask again.
+
+**Switching an extension on asks as long as any box is ticked**: its code may do anything on this list. The question
+says what each of its permissions lets it do, and which sites it may send data to.
 
 Untick a box only when you have watched the assistant do that kind of thing often enough to trust it.
 
@@ -105,7 +108,7 @@ pages. Each is one template, so a change shows on every page of that kind. A goo
 3. If you change your mind, ask it to **put the original back**.
 
 The assistant builds pages and product texts from the same blocks: WordPress's layout, text and picture blocks, the
-shop's, and add-ons'. Blocks of other plugins are yours to add in the editor; the assistant leaves them as they are.
+shop's, and add-ons'. Its pictures come from your media library, never from another site; its links may lead anywhere. Blocks of other plugins are yours to add in the editor; the assistant leaves them as they are.
 
 For the templates, an administrator must have connected the assistant, and the theme must be a block theme. It works with blocks alone:
 it writes no files and no code, and it cannot touch the header, the footer, the cart or the checkout.

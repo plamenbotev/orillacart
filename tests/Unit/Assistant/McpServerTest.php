@@ -8,6 +8,7 @@ use OrillaCart\Assistant\Application\AssistantContext;
 use OrillaCart\Assistant\Application\AssistantTools;
 use OrillaCart\Assistant\Application\CallDescription;
 use OrillaCart\Assistant\Application\CallDescriptions;
+use OrillaCart\Assistant\Application\CallRefused;
 use OrillaCart\Assistant\Application\Dto\AssistantChoices;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Application\Dto\McpReply;
@@ -112,6 +113,15 @@ final class McpServerTest extends TestCase
         self::assertStringNotContainsString('sk_live_123', $message);
         self::assertStringNotContainsString('k-456', $message);
         self::assertStringContainsString('••••', $message);
+    }
+
+    public function testACallTheShopWouldRefuseIsRefusedBeforeTheOwnerIsAsked(): void
+    {
+        $refused = $this->asking(['name' => 'refund_thing', 'arguments' => ['id' => 4, 'refused' => 'Order #4 has nothing left to give back.']]);
+
+        self::assertStringNotContainsString('inputRequests', (string) json_encode($refused->body));
+        self::assertTrue(self::at($refused->body, 'result', 'isError'));
+        self::assertStringContainsString('nothing left to give back', self::textAt($refused->body, 'result', 'content', 0, 'text'));
     }
 
     public function testACustomersWordsCannotDrawTheFence(): void
@@ -677,6 +687,9 @@ final class McpServerTest extends TestCase
                     {
                         if (isset($this->shop['said'])) {
                             return $this->shop['said'];
+                        }
+                        if (\is_string($arguments['refused'] ?? null)) {
+                            throw new CallRefused($arguments['refused']);
                         }
                         if ($tool->name === 'refund_thing' && isset($arguments['paid'])) {
                             return 'Marks order #4 paid: ' . $this->shop['order_total'] . '.';

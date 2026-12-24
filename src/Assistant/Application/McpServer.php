@@ -501,7 +501,11 @@ final readonly class McpServer
             return self::error(200, null, self::INVALID_PARAMS, "Unknown tool: {$name}");
         }
         if ($this->tools->asksFirst($tool, $caller) || $this->tools->reachesOut($arguments, $caller)) {
-            $asked = $this->ask($tool, $arguments, $params, $caller, $modern, $meta);
+            try {
+                $asked = $this->ask($tool, $arguments, $params, $caller, $modern, $meta);
+            } catch (CallRefused $e) {
+                $asked = self::toolResult(ToolOutcome::refused($e->getMessage()), $modern);
+            }
             if ($asked !== null) {
                 return $asked;
             }

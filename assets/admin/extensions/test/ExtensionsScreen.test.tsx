@@ -922,48 +922,17 @@ describe( 'ExtensionsScreen', () => {
 		).toBeVisible();
 	} );
 
-	it( 'says in words that an extension sets prices or takes payments', async () => {
+	it( 'says in words what each permission lets an extension do', async () => {
 		serve( ( { path, method } ) =>
 			method === undefined &&
 			path === '/orillacart/v1/addons/extensions/greeter'
 				? Promise.resolve( {
 						...greeter,
-						needs: [
-							'prices:change',
-							'payments:take',
-							'cart:change',
-							'checkout:show',
-						],
-					} )
-				: undefined
-		);
-		const user = userEvent.setup( { delay: null } );
-		render( <ExtensionsScreen /> );
-		await user.click(
-			await screen.findByRole( 'button', { name: 'Greeter' } )
-		);
-		await user.click(
-			await screen.findByRole( 'button', { name: 'Enable' } )
-		);
-
-		const dialog = await screen.findByRole( 'dialog' );
-		expect( dialog ).toHaveTextContent( 'it changes what customers pay' );
-		expect( dialog ).toHaveTextContent( 'it takes customers’ payments' );
-		expect( screen.getByText( /adds, changes and removes/ ) ).toBeVisible();
-		expect(
-			screen.getByText( /on the checkout, under its/ )
-		).toBeVisible();
-	} );
-
-	it( 'names the sites an extension may call and the headers it reads', async () => {
-		serve( ( { path, method } ) =>
-			method === undefined &&
-			path === '/orillacart/v1/addons/extensions/greeter'
-				? Promise.resolve( {
-						...greeter,
-						needs: [ 'http' ],
-						hosts: [ 'api.acme.example', 'pay.acme.example' ],
-						headers: [ 'x-acme-signature' ],
+						needs: [ 'prices:change', 'http' ],
+						needs_said: {
+							'prices:change': 'it changes what customers pay',
+							http: 'it may send data to: api.acme.example',
+						},
 					} )
 				: undefined
 		);
@@ -978,8 +947,34 @@ describe( 'ExtensionsScreen', () => {
 
 		const dialog = await screen.findByRole( 'dialog' );
 		expect( dialog ).toHaveTextContent(
-			'api.acme.example, pay.acme.example'
+			'prices:change (it changes what customers pay)'
 		);
+		expect( dialog ).toHaveTextContent(
+			'http (it may send data to: api.acme.example)'
+		);
+	} );
+
+	it( 'names the headers an extension reads', async () => {
+		serve( ( { path, method } ) =>
+			method === undefined &&
+			path === '/orillacart/v1/addons/extensions/greeter'
+				? Promise.resolve( {
+						...greeter,
+						needs: [ 'http' ],
+						headers: [ 'x-acme-signature' ],
+					} )
+				: undefined
+		);
+		const user = userEvent.setup( { delay: null } );
+		render( <ExtensionsScreen /> );
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Greeter' } )
+		);
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Enable' } )
+		);
+
+		const dialog = await screen.findByRole( 'dialog' );
 		expect( dialog ).toHaveTextContent( 'x-acme-signature' );
 	} );
 

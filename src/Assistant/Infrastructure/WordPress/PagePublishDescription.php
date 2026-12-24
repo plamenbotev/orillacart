@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Assistant\Infrastructure\WordPress;
 
 use OrillaCart\Assistant\Application\CallDescription;
+use OrillaCart\Assistant\Application\CallRefused;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Application\Dto\ToolDefinition;
 use OrillaCart\Storefront\Infrastructure\WordPress\WrittenBlocks;
@@ -15,6 +16,8 @@ use OrillaCart\Storefront\Infrastructure\WordPress\WrittenBlocks;
  */
 final readonly class PagePublishDescription implements CallDescription
 {
+    public function __construct(private WrittenBlocks $blocks) {}
+
     public function describe(ToolDefinition $tool, array $arguments, Caller $caller): ?string
     {
         if ($tool->name !== 'publish_page') {
@@ -33,10 +36,9 @@ final readonly class PagePublishDescription implements CallDescription
             $lines[] = "Its title changes from \"{$post->post_title}\".";
         }
         try {
-            $content = \is_string($arguments['content'] ?? null) ? WrittenBlocks::page($arguments['content'], $post->post_content) : $post->post_content;
+            $content = \is_string($arguments['content'] ?? null) ? $this->blocks->page($arguments['content'], $post->post_content) : $post->post_content;
         } catch (\InvalidArgumentException $e) {
-            // The call will be refused with the same words.
-            return $e->getMessage();
+            throw new CallRefused($e->getMessage(), previous: $e);
         }
         if ($content !== $post->post_content || (($arguments['publish'] ?? true) !== false && $post->post_status !== 'publish')) {
             // All of it, as it will be saved: the owner says yes to what customers will read, not to its start, nor to a

@@ -12,8 +12,10 @@ use OrillaCart\Storefront\Infrastructure\WordPress\WrittenBlocks;
  */
 final readonly class ImportedTexts implements WrittenTexts
 {
+    public function __construct(private WrittenBlocks $blocks) {}
+
     public function written(string $text): string
     {
-        return trim($text) === '' ? $text : WrittenBlocks::page($text, '');
+        return trim($text) === '' ? $text : $this->blocks->page($text, '');
     }
 }

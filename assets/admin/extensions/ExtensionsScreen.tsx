@@ -1028,76 +1028,8 @@ function GrantDialog( {
 						{ extension.needs.map( ( need ) => (
 							<li key={ need }>
 								<code>{ need }</code>
-								{ need === 'prices:change' && (
-									<>
-										{ ' ' }
-										{ __(
-											'(it changes what customers pay: prices, discounts or fees, down to nothing)',
-											'orillacart'
-										) }
-									</>
-								) }
-								{ need === 'payments:take' && (
-									<>
-										{ ' ' }
-										{ __(
-											'(it takes customers’ payments, and says which orders are paid)',
-											'orillacart'
-										) }
-									</>
-								) }
-								{ need === 'cart:change' && (
-									<>
-										{ ' ' }
-										{ __(
-											'(it reads a shopper’s cart, and adds, changes and removes items in it at the shop’s prices)',
-											'orillacart'
-										) }
-									</>
-								) }
-								{ need === 'checkout:show' && (
-									<>
-										{ ' ' }
-										{ __(
-											'(it shows parts of its own on the checkout, under its name; they cannot read what customers type into the shop’s form)',
-											'orillacart'
-										) }
-									</>
-								) }
-								{ [ 'customers:read', 'orders:read' ].includes(
-									need
-								) && (
-									<>
-										{ ' ' }
-										{ __(
-											'(it sees customers’ names, emails and addresses; no check can stop an extension that sees them from passing them on, so grant this only to one you trust)',
-											'orillacart'
-										) }
-									</>
-								) }
-								{ need === 'http' &&
-									!! extension.hosts?.length && (
-										<>
-											{ ' ' }
-											{ sprintf(
-												/* translators: %s: names of other sites, such as "api.example.com, pay.example.com" */
-												__(
-													'(it may send data to these sites, and no other: %s)',
-													'orillacart'
-												),
-												extension.hosts.join( ', ' )
-											) }
-										</>
-									) }
-								{ need.startsWith( 'embed:' ) && (
-									<>
-										{ ' ' }
-										{ __(
-											'(the extension shows pages, pictures and videos of this site and links to it, in your shop and its emails; the site learns your visitors’ network addresses)',
-											'orillacart'
-										) }
-									</>
-								) }
+								{ extension.needs_said?.[ need ] &&
+									` (${ extension.needs_said[ need ] })` }
 							</li>
 						) ) }
 					</ul>

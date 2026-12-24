@@ -86,6 +86,8 @@ export interface Extension {
 	stale: boolean;
 	granted: string[];
 	needs: string[];
+	/** What each permission it needs lets it do, in words; null in the list. */
+	needs_said?: Record< string, string > | null;
 	/** The sites `http` lets it call; null in the list and where the scripts do not compile. */
 	hosts?: string[] | null;
 	/** The headers of a request it reads besides the usual ones, to check who sent it. */

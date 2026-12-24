@@ -6,6 +6,7 @@ namespace OrillaCartExtensions\Packages\Http;
 
 use OrillaCart\Extension\Assistant\AssistantTool;
 use OrillaCart\Extension\Assistant\Tool;
+use OrillaCart\Extension\Assistant\ToolRefused;
 use OrillaCart\Extension\Rest\Access;
 use OrillaCart\Extension\Rest\Answer;
 use OrillaCart\Extension\Rest\Request;
@@ -165,7 +166,7 @@ final readonly class PackageRoutes
     }
 
     #[Route('POST', '/extensions/{id}/enable', Access::Extensions, patterns: ['id' => self::ID], keys: true)]
-    #[Tool('extensions_enable', 'Enable package', 'Switches an extension on with the permissions granted, which must cover what it declares it needs; it must compile. From then on its providers, routes and handlers run in the shop with those permissions, from the files as they are now until it is enabled again. One with templates or browser files (assets/) is enabled only by a user who may publish raw HTML (`unfiltered_html`: an administrator, a super admin on a network).', self::ENABLE, describe: 'sayEnable', risk: AssistantTool::OPENING)]
+    #[Tool('extensions_enable', 'Enable package', 'Switches an extension on with the permissions granted, which must cover what it declares it needs; it must compile. From then on its providers, routes and handlers run in the shop with those permissions, from the files as they are now until it is enabled again. One with templates or browser files (assets/) is enabled only by a user who may publish raw HTML (`unfiltered_html`: an administrator, a super admin on a network).', self::ENABLE, describe: 'sayEnable', risk: AssistantTool::CODE)]
     public function enable(Request $request): Answer
     {
         $grant = array_values(array_filter($this->answers->input($request, self::ENABLE)->list('grant'), \is_string(...)));
@@ -189,14 +190,28 @@ final readonly class PackageRoutes
     {
         $grant = \is_array($arguments['grant'] ?? null) ? array_values(array_filter($arguments['grant'], \is_string(...))) : [];
 
-        return \is_string($arguments['id'] ?? null) ? $this->packages->enableSummary($arguments['id'], $grant) : null;
+        try {
+            return \is_string($arguments['id'] ?? null) ? $this->packages->enableSummary($arguments['id'], $grant, $this->rights->holds('unfiltered_html')) : null;
+        } catch (PackageRuleViolation $e) {
+            throw new ToolRefused($e->getMessage());
+        }
     }
 
     #[Route('POST', '/extensions/{id}/disable', Access::Extensions, patterns: ['id' => self::ID], keys: true)]
-    #[Tool('extensions_disable', 'Disable package', 'Switches an extension off: its files, settings and data stay; nothing of it runs until enabled again.', unasked: 'an extension switched off: its files, settings and data stay')]
+    #[Tool('extensions_disable', 'Disable package', 'Switches an extension off: its files, settings and data stay; nothing of it runs until enabled again.', describe: 'sayDisable', risk: AssistantTool::CHANGES)]
     public function disable(Request $request): Answer
     {
         return $this->answers->ok(fn(): mixed => $this->packages->disable($request->params['id']));
+    }
+
+    /**
+     * What an assistant's disable would stop, for the owner who is asked.
+     *
+     * @param array<string, mixed> $arguments
+     */
+    public function sayDisable(array $arguments): ?string
+    {
+        return \is_string($arguments['id'] ?? null) ? $this->packages->disableSummary($arguments['id']) : null;
     }
 
     #[Route('PUT', '/extensions/{id}/settings', Access::Extensions, patterns: ['id' => self::ID], keys: true)]
@@ -264,8 +279,7 @@ final readonly class PackageRoutes
 
             return $this->packages->archiveSummary($arguments['id'], $path);
         } catch (PackageRuleViolation $e) {
-            // The call will be refused with the same words.
-            return $e->getMessage();
+            throw new ToolRefused($e->getMessage());
         } finally {
             unlink($path);
         }

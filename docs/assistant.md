@@ -89,7 +89,7 @@ In Shop → Integrations, **Choose…** beside a key (each app you connected has
   a page customers read (the terms, shipping and payment) goes live, changes or comes down, or something else in
   the shop changes (any other change that is not plainly harmless: a currency rate, a gift card's dates, an
   add-on's tool or route that names no risk). All six are ticked to start. A tool that runs code whose effects
-  no one can name before it runs (running one of an extension's functions, an add-on's order action) asks
+  no one can name before it runs (switching an extension on, running one of its functions, an add-on's order action) asks
   whenever any of them is ticked: it may move money or tell customers, so no choice is got around through it. A client that can ask you (MCP elicitation, revision 2026-07-28) shows the
   question in its own window, and the tool runs only on your yes: accepting the question is the yes, and
   declining it, or unticking its box before accepting, stops the call. The question says what the call would do,
@@ -100,14 +100,15 @@ In Shop → Integrations, **Choose…** beside a key (each app you connected has
   balance before and after; what a deletion deletes; a settings file setting by setting; a return with its items,
   their worth and your words to the customer; a product going on sale with all its texts and pictures; an import's
   columns and first rows; the files an extension's replacement changes; the whole
-  plan when applying the setup; the page and its text when publishing; for enabling an extension, its
-  permissions, the sites it may call, and each of its files with a fingerprint. What customers wrote in it stands
+  plan when applying the setup; the page and its text when publishing; for enabling an extension, what
+  each of its permissions lets it do, the sites it may call, and each of its files with a fingerprint; for
+  switching one off, what stops. What customers wrote in it stands
   as a quotation, each line after a `>`, and a character that shows nothing or turns the text stands as `�`. A yes covers what you read: if
   that changed before the call runs (an extension's file edited, an order's items changed), the call does not run
   and the assistant has to ask again. Most apps today speak an earlier
   revision and cannot ask: the assistant then gives you a link to the shop's approval page, where you, logged in,
   read the same and answer. Once you say yes there, the assistant makes the same call again and it runs, once;
-  the link lasts 15 minutes.
+  the link lasts 15 minutes. A call the shop would refuse whatever you say is refused at once, and you are not asked.
   Any tool asks too, whenever a box is ticked, when it is told to fetch a file from a web address (`file_url`): the
   address can carry what the assistant read here to whoever runs that site. A file sent with the call does not ask
   by itself.
@@ -142,7 +143,8 @@ you first, under its own tick: "a page customers read goes live, changes or come
 `create_product` makes a draft and `change_product_content` changes only one customers do not see, while
 `publish_product` puts one on sale, changes one on sale, or takes it off, and asks.
 What a key saves as a page's or a product's text is cleaned of scripts as a shop manager's is, an
-administrator's key too: the words are the assistant's, which read the shop's orders and reviews. Changing who
+administrator's key too: the words are the assistant's, which read the shop's orders and reviews. Its pictures, films and files come from
+the shop's own site (`upload_image` puts one there); its links may lead anywhere. Changing who
 issues the invoices and the bank details printed on them, or which customers are in a group (and so pay its
 prices), asks as money does; pointing the shop at another search server asks as a change. So do the tools that change what the
 shop charges or where it sends: a tax rate, group, setting or exemption, a carrier and its rates, a product's or a

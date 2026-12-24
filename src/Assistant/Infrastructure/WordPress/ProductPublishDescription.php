@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Assistant\Infrastructure\WordPress;
 
 use OrillaCart\Assistant\Application\CallDescription;
+use OrillaCart\Assistant\Application\CallRefused;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Application\Dto\ToolDefinition;
 use OrillaCart\Assistant\Infrastructure\Descriptions\ToldValues;
@@ -24,6 +25,7 @@ final readonly class ProductPublishDescription implements CallDescription
     public function __construct(
         private ToldValues $values,
         private WordPressToolSource $source,
+        private WrittenBlocks $blocks,
     ) {}
 
     public function describe(ToolDefinition $tool, array $arguments, Caller $caller): ?string
@@ -63,10 +65,9 @@ final readonly class ProductPublishDescription implements CallDescription
         }
         foreach (['short_description' => $post->post_excerpt, 'description' => $post->post_content] as $field => $was) {
             try {
-                $text = \is_string($arguments[$field] ?? null) ? WrittenBlocks::page($arguments[$field], $was) : $was;
+                $text = \is_string($arguments[$field] ?? null) ? $this->blocks->page($arguments[$field], $was) : $was;
             } catch (\InvalidArgumentException $e) {
-                // The call will be refused with the same words.
-                return $e->getMessage();
+                throw new CallRefused($e->getMessage(), previous: $e);
             }
             if ($whole || $text !== $was) {
                 $lines[] = 'Its ' . ToldValues::label($field) . ', all of it:' . (trim($text) === '' ? ' none' : "\n" . WrittenBlocks::told($text));

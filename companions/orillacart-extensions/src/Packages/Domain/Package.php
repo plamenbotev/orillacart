@@ -486,12 +486,12 @@ final class Package
     }
 
     /**
-     * Switches it on with the permissions the manager grants; what it declared it needs must be among them.
+     * Refuses an enable that cannot be: without a permission the scripts ask for, or without a script.
      *
      * @param list<string> $declared what the scripts' `extension { needs }` asks for
      * @param list<string> $granted  what the manager grants
      */
-    public function enable(array $declared, array $granted, \DateTimeImmutable $at): void
+    public function mustBeGranted(array $declared, array $granted): void
     {
         $missing = array_values(array_diff($declared, $granted));
         if ($missing !== []) {
@@ -500,6 +500,17 @@ final class Package
         if ($this->scripts() === []) {
             throw new PackageRuleViolation('The extension has no script to run: add a file ending in .ocs.', 'orillacart_extension_no_script');
         }
+    }
+
+    /**
+     * Switches it on with the permissions the manager grants; what it declared it needs must be among them.
+     *
+     * @param list<string> $declared what the scripts' `extension { needs }` asks for
+     * @param list<string> $granted  what the manager grants
+     */
+    public function enable(array $declared, array $granted, \DateTimeImmutable $at): void
+    {
+        $this->mustBeGranted($declared, $granted);
         $this->granted = array_values(array_unique($granted));
         $this->state = PackageState::Enabled;
         $this->enabledChecksum = $this->checksum();
