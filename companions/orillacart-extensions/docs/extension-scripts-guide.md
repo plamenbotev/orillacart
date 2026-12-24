@@ -570,7 +570,8 @@ does not serve, a parcel too heavy), say so with `fail refused("why")`: nothing 
 items go to book again. Any other failure (`fail unavailable`, a timeout, an error) may have come after the courier
 booked it, so the shop keeps the shipment as unanswered, its items held, until staff checked with the courier and
 cancelled it or used its booking. A label that is a PDF, PNG, GIF or JPEG opens to print; any other type
-(ZPL, HTML, SVG) is downloaded as a file. A plain method has `quote` alone.
+(ZPL, HTML, SVG) is downloaded as a file. The tracking link customers follow is of the shop's site, or of a host under
+`needs.http` or `needs.embed`: any other is left out, with a line in the run's log, and the shipment stands. A plain method has `quote` alone.
 
 ### Rules, fees and adjusters
 
@@ -1314,7 +1315,10 @@ admin screen); past them the render fails.
     (`contain: paint`). Size the content to the space it takes.
   - **Addresses** (`href`, `src`, `srcset`, `poster`, `cite`): a path, a query, a fragment, `http:`, `https:`,
     `mailto:` or `tel:`; a picture may be `data:image/png`, `gif`, `jpeg`, `webp` or `avif`. A `target` is
-    `_blank` or `_self`.
+    `_blank` or `_self`. What a browser loads or goes to (`href`, `src`, `srcset`, `poster`) is of the shop's own site,
+    or of a host under `needs: { embed: ["tiles.example.org"] }` the manager agreed to; any other is left out, and the
+    check of the files says so. A picture of another site tells it who looks, and its address can carry what the
+    extension knows of them. It is the same in a page, an email the extension sends and its parts of the shop's emails.
   - **Comments**: only a block's (`<!-- wp:… -->`, in a pattern), written anew.
   - **Structure**: the piece is read as a browser builds it and written anew, every value escaped again; it
     closes what it opens and closes nothing it did not open, so a slot's `</form>` cannot end the checkout's
@@ -1734,7 +1738,8 @@ already is a refusal.
 
 **Sending email.** `shop.email.send("buyer@example.com", "Your quote is ready", "<p>…</p>")` writes the body into
 the shop's own email layout, from its address, in the site's language; the body is cleaned as a product block
-is (paragraphs, lists, links, tables; no scripts). It answers whether the mail system took it, and five go per
+is (paragraphs, lists, links, tables; no scripts; links and pictures of the shop's site and the hosts under
+`needs.embed`, §10). It answers whether the mail system took it, and five go per
 run: a reminder run that has more to send pushes a job per email (§12).
 
 **Placing an order.** `shop.orders.create({ email, customer_id, billing: { first_name, last_name, street, city,

@@ -1,0 +1,16 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OrillaCartExtensions\Tests\Fixtures\Scripting;
+
+use OrillaCartExtensions\Packages\Application\RedirectTargets;
+
+/** A shop at shop.example: its own addresses are a path there and the whole of it. */
+final class ShopTargets implements RedirectTargets
+{
+    public function sameSite(string $url): ?string
+    {
+        return str_starts_with($url, '/') && !str_starts_with($url, '//') || str_starts_with($url, 'https://shop.example/') ? $url : null;
+    }
+}

@@ -8,6 +8,8 @@ use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Packages\Domain\PackageState;
 use OrillaCartExtensions\Packages\Domain\PackageStates;
+use OrillaCartExtensions\Scripting\Application\AgreedSites;
+use OrillaCartExtensions\Scripting\Application\Dto\Grant;
 use OrillaCartExtensions\Scripting\Application\ExtensionMarkup;
 use Psr\Log\LoggerInterface;
 
@@ -17,13 +19,10 @@ use Psr\Log\LoggerInterface;
  * enabled extension granted `assets` gets its files served; a script runs only inside a frame, which has no access
  * to the site, and an SVG is served as the picture it was checked to be.
  */
-final class ExtensionAssets
+final class ExtensionAssets implements AgreedSites
 {
     public const string FOLDER = 'assets/';
     public const string PERMISSION = 'assets';
-    /** Before a host the extension's frames may show pages, pictures and films of: `embed:maps.example`. */
-    private const string EMBED = 'embed:';
-
     public function __construct(private readonly PackageRepository $packages, private readonly AssetFiles $files, private readonly LoggerInterface $logger, private readonly ExtensionMarkup $markup, private readonly ?PackageStates $states = null) {}
 
     /** The URL the file is served at; null when it cannot be. Reads only: what is served was written when the extension was enabled. */
@@ -66,20 +65,13 @@ final class ExtensionAssets
     }
 
     /**
-     * The other sites a manager granted the extension's frames to show (PLAN 1289).
+     * The other sites a manager granted the extension to show and link to (PLAN 1289).
      *
      * @return list<string> hosts, in lower case
      */
     public function embeds(string $extension): array
     {
-        $hosts = [];
-        foreach ($this->granted($extension) as $permission) {
-            if (str_starts_with($permission, self::EMBED)) {
-                $hosts[] = strtolower(substr($permission, \strlen(self::EMBED)));
-            }
-        }
-
-        return $hosts;
+        return Grant::embedsIn($this->granted($extension));
     }
 
     /** Whether a manager granted the extension's frames a place on the checkout, or the cart there (design 87). */

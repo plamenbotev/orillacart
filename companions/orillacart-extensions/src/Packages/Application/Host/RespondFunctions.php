@@ -8,6 +8,7 @@ use OrillaCartExtensions\Packages\Application\Dto\ScriptResponse;
 use OrillaCartExtensions\Packages\Application\RedirectTargets;
 use OrillaCartExtensions\Packages\Application\Values;
 use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Dto\Grant;
 use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
 use OrillaCartExtensions\Scripting\Application\Host\HostNamespace;
 use OrillaCartExtensions\Scripting\Application\Views;
@@ -67,10 +68,10 @@ final readonly class RespondFunctions implements HostNamespace
         if ($same !== null) {
             return $same;
         }
-        $host = parse_url($url, PHP_URL_HOST);
-        if (preg_match('/[\x00-\x20\\\\]/', $url) !== 1 && parse_url($url, PHP_URL_SCHEME) === 'https' && \is_string($host) && \in_array(strtolower($host), array_map(strtolower(...), $c->grant->hosts), true)) {
+        if (Grant::leadsTo($url, $c->grant->hosts)) {
             return $url;
         }
+        $host = parse_url($url, PHP_URL_HOST);
 
         throw new ScriptError(\sprintf('A redirect goes to the site or to a host declared in needs.http, not %s', \is_string($host) ? $host : $url));
     }

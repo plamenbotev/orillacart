@@ -6,7 +6,6 @@ namespace OrillaCartExtensions\Tests\Unit\Packages;
 
 use OrillaCartExtensions\Packages\Application\Dto\ScriptResponse;
 use OrillaCartExtensions\Packages\Application\Host\RespondFunctions;
-use OrillaCartExtensions\Packages\Application\RedirectTargets;
 use OrillaCartExtensions\Scripting\Application\Context;
 use OrillaCartExtensions\Scripting\Application\Dto\Budget;
 use OrillaCartExtensions\Scripting\Application\Dto\Grant;
@@ -14,6 +13,7 @@ use OrillaCartExtensions\Scripting\Application\HostCatalog;
 use OrillaCartExtensions\Scripting\Application\Views;
 use OrillaCartExtensions\Scripting\Domain\ScriptError;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\MarkupInMemory;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\ShopTargets;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\TemplatesInMemory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -63,12 +63,7 @@ final class RespondRedirectTest extends TestCase
 
     private static function redirect(string $url, ?int $status = null): ScriptResponse
     {
-        $targets = new class implements RedirectTargets {
-            public function sameSite(string $url): ?string
-            {
-                return str_starts_with($url, '/') && !str_starts_with($url, '//') || str_starts_with($url, 'https://shop.example/') ? $url : null;
-            }
-        };
+        $targets = new ShopTargets();
         $catalog = HostCatalog::of(new RespondFunctions($targets, new Views(new TemplatesInMemory('pay'), MarkupInMemory::with()))->functions());
         $context = new Context($catalog, new Budget(), new Grant('pay', ['http'], ['pay.example']));
         $answer = $context->call('respond.redirect', $status === null ? [$url] : [$url, $status]);

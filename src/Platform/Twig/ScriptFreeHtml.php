@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\Twig;
 
+use OrillaCart\Shared\View\Addresses;
+
 /**
  * What an extension's template printed, kept to what PlainHtml allows (design 73): read with WordPress's HTML
  * processor as a browser builds it, and written anew from what was read, so the browser reads exactly what was
@@ -33,8 +35,9 @@ final class ScriptFreeHtml
     /**
      * The piece as it may reach the page; `$extension` is whose template printed it (its own data attributes stay).
      * A `$part` is put into other HTML and cleaned again with it: items may stand alone in it, for a list around them.
+     * `$within`: what leads to or loads from another site than these goes.
      */
-    public static function clean(string $html, ?string $extension = null, bool $part = false): string
+    public static function clean(string $html, ?string $extension = null, bool $part = false, ?Addresses $within = null): string
     {
         if ($html === '') {
             return '';
@@ -62,7 +65,7 @@ final class ScriptFreeHtml
             $out .= match ($type) {
                 '#text' => self::text($processor->get_modifiable_text()),
                 '#comment' => self::blockComment($processor->get_modifiable_text()),
-                '#tag' => self::tag($processor, $extension, $part, $open, $skipping),
+                '#tag' => self::tag($processor, $extension, $part, $within, $open, $skipping),
                 default => '',
             };
         }
@@ -117,7 +120,7 @@ final class ScriptFreeHtml
      *
      * @param list<array{string, int}> $open the elements printed and not closed yet, innermost last, with their depth
      */
-    private static function tag(\WP_HTML_Processor $processor, ?string $extension, bool $part, array &$open, ?int &$skipping): string
+    private static function tag(\WP_HTML_Processor $processor, ?string $extension, bool $part, ?Addresses $within, array &$open, ?int &$skipping): string
     {
         $tag = (string) $processor->get_tag();
         $picture = $processor->get_namespace() === 'svg';
@@ -150,7 +153,7 @@ final class ScriptFreeHtml
                 continue;
             }
             $value = $processor->get_attribute($attribute);
-            if ($value === null || !PlainHtml::attribute($tag, $attribute, $value, $picture, $extension)) {
+            if ($value === null || !PlainHtml::attribute($tag, $attribute, $value, $picture, $extension, $within)) {
                 continue;
             }
             if ($attribute === 'style' && \is_string($value)) {

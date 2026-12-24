@@ -63,7 +63,7 @@ listed with what it opens:
 - `payments: take`: payment_gateway: the extension takes customers' payments, and says which orders are paid
 - `email: send`: shop.email.send: email in the shop's layout, from its address, five a run
 - `http: ["host.example", …]`: http.* calls to those hosts over HTTPS; the manager grants each host
-- `embed: ["host.example", …]`: the sites whose pages, pictures and films the extension's frames show, with an ordinary <iframe>, <img>, <video> or <audio>, over HTTPS, and where the links and pictures of its email parts may go; the manager grants each host
+- `embed: ["host.example", …]`: the other sites the extension shows and links to: pages, pictures and films in its frames (<iframe>, <img>, <video>, <audio>, over HTTPS), and links and pictures in its HTML on the shop's pages, the emails it sends and its email parts; those of a site not named are left out; the manager grants each host
 - `assets: serve`: the package's scripts, stylesheets and SVG under assets/, for the extension's frames: what a slot, a page, a block or an admin screen names under assets loads there, and never in the shop's own pages
 
 A function that needs one the extension was not granted is refused by the static check before, and by the
@@ -305,7 +305,7 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 
 ### shipping
 
-- shipping.booked(number, tracking_url?, parcels?): the shipment the courier booked
+- shipping.booked(number, tracking_url?, parcels?): the shipment the courier booked; its link is of the site, or of a host declared in needs.http or needs.embed
 - shipping.label(content, mime_type?): the label file's bytes
 - shipping.pickup_point(id, name, address, hours?): an office or locker the customer may choose
 - shipping.rate(code, name, price, delivery_days?, to_pickup_point?): one way to ship, offered at checkout

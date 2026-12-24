@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Tests\Unit\Packages;
 
+use OrillaCart\Extension\Notifications\Emails;
 use OrillaCart\Extension\Order\CreatesOrders;
 use OrillaCart\Extension\Order\NewOrderRequest;
 use OrillaCart\Extension\Order\OrderSummary;
@@ -21,6 +22,7 @@ use OrillaCartExtensions\Scripting\Application\HostCatalog;
 use OrillaCartExtensions\Scripting\Domain\BudgetExceeded;
 use OrillaCartExtensions\Scripting\Domain\ScriptError;
 use OrillaCartExtensions\Scripting\Domain\ScriptFailure;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\MarkupInMemory;
 use PHPUnit\Framework\TestCase;
 
 /** An order an extension places with the customer emailed sends mail as shop.email.send does, and is held to the same caps. */
@@ -30,6 +32,8 @@ final class OrderMailQuotaTest extends TestCase
     private array $placed = [];
     /** @var list<string> */
     private array $hits = [];
+    /** @var list<string> the bodies mailed */
+    private array $mailed = [];
 
     public function testEmailingTheCustomerNeedsTheMailPermission(): void
     {
@@ -54,6 +58,14 @@ final class OrderMailQuotaTest extends TestCase
         self::assertCount(1, $this->placed);
         self::assertSame(1, $context->used()['emails']);
         self::assertSame([HourlyQuota::EMAILS, HourlyQuota::ORDERS], $this->hits, 'the mail, and the order itself');
+    }
+
+    public function testAnEmailLeadsToTheShopAndTheSitesAgreedToAlone(): void
+    {
+        $body = '<p><a href="https://shop.test/a">a</a><a href="https://agreed.example/b">b</a><a href="https://evil.example/?e=ada">c</a></p>';
+
+        self::assertTrue($this->context(['email:send'])->call('shop.email.send', ['ada@example.com', 'Hi', $body]));
+        self::assertSame(['<p><a href="https://shop.test/a">a</a><a href="https://agreed.example/b">b</a><a>c</a></p>'], $this->mailed);
     }
 
     public function testOverTheRunsEmailsNoOrderIsPlaced(): void
@@ -118,6 +130,13 @@ final class OrderMailQuotaTest extends TestCase
         };
         $registry = self::createStub(Registry::class);
         $registry->method('orderCreation')->willReturn($orders);
+        $emails = self::createStub(Emails::class);
+        $emails->method('send')->willReturnCallback(function (string $to, string $subject, string $html): bool {
+            $this->mailed[] = $html;
+
+            return true;
+        });
+        $registry->method('emails')->willReturn($emails);
         $limiter = new class (function (string $guard): void {
             $this->hits[] = substr($guard, \strlen(AddOnLimits::PREFIX));
         }) implements RateLimiter {
@@ -130,7 +149,7 @@ final class OrderMailQuotaTest extends TestCase
                 return null;
             }
         };
-        $functions = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter)), static fn(): never => throw new \LogicException('Marks are not in this test.'), new \Symfony\Component\Clock\MockClock());
+        $functions = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter)), static fn(): never => throw new \LogicException('Marks are not in this test.'), new \Symfony\Component\Clock\MockClock(), MarkupInMemory::with(sites: ['agreed.example']));
 
         return new Context(HostCatalog::of($functions->functions()), $budget ?? new Budget(), new Grant('placer', $permissions));
     }

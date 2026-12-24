@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Platform\WordPress\Extensions;
 
 use OrillaCart\Platform\Twig\ScriptFreeHtml;
+use OrillaCart\Shared\View\Addresses;
 use OrillaCart\Shared\View\HtmlCleaner;
 
 /**
@@ -15,13 +16,13 @@ use OrillaCart\Shared\View\HtmlCleaner;
  */
 final readonly class KsesHtmlCleaner implements HtmlCleaner
 {
-    public function clean(string $html, ?string $extension = null, bool $part = false): string
+    public function clean(string $html, ?string $extension = null, bool $part = false, ?Addresses $within = null): string
     {
-        return ScriptFreeHtml::clean(wp_kses_post($html), $extension, $part);
+        return ScriptFreeHtml::clean(wp_kses_post($html), $extension, $part, $within);
     }
 
-    public function template(string $html, string $extension, bool $part = false): string
+    public function template(string $html, string $extension, bool $part = false, ?Addresses $within = null): string
     {
-        return ScriptFreeHtml::clean($html, $extension, $part);
+        return ScriptFreeHtml::clean($html, $extension, $part, $within);
     }
 }

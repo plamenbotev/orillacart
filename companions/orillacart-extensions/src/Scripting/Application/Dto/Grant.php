@@ -14,6 +14,9 @@ use OrillaCartExtensions\Scripting\Application\SecretText;
  */
 final readonly class Grant
 {
+    /** Before a host the extension shows pages, pictures and films of and links to: `embed:maps.example`. */
+    private const string EMBED = 'embed:';
+
     /** What the run hides: the secret settings it started with and those it learned since. */
     public RunSecrets $secrets;
 
@@ -66,6 +69,37 @@ final readonly class Grant
         }
 
         return $hidden;
+    }
+
+    /**
+     * The other sites a list of permissions names for showing and linking to.
+     *
+     * @param list<string> $permissions
+     *
+     * @return list<string> hosts, in lower case
+     */
+    public static function embedsIn(array $permissions): array
+    {
+        $hosts = [];
+        foreach ($permissions as $permission) {
+            if (str_starts_with($permission, self::EMBED)) {
+                $hosts[] = strtolower(substr($permission, \strlen(self::EMBED)));
+            }
+        }
+
+        return $hosts;
+    }
+
+    /**
+     * Whether the address goes over https to one of the hosts.
+     *
+     * @param list<string> $hosts
+     */
+    public static function leadsTo(string $url, array $hosts): bool
+    {
+        $host = parse_url($url, \PHP_URL_HOST);
+
+        return preg_match('/[\x00-\x20\x7f\\\\]/', $url) !== 1 && preg_match('#^https://#i', $url) === 1 && \is_string($host) && \in_array(strtolower($host), array_map(strtolower(...), $hosts), true);
     }
 
     public function allows(string $permission): bool

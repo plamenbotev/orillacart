@@ -1939,6 +1939,10 @@ extension has to say in an email, placed by the owner.
 | ✅ | 1378 | P2 | `email_part` in extension scripts (language 10): it only reads, and links to the sites the manager granted | |
 | ✅ | 1379 | P3 | The email editor offers extensions' parts with the extension's name | |
 | ✅ | 1380 | P2 | The slot `email_after_order` is gone from extension scripts: they speak in the emails through `email_part` alone, by its rules | |
+| ✅ | 1381 | P2 | Links, pictures and films in an extension's HTML are of the shop's site or of the sites the owner agreed to, on every page and in the emails it sends | |
+| ✅ | 1382 | P3 | A script courier's tracking link is of the shop's site or of a site the owner agreed to; any other is left out, and the shipment stands | |
+| ✅ | 1383 | P3 | Enabling an extension says that one which reads orders or customers has to be trusted with them | |
+| ✅ | 1384 | P3 | An order is found by its number however long it is: one of ten digits was not. The tests' own ids no longer grow by twelve million a run | |
 
 ## Deliberately not carried over
 

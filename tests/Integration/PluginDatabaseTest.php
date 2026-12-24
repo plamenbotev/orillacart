@@ -71,7 +71,8 @@ final class PluginDatabaseTest extends TestCase
         AddOnTablesAgain::make();
         // The plugin running these tests keeps one Doctrine session for the whole run, which still holds rows of
         // the tables dropped here: new rows must not take their ids, or it refuses them as already known.
-        self::$ids += 1_000_000;
+        // A small step: the counters stay where they are left, so every run of the suite adds to them.
+        self::$ids += 1_000;
         foreach (array_keys($this->autoIncrements()) as $table) {
             if (preg_match('/^\w+$/', $table) === 1) {
                 $this->connection->executeStatement(\sprintf('ALTER TABLE %s AUTO_INCREMENT = %d', $table, self::$ids));

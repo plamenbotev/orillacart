@@ -29,6 +29,7 @@ use OrillaCartExtensions\Scripting\Domain\Money;
 use OrillaCartExtensions\Scripting\Domain\Ops;
 use OrillaCartExtensions\Scripting\Domain\ScriptError;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\MarkupInMemory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -71,7 +72,7 @@ final class HostStrictnessTest extends TestCase
         // The registry is asked its currency alone: the price is refused before anything is written.
         $registry = self::createStub(Registry::class);
         $registry->method('shop')->willReturn(ShopInMemory::with());
-        $functions = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter)), static fn(): never => throw new \LogicException('Not in this test.'), new MockClock());
+        $functions = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter)), static fn(): never => throw new \LogicException('Not in this test.'), new MockClock(), MarkupInMemory::with());
         $context = new Context(HostCatalog::of($functions->functions()), new Budget(), new Grant('importer', ['products:write', 'orders:create', 'orders:read', 'products:read']));
         foreach ([
             ['shop.products.create', [['name' => 'Cup', 'price' => Ops::inCurrency(Money::of('5'), 'USD')]], 'The price is in USD, and the shop prices in EUR'],

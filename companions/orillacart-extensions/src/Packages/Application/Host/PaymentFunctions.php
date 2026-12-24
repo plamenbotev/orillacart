@@ -9,6 +9,7 @@ use OrillaCart\Extension\Payment\PaymentStart;
 use OrillaCart\Extension\Payment\RefundResult;
 use OrillaCartExtensions\Packages\Application\Values;
 use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Dto\Grant;
 use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
 use OrillaCartExtensions\Scripting\Application\Host\HostNamespace;
 use OrillaCartExtensions\Scripting\Domain\Ops;
@@ -41,10 +42,9 @@ final readonly class PaymentFunctions implements HostNamespace
     private static function provider(Context $c, string $url): string
     {
         $host = parse_url($url, \PHP_URL_HOST);
-        if (preg_match('/[\x00-\x20\x7f\\\\]/', $url) !== 1 && preg_match('#^https://#i', $url) === 1 && \is_string($host) && \in_array(strtolower($host), array_map(strtolower(...), $c->grant->hosts), true)) {
+        if (Grant::leadsTo($url, $c->grant->hosts)) {
             return $url;
         }
-
         throw new ScriptError(\sprintf('payment.redirect goes over https to a host declared in needs.http, not %s', \is_string($host) && $host !== '' ? $host : $url));
     }
 }

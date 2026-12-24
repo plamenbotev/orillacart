@@ -1,4 +1,4 @@
-version 46
+version 47
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -698,6 +698,7 @@ OrillaCart\Extension\Markup\Markup::html(string $html, bool $part = optional): s
 OrillaCart\Extension\Markup\Markup::svg(string $svg): OrillaCart\Extension\Markup\CleanSvg
 OrillaCart\Extension\Markup\Markup::takenOut(string $html): array
 OrillaCart\Extension\Markup\Markup::template(string $html, bool $part = optional): string
+OrillaCart\Extension\Markup\Markup::within(Closure $sites): OrillaCart\Extension\Markup\Markup
 OrillaCart\Extension\Markup\TakenOut is final readonly class
 OrillaCart\Extension\Markup\TakenOut::$line: int readonly
 OrillaCart\Extension\Markup\TakenOut::$runs: bool readonly

@@ -246,6 +246,9 @@ if ($logo->svg === null) {
 file_put_contents($path, $logo->svg);              // what was checked, never the file it was read from
 ```
 
+- **Where it leads:** `$markup->within(fn() => $sites)` cleans the same way, and keeps a link, a picture or a film only when
+  it is of the shop's own site or of one of the hosts the function answers (version 47). Use it for what you show to
+  customers: a picture of another site tells it who looks.
 - **The id** is whose HTML it is. Of ids, field names and data attributes only `x-bookings-…` and `data-x-bookings-…` stay,
   which no other script or form reads.
 - **`takenOut()`** says what `template()` takes out, and why. It reads the text tag by tag, so it is a help while writing;

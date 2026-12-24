@@ -33,7 +33,7 @@ final class ScriptedProvidersTest extends RestTestCase
         extension "scripted" {
           name: "Scripted providers"
           version: "1.0"
-          needs: { http: ["pay.example"], orders: read, customers: read, prices: change, payments: take }
+          needs: { http: ["pay.example", "track.example"], orders: read, customers: read, prices: change, payments: take }
         }
 
         payment_gateway "scriptpay" {

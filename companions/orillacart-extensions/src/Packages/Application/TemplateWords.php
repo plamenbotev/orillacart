@@ -30,7 +30,9 @@ interface TemplateWords
      * What it prints is cleaned of these anyway; this says so first. `$extension` is whose template it is; a `$screen`'s shows in a
      * frame (design 83), where a form, a canvas or an id of any name may be: only what runs nowhere is said of it.
      *
+     * @param list<string> $sites the other sites the extension's files name, which its links and pictures may be of
+     *
      * @return list<array{line: int, message: string}>
      */
-    public function code(string $path, string $source, string $extension, bool $screen = false): array;
+    public function code(string $path, string $source, string $extension, bool $screen = false, array $sites = []): array;
 }

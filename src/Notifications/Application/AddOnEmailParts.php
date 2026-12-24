@@ -16,7 +16,10 @@ use OrillaCart\Notifications\Domain\Layout\EmailLayout;
 use OrillaCart\Notifications\Domain\Layout\EmailText;
 use OrillaCart\Notifications\Domain\Layout\PicturePiece;
 use OrillaCart\Shared\Extension\InstalledExtensions;
+use OrillaCart\Shared\View\Addresses;
+use OrillaCart\Shared\View\OwnSites;
 use Psr\Log\LoggerInterface;
+use Uri\WhatWg\Url;
 
 /**
  * The parts add-ons bring to the shop's emails (design 91), named "add-on-" and their id in an email's pieces. An add-on
@@ -32,6 +35,7 @@ final readonly class AddOnEmailParts
     public function __construct(
         private InstalledExtensions $extensions,
         private Site $site,
+        private OwnSites $own,
         private LoggerInterface $logger,
     ) {}
 
@@ -94,10 +98,10 @@ final readonly class AddOnEmailParts
         if ($layout->parts() !== [] || $layout->places() !== []) {
             throw new EmailRuleViolation('An add-on\'s part shows no part of another\'s, and its buttons go to an address.', 'orillacart_email_part');
         }
-        $sites = array_map(strtolower(...), [self::host($this->site->url()), ...$part->sites()]);
+        $sites = new Addresses($this->own, $part->sites(...));
         foreach (self::addresses($layout) as $address) {
-            $host = self::host($address);
-            if ($host === '' || !\in_array($host, $sites, true)) {
+            // Whole: an email has no page a path could be read against.
+            if (Url::parse($address) === null || !$sites->allows($address)) {
                 throw new EmailRuleViolation('"%s" is not on the shop\'s site, nor on one the add-on names.', 'orillacart_email_address', values: [$address]);
             }
         }
@@ -124,14 +128,6 @@ final readonly class AddOnEmailParts
         }
 
         return array_values(array_filter($addresses, \is_string(...)));
-    }
-
-    /** The host of an address of the web, as a browser reads it; empty for any other. */
-    private static function host(string $address): string
-    {
-        $url = \Uri\WhatWg\Url::parse($address);
-
-        return $url !== null && \in_array($url->getScheme(), ['http', 'https'], true) ? strtolower((string) $url->getAsciiHost()) : '';
     }
 
     private static function fits(EmailPart $part, EmailMessage $message): bool

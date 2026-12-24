@@ -8,11 +8,13 @@ use OrillaCart\Extension\Markup\Markup;
 use OrillaCart\Extension\Markup\TakenOut;
 use OrillaCart\Platform\WordPress\Extensions\AddOnMarkups;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
+use OrillaCart\Shared\View\Addresses;
 use OrillaCart\Shared\View\HtmlCleaner;
 use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
 use OrillaCart\Tests\Fixtures\Extension\PlainTranslations;
 use OrillaCart\Tests\Fixtures\Extension\Registrant;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
+use OrillaCart\Tests\Fixtures\View\FakeOwnSites;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -56,6 +58,17 @@ final class AddOnMarkupTest extends TestCase
         yield 'after a picture' => ['<svg/><image>', '<image>'];
     }
 
+    public function testWhatIsOfASiteNobodyAgreedToIsSaid(): void
+    {
+        $markup = $this->markup()->within(static fn(): array => ['Tiles.example']);
+
+        self::assertSame([], $markup->takenOut('<img src="/a.png"><img src="https://cdn.shop.test/a.png"><a href="mailto:a@b.example">w</a><img src="https://tiles.example/1.png"><q cite="https://evil.example/">q</q>'));
+        self::assertSame([], $markup->takenOut('<img src="https://     /a.png">'), 'a host the template fills in is judged when it is printed');
+        foreach (['<img src="https://evil.example/a.png">', '<img src="//evil.example/a.png">', '<img srcset="/a.png 1x, https://evil.example/a.png 2x">', '<video poster="https://evil.example/a.png"></video>', '<a href="https://shop.test@evil.example/">w</a>'] as $html) {
+            self::assertStringContainsString('not on the shop\'s site', $markup->takenOut($html)[0]->why ?? '', $html);
+        }
+    }
+
     public function testAnSvgSaysWhatWasLeftOutOrWhyItIsRefused(): void
     {
         $markup = $this->markup();
@@ -82,17 +95,17 @@ final class AddOnMarkupTest extends TestCase
     private function registry(MemoryLogger $logger, Registrant ...$registrants): WordPressExtensions
     {
         $cleaner = new class implements HtmlCleaner {
-            public function clean(string $html, ?string $extension = null, bool $part = false): string
+            public function clean(string $html, ?string $extension = null, bool $part = false, ?Addresses $within = null): string
             {
                 return $extension . ': ' . $html;
             }
 
-            public function template(string $html, string $extension, bool $part = false): string
+            public function template(string $html, string $extension, bool $part = false, ?Addresses $within = null): string
             {
                 return $extension . ': ' . $html;
             }
         };
 
-        return LoneRegistry::with($logger, array_values($registrants), markups: static fn(): AddOnMarkups => new AddOnMarkups($cleaner, PlainTranslations::make()));
+        return LoneRegistry::with($logger, array_values($registrants), markups: static fn(): AddOnMarkups => new AddOnMarkups($cleaner, new FakeOwnSites(), PlainTranslations::make()));
     }
 }

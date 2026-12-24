@@ -49,13 +49,17 @@ Read it as you would read what an app asks for on your phone.
 | reach an address on the internet | Send data to that address, and that one only |
 | **send email** | Write to your customers in your name |
 | serve **assets** | Show things with a script and a design of its own, in a closed frame that cannot reach the rest of your page |
-| show another site | Show a map or a video of that site in its frames; that site learns your visitor's network address |
+| show another site | Show maps, videos and pictures of that site and link to it, in your shop and its emails; that site learns your visitors' network addresses |
 
 For the internet, the dialog names each site the extension may send data to. It also names the headers its addresses
 read to check who sent a request, such as `x-acme-signature`: a provider's proof that a message is its own.
 
 Ask one question of each line: **does what this extension does need that?** A courier needs to reach the
 courier's address. It does not need to read your customers.
+
+**Reading orders or customers is the grant to think about longest.** The shop shows no picture or link of a site you
+did not agree to, so nothing leaves by itself when a page opens. But no check can stop an extension that sees a
+customer's email from passing it on some other way. Grant it to an extension you trust, from someone you trust.
 
 You may grant some and refuse others. The extension then runs with what it got.
 

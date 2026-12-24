@@ -6,6 +6,7 @@ namespace OrillaCartExtensions\Tests\Unit\Packages;
 
 use OrillaCart\Extension\ProviderUnavailable;
 use OrillaCart\Extension\Settings;
+use OrillaCart\Extension\Shipping\BookedShipment;
 use OrillaCart\Extension\Shipping\Shipment;
 use OrillaCart\Extension\Shipping\ShipmentRefused;
 use OrillaCart\Extension\Shipping\ShipmentRequest;
@@ -17,10 +18,14 @@ use OrillaCartExtensions\Packages\Application\ScriptRunner;
 use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Scripting\Application\Compiler;
+use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Dto\Budget;
+use OrillaCartExtensions\Scripting\Application\Dto\Grant;
 use OrillaCartExtensions\Scripting\Application\Host\Builtins;
 use OrillaCartExtensions\Scripting\Application\HostCatalog;
 use OrillaCartExtensions\Scripting\Application\Scripts;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\ShopTargets;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\Clock\MockClock;
@@ -71,6 +76,29 @@ final class ScriptedCourierTest extends TestCase
         }
     }
 
+    /** The courier has booked by now: a link nobody agreed to goes, and the number stays. */
+    public function testATrackingLinkIsOfTheShopOrOfASiteAgreedTo(): void
+    {
+        $context = new Context(HostCatalog::of(new ShippingFunctions(new ShopTargets())->functions()), new Budget(), new Grant('post', ['http', 'embed:track.post.example'], ['api.post.example']));
+        $link = static function (?string $url) use ($context): ?string {
+            $booked = $context->call('shipping.booked', ['P1', $url]);
+            self::assertInstanceOf(BookedShipment::class, $booked);
+            self::assertSame('P1', $booked->number);
+
+            return $booked->trackingUrl;
+        };
+
+        foreach ([null, 'https://api.post.example/t/1', 'https://Track.post.example/t/1', 'https://shop.example/track?n=1'] as $kept) {
+            self::assertSame($kept, $link($kept));
+        }
+        $quiet = \count($context->log());
+        foreach (['https://evil.example/login', 'https://track.post.example.evil.example/', 'https://track.post.example@evil.example/', 'http://track.post.example/'] as $gone) {
+            self::assertNull($link($gone), $gone);
+        }
+        self::assertSame(0, $quiet);
+        self::assertStringContainsString('The tracking link is left out: https://evil.example/login', implode('', array_column($context->log(), 'message')));
+    }
+
     private function request(string $postcode): ShipmentRequest
     {
         return new ShipmentRequest('100', 'economy', 'Ada', '+359', 'ada@example.com', '1 Street', 'Sofia', $postcode, 'BG', null, null, new Shipment('BG', null, $postcode, [], '40.00', 'EUR', 'kg', 'cm'), null, '40.00');
@@ -78,7 +106,7 @@ final class ScriptedCourierTest extends TestCase
 
     private function courier(): ScriptedCourier
     {
-        $catalog = HostCatalog::of([...new Builtins()->functions(), ...new ShippingFunctions()->functions()]);
+        $catalog = HostCatalog::of([...new Builtins()->functions(), ...new ShippingFunctions(new ShopTargets())->functions()]);
         $at = new \DateTimeImmutable('2026-12-20');
         $package = new Package('couriers', 'Couriers', $at);
         $package->write('main.ocs', self::SCRIPT, $at);

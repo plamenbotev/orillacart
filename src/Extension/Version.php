@@ -109,6 +109,7 @@ final class Version
      * and whether the page shown is the checkout (Storefront\Page::isCheckout).
      * 46: parts of the add-on's own in the shop's emails, which the owner places (Registry::emailPart,
      * Notifications\EmailPart, Notifications\ShownEmail).
+     * 47: HTML cleaned to lead to and load from the sites somebody agreed to alone (Markup\Markup::within).
      */
-    public const int CURRENT = 46;
+    public const int CURRENT = 47;
 }

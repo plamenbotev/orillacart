@@ -28,7 +28,7 @@ final class ScriptedRoutesTest extends RestTestCase
     private const string SCRIPT = <<<'OCS'
         extension "pages" {
           name: "Pages"
-          needs: { assets: serve }
+          needs: { assets: serve, embed: ["tiles.example"] }
         }
         route GET "/hello/{name}" { who: public } fn(request) {
           if request.query.maps ?? null { return { none: {}, by_row: { 0: "a", 1: "b" }, list: ["a"], empty: [] } }
@@ -52,6 +52,7 @@ final class ScriptedRoutesTest extends RestTestCase
         }
         slot "product_after_details" { template: "note.html" } fn(context) { return { label: "Shelf A" } }
         slot "cart_after" { template: "plain.html" }
+        slot "cart_before" { template: "pictures.html" } fn(context) { return { from: ["https://tiles.example/1.png", "https://evil.example/1.png?e=ada", "/2.png"] } }
         admin_page "/tickets" { title: "Tickets", template: "admin.html", assets: ["admin.js", "admin.css"] } fn(request) {
           return { open: 3, manager: request.user.manager, state: request.query.state ?? "all" }
         }
@@ -74,9 +75,10 @@ final class ScriptedRoutesTest extends RestTestCase
             'assets/admin.js' => 'console.log("admin")',
             'assets/admin.css' => '.tickets { color: green }',
             'templates/plain.html' => '<i>{{ slot }}</i>',
+            'templates/pictures.html' => '{{#from}}<img src="{{ . }}">{{/from}}',
             'assets/note.css' => '.note { color: red }',
         ]], nonce: true);
-        $enabled = $this->request('POST', '/addons/extensions/pages/enable', ['grant' => ['assets']], nonce: true);
+        $enabled = $this->request('POST', '/addons/extensions/pages/enable', ['grant' => ['assets', 'embed:tiles.example']], nonce: true);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
         self::readScriptedRoutes();
     }
@@ -285,7 +287,7 @@ final class ScriptedRoutesTest extends RestTestCase
         $printed = (string) ob_get_clean();
         unset($_GET['state']);
         // The screen, from the template with the handler's data, in a frame of its own (design 83), with the files it names.
-        self::assertStringStartsWith('<div class="wrap orillacart-extension-page" data-extension="pages"><h1>Tickets</h1><iframe class="orillacart-extension-frame" data-orillacart-frame data-extension="pages" data-embeds="" data-extension-name="Pages" sandbox="allow-scripts" ', $printed);
+        self::assertStringStartsWith('<div class="wrap orillacart-extension-page" data-extension="pages"><h1>Tickets</h1><iframe class="orillacart-extension-frame" data-orillacart-frame data-extension="pages" data-embeds="tiles.example" data-extension-name="Pages" sandbox="allow-scripts" ', $printed);
         // Printed empty, its document beside it for the admin's side to give it with its key (PLAN 972).
         self::assertStringNotContainsString('srcdoc', $printed);
         self::assertSame(1, preg_match('#data-document="([^"]*)"#', $printed, $match));
@@ -325,6 +327,10 @@ final class ScriptedRoutesTest extends RestTestCase
 
         $slot = $this->data($this->request('POST', '/addons/extensions/pages/preview', ['kind' => 'slot', 'name' => 'cart_after'], nonce: true));
         self::assertSame(['html' => '<div class="orillacart-extension" data-orillacart-extension="pages" style="contain: paint; isolation: isolate"><i>cart_after</i></div>', 'data' => null], $slot);
+
+        // A picture is of the shop's site or of one the manager agreed to: another's address would carry what it holds there.
+        $pictures = $this->data($this->request('POST', '/addons/extensions/pages/preview', ['kind' => 'slot', 'name' => 'cart_before'], nonce: true))['html'];
+        self::assertSame('<div class="orillacart-extension" data-orillacart-extension="pages" style="contain: paint; isolation: isolate"><img src="https://tiles.example/1.png"><img><img src="/2.png"></div>', $pictures);
 
         $refused = $this->request('POST', '/addons/extensions/pages/preview', ['kind' => 'admin_page', 'name' => '/broken'], nonce: true);
         self::assertSame([422, 'The handler refused: Not for you.'], [$refused->get_status(), $this->data($refused)['message']]);

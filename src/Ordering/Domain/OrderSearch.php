@@ -29,6 +29,8 @@ final readonly class OrderSearch
     public const string DOWNLOADS = 'downloads';
     /** What an order itself tells it has; other areas add theirs as marks. */
     public const array FACTS = [self::GIFT_CARD, self::BACKORDER, self::PERSONALISED, self::CUSTOMER_NOTE, self::DOWNLOADS];
+    /** The highest number an order can have: its id's column holds no higher. */
+    private const int LAST_NUMBER = 2_147_483_647;
 
     /**
      * @param list<OrderStatus>  $statuses     any of them
@@ -79,7 +81,7 @@ final readonly class OrderSearch
     {
         $number = ltrim($this->text ?? '', '#');
 
-        return ctype_digit($number) && \strlen($number) <= 9 ? (int) $number : null;
+        return ctype_digit($number) && (int) $number <= self::LAST_NUMBER ? (int) $number : null;
     }
 
     /**

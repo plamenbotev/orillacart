@@ -1064,6 +1064,17 @@ function GrantDialog( {
 										) }
 									</>
 								) }
+								{ [ 'customers:read', 'orders:read' ].includes(
+									need
+								) && (
+									<>
+										{ ' ' }
+										{ __(
+											'(it sees customers’ names, emails and addresses; no check can stop an extension that sees them from passing them on, so grant this only to one you trust)',
+											'orillacart'
+										) }
+									</>
+								) }
 								{ need === 'http' &&
 									!! extension.hosts?.length && (
 										<>
@@ -1082,7 +1093,7 @@ function GrantDialog( {
 									<>
 										{ ' ' }
 										{ __(
-											'(its pages, pictures and videos show in the extension, and its parts of your emails may link there; that site learns your visitors’ network addresses)',
+											'(the extension shows pages, pictures and videos of this site and links to it, in your shop and its emails; the site learns your visitors’ network addresses)',
 											'orillacart'
 										) }
 									</>

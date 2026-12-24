@@ -1134,7 +1134,9 @@ final readonly class PackageService
         $findings = [];
         // Which template shows in a frame is the script's to say: while it does not compile, none is held to a page's rules.
         $program = $compiled->program;
-        $screens = $program === null ? null : self::screens(PackageManifest::of(Engine::program($program)), $files);
+        $manifest = $program === null ? null : PackageManifest::of(Engine::program($program));
+        $screens = $manifest === null ? null : self::screens($manifest, $files);
+        $sites = Grant::embedsIn($manifest?->needs() ?? []);
         foreach ($files as $path => $content) {
             if (!Package::isTemplate($path)) {
                 continue;
@@ -1145,7 +1147,7 @@ final readonly class PackageService
                 continue;
             }
             // What the template's text would run in the browser (design 73): taken out as printed, so said here.
-            foreach ($this->templateWords?->code($path, $content, $extension, $screens === null || isset($screens[$path])) ?? [] as $code) {
+            foreach ($this->templateWords?->code($path, $content, $extension, $screens === null || isset($screens[$path]), $sites) ?? [] as $code) {
                 $findings[] = ['file' => $path, 'line' => $code['line'], 'column' => 1, 'message' => $code['message']];
             }
         }

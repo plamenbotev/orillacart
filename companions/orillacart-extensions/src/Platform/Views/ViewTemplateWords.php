@@ -58,12 +58,12 @@ final readonly class ViewTemplateWords implements TemplateWords
         return null;
     }
 
-    public function code(string $path, string $source, string $extension, bool $screen = false): array
+    public function code(string $path, string $source, string $extension, bool $screen = false, array $sites = []): array
     {
         // The template's own text: its tags blanked, their lines kept.
         $text = (string) preg_replace_callback('/\{\{.*?\}\}/s', static fn(array $tag): string => preg_replace('/[^\n]/', ' ', $tag[0]) ?? '', $source);
         try {
-            $taken = $this->markup->of($extension)->takenOut($text);
+            $taken = $this->markup->written($extension, $sites)->takenOut($text);
         } catch (ScriptError $e) {
             return [['line' => 1, 'message' => $e->getMessage()]];
         }

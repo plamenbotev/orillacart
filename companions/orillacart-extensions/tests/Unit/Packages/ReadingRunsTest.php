@@ -22,6 +22,7 @@ use OrillaCartExtensions\Scripting\Application\Host\Builtins;
 use OrillaCartExtensions\Scripting\Application\HostCatalog;
 use OrillaCartExtensions\Scripting\Application\Scripts;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\ShopTargets;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\Clock\MockClock;
@@ -37,7 +38,7 @@ final class ReadingRunsTest extends TestCase
         $sent = [];
         /** @var \ArrayObject<int, ScriptedShippingMethod> $methods the extension's own, which the quote asks */
         $methods = new \ArrayObject();
-        $catalog = HostCatalog::of([...new Builtins()->functions(), ...new ShippingFunctions()->functions(),
+        $catalog = HostCatalog::of([...new Builtins()->functions(), ...new ShippingFunctions(new ShopTargets())->functions(),
             // declared as the real ones are (ShopFunctions.php:135-137)
             new HostFunction('shop.email.send', function (Context $c, mixed $to, mixed $subject, mixed $body) use (&$sent): bool {
                 $sent[] = [$to, $subject, $body];

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\Twig;
 
+use OrillaCart\Shared\View\Addresses;
 use OrillaCart\Shared\View\PlainSvg;
 
 /**
@@ -76,6 +77,9 @@ final class PlainHtml
     /** Attributes that hold an address. */
     private const array ADDRESSES = ['href', 'src', 'poster', 'cite', 'itemtype', 'itemid'];
 
+    /** Those of them a browser loads, or goes to at a click. */
+    private const array FOLLOWED = ['href', 'src', 'poster'];
+
     /** What `target` may say: never a frame or window of the shop's by name. */
     private const array TARGETS = ['_blank', '_self'];
 
@@ -122,9 +126,10 @@ final class PlainHtml
 
     /**
      * Whether the attribute may stay on the element, with its value as the browser reads it (entities decoded;
-     * true for one with no value). `$extension` is whose template it is: its own data attributes stay.
+     * true for one with no value). `$extension` is whose template it is: its own data attributes stay. `$within`: the
+     * sites it may lead to and load from; without it, any.
      */
-    public static function attribute(string $tag, string $name, string|bool $value, bool $picture, ?string $extension): bool
+    public static function attribute(string $tag, string $name, string|bool $value, bool $picture, ?string $extension, ?Addresses $within = null): bool
     {
         $tag = strtolower($tag);
         $name = strtolower($name);
@@ -161,7 +166,7 @@ final class PlainHtml
         }
         if ($name === 'srcset') {
             foreach (explode(',', $text) as $candidate) {
-                if (!self::address(preg_split('/\s+/', trim($candidate))[0] ?? '', $tag)) {
+                if (!self::address(preg_split('/\s+/', trim($candidate))[0] ?? '', $tag, $within)) {
                     return false;
                 }
             }
@@ -169,7 +174,8 @@ final class PlainHtml
             return true;
         }
         if (\in_array($name, self::ADDRESSES, true)) {
-            return self::address($text, $tag);
+            // What is cited or named (`cite`, `itemtype`) is followed by no browser.
+            return self::address($text, $tag, \in_array($name, self::FOLLOWED, true) ? $within : null);
         }
 
         return true;
@@ -272,18 +278,19 @@ final class PlainHtml
 
     /**
      * Whether an address is one of the site's (a path, a query, a fragment) or a web, mail or telephone address;
-     * a picture (`<img>`, `<source>`) may also be given as a `data:image/…`.
+     * a picture (`<img>`, `<source>`) may also be given as a `data:image/…`. `$within`: one of the web is of these sites.
      */
-    public static function address(string $value, string $tag): bool
+    public static function address(string $value, string $tag, ?Addresses $within = null): bool
     {
         // As a browser reads it: no spaces or control characters, in any case.
         $address = strtolower((string) preg_replace('/[\x00-\x20\x7F]+/', '', $value));
         if (preg_match('~^[a-z][a-z0-9+.-]*:~', $address, $scheme) !== 1) {
             // No scheme: a path, a query, a fragment or another host's address without one (//host/…).
-            return true;
+            return $within === null || $within->allows($value);
         }
 
-        return \in_array($scheme[0], ['http:', 'https:', 'mailto:', 'tel:'], true)
+        return \in_array($scheme[0], ['mailto:', 'tel:'], true)
+            || (\in_array($scheme[0], ['http:', 'https:'], true) && ($within === null || $within->allows($value)))
             || (\in_array($tag, ['img', 'source'], true) && preg_match('~^data:image/(?:png|gif|jpeg|webp|avif)[;,]~', $address) === 1);
     }
 

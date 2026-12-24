@@ -282,6 +282,12 @@ and no other.
 - A map library that measures the page as it draws (Leaflet, Google's script) does not run in the worker as it is,
   since a worker has no layout to measure. Its map goes in as an `<iframe>`, or is drawn on a `<canvas>` or from tiles.
 
+**The same list for an extension's HTML in the shop's pages and emails** (PLAN 1381, 2026-12-24): links, pictures and films
+there are of the shop's site or of an `embed` host too, so one list says where an extension leads and loads from. It stops
+what would leave by itself when a page opens, and shows the manager each site by name. It is no wall around what the
+extension knows: one that reads customers can answer them from a route of its own or put them in a link to a site agreed
+to. That is what granting `customers: read` means, and the dialog says so.
+
 ## Put off
 
 - **File uploads from a frame** (PLAN 1290), as the owner decided 2026-12-22. A file from a stranger is the one thing

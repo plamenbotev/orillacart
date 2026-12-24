@@ -12,6 +12,7 @@ use OrillaCartExtensions\Scripting\Application\HostCatalog;
 use OrillaCartExtensions\Scripting\Domain\Money;
 use OrillaCartExtensions\Scripting\Domain\Ops;
 use OrillaCartExtensions\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\ShopTargets;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -23,7 +24,7 @@ final class QuotedInputTest extends TestCase
     public function testAMegabyteShippingCodeIsQuotedByItsStart(): void
     {
         $code = 'Express-' . str_repeat('x', 1024 * 1024);
-        $context = new Context(new HostCatalog([new ShippingFunctions()]), new Budget(), new Grant('ship'));
+        $context = new Context(new HostCatalog([new ShippingFunctions(new ShopTargets())]), new Budget(), new Grant('ship'));
         try {
             $context->call('shipping.rate', [$code, 'Express', '5.00']);
             self::fail('A code of a megabyte is no service code.');

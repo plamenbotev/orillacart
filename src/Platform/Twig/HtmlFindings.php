@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Platform\Twig;
 
 use OrillaCart\Shared\Domain\Text;
+use OrillaCart\Shared\View\Addresses;
 use OrillaCart\Shared\View\LeftOut;
 
 /**
@@ -18,16 +19,17 @@ final class HtmlFindings
     private const array WHOLE = ['template', 'noscript', 'iframe', 'object', 'embed', 'math', 'title', 'foreignobject'];
 
     /**
-     * @param string|null $owner whose HTML it is: its own data attributes, ids and field names stay
+     * @param string|null    $owner  whose HTML it is: its own data attributes, ids and field names stay
+     * @param Addresses|null $within the sites it may lead to and load from; without it, any
      *
      * @return list<LeftOut>
      */
-    public static function of(string $html, ?string $owner): array
+    public static function of(string $html, ?string $owner, ?Addresses $within = null): array
     {
         // A comment goes without a word: its tags are none. Its lines are kept.
         $html = (string) preg_replace_callback('/<!--.*?-->/s', static fn(array $comment): string => preg_replace('/[^\n]/', ' ', $comment[0]) ?? '', $html);
         $found = [];
-        foreach ([...self::running($html), ...self::notShown($html, $owner)] as [$offset, $why, $runs]) {
+        foreach ([...self::running($html), ...self::notShown($html, $owner, $within)] as [$offset, $why, $runs]) {
             $found[] = new LeftOut(substr_count($html, "\n", 0, $offset) + 1, $why, $runs);
         }
 
@@ -55,7 +57,7 @@ final class HtmlFindings
     }
 
     /** @return list<array{int, Text, false}> */
-    private static function notShown(string $html, ?string $owner): array
+    private static function notShown(string $html, ?string $owner, ?Addresses $within): array
     {
         $found = [];
         $pictures = 0;
@@ -70,7 +72,7 @@ final class HtmlFindings
                 continue;
             }
             $why = self::element($name, $picture);
-            foreach ($why !== null ? [$why] : self::attributes($name, $attributes, $picture, $owner) as $reason) {
+            foreach ($why !== null ? [$why] : self::attributes($name, $attributes, $picture, $owner, $within) as $reason) {
                 $found[] = [$offset, $reason, false];
             }
         }
@@ -89,7 +91,7 @@ final class HtmlFindings
     }
 
     /** @return list<Text> */
-    private static function attributes(string $name, string $attributes, bool $picture, ?string $owner): array
+    private static function attributes(string $name, string $attributes, bool $picture, ?string $owner, ?Addresses $within): array
     {
         $found = [];
         preg_match_all('~\s([^\s=>/"\']+)(?:\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]*)))?~', $attributes, $pairs, \PREG_SET_ORDER);
@@ -106,7 +108,15 @@ final class HtmlFindings
             if (str_starts_with($attribute, 'on') || preg_match('/^\s*javascript:/i', $value) === 1 || $value === '' && PlainHtml::named($name, $attribute, $owner)) {
                 continue;
             }
+            if (PlainHtml::attribute($name, $attribute, $value, $picture, $owner, $within)) {
+                continue;
+            }
             if (PlainHtml::attribute($name, $attribute, $value, $picture, $owner)) {
+                // A template's, its host still to be filled in: what is printed is judged then.
+                if (preg_match('~^\s*(?:https?:)?//[^/?#]*\s~i', $value) === 1) {
+                    continue;
+                }
+                $found[] = Text::of('The "%1$s" attribute is taken out: "%2$s" is not on the shop\'s site, nor on one its author names for the owner to agree to.', $attribute, self::short($value));
                 continue;
             }
             $found[] = match (true) {

@@ -7,6 +7,7 @@ use OrillaCartExtensions\Packages\Application\AnonymousCaller;
 use OrillaCartExtensions\Packages\Application\AssetFiles;
 use OrillaCartExtensions\Packages\Application\CallerRights;
 use OrillaCartExtensions\Packages\Application\Captures;
+use OrillaCartExtensions\Packages\Application\ExtensionAssets;
 use OrillaCartExtensions\Packages\Application\ExtensionCache;
 use OrillaCartExtensions\Packages\Application\ExtensionFields;
 use OrillaCartExtensions\Packages\Application\ExtensionFrames;
@@ -162,5 +163,5 @@ return static function (ContainerConfigurator $container): void {
     $services->get(ExtensionFunctions::class)->arg('$packages', service_closure(PackageService::class));
     $services->get(TakenWithOrders::class)->arg('$packages', service_closure(PackageService::class));
     // The registry asks the extensions what they register, which needs this.
-    $services->get(ExtensionMarkup::class)->arg('$registry', service_closure(Registry::class));
+    $services->get(ExtensionMarkup::class)->arg('$registry', service_closure(Registry::class))->arg('$sites', service_closure(ExtensionAssets::class));
 };

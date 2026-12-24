@@ -33,7 +33,6 @@ use OrillaCartExtensions\Packages\Application\Host\ShippingFunctions;
 use OrillaCartExtensions\Packages\Application\Host\TextFunctions;
 use OrillaCartExtensions\Packages\Application\Host\ViewFunctions;
 use OrillaCartExtensions\Packages\Application\PackageService;
-use OrillaCartExtensions\Packages\Application\RedirectTargets;
 use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\HttpFunctions;
@@ -51,6 +50,7 @@ use OrillaCartExtensions\Tests\Fixtures\Packages\ScriptStoreShop;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\HostMemory;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\MarkupInMemory;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\ShopTargets;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\TemplatesInMemory;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -147,17 +147,12 @@ final class PackageHostMemoryTest extends TestCase
             new ExtensionFunctions(self::cache(), new NullLogger(), static fn(): PackageService => $packages),
             new JobFunctions($jobs, $packages, $quota, $clock),
             new PaymentFunctions(),
-            new ShippingFunctions(),
-            new RespondFunctions(new class implements RedirectTargets {
-                public function sameSite(string $url): ?string
-                {
-                    return str_starts_with($url, '/') ? $url : null;
-                }
-            }, self::views()),
+            new ShippingFunctions(new ShopTargets()),
+            new RespondFunctions(new ShopTargets(), self::views()),
             new ViewFunctions(self::views(), MarkupInMemory::with()),
             new TextFunctions(self::words($repository)),
             new HttpFunctions($quota, new AddOnRequests()),
-            new ShopFunctions($shop, $quota, static fn(): PackageService => $packages, $clock),
+            new ShopFunctions($shop, $quota, static fn(): PackageService => $packages, $clock, MarkupInMemory::with()),
         ];
 
         return new HostCatalog($namespaces);

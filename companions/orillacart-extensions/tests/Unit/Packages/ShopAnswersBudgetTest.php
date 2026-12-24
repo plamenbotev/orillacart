@@ -27,6 +27,7 @@ use OrillaCartExtensions\Scripting\Application\Dto\Grant;
 use OrillaCartExtensions\Scripting\Application\HostCatalog;
 use OrillaCartExtensions\Scripting\Domain\BudgetExceeded;
 use OrillaCartExtensions\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\MarkupInMemory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
@@ -239,7 +240,7 @@ final class ShopAnswersBudgetTest extends TestCase
         $registry->method('attributeSets')->willReturn($sets);
         $registry->method('products')->willReturn($products);
 
-        $shop = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...))), static fn(): never => throw new \LogicException('Not asked'), new MockClock('2026-12-20 10:00:00'));
+        $shop = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...))), static fn(): never => throw new \LogicException('Not asked'), new MockClock('2026-12-20 10:00:00'), MarkupInMemory::with());
 
         return new Context(new HostCatalog([$shop]), new Budget(), new Grant('big', ['products:read']));
     }
