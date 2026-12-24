@@ -18,12 +18,15 @@ use OrillaCartExtensions\Packages\Application\RolledBackTests;
 use OrillaCartExtensions\Packages\Application\RunLog;
 use OrillaCartExtensions\Packages\Application\ScriptRunner;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
+use OrillaCartExtensions\Packages\Domain\PackageState;
 use OrillaCartExtensions\Scripting\Application\Compiler;
 use OrillaCartExtensions\Scripting\Application\Dto\TestResult;
 use OrillaCartExtensions\Scripting\Application\Host\Builtins;
 use OrillaCartExtensions\Scripting\Application\HostCatalog;
 use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Scripting\Application\ScriptStore;
 use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryPackageRepository;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
@@ -200,6 +203,43 @@ final class PackageChangesInTransactionsTest extends TestCase
         }
 
         self::assertSame(0, $this->packages->find('notes')?->failures());
+    }
+
+    /**
+     * PLAN 1385: a stopped extension whose files no longer compile runs nothing, so no request counts a failure of
+     * it. Before, each did, and one under way while its fixed files were enabled left the old files' problem on them.
+     */
+    public function testOnlyAnEnabledExtensionThatNoLongerCompilesIsCountedAsFailed(): void
+    {
+        $service = $this->service();
+        $service->install(new InstallPackage('notes', 'Notes', ['main.ocs' => self::SCRIPT . "\nfn size() { return json.text([1]) }"]));
+        $service->enable('notes', new EnablePackage([]));
+        // The shop's next version, whose scripts have no json.text(), with none of the programs made before it.
+        $none = HostCatalog::of([]);
+        $programs = new class implements ScriptStore {
+            public function site(): string
+            {
+                return '2';
+            }
+
+            public function load(string $key): ?array
+            {
+                return null;
+            }
+
+            public function put(string $key, array $program): void {}
+        };
+        $later = new PackageService($this->packages, new Scripts(new Compiler($none), $none, $programs), new MockClock('2026-12-19 12:00:00'), new NullLogger(), $this->transactions);
+
+        self::assertSame([], $later->loaded(PackageState::Stopped));
+        self::assertSame(1, $this->packages->find('notes')?->failures(), 'enabled: counted towards stopping it');
+
+        for ($i = 1; $i < Package::FAILURES_TO_STOP; $i++) {
+            $service->failed('notes', 'the last one');
+        }
+        self::assertSame(PackageState::Stopped, $this->packages->find('notes')->state());
+        self::assertSame([], $later->loaded(PackageState::Stopped));
+        self::assertSame('the last one', $this->packages->find('notes')?->lastProblem(), 'stopped: left as it was');
     }
 
     private function service(): PackageService

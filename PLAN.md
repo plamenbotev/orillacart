@@ -1943,6 +1943,14 @@ extension has to say in an email, placed by the owner.
 | ✅ | 1382 | P3 | A script courier's tracking link is of the shop's site or of a site the owner agreed to; any other is left out, and the shipment stands | |
 | ✅ | 1383 | P3 | Enabling an extension says that one which reads orders or customers has to be trusted with them | |
 | ✅ | 1384 | P3 | An order is found by its number however long it is: one of ten digits was not. The tests' own ids no longer grow by twelve million a run | |
+| ✅ | 1385 | P3 | A stopped extension whose files no longer compile is not counted as failing on each request, which could leave the old files' problem on the fixed ones just enabled | |
+| ⬜ | 1386 | P3 | An extension's tests see the files being tested, not only the enabled ones: its templates (`view()`) and its order and product marks are missing in the tests of a draft, and the old ones are used in the tests of a changed one | |
+| ⬜ | 1387 | P2 | The assistant can arrange the parts of the cart, the checkout and the account, as an owner can in the editor, with a draft to look at first; the parts nobody can buy without stay. Changes what designs 85 and 86 decided | |
+| ⬜ | 1388 | P2 | A key of the Catalog editor role can find, make and write products and categories through the assistant: those tools ask for a full manager's right | |
+| ⬜ | 1389 | P2 | The owner is not asked to say yes to a call the shop will refuse anyway (a block a page may not have, an extension only an administrator logged in may enable): the assistant is told at once | |
+| ⬜ | 1390 | P2 | The assistant's list of tools is smaller to start with: 328 tools are about 76,000 tokens before any work. docs/assistant.md says about 230 | |
+| ⬜ | 1391 | P3 | The assistant is told each block's settings, and a setting a block does not have, or HTML its editor would call broken, is refused with why | |
+| ⬜ | 1392 | P3 | A page changed since the assistant read it is not overwritten, as a template is not | |
 
 ## Deliberately not carried over
 

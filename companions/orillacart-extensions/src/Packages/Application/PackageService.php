@@ -617,7 +617,11 @@ final readonly class PackageService
                 try {
                     $program = $this->scripts->load($package->runningSource(), $slug, RunSetup::granted($this->grantOf($package)))->program();
                 } catch (\InvalidArgumentException $e) {
-                    $this->failed($slug, $e->getMessage());
+                    // One that is stopped does not run, so nothing of it fails: counted here, an answer still under way
+                    // when its fixed files are enabled would say of them what was wrong with the old ones.
+                    if ($entry->state === PackageState::Enabled) {
+                        $this->failed($slug, $e->getMessage());
+                    }
                     continue;
                 }
                 $find = static fn(): Package => $package;
