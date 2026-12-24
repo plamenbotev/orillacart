@@ -1953,6 +1953,7 @@ extension has to say in an email, placed by the owner.
 | ✅ | 1392 | P3 | A page changed since the assistant read it is not overwritten, as a template is not | |
 | ✅ | 1393 | P2 | Switching an extension on or off through the assistant asks the owner, in the words of the Enable window; the pictures, films and files in what the assistant writes come from the shop's own site | |
 | ✅ | 1394 | P1 | Two copies of the shop in two folders: deleting the one that is off ended in a critical error, and with "remove all data" on would have deleted the running shop's data. It now deletes the copy's files alone | |
+| ✅ | 1395 | P1 | Replacing the shop's files while it is on ended in a critical error, the new files in place: the old version still answered WordPress' hooks in that request, with classes that were gone. It leaves every hook just before its files go, and the release's smoke test replaces a running shop and looks for its product in the list | |
 
 ## Deliberately not carried over
 

@@ -12,6 +12,7 @@ use OrillaCart\Platform\WordPress\Extensions\AddOnStores;
 use OrillaCart\Platform\WordPress\Extensions\AddOnTables;
 use OrillaCart\Platform\WordPress\Upgrades\NetworkControl;
 use OrillaCart\Platform\WordPress\Upgrades\NetworkUpgrades;
+use OrillaCart\Platform\WordPress\Upgrades\ReplacedFiles;
 use OrillaCart\Platform\WordPress\Upgrades\SiteUpgrades;
 use OrillaCart\Shared\Domain\Contract;
 use OrillaCart\Shared\Domain\ContractBroken;
@@ -68,6 +69,13 @@ final class Plugin
         } else {
             self::followDeletedPlugins($context);
         }
+
+        // The last on this filter: another may still refuse the new files.
+        add_filter('upgrader_source_selection', static function (mixed $source, mixed $remote = null, mixed $upgrader = null) use ($pluginFile): mixed {
+            ReplacedFiles::leaveBefore($source, $upgrader, $pluginFile);
+
+            return $source;
+        }, \PHP_INT_MAX, 3);
 
         // After an update the files change without a new activation: the first request after it catches up the
         // schema, whatever kind of request it is, so the shop never runs new code on old tables for long.

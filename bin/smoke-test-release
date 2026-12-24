@@ -318,6 +318,33 @@ for secret in "$(page_of checkout) orillacart_order $key" "$(page_of account) or
     grep -qi '^referrer-policy: no-referrer' <<< "$link_headers" || fail "a page opened with ${secret#* } sends its address on"
 done
 
+echo "==> Replacing the files of a running shop"
+# As the plugins screen and automatic updates do. From the moment the old files go, the request loads none of the
+# plugin's: they would be another version's (PLAN 1395).
+docker exec -i "$WP" bash -c 'cat > /var/www/html/wp-content/mu-plugins/loaded-late.php' <<'PHP'
+<?php
+add_filter('upgrader_clear_destination', static function ($removed, $in, $folder) {
+    $ours = static fn(): array => array_filter(get_included_files(), static fn(string $file): bool => str_starts_with($file, WP_PLUGIN_DIR . '/' . basename($folder) . '/'));
+    $before = $ours();
+    register_shutdown_function(static function () use ($ours, $before): void {
+        file_put_contents(WP_CONTENT_DIR . '/loaded-late.log', implode("\n", array_diff($ours(), $before)));
+    });
+
+    return $removed;
+}, 10, 3);
+PHP
+replace() {
+    wp plugin install "/tmp/$1.zip" --force > /dev/null || fail "$1 could not be replaced while it runs"
+    docker exec "$WP" test -f /var/www/html/wp-content/loaded-late.log || fail "nobody looked at what replacing $1 loads"
+    late="$(docker exec "$WP" cat /var/www/html/wp-content/loaded-late.log)"
+    [ -z "$late" ] || fail "replacing $1 loaded its new files into the request of the old: $(head -n 3 <<< "$late")"
+    docker exec "$WP" rm /var/www/html/wp-content/loaded-late.log
+    [ "$(wp plugin get "$1" --field=status)" = active ] || fail "$1 is off after it was replaced"
+}
+replace orillacart
+wp orillacart jobs work > /dev/null || fail "the jobs did not run after the shop was replaced"
+grep -q "data-product=\"$product\"" <<< "$(html "$(page_of shop)")" || fail "the shop page does not list its product after the shop was replaced"
+
 echo "==> Upgrade on an admin request"
 wp option update orillacart_version 0.0.1 > /dev/null
 # A site whose files are newer than its database: here, one without any of the plugin's tables.
@@ -409,6 +436,10 @@ extensions POST '' '{"id":"smoke","name":"Smoke","files":{"main.ocs":"extension 
 grep -q '"enabled"' <<< "$(extensions POST /smoke/enable '{"grant":[]}')" || fail "an extension was not enabled"
 answer="$(docker exec "$WP" curl -s 'http://localhost/?rest_route=/orillacart/v1/addons/x/smoke/sum')"
 [ "$answer" = '{"sum":42}' ] || fail "an extension's route answered $answer"
+replace orillacart
+replace orillacart-extensions
+answer="$(docker exec "$WP" curl -s 'http://localhost/?rest_route=/orillacart/v1/addons/x/smoke/sum')"
+[ "$answer" = '{"sum":42}' ] || fail "an extension's route answered $answer after both plugins were replaced"
 wp plugin uninstall orillacart-extensions --deactivate > /dev/null
 
 echo "==> Uninstall"

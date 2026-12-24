@@ -75,6 +75,8 @@ may not fails CI.
 ```
 orillacart.php → Plugin::boot()
                    ├─ activation, deactivation and upgrade (migrations on the first request after an update)
+                   ├─ leaving every hook before its own files are replaced (`ReplacedFiles`): the rest of that request
+                   │  would load the new version's classes
                    └─ Kernel → Symfony container (compiled at the release build, cached in var/cache in development)
                                 └─ WordPressIntegration::register()
                                      ├─ #[AsHook] classes        → add_action / add_filter
