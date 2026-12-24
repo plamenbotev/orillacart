@@ -22,6 +22,7 @@ use OrillaCart\Shared\Http\Security\Authorization;
 use OrillaCart\Tests\Fixtures\Assistant\MemoryCallApprovals;
 use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
+use OrillaCart\Tests\Fixtures\Json\ReadsPaths;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -30,6 +31,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class McpServerTest extends TestCase
 {
+    use ReadsPaths;
+
     private const array META = ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => []];
 
     /** @var \ArrayObject<int, array{string, array<string, mixed>}> the tools the fake source ran */
@@ -723,20 +726,6 @@ final class McpServerTest extends TestCase
     }
 
     /**
-     * The value at a path in decoded JSON; the test fails when the path is not there.
-     */
-    private static function at(mixed $data, int|string ...$path): mixed
-    {
-        foreach ($path as $step) {
-            self::assertIsArray($data);
-            self::assertArrayHasKey($step, $data);
-            $data = $data[$step];
-        }
-
-        return $data;
-    }
-
-    /**
      * The names of the tools listed.
      *
      * @return list<mixed>
@@ -748,15 +737,6 @@ final class McpServerTest extends TestCase
         return array_column($tools, 'name');
     }
 
-    /** The text at a path in decoded JSON. */
-    private static function textAt(mixed $data, int|string ...$path): string
-    {
-        $value = self::at($data, ...$path);
-        self::assertIsString($value);
-
-        return $value;
-    }
-
     /**
      * The array at a path in decoded JSON.
      *
@@ -765,16 +745,6 @@ final class McpServerTest extends TestCase
     private static function arrayAt(mixed $data, int|string ...$path): array
     {
         $value = self::at($data, ...$path);
-        self::assertIsArray($value);
-
-        return $value;
-    }
-
-    /**
-     * @return array<mixed>
-     */
-    private static function arrayOf(mixed $value): array
-    {
         self::assertIsArray($value);
 
         return $value;

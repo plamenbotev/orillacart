@@ -144,8 +144,18 @@ you first, under its own tick: "a page customers read goes live, changes or come
 `publish_product` puts one on sale, changes one on sale, or takes it off, and asks.
 What a key saves as a page's or a product's text is cleaned of scripts as a shop manager's is, an
 administrator's key too: the words are the assistant's, which read the shop's orders and reviews. Its pictures, films and files come from
-the shop's own site (`upload_image` puts one there); its links may lead anywhere. Changing who
-issues the invoices and the bank details printed on them, or which customers are in a group (and so pay its
+the shop's own site (`upload_image` puts one there); its links may lead anywhere. A setting a block does
+not have, or HTML the editor could not open, is refused with what the block has (`show_blocks` tells it beforehand),
+and a page changed since the assistant read it is not overwritten.
+
+**The cart, the checkout and the account** can be rearranged as in the editor
+([design 92](designs/92-the-assistant-arranges-the-cart-and-checkout.md)). The assistant reads their parts
+(`show_page_layout`), shows another arrangement on a copy nobody but you sees and which takes no order
+(`try_page_layout`), and puts it on the page after your yes (`change_page_layout`); `reset_page_layout` goes back one
+step, or to the original. The parts an order needs cannot be left out, and the page stays private whatever is on it. The
+site's header, footer and menus are not the assistant's.
+
+Changing who issues the invoices and the bank details printed on them, or which customers are in a group (and so pay its
 prices), asks as money does; pointing the shop at another search server asks as a change. So do the tools that change what the
 shop charges or where it sends: a tax rate, group, setting or exemption, a carrier and its rates, a product's or a
 variation's price, a customer's address, the settings of customers, gift cards, reviews and the newsletter, a

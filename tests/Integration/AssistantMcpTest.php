@@ -30,6 +30,7 @@ use OrillaCart\Shared\Persistence\ClaimPrefix;
 use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
 use OrillaCart\Tests\Fixtures\Extension\ToolingAddOn;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
+use OrillaCart\Tests\Fixtures\Json\ReadsPaths;
 use Symfony\Component\Clock\NativeClock;
 
 /**
@@ -38,6 +39,8 @@ use Symfony\Component\Clock\NativeClock;
  */
 final class AssistantMcpTest extends RestTestCase
 {
+    use ReadsPaths;
+
     /** How the areas of the tools that extensions' routes are begin: "x pages". */
     private const string SCRIPTS = 'x ';
 
@@ -430,27 +433,36 @@ final class AssistantMcpTest extends RestTestCase
         self::assertSame('Ours.', get_post_field('post_content', $about));
         self::assertTrue(self::at($this->mcp('tools/call', ['name' => 'change_page', 'arguments' => ['id' => $productId, 'content' => 'x']]), 'result', 'isError'), 'pages only');
 
-        $edited = $this->mcp('tools/call', ['name' => 'change_page', 'arguments' => ['id' => $page, 'content' => 'New terms.']]);
+        $was = fn(int $of = 0): string => self::textAt($this->mcp('tools/call', ['name' => 'show_page', 'arguments' => ['id' => $of === 0 ? $page : $of]]), 'result', 'structuredContent', 'was');
+        $read = $was();
+        $edited = $this->mcp('tools/call', ['name' => 'change_page', 'arguments' => ['id' => $page, 'was' => $read, 'content' => 'New terms.']]);
         self::assertSame('New terms.', self::at($edited, 'result', 'structuredContent', 'content'));
+        // The page is not as it was read any more: neither tool writes over it, and the owner is not asked for nothing.
+        foreach (['change_page', 'publish_page'] as $tool) {
+            foreach ([['was' => $read], []] as $mark) {
+                $stale = $this->mcp('tools/call', ['name' => $tool, 'arguments' => ['id' => $page, 'content' => 'Over it.'] + $mark]);
+                self::assertStringContainsString('has changed since it was read', self::textAt($stale, 'result', 'content', 0, 'text'), $tool);
+            }
+        }
         // Publishing asks the owner, as customers see it; a client that cannot ask is refused.
         $asked = $this->mcp('tools/call', ['name' => 'publish_page', 'arguments' => ['id' => $page]]);
         self::assertStringContainsString('waits for the owner\'s yes', self::textAt($asked, 'result', 'content', 0, 'text'));
         self::assertSame('draft', get_post_status($page));
-        $question = $this->mcp('tools/call', ['name' => 'publish_page', 'arguments' => ['id' => $page, 'content' => '<p>Final terms.</p>'], '_meta' => ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => ['elicitation' => ['form' => new \stdClass()]]]]);
+        $question = $this->mcp('tools/call', ['name' => 'publish_page', 'arguments' => ['id' => $page, 'was' => $was(), 'content' => '<p>Final terms.</p>'], '_meta' => ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => ['elicitation' => ['form' => new \stdClass()]]]]);
         $message = self::textAt($question, 'result', 'inputRequests', 'confirm', 'params', 'message');
         self::assertStringContainsString('Puts the page "Terms" live for customers', $message);
         self::assertStringContainsString("With this text, all of it:\n> Final terms.", $message);
         // A draft's text was changed without asking: the owner reads it before it goes live, whoever wrote it.
         $asItIs = $this->mcp('tools/call', ['name' => 'publish_page', 'arguments' => ['id' => $page], '_meta' => ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => ['elicitation' => ['form' => new \stdClass()]]]]);
         self::assertStringContainsString('New terms.', self::textAt($asItIs, 'result', 'inputRequests', 'confirm', 'params', 'message'));
-        foreach (['change_page' => ['id' => $page], 'create_landing_page' => ['title' => 'X', 'patterns' => ['orillacart/shop-hero']], 'create_product' => ['name' => 'X']] as $name => $arguments) {
+        foreach (['change_page' => ['id' => $page, 'was' => $was()], 'create_landing_page' => ['title' => 'X', 'patterns' => ['orillacart/shop-hero']], 'create_product' => ['name' => 'X']] as $name => $arguments) {
             $feed = $this->mcp('tools/call', ['name' => $name, 'arguments' => $arguments + [$name === 'create_product' ? 'description' : 'content' => '<!-- wp:rss {"feedURL":"https://a.example/f"} /-->']]);
             self::assertStringContainsString('core/rss may not be written here', self::textAt($feed, 'result', 'content', 0, 'text'), $name);
         }
         self::assertSame('New terms.', get_post_field('post_content', $page));
         // A long text is read whole: its start in the question, all of it on the shop's page.
         $long = implode('', array_map(static fn(int $n): string => "<!-- wp:paragraph --><p>Clause {$n}: the buyer and the shop agree on this, as written here.</p><!-- /wp:paragraph -->\n", range(1, 120)));
-        $longQuestion = $this->mcp('tools/call', ['name' => 'publish_page', 'arguments' => ['id' => $page, 'content' => $long], '_meta' => ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => ['elicitation' => ['form' => new \stdClass()]]]]);
+        $longQuestion = $this->mcp('tools/call', ['name' => 'publish_page', 'arguments' => ['id' => $page, 'was' => $was(), 'content' => $long], '_meta' => ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => ['elicitation' => ['form' => new \stdClass()]]]]);
         $longMessage = self::textAt($longQuestion, 'result', 'inputRequests', 'confirm', 'params', 'message');
         self::assertStringNotContainsString('Clause 120:', $longMessage);
         self::assertMatchesRegularExpression('#on the shop\'s page, to read before answering, here or there: \S+page=orillacart-approve&request=([a-f0-9]{32})#', $longMessage);
@@ -473,7 +485,7 @@ final class AssistantMcpTest extends RestTestCase
             self::assertStringContainsString("is {$status}: change_page edits only a draft", self::textAt($refused, 'result', 'content', 0, 'text'));
         }
         wp_update_post(['ID' => $page, 'post_status' => 'pending']);
-        self::assertSame('Pending.', self::at($this->mcp('tools/call', ['name' => 'change_page', 'arguments' => ['id' => $page, 'content' => 'Pending.']]), 'result', 'structuredContent', 'content'));
+        self::assertSame('Pending.', self::at($this->mcp('tools/call', ['name' => 'change_page', 'arguments' => ['id' => $page, 'was' => $was(), 'content' => 'Pending.']]), 'result', 'structuredContent', 'content'));
 
         global $wpdb;
         \assert($wpdb instanceof \wpdb);
@@ -490,7 +502,7 @@ final class AssistantMcpTest extends RestTestCase
         self::assertStringContainsString('wp:orillacart/products', $text);
         self::assertStringEndsWith('<p>See you soon.</p><!-- /wp:paragraph -->', $text);
         self::assertContains($landing, array_column(self::arrayOf(self::at($this->mcp('tools/call', ['name' => 'list_pages', 'arguments' => []]), 'result', 'structuredContent')), 'id'));
-        self::assertSame('Later.', self::at($this->mcp('tools/call', ['name' => 'change_page', 'arguments' => ['id' => $landing, 'content' => 'Later.']]), 'result', 'structuredContent', 'content'));
+        self::assertSame('Later.', self::at($this->mcp('tools/call', ['name' => 'change_page', 'arguments' => ['id' => $landing, 'was' => $was($landing), 'content' => 'Later.']]), 'result', 'structuredContent', 'content'));
         self::assertTrue(self::at($this->mcp('tools/call', ['name' => 'create_landing_page', 'arguments' => ['title' => 'X', 'patterns' => ['core/nothing']]]), 'result', 'isError'), 'only the shop\'s patterns');
 
         wp_delete_post($landing, true);
@@ -609,7 +621,7 @@ final class AssistantMcpTest extends RestTestCase
         self::assertFalse(self::at($this->mcp('tools/call', ['name' => 'publish_page', 'arguments' => ['id' => $page]]), 'result', 'isError'), 'the call asked about runs');
         self::assertSame('publish', get_post_status($page));
         wp_update_post(['ID' => $page, 'post_status' => 'draft']);
-        $again = $this->mcp('tools/call', ['name' => 'publish_page', 'arguments' => ['id' => $page, 'content' => '<p>Other terms.</p>']]);
+        $again = $this->mcp('tools/call', ['name' => 'publish_page', 'arguments' => ['id' => $page, 'was' => self::textAt($this->mcp('tools/call', ['name' => 'show_page', 'arguments' => ['id' => $page]]), 'result', 'structuredContent', 'was'), 'content' => '<p>Other terms.</p>']]);
         self::assertFalse(self::at($again, 'result', 'isError'), 'and the same tool with other arguments, unasked: ' . wp_json_encode($again));
         self::assertSame('publish', get_post_status($page));
 
@@ -714,6 +726,26 @@ final class AssistantMcpTest extends RestTestCase
                 $this->request('DELETE', '/addons/extensions/' . $id, nonce: true);
             }
         }
+    }
+
+    public function testRearrangingThePageCustomersPayOnAsksWithAllItWillHold(): void
+    {
+        $this->connect('read_write');
+        $shown = self::at($this->mcp('tools/call', ['name' => 'show_page_layout', 'arguments' => ['page' => 'checkout']]), 'result', 'structuredContent');
+        $content = str_replace('<!-- wp:orillacart/checkout-contact', '<!-- wp:paragraph --><p>We pack by hand.</p><!-- /wp:paragraph --><!-- wp:orillacart/checkout-contact', self::textAt($shown, 'content'));
+        $may = ['_meta' => ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => ['elicitation' => ['form' => new \stdClass()]]]];
+
+        $question = $this->mcp('tools/call', ['name' => 'change_page_layout', 'arguments' => ['page' => 'checkout', 'was' => self::textAt($shown, 'was'), 'content' => $content]] + $may);
+
+        $message = self::textAt($question, 'result', 'inputRequests', 'confirm', 'params', 'message');
+        self::assertStringContainsString('Rearranges the page "Checkout" for every customer, at once.', $message);
+        self::assertStringContainsString('We pack by hand.', $message);
+        foreach (['stale' => ['was' => 'other', 'content' => $content], 'no order button' => ['was' => self::textAt($shown, 'was'), 'content' => '<!-- wp:orillacart/checkout-form --><!-- wp:orillacart/checkout-contact /--><!-- /wp:orillacart/checkout-form -->']] as $why => $arguments) {
+            $refused = $this->mcp('tools/call', ['name' => 'change_page_layout', 'arguments' => ['page' => 'checkout'] + $arguments] + $may);
+            self::assertTrue(self::at($refused, 'result', 'isError'), $why);
+            self::assertStringNotContainsString('waits for', self::textAt($refused, 'result', 'content', 0, 'text'), 'the owner is not asked for nothing');
+        }
+        self::assertSame(self::textAt($shown, 'was'), self::textAt($this->mcp('tools/call', ['name' => 'show_page_layout', 'arguments' => ['page' => 'checkout']]), 'result', 'structuredContent', 'was'), 'nothing changed without the yes');
     }
 
     public function testAReadOnlyKeyIsOfferedOnlyWhatReads(): void
@@ -961,20 +993,6 @@ final class AssistantMcpTest extends RestTestCase
     }
 
     /**
-     * The value at a path in decoded JSON; the test fails when the path is not there.
-     */
-    private static function at(mixed $data, int|string ...$path): mixed
-    {
-        foreach ($path as $step) {
-            self::assertIsArray($data);
-            self::assertArrayHasKey($step, $data);
-            $data = $data[$step];
-        }
-
-        return $data;
-    }
-
-    /**
      * The names of the tools listed.
      *
      * @return list<mixed>
@@ -984,25 +1002,6 @@ final class AssistantMcpTest extends RestTestCase
         self::assertIsArray($tools);
 
         return array_column($tools, 'name');
-    }
-
-    /** The text at a path in decoded JSON. */
-    private static function textAt(mixed $data, int|string ...$path): string
-    {
-        $value = self::at($data, ...$path);
-        self::assertIsString($value);
-
-        return $value;
-    }
-
-    /**
-     * @return array<mixed>
-     */
-    private static function arrayOf(mixed $value): array
-    {
-        self::assertIsArray($value);
-
-        return $value;
     }
 
     private static function intOf(mixed $value): int

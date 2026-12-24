@@ -10,8 +10,8 @@ use OrillaCart\Platform\WordPress\Registrar;
 use OrillaCart\Shared\Container\LocatedServices;
 use OrillaCart\Shared\WordPress\BlockContext;
 use OrillaCart\Shared\WordPress\BlockDefinition;
+use OrillaCart\Shared\WordPress\DefaultLayouts;
 use OrillaCart\Shared\WordPress\HoldsBlocks;
-use OrillaCart\Shared\WordPress\HookedLayout;
 use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 
@@ -29,6 +29,7 @@ final readonly class BlockRegistrar implements Registrar
         #[AutowireLocator(BlockDefinition::TAG, indexAttribute: TaggedKeyPass::KEY)]
         private ServiceLocator $blocks,
         private PluginContext $context,
+        private DefaultLayouts $layouts,
     ) {}
 
     public function register(): void
@@ -52,14 +53,7 @@ final readonly class BlockRegistrar implements Registrar
 
     public function giveLayouts(): void
     {
-        $layouts = [];
-        foreach (LocatedServices::classes($this->blocks) as $name => $class) {
-            if (is_a($class, HoldsBlocks::class, true)) {
-                $block = $this->blocks->get($name);
-                $layouts[$name] = $block instanceof HoldsBlocks ? HookedLayout::edited($block->layout()) : '';
-            }
-        }
-        wp_add_inline_script(StorefrontScripts::EDITOR, 'window.orillacartLayouts = ' . wp_json_encode($layouts, \JSON_HEX_TAG) . ';', 'before');
+        wp_add_inline_script(StorefrontScripts::EDITOR, 'window.orillacartLayouts = ' . wp_json_encode($this->layouts->all(), \JSON_HEX_TAG) . ';', 'before');
     }
 
     /**

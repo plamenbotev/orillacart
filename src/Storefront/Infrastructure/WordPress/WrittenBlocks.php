@@ -14,7 +14,10 @@ use Uri\WhatWg\Url;
  * was there before stays as it is, such as a block its owner put there in the editor. What is kept is what was
  * checked, written anew, and checking it again changes nothing: cleaning can make a block of what was none.
  * Pictures, films and files come from the shop's own site: one elsewhere tells whoever runs it what its address
- * holds, as soon as the owner looks at a draft. A link may lead anywhere, as only who follows it goes there.
+ * holds, as soon as the owner looks at a draft. A link may lead anywhere, as only who follows it goes there. What the
+ * editor could not open again is refused (BlockShape).
+ *
+ * @phpstan-import-type Block from ParsedBlocks
  */
 final readonly class WrittenBlocks
 {
@@ -57,11 +60,25 @@ final readonly class WrittenBlocks
      */
     public function template(string $content, string $current): string
     {
-        if (array_all(self::parsed($content), static fn(array $block): bool => $block['blockName'] === null && trim($block['innerHTML']) === '')) {
+        if (array_all(ParsedBlocks::of($content), static fn(array $block): bool => $block['blockName'] === null && trim($block['innerHTML']) === '')) {
             throw new \InvalidArgumentException('The content has no blocks.');
         }
 
         return $this->checked($content, $current, false);
+    }
+
+    /**
+     * What stands inside a block of the shop's that is a page of its own (ArrangedPages): blocks alone, and among them
+     * the parts of that page, which nothing else may hold.
+     *
+     * @param list<string> $parts
+     * @param string       $current what stands there now
+     *
+     * @throws \InvalidArgumentException for a block it may not have, or one out of its place
+     */
+    public function inside(string $page, array $parts, string $content, string $current): string
+    {
+        return $this->checked($content, $current, false, [$page], $parts);
     }
 
     /**
@@ -83,7 +100,7 @@ final readonly class WrittenBlocks
      */
     public static function told(string $content): string
     {
-        return implode("\n", [...self::lines(self::parsed($content), ''), '(' . substr(hash('sha256', $content), 0, 12) . ')']);
+        return implode("\n", [...self::lines(ParsedBlocks::of($content), ''), '(' . substr(hash('sha256', $content), 0, 12) . ')']);
     }
 
     /** @return list<string> the names a template may use on this site, for whoever writes one */
@@ -92,14 +109,19 @@ final readonly class WrittenBlocks
         return array_values(array_filter(array_map(strval(...), array_keys(\WP_Block_Type_Registry::get_instance()->get_all_registered())), self::allowed(...)));
     }
 
-    private function checked(string $content, string $current, bool $loose): string
+    /**
+     * @param list<string> $within the blocks it all stands in
+     * @param list<string> $parts  the blocks it may have besides the ones any text may
+     */
+    private function checked(string $content, string $current, bool $loose, array $within = [], array $parts = []): string
     {
         $kept = [];
         $fetched = [];
-        self::all(self::parsed($current), $kept, $fetched);
+        self::all(ParsedBlocks::of($current), $kept, $fetched);
         $own = new Addresses($this->sites, static fn(): array => []);
         $isOurs = fn(string $address): bool => isset($fetched[$address]) || !$this->isOfTheWeb($address) || $own->allows($address);
-        $write = static fn(string $text): string => serialize_blocks(array_map(static fn(array $block): array => self::block($block, $kept, $loose, $isOurs), self::parsed($text)));
+        $rules = ['kept' => $kept, 'loose' => $loose, 'isOurs' => $isOurs, 'parts' => $parts];
+        $write = static fn(string $text): string => serialize_blocks(array_map(static fn(array $block): array => self::block($block, $rules, $within), ParsedBlocks::of($text)));
         $written = $write($content);
         if ($write($written) !== $written) {
             throw new \InvalidArgumentException('The content has HTML that reads one way before it is cleaned and another after: write it plainly.');
@@ -109,14 +131,17 @@ final readonly class WrittenBlocks
     }
 
     /**
-     * @param array{blockName: string|null, attrs: array<array-key, mixed>, innerBlocks: list<array<mixed>>, innerHTML: string, innerContent: list<string|null>} $block
-     * @param array<string, true> $kept
-     * @param \Closure(string): bool $isOurs whether an address the block fetches is one it may
+     * @param Block $block
+     * @param array{kept: array<string, true>, loose: bool, isOurs: \Closure(string): bool, parts: list<string>} $rules
+     *        kept: the blocks there now, which stay as they are; loose: whether text may stand outside blocks; isOurs:
+     *        whether an address the block fetches is one it may; parts: the blocks it may be besides the ones any text may
+     * @param list<string> $within the blocks it stands in, the outermost first
      *
-     * @return array{blockName: string|null, attrs: array<array-key, mixed>, innerBlocks: list<array<mixed>>, innerHTML: string, innerContent: list<string|null>}
+     * @return Block
      */
-    private static function block(array $block, array $kept, bool $loose, \Closure $isOurs): array
+    private static function block(array $block, array $rules, array $within): array
     {
+        ['kept' => $kept, 'loose' => $loose, 'isOurs' => $isOurs] = $rules;
         $name = $block['blockName'];
         $as = serialize_block($block);
         if (($name === null && trim($as) === '') || (isset($kept[$as]) && serialize_block(self::clean($block)) === $as)) {
@@ -125,10 +150,14 @@ final readonly class WrittenBlocks
         if ($name === null && !$loose) {
             throw new \InvalidArgumentException('This stands outside any block: "' . mb_substr(trim($block['innerHTML']), 0, 80) . '". A template is made of blocks alone.');
         }
-        if ($name !== null && !self::allowed($name)) {
+        if ($name !== null && !self::allowed($name) && !\in_array($name, $rules['parts'], true)) {
             throw new \InvalidArgumentException(isset($kept[$as])
                 ? "There is a block here ({$name}) with code only a person may save: make this change in the editor."
-                : "The block {$name} may not be written here, or this site does not have it. Those that may: " . implode(', ', self::names()) . '.');
+                : "The block {$name} may not be written here, or this site does not have it. Those that may: " . implode(', ', [...$rules['parts'], ...self::names()]) . '.');
+        }
+        $misplaced = $name === null ? null : BlockShape::misplaced($name, $within);
+        if ($misplaced !== null) {
+            throw new \InvalidArgumentException($misplaced);
         }
         if ($name === 'core/template-part') {
             self::refuseOtherPart($block['attrs']);
@@ -156,7 +185,11 @@ final readonly class WrittenBlocks
         }
         $block['innerContent'] = $html;
         $block['innerHTML'] = implode('', $html);
-        $block['innerBlocks'] = array_map(static fn(array $inner): array => self::block(self::shaped($inner), $kept, $loose, $isOurs), $block['innerBlocks']);
+        $problem = $name === null ? null : BlockShape::problem($name, $block);
+        if ($problem !== null) {
+            throw new \InvalidArgumentException($problem);
+        }
+        $block['innerBlocks'] = array_map(static fn(array $inner): array => self::block($inner, $rules, $name === null ? $within : [...$within, $name]), ParsedBlocks::inside($block));
 
         return $block;
     }
@@ -200,16 +233,16 @@ final readonly class WrittenBlocks
     /**
      * A block cleaned as WordPress cleans it when it is saved, and no more.
      *
-     * @param array{blockName: string|null, attrs: array<array-key, mixed>, innerBlocks: list<array<mixed>>, innerHTML: string, innerContent: list<string|null>} $block
+     * @param Block $block
      *
-     * @return array{blockName: string|null, attrs: array<array-key, mixed>, innerBlocks: list<array<mixed>>, innerHTML: string, innerContent: list<string|null>}
+     * @return Block
      */
     private static function clean(array $block): array
     {
         $block['attrs'] = self::cleaned($block['attrs']);
         $block['innerContent'] = array_map(static fn(?string $html): ?string => $html === null ? null : wp_kses($html, 'post'), $block['innerContent']);
         $block['innerHTML'] = implode('', $block['innerContent']);
-        $block['innerBlocks'] = array_map(static fn(array $inner): array => self::clean(self::shaped($inner)), $block['innerBlocks']);
+        $block['innerBlocks'] = array_map(self::clean(...), ParsedBlocks::inside($block));
 
         return $block;
     }
@@ -270,7 +303,7 @@ final readonly class WrittenBlocks
     /**
      * Every part of what is there now, each as it is written, and the addresses it fetches.
      *
-     * @param list<array{blockName: string|null, attrs: array<array-key, mixed>, innerBlocks: list<array<mixed>>, innerHTML: string, innerContent: list<string|null>}> $blocks
+     * @param list<Block> $blocks
      * @param array<string, true> $kept
      * @param array<array-key, true> $fetched
      */
@@ -279,12 +312,12 @@ final readonly class WrittenBlocks
         foreach ($blocks as $block) {
             $kept[serialize_block($block)] = true;
             $fetched += array_fill_keys(FetchedAddresses::of($block['blockName'], $block['attrs'], $block['innerContent']), true);
-            self::all(array_map(self::shaped(...), $block['innerBlocks']), $kept, $fetched);
+            self::all(ParsedBlocks::inside($block), $kept, $fetched);
         }
     }
 
     /**
-     * @param list<array{blockName: string|null, attrs: array<array-key, mixed>, innerBlocks: list<array<mixed>>, innerHTML: string, innerContent: list<string|null>}> $blocks
+     * @param list<Block> $blocks
      *
      * @return list<string>
      */
@@ -306,7 +339,7 @@ final readonly class WrittenBlocks
                 . ($text === '' ? '' : ': "' . $text . '"')
                 . implode('', array_map(static fn(string $line): string => ' ' . $line, self::shown($html)))
                 . ($block['attrs'] === [] ? '' : ' ' . wp_json_encode($block['attrs'], \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE));
-            array_push($lines, ...self::lines(array_map(self::shaped(...), $block['innerBlocks']), $indent . '  '));
+            array_push($lines, ...self::lines(ParsedBlocks::inside($block), $indent . '  '));
         }
 
         return $lines;
@@ -353,29 +386,5 @@ final readonly class WrittenBlocks
         }
 
         return $shown;
-    }
-
-    /** @return list<array{blockName: string|null, attrs: array<array-key, mixed>, innerBlocks: list<array<mixed>>, innerHTML: string, innerContent: list<string|null>}> */
-    private static function parsed(string $content): array
-    {
-        return array_map(self::shaped(...), array_values(parse_blocks($content)));
-    }
-
-    /**
-     * A block as WordPress's parser gives it, its parts of the kinds it says.
-     *
-     * @param array<mixed> $block
-     *
-     * @return array{blockName: string|null, attrs: array<array-key, mixed>, innerBlocks: list<array<mixed>>, innerHTML: string, innerContent: list<string|null>}
-     */
-    private static function shaped(array $block): array
-    {
-        return [
-            'blockName' => \is_string($block['blockName'] ?? null) ? $block['blockName'] : null,
-            'attrs' => \is_array($block['attrs'] ?? null) ? $block['attrs'] : [],
-            'innerBlocks' => array_values(array_filter(\is_array($block['innerBlocks'] ?? null) ? $block['innerBlocks'] : [], \is_array(...))),
-            'innerHTML' => \is_string($block['innerHTML'] ?? null) ? $block['innerHTML'] : '',
-            'innerContent' => array_map(static fn(mixed $html): ?string => \is_string($html) ? $html : null, array_values(\is_array($block['innerContent'] ?? null) ? $block['innerContent'] : [])),
-        ];
     }
 }

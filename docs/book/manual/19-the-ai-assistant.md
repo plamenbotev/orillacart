@@ -107,11 +107,24 @@ pages. Each is one template, so a change shows on every page of that kind. A goo
 2. If you like it, ask for it on every product. The assistant asks you first, and lists every block.
 3. If you change your mind, ask it to **put the original back**.
 
+**The cart, the checkout and the account.** The assistant can move the parts of these pages and put your own words and
+pictures between them. Ask for it the same way:
+
+1. *Show me the checkout with the order summary first and a line about our packing.* You get a link to a **copy** of
+   the page, with your own cart in it. Only you see it, and its order button is off.
+2. Look at it, on your phone too. Open it in the editor to see the parts a visit does not show, such as the empty cart,
+   and change what you like.
+3. Ask for it on the real page. The assistant asks you first and lists all the page will hold.
+4. If you change your mind, ask it to go **back one step**, or to the **original** parts.
+
+It cannot leave out what an order needs: the contact, the addresses, delivery, payment, the totals, the terms and the
+order button stay on the checkout, wherever they stand.
+
 The assistant builds pages and product texts from the same blocks: WordPress's layout, text and picture blocks, the
 shop's, and add-ons'. Its pictures come from your media library, never from another site; its links may lead anywhere. Blocks of other plugins are yours to add in the editor; the assistant leaves them as they are.
 
 For the templates, an administrator must have connected the assistant, and the theme must be a block theme. It works with blocks alone:
-it writes no files and no code, and it cannot touch the header, the footer, the cart or the checkout.
+it writes no files and no code, and it cannot touch the header, the footer or the menus.
 
 Some things are left out on purpose. **API keys and webhooks are managed by a person logged in, never by an
 assistant.** The assistant cannot give itself more access.

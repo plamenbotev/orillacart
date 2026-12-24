@@ -81,7 +81,7 @@ final class CheckoutOnPage implements PageData
     }
 
     /**
-     * summary: the priced cart; email; billing and shipping: the addresses to start from; address_checks: whether
+     * summary: the priced cart; trial: whether the page is a copy to look at, which takes no order (PageTrial); email; billing and shipping: the addresses to start from; address_checks: whether
      * add-ons check addresses before the order is placed; address_known: whether the summary had a country;
      * ship_elsewhere; countries; states: {country: [states]}; logged_in; accounts: optional, required or disabled;
      * saved_addresses: the logged-in customer's address book; cart_reminders: whether the shop reminds customers who

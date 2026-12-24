@@ -103,7 +103,7 @@ deptrac:
     - name: TypeAliases
       collectors:
         - type: classNameRegex
-          value: '#^OrillaCart\\(Checkout\\Application\\(Dto\\)?Priced(Line)?|Storefront\\Infrastructure\\WordPress\\(Choices|Panel)|Agents\\(Application|Infrastructure\\WordPress)\\KeptKey|Platform\\WordPress\\Logging\\Problem)$#'
+          value: '#^OrillaCart\\(Checkout\\Application\\(Dto\\)?Priced(Line)?|Storefront\\Infrastructure\\WordPress\\(Block|Choices|Panel)|Agents\\(Application|Infrastructure\\WordPress)\\KeptKey|Platform\\WordPress\\Logging\\Problem)$#'
 
   ruleset:
     # Entities and value objects: their own rules, mapping metadata and shared domain types only.

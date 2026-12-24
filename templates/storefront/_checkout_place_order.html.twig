@@ -12,7 +12,10 @@
 <p class="orillacart-message" role="alert" data-orillacart-message></p>
 {% if not (example ?? false) %}{{ slot('checkout_before_place_order') }}{% endif %}
 {% set button = legal.button ?? 'place_order' %}
-<button type="submit" class="wp-element-button orillacart-button orillacart-checkout__place">
+{% if trial ?? false %}
+    <p class="orillacart-notice">{{ __('This is a trial of the page: no order can be placed here.') }}</p>
+{% endif %}
+<button type="{{ (trial ?? false) ? 'button' : 'submit' }}" class="wp-element-button orillacart-button orillacart-checkout__place"{{ (trial ?? false) ? ' disabled' : '' }}>
     {{- button == 'buy_now' ? __('Buy now') : (button == 'order_and_pay' ? __('Order with obligation to pay') : __('Place order')) -}}
 </button>
 {% if legal.withdrawal ?? null %}

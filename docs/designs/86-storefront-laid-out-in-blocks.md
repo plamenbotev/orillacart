@@ -86,7 +86,8 @@ the checkout ([design 87](87-extensions-on-the-checkout.md)) is built on this.
 - **Overrides are of a part.** A theme or an extension may replace the template of a part, not of a page. No shop is
   live yet, so nothing is kept or reported for overrides of the old pages.
 - **The assistant** can arrange the product list and the buying box with the tools it has. The cart, the checkout
-  and the account stay out of its reach, as design 85 has it.
+  and the account came later, with a copy to look at first
+  ([design 92](92-the-assistant-arranges-the-cart-and-checkout.md)).
 
 ## Built in this order
 

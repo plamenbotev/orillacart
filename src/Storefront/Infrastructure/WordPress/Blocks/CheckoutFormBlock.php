@@ -30,6 +30,7 @@ use OrillaCart\Storefront\Infrastructure\WordPress\AddressChoices;
 use OrillaCart\Storefront\Infrastructure\WordPress\AnalyticsEvents;
 use OrillaCart\Storefront\Infrastructure\WordPress\CheckoutOnPage;
 use OrillaCart\Storefront\Infrastructure\WordPress\Hooks\PrivatePages;
+use OrillaCart\Storefront\Infrastructure\WordPress\PageTrial;
 use OrillaCart\Storefront\Infrastructure\WordPress\ShopLinks;
 use OrillaCart\Storefront\Infrastructure\WordPress\Shopper;
 use OrillaCart\Storefront\Infrastructure\WordPress\StorefrontEmailConfirmationLinks;
@@ -171,6 +172,7 @@ final readonly class CheckoutFormBlock implements HoldsBlocks
         }
         $data = [
             'summary' => $summary,
+            'trial' => PageTrial::isShown(),
             'email' => $customer->email ?? $given['email'] ?? '',
             'billing' => $billing ?? ['country' => $billingCountry, 'state' => $billingState],
             'shipping' => $shipping ?? ['country' => $billingCountry, 'state' => $billingState],

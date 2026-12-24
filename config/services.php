@@ -504,6 +504,10 @@ return static function (ContainerConfigurator $container): void {
     $services->set(PayPalGateway::class)->tag(WordPressExtensions::GATEWAY_TAG, ['priority' => 10]);
     $services->alias(ReadOnlyRequest::class, KeyReadOnlyRequest::class);
     $services->alias(InstalledExtensions::class, WordPressExtensions::class);
+    // Public for the integration tests.
+    $services->set(\OrillaCart\Storefront\Infrastructure\WordPress\ArrangedPages::class)->public();
+    $services->set(\OrillaCart\Assistant\Infrastructure\WordPress\LayoutTools::class)->public();
+    $services->alias(\OrillaCart\Shared\WordPress\DefaultLayouts::class, \OrillaCart\Platform\WordPress\Storefront\RegisteredLayouts::class)->public();
     $services->alias(\OrillaCart\Shared\View\OwnSites::class, \OrillaCart\Platform\WordPress\Extensions\WordPressOwnSites::class);
     // The add-ons' routes are known at run time: the action behind them has no #[Route] to find it by.
     $services->set(CallAddOnRoute::class)->tag(ActionDispatcher::ROUTE_TAG);

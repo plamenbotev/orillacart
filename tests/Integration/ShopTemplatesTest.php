@@ -198,7 +198,7 @@ final class ShopTemplatesTest extends RestTestCase
     public function testAnAddressOfTheWebIsKeptInASetting(): void
     {
         foreach (['https://a.example/?a=1', '/shop/', '#top', 'mailto:a@a.example', 'http://localhost:8889/a.jpg'] as $address) {
-            $block = serialize_block(['blockName' => 'core/image', 'attrs' => ['href' => $address, 'linkTarget' => '_blank', 'alt' => 'Note: a lamp'], 'innerBlocks' => [], 'innerHTML' => '', 'innerContent' => []]);
+            $block = serialize_block(['blockName' => 'core/image', 'attrs' => ['href' => $address, 'linkTarget' => '_blank', 'alt' => 'Note: a lamp'], 'innerBlocks' => [], 'innerHTML' => $html = '<figure class="wp-block-image"><img alt="Note: a lamp"></figure>', 'innerContent' => [$html]]);
             self::assertSame($block, $this->blocks->template($block, ''));
         }
     }
@@ -271,6 +271,29 @@ final class ShopTemplatesTest extends RestTestCase
         } finally {
             remove_shortcode('oc_probe');
         }
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function broken(): iterable
+    {
+        yield 'a setting the block has not' => ['<!-- wp:orillacart/products {"colums":3} /-->', 'no setting "colums". It has: perPage'];
+        yield 'a value of another kind' => ['<!-- wp:orillacart/products {"columns":"many"} /-->', 'columns is not of type integer'];
+        yield 'a value that is none of its own' => ['<!-- wp:orillacart/products {"layout":"spiral"} /-->', 'layout is not one of'];
+        yield 'no element' => ['<!-- wp:group /-->', 'wp-block-group'];
+        yield 'another element' => ['<!-- wp:paragraph --><div>x</div><!-- /wp:paragraph -->', 'one element, <p>'];
+        yield 'text before its element' => ['<!-- wp:paragraph -->Hi <p>x</p><!-- /wp:paragraph -->', 'one element, <p>'];
+        yield 'without the class it is known by' => ['<!-- wp:heading --><h2>x</h2><!-- /wp:heading -->', 'wp-block-heading'];
+        yield 'without the class it is given' => ['<!-- wp:group {"className":"sale"} --><div class="wp-block-group"></div><!-- /wp:group -->', '"sale"'];
+        yield 'a heading of another level' => ['<!-- wp:heading {"level":3} --><h2 class="wp-block-heading">x</h2><!-- /wp:heading -->', 'level'];
+        yield 'not closed' => ['<!-- wp:group --><div class="wp-block-group"><div><!-- wp:post-title /--></div><!-- /wp:group -->', 'close'];
+        yield 'a block outside the one it belongs in' => ['<!-- wp:column --><div class="wp-block-column"></div><!-- /wp:column -->', 'directly inside core/columns'];
+    }
+
+    #[DataProvider('broken')]
+    public function testWhatTheEditorCouldNotOpenIsRefusedWithWhy(string $content, string $why): void
+    {
+        $this->refused($why, fn(): mixed => $this->blocks->template($content, ''));
+        self::assertSame($content, $this->blocks->template($content, $content), 'what is there already stays');
     }
 
     public function testAPageHasTheSameBlocksAndTextOutsideThem(): void

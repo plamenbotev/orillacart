@@ -9,6 +9,9 @@ use OrillaCart\Assistant\Application\Dto\AssistantChoices;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Application\Dto\ToolDefinition;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
+use OrillaCart\Storefront\Application\ShopPagesService;
+use OrillaCart\Storefront\Infrastructure\WordPress\ArrangedPages;
+use OrillaCart\Storefront\Infrastructure\WordPress\OptionShopPagesRepository;
 
 /**
  * What the owner reads before they say yes to an assistant's call: every value the call sends is in it, so nothing is
@@ -21,12 +24,15 @@ final class AssistantDescriptionsTest extends RestTestCase
      */
     private const array UNTOLD = [
         // A mark of what the assistant read: with another one the call is refused, and nothing changes.
-        'change_template.was', 'reset_template.was', 'apply_setup.fingerprint',
+        'change_template.was', 'reset_template.was', 'apply_setup.fingerprint', 'publish_page.was',
         // Told beside each change of the plan it is about (SetupPlanTest); the sample names none.
         'apply_setup.replace',
         // Given in place of content (AssistantMcpTest).
-        'change_template.from_trial',
+        'change_template.from_trial', 'change_page_layout.from_trial',
     ];
+
+    /** The page is told by its title, with its language (ArrangedPagesTest); this site has one language. */
+    private const array CART = ['page' => ['cart', 'cart'], 'language' => [null, null]];
 
     /** Values the shop takes, where a made up one would only be refused: the first call's, and another. */
     private const array GIVEN = [
@@ -37,12 +43,18 @@ final class AssistantDescriptionsTest extends RestTestCase
         'create_order' => ['shipping_address' => [['first_name' => 'Ada', 'street' => '1 A Street'], ['first_name' => 'Bo', 'street' => '2 B Street']], 'billing' => [['first_name' => 'Ada', 'street' => '1 A Street'], ['first_name' => 'Bo', 'street' => '2 B Street']]],
         'change_template' => ['name' => ['product', 'category'], 'content' => ['<!-- wp:paragraph --><p>One</p><!-- /wp:paragraph -->', '<!-- wp:paragraph --><p>Two</p><!-- /wp:paragraph -->']],
         'reset_template' => ['name' => ['product', 'category']],
+        'change_page_layout' => self::CART + ['content' => ['<!-- wp:paragraph --><p>One</p><!-- /wp:paragraph -->', '<!-- wp:paragraph --><p>Two</p><!-- /wp:paragraph -->']],
+        'reset_page_layout' => self::CART,
+        'end_page_layout_trial' => self::CART,
         'import_settings' => ['settings_file' => [['settings' => ['shop' => ['some_key' => 'one']]], ['settings' => ['shop' => ['some_key' => 'two']]]]],
     ];
+
+    private const string PARAGRAPH = '<!-- wp:paragraph --><p>Warm</p><!-- /wp:paragraph -->';
 
     private const array TABLES = ['invoices', 'gift_card_entries', 'gift_cards', 'order_notes', 'refunds', 'payments', 'payment_methods', 'consignments', 'returns', 'order_lines', 'orders', 'order_facets', 'stock_levels', 'stockrooms', 'variations', 'products'];
 
     private int $lamp;
+    private \WP_Post $cart;
 
     protected function setUp(): void
     {
@@ -52,6 +64,9 @@ final class AssistantDescriptionsTest extends RestTestCase
         $lamp = wp_insert_post(['post_type' => ProductPostType::NAME, 'post_title' => 'Lamp', 'post_status' => 'draft', 'post_content' => '<!-- wp:paragraph --><p>Warm</p><!-- /wp:paragraph -->']);
         self::assertIsInt($lamp);
         $this->lamp = $lamp;
+        $cart = get_post(new ShopPagesService(new OptionShopPagesRepository())->pages()->cart);
+        self::assertInstanceOf(\WP_Post::class, $cart);
+        $this->cart = $cart;
         self::assertSame(200, $this->request('PUT', "/products/{$lamp}", ['price' => '30', 'type' => 'virtual'], nonce: true)->get_status());
         $this->request('PUT', '/payment-methods/bank_transfer', ['name' => 'Bank transfer', 'active' => true], nonce: true);
     }
@@ -59,6 +74,11 @@ final class AssistantDescriptionsTest extends RestTestCase
     protected function tearDown(): void
     {
         wp_delete_post($this->lamp, true);
+        foreach (get_posts(['post_type' => 'page', 'post_status' => 'any', 'meta_key' => '_orillacart_layout_trial_of', 'numberposts' => -1]) as $trial) {
+            wp_delete_post($trial->ID, true);
+        }
+        wp_update_post(wp_slash(['ID' => $this->cart->ID, 'post_content' => $this->cart->post_content]));
+        delete_post_meta($this->cart->ID, '_orillacart_layout_before');
         $this->clean();
         parent::tearDown();
     }
@@ -70,6 +90,12 @@ final class AssistantDescriptionsTest extends RestTestCase
         $card = self::map($this->data($this->request('POST', '/gift-cards', ['amount' => '20', 'recipient_name' => 'Ada', 'recipient_email' => 'ada@example.com'], nonce: true))['card'] ?? null)['id'] ?? null;
         self::assertIsInt($card);
         $caller = self::caller();
+        $pages = self::kernel()->container()->get(ArrangedPages::class);
+        self::assertInstanceOf(ArrangedPages::class, $pages);
+        $read = $pages->show('cart', null)['was'];
+        self::assertIsString($read);
+        $pages->change('cart', null, $read, self::PARAGRAPH);
+        $pages->try('cart', null, self::PARAGRAPH);
         $silent = $untold = [];
         foreach (self::tools()->offered($caller) as $tool) {
             if ($tool->risk === null) {
@@ -79,8 +105,12 @@ final class AssistantDescriptionsTest extends RestTestCase
             foreach (self::map($tool->inputSchema['properties'] ?? null) as $name => $field) {
                 [$arguments[$name], $other[$name]] = self::GIVEN[$tool->name][$name] ?? [self::sample(self::map($field), $tool->inputSchema, $name, 0), self::sample(self::map($field), $tool->inputSchema, $name, 1)];
             }
-            if ($tool->name === 'change_template') {
+            if (\in_array($tool->name, ['change_template', 'change_page_layout'], true)) {
                 unset($arguments['from_trial'], $other['from_trial']);
+            }
+            if (str_ends_with($tool->name, '_page_layout')) {
+                $arguments['was'] = $pages->show('cart', null)['was'];
+                unset($other['was']);
             }
             if (isset($arguments['id'])) {
                 $arguments['id'] = match (true) {

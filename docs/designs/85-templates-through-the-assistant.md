@@ -46,7 +46,8 @@ registered.
 
 - Raw HTML, shortcodes, reusable blocks, text outside blocks and unknown blocks are refused.
 - The cart, checkout, account and withdrawal blocks are not on the list: a page is kept private by the blocks in it,
-  which its template's are not.
+  which its template's are not. What stands inside the first three has tools of its own
+  ([design 92](92-the-assistant-arranges-the-cart-and-checkout.md)).
 - A template part must be one the theme in use has.
 - Allowed blocks are cleaned as a post is, settings included, and what is saved is the checked blocks written anew.
   Checking the result again must change nothing. Comments in a block's HTML are refused, and of data attributes only
@@ -69,4 +70,4 @@ manager made may not. The key gets no right of WordPress's by it.
 
 ## Not built
 
-A template chosen for all the products of a category. The cart, checkout and account pages as separate blocks.
+A template chosen for all the products of a category. The cart, checkout and account pages came later (design 92).
