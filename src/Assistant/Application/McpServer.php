@@ -120,13 +120,15 @@ final readonly class McpServer
         ],
     ];
 
-    /** The three tools a key that finds its tools on demand is offered. */
+    /** The tools that reach the ones not listed, for a key that is not listed all of them. */
     public const string FIND = 'find_tools';
     public const string DESCRIBE = 'describe_tool';
     public const string RUN = 'run_tool';
+    /** The same for tools that only read, so an app whose user lets reading through need not ask for these. */
+    public const string READ = 'run_reading_tool';
 
     /** The finder's names, which no other tool may take. */
-    public const array FINDER = [self::FIND, self::DESCRIBE, self::RUN];
+    public const array FINDER = [self::FIND, self::DESCRIBE, self::RUN, self::READ];
 
     /** Why a yes did not run the call: it ran once on it already. */
     private const string USED_ALREADY = "The owner's yes was used already: the call ran once on it. If it should run again, call it again for a new yes.";
@@ -388,25 +390,34 @@ final readonly class McpServer
     /** @return array<string, mixed> */
     private function listTools(Caller $caller, bool $modern): array
     {
-        $tools = $caller->choices->list === AssistantChoices::FIND_ON_DEMAND ? self::finders() : $this->tools->offered($caller);
+        $tools = $caller->choices->list === AssistantChoices::FIND_ON_DEMAND ? [] : $this->tools->offered($caller);
+        if ($caller->choices->list === AssistantChoices::EVERYDAY) {
+            $tools = array_values(array_filter($tools, static fn(ToolDefinition $tool): bool => \in_array($tool->name, EverydayTools::NAMES, true)));
+        }
+        if ($caller->choices->list !== AssistantChoices::ALL_TOOLS) {
+            $tools = [...self::finders($caller), ...$tools];
+        }
 
         return self::list('tools', array_map(static fn(ToolDefinition $tool): array => $tool->toMcp(), $tools), $modern);
     }
 
     /**
-     * The tools of a key that finds the others on demand, for clients that take few tools.
+     * The tools that reach the ones not listed; a key that only reads has no use for the one that runs a change.
      *
      * @return list<ToolDefinition>
      */
-    private static function finders(): array
+    private static function finders(Caller $caller): array
     {
         $name = ['type' => 'string', 'minLength' => 1, 'maxLength' => 128];
 
-        return [
-            new ToolDefinition(self::DESCRIBE, 'Describe tool', 'One of the shop\'s tools in full: what it does, what it risks, and its arguments as JSON Schema. Find it with find_tools; run it with run_tool.', ['type' => 'object', 'properties' => ['name' => $name], 'required' => ['name'], 'additionalProperties' => false], true, false, true, null, 'Assistant', 'manage_orillacart'),
-            new ToolDefinition(self::FIND, 'Find tools', 'The shop\'s tools whose name, title or description has the words (orders, refund, stock, tax, setup…), or all of an area; nothing changes. Each comes with its name, what it does and whether it only reads.', ['type' => 'object', 'properties' => ['words' => ['type' => 'string', 'maxLength' => 200], 'area' => ['type' => 'string', 'maxLength' => 100]], 'additionalProperties' => false], true, false, true, null, 'Assistant', 'manage_orillacart'),
-            new ToolDefinition(self::RUN, 'Run tool', 'Runs one of the shop\'s tools with its arguments, as describe_tool gives them. Some ask the owner first.', ['type' => 'object', 'properties' => ['name' => $name, 'arguments' => ['type' => 'object']], 'required' => ['name'], 'additionalProperties' => false], false, false, false, null, 'Assistant', 'manage_orillacart', unasked: 'runs another tool, which asks for itself'),
+        $run = static fn(string $called, string $title, string $description, bool $reads): ToolDefinition => new ToolDefinition($called, $title, $description, ['type' => 'object', 'properties' => ['name' => $name, 'arguments' => ['type' => 'object']], 'required' => ['name'], 'additionalProperties' => false], $reads, false, $reads, null, 'Assistant', 'manage_orillacart', unasked: $reads ? null : 'runs another tool, which asks for itself');
+        $finders = [
+            new ToolDefinition(self::DESCRIBE, 'Describe tool', 'One of the shop\'s tools in full: what it does, what it risks, and its arguments as JSON Schema. Find it with find_tools; run it with run_tool, or run_reading_tool when it only reads.', ['type' => 'object', 'properties' => ['name' => $name], 'required' => ['name'], 'additionalProperties' => false], true, false, true, null, 'Assistant', 'manage_orillacart'),
+            new ToolDefinition(self::FIND, 'Find tools', 'The shop has far more tools than are listed, for every screen of its admin: look here before you say something cannot be done. Gives those whose name, title or description has the words (refund, stock, tax, setup…), or all of an area; nothing changes. Each comes with its name, what it does and whether it only reads.', ['type' => 'object', 'properties' => ['words' => ['type' => 'string', 'maxLength' => 200], 'area' => ['type' => 'string', 'maxLength' => 100]], 'additionalProperties' => false], true, false, true, null, 'Assistant', 'manage_orillacart'),
+            $run(self::READ, 'Run reading tool', 'Runs one of the shop\'s tools that only read (read_only in find_tools), with its arguments as describe_tool gives them; nothing changes.', true),
         ];
+
+        return $caller->readOnly ? $finders : [...$finders, $run(self::RUN, 'Run tool', 'Runs one of the shop\'s tools with its arguments, as describe_tool gives them. Some ask the owner first.', false)];
     }
 
     /**
@@ -483,14 +494,17 @@ final readonly class McpServer
             // be told apart from others in the owner's yes, nor shown to them, so it is not run.
             return self::error(200, null, self::INVALID_PARAMS, 'The arguments hold a number that is not finite or text that is not UTF-8: send finite numbers and UTF-8 text.');
         }
-        if ($caller->choices->list === AssistantChoices::FIND_ON_DEMAND) {
+        if ($caller->choices->list !== AssistantChoices::ALL_TOOLS) {
             if ($name === self::FIND || $name === self::DESCRIBE) {
                 return self::toolResult($this->find($name, $arguments, $caller), $modern);
             }
-            if ($name === self::RUN) {
+            if ($name === self::RUN || $name === self::READ) {
                 $inner = $arguments['name'] ?? null;
-                if (!\is_string($inner) || \in_array($inner, [self::FIND, self::DESCRIBE, self::RUN], true)) {
-                    return self::error(200, null, self::INVALID_PARAMS, 'run_tool runs one of the shop\'s tools: name it.');
+                if (!\is_string($inner) || \in_array($inner, self::FINDER, true)) {
+                    return self::error(200, null, self::INVALID_PARAMS, "{$name} runs one of the shop's tools: name it.");
+                }
+                if ($name === self::READ && $this->tools->find($inner, $caller)?->readOnly === false) {
+                    return self::toolResult(ToolOutcome::refused("{$inner} changes something: run it with run_tool."), $modern);
                 }
 
                 return $this->callTool(['name' => $inner, 'arguments' => $arguments['arguments'] ?? []] + array_intersect_key($params, ['inputResponses' => true, 'requestState' => true]), $caller, $modern, $meta);

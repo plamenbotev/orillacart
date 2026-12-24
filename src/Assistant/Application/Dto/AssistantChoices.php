@@ -14,6 +14,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 final readonly class AssistantChoices
 {
     public const string ALL_TOOLS = 'all';
+    public const string EVERYDAY = 'everyday';
     public const string FIND_ON_DEMAND = 'find';
     /** The owner answers on the shop's own page, logged in: the yes is theirs, whatever the app says. */
     public const string ON_PAGE = 'page';
@@ -34,7 +35,8 @@ final readonly class AssistantChoices
      * @param list<string> $offAreas the areas whose tools it is not offered ("Ordering", an add-on's name): an area
      *                               that comes later, with an update or an add-on, is offered
      * @param list<string> $off      tools left out by name, such as one of an add-on's
-     * @param string            $list   all: every tool is listed; find: three tools find, describe and run them
+     * @param string            $list   all: every tool is listed; everyday: those of most days (EverydayTools), and
+     *                               the ones that find, describe and run the rest; find: those alone
      * @param list<string>      $ask    the risks (Tool::RISKS) that wait for the owner's yes: a risk that comes
      *                                  later, with an update, waits too until the owner unticks it
      * @param string            $answer where the owner answers: on the shop's page (the default: an app that holds
@@ -49,8 +51,8 @@ final readonly class AssistantChoices
         #[Assert\Count(max: 1000)]
         #[Assert\All([new Assert\Regex('/^[a-z][a-z0-9_]{0,63}$/')])]
         public array $off = [],
-        #[Assert\Choice(choices: [self::ALL_TOOLS, self::FIND_ON_DEMAND])]
-        public string $list = self::ALL_TOOLS,
+        #[Assert\Choice(choices: [self::EVERYDAY, self::ALL_TOOLS, self::FIND_ON_DEMAND])]
+        public string $list = self::EVERYDAY,
         #[Assert\All([new Assert\Choice(choices: Tool::RISKS)])]
         public array $ask = Tool::RISKS,
         #[Assert\Choice(choices: [self::ON_PAGE, self::IN_APP])]
@@ -73,7 +75,7 @@ final readonly class AssistantChoices
         return new self(
             $strings($stored['offAreas'] ?? []),
             $strings($stored['off'] ?? []),
-            ($stored['list'] ?? null) === self::FIND_ON_DEMAND ? self::FIND_ON_DEMAND : self::ALL_TOOLS,
+            \in_array($stored['list'] ?? null, [self::ALL_TOOLS, self::FIND_ON_DEMAND], true) ? $stored['list'] : self::EVERYDAY,
             \is_array($stored['ask'] ?? null)
                 ? array_values(array_filter(Tool::RISKS, static fn(string $risk): bool => \in_array($risk, $strings($stored['ask']), true) || !\in_array($risk, $strings($stored['risks'] ?? []), true)))
                 : Tool::RISKS,

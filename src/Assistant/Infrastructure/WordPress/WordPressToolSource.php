@@ -77,12 +77,12 @@ final readonly class WordPressToolSource implements ToolSource
                 'category' => ['description' => 'Only products in this category, by its id.', 'type' => 'integer', 'minimum' => 1],
                 'page' => ['type' => 'integer', 'minimum' => 1, 'default' => 1],
                 'per_page' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20],
-            ], [], true),
-            self::tool('create_product', 'Create product', 'Makes a product as a draft, hidden from customers: its name, texts, categories, brands, tags and pictures. Then set its price, stock and shipping with save_product, and put it on sale with publish_product.', $texts, ['name'], false, unasked: 'a draft product nobody but the shop sees; publish_product, which asks, puts it on sale'),
-            self::tool('change_product_content', 'Change product content', 'Changes the name, texts, categories, brands, tags or pictures of a product that is a draft, pending review or in the trash; what is left out stays. status draft restores one from the trash. A product on sale or private changes, or is taken off sale, with publish_product. Price, stock and shipping are save_product\'s.', ['id' => $id, 'status' => ['description' => 'draft keeps it hidden, or restores it from the trash; pending marks it for review.', 'enum' => self::HIDDEN]] + $texts, ['id'], false, unasked: 'a product nobody but the shop sees; publish_product, which asks, changes one customers see'),
-            self::tool('publish_product', 'Publish product', 'Puts a product on sale for customers (publish), makes it private, or takes it back to a draft, with new texts, categories, brands, tags or pictures if given. Changing what a product on sale, a private or a scheduled one says is this too: leave status out and it stays as it is.', ['id' => $id, 'status' => ['description' => 'publish puts it on sale; private shows it only to the shop; draft takes it off sale. Left out, a draft goes on sale, and a product on sale, a private or a scheduled one keeps its state.', 'enum' => self::SHOWN]] + $texts, ['id'], false, Tool::PUBLISHING),
-            self::tool('trash_product', 'Trash product', 'Moves a product to the trash: it is no longer sold or shown; placed orders keep it. It can be restored with change_product_content, status draft.', ['id' => $id], ['id'], false, Tool::DELETING),
-            self::tool('list_categories', 'List categories', 'The product categories, each with its parent, order, layout, picture and how many products it has; nothing changes.', [], [], true),
+            ], [], true, capability: Capability::VIEW_CATALOG),
+            self::tool('create_product', 'Create product', 'Makes a product as a draft, hidden from customers: its name, texts, categories, brands, tags and pictures. Then set its price, stock and shipping with save_product, and put it on sale with publish_product.', $texts, ['name'], false, unasked: 'a draft product nobody but the shop sees; publish_product, which asks, puts it on sale', capability: Capability::CATALOG),
+            self::tool('change_product_content', 'Change product content', 'Changes the name, texts, categories, brands, tags or pictures of a product that is a draft, pending review or in the trash; what is left out stays. status draft restores one from the trash. A product on sale or private changes, or is taken off sale, with publish_product. Price, stock and shipping are save_product\'s.', ['id' => $id, 'status' => ['description' => 'draft keeps it hidden, or restores it from the trash; pending marks it for review.', 'enum' => self::HIDDEN]] + $texts, ['id'], false, unasked: 'a product nobody but the shop sees; publish_product, which asks, changes one customers see', capability: Capability::CATALOG),
+            self::tool('publish_product', 'Publish product', 'Puts a product on sale for customers (publish), makes it private, or takes it back to a draft, with new texts, categories, brands, tags or pictures if given. Changing what a product on sale, a private or a scheduled one says is this too: leave status out and it stays as it is.', ['id' => $id, 'status' => ['description' => 'publish puts it on sale; private shows it only to the shop; draft takes it off sale. Left out, a draft goes on sale, and a product on sale, a private or a scheduled one keeps its state.', 'enum' => self::SHOWN]] + $texts, ['id'], false, Tool::PUBLISHING, capability: Capability::CATALOG),
+            self::tool('trash_product', 'Trash product', 'Moves a product to the trash: it is no longer sold or shown; placed orders keep it. It can be restored with change_product_content, status draft.', ['id' => $id], ['id'], false, Tool::DELETING, capability: Capability::CATALOG),
+            self::tool('list_categories', 'List categories', 'The product categories, each with its parent, order, layout, picture and how many products it has; nothing changes.', [], [], true, capability: Capability::VIEW_CATALOG),
             self::tool('save_category', 'Save category', 'Adds a product category, or changes one when id is given: its name, parent, description, place in the order, layout and picture.', [
                 'id' => $id + ['description' => 'The category to change; left out, one is added.'],
                 'name' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 200],
@@ -91,11 +91,11 @@ final readonly class WordPressToolSource implements ToolSource
                 'order' => ['description' => 'Its place among its siblings: lower comes first.', 'type' => 'integer'],
                 'layout' => ['description' => 'How its products are shown; empty for the shop\'s default.', 'enum' => ['', ...CategoryLayout::LAYOUTS]],
                 'thumbnail_id' => ['description' => 'Its picture from the media library; 0 for none.', 'type' => 'integer', 'minimum' => 0],
-            ], ['name'], false),
-            self::tool('delete_category', 'Delete category', 'Deletes a product category; its products stay, in their other categories.', ['id' => $id], ['id'], false, Tool::DELETING),
+            ], ['name'], false, capability: Capability::CATALOG),
+            self::tool('delete_category', 'Delete category', 'Deletes a product category; its products stay, in their other categories.', ['id' => $id], ['id'], false, Tool::DELETING, capability: Capability::CATALOG),
             self::tool('upload_image', 'Upload image', 'Puts a picture into the media library, from base64 or an address the shop fetches, and answers with its id for create_product, change_product_content and save_category.', InputSchemas::FILE + [
                 'alt' => ['description' => 'What the picture shows, for people who cannot see it.', 'type' => 'string', 'maxLength' => 500],
-            ], ['file_name'], false, unasked: 'a picture in the media library, shown nowhere until a product, category or page has it'),
+            ], ['file_name'], false, unasked: 'a picture in the media library, shown nowhere until a product, category or page has it', capability: Capability::CATALOG),
             ...$this->pages->tools(),
             ...$this->templates->tools(),
             ...$this->layouts->tools(),
@@ -133,10 +133,13 @@ final readonly class WordPressToolSource implements ToolSource
     }
 
     /**
+     * The products' tools ask for the right the catalog's screens and WordPress's own product editor ask for; one that
+     * names none is a full manager's.
+     *
      * @param array<string, array<string, mixed>> $properties
      * @param list<string>                        $required
      */
-    public static function tool(string $name, string $title, string $description, array $properties, array $required, bool $readOnly, ?string $risk = null, ?string $unasked = null): ToolDefinition
+    public static function tool(string $name, string $title, string $description, array $properties, array $required, bool $readOnly, ?string $risk = null, ?string $unasked = null, string $capability = Capability::MANAGE_SHOP): ToolDefinition
     {
         $schema = $properties === [] ? ['type' => 'object'] : ['type' => 'object', 'properties' => $properties];
         if ($required !== []) {
@@ -144,7 +147,7 @@ final readonly class WordPressToolSource implements ToolSource
         }
         $schema['additionalProperties'] = false;
 
-        return new ToolDefinition($name, $title, $description, $schema, $readOnly, !$readOnly && $risk !== null, $readOnly, $risk, self::AREA, Capability::MANAGE_SHOP, unasked: $unasked);
+        return new ToolDefinition($name, $title, $description, $schema, $readOnly, !$readOnly && $risk !== null, $readOnly, $risk, self::AREA, $capability, unasked: $unasked);
     }
 
     /**
@@ -407,6 +410,10 @@ final readonly class WordPressToolSource implements ToolSource
      */
     private function uploadImage(array $arguments): array
     {
+        // The site's media are WordPress's: a role made on Staff roles may edit the catalog and not have them.
+        if (!current_user_can('upload_files')) {
+            throw new \InvalidArgumentException('The key\'s role may not add files to the media library. Use a picture that is there, or ask the owner for a key with the Catalog editor role.');
+        }
         $name = sanitize_file_name(ToolArguments::requiredString($arguments, 'file_name', 200));
         $temporary = $this->files->write($arguments);
         try {

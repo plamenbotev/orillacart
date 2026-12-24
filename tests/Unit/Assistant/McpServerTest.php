@@ -387,11 +387,11 @@ final class McpServerTest extends TestCase
         self::assertCount(1, $this->calls);
     }
 
-    public function testAKeyThatFindsOnDemandIsOfferedThreeToolsThatReachTheRest(): void
+    public function testAKeyThatFindsOnDemandIsOfferedTheToolsThatReachTheRest(): void
     {
         $finder = new Caller(1, 7, false, new AssistantChoices(list: AssistantChoices::FIND_ON_DEMAND));
 
-        self::assertSame(['describe_tool', 'find_tools', 'run_tool'], self::names(self::at($this->modern('tools/list', caller: $finder)->body, 'result', 'tools')));
+        self::assertSame(['describe_tool', 'find_tools', 'run_reading_tool', 'run_tool'], self::names(self::at($this->modern('tools/list', caller: $finder)->body, 'result', 'tools')));
 
         $found = $this->modern('tools/call', ['name' => 'find_tools', 'arguments' => ['words' => 'money']], ['mcp-name' => 'find_tools'], $finder);
         self::assertSame('refund_thing', self::at($found->body, 'result', 'structuredContent', 'tools', 0, 'name'));
@@ -405,6 +405,16 @@ final class McpServerTest extends TestCase
         $risky = $this->modern('tools/call', ['name' => 'run_tool', 'arguments' => ['name' => 'refund_thing', 'arguments' => []]], ['mcp-name' => 'run_tool'], $finder);
         self::assertTrue(self::at($risky->body, 'result', 'isError'), 'run_tool asks first as the tool itself would');
         self::assertCount(1, $this->calls);
+
+        // An app may let the reading one through unasked: it runs nothing that changes.
+        $read = $this->modern('tools/call', ['name' => 'run_reading_tool', 'arguments' => ['name' => 'show_thing', 'arguments' => ['id' => 2]]], ['mcp-name' => 'run_reading_tool'], $finder);
+        self::assertFalse(self::at($read->body, 'result', 'isError'));
+        foreach (['refund_thing', 'rename_thing', 'change_thing'] as $changing) {
+            $refused = $this->modern('tools/call', ['name' => 'run_reading_tool', 'arguments' => ['name' => $changing, 'arguments' => ['name' => 'x']]], ['mcp-name' => 'run_reading_tool'], $finder);
+            self::assertStringContainsString('run it with run_tool', self::textAt($refused->body, 'result', 'content', 0, 'text'));
+        }
+        self::assertCount(2, $this->calls);
+        self::assertSame(['describe_tool', 'find_tools', 'run_reading_tool'], self::names(self::at($this->modern('tools/list', caller: new Caller(1, 7, true, new AssistantChoices(list: AssistantChoices::FIND_ON_DEMAND)))->body, 'result', 'tools')), 'a key that only reads runs no change');
     }
 
     public function testPromptsAndTheShopsOverview(): void
@@ -443,10 +453,10 @@ final class McpServerTest extends TestCase
 
     public function testTheKeysAreasLimitWhatItIsOffered(): void
     {
-        $caller = new Caller(1, 7, false, new AssistantChoices(offAreas: ['Things']));
+        $caller = new Caller(1, 7, false, new AssistantChoices(offAreas: ['Things'], list: AssistantChoices::ALL_TOOLS));
 
         self::assertSame([], self::at($this->modern('tools/list', caller: $caller)->body, 'result', 'tools'));
-        $left = new Caller(1, 7, false, new AssistantChoices(off: ['show_thing']));
+        $left = new Caller(1, 7, false, new AssistantChoices(off: ['show_thing'], list: AssistantChoices::ALL_TOOLS));
         self::assertNotContains('show_thing', self::names(self::at($this->modern('tools/list', caller: $left)->body, 'result', 'tools')));
     }
 
@@ -502,12 +512,13 @@ final class McpServerTest extends TestCase
 
     public function testToolsAreListedInOrderAndAReadOnlyKeySeesOnlyReads(): void
     {
-        $reply = $this->modern('tools/list');
+        $all = new AssistantChoices(list: AssistantChoices::ALL_TOOLS);
+        $reply = $this->modern('tools/list', caller: new Caller(1, 7, false, $all));
         self::assertSame(['change_thing', 'refund_thing', 'rename_thing', 'show_thing'], self::names(self::at($reply->body, 'result', 'tools')));
         self::assertSame(['title' => 'Show thing', 'readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false], self::at($reply->body, 'result', 'tools', 3, 'annotations'));
         self::assertIsInt(self::at($reply->body, 'result', 'ttlMs'));
 
-        $readOnly = $this->modern('tools/list', caller: new Caller(1, 7, true));
+        $readOnly = $this->modern('tools/list', caller: new Caller(1, 7, true, $all));
         self::assertSame(['show_thing'], self::names(self::at($readOnly->body, 'result', 'tools')));
 
         $legacy = $this->send(['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/list'], ['mcp-protocol-version' => '2025-06-18']);

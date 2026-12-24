@@ -165,7 +165,7 @@ export interface AssistantChoices {
 	off_areas: string[];
 	/** Tools left out by name. */
 	off: string[];
-	list: 'all' | 'find';
+	list: 'everyday' | 'all' | 'find';
 	/** The risks that wait for the owner's yes. */
 	ask: string[];
 	/** Where the owner says yes: on the shop's page (logged in), or in the app's own window. */

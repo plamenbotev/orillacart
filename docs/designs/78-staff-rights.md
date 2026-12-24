@@ -74,6 +74,8 @@ look: the three together, checked then, not when the key was made. So:
 **An assistant sees only its tools.** The MCP server lists the tools whose routes the key may call, so an
 order-desk assistant is not shown "change tax rates" to try. The allowances (what it does without asking,
 design 49) stay as they are and apply within that. `Tool::CODE` tools need `extensions`.
+The tools for products' texts, pictures and categories ask for the catalog's right, as WordPress's own product editor
+does (PLAN 1388); a picture is added only by a role that may add to the media library.
 
 **The rest of what acts as staff.** WP-CLI acts as the manager it names, as now. Webhooks and the assistant's
 approval page need what they need today. Shoppers' agents and buyers' links (designs 75, 76) are customers,

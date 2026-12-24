@@ -95,6 +95,12 @@ nothing of customers or payments.
 
 A **read** key is offered only the tools that read, whatever else is ticked.
 
+### How the tools are listed
+
+The shop has more than 300 tools, and an app reads the list before it does anything. A new key lists the everyday
+ones, for orders, products, stock, customers and reports, and the assistant finds the others by itself when you ask
+for something else. Leave it so unless your app sorts through long lists of tools itself, or takes only a few.
+
 ## What it can do
 
 Every screen of the admin has its tools: orders, products, customers, stock, tax, shipping, payments, coupons,

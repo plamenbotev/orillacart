@@ -385,16 +385,23 @@ export function AssistantModal( { apiKey, catalogue, onClose }: Props ) {
 						selected={ choices.list }
 						options={ [
 							{
+								value: 'everyday',
+								label: __(
+									'The everyday ones, and tools that find the others (best for most apps)',
+									'orillacart'
+								),
+							},
+							{
 								value: 'all',
 								label: __(
-									'All of them (Claude and most clients)',
+									'All of them (for an app that sorts through many tools itself)',
 									'orillacart'
 								),
 							},
 							{
 								value: 'find',
 								label: __(
-									'Three tools that find the others (for clients that take few tools)',
+									'Only the tools that find the others (for an app that takes few tools)',
 									'orillacart'
 								),
 							},
@@ -402,7 +409,10 @@ export function AssistantModal( { apiKey, catalogue, onClose }: Props ) {
 						onChange={ ( value ) =>
 							setChoices( {
 								...choices,
-								list: value === 'find' ? 'find' : 'all',
+								list:
+									value === 'find' || value === 'all'
+										? value
+										: 'everyday',
 							} )
 						}
 					/>

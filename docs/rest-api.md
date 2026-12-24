@@ -512,7 +512,7 @@ Chooses what the AI assistant that uses a key is offered, and which risks wait f
 - Body (JSON):
   - `off_areas` (list<string>): at most 100 items; each at most 100 characters
   - `off` (list<string>): at most 1000 items
-  - `list` (string): one of all, find; default 'all'
+  - `list` (string): one of everyday, all, find; default 'everyday'
   - `ask` (list<string>): each one of money, deleting, customers, opening, publishing, changes
   - `answer` (string): one of page, app; default 'page'
   - `allow_minutes` (int): one of 0, 15, 60, 240; default 60

@@ -142,11 +142,14 @@ digest, key and user) then runs once, and a no is told once. It lasts 15 minutes
 sends a made-up key without cookies: "a key the shop has not" means the header arrives, "log in" means it was
 dropped, and the admin says to send `X-OrillaCart-Key` instead.
 
-**Many tools, or a few.** About 250 tools is fine for clients that search their tools, such as Claude, but too
-many for some others. Each key chooses:
-- **All tools** (default): every chosen tool is listed, in a fixed order so clients can cache the list.
-- **Find on demand**: three tools, `find_tools` (by words or area), `describe_tool` and `run_tool`, over the same
-  catalogue.
+**Many tools, or a few.** The list goes to the model before any work: over 300 tools were about 76,000 tokens. Each
+key chooses (PLAN 1390):
+- **The everyday ones** (default): those most days ask for (`EverydayTools`), and the finders over the rest.
+- **All tools**: every chosen tool is listed, in a fixed order so clients can cache the list; for clients that
+  search their tools themselves.
+- **Find on demand**: the finders alone: `find_tools` (by words or area), `describe_tool`, `run_reading_tool` and
+  `run_tool`, over the same catalogue. The reading one refuses a tool that changes something, so an app may let it
+  through as it lets reading tools through.
 
 Each key can also leave out whole areas (reports only, or orders and customers only).
 

@@ -127,8 +127,11 @@ In Shop → Integrations, **Choose…** beside a key (each app you connected has
   Connecting an app again asks for your yes anew, and starts these choices from the defaults.
 - **What it may use**: the shop's areas and each add-on's tools. An area added later is offered until you untick
   it.
-- **How the tools are listed**: all of them (about 230), or three tools that find, describe and run the others,
-  for clients that take few tools.
+- **How the tools are listed**: an app gives the assistant the whole list before any work is done, and there are more
+  than 300. So a new key lists the everyday ones (orders, products, stock, customers, coupons, reports, the shop's
+  pages), and the tools that find, describe and run all the others: `find_tools`, `describe_tool`, `run_reading_tool`
+  for those that only read, `run_tool` for the rest, which asks you as the tool itself would. An add-on's tools are
+  found the same way. Or list all of them, for an app that sorts through many tools itself, or only the finding ones.
 
 A read key is offered only the tools that read, whatever is ticked.
 

@@ -161,9 +161,11 @@ final class InputSchemas
         $words = [];
         foreach ($field->rules as $attribute) {
             $rule = $attribute->newInstance();
+            $before = $schema;
             $schema = self::rule($rule, $schema);
             $message = property_exists($rule, 'message') && \is_string($rule->message) && $rule instanceof Assert\Regex ? $rule->message : null;
-            $word = $message !== null && !str_starts_with($message, 'This value') ? $message : RuleWords::of($attribute);
+            // What the schema now says is not said again in words: every tool's are read before any work is done.
+            $word = $message !== null && !str_starts_with($message, 'This value') ? $message : ($schema === $before ? RuleWords::of($attribute) : '');
             if ($word !== '') {
                 $words[] = $word;
             }

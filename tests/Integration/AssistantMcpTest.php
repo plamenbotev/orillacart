@@ -11,6 +11,8 @@ use OrillaCart\Assistant\Application\Dto\AssistantChoices;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Application\Dto\ToolDefinition;
 use OrillaCart\Assistant\Application\Dto\ToolOutcome;
+use OrillaCart\Assistant\Application\EverydayTools;
+use OrillaCart\Assistant\Application\McpServer;
 use OrillaCart\Assistant\Application\ToolSource;
 use OrillaCart\Assistant\Infrastructure\AddOnToolSource;
 use OrillaCart\Assistant\Infrastructure\WordPress\Hooks\CallApprovalPage;
@@ -40,6 +42,9 @@ use Symfony\Component\Clock\NativeClock;
 final class AssistantMcpTest extends RestTestCase
 {
     use ReadsPaths;
+
+    /** A picture of one dot. */
+    private const string DOT = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC';
 
     /** How the areas of the tools that extensions' routes are begin: "x pages". */
     private const string SCRIPTS = 'x ';
@@ -158,6 +163,66 @@ final class AssistantMcpTest extends RestTestCase
         self::disconnect();
         $this->connect('read');
         self::assertStringContainsString('"readiness"', $shop());
+    }
+
+    public function testACatalogEditorsAssistantKeepsTheProductsAndNothingElse(): void
+    {
+        $this->connect('read_write', [], role: 'orillacart_catalog_editor');
+        $names = self::names(self::at($this->mcp('tools/list'), 'result', 'tools'));
+        foreach (['list_pages', 'publish_page', 'change_template', 'change_page_layout', 'list_customers', 'update_settings'] as $tool) {
+            self::assertNotContains($tool, $names, "{$tool} is not the catalog editor's");
+        }
+        $run = function (string $tool, array $arguments): mixed {
+            $ran = $this->mcp('tools/call', ['name' => $tool, 'arguments' => $arguments]);
+            self::assertFalse(self::at($ran, 'result', 'isError'), $tool . ': ' . wp_json_encode($ran));
+
+            return self::at($ran, 'result', 'structuredContent');
+        };
+
+        $picture = self::at($run('upload_image', ['file_name' => 'dot.png', 'file_base64' => self::DOT]), 'id');
+        $category = self::at($run('save_category', ['name' => 'Editor\'s lamps']), 'id');
+        $product = self::at($run('create_product', ['name' => 'Editor\'s lamp', 'categories' => ['Editor\'s lamps'], 'image_ids' => [$picture]]), 'id');
+        try {
+            $run('change_product_content', ['id' => $product, 'description' => '<!-- wp:paragraph --><p>Warm.</p><!-- /wp:paragraph -->']);
+            self::assertSame('publish', self::at($run('publish_product', ['id' => $product]), 'status'));
+            self::assertSame($product, self::at($run('find_products', ['search' => 'Editor']), 'products', 0, 'id'));
+            self::assertContains($category, array_column(self::arrayOf(self::at($this->mcp('tools/call', ['name' => 'list_categories', 'arguments' => []]), 'result', 'structuredContent')), 'id'));
+            $run('trash_product', ['id' => $product]);
+        } finally {
+            wp_delete_post(self::intOf($product), true);
+            wp_delete_attachment(self::intOf($picture), true);
+        }
+        $run('delete_category', ['id' => $category]);
+        // A role made on Staff roles may have the catalog without the media library.
+        $without = static fn(array $held): array => ['upload_files' => false] + $held;
+        add_filter('user_has_cap', $without);
+        $refused = $this->mcp('tools/call', ['name' => 'upload_image', 'arguments' => ['file_name' => 'dot.png', 'file_base64' => self::DOT]]);
+        remove_filter('user_has_cap', $without);
+        self::assertStringContainsString('may not add files', self::textAt($refused, 'result', 'content', 0, 'text'));
+
+        self::disconnect();
+        $this->connect('read_write', role: 'orillacart_order_desk');
+        $names = self::names(self::at($this->mcp('tools/list'), 'result', 'tools'));
+        self::assertContains('find_products', $names, 'an order desk looks at the catalog');
+        foreach (['create_product', 'publish_product', 'save_category', 'upload_image'] as $tool) {
+            self::assertNotContains($tool, $names, "{$tool} changes it");
+        }
+    }
+
+    public function testANewKeysAssistantStartsWithTheEverydayToolsAndFindsTheRest(): void
+    {
+        $this->connect('read_write', list: new AssistantChoices()->list);
+
+        $tools = self::arrayOf(self::at($this->mcp('tools/list'), 'result', 'tools'));
+
+        self::assertEqualsCanonicalizing([...McpServer::FINDER, ...EverydayTools::NAMES], self::names($tools), 'each is there under its name');
+        self::assertLessThan(60000, \strlen((string) wp_json_encode($tools)), 'about 15,000 tokens');
+        $found = $this->mcp('tools/call', ['name' => 'find_tools', 'arguments' => ['words' => 'nexus']]);
+        self::assertContains('show_nexus_report', array_column(self::arrayOf(self::at($found, 'result', 'structuredContent', 'tools')), 'name'));
+        $run = $this->mcp('tools/call', ['name' => 'run_reading_tool', 'arguments' => ['name' => 'show_status', 'arguments' => []]]);
+        self::assertFalse(self::at($run, 'result', 'isError'), (string) wp_json_encode($run));
+        // One whose name the assistant knows runs without the runner too.
+        self::assertFalse(self::at($this->mcp('tools/call', ['name' => 'show_status', 'arguments' => []]), 'result', 'isError'));
     }
 
     public function testTheSetupIsAToolPerStepThenThePlan(): void
@@ -370,9 +435,8 @@ final class AssistantMcpTest extends RestTestCase
         // save_category changes categories customers see, and asks as a change; this key's owner chose not to be asked about that.
         $this->connect('read_write', array_values(array_diff(Tool::RISKS, [Tool::CHANGES])));
         // A 1x1 PNG.
-        $png = base64_encode((string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', true));
 
-        $image = $this->mcp('tools/call', ['name' => 'upload_image', 'arguments' => ['file_name' => 'dot.png', 'file_base64' => $png, 'alt' => 'A dot']]);
+        $image = $this->mcp('tools/call', ['name' => 'upload_image', 'arguments' => ['file_name' => 'dot.png', 'file_base64' => self::DOT, 'alt' => 'A dot']]);
         self::assertFalse(self::at($image, 'result', 'isError'));
         $imageId = self::at($image, 'result', 'structuredContent', 'id');
         self::assertIsInt($imageId);
@@ -934,13 +998,13 @@ final class AssistantMcpTest extends RestTestCase
     /**
      * @param list<string>|null $ask the risks that wait for the owner's yes, when not all
      */
-    private function connect(string $scope, ?array $ask = null, string $answer = 'app', string $role = 'orillacart_shop_manager'): void
+    private function connect(string $scope, ?array $ask = null, string $answer = 'app', string $role = 'orillacart_shop_manager', string $list = 'all'): void
     {
         $this->actAs('administrator');
         $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Assistant', 'scope' => $scope, 'role' => $role], nonce: true));
         $key = self::textAt($made, 'key');
         // These tests ask in the app's window; the default, the shop's page, has tests of its own.
-        $chosen = $this->request('PUT', '/api-keys/' . self::intOf(self::at($made, 'api_key', 'id')) . '/assistant', ['answer' => $answer] + ($ask === null ? [] : ['ask' => $ask]), nonce: true);
+        $chosen = $this->request('PUT', '/api-keys/' . self::intOf(self::at($made, 'api_key', 'id')) . '/assistant', ['answer' => $answer, 'list' => $list] + ($ask === null ? [] : ['ask' => $ask]), nonce: true);
         self::assertSame(200, $chosen->get_status(), (string) wp_json_encode($chosen->get_data()));
         wp_set_current_user(0);
         $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $key;

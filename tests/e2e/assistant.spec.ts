@@ -96,6 +96,12 @@ test.beforeAll( async ( { requestUtils } ) => {
 		},
 	} );
 	key = { id: made.api_key.id, secret: made.key };
+	// Every tool in the list: a new key's holds the everyday ones, and those that find the rest.
+	await requestUtils.rest( {
+		method: 'PUT',
+		path: `/orillacart/v1/api-keys/${ key.id }/assistant`,
+		data: { list: 'all' },
+	} );
 } );
 
 test.afterAll( async ( { requestUtils } ) => {
