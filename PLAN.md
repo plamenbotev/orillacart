@@ -990,12 +990,12 @@ The trade extension's 30 tests named one shop's customer, products and orders; t
 | ✅ | 682 | P3 | Identity linking: the customer's account lists their agents ([plan](docs/plans/shoppers-agents.md)) | c472165c |
 | ✅ | 683 | P2 | The order capability ([plan](docs/plans/shoppers-agents.md)) | 82c0290b |
 | ✅ | 684 | P2 | Webhooks to the agent ([plan](docs/plans/shoppers-agents.md)) | c033b8d6 |
-| 📝 | 685 | P1 | Agents that pay: design ([plan](docs/plans/shoppers-agents.md)). Written 2026-12-17 as [design 77](docs/designs/77-agents-that-pay.md); waits for the owner's yes before 686–688 are built | |
-| ⬜ | 686 | P1 | Payment handlers in the profile ([plan](docs/plans/shoppers-agents.md)) | |
-| ⬜ | 687 | P1 | Placing the order from the session ([plan](docs/plans/shoppers-agents.md)) | |
-| ⬜ | 688 | P2 | Google Pay ([plan](docs/plans/shoppers-agents.md)) | |
-| ⬜ | 689 | P2 | AP2 mandates ([plan](docs/plans/shoppers-agents.md)) | |
-| ⬜ | 690 | P3 | More payment handlers ([plan](docs/plans/shoppers-agents.md)) | |
+| ➖ | 685 | P1 | Agents that pay: design ([plan](docs/plans/shoppers-agents.md)). Written 2026-12-17 as [design 77](docs/designs/77-agents-that-pay.md); not now (the owner, 2026-12-24): agents do not pay at all until the shop has a userbase and a community; 686–690 wait with it | |
+| ➖ | 686 | P1 | Payment handlers in the profile ([plan](docs/plans/shoppers-agents.md)) | |
+| ➖ | 687 | P1 | Placing the order from the session ([plan](docs/plans/shoppers-agents.md)) | |
+| ➖ | 688 | P2 | Google Pay ([plan](docs/plans/shoppers-agents.md)) | |
+| ➖ | 689 | P2 | AP2 mandates ([plan](docs/plans/shoppers-agents.md)) | |
+| ➖ | 690 | P3 | More payment handlers ([plan](docs/plans/shoppers-agents.md)) | |
 | ➖ | 691 | P3 | ACP: the product feed ([plan](docs/plans/shoppers-agents.md)) | |
 | ➖ | 692 | P3 | ACP's checkout endpoints ([plan](docs/plans/shoppers-agents.md)) | |
 | ✅ | 693 | P3 | Extensions see agents' orders ([plan](docs/plans/shoppers-agents.md)) | 97df25b9 |

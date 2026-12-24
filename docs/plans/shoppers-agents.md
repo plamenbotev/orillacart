@@ -84,17 +84,20 @@ agent sees their prices, addresses and orders.
 
 ## Phase 6: the agent pays, with the buyer's consent proven
 
+**Not now (the owner, 2026-12-24).** Agents do not pay at all until OrillaCart has a userbase and a community: the secure
+choice. The profile offers no payment handler, and completing a session answers with the shop's own checkout.
+
 The step that makes "order it for me" one sentence. It moves money on an agent's request, so it is designed before
 it is built, and each handler is its own switch.
 
 | | # | P | Item |
 | --- | --- | --- | --- |
-| 📝 | 685 | P1 | **Design.** Proposed in [design 77](../designs/77-agents-that-pay.md), not yet approved. What the shop accepts as the buyer's consent (an AP2 mandate it verifies, a wallet's token the buyer approved in the wallet), what it never does without (the shop's terms accepted, the exact total), limits (an order total above the owner's limit escalates to the buyer), 3-D Secure and other challenges (escalation with `continue_url`, the session resumed), fraud signals (`dev.ucp.buyer_ip`, `user_agent`) to the gateway, and how a refund or a dispute reaches the agent (phase 5) |
-| ⬜ | 686 | P1 | **Payment handlers in the profile.** The `payment_handlers` registry from the gateways the owner switched on for agents, filtered by the cart (currency, country, amount), each with its id, version and config; `complete_checkout` takes an instrument only of an advertised handler |
-| ⬜ | 687 | P1 | **Placing the order from the session.** `complete_checkout` with a valid instrument: `complete_in_progress`, `CheckoutService::placeOrder` with the session's cart, buyer and address (as the shop's checkout places one, with its terms and emails), the credential passed to the gateway and never echoed or logged; `completed` with the order, or `requires_escalation` when the gateway asks for the buyer (3-D Secure), or a recoverable message when it declines |
-| ⬜ | 688 | P2 | **Google Pay** (`com.google.pay`) through the shop's Stripe gateway: the handler's config (gateway `stripe`, the publishable key, the merchant's name and country), the token confirmed as a Stripe PaymentMethod |
-| ⬜ | 689 | P2 | **AP2 mandates** (`dev.ucp.common.payment.ap2_mandate`): the mandate verified against the agent's keys, its amount, currency, merchant and expiry checked against the session before anything is charged |
-| ⬜ | 690 | P3 | **More handlers** as gateways offer agent tokens: PayPal's, and Shop Pay's where it opens to other merchants |
+| ➖ | 685 | P1 | **Design.** Proposed in [design 77](../designs/77-agents-that-pay.md), put off by the owner. What the shop accepts as the buyer's consent (an AP2 mandate it verifies, a wallet's token the buyer approved in the wallet), what it never does without (the shop's terms accepted, the exact total), limits (an order total above the owner's limit escalates to the buyer), 3-D Secure and other challenges (escalation with `continue_url`, the session resumed), fraud signals (`dev.ucp.buyer_ip`, `user_agent`) to the gateway, and how a refund or a dispute reaches the agent (phase 5) |
+| ➖ | 686 | P1 | **Payment handlers in the profile.** The `payment_handlers` registry from the gateways the owner switched on for agents, filtered by the cart (currency, country, amount), each with its id, version and config; `complete_checkout` takes an instrument only of an advertised handler |
+| ➖ | 687 | P1 | **Placing the order from the session.** `complete_checkout` with a valid instrument: `complete_in_progress`, `CheckoutService::placeOrder` with the session's cart, buyer and address (as the shop's checkout places one, with its terms and emails), the credential passed to the gateway and never echoed or logged; `completed` with the order, or `requires_escalation` when the gateway asks for the buyer (3-D Secure), or a recoverable message when it declines |
+| ➖ | 688 | P2 | **Google Pay** (`com.google.pay`) through the shop's Stripe gateway: the handler's config (gateway `stripe`, the publishable key, the merchant's name and country), the token confirmed as a Stripe PaymentMethod |
+| ➖ | 689 | P2 | **AP2 mandates** (`dev.ucp.common.payment.ap2_mandate`): the mandate verified against the agent's keys, its amount, currency, merchant and expiry checked against the session before anything is charged |
+| ➖ | 690 | P3 | **More handlers** as gateways offer agent tokens: PayPal's, and Shop Pay's where it opens to other merchants |
 
 ## Phase 7: the other protocol (ACP)
 
@@ -128,7 +131,7 @@ which phase 1 already offers; the checkout API matters again only where a platfo
 3. Phase 5 (683–684): the agent hears about the order. Cheap once 672 exists, and agents ask for it first.
 4. Phase 3 (676–678).
 5. Phase 4 (679–682), after its design.
-6. Phase 6 (685–690), after its design. It needs 672, 673 and 683.
+6. Phase 6 (685–690): not now. It needs 672, 673 and 683, and the owner's yes.
 7. Phases 8 and 9 alongside, and phase 7 only if a platform needs ACP's checkout.
 
 ## Tests each phase adds

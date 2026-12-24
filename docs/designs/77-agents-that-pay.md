@@ -1,6 +1,7 @@
 # 77 · Agents that pay
 
-Status: proposed (2026-12-17), not built. PLAN item 685 (this page); it decides how 686–690 are built. The
+Status: proposed (2026-12-17), not built, and **not now** (the owner, 2026-12-24): agents do not pay at all until
+OrillaCart has a userbase and a community. The buyer pays on the shop's checkout, always. PLAN item 685 (this page); it decides how 686–690 are built. The
 protocol is UCP 2026-08-25: payment handlers, `complete_checkout`, and `dev.ucp.common.payment.ap2_mandate`. The
 phases are in [the plan](../plans/shoppers-agents.md).
 
