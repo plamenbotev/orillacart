@@ -112,8 +112,13 @@ final class AssistantDescriptionsTest extends RestTestCase
                 $arguments['was'] = $pages->show('cart', null)['was'];
                 unset($other['was']);
             }
+            if (\in_array($tool->name, ['change_page', 'publish_page'], true)) {
+                $arguments['was'] = $pages->show('cart', null)['was'];
+            }
             if (isset($arguments['id'])) {
                 $arguments['id'] = match (true) {
+                    // Not the order's number, which is a page's too on a new site, or none's.
+                    \in_array($tool->name, ['show_page', 'change_page', 'publish_page'], true) => $this->cart->ID,
                     str_contains($tool->name, 'gift_card') => $card,
                     str_contains($tool->name, 'product'), $tool->name === 'add_download' => $this->lamp,
                     \is_int($arguments['id']) => $order,

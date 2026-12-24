@@ -139,12 +139,24 @@ mcp() {
     docker exec "$WP" curl -s -u "admin:$PASS" -X POST 'http://localhost/?rest_route=/orillacart/v1/mcp' \
         -H 'Content-Type: application/json' -H 'MCP-Protocol-Version: 2025-06-18' -d "$1"
 }
-tools="$(mcp '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | php -r '$d = json_decode(stream_get_contents(STDIN), true); echo count($d["result"]["tools"] ?? []);')"
-[ "$tools" -gt 200 ] || fail "the MCP server lists $tools tools"
+listed="$(mcp '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | php -r '$d = json_decode(stream_get_contents(STDIN), true); echo implode("\n", array_column($d["result"]["tools"] ?? [], "name"));')"
+# A new connection is listed the everyday tools and the ones that find and run the others (EverydayTools, PLAN 1390).
+for tool in find_tools run_reading_tool run_tool list_orders save_product; do
+    grep -qx "$tool" <<< "$listed" || fail "the MCP server does not list $tool, only: $(tr '\n' ' ' <<< "$listed")"
+done
+tools="$(wp eval --user=admin '
+    $kernel = new OrillaCart\Platform\Kernel(new OrillaCart\Platform\PluginContext(WP_PLUGIN_DIR . "/orillacart/orillacart.php", ORILLACART_VERSION));
+    echo count($kernel->container()->get(OrillaCart\Assistant\Application\AssistantTools::class)
+        ->offered(new OrillaCart\Assistant\Application\Dto\Caller(get_current_user_id(), null, false, new OrillaCart\Assistant\Application\Dto\AssistantChoices())));
+')"
+[ "$tools" -gt 200 ] || fail "the assistant has $tools tools"
+found="$(mcp '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"run_reading_tool","arguments":{"name":"show_status","arguments":{}}}}' \
+    | php -r '$d = json_decode(stream_get_contents(STDIN), true); echo ($d["result"]["isError"] ?? true) ? "no" : "yes";')"
+[ "$found" = yes ] || fail "a tool that is not listed did not run"
 currency="$(mcp '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"show_settings","arguments":{}}}' \
     | php -r '$d = json_decode(stream_get_contents(STDIN), true); echo $d["result"]["structuredContent"]["currency"] ?? "";')"
 [ "$currency" = USD ] || fail "the MCP tool show_settings did not answer with the settings"
-echo "    ${tools} tools"
+echo "    ${tools} tools, $(wc -l <<< "$listed") of them listed to a new connection"
 ability="$(wp eval --user=admin 'echo function_exists("wp_has_ability") ? (wp_has_ability("orillacart/show-settings") ? "yes" : "no") : "none";')"
 [ "$ability" = no ] && fail "the tools are not WordPress abilities"
 [ "$ability" = yes ] && [ "$(wp eval --user=admin 'echo wp_get_ability("orillacart/show-settings")->execute()["currency"] ?? "";')" = USD ] \
