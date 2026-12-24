@@ -420,6 +420,11 @@ remove_all_data() {
         update_option("orillacart_settings", $s);'
 }
 remove_all_data
+# A second copy in a folder of its own, off: deleting it takes its files, and nothing of the shop that runs (PLAN 1394).
+docker exec "$WP" cp -r /var/www/html/wp-content/plugins/orillacart /var/www/html/wp-content/plugins/orillacart-old
+wp plugin uninstall orillacart-old > /dev/null || fail "a second copy of the shop could not be deleted"
+docker exec "$WP" test ! -d /var/www/html/wp-content/plugins/orillacart-old || fail "the second copy's files were left"
+grep -qx 'wp_orillacart_orders' <<< "$(plugin_tables)" || fail "deleting a second copy took the running shop's tables"
 before="$(docker exec "$DB" mysql -uwp -pwp wordpress -N -e 'SHOW TABLES' 2> /dev/null | grep -vc orillacart)"
 wp plugin uninstall orillacart --deactivate > /dev/null
 [ -z "$(plugin_tables)" ] || fail "plugin tables left after uninstall"
