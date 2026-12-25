@@ -321,6 +321,8 @@ final class PackageHostMemoryTest extends TestCase
 
             public function forgetMentioning(string $extension, string $email): void {}
 
+            public function forgetEnded(): void {}
+
             public function forgetExtension(string $extension): void {}
         };
     }

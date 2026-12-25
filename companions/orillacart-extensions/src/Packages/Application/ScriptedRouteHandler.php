@@ -85,9 +85,9 @@ final readonly class ScriptedRouteHandler
 
     /**
      * How long a visitor's answer from the route is kept, and what it depends on besides the request: the
-     * extension's build and settings. Null for a route that keeps none (not public, not GET, or no `cache`).
+     * extension, its build and its settings. Null for a route that keeps none (not public, not GET, or no `cache`).
      *
-     * @return array{int, string}|null seconds, and the extension's part of the key
+     * @return array{int, string, string}|null seconds, the extension, and its build and settings
      */
     public function cached(string $method, string $path): ?array
     {
@@ -98,7 +98,7 @@ final readonly class ScriptedRouteHandler
         [$loaded, $declaration] = $found;
         $seconds = ScriptedRoutes::cacheOf($declaration);
 
-        return $seconds === 0 ? null : [$seconds, $loaded->slug . '|' . md5(Scripts::checksum($loaded->package->runningSource()) . '|' . serialize($loaded->package->settings()))];
+        return $seconds === 0 ? null : [$seconds, $loaded->slug, hash('sha256', Scripts::checksum($loaded->package->runningSource()) . '|' . serialize($loaded->package->settings()))];
     }
 
     /**

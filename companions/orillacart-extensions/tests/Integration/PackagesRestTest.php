@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace OrillaCartExtensions\Tests\Integration;
 
 use OrillaCart\Tests\Integration\RestTestCase;
+use OrillaCartExtensions\Packages\Infrastructure\Database\DatabaseExtensionCache;
+use OrillaCartExtensions\Packages\Infrastructure\Database\KeptValues;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionFailureMail;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionShopperValues;
-use OrillaCartExtensions\Packages\Infrastructure\WordPress\TransientExtensionCache;
 use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
 use Symfony\Component\Clock\NativeClock;
 
@@ -17,6 +18,8 @@ use Symfony\Component\Clock\NativeClock;
  */
 final class PackagesRestTest extends RestTestCase
 {
+    use ExtensionTablesInMySql;
+
     private const string SCRIPT = <<<'OCS'
         extension "greeter" {
           name: "Greeter"
@@ -315,7 +318,7 @@ final class PackagesRestTest extends RestTestCase
         self::assertSame(422, $this->request('POST', '/addons/extensions/greeter/import', ['id' => 'someone'] + $export, nonce: true)->get_status(), 'a replacing file names the extension it replaces');
 
         // A provider's token the old code got with its secrets, and kept.
-        $cache = new TransientExtensionCache(new NativeClock());
+        $cache = new DatabaseExtensionCache(new KeptValues($this->tables(), new NativeClock()));
         $cache->put('greeter', 'token', 'tok_live_1', 3600);
 
         $replaced = $this->data($this->request('POST', '/addons/extensions/greeter/import', $export, nonce: true));

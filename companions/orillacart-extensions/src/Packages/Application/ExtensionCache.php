@@ -14,17 +14,19 @@ interface ExtensionCache
     public function get(string $extension, string $key): mixed;
 
     /**
-     * Keeps the value for at most so many seconds.
-     *
-     * @throws \OrillaCartExtensions\Scripting\Domain\ScriptError when the extension keeps as much as it may already (CacheRoom)
+     * Keeps the value for at most so many seconds: less where the extension keeps as much as it may (HostRules) and
+     * others end later.
      */
     public function put(string $extension, string $key, mixed $value, int $seconds): void;
 
     public function forget(string $extension, string $key): void;
 
-    /** What the extension kept that holds the email of a person erased, the address whole and in any form. */
+    /** What the extension kept, its routes' answers too, that holds the email of a person erased, the address whole and in any form. */
     public function forgetMentioning(string $extension, string $email): void;
 
-    /** Everything the extension kept: on uninstalling. */
+    /** Everything the extension kept, its routes' answers too: on uninstalling. */
     public function forgetExtension(string $extension): void;
+
+    /** What any extension kept whose time is over. */
+    public function forgetEnded(): void;
 }

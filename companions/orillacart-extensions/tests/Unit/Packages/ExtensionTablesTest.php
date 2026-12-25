@@ -34,7 +34,7 @@ final class ExtensionTablesTest extends TestCase
         self::assertSame(Services::on($registry), Services::on($registry));
 
         self::assertCount(1, $given, 'one set of services for a shop');
-        self::assertSame(['packages', 'package_files', 'package_versions', 'extension_runs', 'extension_recordings', 'extension_failures'], $given[0]->names());
+        self::assertSame(['packages', 'package_files', 'package_versions', 'extension_runs', 'extension_recordings', 'extension_failures', 'extension_kept'], $given[0]->names());
         self::assertSame(\dirname(__DIR__, 3) . '/orillacart-extensions.php', $given[0]->file);
     }
 

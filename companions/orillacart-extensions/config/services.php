@@ -47,10 +47,12 @@ use OrillaCartExtensions\Packages\Http\ScriptedRouteAnswers;
 use OrillaCartExtensions\Packages\Http\ScriptedRouteRegistrant;
 use OrillaCartExtensions\Packages\Http\ScriptRoutes;
 use OrillaCartExtensions\Packages\Http\ShopperValuesRoutes;
+use OrillaCartExtensions\Packages\Infrastructure\Database\DatabaseExtensionCache;
 use OrillaCartExtensions\Packages\Infrastructure\Database\DatabaseFailures;
 use OrillaCartExtensions\Packages\Infrastructure\Database\DatabasePackageRepository;
 use OrillaCartExtensions\Packages\Infrastructure\Database\DatabasePackageVersions;
 use OrillaCartExtensions\Packages\Infrastructure\Database\DatabaseRecordings;
+use OrillaCartExtensions\Packages\Infrastructure\Database\DatabaseRouteAnswers;
 use OrillaCartExtensions\Packages\Infrastructure\Database\DatabaseRunLog;
 use OrillaCartExtensions\Packages\Infrastructure\PackageViewSources;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionCaptures;
@@ -58,12 +60,10 @@ use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionFailureMail;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionRunningExtensions;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionShopperValues;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\ScriptedSlots;
-use OrillaCartExtensions\Packages\Infrastructure\WordPress\TransientExtensionCache;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\UploadedAssetFiles;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\WordPressCallerRights;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\WordPressRedirectTargets;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\WordPressRolledBackCaches;
-use OrillaCartExtensions\Packages\Infrastructure\WordPress\WordPressRouteAnswers;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\WordPressSiteWords;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\WordPressWhoAsks;
 use OrillaCartExtensions\Packages\Infrastructure\ZipPackageArchives;
@@ -146,7 +146,7 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(TemplateWords::class, ViewTemplateWords::class);
     $services->alias(AssetFiles::class, UploadedAssetFiles::class);
     $services->alias(ExtensionFrames::class, WordPressExtensionFrames::class);
-    $services->alias(RouteAnswers::class, WordPressRouteAnswers::class);
+    $services->alias(RouteAnswers::class, DatabaseRouteAnswers::class);
     $services->alias(CallerRights::class, WordPressCallerRights::class);
     $services->alias(MainFile::class, OwnPlugin::class);
     $services->alias(SiteWords::class, WordPressSiteWords::class);
@@ -160,7 +160,7 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(Recordings::class, DatabaseRecordings::class);
     $services->alias(Captures::class, OptionCaptures::class);
     $services->alias(ShopperValuesSetting::class, OptionShopperValues::class);
-    $services->alias(ExtensionCache::class, TransientExtensionCache::class);
+    $services->alias(ExtensionCache::class, DatabaseExtensionCache::class);
     // What scripts read as the time is in the shop's timezone (PLAN 851): time.*, a job's "at", a test's "now",
     // and the dates of the extensions' records and fields, read in the shop's zone when they name none (PLAN 1087).
     $services->set(ShopTimeClock::class)->args(['$clock' => service(ClockInterface::class)]);

@@ -201,7 +201,7 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 - cache.forget(key): drops the value kept under the key
 - cache.get(key): the value kept under the key, or null when nothing is or it expired
 - cache.remember(key, seconds, fn() { … }): the value kept under the key; when there is none, what the function gives, kept for so many seconds (null is not kept)
-- cache.set(key, value, seconds): keeps the value (64 KB at most as JSON; money stays money) for up to so many seconds (30 days at most); a value kept is the extension's own, every run reads it; an extension keeps at most 1000 values and 8 MB at a time
+- cache.set(key, value, seconds): keeps the value (64 KB at most as JSON; money stays money) for up to so many seconds (30 days at most); a value kept is the extension's own, every run reads it; an extension keeps at most 1000 values and 8 MB at a time, and past that a new one takes the place of those that end soonest
 
 ### cart
 

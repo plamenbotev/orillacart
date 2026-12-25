@@ -13,7 +13,6 @@ use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Http\Routing\Tool;
 use OrillaCart\Tests\Integration\AtOnce;
 use OrillaCart\Tests\Integration\RestTestCase;
-use OrillaCart\Tests\Integration\SiteWiring;
 use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
 
@@ -455,24 +454,5 @@ final class ScriptedRoutesTest extends RestTestCase
     private static function text(mixed $value): string
     {
         return \is_string($value) ? $value : '';
-    }
-
-
-    public function testARouteKeepsNoMoreAnswersHoweverItsAddressVaries(): void
-    {
-        $answers = new \OrillaCartExtensions\Packages\Infrastructure\WordPress\WordPressRouteAnswers(SiteWiring::get(Shop::class), new \Symfony\Component\Clock\NativeClock());
-        $path = static fn(int $id): string => '/addons/x/capped/items/{id}|' . serialize(['id' => (string) $id]);
-        // Every other {id} a visitor writes is the same route's: 500 answers of it are kept, not 500 for each.
-        for ($id = 1; $id <= 501; ++$id) {
-            $answers->set('capped', $path($id), [], ['status' => 200, 'body' => ['id' => $id]], 60);
-        }
-
-        self::assertSame(['status' => 200, 'body' => ['id' => 500]], $answers->get('capped', $path(500), []));
-        self::assertNull($answers->get('capped', $path(501), []));
-        // Nothing of it stays behind.
-        global $wpdb;
-        self::assertInstanceOf(\wpdb::class, $wpdb);
-        $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '\\_transient\\_%orillacart\\_route\\_%'");
-        wp_cache_flush();
     }
 }

@@ -57,7 +57,7 @@ trait ExtensionTablesInMySql
 
     protected function tearDown(): void
     {
-        foreach (['packages' => 'slug', 'extension_runs' => 'extension', 'extension_recordings' => 'extension', 'extension_failures' => 'extension'] as $table => $column) {
+        foreach (['packages' => 'slug', 'extension_runs' => 'extension', 'extension_recordings' => 'extension', 'extension_failures' => 'extension', 'extension_kept' => 'extension'] as $table => $column) {
             self::site()->query((string) self::site()->prepare('DELETE FROM %i WHERE %i LIKE %s', $this->tables()->database()->table($table), $column, self::site()->esc_like('contract_1314_') . '%'));
         }
         parent::tearDown();

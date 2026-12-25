@@ -11,7 +11,6 @@ use OrillaCart\Extension\Registry;
 use OrillaCart\Shared\Http\Security\RateLimiter;
 use OrillaCart\Tests\Fixtures\Extension\LimitsInMemory;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedFieldColumn;
-use OrillaCartExtensions\Packages\Application\CacheRoom;
 use OrillaCartExtensions\Packages\Application\Dto\ScriptResponse;
 use OrillaCartExtensions\Packages\Application\ExtensionCache;
 use OrillaCartExtensions\Packages\Application\ExtensionLimits;
@@ -77,37 +76,6 @@ final class HostEdgesTest extends TestCase
         self::assertSame('YT8-', $context->call('base64.encode', ['a?>', true]));
         $this->expectExceptionMessage('for_urls is true or false, not "url"');
         $context->call('base64.encode', ['a?>', 'url']);
-    }
-
-    public function testAnExtensionsCacheHasABound(): void
-    {
-        $ledger = [];
-        for ($i = 0; $i < HostRules::CACHE_KEYS; ++$i) {
-            $ledger = CacheRoom::taken($ledger, 'k' . $i, 100, 2000, 1000);
-        }
-        self::assertCount(HostRules::CACHE_KEYS, $ledger);
-        // A key it keeps already is kept again, in the place of what it held.
-        self::assertSame([3000, 50], CacheRoom::taken($ledger, 'k7', 50, 3000, 1000)['k7']);
-        try {
-            CacheRoom::taken($ledger, 'one-more', 100, 2000, 1000);
-            self::fail('A key more than the most was kept.');
-        } catch (ScriptError $e) {
-            self::assertStringContainsString('keeps 1000 values already', $e->getMessage());
-        }
-        // What expired is no longer counted.
-        self::assertSame(['one-more' => [5000, 100]], CacheRoom::taken($ledger, 'one-more', 100, 5000, 2000));
-
-        $full = [];
-        for ($i = 0; $i < 128; ++$i) {
-            $full = CacheRoom::taken($full, 'big' . $i, HostRules::CACHE_BYTES, 2000, 1000);
-        }
-        try {
-            CacheRoom::taken($full, 'big-more', 1, 2000, 1000);
-            self::fail('A byte more than the most was kept.');
-        } catch (ScriptError $e) {
-            self::assertStringContainsString('may keep 8388608 in all', $e->getMessage());
-        }
-        self::assertSame(['a' => [5, 6]], CacheRoom::read(['a' => [5, 6], 'b' => 'x', 3 => [1, 2], 'c' => ['1', 2]]));
     }
 
     /** @return iterable<string, array{mixed, string}> */

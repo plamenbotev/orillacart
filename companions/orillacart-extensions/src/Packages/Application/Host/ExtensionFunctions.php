@@ -41,7 +41,7 @@ final readonly class ExtensionFunctions implements HostNamespace
                 $this->cache->put($c->grant->extension, HostRules::cacheKey($key), HostRules::cacheValue($value), HostRules::cacheSeconds($seconds));
 
                 return null;
-            }, 3, 3, 'cache.set(key, value, seconds): keeps the value (64 KB at most as JSON; money stays money) for up to so many seconds (30 days at most); a value kept is the extension\'s own, every run reads it; an extension keeps at most 1000 values and 8 MB at a time', null, HostFunction::QUERY, writes: true, takesValues: true),
+            }, 3, 3, 'cache.set(key, value, seconds): keeps the value (64 KB at most as JSON; money stays money) for up to so many seconds (30 days at most); a value kept is the extension\'s own, every run reads it; an extension keeps at most 1000 values and 8 MB at a time, and past that a new one takes the place of those that end soonest', null, HostFunction::QUERY, writes: true, takesValues: true),
             new HostFunction('cache.forget', function (Context $c, mixed $key): null {
                 $this->cache->forget($c->grant->extension, HostRules::cacheKey($key));
 

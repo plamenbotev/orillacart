@@ -13,16 +13,16 @@ namespace OrillaCartExtensions\Packages\Application;
 interface RouteAnswers
 {
     /**
-     * @param string                $scope the extension's part of the key (ScriptedRouteHandler::cached())
+     * @param string                  $build what the extension's answers depend on (ScriptedRouteHandler::cached())
      * @param array<array-key, mixed> $query
      *
      * @return array{status: int, body: array<string, mixed>}|null
      */
-    public function get(string $scope, string $path, array $query): ?array;
+    public function get(string $extension, string $build, string $path, array $query): ?array;
 
     /**
      * @param array<array-key, mixed>                          $query
      * @param array{status: int, body: array<string, mixed>} $answer
      */
-    public function set(string $scope, string $path, array $query, array $answer, int $seconds): void;
+    public function set(string $extension, string $build, string $path, array $query, array $answer, int $seconds): void;
 }

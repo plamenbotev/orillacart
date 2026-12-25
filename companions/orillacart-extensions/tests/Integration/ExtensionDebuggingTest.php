@@ -15,6 +15,8 @@ use OrillaCartExtensions\Packages\Application\ExtensionWork;
  */
 final class ExtensionDebuggingTest extends RestTestCase
 {
+    use ExtensionTablesInMySql;
+
     private const array FILES = [
         'main.ocs' => <<<'OCS'
             extension "dbg" { name: "Debugged" }
@@ -157,7 +159,7 @@ final class ExtensionDebuggingTest extends RestTestCase
     /** PLAN 1006: a secret setting a run logs or puts in its error shows as dots in the run's log and the shop's. */
     public function testASecretARunLogsOrFailsWithIsNotWrittenAnywhere(): void
     {
-        $this->expectOutputRegex('/^(?![\s\S]*(?:tok-secret-1|c2hvcDp0b2stc2VjcmV0LTE))[\s\S]*Extension dbg: using •••[\s\S]*failed: refused with •••/');
+        $this->expectOutputRegex('/^(?![\s\S]*(?:tok-secret-1|c2hvcDp0b2stc2VjcmV0LTE))[\s\S]*Extension dbg: using •••[\s\S]*failed \(route GET \/leak\): refused with •••/');
         self::assertSame(200, $this->request('POST', '/addons/extensions/dbg/enable', ['grant' => []], nonce: true)->get_status());
 
         $console = (string) wp_json_encode($this->data($this->request('POST', '/addons/extensions/dbg/run', ['function' => 'leak', 'arguments' => []], nonce: true)), JSON_UNESCAPED_UNICODE);
@@ -248,8 +250,7 @@ final class ExtensionDebuggingTest extends RestTestCase
         $container = self::kernel()->container();
         $store = $container->get(\OrillaCart\Records\Application\ObjectStore::class);
         self::assertInstanceOf(\OrillaCart\Records\Application\ObjectStore::class, $store);
-        // The cache keeps nothing of its own: this one reads what the shop's wrote.
-        $cache = new \OrillaCartExtensions\Packages\Infrastructure\WordPress\TransientExtensionCache(new \Symfony\Component\Clock\NativeClock());
+        $cache = new \OrillaCartExtensions\Packages\Infrastructure\Database\DatabaseExtensionCache(new \OrillaCartExtensions\Packages\Infrastructure\Database\KeptValues($this->tables(), new \Symfony\Component\Clock\NativeClock()));
         [$theirs, $others] = self::saved($container, static fn(): array => [
             $store->create(\OrillaCart\Records\Domain\RecordOwner::plugin('extensions', 'dbg'), 'lead', ['email' => 'Erased.Person@example.com', 'note' => 'asked for a quote'], []),
             $store->create(\OrillaCart\Records\Domain\RecordOwner::plugin('extensions', 'dbg'), 'lead', ['email' => 'xerased.person@example.com'], []),
@@ -300,7 +301,7 @@ final class ExtensionDebuggingTest extends RestTestCase
     public function testALiveCaptureRecordsTheNextRunsAndEnds(): void
     {
         // The run that fails is the extension's failure, logged as any is.
-        $this->expectOutputRegex('/The extension "dbg" failed: too much: 18/');
+        $this->expectOutputRegex('/The extension "dbg" failed \(route GET \/price\): too much: 18/');
         self::assertSame(200, $this->request('POST', '/addons/extensions/dbg/enable', ['grant' => []], nonce: true)->get_status());
         $armed = $this->request('POST', '/addons/extensions/dbg/capture', ['what' => 'route', 'runs' => 2, 'minutes' => 5], nonce: true);
         self::assertSame(200, $armed->get_status(), (string) wp_json_encode($armed->get_data()));

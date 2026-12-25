@@ -98,6 +98,19 @@ final readonly class ExtensionTables implements HoldsSecrets
         )',
         7 => 'UPDATE {packages} SET state = \'disabled\', granted = \'[]\', revision = revision + 1 WHERE state = \'stopped\'',
         8 => 'ALTER TABLE {packages} DROP COLUMN failures, DROP COLUMN last_problem',
+        // What `cache.*` and routes with `cache` keep (KeptValues): a row for each key, a fixed number for each area.
+        9 => 'CREATE TABLE IF NOT EXISTS {extension_kept} (
+            extension VARCHAR(40) NOT NULL,
+            area VARCHAR(32) NOT NULL,
+            hash CHAR(64) NOT NULL,
+            name VARCHAR(200) NOT NULL,
+            value LONGTEXT NOT NULL,
+            bytes INT NOT NULL,
+            ends_at DATETIME NOT NULL,
+            PRIMARY KEY (extension, area, hash),
+            INDEX extension_kept_room (extension, area, ends_at, bytes),
+            INDEX extension_kept_end (ends_at)
+        )',
     ];
 
     public function __construct(private Database $database, private Registry $registry) {}

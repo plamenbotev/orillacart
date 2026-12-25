@@ -36,8 +36,9 @@ payment gateway's runs take from the whole, half of it for one caller (`HourlyQu
 **A read the route keeps.** `cache: seconds` (up to 3 600) on a public GET route answers a visitor from what an
 earlier one got, by path, parameters and query (in any order), language, currency, the extension's build and
 settings, and the search index's generation, so a product changed is answered anew. Guests only (a signed-in
-caller's answer may be theirs: group prices, their account), and only answers that went well. Kept in the object
-cache, or transients without one. Guests are priced at the shop's address, so no visitor's address is in the key.
+caller's answer may be theirs: group prices, their account), and only answers that went well. Kept in a table
+of the extensions' own, 500 answers and 8 MB for each route: a new one takes the place of those that end soonest, so
+no run of made-up addresses fills the database. Guests are priced at the shop's address, so no visitor's address is in the key.
 `X-OrillaCart-Cache: hit|miss` says which.
 
 **Failures stop no extension.** A visitor who finds the input a public route breaks on can send it as often as they

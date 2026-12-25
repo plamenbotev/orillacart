@@ -179,6 +179,8 @@ final class ScriptTestsTest extends TestCase
 
             public function forgetMentioning(string $extension, string $email): void {}
 
+            public function forgetEnded(): void {}
+
             public function forgetExtension(string $extension): void {}
         };
         $catalog = HostCatalog::of([...new Builtins()->functions(), ...new ExtensionFunctions($shopCache, new NullLogger(), static fn(): never => throw new \LogicException('the shop\'s settings'))->functions()]);

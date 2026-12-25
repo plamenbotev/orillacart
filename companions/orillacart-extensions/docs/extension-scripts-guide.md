@@ -1730,7 +1730,7 @@ March.
 **Keeping things for a while.** `cache.set(key, value, seconds)` keeps a value for the extension (64 KB at most as
 JSON, 30 days at most), `cache.get(key)` reads it (null when gone), `cache.forget(key)` drops it and
 `cache.remember(key, seconds, fn() { … })` gives the kept value or keeps what the closure makes (and answers it
-as it is kept, so the first run reads what every later one will): a provider's access token, a rate table for an hour. Each extension has its own keys; uninstalling forgets them. An extension keeps at most 1000 values and 8 MB at a time; past that `cache.set` is an error until some expire or are forgotten, so keep under keys that repeat (a postcode, a product id), not one per request.
+as it is kept, so the first run reads what every later one will): a provider's access token, a rate table for an hour. Each extension has its own keys; uninstalling forgets them. An extension keeps at most 1000 values and 8 MB at a time; past that a new one takes the place of those that end soonest, so a value may be gone before its time: keep nothing here that cannot be made again (that is what `objects` are for), and keep under keys that repeat (a postcode, a product id), not one per request.
 
 **Another service's data on a page.** Do not ask the service while a shopper waits: a slow one slows the page, a run
 has five calls, an extension 500 an hour, and one visitor a fifth of those. Ask on a schedule, keep what you need as objects, and let the view read

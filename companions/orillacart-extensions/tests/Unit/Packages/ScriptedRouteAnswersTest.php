@@ -136,14 +136,14 @@ final class ScriptedRouteAnswersTest extends TestCase
             /** @var array<string, array{status: int, body: array<string, mixed>}> */
             private array $kept = [];
 
-            public function get(string $scope, string $path, array $query): ?array
+            public function get(string $extension, string $build, string $path, array $query): ?array
             {
-                return $this->kept[serialize([$scope, $path, $query])] ?? null;
+                return $this->kept[serialize([$extension, $build, $path, $query])] ?? null;
             }
 
-            public function set(string $scope, string $path, array $query, array $answer, int $seconds): void
+            public function set(string $extension, string $build, string $path, array $query, array $answer, int $seconds): void
             {
-                $this->kept[serialize([$scope, $path, $query])] = $answer;
+                $this->kept[serialize([$extension, $build, $path, $query])] = $answer;
             }
         };
         $handler = new ScriptedRouteHandler(new ScriptedRoutes($service), new ScriptRunner($scripts, $service, new NullLogger(), new ImmediateTransactions(), $clock));
