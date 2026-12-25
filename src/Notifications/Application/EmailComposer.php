@@ -59,8 +59,9 @@ final readonly class EmailComposer
 
         $previewing = $this->previews->trial() !== null;
         $named = array_values(array_unique([...$layout->values(), ...EmailText::values($foot ?? '')]));
+        $places = array_unique([...$layout->places(), ...$message->needs->places]);
         [$values, $parts] = $this->drawn(
-            [...array_values(array_filter($named, static fn(string $name): bool => isset($message->values[$name]))), ...array_map(static fn(string $place): string => "to_{$place}", $layout->places())],
+            [...array_values(array_filter($named, static fn(string $name): bool => isset($message->values[$name]))), ...array_map(static fn(string $place): string => "to_{$place}", $places)],
             array_values(array_filter($named, static fn(string $name): bool => str_contains($name, '.'))),
             $previewing ? $message->parts : array_values(array_intersect($layout->parts(), $message->parts)),
             $context,
@@ -71,10 +72,14 @@ final readonly class EmailComposer
             $this->previews->drew($parts);
         }
 
-        $html = new EmailHtml($look, $values, $parts, $this->site->imageUrl(...));
+        $linked = [];
+        $html = new EmailHtml($look, $values, $parts, $this->site->imageUrl(...), static function (string $place) use (&$linked): void {
+            $linked[] = $place;
+        });
         $subject = EmailText::filled($layout->subject, static fn(string $name): ?string => isset($values[$name]) ? EmailText::words($values[$name]) : null) ?? '';
         $context['subject'] = trim((string) preg_replace('/\s+/u', ' ', $subject));
         $context['body'] = $html->of($layout->pieces);
+        $context['body'] .= $html->of($this->wording->missingButtons($message, $linked));
         $context['look']['foot'] = $foot === null ? null : $html->text($foot);
 
         return [$context['subject'], $this->templates->render(self::FRAME, $context)];

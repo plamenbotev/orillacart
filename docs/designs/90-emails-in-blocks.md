@@ -45,8 +45,9 @@ cannot be without. An email nobody changed is made from there each time, so it f
 reader's language. Resetting an email goes back to it.
 
 **What cannot be left out** is put back at the end where it is missing: the terms in an order's confirmation, the code
-in a gift card, the link in an email whose purpose is its link. The editor says so before saving. The link out of the
-newsletter is in the frame, which no email changes.
+in a gift card, the link in an email whose purpose is its link. The editor flags omissions in the layout before saving.
+The preview and the email itself count links once the pieces are drawn. A missing picture or a button with no words
+for this reader cannot stand in for a required link. The link out of the newsletter is in the frame, which no email changes.
 
 ## Other languages
 

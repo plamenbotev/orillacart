@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Notifications\Application\Messages;
 
 use OrillaCart\Notifications\Domain\EmailRuleViolation;
-use OrillaCart\Notifications\Domain\Layout\ButtonPiece;
 use OrillaCart\Notifications\Domain\Layout\EmailLayout;
-use OrillaCart\Notifications\Domain\Layout\EmailPiece;
 use OrillaCart\Notifications\Domain\Layout\PartPiece;
 use OrillaCart\Notifications\Domain\Layout\PicturePiece;
 use OrillaCart\Notifications\Domain\Layout\TextPiece;
@@ -95,35 +93,16 @@ final readonly class EmailMessage
         }
     }
 
-    /** The email with what it cannot be without put back at its end. */
-    public function complete(EmailLayout $layout, Translations $words): EmailLayout
+    /** Put back the required values and parts. Only the drawn email tells which links were kept. */
+    public function complete(EmailLayout $layout): EmailLayout
     {
-        foreach ($this->missing($layout, $words) as $piece) {
-            $layout = $layout->with($piece);
+        foreach (array_diff($this->needs->values, $layout->values()) as $value) {
+            $layout = $layout->with(new TextPiece('{' . $value . '}'));
+        }
+        foreach (array_diff($this->needs->parts, $layout->parts()) as $part) {
+            $layout = $layout->with(new PartPiece($part));
         }
 
         return $layout;
-    }
-
-    /** @return list<EmailPiece> */
-    private function missing(EmailLayout $layout, Translations $words): array
-    {
-        $missing = [];
-        foreach (array_diff($this->needs->values, $layout->values()) as $value) {
-            $missing[] = new TextPiece('{' . $value . '}');
-        }
-        $places = array_diff($this->needs->places, $layout->places());
-        if ($places !== []) {
-            foreach ($this->draft($words)->all() as $piece) {
-                if ($piece instanceof ButtonPiece && \in_array($piece->leads->place, $places, true)) {
-                    $missing[] = $piece;
-                }
-            }
-        }
-        foreach (array_diff($this->needs->parts, $layout->parts()) as $part) {
-            $missing[] = new PartPiece($part);
-        }
-
-        return $missing;
     }
 }

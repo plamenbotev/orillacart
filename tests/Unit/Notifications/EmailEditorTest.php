@@ -18,6 +18,7 @@ use OrillaCart\Extension\Data\StoreDeclaration;
 use OrillaCart\Extension\Notifications\EmailPart;
 use OrillaCart\Extension\Notifications\ShownEmail;
 use OrillaCart\Geography\Application\Dto\AddressData;
+use OrillaCart\Notifications\Application\Dto\Email;
 use OrillaCart\Notifications\Application\Dto\EmailItemView;
 use OrillaCart\Notifications\Application\Dto\EmailPartView;
 use OrillaCart\Notifications\Application\Dto\EmailValueView;
@@ -178,6 +179,65 @@ final class EmailEditorTest extends TestCase
         self::assertStringContainsString('A note from the shop to the customer.', $this->editor->preview('customer-note', new PreviewEmail('Note', $empty))->html);
         self::assertStringContainsString('E-book', $this->editor->preview('order-received', new PreviewEmail('Order', $empty))->html);
         self::assertStringNotContainsString('E-book', $this->editor->preview('order-shipped', new PreviewEmail('Order', $empty))->html, 'what the shop may leave out stays out');
+    }
+
+    public function testDeletingThePictureThatLedToPaymentBringsBackThePayButton(): void
+    {
+        $picture = ['type' => 'picture', 'image' => 5, 'alt' => 'Try again', 'to' => 'pay'];
+        $this->editor->save('order-failed', new SaveEmail('Payment', [
+            ['type' => 'columns', 'columns' => [[['type' => 'text', 'text' => 'Try again']], [$picture]]],
+        ]), 7);
+        $write = fn(): Email => $this->shop->writer->write('order-failed', 'ada@example.com', null, ['receipt_url' => 'https://shop.test/receipt']);
+        $link = 'https://shop.test/receipt#pay';
+        $before = $write();
+        self::assertSame(1, substr_count($before->html, $link));
+        self::assertStringNotContainsString('Pay now', $before->html);
+
+        $this->shop->site->pictures = [];
+        $after = $write();
+        self::assertSame(1, substr_count($after->html, $link));
+        self::assertStringContainsString('>Pay now</a>', $after->html);
+        self::assertStringContainsString($link, $after->text);
+    }
+
+    public function testAConfirmationButtonWithNothingToSayStillLeavesTheLinkInTheReadersLanguage(): void
+    {
+        $this->speaksGerman();
+        $this->shop->words['de_DE'] = ['Choose your password' => 'Passwort wählen'];
+        $this->editor->save('account-confirm', new SaveEmail('Account', [
+            ['type' => 'button', 'text' => '{guest_orders}', 'to' => 'link'],
+        ]), 7);
+        $link = 'https://shop.test/confirm';
+        $email = $this->shop->writer->write('account-confirm', 'ada@example.com', 'de_DE', ['link' => $link, 'guest_orders' => false]);
+
+        self::assertStringContainsString('>Passwort wählen</a>', $email->html);
+        self::assertSame(1, substr_count($email->html, $link));
+        self::assertStringContainsString($link, $email->text);
+    }
+
+    public function testOneWorkingLinkIsEnoughWhenAnotherPictureIsGone(): void
+    {
+        $this->editor->save('account-confirm', new SaveEmail('Account', [
+            ['type' => 'picture', 'image' => 6, 'to' => 'link'],
+            ['type' => 'button', 'text' => 'Continue', 'to' => 'link', 'link' => true],
+        ]), 7);
+        $link = 'https://shop.test/confirm';
+        $email = $this->shop->writer->write('account-confirm', 'ada@example.com', null, ['link' => $link]);
+
+        self::assertStringContainsString('>Continue</a>', $email->html);
+        self::assertSame(1, substr_count($email->html, $link));
+    }
+
+    public function testThePreviewRestoresOnlyTheMissingDestinationWhenTwoAreRequired(): void
+    {
+        $preview = $this->editor->preview('account-exists', new PreviewEmail('Account', [
+            ['type' => 'button', 'text' => 'Sign in', 'to' => 'login'],
+            ['type' => 'picture', 'image' => 6, 'to' => 'password'],
+        ]));
+
+        self::assertStringContainsString('>Sign in</a>', $preview->html);
+        self::assertStringNotContainsString('>Log in</a>', $preview->html);
+        self::assertSame(1, substr_count($preview->html, '>Set a new password</a>'));
     }
 
     public function testWhatExtensionsKeepOnTheOrderIsAValueOfItsEmails(): void

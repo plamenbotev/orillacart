@@ -7,6 +7,7 @@ namespace OrillaCart\Notifications\Application;
 use OrillaCart\Notifications\Application\Messages\EmailMessage;
 use OrillaCart\Notifications\Domain\EditedEmails;
 use OrillaCart\Notifications\Domain\EmailRuleViolation;
+use OrillaCart\Notifications\Domain\Layout\ButtonPiece;
 use OrillaCart\Notifications\Domain\Layout\EmailLayout;
 use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Shared\Lifecycle\Languages;
@@ -41,7 +42,30 @@ final readonly class EmailWording
         $kept = $translated === null ? $this->kept($message) : [];
         $provided = $this->provided($message);
 
-        return $message->complete($layout->withTexts(static fn(string $text): string => $translated[$text] ?? $kept[EmailTranslations::field($text)] ?? $provided[$text] ?? $text), $this->words);
+        return $message->complete($layout->withTexts(static fn(string $text): string => $translated[$text] ?? $kept[EmailTranslations::field($text)] ?? $provided[$text] ?? $text));
+    }
+
+    /**
+     * A picture can be gone and a button's words empty. Restore only the places nothing still leads to.
+     *
+     * @param list<string> $linked places the reader can reach
+     *
+     * @return list<ButtonPiece>
+     */
+    public function missingButtons(EmailMessage $message, array $linked): array
+    {
+        $missing = array_diff($message->needs->places, $linked);
+        if ($missing === []) {
+            return [];
+        }
+        $buttons = [];
+        foreach ($message->draft($this->words)->all() as $piece) {
+            if ($piece instanceof ButtonPiece && \in_array($piece->leads->place, $missing, true)) {
+                $buttons[] = $piece;
+            }
+        }
+
+        return $buttons;
     }
 
     /**
