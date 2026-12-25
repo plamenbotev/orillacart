@@ -73,8 +73,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         $page = ['product' => $this->page->product(), 'category' => $this->page->category()];
 
         // What the shop's blocks and classes look like, then the theme over it, whose styles the page's script puts in.
-        $blocks = $themed ? self::styleUrl('wp-block-library') : null;
-        $styles = $themed ? ($blocks === null ? '' : \sprintf('<link rel="stylesheet" href="%s">', esc_url($blocks))) . self::THEME_PLACE . '<style>' . self::THEMED . '</style>' : '';
+        $styles = $themed ? self::link('wp-block-library') . self::THEME_PLACE . '<style>' . self::THEMED . '</style>' : '';
 
         // The page names the scripts and its script fetches them, so the browser keeps them for the next page.
         $fetched = $this->fetched($extension, $files);
@@ -82,7 +81,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
 
         // Other sites' pages and pictures show in no frame on the checkout.
         $embeds = $checkout ? [] : $this->assets->embeds($extension);
-        $document = $this->page($extension, $html, $files, ($fetched === [] ? '' : self::SCRIPTS_PLACE) . $styles, '', $given, $embeds);
+        $document = $this->page($extension, $html, $this->sheets($extension, $files), ($fetched === [] ? '' : self::SCRIPTS_PLACE) . $styles, '', $given, $embeds);
         $more = ($themed ? ' data-orillacart-theme' : '') . ($checkout ? ' data-place="checkout"' . ($this->assets->allows($extension, CartFunctions::PERMISSION) ? '' : ' data-cart="closed"') : '');
         $frame = $this->frame($extension, $document, $title, $name, '', $fetched, $embeds, $more);
 
@@ -197,32 +196,105 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
 
     public function document(string $extension, string $html, array $files = []): string
     {
-        $styles = '';
-        foreach (self::STYLES as $handle) {
-            $url = self::styleUrl($handle);
-            if ($url !== null) {
-                $styles .= \sprintf('<link rel="stylesheet" href="%s">', esc_url($url));
-            }
-        }
+        $styles = implode('', array_map(self::link(...), self::STYLES));
 
-        return $this->page($extension, $html, $files, $styles, 'wp-core-ui', ['scripts' => array_values($this->scripts($extension, $files))], $this->assets->embeds($extension));
+        return $this->page($extension, $html, $this->sheets($extension, $files), $styles, 'wp-core-ui', ['scripts' => array_values($this->scripts($extension, $files))], $this->assets->embeds($extension));
+    }
+
+    public function previewed(string $extension, string $html, array $files, string $place, bool $themed, array $embeds): string
+    {
+        $styles = match (true) {
+            $place === self::IN_THE_ADMIN => implode('', array_map(self::link(...), self::STYLES)),
+            $place === self::IN_AN_EMAIL, !$themed => '',
+            default => self::link('wp-block-library') . $this->theme(),
+        };
+        $sheets = '';
+        foreach ($files as $file) {
+            $css = str_ends_with($file, '.css') ? $this->assets->content($extension, $file) : null;
+            $sheets .= $css === null ? '' : self::style($this->withPictures($extension, $file, $css));
+        }
+        $given = ['scripts' => array_values($this->scripts($extension, $files))]
+            + ($place === self::ON_THE_SHOP ? ['page' => ['product' => null, 'category' => null]] : []);
+
+        return $this->page($extension, $html, $sheets, $styles, $place === self::IN_THE_ADMIN ? 'wp-core-ui' : '', $given, $embeds);
     }
 
     /**
-     * The document of a frame: the styles it wears, the extension's own, and the shop's script with what it starts.
-     * A stylesheet is loaded from the address it is served at.
-     *
-     * @param list<string>         $files
-     * @param array<string, mixed> $more  what else the shop's script is given: the scripts, or what it says without them
-     * @param list<string>         $embeds the other sites whose pictures and films it may show
+     * The theme as its settings say it: no page of the shop is around a preview, whose script would read it from there.
+     * A theme without such settings shows the browser's own look.
      */
-    private function page(string $extension, string $html, array $files, string $styles, string $class, array $more, array $embeds): string
+    private function theme(): string
+    {
+        $values = '';
+        foreach ([
+            'text' => ['color', 'text'], 'background' => ['color', 'background'], 'font' => ['typography', 'fontFamily'],
+            'size' => ['typography', 'fontSize'], 'line' => ['typography', 'lineHeight'],
+            'link' => ['elements', 'link', 'color', 'text'], 'heading' => ['elements', 'heading', 'color', 'text'],
+            'heading-font' => ['elements', 'heading', 'typography', 'fontFamily'], 'heading-weight' => ['elements', 'heading', 'typography', 'fontWeight'],
+            'button' => ['elements', 'button', 'color', 'background'], 'button-text' => ['elements', 'button', 'color', 'text'],
+            'button-radius' => ['elements', 'button', 'border', 'radius'],
+        ] as $name => $path) {
+            $value = wp_get_global_styles($path);
+            // A plain value of CSS; a map (a corner each) or one of another shape is left out.
+            if ((\is_string($value) || \is_int($value) || \is_float($value)) && preg_match('/^[\w\s.,#%()\'"+*\/-]+\z/', (string) $value) === 1) {
+                $values .= "--oc-theme-{$name}:{$value};";
+            }
+        }
+
+        return self::style(wp_get_global_stylesheet()) . self::style(":root{{$values}}" . self::THEMED);
+    }
+
+    /** CSS in the document itself: nothing in it ends the element that holds it. */
+    private static function style(string $css): string
+    {
+        return '<style>' . preg_replace('~</(?=style)~i', '<\\/', $css) . '</style>';
+    }
+
+    /** A stylesheet with the extension's own pictures in it, as a preview has none of them at an address. */
+    private function withPictures(string $extension, string $sheet, string $css): string
+    {
+        $folder = str_contains($sheet, '/') ? \dirname($sheet) . '/' : '';
+
+        return (string) preg_replace_callback('/url\(\s*(["\']?)([a-z0-9_.\/-]+\.svg)\1\s*\)/i', function (array $found) use ($extension, $folder): string {
+            $picture = $this->assets->content($extension, $folder . $found[2]);
+
+            return $picture === null ? $found[0] : 'url("data:image/svg+xml;base64,' . base64_encode($picture) . '")';
+        }, $css);
+    }
+
+    /**
+     * The extension's stylesheets, each loaded from the address it is served at.
+     *
+     * @param list<string> $files
+     */
+    private function sheets(string $extension, array $files): string
     {
         $sheets = '';
         foreach ($files as $file) {
             $url = str_ends_with($file, '.css') ? $this->assets->url($extension, $file) : null;
             $sheets .= $url === null ? '' : \sprintf('<link rel="stylesheet" href="%s">', esc_url($url));
         }
+
+        return $sheets;
+    }
+
+    /** One of WordPress's registered stylesheets, as HTML; nothing for one it has not. */
+    private static function link(string $handle): string
+    {
+        $url = self::styleUrl($handle);
+
+        return $url === null ? '' : \sprintf('<link rel="stylesheet" href="%s">', esc_url($url));
+    }
+
+    /**
+     * The document of a frame: the styles it wears, the extension's own, and the shop's script with what it starts.
+     *
+     * @param string               $sheets the extension's own stylesheets, as HTML
+     * @param array<string, mixed> $more  what else the shop's script is given: the scripts, or what it says without them
+     * @param list<string>         $embeds the other sites whose pictures and films it may show
+     */
+    private function page(string $extension, string $html, string $sheets, string $styles, string $class, array $more, array $embeds): string
+    {
         $folder = $this->assets->folderUrl($extension);
         $runtime = $this->script('extension-runtime');
         $worker = $this->script('extension-worker');

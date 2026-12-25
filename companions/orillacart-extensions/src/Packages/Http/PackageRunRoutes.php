@@ -194,17 +194,37 @@ final readonly class PackageRunRoutes
     #[Tool('extensions_preview', 'Preview package', 'Draws one of an extension\'s views (a block, a page, an admin page, a GET route, a slot, an email part) as the shop would, from its saved files, enabled or not, and answers the HTML with the handler\'s data: for checking what it shows without a browser. It runs as a test does, on made-up data alone: nothing of the shop\'s, but product mockups in the catalogue and what an `example` of the extension\'s gives. Answers also the requests it made, the example\'s answers nobody asked for (`unused`), what it would have changed (`effects`), the version drawn, and whether customers have these files now (`live`). Changes nothing.', self::PREVIEW)]
     public function preview(Request $request): Answer
     {
+        return $this->previewed($request, $this->preview->render(...));
+    }
+
+    /** What of an extension can be previewed, for the admin's Preview. */
+    #[Route('GET', '/extensions/{id}/views', Access::ViewExtensions, patterns: ['id' => self::ID], keys: true)]
+    public function views(Request $request): Answer
+    {
+        return $this->answers->ok(fn(): mixed => $this->preview->views($request->params['id']));
+    }
+
+    /** A preview with the document of the sandboxed frame the admin shows it in. */
+    #[Route('POST', '/extensions/{id}/preview-page', Access::Extensions, patterns: ['id' => self::ID], changes: false)]
+    public function previewPage(Request $request): Answer
+    {
+        return $this->previewed($request, $this->preview->page(...));
+    }
+
+    /** @param \Closure(string, PreviewExtension): object $draw */
+    private function previewed(Request $request, \Closure $draw): Answer
+    {
         $input = $this->answers->input($request, self::PREVIEW);
         $kind = $input->text('kind');
         $takes = Example::VIEWS[$kind];
         $refused = array_find(['settings', 'query', 'arguments', 'product'], static fn(string $one): bool => $input->has($one) && $one !== $takes && ($one !== 'product' || $kind !== 'product_block'));
 
-        return $this->answers->ok(function () use ($request, $input, $kind, $takes, $refused): mixed {
+        return $this->answers->ok(function () use ($request, $input, $kind, $takes, $refused, $draw): mixed {
             if ($refused !== null) {
                 throw new PackageRuleViolation('A %1$s is given %2$s, not %3$s.', 'orillacart_extension_view_takes', values: [$kind, $takes, $refused]);
             }
 
-            return $this->preview->render($request->params['id'], new PreviewExtension($kind, $input->text('name'), match (true) {
+            return $draw($request->params['id'], new PreviewExtension($kind, $input->text('name'), match (true) {
                 !$input->has($takes) => null,
                 $takes === 'arguments' => $input->list($takes),
                 default => $input->map($takes),

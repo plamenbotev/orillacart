@@ -66,6 +66,8 @@ final class RouteToolsTest extends TestCase
     /** OrillaCart Extensions' routes that are no tool, and why. */
     private const array NO_TOOL = [
         'GET /addons/extensions/{id}/recordings/{recording}' => 'every step of a run with its variables, for a debugger to step through: the assistant reads it summed up with extensions_debug',
+        'GET /addons/extensions/{id}/views' => 'what the admin\'s Preview lets the owner choose from: the assistant reads the files, which say it, with extensions_show',
+        'POST /addons/extensions/{id}/preview-page' => 'the page of the admin\'s sandboxed frame, for a browser to draw: the assistant has extensions_preview, which answers what the view shows',
     ];
 
     public function testTestingAndDebuggingAnExtensionTakeTheFilesTheySayTheyTake(): void

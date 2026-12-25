@@ -125,6 +125,47 @@ final class PackagePreviewTest extends RestTestCase
         self::assertStringContainsString('{"field":"body","message":"This field is not expected."}', $said);
     }
 
+    public function testWhatCanBeLookedAtIsListed(): void
+    {
+        $this->enable();
+        $views = $this->data($this->request('GET', '/addons/extensions/previewed/views'));
+
+        self::assertSame(['1.2', true], [$views['version'], $views['live']]);
+        self::assertIsArray($views['views']);
+        self::assertContains(['kind' => 'site_block', 'name' => 'tracking', 'title' => 'Tracking'], $views['views']);
+        self::assertNotContains('/refund', array_column($views['views'], 'name'), 'a route that changes something is no view');
+        self::assertSame([['name' => 'two', 'title' => 'Two parcels', 'shows' => [['kind' => 'site_block', 'name' => 'tracking', 'given' => ['count' => 1]]]]], json_decode((string) wp_json_encode($views['examples']), true));
+    }
+
+    /** Files nobody enabled are on no address of the site: what the frame needs of them is in its document. */
+    public function testTheFrameOfAPreviewHoldsTheFilesNobodyHasEnabled(): void
+    {
+        foreach ([
+            'templates/card.html' => '<p class="card">Card</p>',
+            'assets/card.css' => '.card { background: url("dot.svg") } /* </style><script>x</script> */',
+            'assets/card.js' => 'console.log("drawn")',
+            'assets/dot.svg' => '<svg xmlns="http://www.w3.org/2000/svg"><circle r="1"/></svg>',
+            'card.ocs' => 'page "/card" { template: "card.html", assets: ["card.css", "card.js"] } fn(request) { return {} }',
+        ] as $path => $content) {
+            $written = $this->request('PUT', '/addons/extensions/previewed/files/' . $path, ['content' => $content], nonce: true);
+            self::assertSame(200, $written->get_status(), (string) wp_json_encode($written->get_data()));
+        }
+        $answer = $this->request('POST', '/addons/extensions/previewed/preview-page', ['kind' => 'page', 'name' => '/card'], nonce: true);
+        self::assertSame(200, $answer->get_status(), (string) wp_json_encode($answer->get_data()));
+        $document = $this->data($answer)['document'];
+        self::assertIsString($document);
+
+        self::assertStringContainsString('url("data:image/svg+xml;base64,', $document);
+        self::assertStringNotContainsString('</style><script>x', $document);
+        self::assertStringContainsString("default-src 'none'", html_entity_decode($document, \ENT_QUOTES));
+        self::assertStringNotContainsString('/extensions/previewed/card', $document, 'no address of its files');
+        self::assertSame(1, preg_match('~id="orillacart-frame">(.*?)</script>~s', $document, $found));
+        $given = json_decode($found[1], true);
+        self::assertIsArray($given);
+        self::assertSame([['name' => 'previewed/card.js', 'code' => 'console.log("drawn")']], $given['scripts']);
+        self::assertSame(['product' => null, 'category' => null], $given['page']);
+    }
+
     private function enable(): void
     {
         $enabled = $this->request('POST', '/addons/extensions/previewed/enable', ['grant' => ['http', 'products:read', 'customers:read']], nonce: true);

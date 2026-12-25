@@ -1,0 +1,30 @@
+.oc-extension-preview__bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 16px;
+	margin-bottom: 16px;
+}
+
+.oc-extension-preview__bar .components-select-control {
+	min-width: min(320px, 100%);
+}
+
+.oc-extension-preview__stage {
+	overflow-x: auto;
+	padding: 16px;
+	background: #f0f0f1;
+}
+
+.oc-extension-preview__stage iframe {
+	display: block;
+	max-width: 100%;
+	min-height: 120px;
+	margin: 0 auto;
+	border: 0;
+	background: #fff;
+}
+
+.oc-extension-tests {
+	margin: 16px 0;
+}

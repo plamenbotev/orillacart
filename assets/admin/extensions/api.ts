@@ -260,7 +260,79 @@ export const extensionKeys = {
 	runs: ( id: string ) => [ 'extensions', id, 'runs' ] as const,
 	recordings: ( id: string ) => [ 'extensions', id, 'recordings' ] as const,
 	reference: [ 'script-reference' ] as const,
+	views: ( id: string, saved: string ) =>
+		[ 'extensions', id, 'views', saved ] as const,
+	preview: ( id: string, saved: string, asked: PreviewAsked | undefined ) =>
+		[ 'extensions', id, 'preview', saved, asked ?? null ] as const,
+	/**
+	 * What its tests say of the saved files.
+	 *
+	 * @param id    The extension's id.
+	 * @param saved When the files were last saved.
+	 */
+	tests: ( id: string, saved: string ) =>
+		[ 'extensions', id, 'tests', saved ] as const,
 };
+
+/** What an extension may show, by what the shop hands each (the server's Example::VIEWS). */
+const GIVEN = {
+	site_block: 'settings',
+	product_block: 'settings',
+	page: 'query',
+	admin_page: 'query',
+	route: 'query',
+	slot: 'arguments',
+	email_part: 'arguments',
+} as const;
+export type ViewKind = keyof typeof GIVEN;
+
+/** The views of an extension and the situations it brings, for its preview. */
+export interface PreviewableViews {
+	views: { kind: ViewKind; name: string; title: string }[];
+	examples: {
+		name: string;
+		title: string;
+		shows: { kind: ViewKind; name: string; given: unknown }[];
+	}[];
+	version: string;
+	/** Whether customers have these files now. */
+	live: boolean;
+}
+
+export interface PreviewAsked {
+	kind: ViewKind;
+	name: string;
+	example?: string;
+	/** Its settings, query or arguments, as the example shows it. */
+	given?: unknown;
+}
+
+export const fetchViews = ( id: string ) =>
+	apiFetch< PreviewableViews >( {
+		path: `${ BASE }/addons/extensions/${ id }/views`,
+	} );
+
+/**
+ * One view of the saved files, drawn on made-up data, with the document of its sandboxed frame.
+ *
+ * @param id    The extension's id.
+ * @param asked The view, and the example it is drawn in.
+ */
+export const previewPage = ( id: string, asked: PreviewAsked ) =>
+	apiFetch< { document: string; view: { html: string; data: unknown } } >( {
+		path: `${ BASE }/addons/extensions/${ id }/preview-page`,
+		method: 'POST',
+		data: {
+			kind: asked.kind,
+			name: asked.name,
+			...( asked.example === undefined
+				? {}
+				: {
+						example: asked.example,
+						[ GIVEN[ asked.kind ] ]: asked.given,
+					} ),
+		},
+	} );
 
 export const deleteFile = ( id: string, path: string ) =>
 	apiFetch< Extension >( {

@@ -372,6 +372,12 @@ Draws one of an extension's views (a block, a page, an admin page, a GET route, 
   - `arguments` (array|null): What the shop would hand a slot, or an email part: [{ "kind": "order_confirmation", "order": 1007 }].
   - `product` (integer|null): For a product_block, the id of the product mockup it shows, as shop.catalog.list gives it in a test; the first when left out. More than 0.
 
+### `POST /addons/extensions/{id}/preview-page`
+
+A preview with the document of the sandboxed frame the admin shows it in.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+
 ### `GET /addons/extensions/{id}/recordings`
 
 The recordings an extension's runs left for its debugger, newest first (kept a day), and the live capture armed for it, if any.
@@ -460,6 +466,12 @@ The versions kept of an extension's files, newest first: one for every save, del
 Puts an extension's files back as a kept version had them; that becomes the newest version. An enabled extension keeps running what it was enabled with until enabled again.
 
 - Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+
+### `GET /addons/extensions/{id}/views`
+
+What of an extension can be previewed, for the admin's Preview.
+
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
 
 ## /agent-commerce
 

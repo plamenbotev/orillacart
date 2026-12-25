@@ -1966,7 +1966,7 @@ an extension is checked with given data, and looked at, before anyone enables it
 | ✅ | 1399 | P2 | Tests run on made-up data alone, product mockups included, whatever was granted: they start in an empty shop. The previews go by the same rules with 1400 | with 1386 |
 | ✅ | 1400 | P2 | The assistant previews anything an extension shows, blocks and email parts included, before it is enabled | |
 | ✅ | 1401 | P3 | The script guide says what a frame's script may do on the page, how prices and product types are written, and builds a carousel | |
-| ⬜ | 1402 | P2 | The owner sees a Preview beside Enable, at phone and computer width, and is told which tests fail | |
+| ✅ | 1402 | P2 | The owner sees a Preview beside Enable, at phone and computer width, and is told which tests fail | |
 
 ## Deliberately not carried over
 

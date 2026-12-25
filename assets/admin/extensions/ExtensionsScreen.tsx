@@ -77,6 +77,7 @@ import {
 	type RunResult,
 	type TestResult,
 } from './api';
+import { PreviewModal } from './PreviewModal';
 import { CodeEditor } from './editor/CodeEditor';
 import { Debugger } from './editor/Debugger';
 import { outcomeTone } from './editor/debugging';
@@ -505,6 +506,7 @@ function ExtensionEditor( {
 	const [ leaveDialog, guard, , scope ] = useLeaveGuard();
 	const [ busy, setBusy ] = useState( false );
 	const [ newPath, setNewPath ] = useState( '' );
+	const [ previewing, setPreviewing ] = useState( false );
 	const [ granting, setGranting ] = useState< string[] | null >( null );
 	const [ removing, setRemoving ] = useState( false );
 	const [ debugging, setDebugging ] = useState< Recording | null >( null );
@@ -647,6 +649,15 @@ function ExtensionEditor( {
 					>
 						{ __( 'Export', 'orillacart' ) }
 					</Button>
+					{ may( 'orillacart_extensions' ) && (
+						<Button
+							variant="secondary"
+							onClick={ () => setPreviewing( true ) }
+							disabled={ ( extension.findings ?? [] ).length > 0 }
+						>
+							{ __( 'Preview', 'orillacart' ) }
+						</Button>
+					) }
 					{ extension.state === 'enabled' ? (
 						<Button
 							variant="secondary"
@@ -929,6 +940,12 @@ function ExtensionEditor( {
 				) }
 			</Section>
 
+			{ previewing && (
+				<PreviewModal
+					extension={ extension }
+					onClose={ () => setPreviewing( false ) }
+				/>
+			) }
 			{ granting !== null && (
 				<GrantDialog
 					extension={ extension }
@@ -993,6 +1010,84 @@ function Findings( {
 	);
 }
 
+/**
+ * What the extension's own tests say of the files about to be enabled (design 93). It warns and refuses nothing: an urgent
+ * fix does not wait for an old example.
+ *
+ * @param props
+ * @param props.extension The extension.
+ */
+function TestsBefore( { extension }: { extension: Extension } ) {
+	const ran = useServer(
+		extensionKeys.tests( extension.id, extension.updated_at ),
+		() => runTests( extension.id )
+	);
+	if ( ran.error !== null ) {
+		return (
+			<Notice status="warning" isDismissible={ false }>
+				{ sprintf(
+					/* translators: %s: the problem */
+					__( 'Its tests could not run: %s', 'orillacart' ),
+					errorMessage( ran.error )
+				) }
+			</Notice>
+		);
+	}
+	if ( ran.data === undefined ) {
+		return <p>{ __( 'Running its tests…', 'orillacart' ) }</p>;
+	}
+	const { tests } = ran.data;
+	const failing = tests.filter( ( test ) => ! test.ok );
+	if ( tests.length === 0 ) {
+		return (
+			<p>
+				{ __(
+					'It brings no tests, so nothing says yet that it works.',
+					'orillacart'
+				) }
+			</p>
+		);
+	}
+	if ( failing.length === 0 ) {
+		return (
+			<p>
+				{ sprintf(
+					/* translators: %d: how many tests */
+					_n(
+						'Its %d test passes.',
+						'All its %d tests pass.',
+						tests.length,
+						'orillacart'
+					),
+					tests.length
+				) }
+			</p>
+		);
+	}
+	return (
+		<Notice status="warning" isDismissible={ false }>
+			<p>
+				{ sprintf(
+					/* translators: 1: how many tests fail, 2: how many there are */
+					__(
+						'%1$d of its %2$d tests fail. You can enable it all the same.',
+						'orillacart'
+					),
+					failing.length,
+					tests.length
+				) }
+			</p>
+			<ul>
+				{ failing.map( ( test, index ) => (
+					<li key={ index }>
+						<strong>{ test.name }</strong>: { test.message }
+					</li>
+				) ) }
+			</ul>
+		</Notice>
+	);
+}
+
 function GrantDialog( {
 	extension,
 	onClose,
@@ -1044,6 +1139,9 @@ function GrantDialog( {
 					/>
 				</>
 			) }
+			<div className="oc-extension-tests">
+				<TestsBefore extension={ extension } />
+			</div>
 			{ headers.length > 0 && (
 				<p>
 					{ sprintf(

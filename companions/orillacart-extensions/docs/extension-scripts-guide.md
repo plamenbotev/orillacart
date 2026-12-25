@@ -2192,6 +2192,12 @@ Every failure, recorded or not, says where it happened and what called it: the r
 **Seeing a view without a browser.** `POST /addons/extensions/<id>/preview` (the assistant's `extensions_preview`)
 draws one of the extension's views as the shop would, from its saved files, enabled or not:
 
+**Seeing it in a browser.** **Preview**, beside **Enable** on the extension's page, shows the same view in its sandboxed
+frame, with its scripts and stylesheets from the saved files, at a phone's and a computer's width: once for each view an
+example `shows`, and once without one. The frame may draw, measure and show a notice. `orillacart.api`, `cart.add`,
+`cart.open`, `navigate` and `media` do nothing there and are answered as refused, so a script that handles a refusal is
+seen handling it. `orillacart.page` names no product and no category. The SVGs its stylesheets name show too.
+
 ```json
 { "kind": "site_block", "name": "tracking", "example": "two-parcels" }
 ```

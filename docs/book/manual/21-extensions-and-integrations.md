@@ -34,6 +34,18 @@ talk to the internet, except through doors the shop holds open or shut.
 **Import** takes an extension's file (a zip). It arrives **as a draft**: installing changes nothing in the
 shop. **New extension** starts an empty one, to write here.
 
+### Looking first
+
+Open the extension and press **Preview**. Choose one of its views under **View**, and **Computer** or **Phone** for how
+wide it shows. Each view is listed once for each example the extension brings (a customer without an order, a very long
+name), and once without one.
+
+- **What it shows is made up**: the products are the shop's samples, and none of your customers or orders is read.
+- **It can do nothing.** A button that would put a product in the cart, open a page or save something does not, and a
+  line under the view says so.
+- The top says whether **customers see this** already, or whether it is **not enabled yet**, and which version it is.
+- Its colours and fonts are near to your theme's, not the same. Look at the real page once it is enabled.
+
 ### Enabling: the moment that matters
 
 Open the extension and press **Enable**. The dialog **Enable the extension** lists everything it asks for.
@@ -53,6 +65,9 @@ Read it as you would read what an app asks for on your phone.
 
 For the internet, the dialog names each site the extension may send data to. It also names the headers its addresses
 read to check who sent a request, such as `x-acme-signature`: a provider's proof that a message is its own.
+
+The dialog also runs the extension's own tests and names those that fail. It does not stop you: an urgent fix need not
+wait for an old test. But ask whoever wrote it what a failing test means before you enable it.
 
 Ask one question of each line: **does what this extension does need that?** A courier needs to reach the
 courier's address. It does not need to read your customers.

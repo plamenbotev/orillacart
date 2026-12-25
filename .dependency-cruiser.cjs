@@ -95,12 +95,13 @@ module.exports = {
 		{
 			name: 'only-the-host-end-is-used',
 			comment:
-				'The admin talks to a frame through extension-frame/host.ts; the frame’s own files are not for it.',
+				'The admin talks to a frame through extension-frame/host.ts, or preview.ts for a preview that does nothing; ' +
+				'the frame’s own files are not for it.',
 			severity: 'error',
 			from: { pathNot: [ `${ ADMIN }extension-frame/` ] },
 			to: {
 				path: `${ ADMIN }extension-frame/`,
-				pathNot: [ `${ ADMIN }extension-frame/host\\.ts$` ],
+				pathNot: [ `${ ADMIN }extension-frame/(host|preview)\\.ts$` ],
 			},
 		},
 		{

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Packages\Application;
 
+use OrillaCart\Extension\Markup\Markup;
 use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Packages\Domain\PackageState;
@@ -48,6 +49,10 @@ final class ExtensionAssets implements AgreedSites
     public function content(string $extension, string $name): ?string
     {
         $name = ltrim($name, '/');
+        // Files under test are drawn as they would be served once enabled; nothing of them is on the web.
+        if ($this->tested?->has($extension) === true) {
+            return self::checked($name, $this->tested->file($extension, self::FOLDER . $name), $this->markup->of($extension))[0];
+        }
         $package = $this->packages->find($extension);
         if ($package === null || $package->state() !== PackageState::Enabled) {
             $this->logger->warning('The extension "{extension}" is not enabled: its asset {name} is not served.', ['extension' => $extension, 'name' => $name]);
@@ -185,17 +190,27 @@ final class ExtensionAssets implements AgreedSites
         if (!\in_array(self::PERMISSION, $package->granted(), true)) {
             return [null, 'The extension "{extension}" was not granted "assets": its asset {name} is not served.'];
         }
+
+        return self::checked($name, $package->runningFile(self::FOLDER . $name), $this->markup->of($package->slug()));
+    }
+
+    /**
+     * The file by the rules any is served by, or why it is not.
+     *
+     * @return array{string, null}|array{null, string}
+     */
+    private static function checked(string $name, ?string $content, Markup $markup): array
+    {
         if (preg_match(Package::ASSET, $name) !== 1) {
             return [null, 'The extension "{extension}" asked for {name}: an asset is a script, a stylesheet or an SVG with no other dot in its name; nothing is served for it.'];
         }
-        $content = $package->runningFile(self::FOLDER . $name);
         if ($content === null) {
             return [null, 'The extension "{extension}" has no file assets/{name}: nothing is served for it.'];
         }
         // An SVG opened at its own address is a document of the site: one that does more than draw is a script.
         if (str_ends_with($name, '.svg')) {
             // What is served is the picture as it was checked, not the bytes it was checked from (PLAN 961).
-            $content = $this->markup->of($package->slug())->svg($content)->svg;
+            $content = $markup->svg($content)->svg;
             if ($content === null) {
                 return [null, 'The extension "{extension}" has an SVG {name} that does more than draw (a script, a style, a link, an event) or is not UTF-8: it is not served.'];
             }

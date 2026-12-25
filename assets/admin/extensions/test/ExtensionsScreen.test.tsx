@@ -172,6 +172,11 @@ function serve(
 			return Promise.resolve( { recordings: [], capture: null } );
 		}
 		if (
+			request.path === '/orillacart/v1/addons/extensions/greeter/test'
+		) {
+			return Promise.resolve( { tests: [] } );
+		}
+		if (
 			request.path ===
 			'/orillacart/v1/addons/extensions/greeter/translations'
 		) {
@@ -952,6 +957,128 @@ describe( 'ExtensionsScreen', () => {
 		expect( dialog ).toHaveTextContent(
 			'http (it may send data to: api.acme.example)'
 		);
+	} );
+
+	it( 'names the tests that fail before it is enabled, and refuses nothing', async () => {
+		const test = {
+			message: null,
+			file: null,
+			line: null,
+			http: [],
+			jobs: [],
+			used: {},
+		};
+		serve( ( { path } ) =>
+			path === '/orillacart/v1/addons/extensions/greeter/test'
+				? Promise.resolve( {
+						tests: [
+							{ ...test, name: 'greets', ok: true },
+							{
+								...test,
+								name: 'says goodbye',
+								ok: false,
+								message: 'expected "Bye"',
+							},
+						],
+					} )
+				: undefined
+		);
+		const user = userEvent.setup( { delay: null } );
+		render( <ExtensionsScreen /> );
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Greeter' } )
+		);
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Enable' } )
+		);
+
+		const dialog = await screen.findByRole( 'dialog' );
+		await waitFor( () =>
+			expect( dialog ).toHaveTextContent( '1 of its 2 tests fail.' )
+		);
+		expect( dialog ).toHaveTextContent( 'says goodbye: expected "Bye"' );
+		expect( dialog ).not.toHaveTextContent( 'greets' );
+		await user.click(
+			screen.getByLabelText( 'I grant these permissions' )
+		);
+		expect(
+			screen.getAllByRole( 'button', { name: 'Enable' } ).at( -1 )
+		).toBeEnabled();
+	} );
+
+	it( 'shows its views before it is enabled, each in the situations it brings', async () => {
+		const asked: unknown[] = [];
+		serve( ( { path, data } ) => {
+			if ( path === '/orillacart/v1/addons/extensions/greeter/views' ) {
+				return Promise.resolve( {
+					views: [
+						{
+							kind: 'site_block',
+							name: 'hello',
+							title: 'Greeting',
+						},
+					],
+					examples: [
+						{
+							name: 'long',
+							title: 'A long name',
+							shows: [
+								{
+									kind: 'site_block',
+									name: 'hello',
+									given: { size: 2 },
+								},
+							],
+						},
+					],
+					version: '1.0.0',
+					live: false,
+				} );
+			}
+			if (
+				path === '/orillacart/v1/addons/extensions/greeter/preview-page'
+			) {
+				asked.push( data );
+				return Promise.resolve( {
+					document: '<!doctype html><p>Hello</p>',
+					view: { html: '<p>Hello</p>', data: null },
+				} );
+			}
+			return undefined;
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render( <ExtensionsScreen /> );
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Greeter' } )
+		);
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Preview' } )
+		);
+
+		const frame = await screen.findByTitle( 'Preview' );
+		expect( frame ).toHaveAttribute( 'sandbox', 'allow-scripts' );
+		expect( screen.getByRole( 'dialog' ) ).toHaveTextContent(
+			'Not enabled yet: customers do not see this. Version 1.0.0.'
+		);
+		await user.selectOptions(
+			screen.getByLabelText( 'View' ),
+			'Greeting (block): without an example'
+		);
+		await waitFor( () =>
+			expect( asked ).toEqual( [
+				{
+					kind: 'site_block',
+					name: 'hello',
+					example: 'long',
+					settings: { size: 2 },
+				},
+				{ kind: 'site_block', name: 'hello' },
+			] )
+		);
+		await user.click( screen.getByRole( 'button', { name: 'Phone' } ) );
+		expect( await screen.findByTitle( 'Preview' ) ).toHaveStyle( {
+			width: '375px',
+		} );
 	} );
 
 	it( 'names the headers an extension reads', async () => {

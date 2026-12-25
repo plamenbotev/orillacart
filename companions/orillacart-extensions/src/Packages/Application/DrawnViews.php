@@ -131,7 +131,7 @@ final readonly class DrawnViews
             throw new ScriptError(\sprintf('What a GET route answers is shown; a %s route changes something: call its function in a test.', strtoupper($method)));
         }
         $path = self::path($path);
-        $declaration = array_find($manifest->ofKind('route'), static fn(array $one): bool => strtoupper($one['words'][0] ?? 'GET') === 'GET' && self::path($one['name']) === $path);
+        $declaration = self::named($manifest, 'route', $path)[0] ?? null;
         if ($declaration === null || $declaration['handler'] === null) {
             throw new ScriptError(\sprintf('The extension declares no route "GET %s" (a path is written as declared, {id} and all).', $path));
         }
@@ -153,7 +153,7 @@ final readonly class DrawnViews
         if (!isset(ScriptReference::SLOTS[$name])) {
             throw new ScriptError(\sprintf('There is no slot "%s"; the slots are %s.', $name, implode(', ', array_keys(ScriptReference::SLOTS))));
         }
-        $declarations = array_values(array_filter($manifest->ofKind('slot'), static fn(array $one): bool => $one['name'] === $name && \is_string($one['props']['template'] ?? null)));
+        $declarations = self::named($manifest, 'slot', $name);
         if ($declarations === []) {
             throw new ScriptError(\sprintf('The extension shows nothing in the slot "%s".', $name));
         }
@@ -191,13 +191,39 @@ final readonly class DrawnViews
         return ['html' => $html, 'data' => ['pieces' => $pieces]];
     }
 
+    /**
+     * What the extension shows: its views that can be drawn, by kind.
+     *
+     * @return list<Declaration>
+     */
+    public static function shown(PackageManifest $manifest, string $kind): array
+    {
+        return array_values(array_filter($manifest->ofKind($kind), static fn(array $one): bool => match ($kind) {
+            'page', 'admin_page', 'slot' => \is_string($one['props']['template'] ?? null),
+            'route' => strtoupper($one['words'][0] ?? 'GET') === 'GET' && $one['handler'] !== null,
+            default => true,
+        }));
+    }
+
+    /**
+     * The declarations of a view: one, but for a slot, which may have several.
+     *
+     * @return list<Declaration>
+     */
+    public static function named(PackageManifest $manifest, string $kind, string $name): array
+    {
+        $paths = \in_array($kind, ['page', 'admin_page', 'route'], true);
+        $name = $paths ? self::path((string) preg_replace('/^GET\s+/i', '', trim($name))) : $name;
+
+        return array_values(array_filter(self::shown($manifest, $kind), static fn(array $one): bool => ($paths ? self::path($one['name']) : $one['name']) === $name));
+    }
+
     /** @return Declaration */
     private static function declared(PackageManifest $manifest, string $kind, string $name): array
     {
-        $paths = $kind === 'page' || $kind === 'admin_page';
-        $declarations = $manifest->ofKind($kind);
+        $declarations = self::shown($manifest, $kind);
 
-        return array_find($declarations, static fn(array $one): bool => $paths ? self::path($one['name']) === self::path($name) : $one['name'] === $name)
+        return self::named($manifest, $kind, $name)[0]
             ?? throw new ScriptError(\sprintf('The extension declares no %s "%s": it has %s.', $kind, $name, $declarations === [] ? 'none' : implode(', ', array_column($declarations, 'name'))));
     }
 

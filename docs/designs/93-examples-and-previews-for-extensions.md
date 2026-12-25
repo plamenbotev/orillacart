@@ -1,6 +1,6 @@
 # 93. Examples and previews for extensions
 
-Status: agreed 2026-12-25, being built (PLAN 1386, 1396–1402).
+Status: built (PLAN 1386, 1396–1402), agreed 2026-12-25.
 
 Whoever writes an extension, a person or an assistant, can see what it shows and check that it works with given data
 before anyone enables it. No other service is called, nothing is kept, and no private data is read.
@@ -119,6 +119,9 @@ Beside **Enable** and **Enable the new files**, for who may enable the extension
 - the frame may draw, measure and show a notice. Adding to the cart, following a link and calling the extension's
   routes do nothing there and say so;
 - it says "Not enabled yet" or "Customers see this", with the version.
+- its document holds the files' scripts and styles, as files nobody enabled are on no address of the site. Pictures of other
+  sites show only from those a manager has granted already. The theme's look comes from its settings (`theme.json`), as no
+  page of the shop is around the frame.
 
 The Enable window runs the tests and names the ones that fail. **It warns and does not refuse**: an urgent fix must not
 wait for an old example.

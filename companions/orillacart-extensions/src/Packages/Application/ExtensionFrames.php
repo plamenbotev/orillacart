@@ -35,6 +35,22 @@ interface ExtensionFrames
      */
     public function shown(string $extension, string $html, string $title, string $name, array $files, bool $themed = true): string;
 
+    /** Where a view stands, for its preview: a page of the shop, a screen of the admin, an email. */
+    public const string ON_THE_SHOP = 'shop';
+    public const string IN_THE_ADMIN = 'admin';
+    public const string IN_AN_EMAIL = 'email';
+
+    /**
+     * The document of a preview's frame: a view drawn from files nobody has enabled yet (FilesUnderTest), its scripts and
+     * stylesheets in it, as none of them is on the web. It looks as near to where it stands as can be told without a
+     * page of the shop around it.
+     *
+     * @param list<string>       $files  as render()'s
+     * @param self::ON_THE_SHOP|self::IN_THE_ADMIN|self::IN_AN_EMAIL $place
+     * @param list<string>       $embeds the other sites it may load pictures from: those a manager has granted, not those the files name
+     */
+    public function previewed(string $extension, string $html, array $files, string $place, bool $themed, array $embeds): string;
+
     /**
      * The document a frame of the admin holds: the admin's styles, the extension's stylesheets, the shop's script with the HTML and
      * the extension's scripts as data for the worker it starts, and the policy that holds it all.
