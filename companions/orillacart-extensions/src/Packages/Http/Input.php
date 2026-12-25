@@ -84,6 +84,12 @@ final readonly class Input
         }
     }
 
+    /** Whether the field was sent, and is not null. */
+    public function has(string $field): bool
+    {
+        return isset($this->values[$field]);
+    }
+
     public function text(string $field): string
     {
         return $this->optionalText($field) ?? '';

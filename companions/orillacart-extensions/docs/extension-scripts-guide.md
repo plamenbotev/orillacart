@@ -2151,14 +2151,24 @@ run log and the records an extension keeps are shown only to staff with the full
 Every failure, recorded or not, says where it happened and what called it: the run log's message ends with
 `(at price.ocs:4 in price, from main.ocs:6 in total)`, a failed test has its `stack`, and so does a console run.
 
-**Seeing a screen without a browser.** `POST /addons/extensions/<id>/preview` (the assistant's `extensions_preview`)
-renders one of the extension's views as the shop would show it and answers the HTML with the handler's data:
-`{ kind: "page" | "admin_page" | "slot" | "route", name, query, arguments }`, with `name` the page's or GET
-route's path (`"/page"` or `"GET /page"`; a path written as declared), or the slot's name, and `arguments` what the
-storefront would pass the slot. The handler runs as a manager opening the screen would, but only reading: the
-assistant calls the preview without asking, so a handler that would write, mail, call out or push a job is
-refused, as on a read-only key, and a route that is not GET is called as its own tool, which asks first when the
-owner said so. A refusal is the answer.
+**Seeing a view without a browser.** `POST /addons/extensions/<id>/preview` (the assistant's `extensions_preview`)
+draws one of the extension's views as the shop would, from its saved files, enabled or not:
+
+```json
+{ "kind": "site_block", "name": "tracking", "example": "two-parcels" }
+```
+
+- `kind` and `name` are those of `views.show` (§16, "Drawing a view in a test"), and so are `settings`, `query` and
+  `arguments`, by the kind, and `product` for a product block. A page is asked as a manager opening it asks.
+- `example` names one of the extension's examples: its settings, its time, and what the shop and other services answer.
+  What it `shows` of the same view is given to it when the call gives nothing. Without an example the settings are
+  empty and no request has an answer.
+- The answer has the `html`, the handler's `data`, the requests it made (`http`), the example's answers nobody asked for
+  (`unused`), what it would have changed or sent (`effects`), the `version` drawn, and `live`: whether customers have
+  these files now.
+- **It runs as a test does**, on made-up data alone: nothing of the shop's, nor the extension's stored records and
+  settings, whatever a manager granted. The catalogue holds the product mockups. What it writes is undone.
+- A view that fails says why and where. It counts towards nothing and is in no run log.
 
 ## 17. A complete example
 

@@ -141,7 +141,6 @@ final class RouteToolsTest extends TestCase
         'extensions_delete_recording',
         'extensions_import',
         'extensions_install',
-        'extensions_preview',
         'extensions_restore_version',
         'extensions_stop_capture',
         'extensions_upload',

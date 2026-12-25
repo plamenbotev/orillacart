@@ -321,19 +321,20 @@ final class ScriptedRoutesTest extends RestTestCase
 
         $route = $this->data($this->request('POST', '/addons/extensions/pages/preview', ['kind' => 'route', 'name' => 'GET /page'], nonce: true));
         self::assertSame($this->hello(), $route['html'], 'a route answering HTML, rendered');
-        // A preview only reads: a route that is not GET is called as its own tool (PackagePreviewTest).
+        // A route that is not GET is called as its own tool.
         $changing = $this->request('POST', '/addons/extensions/pages/preview', ['kind' => 'route', 'name' => 'POST /echo'], nonce: true);
-        self::assertSame([422, 'orillacart_extension_preview_reads'], [$changing->get_status(), $this->data($changing)['code'] ?? null]);
+        self::assertSame([422, 'orillacart_extension_view_failed'], [$changing->get_status(), $this->data($changing)['code'] ?? null]);
 
         $slot = $this->data($this->request('POST', '/addons/extensions/pages/preview', ['kind' => 'slot', 'name' => 'cart_after'], nonce: true));
-        self::assertSame(['html' => '<div class="orillacart-extension" data-orillacart-extension="pages" style="contain: paint; isolation: isolate"><i>cart_after</i></div>', 'data' => null], $slot);
+        self::assertSame('<i>cart_after</i>', $slot['html']);
 
         // A picture is of the shop's site or of one the manager agreed to: another's address would carry what it holds there.
         $pictures = $this->data($this->request('POST', '/addons/extensions/pages/preview', ['kind' => 'slot', 'name' => 'cart_before'], nonce: true))['html'];
-        self::assertSame('<div class="orillacart-extension" data-orillacart-extension="pages" style="contain: paint; isolation: isolate"><img src="https://tiles.example/1.png"><img><img src="/2.png"></div>', $pictures);
+        self::assertSame('<img src="https://tiles.example/1.png"><img><img src="/2.png">', $pictures);
 
         $refused = $this->request('POST', '/addons/extensions/pages/preview', ['kind' => 'admin_page', 'name' => '/broken'], nonce: true);
-        self::assertSame([422, 'The handler refused: Not for you.'], [$refused->get_status(), $this->data($refused)['message']]);
+        self::assertSame(422, $refused->get_status());
+        self::assertStringContainsString('Not for you.', self::text($this->data($refused)['message']));
         $missing = $this->request('POST', '/addons/extensions/pages/preview', ['kind' => 'page', 'name' => '/nowhere'], nonce: true);
         self::assertSame(422, $missing->get_status());
     }

@@ -52,18 +52,7 @@ final readonly class ScriptTests
         [$isolate, $debug, $secrets] = [$how->isolate, $how->debug, $how->secrets];
         $script = $this->scripts->load($source, $scope, RunSetup::granted($grant));
         $results = [];
-        $jobs = [];
-        $settings = [];
-        foreach ($script->manifest() as $declaration) {
-            if ($declaration['kind'] === 'job' && $declaration['handler'] !== null && \is_string($declaration['name'])) {
-                $jobs[] = $declaration['name'];
-            }
-            foreach ([$declaration, ...array_filter(\is_array($declaration['nested'] ?? null) ? $declaration['nested'] : [], \is_array(...))] as $block) {
-                if (($block['kind'] ?? null) === 'settings' && \is_array($block['props'] ?? null)) {
-                    array_push($settings, ...array_map(strval(...), array_keys($block['props'])));
-                }
-            }
-        }
+        [$jobs, $settings] = self::declares($script);
         foreach ($script->manifest() as $declaration) {
             if ($declaration['kind'] !== 'test' || $declaration['handler'] === null) {
                 continue;
@@ -76,7 +65,7 @@ final readonly class ScriptTests
         // What an example shows is drawn too (design 93): a view that fails in a situation it is written for is a failed test.
         foreach ($how->draws === null ? [] : $how->examples as $example) {
             foreach ($example->shows as $view) {
-                $results[] = $this->shown($source, $scope, $grant, $how, $view, $example, $jobs, $settings);
+                $results[] = $this->show($source, $scope, $grant, $how, $view, $example);
             }
         }
 
@@ -84,29 +73,51 @@ final readonly class ScriptTests
     }
 
     /**
-     * One view drawn, as a test whose body only shows it.
+     * One view drawn, as a test whose body only shows it: the result has what it drew, or says why it failed.
      *
-     * @param array{kind: string, name: string, given: array<array-key, mixed>} $view
-     * @param list<string>                                                      $jobs
-     * @param list<string>                                                      $settings
+     * @param array{kind: string, name: string, given: array<array-key, mixed>, product?: ?int} $view
      */
-    private function shown(string $source, string $scope, Grant $grant, TestRun $how, array $view, Example $example, array $jobs, array $settings): TestResult
+    public function show(string $source, string $scope, Grant $grant, TestRun $how, array $view, ?Example $example = null): TestResult
     {
         $draws = $how->draws;
         if ($draws === null) {
             throw new \LogicException('Nothing draws the views of this run.');
         }
-        $name = \sprintf('%s: %s %s', $example->name, $view['kind'], $view['name']);
+        [$jobs, $settings] = self::declares($this->scripts->load($source, $scope, RunSetup::granted($grant)));
+        $name = ($example === null ? '' : $example->name . ': ') . $view['kind'] . ' ' . $view['name'];
         $recorder = $how->debug === $name ? new Recorder($how->secrets) : null;
         $shown = null;
         $one = function () use ($source, $scope, $grant, $how, $view, $example, $jobs, $settings, $draws, $name, $recorder, &$shown): TestResult {
-            return $this->one($source, $scope, $grant, ['name' => $name, 'props' => ['example' => $example->name]], static function (CompiledScript $script) use ($draws, $view, &$shown): void {
-                $shown = $draws($script, $view['kind'], $view['name'], $view['given'], null);
+            return $this->one($source, $scope, $grant, ['name' => $name, 'props' => $example === null ? [] : ['example' => $example->name]], static function (CompiledScript $script) use ($draws, $view, &$shown): void {
+                $shown = $draws($script, $view['kind'], $view['name'], $view['given'], $view['product'] ?? null);
             }, $how, $recorder, $jobs, $settings);
         };
         $result = $how->isolate === null ? $one() : ($how->isolate)($one, $name);
 
         return $result->ok && $shown !== null ? $result->showing($shown) : $result;
+    }
+
+    /**
+     * What a test may push and set: the jobs the extension declares, and its settings, its providers' own among them.
+     *
+     * @return array{list<string>, list<string>}
+     */
+    private static function declares(CompiledScript $script): array
+    {
+        $jobs = [];
+        $settings = [];
+        foreach ($script->manifest() as $declaration) {
+            if ($declaration['kind'] === 'job' && $declaration['handler'] !== null && \is_string($declaration['name'])) {
+                $jobs[] = $declaration['name'];
+            }
+            foreach ([$declaration, ...array_filter(\is_array($declaration['nested'] ?? null) ? $declaration['nested'] : [], \is_array(...))] as $block) {
+                if (($block['kind'] ?? null) === 'settings' && \is_array($block['props'] ?? null)) {
+                    array_push($settings, ...array_map(strval(...), array_keys($block['props'])));
+                }
+            }
+        }
+
+        return [$jobs, $settings];
     }
 
     /**

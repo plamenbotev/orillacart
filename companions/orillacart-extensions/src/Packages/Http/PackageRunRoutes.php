@@ -17,6 +17,8 @@ use OrillaCartExtensions\Packages\Application\PackagePreview;
 use OrillaCartExtensions\Packages\Application\PackageRecordings;
 use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Application\PackageTests;
+use OrillaCartExtensions\Packages\Domain\PackageRuleViolation;
+use OrillaCartExtensions\Scripting\Application\Dto\Example;
 
 /** An extension run by whoever writes it: its tests, its console, a preview of its screens, its runs and their recordings. */
 final readonly class PackageRunRoutes
@@ -76,10 +78,13 @@ final readonly class PackageRunRoutes
         'type' => 'object',
         'properties' => [
             'id' => Input::ID_RULE,
-            'kind' => ['description' => 'One of page, admin_page, slot, route.', 'type' => 'string', 'enum' => [PreviewExtension::PAGE, PreviewExtension::ADMIN_PAGE, PreviewExtension::SLOT, PreviewExtension::ROUTE]],
-            'name' => ['description' => 'The page\'s or route\'s path ("/tickets"), or the slot\'s name ("account_after"); a route is a GET route, "/path" or "GET /path". Not empty. At most 200 characters.', 'type' => 'string', 'minLength' => 1, 'maxLength' => 200],
-            'query' => ['description' => 'The query string a page or route would get.', 'type' => ['object', 'array']],
-            'arguments' => ['description' => 'What the storefront would pass a slot: [section, customer] for account_after.', 'type' => 'array'],
+            'kind' => ['description' => 'One of site_block, product_block, page, admin_page, route, slot, email_part.', 'type' => 'string', 'enum' => ['site_block', 'product_block', 'page', 'admin_page', 'route', 'slot', 'email_part']],
+            'name' => ['description' => 'As the script declares it: a block\'s or an email part\'s id, a page\'s or a route\'s path ("/tickets"), a slot\'s name ("account_after"); a route is a GET route, "/path" or "GET /path". Not empty. At most 200 characters.', 'type' => 'string', 'minLength' => 1, 'maxLength' => 200],
+            'example' => ['description' => 'One of the extension\'s examples, by name ("two-parcels" for examples/two-parcels.json): its settings, time, and answers of the shop and of other services. Without it the settings are empty and no request has an answer.', 'type' => ['string', 'null'], 'maxLength' => 200],
+            'settings' => ['description' => 'A block\'s settings; what the example gives the view when left out.', 'type' => ['object', 'array', 'null']],
+            'query' => ['description' => 'The query string a page or a route would get.', 'type' => ['object', 'array', 'null']],
+            'arguments' => ['description' => 'What the shop would hand a slot, or an email part: [{ "kind": "order_confirmation", "order": 1007 }].', 'type' => ['array', 'null']],
+            'product' => ['description' => 'For a product_block, the id of the product mockup it shows, as shop.catalog.list gives it in a test; the first when left out. More than 0.', 'type' => ['integer', 'null'], 'exclusiveMinimum' => 0],
         ],
         'required' => ['id', 'kind', 'name'],
         'additionalProperties' => false,
@@ -185,12 +190,25 @@ final readonly class PackageRunRoutes
         });
     }
 
-    #[Route('POST', '/extensions/{id}/preview', Access::Extensions, patterns: ['id' => self::ID], keys: true)]
-    #[Tool('extensions_preview', 'Preview package', 'Renders one of an enabled extension\'s views as the shop would show it (a page, an admin page, a slot, or a GET route) and answers the HTML with the handler\'s data: for seeing a screen without a browser. The handler runs as a manager opening it would, but only reading: a handler that would change the shop, send mail, call out or push a job is refused, and a route that is not GET is called as its own tool.', self::PREVIEW, unasked: 'one of an extension\'s views rendered, as a manager opening it would; what it runs only reads, so it changes nothing')]
+    #[Route('POST', '/extensions/{id}/preview', Access::Extensions, patterns: ['id' => self::ID], keys: true, changes: false)]
+    #[Tool('extensions_preview', 'Preview package', 'Draws one of an extension\'s views (a block, a page, an admin page, a GET route, a slot, an email part) as the shop would, from its saved files, enabled or not, and answers the HTML with the handler\'s data: for checking what it shows without a browser. It runs as a test does, on made-up data alone: nothing of the shop\'s, but product mockups in the catalogue and what an `example` of the extension\'s gives. Answers also the requests it made, the example\'s answers nobody asked for (`unused`), what it would have changed (`effects`), the version drawn, and whether customers have these files now (`live`). Changes nothing.', self::PREVIEW)]
     public function preview(Request $request): Answer
     {
         $input = $this->answers->input($request, self::PREVIEW);
+        $kind = $input->text('kind');
+        $takes = Example::VIEWS[$kind];
+        $refused = array_find(['settings', 'query', 'arguments', 'product'], static fn(string $one): bool => $input->has($one) && $one !== $takes && ($one !== 'product' || $kind !== 'product_block'));
 
-        return $this->answers->ok(fn(): mixed => $this->preview->render($request->params['id'], new PreviewExtension($input->text('kind'), $input->text('name'), $input->map('query'), array_values($input->list('arguments')))));
+        return $this->answers->ok(function () use ($request, $input, $kind, $takes, $refused): mixed {
+            if ($refused !== null) {
+                throw new PackageRuleViolation('A %1$s is given %2$s, not %3$s.', 'orillacart_extension_view_takes', values: [$kind, $takes, $refused]);
+            }
+
+            return $this->preview->render($request->params['id'], new PreviewExtension($kind, $input->text('name'), match (true) {
+                !$input->has($takes) => null,
+                $takes === 'arguments' => $input->list($takes),
+                default => $input->map($takes),
+            }, $input->optionalText('example'), $input->optionalNumber('product')));
+        });
     }
 }

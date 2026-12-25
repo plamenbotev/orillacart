@@ -360,14 +360,17 @@ Removes one file of an extension; the files before are kept as a version, and an
 
 ### `POST /addons/extensions/{id}/preview`
 
-Renders one of an enabled extension's views as the shop would show it (a page, an admin page, a slot, or a GET route) and answers the HTML with the handler's data: for seeing a screen without a browser. The handler runs as a manager opening it would, but only reading: a handler that would change the shop, send mail, call out or push a job is refused, and a route that is not GET is called as its own tool.
+Draws one of an extension's views (a block, a page, an admin page, a GET route, a slot, an email part) as the shop would, from its saved files, enabled or not, and answers the HTML with the handler's data: for checking what it shows without a browser. It runs as a test does, on made-up data alone: nothing of the shop's, but product mockups in the catalogue and what an `example` of the extension's gives. Answers also the requests it made, the example's answers nobody asked for (`unused`), what it would have changed (`effects`), the version drawn, and whether customers have these files now (`live`). Changes nothing.
 
 - Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 - Body (JSON):
-  - `kind` (string): required; One of page, admin_page, slot, route.
-  - `name` (string): required; The page's or route's path ("/tickets"), or the slot's name ("account_after"); a route is a GET route, "/path" or "GET /path". Not empty. At most 200 characters.
-  - `query` (object|array): The query string a page or route would get.
-  - `arguments` (array): What the storefront would pass a slot: [section, customer] for account_after.
+  - `kind` (string): required; One of site_block, product_block, page, admin_page, route, slot, email_part.
+  - `name` (string): required; As the script declares it: a block's or an email part's id, a page's or a route's path ("/tickets"), a slot's name ("account_after"); a route is a GET route, "/path" or "GET /path". Not empty. At most 200 characters.
+  - `example` (string|null): One of the extension's examples, by name ("two-parcels" for examples/two-parcels.json): its settings, time, and answers of the shop and of other services. Without it the settings are empty and no request has an answer.
+  - `settings` (object|array|null): A block's settings; what the example gives the view when left out.
+  - `query` (object|array|null): The query string a page or a route would get.
+  - `arguments` (array|null): What the shop would hand a slot, or an email part: [{ "kind": "order_confirmation", "order": 1007 }].
+  - `product` (integer|null): For a product_block, the id of the product mockup it shows, as shop.catalog.list gives it in a test; the first when left out. More than 0.
 
 ### `GET /addons/extensions/{id}/recordings`
 
