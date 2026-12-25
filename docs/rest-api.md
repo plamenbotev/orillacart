@@ -358,6 +358,12 @@ Removes one file of an extension; the files before are kept as a version, and an
 
 - Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 
+### `POST /addons/extensions/{id}/frame-errors`
+
+From a visitor's browser: what it says is kept to be read, and whether it was kept is told nobody.
+
+- Who: anyone; needs a nonce (not with an API key); at most 1200 every ten minutes from each address
+
 ### `POST /addons/extensions/{id}/preview`
 
 Draws one of an extension's views (a block, a page, an admin page, a GET route, a slot, an email part) as the shop would, from its saved files, enabled or not, and answers the HTML with the handler's data: for checking what it shows without a browser. It runs as a test does, on made-up data alone: nothing of the shop's, but product mockups in the catalogue and what an `example` of the extension's gives. Answers also the requests it made, the example's answers nobody asked for (`unused`), what it would have changed (`effects`), the version drawn, and whether customers have these files now (`live`). Changes nothing.

@@ -36,11 +36,35 @@ admin_page "/" { title: "framed", template: "screen.html", assets: ["screen.js"]
 		html: '<p>Shown</p>',
 		js: 'let x = ;',
 	},
+	failing: {
+		ocs: 'admin_page "/" { title: "failing", template: "screen.html", assets: ["screen.js"] } fn(request) { return {} }',
+		html: '<button id="fail">Fail</button>',
+		js: `const fail = document.getElementById('fail');
+fail.addEventListener('click', () => { throw new Error('thrown'); });
+fail.addEventListener('click', async () => { throw new Error('rejected'); });`,
+	},
 	endless: {
 		ocs: 'admin_page "/" { title: "endless", template: "screen.html", assets: ["screen.js"] } fn(request) { return {} }',
 		html: '<p>Shown</p>',
 		// More and more, past the stand-in's own page: what the window must stop by itself.
 		js: 'let at = 9000; const more = () => { postMessage({ steps: [{ do: "insert", into: 1, at: 0, node: { id: at++, name: "p", attributes: [], values: [], children: Array.from({ length: 9000 }, () => ({ id: at++, text: "" })) } }] }); setTimeout(more, 20); }; orillacart.media({}).catch((e) => orillacart.notice(e.message)).then(more);',
+	},
+	placed: {
+		ocs: 'admin_page "/" { title: "placed", template: "screen.html", assets: ["screen.js"] } fn(request) { return {} }',
+		html: `<style>main { min-height: 100vh; } #tall { height: 3000px; } #menu { position: absolute; top: 3020px; height: 200px; }
+#list li { height: 30px; touch-action: none; }</style>
+<main><button id="menu-button">Menu</button><div id="menu" hidden>Menu's end</div><div id="tall"></div>
+<label>City <input id="city" value="ab" data-oc-prevent="keydown:ArrowUp"></label>
+<button id="open">Open</button><dialog id="dialog"><p style="height: 200px">Dialog</p><button id="shut">Shut</button></dialog>
+<p id="drag" data-oc-prevent="mousedown">Drag</p><p id="moves">0</p></main>`,
+		js: `
+const by = (id) => document.getElementById(id);
+by('menu-button').addEventListener('click', () => { document.querySelector('main').style.minHeight = '0'; by('menu').hidden = !by('menu').hidden; });
+by('open').addEventListener('click', () => by('dialog').showModal());
+by('shut').addEventListener('click', () => by('dialog').close());
+by('drag').addEventListener('pointerdown', (event) => by('drag').setPointerCapture(event.pointerId));
+by('drag').addEventListener('pointermove', (event) => { if (by('drag').hasPointerCapture(event.pointerId)) by('moves').textContent = String(Math.round(event.clientX)); });
+by('drag').addEventListener('pointerup', () => by('drag').append(' dropped'));`,
 	},
 	leaving: {
 		ocs: 'admin_page "/" { title: "leaving", template: "screen.html", assets: ["screen.js"] } fn(request) { return {} }',
@@ -214,6 +238,33 @@ test( 'a script with a mistake in it says so', async ( { admin, page } ) => {
 	);
 } );
 
+test( "a script's later mistakes are among the extension's runs", async ( {
+	admin,
+	page,
+	requestUtils,
+} ) => {
+	await admin.visitAdminPage( 'admin.php', 'page=orillacart-x-failing' );
+	await framed( page ).getByRole( 'button', { name: 'Fail' } ).click();
+	await expect
+		.poll( async () => {
+			const { runs } = await requestUtils.rest< {
+				runs: Array< { what: string; message: string } >;
+			} >( {
+				path: '/orillacart/v1/addons/extensions/failing/runs',
+			} );
+			return runs
+				.filter( ( { what } ) => what.startsWith( 'script' ) )
+				.map( ( { what, message } ) => `${ what } ${ message }` )
+				.sort();
+		} )
+		.toEqual( [
+			expect.stringMatching( /^script failing\/screen\.js:2 .*thrown$/ ),
+			expect.stringMatching(
+				/^script failing\/screen\.js:3 .*rejected$/
+			),
+		] );
+} );
+
 test( 'a script that draws without end is stopped, and none opens the media library by itself', async ( {
 	admin,
 	page,
@@ -226,6 +277,63 @@ test( 'a script that draws without end is stopped, and none opens the media libr
 		page.locator( '.notice' ).filter( { hasText: 'only right after' } )
 	).toBeVisible();
 	await expect( page.locator( '.media-modal' ) ).toHaveCount( 0 );
+} );
+
+test( 'a dialog, a menu and a drag work in a frame taller than the screen', async ( {
+	admin,
+	page,
+} ) => {
+	await admin.visitAdminPage( 'admin.php', 'page=orillacart-x-placed' );
+	const frame = framed( page );
+	const element = page.locator( FRAME );
+	const tall = async (): Promise< number > =>
+		( await element.boundingBox() )?.height ?? 0;
+
+	// As tall as what it shows; a part as tall as the window does not make it grow on and on.
+	await expect( frame.locator( '#menu-button' ) ).toBeVisible();
+	await expect.poll( tall ).toBeGreaterThan( 3000 );
+	await page.waitForTimeout( 300 );
+	const before = await tall();
+	await page.waitForTimeout( 300 );
+	expect( await tall() ).toBe( before );
+
+	// A menu open at its end makes room for itself.
+	await frame.locator( '#menu-button' ).click();
+	await expect.poll( tall ).toBeGreaterThan( 3210 );
+	await frame.locator( '#menu-button' ).click();
+	await expect.poll( tall ).toBeLessThan( 3210 );
+
+	// The dialog opens on the screen, wherever in the frame that is.
+	await frame.locator( '#open' ).click();
+	await expect( frame.locator( '#shut' ) ).toBeInViewport( { ratio: 1 } );
+	await frame.locator( '#shut' ).click();
+
+	// The key is the script's: the cursor stays.
+	const city = frame.locator( '#city' );
+	await city.click();
+	await city.press( 'End' );
+	await city.press( 'ArrowUp' );
+	expect(
+		await city.evaluate( ( field ) =>
+			field instanceof HTMLInputElement ? field.selectionStart : null
+		)
+	).toBe( 2 );
+
+	// Dragged out of the frame, it is still heard of.
+	await frame.locator( '#moves' ).scrollIntoViewIfNeeded();
+	const from = await frame.locator( '#drag' ).boundingBox();
+	const around = await element.boundingBox();
+	if ( ! from || ! around ) {
+		throw new Error( 'Not shown.' );
+	}
+	await page.mouse.move( from.x + 10, from.y + 5 );
+	await page.mouse.down();
+	await page.mouse.move( from.x + 20, from.y + 5 );
+	await expect( frame.locator( '#moves' ) ).not.toHaveText( '0' );
+	await page.mouse.move( around.x - 15, from.y + 5, { steps: 3 } );
+	await expect( frame.locator( '#moves' ) ).toHaveText( /^-1\d$/ );
+	await page.mouse.up();
+	await expect( frame.locator( '#drag' ) ).toHaveText( 'Drag dropped' );
 } );
 
 test( 'a worker finds no way out of its frame', async ( { admin, page } ) => {

@@ -1070,8 +1070,19 @@ What a screen may show, in its template and from its scripts:
   They do not `import`, so what is written in modules or comes from npm is bundled into one file first, in a format
   that is a plain script (`esbuild app.jsx --bundle --minify --format=iife --outfile=assets/app.js`). The package
   holds the bundle; its sources stay with you.
-- **`event.preventDefault()`** stops a link and a submit. Other things a browser does of its own, such as typing a
-  letter, have happened when the script hears of them.
+- **`event.preventDefault()`** stops a link and a submit. Other things a browser does of its own, such as moving the
+  cursor, have happened when the script hears of them. The element says beforehand what it keeps for the script, for
+  itself and what is in it: `<input data-oc-prevent="keydown:ArrowDown keydown:Enter">`. A key is named one by one, as
+  `event.key` has it (`keydown:Space`, `keydown:Control+k`); besides keys there are `beforeinput` (all typing), `mousedown`
+  (a press that would take the focus from a field), `paste`, `dragstart`, `selectstart`, `contextmenu`, and `wheel`, which
+  works while the visitor is in the frame. For drags by touch, set `touch-action: none` in the styles.
+- **A drag** goes on past the frame's edge with `element.setPointerCapture(event.pointerId)` on `pointerdown`.
+- **The frame is as tall as what it shows**, open menus and dialogs included. A `100vh` in it is therefore the frame's own
+  height, not the screen's, and a part with it does not get shorter again: give such parts a height of their own.
+  `showModal()` opens where the visitor is looking.
+- **Moves and scrolls** (`pointermove`, `mousemove`, `touchmove`, `wheel`, `scroll`) are told once for each picture drawn,
+  with the latest place and the whole of the wheel's turn.
+- **Right to left**: in a shop written so, the frame's page has `dir="rtl"`, and `document.documentElement.dir` says it.
 - **What the page alone knows** is asked for, not read: `getBoundingClientRect()` and `canvas.getContext()` are errors
   that name `orillacart.measure()` and `orillacart.canvas()`.
 - **What a script may ask of an element** is a list: `scrollTo({ left, top })` and `scrollIntoView()` are on it and
@@ -1083,7 +1094,9 @@ What a screen may show, in its template and from its scripts:
 - **No other address**: `eval`, `import()`, `importScripts()` and a script the screen does not name are refused.
   Pictures, styles and fonts load from the site and its uploads.
 
-A script with a mistake in its writing does not start, and the screen says so with the browser's message.
+A script with a mistake in its writing does not start, and the screen says so with the browser's message. One it makes later,
+a promise nobody caught included, is among the extension's recent runs as `script tickets/tickets.js:12`, also when it
+happens in a shopper's browser: a few an hour are kept, and they never stop the extension.
 
 ```js
 // assets/tickets.js

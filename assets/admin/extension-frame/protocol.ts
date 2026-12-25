@@ -85,6 +85,12 @@ export const CART_CHANGED = 'orillacart:cart-changed';
 /** The page of the shop a frame is on: the product or the category it shows; null for neither. */
 export type ShopPage = { product: number | null; category: number | null };
 
+/** The visitor's screen from the frame: where it begins, over the frame's top or under it, and how tall it is. */
+export type Seen = { top: number; height: number };
+
+/** A mistake in the extension's script, once it runs: what the browser said, and the script and line it was in. */
+export type Failed = { message: string; place: string };
+
 export type Request =
 	| {
 			kind: 'api';
@@ -100,6 +106,8 @@ export type Request =
 	| { kind: 'height'; payload: number }
 	| { kind: 'embeds'; payload: Embed[] }
 	| { kind: 'escape'; payload: null }
+	| { kind: 'seen'; payload: null }
+	| { kind: 'failed'; payload: Failed }
 	| { kind: 'hello'; payload: null };
 
 /**

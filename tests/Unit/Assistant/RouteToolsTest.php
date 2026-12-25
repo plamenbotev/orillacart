@@ -68,6 +68,7 @@ final class RouteToolsTest extends TestCase
         'GET /addons/extensions/{id}/recordings/{recording}' => 'every step of a run with its variables, for a debugger to step through: the assistant reads it summed up with extensions_debug',
         'GET /addons/extensions/{id}/views' => 'what the admin\'s Preview lets the owner choose from: the assistant reads the files, which say it, with extensions_show',
         'POST /addons/extensions/{id}/preview-page' => 'the page of the admin\'s sandboxed frame, for a browser to draw: the assistant has extensions_preview, which answers what the view shows',
+        'POST /addons/extensions/{id}/frame-errors' => 'sent by a visitor\'s browser: the assistant reads what was sent with extensions_list_runs',
     ];
 
     public function testTestingAndDebuggingAnExtensionTakeTheFilesTheySayTheyTake(): void

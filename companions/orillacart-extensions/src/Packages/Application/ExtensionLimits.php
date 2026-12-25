@@ -26,6 +26,8 @@ final class ExtensionLimits
             [ScriptedRoutes::GUARD_ROUTE, 1200, ScriptedRoutes::LIMIT_SECONDS],
             // An anonymous caller's failures of an extension counted towards stopping it: one an hour each.
             [PackageService::FAILURES_GUARD, 1, 3600],
+            // The errors of an extension's frames kept among its runs, of all its visitors together.
+            [FrameErrors::GUARD, FrameErrors::AN_HOUR, 3600],
             // What one extension's scripts send out, all their runs together.
             [HourlyQuota::EMAILS, 50, 3600],
             [HourlyQuota::HTTP, 500, 3600],

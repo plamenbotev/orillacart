@@ -39,6 +39,14 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
     /** WordPress's admin styles the screen wears, by handle. */
     private const array STYLES = ['dashicons', 'buttons', 'forms', 'common', 'list-tables', 'edit'];
 
+    /**
+     * How a frame's page begins. Its body holds what is placed by hand, so its height is known (fit.ts), and is
+     * never the window's, as the admin's styles would have it; a dialog over
+     * the page opens on the visitor's screen, which the frame is told of, not in the middle of the frame.
+     */
+    private const string BASE = 'html,body{height:auto;margin:0;padding:0;background:transparent}html{overflow:hidden}body{padding:1px 0;position:relative}'
+        . ':where(dialog:modal){top:max(0px,var(--oc-screen-top,0px));bottom:auto;margin-block:1rem;max-height:calc(var(--oc-screen-height,100vh) - 2rem);overflow:auto}';
+
     public function __construct(private OwnPlugin $plugin, private ExtensionAssets $assets, private Page $page) {}
 
     public function enqueue(): void
@@ -328,10 +336,10 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
             'stopped' => __('This part of the page asked for more than it may hold and was stopped.', 'orillacart-extensions'),
         ];
 
-        return '<!doctype html><html lang="' . esc_attr(get_bloginfo('language')) . '"><head><meta charset="utf-8">'
+        return '<!doctype html><html lang="' . esc_attr(get_bloginfo('language')) . '"' . (is_rtl() ? ' dir="rtl"' : '') . '><head><meta charset="utf-8">'
             . '<meta http-equiv="Content-Security-Policy" content="' . esc_attr($policy) . '">'
             . $styles
-            . '<style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}body{padding:1px 0}</style>'
+            . '<style>' . self::BASE . '</style>'
             // Last, so it may change any of it.
             . $sheets
             . '</head><body' . ($class === '' ? '' : ' class="' . esc_attr($class) . '"') . '>'
@@ -377,6 +385,11 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         $src = $style?->src;
         if (!\is_string($src) || $src === '') {
             return null;
+        }
+        // As WordPress prints it: one that replaces the other in a shop written from right to left.
+        if (is_rtl() && ($style->extra['rtl'] ?? null) === 'replace') {
+            $suffix = \is_string($style->extra['suffix'] ?? null) ? $style->extra['suffix'] : '';
+            $src = str_replace("{$suffix}.css", "-rtl{$suffix}.css", $src);
         }
         if (preg_match('#^(https?:)?//#', $src) !== 1) {
             $src = $styles->base_url . $src;

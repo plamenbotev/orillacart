@@ -8,6 +8,7 @@
 import { HOOKS, HTMLElement as Base, Window } from '@remote-dom/polyfill';
 
 import { EVENTS, METHOD_NAMES, SVG } from './allowed';
+import { PREVENTED } from './prevent';
 import { matches } from './selectors';
 import {
 	BODY,
@@ -405,6 +406,20 @@ export function mirror(
 			change( this, ( id ) => ( { do: 'call', id, name, with: args } ) );
 		};
 	}
+	// Known here at once: the window answers no call.
+	const captured = new WeakMap< object, Set< number > >();
+	const { setPointerCapture, releasePointerCapture } = html;
+	html.setPointerCapture = function ( pointer: number ) {
+		captured.set( this, new Set( captured.get( this ) ).add( pointer ) );
+		setPointerCapture.call( this, pointer );
+	};
+	html.releasePointerCapture = function ( pointer: number ) {
+		captured.get( this )?.delete( pointer );
+		releasePointerCapture.call( this, pointer );
+	};
+	html.hasPointerCapture = function ( pointer: number ) {
+		return captured.get( this )?.has( pointer ) ?? false;
+	};
 	const handlers = new WeakMap< object, Record< string, Any > >();
 	for ( const type of EVENTS ) {
 		// The document's too: React asks it which events there are.
@@ -737,6 +752,9 @@ export function mirror(
 		return made;
 	};
 	told = true;
+	for ( const [ name, value ] of begin.root ) {
+		page.documentElement.setAttribute( name, value );
+	}
 	for ( const [ name, value ] of begin.body ) {
 		page.body.setAttribute( name, value );
 	}
@@ -783,6 +801,31 @@ export function mirror(
 		}
 	};
 
+	// Said once for each event, for who writes the extension: it looks as if it worked.
+	const late = new Set< string >();
+	const tellLate = ( event: Any, target: Any ): void => {
+		const { type } = event;
+		if ( ! [ ...PREVENTED, 'wheel' ].includes( type ) ) {
+			return;
+		}
+		const prevent = event.preventDefault;
+		event.preventDefault = function () {
+			prevent.call( this );
+			if (
+				! late.has( type ) &&
+				! target.closest?.( '[data-oc-prevent]' )
+			) {
+				late.add( type );
+				// eslint-disable-next-line no-console
+				console.warn(
+					`OrillaCart: preventDefault() on ${ type } comes too late in a frame. Say it beforehand on the element: data-oc-prevent="${
+						type === 'keydown' ? `keydown:${ event.key }` : type
+					}".`
+				);
+			}
+		};
+	};
+
 	const happen = ( happened: Happened ): void => {
 		// The window has these already: nothing of them is sent back.
 		told = true;
@@ -813,6 +856,7 @@ export function mirror(
 			cancelable: true,
 		} ) as Any;
 		Object.assign( event, happened.fields );
+		tellLate( event, target );
 		event.relatedTarget = nodes.get( happened.related ?? 0 ) ?? null;
 		event.submitter = nodes.get( happened.submitter ?? 0 ) ?? null;
 		if ( happened.transfer ) {
@@ -825,6 +869,9 @@ export function mirror(
 			};
 			event.dataTransfer = transfer;
 			event.clipboardData = transfer;
+		}
+		if ( happened.type === 'lostpointercapture' ) {
+			captured.get( target )?.delete( event.pointerId );
 		}
 		target.dispatchEvent( event );
 		if ( happened.type === 'click' && ! event.defaultPrevented ) {

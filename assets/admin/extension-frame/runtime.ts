@@ -6,6 +6,8 @@
 import { drawing, TooMuch, type Drawing } from './draw';
 import { watching } from './embeds';
 import { acts, hearing } from './events';
+import { fitting } from './fit';
+import { preventing } from './prevent';
 import {
 	CART_CHANGED,
 	FROM_FRAME,
@@ -16,9 +18,10 @@ import {
 	type FromPage,
 	type HostMessage,
 	type Request,
+	type Seen,
 	type ShopPage,
 } from './protocol';
-import { broughtScripts, type Script } from './scripts';
+import { broughtScripts, inOne, lineIn, placeOf, type Script } from './scripts';
 import type {
 	FromWorker,
 	Happened,
@@ -126,7 +129,8 @@ port.onmessage = ( event: MessageEvent ) => {
 		}
 		ready = true;
 		queued.splice( 0 ).forEach( post );
-		height();
+		fit.changed();
+		fit.again();
 		return;
 	}
 	waiting.get( message.id )?.( message );
@@ -139,20 +143,40 @@ window.parent.parent.postMessage(
 	[ port2 ]
 );
 
-// The frame is as tall as what it shows.
-function height(): void {
+const fit = fitting( document, window, ( height ) => {
+	// Said again once the page listens.
 	if ( ready ) {
-		post( {
-			source: FROM_FRAME,
-			id: 0,
-			kind: 'height',
-			payload: Math.ceil(
-				document.documentElement.getBoundingClientRect().height
-			),
-		} );
+		post( { source: FROM_FRAME, id: 0, kind: 'height', payload: height } );
 	}
+} );
+const watched = new ResizeObserver( fit.changed );
+watched.observe( document.documentElement );
+watched.observe( document.body );
+for ( const type of [ 'toggle', 'transitionend', 'animationend', 'load' ] ) {
+	document.addEventListener( type, fit.changed, true );
 }
-new ResizeObserver( height ).observe( document.documentElement );
+
+/** The dialog over the rest, which stands where the visitor looks and not in the middle of a frame taller than that. */
+let dialog: Element | null = null;
+
+function placeDialog(): void {
+	const open = document.querySelector( 'dialog:modal' );
+	if ( open && open !== dialog ) {
+		const mine = next++;
+		waiting.set( mine, ( { value } ) => {
+			const { top, height } = value as Seen;
+			const { style } = document.documentElement;
+			style.setProperty( '--oc-screen-top', `${ Number( top ) }px` );
+			style.setProperty(
+				'--oc-screen-height',
+				`${ Number( height ) }px`
+			);
+			fit.changed();
+		} );
+		post( { source: FROM_FRAME, id: mine, kind: 'seen', payload: null } );
+	}
+	dialog = open;
+}
 
 const size = (): Size => ( {
 	width: window.innerWidth,
@@ -206,38 +230,30 @@ function absent(): string {
 	return line.outerHTML;
 }
 
+const written = ( { attributes }: Element ): Array< [ string, string ] > =>
+	Array.from( attributes, ( { name, value } ) => [ name, value ] );
+
 function start(): Worker {
 	const screen = new DOMParser().parseFromString(
 		brought ? given.screen : absent(),
 		'text/html'
 	);
-	const scripts = brought ?? [];
 	const begin: Start = {
 		page: given.page ?? null,
 		screen: [
 			...Array.from( screen.head.childNodes ),
 			...Array.from( screen.body.childNodes ),
 		].flatMap( read ),
-		body: Array.from( document.body.attributes, ( { name, value } ) => [
-			name,
-			value,
-		] ),
+		root: written( document.documentElement ),
+		body: written( document.body ),
 		size: size(),
 	};
 	// One worker of the shop's document and then the extension's scripts. The frame's policy lets a page's script
 	// come only from the shop's two files, so nothing of an extension's can run in this window.
 	const url = URL.createObjectURL(
-		new Blob(
-			[
-				`importScripts(${ JSON.stringify( given.worker ) });\n`,
-				`orillacartStart(${ JSON.stringify( begin ) });\n`,
-				...scripts.map( ( { code } ) => `${ code }\n;\n` ),
-				`//# sourceURL=${ scripts
-					.map( ( { name } ) => name.replace( /[^\w./-]/g, '' ) )
-					.join( '+' ) }\n`,
-			],
-			{ type: 'text/javascript' }
-		)
+		new Blob( inOne( given.worker, begin, brought ?? [] ), {
+			type: 'text/javascript',
+		} )
 	);
 	return new Worker( url );
 }
@@ -245,9 +261,12 @@ function start(): Worker {
 const embeds = watching( ( payload ) =>
 	post( { source: FROM_FRAME, id: 0, kind: 'embeds', payload } )
 );
+const prevented = preventing( document );
 const acted = acts( window );
 const worker = start();
 let begun = false;
+/** Whether the worker tells of its mistakes itself: not when the script could not be read at all. */
+let tells = false;
 
 const tell = ( message: ToWorker, transfer: Transferable[] = [] ): void =>
 	worker.postMessage( message, transfer );
@@ -281,9 +300,10 @@ window.addEventListener( 'keydown', ( event ) => {
 	}
 } );
 
-window.addEventListener( 'resize', () =>
-	tell( { happened: windowEvent( 'resize', size() ) } )
-);
+window.addEventListener( 'resize', () => {
+	fit.resized();
+	tell( { happened: windowEvent( 'resize', size() ) } );
+} );
 
 function local( id: number, request: LocalRequest ): boolean {
 	const node = drawn.node( Number( request.payload ) );
@@ -354,13 +374,32 @@ function say( text: string, alone = true ): void {
 	document.body.appendChild( line );
 }
 
+/**
+ * Tells the page of a mistake in the extension's script, for who writes it.
+ *
+ * @param text What the browser says of it.
+ * @param line The line of the worker's file.
+ */
+function failed( text: string, line: number ): void {
+	post( {
+		source: FROM_FRAME,
+		id: 0,
+		kind: 'failed',
+		payload: {
+			message: text.slice( 0, 500 ),
+			place: placeOf( brought ?? [], line ),
+		},
+	} );
+}
+
 worker.onmessage = ( event: MessageEvent ) => {
-	begun = true;
 	const message = event.data as Partial<
 		Extract< FromWorker, { ask: number } > &
-			Extract< FromWorker, { steps: unknown } >
+			Extract< FromWorker, { steps: unknown } > &
+			Extract< FromWorker, { failed: unknown } >
 	> | null;
 	if ( Array.isArray( message?.steps ) ) {
+		begun = true;
 		try {
 			drawn.take( message.steps );
 		} catch ( error ) {
@@ -371,8 +410,18 @@ worker.onmessage = ( event: MessageEvent ) => {
 			say( given.stopped );
 		}
 		embeds();
+		prevented();
+		placeDialog();
+		fit.changed();
 		return;
 	}
+	if ( message?.failed ) {
+		tells = true;
+		const { text, stack } = message.failed;
+		failed( String( text ), lineIn( brought ?? [], String( stack ) ) );
+		return;
+	}
+	begun = true;
 	const { ask, request } = message ?? {};
 	if ( typeof ask !== 'number' || ! request ) {
 		return;
@@ -410,5 +459,8 @@ worker.onmessage = ( event: MessageEvent ) => {
 worker.onerror = ( event ) => {
 	if ( ! begun ) {
 		say( `${ given.broken } ${ event.message ?? '' }`, false );
+		if ( ! tells ) {
+			failed( event.message ?? '', event.lineno );
+		}
 	}
 };

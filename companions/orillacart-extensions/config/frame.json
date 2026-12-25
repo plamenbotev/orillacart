@@ -17,6 +17,8 @@
 		"click": null,
 		"scrollIntoView": null,
 		"scrollTo": null,
+		"setPointerCapture": null,
+		"releasePointerCapture": null,
 		"select": ["input", "textarea"],
 		"setSelectionRange": ["input", "textarea"],
 		"reset": ["form"],

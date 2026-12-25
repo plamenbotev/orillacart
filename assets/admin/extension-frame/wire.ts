@@ -39,7 +39,10 @@ export type LocalRequest =
 	{ kind: 'measure'; payload: number } | { kind: 'canvas'; payload: number };
 
 export type FromWorker =
-	{ steps: Step[] } | { ask: number; request: Request | LocalRequest };
+	| { steps: Step[] }
+	| { ask: number; request: Request | LocalRequest }
+	/** A mistake in the extension's script, a promise that failed with nobody to hear included. */
+	| { failed: { text: string; stack: string } };
 
 /** What the shopper changed in a field: the worker's document is told before its listeners are. */
 export type State = {
@@ -87,6 +90,8 @@ export type Start = {
 	/** The shop's page the frame is on; none in the admin. */
 	page: ShopPage | null;
 	screen: Read[];
+	/** What the page says of itself: its language and which way it is written. */
+	root: Array< [ string, string ] >;
 	body: Array< [ string, string ] >;
 	size: Size;
 };

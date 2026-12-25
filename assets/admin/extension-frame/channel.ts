@@ -13,6 +13,8 @@ import {
 	type FrameMessage,
 	type FromPage,
 	type HostMessage,
+	type Failed,
+	type Seen,
 } from './protocol';
 
 const METHODS = [ 'GET', 'POST', 'PUT', 'PATCH', 'DELETE' ] as const;
@@ -30,6 +32,8 @@ export type Framed = {
 	greet?: () => FromPage;
 	/** Called once the frame said hello. */
 	greeted?: () => void;
+	/** Hears of a mistake in the extension's script. */
+	failed?: ( failed: Failed ) => void;
 	/** Called when Escape is pressed in the frame, where the page hears no key. */
 	escaped?: () => void;
 };
@@ -256,6 +260,29 @@ export function tell( frame: Framed, value?: FromPage ): void {
 	} );
 }
 
+/** A script that fails on each move of the pointer says the same each time. */
+const MOST_FAILURES = 5;
+const failures = new WeakMap< Framed, Set< string > >();
+
+function fail( frame: Framed, payload: Failed ): void {
+	const message = String( payload?.message ?? '' ).slice( 0, 500 );
+	const place = String( payload?.place ?? '' );
+	const said = failures.get( frame ) ?? new Set();
+	const failed = `${ place } ${ message }`;
+	if ( message && ! said.has( failed ) && said.size < MOST_FAILURES ) {
+		failures.set( frame, said.add( failed ) );
+		frame.failed?.( { message, place } );
+	}
+}
+
+/**
+ * Where a mistake in an extension's script is told: among the extension's runs.
+ *
+ * @param extension The extension.
+ */
+export const failuresOf = ( extension: string ): string =>
+	`/addons/extensions/${ encodeURIComponent( extension ) }/frame-errors`;
+
 function handle(
 	frame: Framed,
 	port: MessagePort,
@@ -291,6 +318,18 @@ function handle(
 	const reply = ( body: Omit< HostMessage, 'source' | 'id' > ): void => {
 		port.postMessage( { ...body, source: FROM_HOST, id: message.id } );
 	};
+	if ( message.kind === 'failed' ) {
+		fail( frame, message.payload );
+		return;
+	}
+	if ( message.kind === 'seen' ) {
+		const seen: Seen = {
+			top: -frame.element.getBoundingClientRect().top,
+			height: window.innerHeight,
+		};
+		reply( { ok: true, value: seen } );
+		return;
+	}
 	frame.answer( message ).then(
 		( value ) => reply( { ok: true, value } ),
 		( error: unknown ) =>

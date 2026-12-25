@@ -6,7 +6,7 @@
 import apiFetch from '@wordpress/api-fetch';
 import { __, sprintf } from '@wordpress/i18n';
 
-import { attach as answered, notOwn, ownCall } from './channel';
+import { attach as answered, failuresOf, notOwn, ownCall } from './channel';
 import type { ApiResult, FrameMessage, MediaItem, Violation } from './protocol';
 
 const TONES = [ 'success', 'error', 'warning', 'info' ];
@@ -224,6 +224,8 @@ async function answer(
 		case 'height':
 		case 'embeds':
 		case 'escape':
+		case 'seen':
+		case 'failed':
 			return null;
 		case 'block.get':
 			if ( ! frame.block ) {
@@ -255,5 +257,11 @@ export function attach( frame: Frame ): () => void {
 		element: frame.element,
 		page: frame.page,
 		answer: ( message ) => answer( frame, message ),
+		failed: ( data ) =>
+			void apiFetch( {
+				path: `/orillacart/v1${ failuresOf( frame.extension ) }`,
+				method: 'POST',
+				data,
+			} ).catch( () => undefined ),
 	} );
 }

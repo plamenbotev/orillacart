@@ -49,6 +49,7 @@ describe( "an extension's document", () => {
 			{
 				page: null,
 				screen,
+				root: [ [ 'dir', 'rtl' ] ],
 				body: [],
 				size: { width: 800, height: 600, ratio: 1 },
 			},
@@ -83,6 +84,33 @@ describe( "an extension's document", () => {
 		expect( document.body.innerHTML ).toBe(
 			'<p id="hello" style="background-color: red; --x: 1" hidden="">Bye</p><b>1&nbsp;×&nbsp;2</b>'
 		);
+	} );
+
+	it( 'hears of a move once for a picture drawn, in its place among the rest', async () => {
+		theirs.body.innerHTML = '<p>x</p>';
+		await settled();
+		const heard: Array< [ string, number ] > = [];
+		for ( const type of [ 'mousemove', 'wheel', 'click' ] ) {
+			theirs.addEventListener(
+				type,
+				( event: { clientX: number; deltaY?: number } ) =>
+					heard.push( [ type, event.deltaY ?? event.clientX ] )
+			);
+		}
+		await settled();
+		const part = document.querySelector( 'p' );
+		const fire = ( event: Event ) => part?.dispatchEvent( event );
+		for ( const clientX of [ 1, 2, 3 ] ) {
+			fire( new MouseEvent( 'mousemove', { clientX, bubbles: true } ) );
+			fire( new WheelEvent( 'wheel', { deltaY: 10, bubbles: true } ) );
+		}
+		expect( heard ).toEqual( [] );
+		fire( new MouseEvent( 'click', { clientX: 4, bubbles: true } ) );
+		expect( heard ).toEqual( [
+			[ 'mousemove', 3 ],
+			[ 'wheel', 30 ],
+			[ 'click', 4 ],
+		] );
 	} );
 
 	it( 'moves, wraps and takes out parts as it does', async () => {

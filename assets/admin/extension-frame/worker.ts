@@ -38,13 +38,24 @@ type Measures = Record<
 	number
 >;
 
+type Heard = {
+	message: MessageEvent;
+	error: ErrorEvent;
+	unhandledrejection: PromiseRejectionEvent;
+};
+
 // Taken before the document takes their names.
 const scope = globalThis as unknown as {
 	postMessage: ( message: FromWorker ) => void;
-	addEventListener: (
-		type: 'message',
-		listener: ( event: MessageEvent ) => void
+	addEventListener: < T extends keyof Heard >(
+		type: T,
+		listener: ( event: Heard[ T ] ) => void
 	) => void;
+	setTimeout: (
+		work: ( ...given: unknown[] ) => void,
+		after?: number,
+		...given: unknown[]
+	) => unknown;
 	requestAnimationFrame?: unknown;
 	orillacart?: unknown;
 	orillacartStart?: ( begin: Start ) => void;
@@ -84,6 +95,37 @@ function start( begin: Start ): void {
 			call?.reject( new Error( message.error ) );
 		}
 	} );
+
+	// Told from here, where the error is known: its window hears only of the library that passed it on.
+	const failed = ( reason: unknown ): void => {
+		const error = reason instanceof Error ? reason : null;
+		send( {
+			failed: {
+				text: error
+					? `${ error.name }: ${ error.message }`
+					: String( reason ),
+				stack: error?.stack ?? '',
+			},
+		} );
+	};
+	hear( 'error', ( { error } ) => {
+		// Empty for what the library of the document throws on: it is another site's to this worker.
+		if ( error ) {
+			failed( error );
+		}
+	} );
+	// What the library caught of a listener it throws again from here, and only here is it known.
+	const later = scope.setTimeout.bind( scope );
+	scope.setTimeout = ( work, after, ...given ) =>
+		later( () => {
+			try {
+				work( ...given );
+			} catch ( error ) {
+				failed( error );
+				throw error;
+			}
+		}, after );
+	hear( 'unhandledrejection', ( { reason } ) => failed( reason ) );
 
 	const canvases = new WeakMap< object, Promise< OffscreenCanvas > >();
 

@@ -73,6 +73,70 @@ export async function withScripts(
 	);
 }
 
+/** Before the extension's own in the worker's one file: the shop's document, and what it starts with. */
+const LINES_BEFORE = 2;
+
+/**
+ * The worker's one file: the shop's document and then the extension's scripts.
+ *
+ * @param document The address of the shop's document.
+ * @param begin    What it starts with.
+ * @param scripts  The extension's scripts.
+ */
+export function inOne(
+	document: string,
+	begin: unknown,
+	scripts: Script[]
+): string[] {
+	return [
+		`importScripts(${ JSON.stringify( document ) });\n`,
+		`orillacartStart(${ JSON.stringify( begin ) });\n`,
+		...scripts.map( ( { code } ) => `${ code }\n;\n` ),
+		`//# sourceURL=${ nameOf( scripts ) }\n`,
+	];
+}
+
+const nameOf = ( scripts: Script[] ): string =>
+	scripts.map( ( { name } ) => name.replace( /[^\w./-]/g, '' ) ).join( '+' );
+
+/**
+ * The script and its line for a line of that file: "gifts/gift.js:12"; the extension's scripts by name when the line is
+ * none of theirs.
+ *
+ * @param scripts The extension's scripts.
+ * @param line    The line.
+ */
+export function placeOf( scripts: Script[], line: number ): string {
+	let first = LINES_BEFORE + 1;
+	for ( const script of scripts ) {
+		const lines = script.code.split( /\r\n|[\n\r\u2028\u2029]/ ).length;
+		if ( line >= first && line < first + lines ) {
+			return `${ nameOf( [ script ] ) }:${ line - first + 1 }`;
+		}
+		first += lines + 1;
+	}
+	return scripts.length === 1 ? nameOf( scripts ) : '';
+}
+
+/**
+ * The line of that file an error was made on, of what the browser says of its way there; 0 when it says none.
+ *
+ * @param scripts The extension's scripts.
+ * @param stack   The error's stack.
+ */
+export function lineIn( scripts: Script[], stack: string ): number {
+	const name = nameOf( scripts );
+	for ( const step of stack.split( '\n' ) ) {
+		const [ , file = '', line ] =
+			/([^\s(@]+?):(\d+)(?::\d+)?\)?$/.exec( step ) ?? [];
+		// By the name it was given, or, as WebKit has it, by the address it was made at.
+		if ( line && ( file === name || file.startsWith( 'blob:' ) ) ) {
+			return Number( line );
+		}
+	}
+	return 0;
+}
+
 /**
  * The scripts the page's script put in the frame's page; null when it had none to put.
  *

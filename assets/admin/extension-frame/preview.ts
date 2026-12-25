@@ -64,7 +64,7 @@ async function answer(
 }
 
 /** A line under the frame: a notice of the view's own, or what it asked for and did not get. */
-export type Said = { kind: 'notice' | 'not-done'; text: string };
+export type Said = { kind: 'notice' | 'not-done' | 'failed'; text: string };
 
 /**
  * Answers a preview's frame, until it is let go.
@@ -84,6 +84,8 @@ export function preview(
 		element,
 		page,
 		answer: ( message ) => answer( message, said ),
+		failed: ( { message, place } ) =>
+			said( { kind: 'failed', text: `${ message } (${ place })` } ),
 		...( escaped ? { escaped } : {} ),
 	} );
 }

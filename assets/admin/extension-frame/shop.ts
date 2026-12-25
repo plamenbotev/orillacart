@@ -4,7 +4,14 @@
  * adds to the cart as the shop's own buttons do, opens only pages of the site, and its notices are text. What moves
  * the shopper or fills their cart waits for something they did in the frame, which its window tells (runtime.ts).
  */
-import { attach, notOwn, ownCall, tell, type Framed } from './channel';
+import {
+	attach,
+	failuresOf,
+	notOwn,
+	ownCall,
+	tell,
+	type Framed,
+} from './channel';
 import { CART_CHANGED, type CartAnswer, type FrameMessage } from './protocol';
 import { onSchemeChange, themeFonts, themeValues, wearing } from './theme';
 
@@ -185,6 +192,8 @@ export function attachToShop(
 		element: frame.element,
 		page: frame.themed ? wearing( frame.page, site.sheets ) : frame.page,
 		answer: ( message ) => answer( frame, message, shop, site ),
+		failed: ( failed ) =>
+			void shop.api( 'POST', failuresOf( frame.extension ), failed ),
 	};
 	if ( frame.themed ) {
 		framed.greet = () => ( { theme: themeValues( frame.element ) } );

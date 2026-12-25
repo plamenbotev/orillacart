@@ -18,6 +18,12 @@ const ALWAYS = [
 	'close',
 ];
 
+/** Many times between two pictures: the worker is told once for each, with the latest. */
+const FAST = [ 'pointermove', 'mousemove', 'touchmove', 'wheel', 'scroll' ];
+
+/** What a turn of the wheel adds up to. */
+const TURNED = [ 'deltaX', 'deltaY' ] as const;
+
 /** What a worker is told of an event, when the event has it. */
 const FIELDS = [
 	'detail',
@@ -146,7 +152,10 @@ export function hearing(
 		return state ? [ state ] : [];
 	};
 
-	const report = ( event: Event ): void => {
+	const report = (
+		event: Event,
+		turned: Partial< Record< ( typeof TURNED )[ number ], number > > = {}
+	): void => {
 		const target = drawing().idOf( event.target );
 		if ( ! target ) {
 			return;
@@ -164,7 +173,7 @@ export function hearing(
 			type: event.type,
 			target,
 			bubbles: event.bubbles,
-			fields,
+			fields: { ...fields, ...turned },
 			states: statesAt( event ),
 		};
 		const related = drawing().idOf(
@@ -187,12 +196,49 @@ export function hearing(
 		tell( happened );
 	};
 
+	const held = new Map< string, { event: Event; turned: object } >();
+	let next = 0;
+	const release = (): void => {
+		cancelAnimationFrame( next );
+		next = 0;
+		const waiting = Array.from( held.values() );
+		held.clear();
+		waiting.forEach( ( { event, turned } ) => report( event, turned ) );
+	};
+	const hold = ( event: Event ): void => {
+		const by = `${ event.type } ${ drawing().idOf( event.target ) } ${
+			( event as PointerEvent ).pointerId ?? ''
+		}`;
+		const before = held.get( by )?.turned as
+			Partial< Record< string, number > > | undefined;
+		held.set( by, {
+			event,
+			turned:
+				event.type === 'wheel'
+					? Object.fromEntries(
+							TURNED.map( ( name ) => [
+								name,
+								( before?.[ name ] ?? 0 ) +
+									( event as WheelEvent )[ name ],
+							] )
+						)
+					: {},
+		} );
+		next ||= requestAnimationFrame( release );
+	};
+
 	/**
 	 * The document hears each event on its way down: those that do not bubble pass here too.
 	 *
 	 * @param event What happened.
 	 */
 	const hear = ( event: Event ): void => {
+		if ( FAST.includes( event.type ) ) {
+			hold( event );
+			return;
+		}
+		// In the order they happened.
+		release();
 		if ( event.type === 'reset' ) {
 			// Its fields are emptied after the event.
 			setTimeout( () => report( event ) );
@@ -274,6 +320,7 @@ export function hearing(
 		const { target } = event;
 		if (
 			event.key === 'Enter' &&
+			! event.defaultPrevented &&
 			! event.isComposing &&
 			target instanceof HTMLInputElement &&
 			target.form &&
