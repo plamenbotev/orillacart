@@ -168,7 +168,7 @@ final class PackagePreviewTest extends RestTestCase
 
     private function enable(): void
     {
-        $enabled = $this->request('POST', '/addons/extensions/previewed/enable', ['grant' => ['http', 'products:read', 'customers:read']], nonce: true);
+        $enabled = $this->enableExtension('previewed', ['http', 'products:read', 'customers:read']);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
     }
 

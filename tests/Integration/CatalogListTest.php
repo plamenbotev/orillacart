@@ -42,7 +42,7 @@ final class CatalogListTest extends RestTestCase
         }
         $this->request('DELETE', '/addons/extensions/landing', nonce: true);
         self::assertSame(201, $this->request('POST', '/addons/extensions', ['id' => 'landing', 'name' => 'Landing', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true)->get_status());
-        $enabled = $this->request('POST', '/addons/extensions/landing/enable', ['grant' => []], nonce: true);
+        $enabled = $this->enableExtension('landing', []);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
         self::readScriptedRoutes();
         $runner = self::kernel()->container()->get(JobRunner::class);

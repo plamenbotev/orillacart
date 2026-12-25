@@ -53,7 +53,7 @@ final class DiscountTakenWithOrderTest extends RestTestCase
         self::assertSame(200, $this->request('PUT', "/products/{$post}", ['price' => '8', 'type' => 'virtual'], nonce: true)->get_status());
         self::assertSame(200, $this->request('PUT', '/payment-methods/bank_transfer', ['name' => 'Bank transfer', 'active' => true], nonce: true)->get_status());
         $this->request('POST', '/addons/extensions', ['id' => 'gifts', 'name' => 'Gifts', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true);
-        $enabled = $this->request('POST', '/addons/extensions/gifts/enable', ['grant' => ['customers:read', 'prices:change']], nonce: true);
+        $enabled = $this->enableExtension('gifts', ['customers:read', 'prices:change']);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
         wp_set_current_user(0);
     }

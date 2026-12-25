@@ -65,7 +65,7 @@ final class RouteLimitsAndFailuresTest extends TestCase
         self::assertSame([['route GET /q', 2], ['on order_paid', 1]], $this->failed());
         self::assertSame($this->failed(), array_map(static fn(FailureView $one): array => [$one->what, $one->times], $service->all()[0]->failures));
 
-        $service->enable('shopx', new EnablePackage([]));
+        $service->enable('shopx', new EnablePackage($service->package('shopx')->filesDigest ?? '', []));
         self::assertSame([], $this->failed(), 'enabled again, what failed was of the files before');
     }
 

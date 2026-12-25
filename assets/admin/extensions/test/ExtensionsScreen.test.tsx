@@ -975,6 +975,60 @@ describe( 'ExtensionsScreen', () => {
 		).toBeVisible();
 	} );
 
+	it( 'asks about the files the shop has now, and says yes to those', async () => {
+		let sent: unknown = null;
+		let reads = 0;
+		serve( ( { path, method, data } ) => {
+			if (
+				method === undefined &&
+				path === '/orillacart/v1/addons/extensions/greeter'
+			) {
+				reads += 1;
+				return Promise.resolve(
+					reads === 1
+						? { ...greeter, files_digest: 'old' }
+						: {
+								...greeter,
+								needs: [ 'orders:read', 'http' ],
+								files_digest: 'new',
+							}
+				);
+			}
+			if (
+				method === 'POST' &&
+				path === '/orillacart/v1/addons/extensions/greeter/enable'
+			) {
+				sent = data;
+				return Promise.resolve( { ...greeter, state: 'enabled' } );
+			}
+			return undefined;
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render( <ExtensionsScreen /> );
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Greeter' } )
+		);
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Enable' } )
+		);
+
+		expect( await screen.findByRole( 'dialog' ) ).toHaveTextContent(
+			'http'
+		);
+		await user.click(
+			screen.getByLabelText( 'I grant these permissions' )
+		);
+		await user.click(
+			screen.getAllByRole( 'button', { name: 'Enable' } ).at( -1 )!
+		);
+		await waitFor( () =>
+			expect( sent ).toEqual( {
+				files_digest: 'new',
+				grant: [ 'orders:read', 'http' ],
+			} )
+		);
+	} );
+
 	it( 'says in words what each permission lets an extension do', async () => {
 		serve( ( { path, method } ) =>
 			method === undefined &&

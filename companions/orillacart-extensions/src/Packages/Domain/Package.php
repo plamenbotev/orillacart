@@ -436,6 +436,35 @@ final class Package
         return $paths;
     }
 
+    /**
+     * Names these files and no others: what a manager was shown and says yes to. Whole, as whoever writes the files
+     * could make two that share a shortened one.
+     */
+    public function filesDigest(): string
+    {
+        return self::digestOf(array_column(array_map(static fn(PackageFile $file): array => [$file->path(), $file->content()], $this->files()), 1, 0));
+    }
+
+    /** @param array<array-key, string> $files path → content */
+    public static function digestOf(array $files): string
+    {
+        ksort($files, SORT_STRING);
+        $each = [];
+        foreach ($files as $path => $content) {
+            $each[] = $path . ':' . hash('sha256', $content);
+        }
+
+        return hash('sha256', implode("\n", $each));
+    }
+
+    /** Refuses a yes given to other files than those it has. */
+    public function mustHaveFiles(string $digest): void
+    {
+        if (!hash_equals($this->filesDigest(), $digest)) {
+            throw new PackageRuleViolation('The files of the extension changed since they were shown. Look at them again, then enable it.', 'orillacart_extension_files_changed', status: 409);
+        }
+    }
+
     /** Of the files as they are now: the compiled class is kept by it. */
     public function checksum(): string
     {

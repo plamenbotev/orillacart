@@ -147,6 +147,14 @@ export function ExtensionsScreen() {
 		remember< Extension >( key, ( shown ) =>
 			withContents( answered, shown ?? null )
 		);
+		// A file somebody else saved meanwhile is in neither: the whole extension is read again.
+		if (
+			withContents( answered, open ).files?.some(
+				( file ) => file.content === null
+			)
+		) {
+			void reload( key );
+		}
 		remember< Extension[] >( extensionKeys.all, ( list ) =>
 			list?.map( ( item ) =>
 				item.id === answered.id ? withContents( answered, item ) : item
@@ -526,7 +534,7 @@ function ExtensionEditor( {
 	const [ busy, setBusy ] = useState( false );
 	const [ newPath, setNewPath ] = useState( '' );
 	const [ previewing, setPreviewing ] = useState( false );
-	const [ granting, setGranting ] = useState< string[] | null >( null );
+	const [ granting, setGranting ] = useState( false );
 	const [ removing, setRemoving ] = useState( false );
 	const [ debugging, setDebugging ] = useState< Recording | null >( null );
 	// Counts the recordings made here, so the list reads them again.
@@ -590,6 +598,13 @@ function ExtensionEditor( {
 			return false;
 		} finally {
 			setBusy( false );
+		}
+	};
+
+	/** Asks for the yes to what the shop has now: it may have changed since this screen read it. */
+	const askToEnable = async () => {
+		if ( await act( fetchExtension( extension.id ) ) ) {
+			setGranting( true );
 		}
 	};
 
@@ -693,7 +708,7 @@ function ExtensionEditor( {
 					) : (
 						<Button
 							variant="primary"
-							onClick={ () => setGranting( extension.needs ) }
+							onClick={ () => void askToEnable() }
 							disabled={
 								busy || ( extension.findings ?? [] ).length > 0
 							}
@@ -706,7 +721,7 @@ function ExtensionEditor( {
 					{ extension.state === 'enabled' && extension.stale && (
 						<Button
 							variant="primary"
-							onClick={ () => setGranting( extension.needs ) }
+							onClick={ () => void askToEnable() }
 							disabled={ busy }
 						>
 							{ __( 'Enable the new files', 'orillacart' ) }
@@ -968,14 +983,14 @@ function ExtensionEditor( {
 					onClose={ () => setPreviewing( false ) }
 				/>
 			) }
-			{ granting !== null && (
+			{ granting && (
 				<GrantDialog
 					extension={ extension }
-					onClose={ () => setGranting( null ) }
-					onGrant={ ( grant ) => {
-						setGranting( null );
+					onClose={ () => setGranting( false ) }
+					onGrant={ () => {
+						setGranting( false );
 						void act(
-							enableExtension( extension.id, grant ),
+							enableExtension( extension ),
 							__( 'Extension enabled.', 'orillacart' )
 						);
 					} }
@@ -1117,7 +1132,7 @@ function GrantDialog( {
 }: {
 	extension: Extension;
 	onClose: () => void;
-	onGrant: ( grant: string[] ) => void;
+	onGrant: () => void;
 } ) {
 	const [ agreed, setAgreed ] = useState( extension.needs.length === 0 );
 	const headers = extension.headers ?? [];
@@ -1180,7 +1195,7 @@ function GrantDialog( {
 				<Button
 					variant="primary"
 					disabled={ ! agreed }
-					onClick={ () => onGrant( extension.needs ) }
+					onClick={ onGrant }
 				>
 					{ __( 'Enable', 'orillacart' ) }
 				</Button>

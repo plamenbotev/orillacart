@@ -214,9 +214,13 @@ final readonly class PackageService
     public function enable(string $slug, EnablePackage $command, bool $mayPublishHtml = false): PackageView
     {
         $package = $this->get($slug);
-        $compiled = $this->mustRun($package, $command->grant, $mayPublishHtml);
+        // Checked and compiled before anybody waits for it.
+        $compiled = $this->mustRun($package, $command, $mayPublishHtml);
         $manifest = $this->manifest($package);
-        $this->transactions->run(function () use ($package, $manifest, $command, $compiled, $slug): void {
+        $package = $this->transactions->run(function () use ($manifest, $command, $compiled, $slug): Package {
+            // The same files still: another request may have written one since they were read.
+            $package = $this->packages->locked($slug) ?? throw new PackageNotFound($slug);
+            $package->mustHaveFiles($command->filesDigest);
             $package->enable($manifest->needs(), $command->grant, $this->clock->now());
             // What failed was of the files it ran until now.
             $this->failures?->forgetExtension($slug);
@@ -224,6 +228,8 @@ final readonly class PackageService
             $this->packages->save($package);
             // An index the version adds covers the records made before it.
             $this->store?->of(ObjectDefinitions::declared($slug, $manifest))->index();
+
+            return $package;
         });
         // What is served follows what runs: its files are written once it is saved, and a file the new files no
         // longer have, a script no longer granted, is taken down (PLAN 967, 978); what could not be is said in the
@@ -237,12 +243,11 @@ final readonly class PackageService
     /**
      * Refuses what enabling would refuse, before anybody is asked or anything changes.
      *
-     * @param list<string> $grant
-     *
      * @throws PackageRuleViolation
      */
-    private function mustRun(Package $package, array $grant, bool $mayPublishHtml): Compiled
+    private function mustRun(Package $package, EnablePackage $command, bool $mayPublishHtml): Compiled
     {
+        $package->mustHaveFiles($command->filesDigest);
         $browser = $package->browserFiles();
         if ($browser !== [] && !$mayPublishHtml) {
             throw new PackageRuleViolation('The extension has templates or browser files (%s): they run as script for whoever views the page, so only a user who may publish raw HTML (an administrator; a super admin on a network) enables it.', 'orillacart_extension_needs_unfiltered_html', values: [implode(', ', \array_slice($browser, 0, 5))]);
@@ -251,7 +256,7 @@ final readonly class PackageService
         if (!$compiled->ok()) {
             throw new PackageRuleViolation('The extension does not compile: %s', 'orillacart_extension_does_not_compile', values: [implode('; ', $this->findings($package, $compiled))]);
         }
-        $package->mustBeGranted($this->manifest($package)->needs(), $grant);
+        $package->mustBeGranted($this->manifest($package)->needs(), $command->grant);
 
         return $compiled;
     }
@@ -770,6 +775,7 @@ final readonly class PackageService
         if (\count($lines) === 1) {
             $lines[] = 'Its files are the same as now.';
         }
+        $lines[] = 'The fingerprint of all its files together: ' . Package::digestOf($export->files);
         foreach ($export->translations as $key => $byLocale) {
             foreach ($byLocale as $locale => $forms) {
                 $lines[] = "- its word {$key} in {$locale}: " . implode(' | ', \is_array($forms) ? array_map(strval(...), array_filter($forms, is_scalar(...))) : [$forms]);
@@ -828,18 +834,18 @@ final readonly class PackageService
      * a file changed, added or removed before the call runs, and the shop refuses it as changed since (PLAN 1003).
      * Null for an extension the shop does not have.
      *
-     * @param list<string> $grant
-     * @param bool         $mayPublishHtml as enable() takes it
+     * @param bool $mayPublishHtml as enable() takes it
      *
      * @throws PackageRuleViolation when enabling would be refused whatever the owner said
      */
-    public function enableSummary(string $slug, array $grant, bool $mayPublishHtml): ?string
+    public function enableSummary(string $slug, EnablePackage $command, bool $mayPublishHtml): ?string
     {
         $package = $this->packages->find($slug);
         if ($package === null) {
             return null;
         }
-        $this->mustRun($package, $grant, $mayPublishHtml);
+        $this->mustRun($package, $command, $mayPublishHtml);
+        $grant = $command->grant;
         $manifest = $this->manifest($package);
         $hosts = $manifest->hosts();
         $headers = $manifest->headers();
@@ -856,6 +862,7 @@ final readonly class PackageService
         foreach ($package->files() as $file) {
             $lines[] = '- ' . $file->path() . ' (' . substr(hash('sha256', $file->content()), 0, 16) . ')';
         }
+        $lines[] = 'The fingerprint of all of them together: ' . $command->filesDigest;
 
         return implode("\n", $lines);
     }

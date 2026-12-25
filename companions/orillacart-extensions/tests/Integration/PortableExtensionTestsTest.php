@@ -422,7 +422,7 @@ final class PortableExtensionTestsTest extends RestTestCase
         $said = $this->tests();
         self::assertSame([true], array_column($said, 'ok'), 'a draft: ' . wp_json_encode($said));
 
-        $enabled = $this->request('POST', '/addons/extensions/probe/enable', ['grant' => ['products:read', 'products:write']], nonce: true);
+        $enabled = $this->enableExtension('probe', ['products:read', 'products:write']);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
         $said = $this->tests(['main.ocs' => str_replace(['SAID', '"late"'], ['two', '"later"'], $script), 'templates/card.html' => '<p>two</p>']);
         self::assertSame([true], array_column($said, 'ok'), 'files sent over an enabled one: ' . wp_json_encode($said));
@@ -456,7 +456,7 @@ final class PortableExtensionTestsTest extends RestTestCase
         $installed = $this->request('POST', '/addons/extensions', ['id' => 'probe', 'name' => 'Probe', 'files' => $files], nonce: true);
         self::assertSame(201, $installed->get_status(), (string) wp_json_encode($installed->get_data()));
         // Granted only what it declares: nothing it makes in its tests asks for more.
-        $enabled = $this->request('POST', '/addons/extensions/probe/enable', ['grant' => $grant], nonce: true);
+        $enabled = $this->enableExtension('probe', $grant);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
     }
 

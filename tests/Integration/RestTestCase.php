@@ -209,6 +209,18 @@ abstract class RestTestCase extends TestCase
     }
 
     /**
+     * Enables an extension with the files it has now, as the admin screen does: it reads them, then says which it read.
+     *
+     * @param list<string> $grant
+     */
+    protected function enableExtension(string $id, array $grant): \WP_REST_Response
+    {
+        $shown = $this->data($this->request('GET', '/addons/extensions/' . $id))['files_digest'] ?? '';
+
+        return $this->request('POST', '/addons/extensions/' . $id . '/enable', ['files_digest' => $shown, 'grant' => $grant], nonce: true);
+    }
+
+    /**
      * What scripts declare is registered when a request starts, and this process is one long request: after a test
      * switches an extension on or off, its routes and their tools are read again, as the next request reads them.
      */

@@ -5,7 +5,7 @@
  */
 import { expect, test } from '@wordpress/e2e-test-utils-playwright';
 
-import { framed, remove } from './shop';
+import { enableExtension, framed, remove } from './shop';
 
 const SCREENS: Record< string, { ocs: string; html: string; js: string } > = {
 	framed: {
@@ -192,11 +192,7 @@ test.beforeAll( async ( { requestUtils } ) => {
 				},
 			},
 		} );
-		await requestUtils.rest( {
-			path: `/orillacart/v1/addons/extensions/${ id }/enable`,
-			method: 'POST',
-			data: { grant: [ 'assets' ] },
-		} );
+		await enableExtension( requestUtils, id, [ 'assets' ] );
 	}
 } );
 

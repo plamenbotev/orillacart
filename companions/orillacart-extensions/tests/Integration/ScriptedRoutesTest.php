@@ -85,7 +85,7 @@ final class ScriptedRoutesTest extends RestTestCase
             'templates/pictures.html' => '{{#from}}<img src="{{ . }}">{{/from}}',
             'assets/note.css' => '.note { color: red }',
         ]], nonce: true);
-        $enabled = $this->request('POST', '/addons/extensions/pages/enable', ['grant' => ['assets', 'embed:tiles.example']], nonce: true);
+        $enabled = $this->enableExtension('pages', ['assets', 'embed:tiles.example']);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
         self::readScriptedRoutes();
     }
@@ -167,7 +167,7 @@ final class ScriptedRoutesTest extends RestTestCase
             $this->request('POST', '/addons/extensions', ['id' => 'second', 'name' => 'Second', 'files' => [
                 'main.ocs' => "extension \"second\" { name: \"Second\" }\nroute POST \"/vote\" { who: public } fn(request) { return { ok: true } }\n",
             ]], nonce: true);
-            self::assertSame(200, $this->request('POST', '/addons/extensions/second/enable', ['grant' => []], nonce: true)->get_status());
+            self::assertSame(200, $this->enableExtension('second', [])->get_status());
             self::readScriptedRoutes();
 
             // A manager calls as often as the work needs: signed-in callers are not counted.

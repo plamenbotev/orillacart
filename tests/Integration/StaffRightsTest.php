@@ -245,7 +245,7 @@ final class StaffRightsTest extends RestTestCase
         $this->actAs('administrator');
         try {
             self::assertSame(201, $this->request('POST', '/addons/extensions', ['id' => 'desk', 'name' => 'Desk', 'files' => ['main.ocs' => $script, 'templates/slips.html' => '<p>{{#manager}}yes{{/manager}}{{^manager}}no{{/manager}}</p>']], nonce: true)->get_status());
-            $enabled = $this->request('POST', '/addons/extensions/desk/enable', [], nonce: true);
+            $enabled = $this->enableExtension('desk', []);
             self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
             self::readScriptedRoutes();
 

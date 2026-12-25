@@ -19,7 +19,9 @@ use OrillaCartExtensions\Packages\Application\RunLog;
 use OrillaCartExtensions\Packages\Application\ScriptRunner;
 use OrillaCartExtensions\Packages\Domain\FailedFunction;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
+use OrillaCartExtensions\Packages\Domain\PackageRuleViolation;
 use OrillaCartExtensions\Scripting\Application\Compiler;
 use OrillaCartExtensions\Scripting\Application\Dto\TestResult;
 use OrillaCartExtensions\Scripting\Application\Host\Builtins;
@@ -77,7 +79,7 @@ final class PackageChangesInTransactionsTest extends TestCase
         $service->deleteFile('notes', 'more.ocs');
         $service->saveSettings('notes', new SavePackageSettings(['colour' => 'red']));
         $service->setSetting('notes', 'colour', 'blue');
-        $service->enable('notes', new EnablePackage(['customers:read']));
+        $service->enable('notes', new EnablePackage($service->package('notes')->filesDigest ?? '', ['customers:read']));
         $service->failed('notes', 'fn boom', 'it broke');
         self::assertTrue($service->scheduleDue('notes', 'hourly', 3600, new \DateTimeImmutable('2026-12-19 12:00:00')));
         $service->disable('notes');
@@ -87,6 +89,46 @@ final class PackageChangesInTransactionsTest extends TestCase
 
         self::assertSame(0, $this->transactions->depth);
         self::assertGreaterThanOrEqual(12, $this->transactions->outermost);
+    }
+
+    public function testAYesIsForTheFilesShownAndNoOthers(): void
+    {
+        $service = $this->service();
+        $service->install(new InstallPackage('notes', 'Notes', ['main.ocs' => self::SCRIPT]));
+        $shown = $service->package('notes')->filesDigest ?? '';
+        $yes = new EnablePackage($shown, ['customers:read']);
+        self::assertStringContainsString($shown, $service->enableSummary('notes', $yes, false) ?? '');
+        $service->writeFile('notes', 'more.ocs', "fn more() { return 1 }\n");
+
+        foreach ([fn() => $service->enable('notes', $yes), fn() => $service->enableSummary('notes', $yes, false)] as $asked) {
+            try {
+                $asked();
+                self::fail('Files nobody was shown were enabled.');
+            } catch (PackageRuleViolation $e) {
+                self::assertSame([409, 'orillacart_extension_files_changed'], [$e->status, $e->errorCode]);
+            }
+        }
+        self::assertSame('draft', $service->package('notes')->state);
+        $service->deleteFile('notes', 'more.ocs');
+        self::assertSame('enabled', $service->enable('notes', $yes)->state, 'the same files again');
+    }
+
+    /** A file written after the files were checked, before they are enabled. */
+    public function testFilesChangedWhileTheyAreCheckedAreNotEnabled(): void
+    {
+        $at = new \DateTimeImmutable('2026-12-19 12:00:00');
+        [$shown, $now] = [new Package('notes', 'Notes', $at), new Package('notes', 'Notes', $at)];
+        $shown->write('main.ocs', self::SCRIPT, $at);
+        $now->write('main.ocs', self::SCRIPT . "// more\n", $at);
+        $packages = $this->createMock(PackageRepository::class);
+        $packages->method('find')->willReturn($shown);
+        $packages->method('locked')->willReturn($now);
+        $packages->expects(self::never())->method('save');
+        $catalog = HostCatalog::of(new Builtins()->functions());
+        $service = new PackageService($packages, new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), new MockClock($at), new NullLogger(), $this->transactions);
+
+        $this->expectExceptionMessage('changed since they were shown');
+        $service->enable('notes', new EnablePackage($shown->filesDigest(), ['customers:read']));
     }
 
     /** What the shop saved for an extension's payment methods and couriers goes with it, and is not another's files' to read. */
@@ -124,7 +166,7 @@ final class PackageChangesInTransactionsTest extends TestCase
     {
         $service = $this->service();
         $service->install(new InstallPackage('notes', 'Notes', ['main.ocs' => self::SCRIPT]));
-        $service->enable('notes', new EnablePackage(['customers:read']));
+        $service->enable('notes', new EnablePackage($service->package('notes')->filesDigest ?? '', ['customers:read']));
         $loaded = array_values($service->loaded())[0] ?? null;
         self::assertNotNull($loaded);
         $runner = new ScriptRunner($this->scripts, $service, new NullLogger(), $this->transactions, new \Symfony\Component\Clock\NativeClock(), $this->runs);
@@ -155,7 +197,7 @@ final class PackageChangesInTransactionsTest extends TestCase
     {
         $service = $this->service();
         $service->install(new InstallPackage('notes', 'Notes', ['main.ocs' => self::SCRIPT]));
-        $service->enable('notes', new EnablePackage(['customers:read']));
+        $service->enable('notes', new EnablePackage($service->package('notes')->filesDigest ?? '', ['customers:read']));
         $loaded = array_values($service->loaded())[0] ?? null;
         self::assertNotNull($loaded);
         $runner = new ScriptRunner($this->scripts, $service, new NullLogger(), $this->transactions, new \Symfony\Component\Clock\NativeClock(), $this->runs);
@@ -218,7 +260,7 @@ final class PackageChangesInTransactionsTest extends TestCase
     {
         $service = $this->service();
         $service->install(new InstallPackage('notes', 'Notes', ['main.ocs' => self::SCRIPT . "\nfn size() { return json.text([1]) }\n" . $declares]));
-        $service->enable('notes', new EnablePackage(['customers:read']));
+        $service->enable('notes', new EnablePackage($service->package('notes')->filesDigest ?? '', ['customers:read']));
         // The shop's next version, whose scripts have no json.text(), with none of the programs made before it.
         $none = HostCatalog::of([]);
         $programs = new class implements ScriptStore {

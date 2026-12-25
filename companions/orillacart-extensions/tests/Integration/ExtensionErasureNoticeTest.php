@@ -42,7 +42,7 @@ final class ExtensionErasureNoticeTest extends RestTestCase
         $this->request('DELETE', '/addons/extensions/callers', nonce: true);
         $installed = $this->request('POST', '/addons/extensions', ['id' => 'callers', 'name' => 'Callers', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true);
         self::assertSame(201, $installed->get_status(), (string) wp_json_encode($installed->get_data()));
-        $enabled = $this->request('POST', '/addons/extensions/callers/enable', ['grant' => ['customers:read']], nonce: true);
+        $enabled = $this->enableExtension('callers', ['customers:read']);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
     }
 

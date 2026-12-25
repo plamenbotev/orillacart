@@ -109,7 +109,7 @@ final class ScriptedProvidersTest extends RestTestCase
             $this->packages->uninstall($existing->id);
         }
         $this->request('POST', '/addons/extensions', ['id' => 'scripted', 'name' => 'Scripted', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true);
-        $enabled = $this->request('POST', '/addons/extensions/scripted/enable', ['grant' => ['http', 'orders:read', 'customers:read', 'prices:change', 'payments:take']], nonce: true);
+        $enabled = $this->enableExtension('scripted', ['http', 'orders:read', 'customers:read', 'prices:change', 'payments:take']);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
     }
 
@@ -202,7 +202,7 @@ final class ScriptedProvidersTest extends RestTestCase
         self::assertSame(['enabled', ['payment_gateway brokenpay: start']], [$package->state, array_column($package->failures, 'what')]);
         self::assertNotSame([], $this->packages->loaded(), 'its providers are still there');
 
-        $enabled = $this->data($this->request('POST', '/addons/extensions/scripted/enable', ['grant' => ['http', 'orders:read', 'customers:read', 'prices:change', 'payments:take']], nonce: true));
+        $enabled = $this->data($this->enableExtension('scripted', ['http', 'orders:read', 'customers:read', 'prices:change', 'payments:take']));
         self::assertSame(['enabled', []], [$enabled['state'], $enabled['failures']], 'a manager enables it again after mending it');
     }
 
@@ -303,7 +303,7 @@ final class ScriptedProvidersTest extends RestTestCase
               fn forget(email) { return null }
             }
             OCS], nonce: true);
-        $enabled = $this->request('POST', '/addons/extensions/scripted/enable', ['grant' => ['http', 'orders:read', 'customers:read', 'prices:change', 'payments:take']], nonce: true);
+        $enabled = $this->enableExtension('scripted', ['http', 'orders:read', 'customers:read', 'prices:change', 'payments:take']);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
 
         $rule = $this->provider('no_thirteen');

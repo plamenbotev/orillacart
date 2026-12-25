@@ -12,14 +12,15 @@ export interface ExtensionFile {
 	path: string;
 	/**
 	 * Null in an answer that leaves it out (a save answers with the file saved only; a check, a delete or a
-	 * settings save with none): as it was when last read. withContents() fills it in.
+	 * settings save with none): as it was when last read. withContents() fills it in where the file is the same.
 	 */
 	content: string | null;
 	updated_at: string;
 }
 
 /**
- * The extension as answered, with each file's content left out taken from the copy read before.
+ * The extension as answered, with each file's content left out taken from the copy read before; one that somebody
+ * else saved since stays left out, as the old text is not what the shop has.
  *
  * @param next   The extension as answered.
  * @param before The extension as read before, or null.
@@ -33,14 +34,20 @@ export function withContents(
 	}
 	const known = new Map(
 		( before?.id === next.id ? ( before.files ?? [] ) : [] ).map(
-			( file ) => [ file.path, file.content ]
+			( file ) => [ `${ file.path } ${ file.updated_at }`, file.content ]
 		)
 	);
 	return {
 		...next,
 		files: next.files.map( ( file ) =>
 			file.content === null
-				? { ...file, content: known.get( file.path ) ?? null }
+				? {
+						...file,
+						content:
+							known.get(
+								`${ file.path } ${ file.updated_at }`
+							) ?? null,
+					}
 				: file
 		),
 	};
@@ -106,6 +113,8 @@ export interface Extension {
 	created_at: string;
 	updated_at: string;
 	files: ExtensionFile[] | null;
+	/** Names the files as they are here: an enable says it was these that were shown. Null in the list. */
+	files_digest?: string | null;
 	settings: ExtensionSetting[] | null;
 	findings: string[] | null;
 	/** The routes the scripts declare, when they compile; the editor completes their paths. */
@@ -404,11 +413,16 @@ export const checkExtension = ( id: string ) =>
 		method: 'POST',
 	} );
 
-export const enableExtension = ( id: string, grant: string[] ) =>
+/**
+ * Enables an extension with the files it was shown with: the shop refuses where one changed since.
+ *
+ * @param shown The extension as it was shown to whoever says yes.
+ */
+export const enableExtension = ( shown: Extension ) =>
 	apiFetch< Extension >( {
-		path: `${ BASE }/addons/extensions/${ id }/enable`,
+		path: `${ BASE }/addons/extensions/${ shown.id }/enable`,
 		method: 'POST',
-		data: { grant },
+		data: { files_digest: shown.files_digest, grant: shown.needs },
 	} );
 
 export const disableExtension = ( id: string ) =>

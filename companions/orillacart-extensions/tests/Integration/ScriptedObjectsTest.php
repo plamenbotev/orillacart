@@ -94,7 +94,7 @@ final class ScriptedObjectsTest extends RestTestCase
             $this->request('DELETE', '/addons/extensions/' . (\is_string($existing['id'] ?? null) ? $existing['id'] : ''), nonce: true);
         }
         $this->request('POST', '/addons/extensions', ['id' => 'tickets', 'name' => 'Tickets', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true);
-        $enabled = $this->request('POST', '/addons/extensions/tickets/enable', ['grant' => []], nonce: true);
+        $enabled = $this->enableExtension('tickets', []);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
     }
 
@@ -255,7 +255,7 @@ final class ScriptedObjectsTest extends RestTestCase
         do_action('orillacart_order_placed', 4242);
         $updated = str_replace(['job "follow_up"', 'on order_placed fn(event) { objects.ticket.create({ subject: "Order " ~ event.order, state: "open" }) }'], ['on order_paid fn(event) { objects.ticket.create({ subject: "Paid", state: "open" }) }' . "\n" . 'job "follow_up"', ''], self::SCRIPT);
         self::assertSame(200, $this->request('PUT', '/addons/extensions/tickets/files/main.ocs', ['content' => $updated], nonce: true)->get_status());
-        $enabled = $this->request('POST', '/addons/extensions/tickets/enable', ['grant' => []], nonce: true);
+        $enabled = $this->enableExtension('tickets', []);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
 
         $runner = self::kernel()->container()->get(JobRunner::class);

@@ -1974,7 +1974,9 @@ fn posted() {
   as long as the shop keeps its history; the screen shows the latest.
 - **Tests.** An extension declares its own tests and runs them from the Console's *Run tests* button, from VS
   Code, from `POST /addons/extensions/<id>/test` or from `wp orillacart script test file.ocs`, enabled or not. See below.
-- **Enable.** A dialog lists the permissions the `needs` ask for; granting them enables the extension. Changing
+- **Enable.** A dialog lists the permissions the `needs` ask for; granting them enables the extension. The yes is
+  for the files as the dialog read them: where somebody saved one since, the shop refuses and asks to look again (a
+  call of the API names them with `files_digest`, from `GET /addons/extensions/<id>`). Changing
   `needs` later asks again. An extension with templates (any file under `templates/`), patterns or files under `assets/` prints
   HTML into pages others view, and code into its frames, so it is enabled only by a user who may publish raw HTML (`unfiltered_html`: an
   administrator, a super admin on a network); a shop manager writes and tests it, and asks one to enable it.

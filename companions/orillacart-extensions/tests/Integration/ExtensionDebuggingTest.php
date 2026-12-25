@@ -160,7 +160,7 @@ final class ExtensionDebuggingTest extends RestTestCase
     public function testASecretARunLogsOrFailsWithIsNotWrittenAnywhere(): void
     {
         $this->expectOutputRegex('/^(?![\s\S]*(?:tok-secret-1|c2hvcDp0b2stc2VjcmV0LTE))[\s\S]*Extension dbg: using •••[\s\S]*failed \(route GET \/leak\): refused with •••/');
-        self::assertSame(200, $this->request('POST', '/addons/extensions/dbg/enable', ['grant' => []], nonce: true)->get_status());
+        self::assertSame(200, $this->enableExtension('dbg', [])->get_status());
 
         $console = (string) wp_json_encode($this->data($this->request('POST', '/addons/extensions/dbg/run', ['function' => 'leak', 'arguments' => []], nonce: true)), JSON_UNESCAPED_UNICODE);
         self::assertStringContainsString('refused with •••', $console, 'the console says what failed');
@@ -183,7 +183,7 @@ final class ExtensionDebuggingTest extends RestTestCase
     public function testATokenARunRenewsIsHiddenInItsLaterLines(): void
     {
         $this->expectOutputRegex('/^(?![\s\S]*fresh-access-0042)[\s\S]*Extension dbg: renewed to •••/');
-        self::assertSame(200, $this->request('POST', '/addons/extensions/dbg/enable', ['grant' => []], nonce: true)->get_status());
+        self::assertSame(200, $this->enableExtension('dbg', [])->get_status());
 
         self::readScriptedRoutes();
         $manager = get_current_user_id();
@@ -203,7 +203,7 @@ final class ExtensionDebuggingTest extends RestTestCase
     public function testARecordingHidesTheRunningFilesSecretsAndThoseReadAsNumbers(): void
     {
         $this->request('PUT', '/addons/extensions/dbg/settings', ['settings' => ['token' => 'tok-secret-1', 'access_key' => 'live-access-9876', 'pin' => '48213']], nonce: true);
-        self::assertSame(200, $this->request('POST', '/addons/extensions/dbg/enable', ['grant' => []], nonce: true)->get_status());
+        self::assertSame(200, $this->enableExtension('dbg', [])->get_status());
         $edited = str_replace('access_key: secret { label: "Access key", goes_with: [] }', 'region: text { label: "Region" }', self::FILES['main.ocs']);
         self::assertSame(200, $this->request('PUT', '/addons/extensions/dbg/files/main.ocs', ['content' => $edited], nonce: true)->get_status());
 
@@ -302,7 +302,7 @@ final class ExtensionDebuggingTest extends RestTestCase
     {
         // The run that fails is the extension's failure, logged as any is.
         $this->expectOutputRegex('/The extension "dbg" failed \(route GET \/price\): too much: 18/');
-        self::assertSame(200, $this->request('POST', '/addons/extensions/dbg/enable', ['grant' => []], nonce: true)->get_status());
+        self::assertSame(200, $this->enableExtension('dbg', [])->get_status());
         $armed = $this->request('POST', '/addons/extensions/dbg/capture', ['what' => 'route', 'runs' => 2, 'minutes' => 5], nonce: true);
         self::assertSame(200, $armed->get_status(), (string) wp_json_encode($armed->get_data()));
         $capture = self::map(self::map($this->data($armed))['capture']);

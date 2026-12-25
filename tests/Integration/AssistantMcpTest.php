@@ -712,7 +712,8 @@ final class AssistantMcpTest extends RestTestCase
         $this->request('POST', '/addons/extensions', ['id' => 'approved', 'name' => 'Approved', 'files' => ['main.ocs' => "extension \"approved\" { name: \"Approved\" }\nfn hello() { return \"hi\" }\n"]], nonce: true);
         $this->connect('read_write', null, 'page');
         $owner = get_current_user_id();
-        $call = ['name' => 'extensions_enable', 'arguments' => ['id' => 'approved', 'grant' => []]];
+        $digest = $this->data($this->request('GET', '/addons/extensions/approved'))['files_digest'] ?? null;
+        $call = ['name' => 'extensions_enable', 'arguments' => ['id' => 'approved', 'files_digest' => $digest, 'grant' => []]];
 
         $asked = $this->mcp('tools/call', $call);
         $token = preg_match('#request=([a-f0-9]{32})#', self::textAt($asked, 'result', 'content', 0, 'text'), $found) === 1 ? $found[1] : '';
@@ -757,7 +758,7 @@ final class AssistantMcpTest extends RestTestCase
         wp_set_current_user(\is_int($user) ? $user : 0);
         $again = $this->mcp('tools/call', $call);
         self::assertTrue(self::at($again, 'result', 'isError'), (string) wp_json_encode($again));
-        self::assertStringContainsString('changed since the owner was asked', self::textAt($again, 'result', 'content', 0, 'text'));
+        self::assertStringContainsString('changed since they were shown', self::textAt($again, 'result', 'content', 0, 'text'));
 
         unset($_SERVER['HTTP_AUTHORIZATION']);
         apply_filters('determine_current_user', 0);
@@ -772,14 +773,15 @@ final class AssistantMcpTest extends RestTestCase
         foreach (['quiet' => 'main.ocs', 'paged' => 'templates/page.html'] as $id => $other) {
             $this->request('POST', '/addons/extensions', ['id' => $id, 'name' => ucfirst($id), 'files' => ['main.ocs' => "extension \"{$id}\" { name: \"{$id}\" }\n"] + [$other => '<p>Hello</p>']], nonce: true);
         }
+        $digests = array_map(fn(string $id): mixed => $this->data($this->request('GET', '/addons/extensions/' . $id))['files_digest'] ?? null, ['quiet' => 'quiet', 'paged' => 'paged']);
         $this->connect('read_write', array_values(array_diff(Tool::RISKS, [Tool::OPENING])));
         try {
             foreach (['extensions_enable', 'extensions_disable'] as $tool) {
-                $asked = $this->mcp('tools/call', ['name' => $tool, 'arguments' => ['id' => 'quiet'] + ($tool === 'extensions_enable' ? ['grant' => []] : [])]);
+                $asked = $this->mcp('tools/call', ['name' => $tool, 'arguments' => ['id' => 'quiet'] + ($tool === 'extensions_enable' ? ['files_digest' => $digests['quiet'], 'grant' => []] : [])]);
                 self::assertStringContainsString('waits for the owner\'s yes', self::textAt($asked, 'result', 'content', 0, 'text'), $tool);
             }
             // A key may never publish raw HTML, which a template is: the owner is not asked for nothing.
-            $never = self::textAt($this->mcp('tools/call', ['name' => 'extensions_enable', 'arguments' => ['id' => 'paged', 'grant' => []]]), 'result', 'content', 0, 'text');
+            $never = self::textAt($this->mcp('tools/call', ['name' => 'extensions_enable', 'arguments' => ['id' => 'paged', 'files_digest' => $digests['paged'], 'grant' => []]]), 'result', 'content', 0, 'text');
             self::assertStringContainsString('raw HTML', $never);
             self::assertStringNotContainsString('waits for the owner', $never);
         } finally {

@@ -52,7 +52,7 @@ final class ExtensionWorkTest extends TestCase
         $catalog = HostCatalog::of(new Builtins()->functions());
         $this->packages = new PackageService(new InMemoryPackageRepository($transactions), new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), $this->clock, new NullLogger(), $transactions, failures: $this->failures = new InMemoryFailures($transactions), settingRules: PlainSettingRules::make());
         $this->packages->install(new InstallPackage('notes', 'Notes', ['main.ocs' => self::SCRIPT]));
-        $this->packages->enable('notes', new EnablePackage([]));
+        $this->packages->enable('notes', new EnablePackage($this->packages->package('notes')->filesDigest ?? ''));
     }
 
     public function testOnlyAServiceThatIsDownIsTriedAgain(): void

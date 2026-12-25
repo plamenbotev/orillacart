@@ -38,7 +38,7 @@ final class ScriptFreeTemplatesTest extends RestTestCase
             'templates/parts/link.html' => '<a href="{{ url }}">go</a>',
         ]], nonce: true);
         self::assertSame(201, $installed->get_status(), (string) wp_json_encode($installed->get_data()));
-        $enabled = $this->request('POST', '/addons/extensions/clean/enable', ['grant' => []], nonce: true);
+        $enabled = $this->enableExtension('clean', []);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
         self::readScriptedRoutes();
     }

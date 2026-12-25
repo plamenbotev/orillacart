@@ -56,6 +56,8 @@ final readonly class PackageView
         public ?array $headers = null,
         /** @var array<string, string>|null what each permission it needs lets it do, in words, for who grants them */
         public ?array $needsSaid = null,
+        /** Names the files as they are here: what an enable says yes to. Null in the list. */
+        public ?string $filesDigest = null,
     ) {}
 
     /**
@@ -79,7 +81,7 @@ final readonly class PackageView
         $contents = $details->contents;
         $files = $contents === false ? null : array_map(static fn(PackageFile $file): PackageFileView => PackageFileView::fromFile($file, $contents === true || \in_array($file->path(), $contents, true)), $package->files());
 
-        return self::of($package, $details->needs, $failures, $files, $details->settings, $details->findings, $details->routes, $details->filesNotRight, $details->hosts, $details->headers, $details->needsSaid);
+        return self::of($package, $details->needs, $failures, $files, $details->settings, $details->findings, $details->routes, $details->filesNotRight, $details->hosts, $details->headers, $details->needsSaid, $package->filesDigest());
     }
 
     /**
@@ -94,7 +96,7 @@ final readonly class PackageView
      * @param list<string>|null                                           $headers
      * @param array<string, string>|null                                  $needsSaid
      */
-    private static function of(Package $package, array $needs, array $failures, ?array $files, ?array $settings, ?array $findings, ?array $routes, ?array $filesNotRight, ?array $hosts, ?array $headers, ?array $needsSaid): self
+    private static function of(Package $package, array $needs, array $failures, ?array $files, ?array $settings, ?array $findings, ?array $routes, ?array $filesNotRight, ?array $hosts, ?array $headers, ?array $needsSaid, ?string $filesDigest = null): self
     {
         return new self(
             $package->slug(),
@@ -115,6 +117,7 @@ final readonly class PackageView
             $hosts,
             $headers,
             $needsSaid,
+            $filesDigest,
         );
     }
 }

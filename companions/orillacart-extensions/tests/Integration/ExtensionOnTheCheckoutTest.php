@@ -205,7 +205,7 @@ final class ExtensionOnTheCheckoutTest extends RestTestCase
             'assets/wrap.js' => 'console.log(1)',
         ]], nonce: true);
         self::assertSame(201, $installed->get_status(), (string) wp_json_encode($installed->get_data()));
-        $enabled = $this->request('POST', '/addons/extensions/wraps/enable', ['grant' => $grant], nonce: true);
+        $enabled = $this->enableExtension('wraps', $grant);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
         self::readScriptedRoutes();
     }

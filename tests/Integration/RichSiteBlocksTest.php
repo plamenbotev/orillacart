@@ -97,7 +97,7 @@ final class RichSiteBlocksTest extends RestTestCase
             'patterns/called.html' => '<!-- wp:search {"label":"[audio src=https://e.example/a.mp3]"} /-->',
         ]], nonce: true);
         self::assertSame(201, $installed->get_status(), (string) wp_json_encode($installed->get_data()));
-        $enabled = $this->request('POST', '/addons/extensions/blocks/enable', ['grant' => ['assets']], nonce: true);
+        $enabled = $this->enableExtension('blocks', ['assets']);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
     }
 

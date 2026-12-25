@@ -42,7 +42,7 @@ final class ScriptSettingTest extends TestCase
     {
         [$service, $packages] = $this->service();
         $service->install(new InstallPackage('sync', 'Sync', ['main.ocs' => self::SCRIPT]));
-        $service->enable('sync', new EnablePackage([]));
+        $service->enable('sync', new EnablePackage($service->package('sync')->filesDigest ?? '', []));
         $package = $packages->find('sync');
         self::assertNotNull($package);
         $package->changeSettings(['api_key' => 'k-123', 'shop_name' => '', 'last_sync' => ''], new \DateTimeImmutable('2026-12-19'));
@@ -57,7 +57,7 @@ final class ScriptSettingTest extends TestCase
     {
         [$service] = $this->service();
         $service->install(new InstallPackage('sync', 'Sync', ['main.ocs' => self::SCRIPT]));
-        $service->enable('sync', new EnablePackage([]));
+        $service->enable('sync', new EnablePackage($service->package('sync')->filesDigest ?? '', []));
 
         $this->expectException(PackageRuleViolation::class);
         $this->expectExceptionMessage('"colour" is not a setting of Sync.');
@@ -68,7 +68,7 @@ final class ScriptSettingTest extends TestCase
     {
         [$service] = $this->service();
         $service->install(new InstallPackage('sync', 'Sync', ['main.ocs' => self::SCRIPT]));
-        $service->enable('sync', new EnablePackage([]));
+        $service->enable('sync', new EnablePackage($service->package('sync')->filesDigest ?? '', []));
 
         $this->expectException(PackageRuleViolation::class);
         $this->expectExceptionMessage('"Shop name" is required.');

@@ -355,10 +355,11 @@ Switches an extension off: its files, settings and data stay; nothing of it runs
 
 ### `POST /addons/extensions/{id}/enable`
 
-Switches an extension on with the permissions granted, which must cover what it declares it needs; it must compile. From then on its providers, routes and handlers run in the shop with those permissions, from the files as they are now until it is enabled again. One with templates or browser files (assets/) is enabled only by a user who may publish raw HTML (`unfiltered_html`: an administrator, a super admin on a network).
+Switches an extension on with the permissions granted, which must cover what it declares it needs, and the `files_digest` extensions_get answers, which names the files the yes is for; it must compile. From then on its providers, routes and handlers run in the shop with those permissions, from the files as they are now until it is enabled again. One with templates or browser files (assets/) is enabled only by a user who may publish raw HTML (`unfiltered_html`: an administrator, a super admin on a network).
 
 - Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 - Body (JSON):
+  - `files_digest` (string): required; The extension's files as they were shown: `files_digest` of GET /addons/extensions/{id}. Where a file changed since, the call is refused with 409 orillacart_extension_files_changed.
   - `grant` (array): The permissions, as the extension needs them: "orders", "http", "embed:video.example.com".
 
 ### `GET /addons/extensions/{id}/export`

@@ -16,8 +16,6 @@ use OrillaCartExtensions\Packages\Application\PackageArchives;
 use OrillaCartExtensions\Packages\Application\PackageRefusals;
 use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Application\PermissionWords;
-use OrillaCartExtensions\Packages\Domain\Package;
-use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Packages\Http\Answers;
 use OrillaCartExtensions\Packages\Http\PackageRoutes;
 use OrillaCartExtensions\Scripting\Application\Compiler;
@@ -26,6 +24,7 @@ use OrillaCartExtensions\Scripting\Application\HostCatalog;
 use OrillaCartExtensions\Scripting\Application\ScriptReference;
 use OrillaCartExtensions\Scripting\Application\Scripts;
 use OrillaCartExtensions\Tests\Fixtures\Packages\FakeSiteWords;
+use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryPackageRepository;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -57,7 +56,7 @@ final class PackageRoutesTest extends TestCase
         self::assertSame([409, 'orillacart_extension_installed', ['extension' => ['id' => 'notes', 'name' => 'Notes']]], $this->refused(static fn() => $routes->import(new Request('POST', [], [], self::NOTES, '', [], 1, []))));
         $other = $this->refused(static fn() => $routes->replace(new Request('POST', ['extension' => 'other'], [], self::NOTES, '', [], 1, [])));
         self::assertSame([422, 'orillacart_invalid_input'], \array_slice($other, 0, 2));
-        self::assertSame(['violations' => [['field' => 'grant[1]', 'message' => 'This value is not valid.']]], $this->refused(static fn() => $routes->enable(new Request('POST', ['id' => 'notes'], [], ['grant' => ['orders', '*']], '', [], 1, [])))[2]);
+        self::assertSame(['violations' => [['field' => 'grant[1]', 'message' => 'This value is not valid.']]], $this->refused(static fn() => $routes->enable(new Request('POST', ['id' => 'notes'], [], ['files_digest' => str_repeat('0', 64), 'grant' => ['orders', '*']], '', [], 1, [])))[2]);
     }
 
     public function testAZipIsNeededAndHasItsMost(): void
@@ -87,7 +86,7 @@ final class PackageRoutesTest extends TestCase
         $script = "extension \"notes\" { name: \"Notes\", needs: { orders: [\"read\"], prices: [\"change\"], http: [\"collect.example\"] } }\n";
         $routes->install(new Request('POST', [], [], ['files' => ['main.ocs' => $script]] + self::NOTES, '', [], 1, []));
 
-        $said = (string) $routes->sayEnable(['id' => 'notes', 'grant' => ['orders:read', 'prices:change', 'http']]);
+        $said = (string) $routes->sayEnable(['id' => 'notes', 'files_digest' => self::digest($routes, 'notes'), 'grant' => ['orders:read', 'prices:change', 'http']]);
         self::assertStringContainsString('orders:read: it sees customers’ names, emails and addresses', $said);
         self::assertStringContainsString('prices:change: it changes what customers pay', $said);
         self::assertStringContainsString('It may send requests to: collect.example.', $said);
@@ -119,12 +118,19 @@ final class PackageRoutesTest extends TestCase
 
         foreach ([['notes', [], 'orders:read'], ['pages', [], 'raw HTML']] as [$id, $grant, $why]) {
             try {
-                $routes->sayEnable(['id' => $id, 'grant' => $grant]);
+                $routes->sayEnable(['id' => $id, 'files_digest' => self::digest($routes, $id), 'grant' => $grant]);
                 self::fail("{$id} was not refused.");
             } catch (ToolRefused $e) {
                 self::assertStringContainsString($why, $e->getMessage());
             }
         }
+    }
+
+    private static function digest(PackageRoutes $routes, string $id): mixed
+    {
+        $answer = $routes->show(new Request('GET', ['id' => $id], [], [], '', [], 1, []))->data;
+
+        return \is_array($answer) ? $answer['files_digest'] : null;
     }
 
     public function testTheOwnerReadsWhatADisableStops(): void
@@ -133,7 +139,7 @@ final class PackageRoutesTest extends TestCase
         $routes->install(new Request('POST', [], [], ['files' => ['main.ocs' => "extension \"notes\" { name: \"Notes\", needs: { prices: [\"change\"] } }\n"]] + self::NOTES, '', [], 1, []));
         self::assertStringNotContainsString('stops at once', (string) $routes->sayDisable(['id' => 'notes']));
 
-        $routes->enable(new Request('POST', ['id' => 'notes'], [], ['grant' => ['prices:change']], '', [], 1, []));
+        $routes->enable(new Request('POST', ['id' => 'notes'], [], ['files_digest' => self::digest($routes, 'notes'), 'grant' => ['prices:change']], '', [], 1, []));
         self::assertStringContainsString('customers pay something else', (string) $routes->sayDisable(['id' => 'notes']));
         self::assertNull($routes->sayDisable(['id' => 'none']));
     }
@@ -155,20 +161,10 @@ final class PackageRoutesTest extends TestCase
 
     private function routes(): PackageRoutes
     {
-        /** @var \ArrayObject<string, Package> $held */
-        $held = new \ArrayObject();
-        $packages = self::createStub(PackageRepository::class);
-        $packages->method('all')->willReturnCallback(static fn(): array => array_values($held->getArrayCopy()));
-        $packages->method('find')->willReturnCallback(static fn(string $slug): ?Package => $held[$slug] ?? null);
-        $packages->method('save')->willReturnCallback(static function (Package $package) use ($held): void {
-            $held[$package->slug()] = $package;
-        });
-        $packages->method('remove')->willReturnCallback(static function (Package $package) use ($held): void {
-            unset($held[$package->slug()]);
-        });
+        $transactions = new ImmediateTransactions();
         $catalog = HostCatalog::of(new Builtins()->functions());
         $words = new FakeSiteWords();
-        $service = new PackageService($packages, new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), new MockClock('2026-12-22 12:00:00'), new NullLogger(), new ImmediateTransactions(), settingRules: PlainSettingRules::make(), permissions: new PermissionWords($words));
+        $service = new PackageService(new InMemoryPackageRepository($transactions), new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), new MockClock('2026-12-22 12:00:00'), new NullLogger(), $transactions, settingRules: PlainSettingRules::make(), permissions: new PermissionWords($words));
 
         return new PackageRoutes($service, self::createStub(CallerRights::class), new Answers($words, new PackageRefusals($words)));
     }

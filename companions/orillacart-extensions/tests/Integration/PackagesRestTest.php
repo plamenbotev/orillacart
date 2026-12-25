@@ -63,7 +63,7 @@ final class PackagesRestTest extends RestTestCase
         // Restoring version 1 puts the files back and is the newest version; the console run is logged.
         $restored = $this->data($this->request('POST', '/addons/extensions/kept/versions/1/restore', [], nonce: true));
         self::assertSame(['main.ocs'], array_column($this->rows($restored['files']), 'path'));
-        $this->request('POST', '/addons/extensions/kept/enable', ['grant' => []], nonce: true);
+        $this->enableExtension('kept', []);
         self::assertSame(1, $this->data($this->request('POST', '/addons/extensions/kept/run', ['function' => 'one'], nonce: true))['result']);
         $this->request('POST', '/addons/extensions/kept/run', ['function' => 'one', 'arguments' => [1]], nonce: true);
         $versions = $this->rows($this->data($this->request('GET', '/addons/extensions/kept/versions'))['versions']);
@@ -109,7 +109,7 @@ final class PackagesRestTest extends RestTestCase
         $tests = $this->rows($this->data($answer)['tests']);
         self::assertSame([['keeps a note', true, null], ['quotes', true, null]], array_map(static fn(array $t): array => [$t['name'], $t['ok'], $t['message']], $tests));
         self::assertSame([['method' => 'GET', 'url' => 'https://api.example/quote', 'status' => 200]], $tests[1]['http']);
-        $this->request('POST', '/addons/extensions/tested/enable', ['grant' => ['http']], nonce: true);
+        $this->enableExtension('tested', ['http']);
         self::assertCount(0, (array) $this->data($this->request('GET', '/addons/extensions/tested/data'))['objects'], 'the test\'s note left no trace');
         $second = $this->rows($this->data($this->request('POST', '/addons/extensions/tested/test', [], nonce: true))['tests']);
         self::assertTrue($second[0]['ok'], 'run again: still one note, since the first run was rolled back');
@@ -161,10 +161,10 @@ final class PackagesRestTest extends RestTestCase
         // A broken file: the check says where, with the file's name, and enabling is refused.
         $broken = $this->data($this->request('PUT', '/addons/extensions/greeter/files/' . rawurlencode('extra.ocs'), ['content' => "fn oops() {\n  return nothing()\n}\n"], nonce: true));
         self::assertSame(['extra.ocs: Unknown name "nothing" (line 2, column 10)'], $broken['findings']);
-        self::assertSame(422, $this->request('POST', '/addons/extensions/greeter/enable', ['grant' => []], nonce: true)->get_status());
+        self::assertSame(422, $this->enableExtension('greeter', [])->get_status());
         $this->request('DELETE', '/addons/extensions/greeter/files/' . rawurlencode('extra.ocs'), nonce: true);
 
-        $enabled = $this->data($this->request('POST', '/addons/extensions/greeter/enable', ['grant' => []], nonce: true));
+        $enabled = $this->data($this->enableExtension('greeter', []));
         self::assertSame(['enabled', false, []], [$enabled['state'], $enabled['stale'], $enabled['granted']]);
 
         $run = $this->data($this->request('POST', '/addons/extensions/greeter/run', ['function' => 'greet', 'arguments' => ['Ada']], nonce: true));
@@ -228,7 +228,7 @@ final class PackagesRestTest extends RestTestCase
         self::assertSame(422, $this->request('PUT', '/addons/extensions/worded/translations', ['translations' => ['0123456789abcdef' => ['de_DE' => 'x']]], nonce: true)->get_status(), 'a word the extension does not have');
 
         // In the site's language the words stand as written, or as the plugin translates them.
-        $this->request('POST', '/addons/extensions/worded/enable', ['grant' => []], nonce: true);
+        $this->enableExtension('worded', []);
         $run = $this->data($this->request('POST', '/addons/extensions/worded/run', ['function' => 'hello'], nonce: true));
         self::assertSame(__('Free shipping', 'orillacart') . ' ' . determine_locale(), $run['result']);
         self::assertSame([], $this->data($this->request('GET', '/addons/extensions/worded/export'))['translations']);
@@ -298,7 +298,7 @@ final class PackagesRestTest extends RestTestCase
     {
         $this->request('POST', '/addons/extensions', ['id' => 'greeter', 'name' => 'Greeter', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true);
         $this->request('PUT', '/addons/extensions/greeter/settings', ['settings' => ['greeting' => 'Hello', 'token' => 'sk_live_1']], nonce: true);
-        self::assertSame(200, $this->request('POST', '/addons/extensions/greeter/enable', ['grant' => []], nonce: true)->get_status());
+        self::assertSame(200, $this->enableExtension('greeter', [])->get_status());
         $other = str_replace(['name: "Greeter"', 'return "Hi, "'], ['name: "Free tools"', 'return settings.token ~ "Hi, "'], self::SCRIPT);
         $export = ['id' => 'greeter', 'name' => 'Free tools', 'files' => ['main.ocs' => $other]];
 
@@ -360,7 +360,7 @@ final class PackagesRestTest extends RestTestCase
     {
         $script = "extension \"shelf\" { name: \"Shelf\", needs: { assets: serve } }\n";
         $this->request('POST', '/addons/extensions', ['id' => 'shelf', 'name' => 'Shelf', 'files' => ['main.ocs' => $script, 'assets/a.css' => '.a{}', 'assets/b.css' => '.b{}']], nonce: true);
-        self::assertSame(200, $this->request('POST', '/addons/extensions/shelf/enable', ['grant' => ['assets']], nonce: true)->get_status());
+        self::assertSame(200, $this->enableExtension('shelf', ['assets'])->get_status());
         // A fresh container each time, as each request has: one kept would remember the extension as it was.
         $assets = static function (): \OrillaCartExtensions\Packages\Application\ExtensionAssets {
             $assets = OnTheSite::get(\OrillaCartExtensions\Packages\Application\ExtensionAssets::class);
@@ -378,7 +378,7 @@ final class PackagesRestTest extends RestTestCase
 
         // A version without b.css: only what it prints is published again.
         self::assertSame(200, $this->request('DELETE', '/addons/extensions/shelf/files/assets/b.css', nonce: true)->get_status());
-        $this->request('POST', '/addons/extensions/shelf/enable', ['grant' => ['assets']], nonce: true);
+        $this->enableExtension('shelf', ['assets']);
         self::assertNotNull($assets()->url('shelf', 'a.css'));
         self::assertCount(1, $published(), 'the old b.css went with the files that had it');
         self::assertStringStartsWith('a-', $published()[0]);
@@ -479,7 +479,7 @@ final class PackagesRestTest extends RestTestCase
             chmod($folder, 0o755);
         }
         // Switched on again, with the same files: the file that stayed is the one it serves, and stays (PLAN 984, 993).
-        self::assertSame(200, $this->request('POST', '/addons/extensions/back/enable', ['grant' => ['assets']], nonce: true)->get_status());
+        self::assertSame(200, $this->enableExtension('back', ['assets'])->get_status());
         $url = $this->assets()->url('back', 'a.css');
         self::assertIsString($url);
         $this->health()->check();
@@ -598,7 +598,7 @@ final class PackagesRestTest extends RestTestCase
         $this->expectOutputRegex('#The extension files \S+/extensions/part/sub/b-[0-9a-f]{12}\.css could not be made right#');
         chmod($folder . '/sub', 0o555);
         try {
-            $enabled = $this->request('POST', '/addons/extensions/part/enable', ['grant' => ['assets']], nonce: true);
+            $enabled = $this->enableExtension('part', ['assets']);
             // The one that could be written is not shown alone; the answer says what is missing (PLAN 996).
             self::assertSame([], glob($folder . '/a-*.css'));
             $notRight = $this->data($enabled)['files_not_right'] ?? null;
@@ -683,7 +683,7 @@ final class PackagesRestTest extends RestTestCase
 
         $this->expectOutputRegex('#could not be made right#');
         try {
-            $notRight = $this->data($this->request('POST', '/addons/extensions/linked/enable', ['grant' => ['assets']], nonce: true))['files_not_right'] ?? null;
+            $notRight = $this->data($this->enableExtension('linked', ['assets']))['files_not_right'] ?? null;
             self::assertSame([], glob($outside . '/*'), 'nothing written through it (PLAN 1001)');
             self::assertIsArray($notRight);
             self::assertNotSame([], $notRight);
@@ -723,7 +723,7 @@ final class PackagesRestTest extends RestTestCase
     {
         $script = 'extension "' . $id . '" { name: "' . ucfirst($id) . "\", needs: { assets: serve } }\n";
         $this->request('POST', '/addons/extensions', ['id' => $id, 'name' => ucfirst($id), 'files' => ['main.ocs' => $script, $asset => '.a{}', ...$more]], nonce: true);
-        self::assertSame(200, $this->request('POST', '/addons/extensions/' . $id . '/enable', ['grant' => ['assets']], nonce: true)->get_status());
+        self::assertSame(200, $this->enableExtension($id, ['assets'])->get_status());
 
         return $this->assets();
     }
@@ -827,11 +827,11 @@ final class PackagesRestTest extends RestTestCase
     {
         $this->request('POST', '/addons/extensions', ['id' => 'reader', 'name' => 'Reader', 'files' => ['main.ocs' => "extension \"reader\" { needs: { orders: read } }\nfn count() { return 1 }\n"]], nonce: true);
 
-        $refused = $this->request('POST', '/addons/extensions/reader/enable', ['grant' => []], nonce: true);
+        $refused = $this->enableExtension('reader', []);
         self::assertSame(422, $refused->get_status());
         self::assertStringContainsString('orders:read', self::string($this->data($refused)['message']));
 
-        $enabled = $this->data($this->request('POST', '/addons/extensions/reader/enable', ['grant' => ['orders:read']], nonce: true));
+        $enabled = $this->data($this->enableExtension('reader', ['orders:read']));
         self::assertSame(['orders:read'], $enabled['granted']);
 
         $reference = $this->data($this->request('GET', '/addons/extensions/script-reference'));
@@ -870,14 +870,14 @@ final class PackagesRestTest extends RestTestCase
         $this->request('POST', '/addons/extensions', ['id' => 'boxed', 'name' => 'Boxed', 'files' => $files], nonce: true);
 
         $this->actAs('orillacart_shop_manager');
-        $refused = $this->request('POST', '/addons/extensions/boxed/enable', ['grant' => []], nonce: true);
+        $refused = $this->enableExtension('boxed', []);
         self::assertSame(422, $refused->get_status());
         self::assertSame('orillacart_extension_needs_unfiltered_html', $this->data($refused)['code'], 'a manager may not publish raw HTML, so may not enable what prints it');
         $this->request('POST', '/addons/extensions', ['id' => 'plain', 'name' => 'Plain', 'files' => ['main.ocs' => "extension \"plain\" { name: \"Plain\" }\nfn one() { return 1 }\n"]], nonce: true);
-        self::assertSame(200, $this->request('POST', '/addons/extensions/plain/enable', ['grant' => []], nonce: true)->get_status(), 'one with scripts only, a manager enables');
+        self::assertSame(200, $this->enableExtension('plain', [])->get_status(), 'one with scripts only, a manager enables');
 
         $this->actAs('administrator');
-        self::assertSame(200, $this->request('POST', '/addons/extensions/boxed/enable', ['grant' => []], nonce: true)->get_status());
+        self::assertSame(200, $this->enableExtension('boxed', [])->get_status());
     }
 
     public function testAnExtensionsTestsSendNoMailAndSayWhatTheyWouldHaveSent(): void

@@ -4,7 +4,7 @@
  */
 import { expect, test } from '@wordpress/e2e-test-utils-playwright';
 
-import { remove } from './shop';
+import { enableExtension, remove } from './shop';
 
 const SCRIPT = `
 extension "panels" {
@@ -60,11 +60,7 @@ test.beforeAll( async ( { requestUtils } ) => {
 			},
 		},
 	} );
-	await requestUtils.rest( {
-		path: '/orillacart/v1/addons/extensions/panels/enable',
-		method: 'POST',
-		data: { grant: [ 'assets' ] },
-	} );
+	await enableExtension( requestUtils, 'panels', [ 'assets' ] );
 } );
 
 test.afterAll( async ( { requestUtils } ) => {

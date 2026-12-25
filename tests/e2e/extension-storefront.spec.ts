@@ -4,7 +4,14 @@
  */
 import { expect, test } from '@wordpress/e2e-test-utils-playwright';
 
-import { framed, remove, setUpShop, tearDownShop, type Shop } from './shop';
+import {
+	enableExtension,
+	framed,
+	remove,
+	setUpShop,
+	tearDownShop,
+	type Shop,
+} from './shop';
 
 const SCRIPT = `
 extension "gifts" {
@@ -160,18 +167,12 @@ test.beforeAll( async ( { requestUtils } ) => {
 			},
 		},
 	} );
-	await requestUtils.rest( {
-		path: '/orillacart/v1/addons/extensions/gifts/enable',
-		method: 'POST',
-		data: {
-			grant: [
-				'assets',
-				'cart:read',
-				'browser:keep',
-				'embed:player.example',
-			],
-		},
-	} );
+	await enableExtension( requestUtils, 'gifts', [
+		'assets',
+		'cart:read',
+		'browser:keep',
+		'embed:player.example',
+	] );
 	const page = await requestUtils.rest< { id: number } >( {
 		path: '/wp/v2/pages',
 		method: 'POST',
@@ -481,11 +482,11 @@ test( 'a frame let on the checkout changes the cart, never takes the keyboard, a
 		},
 	} );
 	try {
-		await requestUtils.rest( {
-			path: '/orillacart/v1/addons/extensions/wraps/enable',
-			method: 'POST',
-			data: { grant: [ 'assets', 'cart:change', 'checkout:show' ] },
-		} );
+		await enableExtension( requestUtils, 'wraps', [
+			'assets',
+			'cart:change',
+			'checkout:show',
+		] );
 		await page.goto( shop.lampUrl );
 		await page
 			.getByRole( 'button', { name: /Add to cart/ } )
