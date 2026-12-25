@@ -71,6 +71,8 @@ jobs:
   integration:
     name: Integration (wp-env)
     runs-on: ubuntu-latest
+    env:
+      POLYLANG_VERSION: '3.9.3'
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -91,10 +93,19 @@ jobs:
       - run: npm run test:integration
       - run: npm run test:starter
       # Last on this disposable site. The ordinary suites need a shop without a language plugin.
+      - name: Cache the Polylang archive
+        id: polylang
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: var/polylang.zip
+          key: polylang-${{ env.POLYLANG_VERSION }}
+      - name: Download Polylang
+        if: steps.polylang.outputs.cache-hit != 'true'
+        run: curl -fsSL "https://downloads.wordpress.org/plugin/polylang.${POLYLANG_VERSION}.zip" -o var/polylang.zip
+      - name: Verify the Polylang archive
+        run: echo '7174182164b6a1cbedf19f961af733c11342b252c5d9de82b19245c92e8554f6  var/polylang.zip' | sha256sum --check
       - name: Language contracts with Polylang
         run: |
-          curl -fsSL https://downloads.wordpress.org/plugin/polylang.3.9.3.zip -o var/polylang.zip
-          echo '7174182164b6a1cbedf19f961af733c11342b252c5d9de82b19245c92e8554f6  var/polylang.zip' | sha256sum --check
           npx wp-env run tests-cli wp plugin install /var/www/html/wp-content/plugins/orillacart/var/polylang.zip --activate
           languages=$(cat <<'PHP'
           foreach (["en_US", "de_DE"] as $locale) {

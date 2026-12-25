@@ -302,7 +302,8 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   jobs it runs. PHPUnit takes over the error log after `setUp()` (PLAN 1226).
   The usual site keeps what earlier runs left, and a test may pass there only because of it:
   `npm run test:integration:clean` runs them on a site made new, as CI does.
-- **Language plugins** (PLAN 1204). The integration job finishes by installing Polylang on its disposable test site,
+- **Language plugins** (PLAN 1204). CI caches the Polylang ZIP by version and checks its SHA-256 sum before every
+  installation, including on a cache hit. The integration job finishes by installing it on its disposable test site,
   adding English and German and running `npm run test:languages -- polylang`. This runs the content and locale
   contracts alone, including finding both pages of a translation from either page and restoring the previous locale
   after a failure. The command checks the plugin and requires at least two languages.
