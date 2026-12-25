@@ -1657,7 +1657,7 @@ each with the findings it closes. "F" numbers are the review's.
 | ✅ | 1179 | P3 | Left by 1034: opening the last of 5 000 pages of orders takes 0.1 s; read pages from the last row seen instead of counting past the earlier ones | 04899887 |
 | ✅ | 1180 | P3 | Left by 1034: Home asks the jobs table for the same counts three times (shows only during a big reindex); ask once | 04899887 |
 | ✅ | 1181 | P3 | Left by 1034: the load-test script that fills the shop runs out of memory after about 1 700 products with variations; free memory between products or run in batches | 04899887 |
-| ⬜ | 1182 | P4 | Left by 1034: a year's report still reads every order of the year (0.15 s MariaDB, up to 0.8 s MySQL); daily totals kept per day would make it near instant once a shop outgrows this | |
+| 🔄 | 1182 | P4 | Left by 1034: keep daily sales for the charts, splits and totals. Count buyers once across the period. At 87 567 paid orders the yearly sales chart went from 70 to 4 ms on MariaDB and 81 to 4 ms on MySQL (design 55) | |
 | ✅ | 1183 | P3 | Three integration-test setup helpers made for the contracts overlap (`InventoryInMySql`, `OwnShopTransactions`, `RereadEntities`) and two switch off foreign-key checks; make them one | 04899887 |
 | ✅ | 1184 | P3 | Bulk deletes outside the cart were not checked for reading the loaded rows again afterwards, the mistake fixed in the cart by 1160 | 04899887 |
 | ✅ | 1185 | P3 | Left by 736: the checkout summary and the pre-order checks still each lean on 13–14 other parts; the shipping and payment choices could become small parts of their own | 1ce7b219 |

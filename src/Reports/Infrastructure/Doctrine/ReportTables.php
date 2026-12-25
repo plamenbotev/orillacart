@@ -7,6 +7,7 @@ namespace OrillaCart\Reports\Infrastructure\Doctrine;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Reports\Domain\CollectedTax;
+use OrillaCart\Reports\Domain\DailySales;
 use OrillaCart\Reports\Domain\GivenRefund;
 use OrillaCart\Reports\Domain\SoldLine;
 use OrillaCart\Reports\Domain\SoldOrder;
@@ -28,6 +29,11 @@ final readonly class ReportTables
     public function orders(): string
     {
         return $this->entityManager->getClassMetadata(SoldOrder::class)->getTableName();
+    }
+
+    public function dailySales(): string
+    {
+        return $this->entityManager->getClassMetadata(DailySales::class)->getTableName();
     }
 
     public function lines(): string

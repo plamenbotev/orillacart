@@ -16,6 +16,7 @@ use OrillaCart\Reports\Infrastructure\Doctrine\DbalReportQueries;
 use OrillaCart\Reports\Infrastructure\Doctrine\DbalReportStore;
 use OrillaCart\Reports\Infrastructure\Doctrine\ReportTables;
 use OrillaCart\Shared\Domain\Money;
+use PHPUnit\Framework\Attributes\TestWith;
 
 /**
  * New customers told from returning ones by the mark the store keeps of each customer's first paid order
@@ -109,11 +110,13 @@ final class ReportNewCustomersTest extends RestTestCase
         $this->assertSameAsBefore('moved');
     }
 
-    public function testTwoWorkersWritingOneCustomersOrdersAtOnceLeaveOneFirstOrder(): void
+    #[TestWith(['c91099', 1])]
+    #[TestWith(['c91100', 2])]
+    public function testTwoWorkersWritingTheSameDayKeepBothOrdersAndOneFirstPerCustomer(string $other, int $customers): void
     {
         $orders = [
             [self::FIRST_ID, '2034-03-01 10:00:00', 'c91099', true],
-            [self::FIRST_ID + 1, '2034-03-01 10:00:01', 'c91099', true],
+            [self::FIRST_ID + 1, '2034-03-01 10:00:01', $other, true],
         ];
 
         $answers = AtOnce::together(AtOnce::facts([$orders[1]]), AtOnce::facts([$orders[0]]));
@@ -127,12 +130,15 @@ final class ReportNewCustomersTest extends RestTestCase
             }
         }
         self::assertSame(
-            [[self::FIRST_ID, 1], [self::FIRST_ID + 1, 0]],
+            [[self::FIRST_ID, 1], [self::FIRST_ID + 1, $customers - 1]],
             array_map(static fn(array $row): array => [self::int($row['order_id']), self::int($row['first_paid'])], $this->tables->connection()->fetchAllAssociative(
                 "SELECT order_id, first_paid FROM {$this->tables->orders()} WHERE order_id IN (?, ?) ORDER BY order_id",
                 [self::FIRST_ID, self::FIRST_ID + 1],
             )),
         );
+        $day = new \DateTimeImmutable('2034-03-01');
+        $totals = $this->queries->totals(new Period($day, $day), 'EUR');
+        self::assertSame([2, '20', $customers, $customers], [$totals->orders, $totals->total, $totals->customers, $totals->newCustomers]);
     }
 
     /**

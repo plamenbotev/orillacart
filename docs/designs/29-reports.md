@@ -7,16 +7,23 @@ performance and do some analysis … use the best approach".
 
 Reports never read the orders. Each order is projected into fact tables by a background job (`reports.order`,
 lane `reports`) whenever it is placed, paid, edited, refunded or deleted; the job writes the order's rows again
-from scratch, so the facts never drift. Queries read one fact table each through a `(counted, currency, day)`
-index, so a report over a year of a busy shop stays quick, and placing orders never waits for reporting.
+from scratch. Placing orders never waits for reporting.
 
 - `report_orders`: one row per order: its day on the shop's calendar (site time zone), status, whether it counts
   (processing, shipped, completed, refunded), customer key (account, or guest email), country, payment, shipping,
   items, gross, discount, shipping, tax and total, and whether it is its customer's first paid order (`first_paid`,
   kept by the store whenever it writes any order of the customer, PLAN 1034).
+- `report_daily_sales` (PLAN 1182): paid orders grouped by currency, shop day, first or returning order, payment,
+  country, shipping and source. The sales and customer charts and the four splits sum these rows. The overview
+  counts distinct buyers across the whole period from the order index, since one person may buy on several days.
 - `report_order_lines`: product, variation, quantity and net (line total less its discount).
 - `report_order_coupons`: code (an automatic discount by its description) and amount.
 - `report_refunds`: money given back, on the day it went back, not the order's day.
+
+The migration fills the days from the existing paid orders. On each replacement the store subtracts the old
+orders, drops empty groups and adds the new orders after marking each buyer's first purchase. A change to that
+mark moves the affected order between groups even if it was outside the batch. All of this runs in the same
+transaction as the facts, so repeating a job counts each sale once. Refunds keep their own dates.
 
 `wp orillacart reports rebuild` (or "Count every order again" on the screen) walks every order a thousand at a time
 through the job queue; the migration queues one for the orders placed before the reports. A rebuild is needed after

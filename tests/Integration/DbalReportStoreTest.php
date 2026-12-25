@@ -16,11 +16,7 @@ final class DbalReportStoreTest extends ReportStoreContract
 
     protected function tearDown(): void
     {
-        foreach (['report_order_lines', 'report_order_coupons', 'report_refunds', 'report_order_taxes', 'report_orders'] as $table) {
-            foreach ($this->contractOrders as $order) {
-                $this->deleteOwn($table, 'order_id = %d', $order);
-            }
-        }
+        $this->store()->replace(array_values($this->contractOrders), []);
         $this->deleteOrders();
     }
 

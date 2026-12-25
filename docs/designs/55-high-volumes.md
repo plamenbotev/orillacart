@@ -12,8 +12,7 @@ Jobs are claimed with `FOR UPDATE SKIP LOCKED`, finished jobs are deleted, and t
 the order's transaction. Checkout locks the cart, the stock rows in sorted order, the coupons and gift cards, and
 retries on a deadlock. Reports read projected facts tables, not the orders. Search has FULLTEXT indexes and an
 OpenSearch engine with a fallback. Exports page by key. Carts, emails, failed jobs, payment events and the change
-log have retention. The "first order" check of the customer reports, a correlated EXISTS, is answered by the
-`(customer_key, placed_at)` index and stays.
+log have retention.
 
 ## The order search (312)
 
@@ -79,6 +78,28 @@ visit to the admin's first page. The overview is kept a minute, as the admin bar
 user, as add-ons may put lines there that depend on who looks, and per day, so the figures do not step back over
 midnight.
 
+## Daily sales (PLAN 1182)
+
+PLAN 1034 marked each customer's first paid order when writing the facts. Even with the mark, drawing a year's
+charts read every paid order again. The store now keeps daily totals in the same transaction (design 29).
+The more combinations of payment, country, shipping and source a shop has per day, the less work this saves.
+Counting distinct customers still reads an index entry per paid order in the period. The index includes the
+customer key and total so the database can also rank buyers before reading the winners' names.
+
+Local timings in milliseconds, median of five warm queries on 300 000 synthetic orders over three years.
+The year held 87 567 paid EUR orders by 19 781 buyers. Each query returned the same figures before and after.
+
+| Query | MariaDB 12.3 before → after | MySQL 8.4 before → after |
+| --- | ---: | ---: |
+| Overview totals including distinct buyers | 91 → 56 | 129 → 74 |
+| Monthly sales chart | 70 → 4 | 81 → 4 |
+| Weekly customer chart | 67 → 4 | 91 → 3 |
+| Four sales splits | 84 → 5 | 103 → 5 |
+
+The cost moves to the reporting worker. Replacing 500 orders spread across a year with the same index took
+about 42 → 56 ms on MariaDB and 51 → 80 ms on MySQL. The migration builds the index and groups the existing
+facts once. Allow time for both on a large shop.
+
 ## Not changed, and why
 
 - **Jobs after the response.** A request runs up to twenty of the jobs it pushed after its response, but only on
@@ -86,18 +107,6 @@ midnight.
 - **Offers on the storefront.** Loading a page of products' offers is several queries, but what they show depends on
   the shopper (group prices, currency), so a shared cache would need a key per kind of shopper. The listing's
   counting was the heavier part and is shared now; this waits for a measured need.
-- **Daily rollups for the reports.** The facts tables are one row per order, aggregated per request, and the group
-  queries run on indexed day columns. Rollups pay off at tens of millions of facts, not before.
-  Measured by PLAN 738 at 107 000 orders in a year: the year's sales report takes under half a second and the
-  customers report under one, after PLAN 1033 took out what read more than the period (a customer's first paid
-  order is one index entry, the four breakdowns one reading, the currencies a lookup each, names asked last).
-  PLAN 1034 then took out the order-by-order telling of new customers from returning ones: the store marks each
-  customer's first paid order as it writes the facts (design 29), and the reports sum the mark. Measured on the
-  queries alone, a year of 90 000 paid orders out of 321 000 over three years: the customers report's two readings
-  of the year (its series and its totals) went from 0.32 s and 0.48 s to 0.15 s each on MariaDB 11.4, and from
-  1.04 s and 1.07 s to 0.57 s and 0.77 s on MySQL 8.4, now the cost of reading the period's rows alone; writing a batch of 500 orders' facts reads their
-  customers' paid orders once more, about 20–30 ms. Set-based queries in place of the mark (a window over the
-  customers' orders, a grouped first per customer joined back) were slower than the order-by-order telling on both.
 - **Read replicas for the shop.** Design 54: every shop query goes to the tenant's primary, by design.
 
 ## Proof
