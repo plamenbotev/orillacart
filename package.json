@@ -23,6 +23,7 @@
 		"test:integration": "wp-env run tests-cli --env-cwd=wp-content/plugins/orillacart env ORILLACART_WP_LOAD=/var/www/html/wp-load.php vendor/bin/phpunit --testsuite integration",
 		"test:starter": "wp-env run tests-cli --env-cwd=wp-content/plugins/orillacart env ORILLACART_WP_LOAD=/var/www/html/wp-load.php ORILLACART_STARTER=1 vendor/bin/phpunit --testsuite starter",
 		"test:integration:clean": "bin/test-clean-site",
+		"test:languages": "bin/test-languages",
 		"test:opensearch": "wp-env run tests-cli --env-cwd=wp-content/plugins/orillacart env ORILLACART_WP_LOAD=/var/www/html/wp-load.php ORILLACART_OPENSEARCH=http://oc-opensearch:9200 vendor/bin/phpunit --testsuite integration --filter OpenSearch",
 		"demo": "wp-env run cli --env-cwd=wp-content/plugins/orillacart wp eval-file bin/demo-shop.php && wp-env run cli --env-cwd=wp-content/plugins/orillacart wp orillacart jobs work",
 		"db:diff": "wp-env run cli --env-cwd=wp-content/plugins/orillacart wp eval-file bin/make-migration.php",

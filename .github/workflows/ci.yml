@@ -90,6 +90,23 @@ jobs:
       - run: npx wp-env start
       - run: npm run test:integration
       - run: npm run test:starter
+      # Last on this disposable site. The ordinary suites need a shop without a language plugin.
+      - name: Language contracts with Polylang
+        run: |
+          curl -fsSL https://downloads.wordpress.org/plugin/polylang.3.9.3.zip -o var/polylang.zip
+          echo '7174182164b6a1cbedf19f961af733c11342b252c5d9de82b19245c92e8554f6  var/polylang.zip' | sha256sum --check
+          npx wp-env run tests-cli wp plugin install /var/www/html/wp-content/plugins/orillacart/var/polylang.zip --activate
+          languages=$(cat <<'PHP'
+          foreach (["en_US", "de_DE"] as $locale) {
+              $language = PLL()->model->add_language(["locale" => $locale]);
+              if (is_wp_error($language)) {
+                  WP_CLI::error($language->get_error_message());
+              }
+          }
+          PHP
+          )
+          npx wp-env run tests-cli wp eval "$languages"
+          npm run test:languages -- polylang
       - name: Tell of the tests that failed
         if: failure()
         run: php bin/ci-annotate.php

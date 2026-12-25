@@ -302,6 +302,15 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   jobs it runs. PHPUnit takes over the error log after `setUp()` (PLAN 1226).
   The usual site keeps what earlier runs left, and a test may pass there only because of it:
   `npm run test:integration:clean` runs them on a site made new, as CI does.
+- **Language plugins** (PLAN 1204). The integration job finishes by installing Polylang on its disposable test site,
+  adding English and German and running `npm run test:languages -- polylang`. This runs the content and locale
+  contracts alone, including finding both pages of a translation from either page and restoring the previous locale
+  after a failure. The command checks the plugin and requires at least two languages.
+  To run either plugin locally, use a separate wp-env test site (`tests-cli`, normally port 8889). Activate only
+  the chosen language plugin alongside the shop and set up English and German on the same domain. For WPML, install
+  your licensed WPML Multilingual CMS through the test site's admin, finish its language setup, then run
+  `npm run test:languages -- wpml`. Keep the package and registration details out of the repository. This run uses
+  the installed plugin. The ordinary suite's simulated WPML filters and string packages belong to separate tests.
 - **The starter plugin** (`tests/Starter`): the same, with `examples/orillacart-bookings` on beside the shop
   (`npm run test:starter`). Apart, so that no other test meets a second plugin.
   A race is tested as a race (`SimultaneousRequestsTest`): `AtOnce::together()` runs each request in a PHP

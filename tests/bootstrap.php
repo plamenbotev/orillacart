@@ -23,6 +23,11 @@ if (is_string($wpLoad) && $wpLoad !== '') {
     // A shop request runs WordPress's front controller; keys are honoured there only.
     $_SERVER['SCRIPT_FILENAME'] = dirname($wpLoad) . '/index.php';
     require $wpLoad;
+    if (getenv('ORILLACART_LANGUAGE_PLUGIN') !== false) {
+        // WPML's wpml_active_languages needs the main query, after the wp action.
+        $_SERVER['REQUEST_URI'] ??= '/';
+        wp();
+    }
 }
 
 // Every test holds the code to its contracts, whatever the site's WP_DEBUG (design 79).
