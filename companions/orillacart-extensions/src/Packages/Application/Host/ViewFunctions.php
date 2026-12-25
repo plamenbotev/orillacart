@@ -26,6 +26,8 @@ final readonly class ViewFunctions implements HostNamespace
 
     public function functions(): array
     {
+        $outside = static fn(Context $c): never => throw new ScriptError('views.show works in the tests of an extension\'s files.');
+
         return HostFunction::reading([
             new HostFunction('view', fn(Context $c, mixed $template, mixed $data = []): CleanHtml => $this->views->value($c->grant->extension, Ops::text($template), $data ?? [], $c), 1, 2, 'view("card.html", data?): one of the extension\'s templates rendered with the data, as HTML another template prints as it stands'),
             new HostFunction('html.clean', function (Context $c, mixed $html): CleanHtml {
@@ -43,6 +45,7 @@ final readonly class ViewFunctions implements HostNamespace
 
                 return $this->views->price($amount);
             }, 1, 1, 'price.text(amount): the money written as the shop writes prices ("$4.90"), in its own currency, never converted; for a sentence a template prints (a template prints money so by itself)'),
+            new HostFunction('views.show', $outside, 2, 3, 'views.show(kind, name, { settings, query, arguments, product }): one of the extension\'s views drawn as the shop draws it, { html, data }: a site_block or product_block with its settings, a page, an admin_page or a GET route with its query, a slot or an email_part with its arguments ([{ kind, order, customer, product, for_shop }] for an email part); a product_block for the product mockup of the id product, else the first. In a test\'s own body alone', HostFunction::TESTS, madeInTests: $outside),
         ]);
     }
 }

@@ -1,4 +1,4 @@
-version 11
+version 12
 beside cart-actions
 beside cart-coupons
 beside cart-cross-sells
@@ -432,6 +432,7 @@ function url.encode = 1 to 1 arguments, needs nothing
 function url.query = 1 to 1 arguments, needs nothing
 function values = 1 to 1 arguments, needs nothing
 function view = 1 to 2 arguments, needs nothing
+function views.show = 2 to 3 arguments, needs nothing
 function webhook.verify = 3 to 3 arguments, needs nothing
 keyword and
 keyword assert
@@ -509,6 +510,7 @@ options shop.products.add_variation = options, price, sku, sale_price, stock
 options shop.products.create = name, price, type, sku, sale_price, description, short_description, categories, tags, stock, stockrooms, id, stock_mode, weight, featured, attributes, options, required, attribute_set_ids
 options shop.products.search = sku, words, category_id, limit, page
 options url.query = key
+options views.show = name, settings, query, arguments, product
 permission assets: serve
 permission cart: change
 permission checkout: show

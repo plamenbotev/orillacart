@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Packages\Application;
 
+use OrillaCart\Extension\Markup\Markup;
 use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
 use OrillaCartExtensions\Scripting\Application\Views;
 use OrillaCartExtensions\Scripting\Domain\Ops;
@@ -45,6 +46,43 @@ final readonly class ShownViews
         }
 
         return $data;
+    }
+
+    /**
+     * What a slot's handler and its template are given.
+     *
+     * @param list<mixed> $arguments what the shop hands the slot
+     *
+     * @return array<string, mixed>
+     */
+    public static function slot(string $name, array $arguments): array
+    {
+        return ['slot' => $name, 'arguments' => Ops::plain(array_map(static fn(mixed $argument): mixed => \is_object($argument) ? Values::record($argument) : $argument, $arguments))];
+    }
+
+    /**
+     * What a block's render answered, as HTML: the data of its template, or HTML of its own, which is cleaned.
+     *
+     * @param array{props: array<string, mixed>} $declaration
+     */
+    public function block(string $extension, array $declaration, mixed $answer, Markup $markup): string
+    {
+        if (self::files($declaration) !== []) {
+            return $this->html($extension, $declaration, self::data($answer));
+        }
+
+        return $markup->html($this->written($extension, $declaration, $answer));
+    }
+
+    /**
+     * What a block's render answered, as the HTML the extension wrote, not yet cleaned: its template with the data, or
+     * the answer itself.
+     *
+     * @param array{props: array<string, mixed>} $declaration
+     */
+    public function written(string $extension, array $declaration, mixed $answer): string
+    {
+        return isset($declaration['props']['template']) ? $this->html($extension, $declaration, self::data($answer)) : Values::text($answer);
     }
 
     /**

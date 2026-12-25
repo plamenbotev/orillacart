@@ -30,5 +30,13 @@ final readonly class TestResult
         public array $mocked = [],
         /** @var list<string> the requests it had an answer for and nobody made */
         public array $unused = [],
+        /** @var array{html: string, data: mixed}|null the view it drew, for one an example shows */
+        public ?array $shown = null,
     ) {}
+
+    /** @param array{html: string, data: mixed} $shown the view it drew */
+    public function showing(array $shown): self
+    {
+        return clone($this, ['shown' => $shown]);
+    }
 }

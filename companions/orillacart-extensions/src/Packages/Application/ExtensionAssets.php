@@ -23,7 +23,7 @@ final class ExtensionAssets implements AgreedSites
 {
     public const string FOLDER = 'assets/';
     public const string PERMISSION = 'assets';
-    public function __construct(private readonly PackageRepository $packages, private readonly AssetFiles $files, private readonly LoggerInterface $logger, private readonly ExtensionMarkup $markup, private readonly ?PackageStates $states = null) {}
+    public function __construct(private readonly PackageRepository $packages, private readonly AssetFiles $files, private readonly LoggerInterface $logger, private readonly ExtensionMarkup $markup, private readonly ?PackageStates $states = null, private readonly ?FilesUnderTest $tested = null) {}
 
     /** The URL the file is served at; null when it cannot be. Reads only: what is served was written when the extension was enabled. */
     public function url(string $extension, string $name): ?string
@@ -65,13 +65,14 @@ final class ExtensionAssets implements AgreedSites
     }
 
     /**
-     * The other sites a manager granted the extension to show and link to (PLAN 1289).
+     * The other sites a manager granted the extension to show and link to (PLAN 1289); for files under test, those
+     * they name, as they would show once granted.
      *
      * @return list<string> hosts, in lower case
      */
     public function embeds(string $extension): array
     {
-        return Grant::embedsIn($this->granted($extension));
+        return Grant::embedsIn($this->tested?->manifest($extension)?->needs() ?? $this->granted($extension));
     }
 
     /** Whether a manager granted the extension's frames a place on the checkout, or the cart there (design 87). */

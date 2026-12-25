@@ -70,6 +70,36 @@ What makes a good test:
 - **It tests one thing.** Three small tests tell you more than one large one, because each failure points at one
   cause.
 
+## A situation in a file, and what it looks like
+
+Two tests often need the same pretend answers. Write them once, in a file of the extension: `examples/<name>.json`.
+A test takes it with `example`, and what the test writes itself goes over it.
+
+```json
+{
+  "title": "Two parcels on the way",
+  "now": "2026-12-25 10:00",
+  "http": [
+    {
+      "request": { "method": "GET", "url": "https://api.carrier.example/parcels" },
+      "response": { "json": { "parcels": [{ "code": "A1" }, { "code": "B2" }] } }
+    }
+  ],
+  "shows": [{ "kind": "site_block", "name": "parcels" }]
+}
+```
+
+```
+test "the block lists both parcels" { example: "two-parcels" } fn() {
+  let shown = views.show("site_block", "parcels")
+  assert "A1" in shown.html and "B2" in shown.html
+}
+```
+
+`views.show` draws one of your views as the shop would and gives you its `html` and the `data` your handler answered.
+The views under `shows` are drawn on every test run without a test of yours: if one breaks in that situation, the run
+says so. So the least a view needs is an example that shows it.
+
 ## Reading a failure
 
 Suppose `weight_of` had been written without `num()`:
@@ -211,6 +241,8 @@ And three situations that confuse everyone once:
 
 - A test can be given `settings`, `now`, `http` and `shop`; what it writes is undone, and what it would send is
   recorded.
+- An example file holds a situation for several tests, and names the views to draw in it; `views.show` draws one in a
+  test.
 - Test every refusal, every edge, every kind of outside answer, everything twice, and one whole path.
 - A failure gives the message, the place, and the callers: read them in that order.
 - **Debug** records a run; step through it forwards and backwards, with **Variables** and the **Call stack**.

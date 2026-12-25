@@ -9,9 +9,7 @@ use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Application\ScriptRunner;
 use OrillaCartExtensions\Packages\Application\ShownSlots;
 use OrillaCartExtensions\Packages\Application\ShownViews;
-use OrillaCartExtensions\Packages\Application\Values;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
-use OrillaCartExtensions\Scripting\Domain\Ops;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -49,7 +47,7 @@ final readonly class ScriptedSlots implements ShownSlots
      */
     private function one(LoadedPackage $loaded, array $declaration, array $arguments): string
     {
-        $context = ['slot' => $declaration['name'], 'arguments' => Ops::plain(array_map(static fn(mixed $argument): mixed => \is_object($argument) ? Values::record($argument) : $argument, $arguments))];
+        $context = ShownViews::slot((string) $declaration['name'], $arguments);
         if ($declaration['handler'] !== null) {
             try {
                 $added = $this->runner->run($loaded, $declaration['handler'], [$context]);

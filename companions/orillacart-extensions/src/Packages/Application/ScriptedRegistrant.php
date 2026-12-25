@@ -46,11 +46,11 @@ final readonly class ScriptedRegistrant
         private ExtensionMarkup $markup,
         private LoggerInterface $logger,
         private SiteWords $words,
-        private ?ExtensionFields $fields = null,
-        private ?ExtensionRecords $records = null,
-        private ?ExtensionAssets $assets = null,
-        private ?ExtensionFrames $frames = null,
-        private ?ShownViews $views = null,
+        private ExtensionFields $fields,
+        private ExtensionRecords $records,
+        private ExtensionAssets $assets,
+        private ExtensionFrames $frames,
+        private ShownViews $views,
     ) {}
 
     public function register(Registry $registry): void
@@ -122,9 +122,6 @@ final readonly class ScriptedRegistrant
      */
     public function columns(LoadedPackage $loaded): array
     {
-        if ($this->fields === null || $this->records === null) {
-            return [];
-        }
         $columns = [];
         foreach ([ShopRecord::Product, ShopRecord::Order] as $record) {
             foreach ($this->fields->of($loaded, $record) as $field) {

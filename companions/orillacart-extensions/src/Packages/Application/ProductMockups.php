@@ -9,6 +9,7 @@ use OrillaCart\Extension\Catalog\CatalogProduct;
 use OrillaCart\Extension\Catalog\CatalogQuery;
 use OrillaCart\Extension\Catalog\ProductSummary;
 use OrillaCart\Extension\Catalog\ProductVariationSummary;
+use OrillaCart\Extension\Storefront\ShownProduct;
 
 /**
  * The product mockups (design 93): the made-up products a test or a preview finds in the catalogue, the same in every
@@ -86,6 +87,15 @@ final readonly class ProductMockups
         ];
 
         return new ProductSummary($id, $product->name, $product->type, "MOCKUP-{$id}", $product->price ?? '0', $product->regularPrice, $product->forSale, $product->inStock ? ($product->type === 'virtual' ? null : 5) : 0, $product->onBackorder, $variations, true);
+    }
+
+    /** One of them as the shop hands a product page's block its product. */
+    public function shown(int $id): ?ShownProduct
+    {
+        $listed = $this->all()[$id - self::FIRST] ?? null;
+        $product = $this->find($id);
+
+        return $listed === null || $product === null ? null : new ShownProduct($id, $product->name, $listed->url, $product->sku, $product->price, $product->regularPrice, $product->forSale, $product->available, '4.5', 12);
     }
 
     /** @return list<CatalogProduct> */

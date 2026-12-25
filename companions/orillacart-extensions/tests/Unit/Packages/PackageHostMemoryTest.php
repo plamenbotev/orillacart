@@ -221,6 +221,7 @@ final class PackageHostMemoryTest extends TestCase
             'view of a long list printed many times' => ['view', static fn(int $size): array => ['many.html', ['items' => $values(intdiv($size, 8))]]],
             'html.clean of long HTML' => ['html.clean', static fn(int $size): array => [str_repeat('<b>x</b>', intdiv($size, 8))]],
             'price.text of the largest money' => ['price.text', static fn(int $size): array => [\OrillaCartExtensions\Scripting\Domain\Money::of('-99999999999.9999')]],
+            'views.show of a long name, outside a test' => ['views.show', static fn(int $size): array => ['page', $a($size)]],
             'respond.redirect of a long address' => ['respond.redirect', static fn(int $size): array => ['/' . $a($size)]],
             'respond.error of a long message' => ['respond.error', static fn(int $size): array => [400, $a($size)]],
             '__ of a long text' => ['__', static fn(int $size): array => [$a($size)]],

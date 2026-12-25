@@ -49,7 +49,7 @@ final readonly class ScriptTests
     public function run(string $source, string $scope, Grant $grant, ?TestRun $how = null): array
     {
         $how ??= TestRun::plain();
-        [$isolate, $narrow, $debug, $secrets] = [$how->isolate, $how->narrow, $how->debug, $how->secrets];
+        [$isolate, $debug, $secrets] = [$how->isolate, $how->debug, $how->secrets];
         $script = $this->scripts->load($source, $scope, RunSetup::granted($grant));
         $results = [];
         $jobs = [];
@@ -69,22 +69,55 @@ final readonly class ScriptTests
                 continue;
             }
             $recorder = $debug !== null && ($declaration['name'] ?? 'test') === $debug ? new Recorder($secrets) : null;
-            $one = fn(): TestResult => $this->one($source, $scope, $grant, $declaration, $narrow, $recorder, $jobs, $settings, $how->examples);
+            $handler = $declaration['handler'];
+            $one = fn(): TestResult => $this->one($source, $scope, $grant, $declaration, static fn(CompiledScript $script): mixed => $script->run($handler), $how, $recorder, $jobs, $settings);
             $results[] = $isolate === null ? $one() : $isolate($one, $declaration['name'] ?? 'test');
+        }
+        // What an example shows is drawn too (design 93): a view that fails in a situation it is written for is a failed test.
+        foreach ($how->draws === null ? [] : $how->examples as $example) {
+            foreach ($example->shows as $view) {
+                $results[] = $this->shown($source, $scope, $grant, $how, $view, $example, $jobs, $settings);
+            }
         }
 
         return $results;
     }
 
     /**
-     * @param array{name: ?string, props: array<string, mixed>, handler: ?string} $declaration
-     * @param (\Closure(HostCatalog): HostCatalog)|null                         $narrow
+     * One view drawn, as a test whose body only shows it.
+     *
+     * @param array{kind: string, name: string, given: array<array-key, mixed>} $view
+     * @param list<string>                                                      $jobs
+     * @param list<string>                                                      $settings
+     */
+    private function shown(string $source, string $scope, Grant $grant, TestRun $how, array $view, Example $example, array $jobs, array $settings): TestResult
+    {
+        $draws = $how->draws;
+        if ($draws === null) {
+            throw new \LogicException('Nothing draws the views of this run.');
+        }
+        $name = \sprintf('%s: %s %s', $example->name, $view['kind'], $view['name']);
+        $recorder = $how->debug === $name ? new Recorder($how->secrets) : null;
+        $shown = null;
+        $one = function () use ($source, $scope, $grant, $how, $view, $example, $jobs, $settings, $draws, $name, $recorder, &$shown): TestResult {
+            return $this->one($source, $scope, $grant, ['name' => $name, 'props' => ['example' => $example->name]], static function (CompiledScript $script) use ($draws, $view, &$shown): void {
+                $shown = $draws($script, $view['kind'], $view['name'], $view['given'], null);
+            }, $how, $recorder, $jobs, $settings);
+        };
+        $result = $how->isolate === null ? $one() : ($how->isolate)($one, $name);
+
+        return $result->ok && $shown !== null ? $result->showing($shown) : $result;
+    }
+
+    /**
+     * @param array{name: ?string, props: array<string, mixed>, ...} $declaration
+     * @param \Closure(CompiledScript): mixed                                   $body what the test does
      * @param list<string>                                                     $declaredJobs the jobs the extension declares
      * @param list<string>                                                     $declaredSettings the settings it declares, its providers' own among them
-     * @param array<string, Example>                                           $examples the extension's, by name
      */
-    private function one(string $source, string $scope, Grant $grant, array $declaration, ?\Closure $narrow, ?Recorder $recorder = null, array $declaredJobs = [], array $declaredSettings = [], array $examples = []): TestResult
+    private function one(string $source, string $scope, Grant $grant, array $declaration, \Closure $body, TestRun $how, ?Recorder $recorder = null, array $declaredJobs = [], array $declaredSettings = []): TestResult
     {
+        [$narrow, $examples] = [$how->narrow, $how->examples];
         $standsAt = null;
         $name = $declaration['name'] ?? 'test';
         $props = $declaration['props'];
@@ -226,6 +259,14 @@ final readonly class ScriptTests
                 }
             })->functions());
         }
+        $draws = $how->draws;
+        if ($draws !== null) {
+            $program = fn(): Program => $this->scripts->load($source, $scope, RunSetup::plain()->recordedBy($recorder))->program();
+            $fakes[] = new HostFunction('views.show', static function (Context $c, mixed $kind, mixed $name, mixed $given = null) use ($program, $draws): array {
+                // In this test's own run: what the view's handler asks is answered as the test's own calls are, and counted with them.
+                return $draws(new CompiledScript($program(), $c), ...self::view(Ops::text($kind), Ops::text($name), $given));
+            }, 2, 3, '', writes: false);
+        }
         $settings = $grant->settings;
         foreach ($written('settings') + ($example->settings ?? []) as $key => $value) {
             if (\is_string($value) || \is_bool($value)) {
@@ -242,9 +283,8 @@ final readonly class ScriptTests
             // What counts from now outside time.* (a job's `at`, a search's "yesterday") counts from the test's now.
             $context->standAt($standsAt);
         }
-        $handler = $declaration['handler'] ?? '';
         try {
-            $script->run($handler);
+            $body($script);
             $outcome = [true, null, null];
         } catch (ScriptFailure $e) {
             $line = \is_array($e->data) && \is_int($e->data['line'] ?? null) ? $e->data['line'] : null;
@@ -264,6 +304,27 @@ final readonly class ScriptTests
         }
 
         return new TestResult($name, $outcome[0], $outcome[1], $line, $http, $jobs, $context->used(), $effects, $stack, $recorder, $mocked, $answers->unused());
+    }
+
+    /**
+     * What views.show is asked to draw: the view, what it is given, and for a product block the mockup it shows.
+     *
+     * @return array{string, string, array<array-key, mixed>, ?int}
+     */
+    private static function view(string $kind, string $name, mixed $given): array
+    {
+        $takes = Example::VIEWS[$kind] ?? throw new ScriptError(\sprintf('views.show draws one of %s, not "%s".', implode(', ', array_keys(Example::VIEWS)), mb_strimwidth($kind, 0, 40, '…')));
+        $given = Ops::argument($given) ?? [];
+        $allowed = $kind === 'product_block' ? [$takes, 'product'] : [$takes];
+        if (!\is_array($given) || array_diff(array_keys($given), $allowed) !== []) {
+            throw new ScriptError(\sprintf('views.show gives a %s { %s: … }.', $kind, implode(': …, ', $allowed)));
+        }
+        $with = Ops::argument($given[$takes] ?? null) ?? [];
+        if (!\is_array($with)) {
+            throw new ScriptError(\sprintf('views.show: %s is %s.', $takes, $takes === 'arguments' ? 'a list' : 'a map'));
+        }
+
+        return [$kind, $name, $with, isset($given['product']) ? Ops::integer($given['product']) : null];
     }
 
     /**

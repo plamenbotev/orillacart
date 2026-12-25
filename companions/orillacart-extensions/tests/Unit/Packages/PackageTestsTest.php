@@ -6,6 +6,7 @@ namespace OrillaCartExtensions\Tests\Unit\Packages;
 
 use OrillaCart\Extension\Data\Transactions;
 use OrillaCart\Extension\Shop;
+use OrillaCartExtensions\Packages\Application\DrawnViews;
 use OrillaCartExtensions\Packages\Application\FilesUnderTest;
 use OrillaCartExtensions\Packages\Application\ObjectDefinitions;
 use OrillaCartExtensions\Packages\Application\PackageService;
@@ -206,6 +207,6 @@ final class PackageTestsTest extends TestCase
         $shop = self::createStub(Shop::class);
         $shop->method('isReadOnly')->willReturn($this->readOnly);
 
-        return new PackageTests($repository, $scripts, new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock()), $definitions, $transactions, new \Symfony\Component\Clock\NativeClock(), new FilesUnderTest(), $shop);
+        return new PackageTests($repository, $scripts, new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock()), $definitions, $transactions, new \Symfony\Component\Clock\NativeClock(), new FilesUnderTest(), new \ReflectionClass(DrawnViews::class)->newInstanceWithoutConstructor(), $shop);
     }
 }

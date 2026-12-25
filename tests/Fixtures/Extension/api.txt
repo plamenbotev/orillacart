@@ -1,4 +1,4 @@
-version 47
+version 48
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -714,6 +714,7 @@ OrillaCart\Extension\Notifications\EmailPart::sites(): array
 OrillaCart\Extension\Notifications\EmailPart::title(): string
 OrillaCart\Extension\Notifications\Emails is interface
 OrillaCart\Extension\Notifications\Emails::check(string $to, string $subject, string $html, ?string $replyTo = optional): void
+OrillaCart\Extension\Notifications\Emails::drawn(OrillaCart\Extension\Notifications\EmailPart $part, OrillaCart\Extension\Notifications\ShownEmail $email): string
 OrillaCart\Extension\Notifications\Emails::send(string $to, string $subject, string $html, ?string $replyTo = optional): bool
 OrillaCart\Extension\Notifications\ShownEmail is final readonly class
 OrillaCart\Extension\Notifications\ShownEmail::$customerId: ?int readonly

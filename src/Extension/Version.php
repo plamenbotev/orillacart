@@ -111,6 +111,7 @@ final class Version
      * Notifications\EmailPart, Notifications\ShownEmail).
      * 47: HTML cleaned to lead to and load from the sites somebody agreed to alone (Markup\Markup::within); a tool's
      *     describe refuses a call before the owner is asked (Assistant\Tool, DescribesCalls).
+     * 48: what a part of an email says, drawn for a preview (Notifications\Emails::drawn).
      */
-    public const int CURRENT = 47;
+    public const int CURRENT = 48;
 }

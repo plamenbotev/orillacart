@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Scripting\Application\Dto;
 
+use OrillaCartExtensions\Scripting\Application\CompiledScript;
 use OrillaCartExtensions\Scripting\Application\HostCatalog;
 
 /**
@@ -22,6 +23,9 @@ final readonly class TestRun
      * @param list<string>                                                 $secrets  values a recording never shows: the
      *                                                                             extension's secret settings
      * @param array<string, Example>                                        $examples the situations a test may name
+     * @param (\Closure(CompiledScript, string, string, array<array-key, mixed>, ?int): array{html: string, data: mixed})|null $draws draws a view, by
+     *                                                                             its kind, its name, what it is given and the
+     *                                                                             product shown; null where no views are
      */
     private function __construct(
         public ?\Closure $isolate,
@@ -29,6 +33,7 @@ final readonly class TestRun
         public ?string $debug = null,
         public array $secrets = [],
         public array $examples = [],
+        public ?\Closure $draws = null,
     ) {}
 
     /** Each test as it is, nothing undone after it: a script whose host keeps nothing (a test's own fakes). */
@@ -46,18 +51,24 @@ final readonly class TestRun
     /** @param (\Closure(HostCatalog): HostCatalog)|null $narrow */
     public function narrowedBy(?\Closure $narrow): self
     {
-        return new self($this->isolate, $narrow, $this->debug, $this->secrets, $this->examples);
+        return new self($this->isolate, $narrow, $this->debug, $this->secrets, $this->examples, $this->draws);
     }
 
     /** @param list<string> $secrets */
     public function recording(?string $debug, array $secrets): self
     {
-        return new self($this->isolate, $this->narrow, $debug, $secrets, $this->examples);
+        return new self($this->isolate, $this->narrow, $debug, $secrets, $this->examples, $this->draws);
     }
 
     /** @param array<string, Example> $examples by name */
     public function with(array $examples): self
     {
-        return new self($this->isolate, $this->narrow, $this->debug, $this->secrets, $examples);
+        return new self($this->isolate, $this->narrow, $this->debug, $this->secrets, $examples, $this->draws);
+    }
+
+    /** @param \Closure(CompiledScript, string, string, array<array-key, mixed>, ?int): array{html: string, data: mixed} $draws */
+    public function drawing(\Closure $draws): self
+    {
+        return new self($this->isolate, $this->narrow, $this->debug, $this->secrets, $this->examples, $draws);
     }
 }

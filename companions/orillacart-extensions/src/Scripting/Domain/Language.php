@@ -40,6 +40,7 @@ final class Language
      * gone, taken back before any shop ran an extension: its HTML went into the emails past the part's rules. And
      * links and pictures of any site: those of the shop's own and of `needs.embed` show, others are left out.
      * 11: `example` on a test, which then runs in the situation of a file of the extension's, examples/<name>.json (design 93).
+     * 12: `views.show` in a test: one of the extension's views drawn as the shop draws it, { html, data } (design 93).
      */
-    public const int VERSION = 11;
+    public const int VERSION = 12;
 }

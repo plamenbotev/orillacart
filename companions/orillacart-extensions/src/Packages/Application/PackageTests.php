@@ -45,6 +45,7 @@ final readonly class PackageTests
         private Transactions $transactions,
         private \Psr\Clock\ClockInterface $clock,
         private FilesUnderTest $tested,
+        private DrawnViews $drawn,
         private ?Shop $shop = null,
         private ?RolledBackCaches $caches = null,
         private ?Recordings $recordings = null,
@@ -100,7 +101,7 @@ final readonly class PackageTests
         try {
             $narrow = $readOnly ? static fn(HostCatalog $host): HostCatalog => ScriptRunner::readingOnly($host, ScriptTests::RECORDED) : null;
             $isolate = new RolledBackTests($this->transactions, $this->caches)->forARun();
-            $results = $this->tested->during($slug, $manifest, $laid, fn(): array => $this->tests->run($source, $scope, $grant, TestRun::isolated($isolate)->narrowedBy($narrow)->recording($debug, Debugging::secrets($package, $manifest))->with($examples)));
+            $results = $this->tested->during($slug, $manifest, $laid, fn(): array => $this->tests->run($source, $scope, $grant, TestRun::isolated($isolate)->narrowedBy($narrow)->recording($debug, Debugging::secrets($package, $manifest))->with($examples)->drawing($this->drawn->draw(...))));
         } finally {
             $this->definitions->forget($keeps);
         }

@@ -85,7 +85,7 @@ final readonly class AddOnEmailParts
     }
 
     /** @throws EmailRuleViolation */
-    private function html(EmailPart $part, ShownEmail $email, EmailLook $look): string
+    public function html(EmailPart $part, ShownEmail $email, EmailLook $look): string
     {
         $pieces = $part->pieces($email);
         if ($pieces === []) {

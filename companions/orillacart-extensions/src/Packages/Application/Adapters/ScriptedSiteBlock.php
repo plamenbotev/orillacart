@@ -17,7 +17,6 @@ use OrillaCartExtensions\Packages\Application\ExtensionBox;
 use OrillaCartExtensions\Packages\Application\ExtensionFrames;
 use OrillaCartExtensions\Packages\Application\ScriptRunner;
 use OrillaCartExtensions\Packages\Application\ShownViews;
-use OrillaCartExtensions\Packages\Application\Values;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
 
 /**
@@ -39,9 +38,9 @@ final class ScriptedSiteBlock extends ScriptedProvider implements PlacedSiteBloc
         array $declaration,
         ScriptRunner $runner,
         private readonly Markup $markup,
-        private readonly ?ExtensionAssets $assets = null,
-        private readonly ?ExtensionFrames $frames = null,
-        private readonly ?ShownViews $views = null,
+        private readonly ExtensionAssets $assets,
+        private readonly ExtensionFrames $frames,
+        private readonly ShownViews $views,
     ) {
         parent::__construct($loaded, $declaration, $runner);
     }
@@ -91,9 +90,9 @@ final class ScriptedSiteBlock extends ScriptedProvider implements PlacedSiteBloc
             return '';
         }
         if (ShownViews::files($this->declaration) !== []) {
-            return $this->views?->show($this->loaded, $this->declaration, ShownViews::data($html)) ?? '';
+            return $this->views->show($this->loaded, $this->declaration, ShownViews::data($html));
         }
-        $html = isset($this->declaration['props']['template']) ? ($this->views?->html($this->loaded->slug, $this->declaration, ShownViews::data($html)) ?? '') : Values::text($html);
+        $html = $this->views->written($this->loaded->slug, $this->declaration, $html);
         if ($mark === '') {
             $html = $this->markup->html($html);
         } else {
@@ -137,7 +136,7 @@ final class ScriptedSiteBlock extends ScriptedProvider implements PlacedSiteBloc
     public function editor(): ?BlockEditor
     {
         $file = $this->declaration['props']['editor'] ?? null;
-        if (!\is_string($file) || !str_ends_with($file, '.js') || $this->assets === null || $this->frames === null) {
+        if (!\is_string($file) || !str_ends_with($file, '.js')) {
             return null;
         }
         if ($this->assets->url($this->loaded->slug, $file) === null) {

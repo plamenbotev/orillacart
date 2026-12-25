@@ -361,6 +361,10 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 - url.encode(text): the text safe in a part of an address: a space as %20, & and + escaped
 - url.query({ key: value, … }): the map as an address's query, without the "?": email=a%2Bb%40example.com&page=2; a list or map inside as key[]=… or key[name]=…
 
+### views
+
+- views.show(kind, name, { settings, query, arguments, product }): one of the extension's views drawn as the shop draws it, { html, data }: a site_block or product_block with its settings, a page, an admin_page or a GET route with its query, a slot or an email_part with its arguments ([{ kind, order, customer, product, for_shop }] for an email part); a product_block for the product mockup of the id product, else the first. In a test's own body alone
+
 ### webhook
 
 - webhook.verify(request, secret, "stripe"|"standard"|"github"): whether the route's request (or a gateway's notification) is signed with the secret as that provider signs (Standard Webhooks is Svix's and others'); a signature more than five minutes from now is no match

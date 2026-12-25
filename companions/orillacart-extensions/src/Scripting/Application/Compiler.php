@@ -6,6 +6,7 @@ namespace OrillaCartExtensions\Scripting\Application;
 
 use OrillaCartExtensions\Scripting\Application\Dto\Compiled;
 use OrillaCartExtensions\Scripting\Application\Dto\Finding;
+use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
 use OrillaCartExtensions\Scripting\Domain\Ast\AssertStmt;
 use OrillaCartExtensions\Scripting\Domain\Ast\AssignStmt;
 use OrillaCartExtensions\Scripting\Domain\Ast\Binary;
@@ -826,7 +827,9 @@ final class Compiler
         }
         // In a test's own body, what makes the test's customers, products and orders asks nothing: it is undone.
         if ($function->needs !== null && !\in_array($function->needs, $this->needs, true) && !($this->inTest && $function->madeInTests !== null)) {
-            $this->finding($expr, \sprintf('"%s" needs the permission "%s": declare it in the extension\'s needs', $name, $function->needs));
+            $this->finding($expr, $function->needs === HostFunction::TESTS
+                ? \sprintf('"%s" works in the body of a test alone', $name)
+                : \sprintf('"%s" needs the permission "%s": declare it in the extension\'s needs', $name, $function->needs));
         }
         if (isset(self::WORDS[$name])) {
             $this->word($name, $expr);

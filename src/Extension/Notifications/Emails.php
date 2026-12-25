@@ -24,4 +24,12 @@ interface Emails
      * @throws \InvalidArgumentException for an address that is none, a subject of no or too many characters, or too long a body
      */
     public function check(string $to, string $subject, string $html, ?string $replyTo = null): void;
+
+    /**
+     * What a part says in an email, as HTML in the shop's look and by the rules of an add-on's part: for a preview, or
+     * a test, of one the shop need not have. Since version 48.
+     *
+     * @throws \InvalidArgumentException for a piece that breaks a rule, saying which: in an email the part is left out whole
+     */
+    public function drawn(EmailPart $part, ShownEmail $email): string;
 }

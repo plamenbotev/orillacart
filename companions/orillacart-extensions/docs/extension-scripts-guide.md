@@ -1998,11 +1998,46 @@ test "both parcels are listed" { example: "two-parcels" } fn() {
 - A request nothing answers fails the test, with the nearest entry and what differs. An answer nobody asked for is
   listed in the result's `unused` and fails nothing.
 - `shows` lists views to draw: `{ "kind": "site_block", "name": "tracking", "settings": { "count": 3 } }`. A block takes
-  `settings`, a page or a GET route `query`, a slot or an email part `arguments`.
+  `settings`, a page or a GET route `query`, a slot or an email part `arguments`. Every test run draws each of them
+  after the tests, in the example's situation; one that fails is a failed test, named after the example
+  (`two-parcels: site_block tracking`).
 - The file has no conditions and does not say what should come out: the test does. A field the format does not name is
   refused with its place when the file is saved.
 - Write made-up data: an example goes with the extension to every shop it is installed on, its title and answers too.
   Never paste a real key or a customer's data in one.
+
+#### Drawing a view in a test
+
+`views.show(kind, name, given?)` draws one of the extension's views as the shop does and answers `{ html, data }`: the
+HTML, and what the handler answered.
+
+```
+extension "greeting" { name: "Greeting", needs: { products: read } }
+
+site_block "hello" { title: "Hello", settings: { name: text { label: "Name" } }, fn render(settings, context) {
+  return "<p>Hello, " ~ (settings.name ?? "you") ~ "</p>"
+} }
+product_block "badge" { title: "Badge", fn render(product, settings) { return "<b>" ~ product.name ~ "</b>" } }
+
+test "greets by name" fn() {
+  assert views.show("site_block", "hello", { settings: { name: "Ann" } }).html == "<p>Hello, Ann</p>"
+}
+test "marks a sold-out product" fn() {
+  let mug = shop.catalog.list({ words: "mug" }).products[0]
+  assert "Ceramic mug" in views.show("product_block", "badge", { product: mug.id }).html
+}
+```
+
+- `kind` is `site_block`, `product_block`, `page`, `admin_page`, `route`, `slot` or `email_part`; `given` is
+  `{ settings: … }` for a block, `{ query: … }` for a page or a GET route, `{ arguments: [ … ] }` for a slot or an email
+  part, whose one argument is the email: `[{ kind: "order_confirmation", order: 1007 }]`.
+- A product block is drawn for the first of the product mockups, or for the one whose id is `product`.
+- The handler runs in the test's own run: `http`, `shop`, `settings` and `now` answer it as they answer the test.
+- What the shop would leave out silently fails the test here: a template that is missing, a setting the block does
+  not declare, a piece of an email that breaks a rule.
+- The HTML is cleaned as on the shop. For a view with `assets` it is the HTML its frame starts with: its scripts
+  do not run in a test. Where the owner's blocks go in an `inner` block, it says `(blocks)`.
+- It works in the body of a test alone.
 
 #### Making what a test needs
 

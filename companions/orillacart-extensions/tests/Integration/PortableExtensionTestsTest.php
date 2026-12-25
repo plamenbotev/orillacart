@@ -339,6 +339,55 @@ final class PortableExtensionTestsTest extends RestTestCase
         self::assertStringContainsString('examples/two-parcels.json: The file has no field \"https\"', (string) wp_json_encode($refused->get_data(), JSON_UNESCAPED_SLASHES));
     }
 
+    /** What an extension shows is drawn in its tests as the shop draws it, by hand and for each example (PLAN 1398). */
+    public function testATestDrawsAViewAndEveryViewAnExampleShows(): void
+    {
+        $script = <<<'OCS'
+            extension "probe" { name: "Probe", needs: { http: ["api.carrier.example"], embed: ["pictures.example"], orders: read, customers: read } }
+            site_block "tracking" { title: "Tracking", template: "tracking.html", settings: { count: number { label: "Count" } }, fn render(settings, context) {
+              return { parcels: http.get("https://api.carrier.example/parcels").json.parcels|slice(0, settings.count ?? 1) }
+            } }
+            site_block "plain" { title: "Plain", inner: true, fn render(settings, context) { return "<p onclick='x()'>in " ~ context.content ~ "</p>" } }
+            product_block "badge" { title: "Badge", fn render(product, settings) { return "<b>" ~ product.name ~ " " ~ product.price ~ "</b>" } }
+            page "/about" { template: "about.html" } fn(request) { return { who: request.query.who } }
+            slot "product_after_form" { template: "about.html" } fn(context) { return { who: context.arguments[0] } }
+            route GET "/count" fn(request) { return { count: 3 } }
+            email_part "note" { title: "Note", about: ["order"], fn pieces(email) { return [email.order == 7 ? { type: "text", text: "Your note" } : { type: "wrong" }] } }
+            test "draws a block" { example: "two" } fn() {
+              let shown = views.show("site_block", "tracking", { settings: { count: 2 } })
+              assert "A1" in shown.html and "B2" in shown.html and shown.data.parcels[1].code == "B2", shown.html
+              assert "https://pictures.example/a.png" in shown.html, shown.html
+              assert views.show("site_block", "plain").html == "<p>in (blocks)</p>"
+            }
+            test "draws the others" fn() {
+              assert views.show("product_block", "badge").html starts with "<b>Desk lamp"
+              let sold_out = shop.catalog.list({ words: "mug" }).products[0]
+              assert views.show("product_block", "badge", { product: sold_out.id }).html starts with "<b>Ceramic mug"
+              assert views.show("page", "/about", { query: { who: "Ann" } }).html == "<p>Ann</p>"
+              assert views.show("slot", "product_after_form", { arguments: ["Bob"] }).html == "<p>Bob</p>"
+              assert views.show("route", "GET /count").data.count == 3
+              assert "Your note" in views.show("email_part", "note", { arguments: [{ order: 7 }] }).html
+            }
+            test "a piece that breaks a rule" fn() { views.show("email_part", "note", { arguments: [{ order: 8 }] }) }
+            test "none so called" fn() { views.show("page", "/other") }
+            OCS;
+        $http = '"http": [{ "request": { "method": "GET", "url": "https://api.carrier.example/parcels" }, "response": { "json": { "parcels": [{ "code": "A1" }, { "code": "B2" }] } } }]';
+        $this->install([
+            'main.ocs' => $script,
+            'templates/tracking.html' => '<ul>{{#parcels}}<li>{{ code }}</li>{{/parcels}}</ul><img src="https://pictures.example/a.png" alt="">',
+            'templates/about.html' => '<p>{{ who }}</p>',
+            'examples/two.json' => '{ "title": "Two parcels", ' . $http . ', "shows": [{ "kind": "site_block", "name": "tracking", "settings": { "count": 2 } }] }',
+            'examples/none.json' => '{ "title": "The carrier is not asked", "shows": [{ "kind": "site_block", "name": "tracking" }, { "kind": "site_block", "name": "tracking", "settings": { "size": 2 } }] }',
+        ], ['http', 'embed:pictures.example', 'orders:read', 'customers:read']);
+
+        $said = $this->tests();
+        self::assertSame(['draws a block', 'draws the others', 'a piece that breaks a rule', 'none so called', 'none: site_block tracking', 'none: site_block tracking', 'two: site_block tracking'], array_column($said, 'name'), (string) wp_json_encode($said));
+        self::assertSame([true, true, false, false, false, false, true], array_column($said, 'ok'), (string) wp_json_encode($said));
+        self::assertStringContainsString('The extension declares no page "/other": it has /about.', (string) $said[3]['message']);
+        self::assertStringContainsString('https://api.carrier.example/parcels', (string) $said[4]['message']);
+        self::assertSame('The block "tracking" has no setting "size": it has count.', $said[5]['message']);
+    }
+
     /** A draft's templates and filters are its own, and a changed one's are the changed ones (PLAN 1386). */
     public function testATestUsesTheTemplatesAndFiltersOfTheFilesItTests(): void
     {

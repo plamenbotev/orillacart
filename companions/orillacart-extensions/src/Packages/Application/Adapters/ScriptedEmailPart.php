@@ -58,14 +58,34 @@ final class ScriptedEmailPart extends ScriptedProvider implements EmailPart
 
     public function pieces(ShownEmail $email): array
     {
-        $answer = Ops::plain($this->call('pieces', [[
+        return self::said($this->call('pieces', [self::told($email)], onlyReads: true));
+    }
+
+    /**
+     * The email as the script is told of it.
+     *
+     * @return array<string, mixed>
+     */
+    public static function told(ShownEmail $email): array
+    {
+        return [
             'kind' => $email->kind,
             'order' => $email->order,
             'customer' => $email->customerId,
             'product' => $email->productId,
             'for_shop' => $email->forShop,
             'preview' => $email->preview,
-        ]], onlyReads: true));
+        ];
+    }
+
+    /**
+     * What the script answered, as pieces the shop reads.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function said(mixed $answer): array
+    {
+        $answer = Ops::plain($answer);
         $pieces = [];
         foreach (\is_array($answer) ? $answer : [] as $piece) {
             $fields = [];

@@ -17,6 +17,8 @@ final readonly class HostFunction
     public const string HTTP = 'http';
     public const string QUERY = 'query';
     public const string EMAIL = 'email';
+    /** What a function `needs` that a test's own body alone may call: no extension can declare it. */
+    public const string TESTS = 'tests';
     /** A job pushed: counted against the run's jobs. */
     public const string JOB = 'job';
 

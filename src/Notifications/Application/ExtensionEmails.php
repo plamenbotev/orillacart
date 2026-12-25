@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace OrillaCart\Notifications\Application;
 
+use OrillaCart\Extension\Notifications\EmailPart;
 use OrillaCart\Extension\Notifications\Emails;
+use OrillaCart\Extension\Notifications\ShownEmail;
 use OrillaCart\Notifications\Application\Dto\EmailRegarding;
 use OrillaCart\Notifications\Application\Messages\EmailMessages;
+use OrillaCart\Notifications\Domain\EmailLookRepository;
+use OrillaCart\Notifications\Domain\EmailRuleViolation;
 use OrillaCart\Shared\View\HtmlCleaner;
 use Psr\Log\LoggerInterface;
 
@@ -24,6 +28,8 @@ final readonly class ExtensionEmails implements Emails
         private Mailer $mailer,
         private HtmlCleaner $cleaner,
         private LoggerInterface $logger,
+        private AddOnEmailParts $parts,
+        private EmailLookRepository $looks,
     ) {}
 
     public function check(string $to, string $subject, string $html, ?string $replyTo = null): void
@@ -49,6 +55,15 @@ final readonly class ExtensionEmails implements Emails
         }
 
         return true;
+    }
+
+    public function drawn(EmailPart $part, ShownEmail $email): string
+    {
+        try {
+            return $this->parts->html($part, $email, $this->looks->load());
+        } catch (EmailRuleViolation $e) {
+            throw new \InvalidArgumentException($e->getMessage(), 0, $e);
+        }
     }
 
     /**

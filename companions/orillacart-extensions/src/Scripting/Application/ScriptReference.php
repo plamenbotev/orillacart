@@ -292,7 +292,8 @@ final readonly class ScriptReference
                 'name' => $function->name,
                 'summary' => $function->summary,
                 'arguments' => [$function->leastArguments, $function->mostArguments],
-                'needs' => $function->needs,
+                // What a test's body alone may call takes no permission; its summary says where it works.
+                'needs' => $function->needs === HostFunction::TESTS ? null : $function->needs,
                 // Called in a test's body, it needs no permission: it makes what the test needs, undone with it.
                 'made_in_tests' => $function->madeInTests !== null,
             ], $this->catalog->all())),

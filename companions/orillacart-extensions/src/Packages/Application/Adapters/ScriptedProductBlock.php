@@ -24,7 +24,7 @@ final class ScriptedProductBlock extends ScriptedProvider implements ProductBloc
 {
     use TakesItsPlace;
 
-    public function __construct(LoadedPackage $loaded, array $declaration, ScriptRunner $runner, private readonly Markup $markup, private readonly ?ShownViews $views = null)
+    public function __construct(LoadedPackage $loaded, array $declaration, ScriptRunner $runner, private readonly Markup $markup, private readonly ShownViews $views)
     {
         parent::__construct($loaded, $declaration, $runner);
     }
@@ -51,7 +51,7 @@ final class ScriptedProductBlock extends ScriptedProvider implements ProductBloc
             return '';
         }
         if (isset($this->declaration['props']['template'])) {
-            return $this->views?->show($this->loaded, $this->declaration, ShownViews::data($html)) ?? '';
+            return $this->views->show($this->loaded, $this->declaration, ShownViews::data($html));
         }
 
         $html = $this->markup->html(Values::text($html));
