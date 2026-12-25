@@ -10,6 +10,7 @@ use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\UploadedAssetFiles;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\MarkupInMemory;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\ShopTargets;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 
@@ -113,7 +114,7 @@ final class ExtensionAssetsTest extends TestCase
                 ($this->record)(strtr((string) $message, array_combine(array_map(static fn(string $key): string => '{' . $key . '}', array_keys($context)), array_map(static fn(mixed $value): string => \is_scalar($value) ? (string) $value : '', $context))));
             }
         };
-        $this->assets = new ExtensionAssets($repository, $files, $logger, MarkupInMemory::with());
+        $this->assets = new ExtensionAssets($repository, $files, $logger, MarkupInMemory::with(), new ShopTargets());
     }
 
     /** Design 83: a frame is given its scripts' text, by the rules a file is served by. */
@@ -185,6 +186,15 @@ final class ExtensionAssetsTest extends TestCase
         yield 'not XML' => ['<svg><path></svg>', null];
         yield 'not an SVG' => ['<html><body/></html>', null];
         yield 'nothing' => ['', null];
+    }
+
+    public function testTheShopIsNoneOfTheOtherSitesAnExtensionShows(): void
+    {
+        $granted = ['embed:film.example', 'embed:shop.example', 'embed_forms:shop.example', 'embed_forms:book.example'];
+        $this->package->enable($granted, $granted, new \DateTimeImmutable('2026-11-09'));
+
+        self::assertSame(['film.example'], $this->assets->embeds('loyalty'));
+        self::assertSame(['book.example'], $this->assets->embedForms('loyalty'));
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('svgs')]

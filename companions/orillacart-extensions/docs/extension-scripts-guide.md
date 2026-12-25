@@ -1316,7 +1316,7 @@ admin screen); past them the render fails.
     `title`, `width` and `height`, at most 20 show at once, your own dialog or menu shows under it, and your script
     cannot reach into it. The browser keeps it on those hosts: a page that sends the frame on to another site shows nothing
     there, so name that host too where a player needs it. It sends no form and opens no window; for a site that must, as a
-    booking or a sign-in, name it under `embed_forms: ["book.example"]` as well. The other site learns the visitor's network address when it loads: to ask first, show a
+    booking or a sign-in, name it under `embed_forms: ["book.example"]` as well, with every host it sends its visitor on to. The other site learns the visitor's network address when it loads: to ask first, show a
     button and add the `<iframe>` when it is clicked. A map script that loads more scripts as it
     runs (Google's) does not work: use the map's `<iframe>`, or Leaflet with tiles of a site under `embed`. In an admin screen it
     works the same; in a block's settings (`editor`) only pictures and films do.

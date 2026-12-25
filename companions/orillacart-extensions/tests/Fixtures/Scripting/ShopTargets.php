@@ -13,4 +13,9 @@ final class ShopTargets implements RedirectTargets
     {
         return str_starts_with($url, '/') && !str_starts_with($url, '//') || str_starts_with($url, 'https://shop.example/') ? $url : null;
     }
+
+    public function isOwnHost(string $host): bool
+    {
+        return $host === 'shop.example';
+    }
 }

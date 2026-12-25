@@ -24,7 +24,7 @@ final class ExtensionAssets implements AgreedSites
 {
     public const string FOLDER = 'assets/';
     public const string PERMISSION = 'assets';
-    public function __construct(private readonly PackageRepository $packages, private readonly AssetFiles $files, private readonly LoggerInterface $logger, private readonly ExtensionMarkup $markup, private readonly ?PackageStates $states = null, private readonly ?FilesUnderTest $tested = null) {}
+    public function __construct(private readonly PackageRepository $packages, private readonly AssetFiles $files, private readonly LoggerInterface $logger, private readonly ExtensionMarkup $markup, private readonly RedirectTargets $targets, private readonly ?PackageStates $states = null, private readonly ?FilesUnderTest $tested = null) {}
 
     /** The URL the file is served at; null when it cannot be. Reads only: what is served was written when the extension was enabled. */
     public function url(string $extension, string $name): ?string
@@ -71,13 +71,14 @@ final class ExtensionAssets implements AgreedSites
 
     /**
      * The other sites a manager granted the extension to show and link to (PLAN 1289); for files under test, those
-     * they name, as they would show once granted.
+     * they name, as they would show once granted. Never the shop's own: a page of it shown there would have the
+     * visitor's sign-in, and a site that is shown may send its frame on.
      *
      * @return list<string> hosts, in lower case
      */
     public function embeds(string $extension): array
     {
-        return Grant::embedsIn($this->tested?->manifest($extension)?->needs() ?? $this->granted($extension));
+        return $this->elsewhere(Grant::embedsIn($this->tested?->manifest($extension)?->needs() ?? $this->granted($extension)));
     }
 
     /**
@@ -87,7 +88,17 @@ final class ExtensionAssets implements AgreedSites
      */
     public function embedForms(string $extension): array
     {
-        return Grant::embedFormsIn($this->tested?->manifest($extension)?->needs() ?? $this->granted($extension));
+        return $this->elsewhere(Grant::embedFormsIn($this->tested?->manifest($extension)?->needs() ?? $this->granted($extension)));
+    }
+
+    /**
+     * @param list<string> $hosts
+     *
+     * @return list<string>
+     */
+    private function elsewhere(array $hosts): array
+    {
+        return array_values(array_filter($hosts, fn(string $host): bool => !$this->targets->isOwnHost($host)));
     }
 
     /** Whether a manager granted the extension's frames a place on the checkout, or the cart there (design 87). */

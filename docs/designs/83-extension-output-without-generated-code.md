@@ -285,7 +285,8 @@ and no other.
   sandboxed one is held to the same sandbox, without an origin of its own. Tried on 2026-12-22 in Chromium: the maps
   of OpenStreetMap and Google show there, but YouTube's player stays black and Vimeo's does not start; placed by the
   page, YouTube's plays. The developer writes a plain `<iframe>` and does not see this.
-- It never holds the shop's own site, runs as its own site, and cannot move the shop's page.
+- It never holds the shop's own site, not even where the other site sends its frame on to it: the shop's hosts are
+  taken off those granted. One with `embed_forms` goes only to hosts that have it. It runs as its own site, and cannot move the shop's page.
 - **It stays on the granted hosts** (2026-12-25). Each stands in a page of the shop's own with no script, whose
   `frame-src` names those hosts, so the browser refuses another site at a redirect or when the page moves itself, not only
   at the first address. It opens no window and sends no form without `embed_forms`, a permission of its own per host.

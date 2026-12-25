@@ -10,6 +10,7 @@ use OrillaCart\Integrations\Domain\IntegrationRuleViolation;
 use OrillaCart\Integrations\Domain\OAuthError;
 use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\WordPress\AsHook;
+use OrillaCart\Shared\WordPress\AskFirst;
 
 /**
  * The OAuth authorization endpoint: a screen in wp-admin where the shop manager, logged in as WordPress asks,
@@ -61,6 +62,7 @@ final class OAuthConsent
         if (!is_user_logged_in() || !current_user_can(Capability::EXTENSIONS) || ($_GET['page'] ?? null) !== self::PAGE) {
             return;
         }
+        AskFirst::protect();
         $this->request = $this->checked(self::parameters(wp_unslash($_GET)));
     }
 

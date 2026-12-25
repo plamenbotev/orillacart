@@ -54,7 +54,7 @@ const ALLOW = 'fullscreen; encrypted-media; picture-in-picture; autoplay';
  *
  * @param src   The address, checked.
  * @param title What it is called.
- * @param hosts The hosts granted.
+ * @param hosts The hosts it may go to, of those granted.
  */
 export function around( src: string, title: string, hosts: string[] ): string {
 	const inner = document.createElement( 'iframe' );
@@ -90,6 +90,10 @@ export function placing(
 	hosts: string[],
 	forms: string[] = []
 ) {
+	// A site that sent its frame on to the shop's would show a page with the visitor's sign-in.
+	const elsewhere = ( host: string ) => host !== window.location.hostname;
+	const granted = hosts.filter( elsewhere );
+	const withForms = forms.filter( elsewhere );
 	/** What each frame shows, its address and its title: set again it would load again. */
 	const given = new WeakMap< HTMLIFrameElement, string >();
 	const shown = new Map< number, HTMLIFrameElement >();
@@ -110,7 +114,7 @@ export function placing(
 	};
 
 	const show = ( embed: Embed ): void => {
-		const src = embedUrl( String( embed.src ), hosts );
+		const src = embedUrl( String( embed.src ), granted );
 		if ( src === null ) {
 			// eslint-disable-next-line no-console
 			console.warn(
@@ -132,17 +136,23 @@ export function placing(
 		const shows = `${ src } ${ title }`;
 		if ( given.get( frame ) !== shows ) {
 			given.set( frame, shows );
+			// What may send forms goes to no site that may not: the frame's rights stay as they are given here.
+			const sendsForms = withForms.includes( new URL( src ).host );
 			frame.title = title;
 			frame.setAttribute(
 				'sandbox',
 				// Its own site's origin, so it runs as it does anywhere; never the page's to move.
 				`allow-scripts allow-same-origin allow-presentation${
-					forms.includes( new URL( src ).host )
+					sendsForms
 						? ' allow-forms allow-popups allow-popups-to-escape-sandbox'
 						: ''
 				}`
 			);
-			frame.srcdoc = around( src, title, hosts );
+			frame.srcdoc = around(
+				src,
+				title,
+				sendsForms ? withForms : granted
+			);
 		}
 		for ( const [ side, value ] of [
 			[ 'left', embed.x ],
