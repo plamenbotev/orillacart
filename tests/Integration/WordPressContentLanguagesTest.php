@@ -9,14 +9,33 @@ use OrillaCart\Shared\I18n\ContentLanguages;
 use OrillaCart\Tests\Fixtures\I18n\ContentLanguagesContract;
 
 /**
- * The site's content languages, to the same contract as the tests' (FakeContentLanguagesTest): whichever plugin the
- * site has. The test site has neither Polylang nor WPML, so this holds the site of one language (OneLanguage);
- * PolylangLanguages and WpmlLanguages are held where those plugins run.
+ * The ordinary suite runs on the site as it is. A run for a named plugin (PLAN 1204) must reach the part of
+ * ContentLanguagesContract that links two pages and finds the group from each of them.
  */
 final class WordPressContentLanguagesTest extends ContentLanguagesContract
 {
     /** @var list<int> */
     private array $posts = [];
+
+    public static function setUpBeforeClass(): void
+    {
+        $plugin = getenv('ORILLACART_LANGUAGE_PLUGIN');
+        if ($plugin === false) {
+            return;
+        }
+
+        self::assertContains($plugin, ['polylang', 'wpml']);
+        $active = [];
+        if (\defined('POLYLANG_VERSION')) {
+            $active[] = 'polylang';
+        }
+        if (class_exists('SitePress', false)) {
+            $active[] = 'wpml';
+        }
+        self::assertSame([$plugin], $active, "Activate only {$plugin} among the language plugins on the test site.");
+        $languages = new WordPressContentLanguages()->languages();
+        self::assertGreaterThanOrEqual(2, \count($languages), "Set up at least two languages in {$plugin}.");
+    }
 
     protected function tearDown(): void
     {

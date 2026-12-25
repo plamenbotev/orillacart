@@ -46,7 +46,9 @@ conditions, no references to other files and no expected results: what should co
 - `method` and `url` are required; a `url` that ends in `*` matches what starts so, as today.
 - `query`, `headers`, `json`, `form` and `body` are compared when written, and may be left out. In a map, the fields
   written must be there and equal, and others may stand beside them. A list must be equal whole.
-- Entries that match the same request answer in their order, and the last one repeats: "pending", then "delivered".
+- Entries with the same request fields and values share one sequence of answers. Object field order is immaterial,
+  `2` and `2.0` are equal in JSON, and list order matters. The last answer repeats.
+- A written `json` field requires a body that can be read as JSON. Only a valid JSON `null` matches `"json": null`.
 - A request nothing matches fails the run. The message names the request and the nearest entry with what differs.
 - An answer nobody asked for is reported beside the result and does not fail it.
 

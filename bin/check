@@ -21,7 +21,7 @@ ACTIONLINT_IMAGE='rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d352068
 SHELLCHECK_IMAGE='koalaman/shellcheck@sha256:c9a9cafadb136460fb5a362f6d111427486be1762adb3493d80a56a53c1cc00f' # 0.12.0
 COMPOSER_IMAGE='composer@sha256:faffbcaa22e8687143d4d26d474105f78a9ab13cd2835e3292b52d2768d75e50' # 2
 ZIZMOR_VERSION='1.33.1'
-SHELL_SCRIPTS=(bin/build bin/check bin/load-test bin/check-on-stop bin/install-hooks bin/einvoice-validators bin/make-pot bin/smoke-test-release bin/test-clean-site bin/graphify bin/look-alikes)
+SHELL_SCRIPTS=(bin/build bin/check bin/load-test bin/check-on-stop bin/install-hooks bin/einvoice-validators bin/make-pot bin/smoke-test-release bin/test-clean-site bin/test-languages bin/graphify bin/look-alikes)
 
 failed=()
 

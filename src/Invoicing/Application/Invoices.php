@@ -282,7 +282,8 @@ final readonly class Invoices
         $number = $settings->prefix($kind) . ($settings->yearly ? $year . '-' : '') . str_pad((string) $sequence, 5, '0', \STR_PAD_LEFT);
         $order = $this->orders->order($orderId);
         $shop = $this->shop->current();
-        $this->invoices->save(new Invoice($orderId, $kind, $number, $amount, $currency, $settings->seller(), $now, $lines, $taxes, InvoiceBuyer::of($order)->stored(), self::decimals($order, $amount, $taxes, $shop->decimalsOf($currency)), $shop->decimalsOf($order->shopCurrency ?? $currency)));
+        $decimals = self::decimals($kind, $order, $amount, $taxes, $shop->decimalsOf($currency));
+        $this->invoices->save(new Invoice($orderId, $kind, $number, $amount, $currency, $settings->seller(), $now, $lines, $taxes, InvoiceBuyer::of($order)->stored(), $decimals, $shop->decimalsOf($order->shopCurrency ?? $currency)));
         $this->events->dispatch($kind === InvoiceKind::Invoice ? new InvoiceIssued($orderId, $number) : new CreditNoteIssued($orderId, $number));
 
         return $number;
@@ -295,11 +296,28 @@ final readonly class Invoices
      *
      * @param list<array{name: string, percent: string, amount: string}> $taxes
      */
-    private static function decimals(OrderView $order, Money $amount, array $taxes, int $shops): int
+    private static function decimals(InvoiceKind $kind, OrderView $order, Money $amount, array $taxes, int $shops): int
     {
+        $limit = new Currency($order->currency)->decimals();
+        if ($shops >= $limit) {
+            return $shops;
+        }
         $charged = [$amount, Money::of($order->total), ...array_map(static fn(TaxLineView $tax): Money => Money::of($tax->amount), $order->taxes), ...array_map(static fn(array $tax): Money => Money::of($tax['amount']), $taxes)];
+        $needed = max($shops, ...array_map(static fn(Money $sum): int => $sum->decimals(), $charged));
+        if ($kind === InvoiceKind::Invoice) {
+            // Two half units add to a whole. Only the invoice shows the prices of the original lines.
+            foreach ([...$order->lines, ...$order->charges] as $line) {
+                foreach ([$line->unitPrice, $line->total, $line->discount, $line->tax] as $value) {
+                    $needed = max($needed, Money::of($value)->decimals());
+                }
+            }
+            foreach ($order->discounts as $discount) {
+                $needed = max($needed, Money::of($discount->amount)->decimals());
+            }
+        }
 
-        return max($shops, min(new Currency($order->currency)->decimals(), max(array_map(static fn(Money $sum): int => $sum->decimals(), $charged))));
+        // A half forint needs one digit to store, but the currency writes it as 0.50.
+        return $needed > $shops ? $limit : $shops;
     }
 
     private function view(Invoice $invoice, string $key): InvoiceView
