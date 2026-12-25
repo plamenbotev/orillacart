@@ -78,6 +78,50 @@ final class InvoiceDecimalsTest extends TestCase
         self::assertSame('2989.50', $this->totals($order)[2]);
     }
 
+    public function testTwoHalfForintsDoNotBecomeTwoWholeOnesWhenTheShopChangesItsDecimals(): void
+    {
+        $order = $this->placed('HUF', null, '10.50', '19.50', '0');
+        $this->price('HUF', 0);
+        $this->shop->orderPayments->markPaidByShop($order, '', 7);
+
+        self::assertSame(['30.00', '0.00', '30.00', '30.00', ''], $this->totals($order), 'the lines add up to what was paid without rounding');
+        $page = $this->page($order);
+        self::assertStringContainsString('10.50 HUF', $page);
+        self::assertStringContainsString('19.50 HUF', $page);
+        self::assertStringContainsString('30.00 HUF', $page);
+    }
+
+    public function testAHalfForintInTheTotalUsesBothCurrencyDecimals(): void
+    {
+        $order = $this->placed('HUF', null, '10.50', '19', '0');
+        $this->price('HUF', 0);
+        $this->shop->orderPayments->markPaidByShop($order, '', 7);
+
+        self::assertSame('29.50', $this->totals($order)[2]);
+        self::assertStringContainsString('29.50 HUF', $this->page($order));
+    }
+
+    public function testTheNetAmountsKeepTheirCentsEvenWhenTheTotalAndItsTaxAreWhole(): void
+    {
+        $order = $this->placed('HUF', null, '10.50', '19.50', '20');
+        $this->price('HUF', 0);
+        $this->shop->orderPayments->markPaidByShop($order, '', 7);
+
+        $xml = $this->xml($order, 'invoice');
+        self::assertStringContainsString('<cbc:LineExtensionAmount currencyID="HUF">8.75</cbc:LineExtensionAmount>', $xml);
+        self::assertStringContainsString('<cbc:LineExtensionAmount currencyID="HUF">16.25</cbc:LineExtensionAmount>', $xml);
+        self::assertSame(['25.00', '5.00', '30.00', '30.00', ''], $this->totals($order));
+    }
+
+    public function testAWholeLineTotalDoesNotHideThePriceOfOneItem(): void
+    {
+        $order = $this->placed('HUF', null, '10.50', '19', '0', lamps: 2);
+        $this->price('HUF', 0);
+        $this->shop->orderPayments->markPaidByShop($order, '', 7);
+
+        self::assertStringContainsString('10.50 HUF', $this->page($order));
+    }
+
     public function testAnEInvoiceHasTheTwoDecimalsTheStandardAllowsAndThePageAllThree(): void
     {
         $order = $this->paid('KWD', null, '19.905', '9.998');
@@ -105,7 +149,7 @@ final class InvoiceDecimalsTest extends TestCase
     }
 
     /** A lamp taxed at 27 % and a book at the reduced rate (or both at one), tax included; the order's number. */
-    private function placed(string $shopCurrency, ?int $decimals, string $lamp, string $book, ?string $oneRate = null, ?string $currency = null): int
+    private function placed(string $shopCurrency, ?int $decimals, string $lamp, string $book, ?string $oneRate = null, ?string $currency = null, int $lamps = 1): int
     {
         $this->shop = new TestShop();
         $this->price($shopCurrency, $decimals);
@@ -124,7 +168,7 @@ final class InvoiceDecimalsTest extends TestCase
             $this->shop->currencies->save(new CurrencySettingsView([new OfferedCurrencyView($currency, '0.0026')]));
             $this->shop->chosenCurrency->currency = $currency;
         }
-        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10))->newToken);
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10, quantity: $lamps))->newToken);
         $this->shop->cartAdding->add($owner, new AddToCart(11));
 
         return $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Main St', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'))->number;

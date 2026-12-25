@@ -1969,6 +1969,12 @@ an extension is checked with given data, and looked at, before anyone enables it
 | ✅ | 1401 | P3 | The script guide says what a frame's script may do on the page, how prices and product types are written, and builds a carousel | |
 | ✅ | 1402 | P2 | The owner sees a Preview beside Enable, at phone and computer width, and is told which tests fail | |
 
+## Invoice follow-up to the outside review (2026-12-25)
+
+| | No. | Priority | What | Commit |
+|---|---|---|---|---|
+| ✅ | 1403 | P2 | OC-017. Going over to whole units between order and payment rounded two items at 10.50 and 19.50 to 11 and 20 on an invoice for 30. Use the currency's full decimals throughout the page and e-invoice when a price, charge, discount or tax needs them | be9d5614 |
+
 ## Deliberately not carried over
 
 Per-file prices and choosing which files to buy; download limits multiplied by quantity; editing the country list (ISO
