@@ -90,12 +90,12 @@ final readonly class ExtensionFunctions implements HostNamespace
                 // The extension's secrets never reach the run's record or the shop's log, whole or cut (PLAN 1006).
                 // The data is written only where it is short enough to show: the line keeps 500 characters (PLAN 1161).
                 $shown = $data === null ? '' : ' ' . (Ops::jsonOver($data, self::LOGGED_DATA) ? \sprintf('(%s too long to show)', Ops::kind($data)) : Ops::json($data));
-                $text = mb_strimwidth($c->grant->hidden(Ops::text($message) . $shown), 0, 500, '…');
+                $text = Ops::text($message) . $shown;
                 // Only the lines the run's record keeps reach the shop's log: a loop that logs cannot fill it. The
                 // first one past them is said once, so the shop knows there was more.
                 $kept = $c->logged($level, $text);
                 if ($kept && $level !== 'info') {
-                    $this->logger->log($level === 'warn' ? LogLevel::WARNING : LogLevel::ERROR, 'Extension {extension}: {message}', ['extension' => $c->grant->extension, 'message' => $text]);
+                    $this->logger->log($level === 'warn' ? LogLevel::WARNING : LogLevel::ERROR, 'Extension {extension}: {message}', ['extension' => $c->grant->extension, 'message' => Context::shortened($c->grant->hidden($text))]);
                 } elseif (!$kept && $level !== 'info' && $c->problemsNotKept() === 1) {
                     $this->logger->warning('Extension {extension} logged more warnings and errors in one run than the {kept} a run keeps: the rest are not written.', ['extension' => $c->grant->extension, 'kept' => Context::MOST_LOG_LINES]);
                 }

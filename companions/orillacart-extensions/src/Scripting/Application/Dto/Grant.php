@@ -60,7 +60,7 @@ final readonly class Grant
         return SecretText::hidden($text, $this->secrets->all());
     }
 
-    /** A value with every text in it, keys too, hidden as hidden() does. */
+    /** Plain data (Ops::plain()) with every text in it, keys too, hidden as hidden() does, and a secret read as a number. */
     public function hiddenIn(mixed $value): mixed
     {
         if ($this->secrets->all() === []) {
@@ -68,6 +68,12 @@ final readonly class Grant
         }
         if (\is_string($value)) {
             return $this->hidden($value);
+        }
+        if (\is_int($value) || \is_float($value)) {
+            return \in_array((string) $value, $this->secrets->all(), true) ? SecretText::DOTS : $value;
+        }
+        if ($value instanceof \ArrayObject) {
+            return new \ArrayObject((array) $this->hiddenIn($value->getArrayCopy()));
         }
         if (!\is_array($value)) {
             return $value;

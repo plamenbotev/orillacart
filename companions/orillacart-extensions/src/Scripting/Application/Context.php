@@ -182,6 +182,8 @@ final class Context
     /** @var list<array{level: string, message: string}> */
     private array $log = [];
     public const int MOST_LOG_LINES = 20;
+    /** How much of a line waits for the run's end: more than is shown, as hiding secrets shortens it. */
+    private const int MOST_LOGGED = 4000;
     /** @var array{lines: int, problems: int} */
     private array $logDropped = ['lines' => 0, 'problems' => 0];
 
@@ -199,7 +201,7 @@ final class Context
     /**
      * A line the script logged, for the run's record: the first MOST_LOG_LINES of log.info, and as many of
      * log.warn and log.error beside them, so what a run told about does not push out what went wrong. Whether it
-     * was kept.
+     * was kept. It is kept as said: log() hides the run's secrets in it, and those it learns only after this.
      */
     public function logged(string $level, string $message): bool
     {
@@ -209,7 +211,7 @@ final class Context
 
             return false;
         }
-        $this->log[] = ['level' => $level, 'message' => $message];
+        $this->log[] = ['level' => $level, 'message' => mb_substr($message, 0, self::MOST_LOGGED)];
 
         return true;
     }
@@ -221,7 +223,7 @@ final class Context
     }
 
     /**
-     * The lines kept, and after them how many were not.
+     * The lines kept, with every secret the run knows of by now hidden, and after them how many were not.
      *
      * @return list<array{level: string, message: string}>
      */
@@ -229,7 +231,15 @@ final class Context
     {
         $dropped = $this->logDropped['lines'] + $this->logDropped['problems'];
 
-        return $dropped === 0 ? $this->log : [...$this->log, ['level' => 'warn', 'message' => \sprintf('%d more lines were logged and not kept: a run keeps %d of log.info and %2$d of log.warn and log.error.', $dropped, self::MOST_LOG_LINES)]];
+        $lines = array_map(fn(array $line): array => ['level' => $line['level'], 'message' => self::shortened($this->grant->hidden($line['message']))], $this->log);
+
+        return $dropped === 0 ? $lines : [...$lines, ['level' => 'warn', 'message' => \sprintf('%d more lines were logged and not kept: a run keeps %d of log.info and %2$d of log.warn and log.error.', $dropped, self::MOST_LOG_LINES)]];
+    }
+
+    /** A line as the logs keep it, once its secrets are hidden: cut before, half of one could stay. */
+    public static function shortened(string $line): string
+    {
+        return mb_strimwidth($line, 0, 500, '…');
     }
 
     /** The currency of what the run was handed, where it says one: the currency its answers' amounts are in. */

@@ -41,6 +41,7 @@ use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\MarkupInMemory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use Symfony\Component\Clock\MockClock;
 
 /**
@@ -229,6 +230,17 @@ final class HostEdgesTest extends TestCase
         self::assertCount(21, $context->log());
         self::assertSame('40 more lines were logged and not kept: a run keeps 20 of log.info and 20 of log.warn and log.error.', $context->log()[20]['message']);
         self::assertSame(21, $logger->lines, 'a loop that logs does not fill the shop\'s log: the 20 kept, and once that there were more');
+    }
+
+    /** A renewed token logged before it was saved: known only then, and gone from the line all the same. */
+    public function testASecretLearnedAfterItWasLoggedIsHiddenInTheLine(): void
+    {
+        $context = new Context(HostCatalog::of(new ExtensionFunctions(self::createStub(ExtensionCache::class), new NullLogger(), static fn(): never => throw new \LogicException('Not in this test.'))->functions()), new Budget(), new Grant('crm', []));
+        $context->call('log.info', [str_repeat('x', 495) . 'tok-renewed-1']);
+        $context->logged('warn', 'got tok-renewed-1');
+        $context->grant->secrets->learn('tok-renewed-1');
+
+        self::assertSame([str_repeat('x', 495) . '•••', 'got •••'], array_column($context->log(), 'message'));
     }
 
     public function testWhatARunToldAboutDoesNotPushOutWhatWentWrong(): void

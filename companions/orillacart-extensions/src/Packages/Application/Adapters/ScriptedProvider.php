@@ -7,6 +7,7 @@ namespace OrillaCartExtensions\Packages\Application\Adapters;
 use OrillaCart\Extension\ProviderUnavailable;
 use OrillaCart\Extension\Setting;
 use OrillaCart\Extension\Settings;
+use OrillaCartExtensions\Packages\Application\Debugging;
 use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
 use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
 use OrillaCartExtensions\Packages\Application\Dto\RunTerms;
@@ -85,7 +86,8 @@ abstract class ScriptedProvider
      *
      * @template T
      *
-     * @param list<mixed>        $args
+     * @param list<mixed>        $args  the Settings the shop keeps for it are handed over as a map, and the secrets
+     *                                  among them hidden in all the run leaves
      * @param \Closure(mixed): T $read  what the shop makes of its answer (ScriptRunner::run())
      *
      * @return T
@@ -95,8 +97,15 @@ abstract class ScriptedProvider
      */
     protected function call(string $function, array $args, \Closure $read, RunTerms $terms = new RunTerms()): mixed
     {
+        $secrets = [];
+        foreach ($args as $at => $arg) {
+            if ($arg instanceof Settings) {
+                $args[$at] = Values::settings($arg);
+                $secrets = [...$secrets, ...array_filter(array_intersect_key($args[$at], array_flip(Debugging::declaredSecret($this->settings()))), \is_string(...))];
+            }
+        }
         try {
-            return $this->runner->run($this->loaded, ScriptRunner::method($this->declaration, $function), $args, $read, $terms);
+            return $this->runner->run($this->loaded, ScriptRunner::method($this->declaration, $function), $args, $read, $terms->hiding(array_values($secrets)));
         } catch (HandlerFailed $e) {
             if ($e->kind === HandlerFailed::REFUSED) {
                 throw $e;
@@ -170,11 +179,5 @@ abstract class ScriptedProvider
         $missing = $settings->missing($this->settings());
 
         return $missing === null ? null : \sprintf('Enter %s.', lcfirst($missing->label));
-    }
-
-    /** @return array<string, string|bool> */
-    protected static function values(Settings $settings): array
-    {
-        return Values::settings($settings);
     }
 }

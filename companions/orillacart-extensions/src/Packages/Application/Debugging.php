@@ -117,7 +117,8 @@ final class Debugging
                 $secrets[] = $value;
             }
         }
-        // And what is kept under a name that says so, wherever it was declared (a gateway's own settings).
+        // And what is kept under a name that says so. What a gateway or courier declares, the shop keeps: its own run
+        // is told of those (ScriptedProvider::call()).
         foreach ($values as $key => $value) {
             if (\is_string($value) && \strlen($value) >= 4 && Recorder::namesASecret((string) $key) && !\in_array($value, $secrets, true)) {
                 $secrets[] = $value;

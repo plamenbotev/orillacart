@@ -34,7 +34,7 @@ class ScriptedShippingMethod extends ScriptedProvider implements ShippingMethod,
             return $this->missingSetting($settings) === null;
         }
         try {
-            return $this->call('is_ready', [self::values($settings)], Ops::truthy(...));
+            return $this->call('is_ready', [$settings], Ops::truthy(...));
         } catch (HandlerFailed) {
             return false;
         }
@@ -43,7 +43,7 @@ class ScriptedShippingMethod extends ScriptedProvider implements ShippingMethod,
     public function quote(Shipment $shipment, Settings $settings): array
     {
         try {
-            return $this->call('quote', [Values::shipment($shipment), self::values($settings)], self::each(Rate::class, 'quote'));
+            return $this->call('quote', [Values::shipment($shipment), $settings], self::each(Rate::class, 'quote'));
         } catch (HandlerFailed) {
             // Refused: this method does not ship there.
             return [];
@@ -56,7 +56,7 @@ class ScriptedShippingMethod extends ScriptedProvider implements ShippingMethod,
             return [];
         }
         try {
-            return $this->call('pickup_points', [Values::pickupQuery($query), self::values($settings)], self::each(PickupPoint::class, 'pickup_points'));
+            return $this->call('pickup_points', [Values::pickupQuery($query), $settings], self::each(PickupPoint::class, 'pickup_points'));
         } catch (HandlerFailed) {
             return [];
         }

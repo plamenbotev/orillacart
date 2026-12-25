@@ -27,7 +27,7 @@ final class ScriptedCourier extends ScriptedShippingMethod implements CreatesShi
     public function createShipment(ShipmentRequest $request, Settings $settings): BookedShipment
     {
         try {
-            return $this->call('create_shipment', [Values::shipmentRequest($request), self::values($settings)], self::one(BookedShipment::class, 'create_shipment'));
+            return $this->call('create_shipment', [Values::shipmentRequest($request), $settings], self::one(BookedShipment::class, 'create_shipment'));
         } catch (HandlerFailed $e) {
             // `fail refused(…)`: the courier said no, nothing was booked (PLAN 1138). Anything else, `fail unavailable`
             // or an error, reaches here as ProviderUnavailable: the courier may have booked it.
@@ -41,7 +41,7 @@ final class ScriptedCourier extends ScriptedShippingMethod implements CreatesShi
             throw new ProviderUnavailable($this->title(), 'This courier prints no labels.');
         }
         try {
-            return $this->call('label', [$shipmentNumber, self::values($settings)], self::one(Label::class, 'label'));
+            return $this->call('label', [$shipmentNumber, $settings], self::one(Label::class, 'label'));
         } catch (HandlerFailed $e) {
             throw new ProviderUnavailable($this->title(), $e->getMessage(), $e);
         }
@@ -53,7 +53,7 @@ final class ScriptedCourier extends ScriptedShippingMethod implements CreatesShi
             throw new ProviderUnavailable($this->title(), 'This courier takes no cancellations.');
         }
         try {
-            $this->call('cancel_shipment', [$shipmentNumber, self::values($settings)], self::nothing());
+            $this->call('cancel_shipment', [$shipmentNumber, $settings], self::nothing());
         } catch (HandlerFailed $e) {
             throw new ProviderUnavailable($this->title(), $e->getMessage(), $e);
         }
@@ -65,7 +65,7 @@ final class ScriptedCourier extends ScriptedShippingMethod implements CreatesShi
             return new Tracking('booked');
         }
         try {
-            return $this->call('track', [$shipmentNumber, self::values($settings)], self::one(Tracking::class, 'track'));
+            return $this->call('track', [$shipmentNumber, $settings], self::one(Tracking::class, 'track'));
         } catch (HandlerFailed $e) {
             throw new ProviderUnavailable($this->title(), $e->getMessage(), $e);
         }

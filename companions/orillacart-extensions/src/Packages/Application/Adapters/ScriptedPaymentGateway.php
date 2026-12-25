@@ -41,7 +41,7 @@ class ScriptedPaymentGateway extends ScriptedProvider implements PaymentGateway,
             return $this->missingSetting($settings);
         }
         try {
-            return $this->call('not_ready', [self::values($settings), $currency, $decimals], static fn(mixed $answer): ?string => $answer === false ? null : Values::optionalText($answer));
+            return $this->call('not_ready', [$settings, $currency, $decimals], static fn(mixed $answer): ?string => $answer === false ? null : Values::optionalText($answer));
         } catch (HandlerFailed $e) {
             return $e->getMessage();
         }
@@ -50,7 +50,7 @@ class ScriptedPaymentGateway extends ScriptedProvider implements PaymentGateway,
     public function start(PaymentSession $session, Settings $settings): PaymentStart
     {
         try {
-            return $this->call('start', [Values::session($session), self::values($settings)], self::one(PaymentStart::class, 'start'));
+            return $this->call('start', [Values::session($session), $settings], self::one(PaymentStart::class, 'start'));
         } catch (HandlerFailed $e) {
             // Refused: the provider will not take this payment; the shop tells the customer as it does for any gateway.
             throw new \OrillaCart\Extension\ProviderUnavailable($this->title(), $e->getMessage(), $e);
@@ -77,7 +77,7 @@ class ScriptedPaymentGateway extends ScriptedProvider implements PaymentGateway,
             return PaymentOutcome::pending($reference);
         }
         try {
-            return $this->call('returned', [$reference, Values::paymentReturn($return), self::values($settings)], self::one(PaymentOutcome::class, 'returned'));
+            return $this->call('returned', [$reference, Values::paymentReturn($return), $settings], self::one(PaymentOutcome::class, 'returned'));
         } catch (HandlerFailed) {
             return PaymentOutcome::failed($reference);
         }
@@ -89,7 +89,7 @@ class ScriptedPaymentGateway extends ScriptedProvider implements PaymentGateway,
             return null;
         }
         try {
-            return $this->call('notified', [Values::notification($notification, RequestHeaders::named($this->declaration)), self::values($settings)], self::oneOrNone(PaymentOutcome::class, 'notified'));
+            return $this->call('notified', [Values::notification($notification, RequestHeaders::named($this->declaration)), $settings], self::oneOrNone(PaymentOutcome::class, 'notified'));
         } catch (HandlerFailed $e) {
             throw new InvalidNotification($e->getMessage(), 0, $e);
         }
@@ -101,7 +101,7 @@ class ScriptedPaymentGateway extends ScriptedProvider implements PaymentGateway,
             return PaymentOutcome::pending($reference);
         }
         try {
-            return $this->call('check', [$reference, $transactionId, self::values($settings)], self::one(PaymentOutcome::class, 'check'));
+            return $this->call('check', [$reference, $transactionId, $settings], self::one(PaymentOutcome::class, 'check'));
         } catch (HandlerFailed) {
             return PaymentOutcome::pending($reference);
         }

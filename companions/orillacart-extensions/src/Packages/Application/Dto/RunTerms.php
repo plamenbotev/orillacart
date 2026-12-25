@@ -16,11 +16,20 @@ final readonly class RunTerms
      * @param int                     $items     how many items of a cart or an order it is asked about (Budget::about())
      * @param bool                    $takesPayment the run is a payment gateway's: what it calls out for is counted apart from
      *                                           what visitors' pages do (HourlyQuota)
+     * @param list<string>            $secrets   the secrets it is handed besides the extension's own settings: those a
+     *                                           gateway or courier declares, which the shop keeps
      */
     public function __construct(
         public ?\Closure $spending = null,
         public bool $onlyReads = false,
         public int $items = 0,
         public bool $takesPayment = false,
+        public array $secrets = [],
     ) {}
+
+    /** @param list<string> $secrets */
+    public function hiding(array $secrets): self
+    {
+        return new self($this->spending, $this->onlyReads, $this->items, $this->takesPayment, $secrets);
+    }
 }

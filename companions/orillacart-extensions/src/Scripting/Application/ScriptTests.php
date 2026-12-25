@@ -235,7 +235,7 @@ final readonly class ScriptTests
         }, 2, 2, '', writes: true);
         foreach (['info', 'warn', 'error'] as $level) {
             $fakes[] = new HostFunction('log.' . $level, static function (Context $c, mixed $message, mixed $data = null) use ($level): null {
-                $c->logged($level, mb_strimwidth(Ops::text($message) . ($data === null ? '' : ' ' . Ops::json($data)), 0, 500, '…'));
+                $c->logged($level, Ops::text($message) . ($data === null ? '' : ' ' . Ops::json($data)));
 
                 return null;
             }, 1, 2, '', writes: false, takesValues: true);

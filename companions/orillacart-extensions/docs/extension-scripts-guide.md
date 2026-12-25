@@ -2274,8 +2274,9 @@ base64, hex or for an address, as in `"Basic " ~ base64.encode(user ~ ":" ~ key)
 says a password, a token, a key, a signature or an authorization, a value the run was given under such a name
 wherever it goes next (`cache.get("access_token")`'s answer, `access_token=…` in a form's answer, a secret
 setting read as a number with `num()`), a value `settings.set` saves under a secret setting, and all of these
-inside an error's message, are `•••`. A secret the run learns late is hidden in what was recorded before it too,
-and in the run's later log lines and errors. A value a script works out of a
+inside an error's message, are `•••`. So are the secrets a payment gateway or a courier declares in its own
+`settings`, and those in what a console run answers. A secret the run learns late is hidden in what was recorded or
+logged before it too (the shop's own log is written at once, with what was known by then). A value a script works out of a
 secret in a way of its own (a digest, a cipher) is not known to be one: name the variable for what it holds. Recordings of live runs hold what those runs
 saw, customers' data among it: they are kept 24 hours, the latest 20 per extension, then deleted. Recordings, the
 run log and the records an extension keeps are shown only to staff with the full extensions right.

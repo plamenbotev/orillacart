@@ -62,6 +62,19 @@ final class PackageConsoleTest extends TestCase
         self::assertSame('order 5', $run->result, 'the edit waits for a manager to enable it again');
     }
 
+    /** What the console answers hides a secret as what it fails with does. */
+    public function testTheConsoleShowsNoSecretInAnAnswer(): void
+    {
+        $at = new \DateTimeImmutable('2026-11-10');
+        $this->package->write('main.ocs', self::APPROVED . "\nfn told() { let s = settings.get(\"api_secret\"); return { a: [s, \"key=\" ~ s], b: { 0: s }, n: 5 } }\n", $at);
+        $this->package->enable(['orders:read'], ['orders:read'], $at);
+
+        $run = $this->service()->run('peek', new RunFunction('told'));
+
+        self::assertSame('{"a":["•••","key=•••"],"b":{"0":"•••"},"n":5}', json_encode($run->result, \JSON_UNESCAPED_UNICODE));
+        self::assertSame('•••', $this->service()->run('peek', new RunFunction('secret'))->result);
+    }
+
     public function testADraftsConsoleHasNothingGranted(): void
     {
         $service = $this->service();

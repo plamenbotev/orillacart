@@ -449,7 +449,7 @@ final readonly class PackageService
         // What it ended with: the outcome, the message, and the answer's value, failure or stop.
         try {
             $result = $script->run($method, ...array_values($command->arguments));
-            [$outcome, $message, $answer] = [ExtensionRun::OK, null, new RunResult(true, Ops::plain($result), null, null, [])];
+            [$outcome, $message, $answer] = [ExtensionRun::OK, null, new RunResult(true, $grant->hiddenIn(Ops::plain($result)), null, null, [])];
         } catch (Catchable $e) {
             $value = $e->value();
             // What the console shows of the failure hides the extension's secrets as its log does (PLAN 1006).
