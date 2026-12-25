@@ -4,7 +4,7 @@
 import { attach, tell } from '../channel';
 import { acts } from '../events';
 import type { FrameMessage } from '../protocol';
-import { attachToShop, OPEN_MINI_CART, siteUrl } from '../shop';
+import { attachToShop, OPEN_MINI_CART, siteUrl, type Site } from '../shop';
 
 jest.mock( '../channel', () => ( {
 	...jest.requireActual( '../channel' ),
@@ -12,7 +12,8 @@ jest.mock( '../channel', () => ( {
 	tell: jest.fn(),
 } ) );
 
-const SITE = {
+const SITE: Site = {
+	keeps: 'always',
 	sheets: [],
 	home: 'http://localhost/shop/',
 	closed: [
@@ -57,12 +58,16 @@ describe( 'a page a frame opens', () => {
 } );
 
 describe( 'a frame of the shop', () => {
-	let shop: { api: jest.Mock; addToCart: jest.Mock };
+	let shop: { api: jest.Mock; addToCart: jest.Mock; choiceOf: jest.Mock };
 	let ask: ( kind: string, payload?: unknown ) => Promise< any >;
 	let element: HTMLIFrameElement;
 
 	beforeEach( () => {
-		shop = { api: jest.fn(), addToCart: jest.fn() };
+		shop = {
+			api: jest.fn(),
+			addToCart: jest.fn(),
+			choiceOf: jest.fn( () => null ),
+		};
 		element = document.createElement( 'iframe' );
 		document.body.replaceChildren( element );
 		attachToShop(
@@ -73,6 +78,10 @@ describe( 'a frame of the shop', () => {
 				page: '',
 				themed: false,
 				fillsCart: true,
+				readsCart: true,
+				product: 7,
+				onCheckout: false,
+				keeps: true,
 			},
 			shop,
 			SITE
@@ -91,6 +100,10 @@ describe( 'a frame of the shop', () => {
 				page: '',
 				themed: false,
 				fillsCart: false,
+				readsCart: false,
+				product: null,
+				onCheckout: true,
+				keeps: false,
 			},
 			shop,
 			SITE
@@ -102,6 +115,13 @@ describe( 'a frame of the shop', () => {
 				payload: { product_id: 7 },
 			} as unknown as FrameMessage )
 		).rejects.toThrow( 'needs: { cart: change }' );
+		await expect(
+			framed.answer( {
+				kind: 'cart.show',
+				payload: null,
+			} as unknown as FrameMessage )
+		).rejects.toThrow( 'needs: { cart: read }' );
+		expect( shop.api ).not.toHaveBeenCalled();
 		expect( shop.addToCart ).not.toHaveBeenCalled();
 
 		jest.mocked( tell ).mockClear();
@@ -115,6 +135,60 @@ describe( 'a frame of the shop', () => {
 		release();
 		change();
 		expect( tell ).not.toHaveBeenCalledWith( framed, expect.anything() );
+	} );
+
+	it( 'reads of the cart only what its permission says', async () => {
+		const line = {
+			id: 3,
+			type: 'product',
+			product_id: 7,
+			variation_id: null,
+			sku: null,
+			name: 'Lamp',
+			quantity: 2,
+			unit_price: '5.00',
+			total: '10.00',
+			removable: true,
+			problem: null,
+		};
+		const cart = {
+			items: 2,
+			subtotal: '10.00',
+			currency: 'EUR',
+			orderable: true,
+		};
+		shop.api.mockResolvedValue( {
+			ok: true,
+			data: {
+				...cart,
+				coupons: [ 'SECRET' ],
+				lines: [
+					{
+						...line,
+						quantity_changeable: true,
+						answers: [ { value: 'For Ana, with love' } ],
+					},
+				],
+			},
+		} );
+		expect( await ask( 'cart.show' ) ).toEqual( {
+			...cart,
+			lines: [ { ...line, changeable: true } ],
+		} );
+		expect( shop.api ).toHaveBeenCalledWith( 'GET', '/cart' );
+	} );
+
+	it( 'hears what the shopper chose, first and each time it changes', () => {
+		const framed = jest.mocked( attach ).mock.lastCall![ 0 ];
+		const choice = { product_id: 7, quantity: 3 };
+		shop.choiceOf.mockReturnValue( choice );
+		expect( framed.greet?.() ).toEqual( { choice } );
+		expect( shop.choiceOf ).toHaveBeenCalledWith( 7 );
+		jest.mocked( tell ).mockClear();
+		document.dispatchEvent(
+			new CustomEvent( 'orillacart:choice-changed' )
+		);
+		expect( tell ).toHaveBeenCalledWith( framed, { choice } );
 	} );
 
 	it( 'calls its own routes through the shop and no others', async () => {
@@ -211,8 +285,101 @@ describe( 'a frame of the shop', () => {
 			await expect( ask( kind ) ).rejects.toThrow( 'Unknown call.' );
 		}
 		await expect(
-			ask( 'navigate', { url: 'https://elsewhere.example/' } )
+			ask( 'navigate', { url: 'http://elsewhere.example/' } )
 		).rejects.toThrow( 'only pages of this site' );
+	} );
+
+	const another = ( extension: string, onCheckout = false ) => {
+		attachToShop(
+			{
+				element: document.createElement( 'iframe' ),
+				extension,
+				name: extension,
+				page: '',
+				themed: false,
+				fillsCart: false,
+				readsCart: false,
+				product: null,
+				onCheckout,
+				keeps: false,
+			},
+			shop,
+			SITE
+		);
+		return jest.mocked( attach ).mock.lastCall![ 0 ];
+	};
+
+	it( 'takes away what stood in its place once it shows, and nothing else', () => {
+		const { fitted } = jest.mocked( attach ).mock.lastCall![ 0 ];
+		element.insertAdjacentHTML( 'beforebegin', '<p>Another part</p>' );
+		fitted?.();
+		expect( document.querySelector( 'p' ) ).not.toBeNull();
+		element.insertAdjacentHTML(
+			'beforebegin',
+			'<div data-orillacart-meanwhile>Plain</div>'
+		);
+		fitted?.();
+		expect( document.body.textContent ).toBe( 'Another part' );
+	} );
+
+	it( 'leads from the checkout to no other site, only to an address to write to or call', async () => {
+		const { answer } = another( 'gifts', true );
+		const go = ( url: string ) =>
+			answer( {
+				kind: 'navigate',
+				payload: { url },
+			} as unknown as FrameMessage );
+		await expect( go( 'https://elsewhere.example/' ) ).rejects.toThrow(
+			'only pages of this site'
+		);
+		HTMLDialogElement.prototype.showModal = jest.fn();
+		await go( 'tel:+359888123456' );
+		expect( document.querySelector( 'dialog' )?.textContent ).toContain(
+			'tel:+359888123456'
+		);
+	} );
+
+	it( 'keeps a value where it was granted, and leaves it be on the checkout', async () => {
+		window.localStorage.clear();
+		expect( await ask( 'keep', { name: 'size', value: 'L' } ) ).toBe(
+			true
+		);
+		const asks = ( on: ReturnType< typeof another >, kind: string ) =>
+			on.answer( {
+				kind,
+				payload: { name: 'size', value: 'M' },
+			} as unknown as FrameMessage );
+		await expect( asks( another( 'gifts' ), 'keep' ) ).rejects.toThrow(
+			'needs: { browser: keep }'
+		);
+		const paying = another( 'gifts', true );
+		expect( await asks( paying, 'kept' ) ).toBeNull();
+		expect( await asks( paying, 'keep' ) ).toBe( false );
+		expect( await ask( 'kept', { name: 'size' } ) ).toBe( 'L' );
+	} );
+
+	it( "tells the extension's other frames, and no one else's, a few at a time", async () => {
+		const own = another( 'sized' );
+		const other = another( 'sized' );
+		const stranger = another( 'stranger' );
+		const say = ( data: unknown ) =>
+			own.answer( {
+				kind: 'frames.tell',
+				payload: { data },
+			} as unknown as FrameMessage );
+		jest.mocked( tell ).mockClear();
+		expect( await say( { size: 'L' } ) ).toBe( 1 );
+		expect( tell ).toHaveBeenCalledTimes( 1 );
+		expect( tell ).toHaveBeenCalledWith( other, {
+			said: { data: { size: 'L' } },
+		} );
+		expect( tell ).not.toHaveBeenCalledWith( stranger, expect.anything() );
+		await expect( say( 'x'.repeat( 20001 ) ) ).rejects.toThrow(
+			'characters at once'
+		);
+		await expect(
+			Promise.all( Array.from( { length: 60 }, () => say( 1 ) ) )
+		).rejects.toThrow( 'things a second' );
 	} );
 } );
 

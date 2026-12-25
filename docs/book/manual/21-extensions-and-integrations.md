@@ -61,6 +61,7 @@ Read it as you would read what an app asks for on your phone.
 | reach an address on the internet | Send data to that address, and that one only |
 | **send email** | Write to your customers in your name |
 | serve **assets** | Show things with a script and a design of its own, in a closed frame that cannot reach the rest of your page |
+| keep values in **visitors' browsers** | Remember something small, such as a size chosen, in the visitor's own browser |
 | show another site | Show maps, videos and pictures of that site and link to it, in your shop and its emails; that site learns your visitors' network addresses |
 
 For the internet, the dialog names each site the extension may send data to. It also names the headers its addresses
@@ -77,6 +78,11 @@ did not agree to, so nothing leaves by itself when a page opens. But no check ca
 customer's email from passing it on some other way. Grant it to an extension you trust, from someone you trust.
 
 You may grant some and refuse others. The extension then runs with what it got.
+
+An extension that asks to keep values in visitors' browsers adds a choice under the list of extensions, **In your
+visitors' browsers**. It holds for all of them: **Once the visitor agreed in the cookie notice** (the usual one, which needs a
+cookie notice that works with WordPress's Consent API), **Always** or **Never**. Nothing is ever kept on the checkout.
+If you allow it, say so in your privacy policy.
 
 ### Settings and secrets
 

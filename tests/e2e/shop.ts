@@ -37,10 +37,13 @@ export { BILLING };
  * What an extension shows on a page: in the frame inside its frame, which keeps it from moving to another site.
  *
  * @param page The page.
+ * @param at   Which of the page’s frames, from 0.
  */
-export function framed( page: Page ): FrameLocator {
+export function framed( page: Page, at = 0 ): FrameLocator {
 	return page
-		.frameLocator( 'iframe[data-orillacart-frame]' )
+		.locator( 'iframe[data-orillacart-frame]' )
+		.nth( at )
+		.contentFrame()
 		.frameLocator( 'iframe' );
 }
 

@@ -118,6 +118,8 @@ final class RouteSecurityGateTest extends TestCase
         'POST /withdrawals',
         'POST /accounts',
         'POST /accounts/confirm',
+        // A mistake in an extension's script, from a visitor's browser: a few words among the extension's runs, a few an hour.
+        'POST /addons/extensions/{id}/frame-errors',
         'POST /back-in-stock',
         // Published reviews anyone may read; writing one is as the shop's policy and the site's discussion settings allow.
         'GET /products/{id}/reviews',

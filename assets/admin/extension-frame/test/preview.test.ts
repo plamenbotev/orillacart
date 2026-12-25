@@ -26,6 +26,18 @@ describe( "a preview's frame", () => {
 		);
 	} );
 
+	it( 'passes Escape on to the dialog around it', () => {
+		const closed = jest.fn();
+		preview(
+			document.createElement( 'iframe' ),
+			'',
+			() => undefined,
+			closed
+		);
+		( attach as jest.Mock ).mock.lastCall[ 0 ].escaped();
+		expect( closed ).toHaveBeenCalledTimes( 1 );
+	} );
+
 	it( 'shows a notice', async () => {
 		await ask( 'notice', { text: 'Saved.' } );
 		expect( said ).toEqual( [ { kind: 'notice', text: 'Saved.' } ] );
@@ -45,13 +57,20 @@ describe( "a preview's frame", () => {
 		] );
 	} );
 
-	it.each( [ 'navigate', 'media', 'block.set', 'unheard.of' ] )(
-		'refuses %s and says so',
-		async ( kind ) => {
-			await expect( ask( kind, { url: '/' } ) ).rejects.toThrow(
-				'Nothing is done in a preview.'
-			);
-			expect( said ).toHaveLength( 1 );
-		}
-	);
+	it.each( [
+		'navigate',
+		'copy',
+		'save',
+		'frames.tell',
+		'keep',
+		'kept',
+		'media',
+		'block.set',
+		'unheard.of',
+	] )( 'refuses %s and says so', async ( kind ) => {
+		await expect( ask( kind, { url: '/' } ) ).rejects.toThrow(
+			'Nothing is done in a preview.'
+		);
+		expect( said ).toHaveLength( 1 );
+	} );
 } );

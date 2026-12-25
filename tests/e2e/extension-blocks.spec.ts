@@ -18,6 +18,11 @@ site_block "panel" {
     return "<section class='e2e-panel'><h2>" ~ html.escape(settings.heading ?? "No heading") ~ "</h2>" ~ context.content ~ "</section>"
   }
 }
+site_block "drawn" {
+  title: "E2E Drawn", template: "drawn.html", assets: ["drawn.js"], height: 200
+  settings: { heading: text { label: "Heading" } }
+  fn render(settings) { return { heading: settings.heading ?? "No heading" } }
+}
 site_block "gift" {
   title: "Gift", beside: { "cart-items": "after" }
   fn render(settings) { return "<p>We wrap gifts.</p>" }
@@ -28,6 +33,10 @@ pattern "intro" { title: "E2E Intro", file: "patterns/intro.html" }
 // The editing screen sets the heading from the frame, through the bridge.
 const EDITOR = `document.getElementById('editor').innerHTML = '<button id="set">Set the heading</button>';
 document.getElementById('set').addEventListener('click', () => window.orillacart.block.set({ heading: 'From the frame', nope: 'kept out' }));`;
+
+const DRAWN = `const say = (text) => { document.getElementById('said').textContent += text; };
+say('drawn, ');
+orillacart.api('GET', '/addons/x/panels/any').then((answer) => say(answer.code));`;
 
 test.beforeAll( async ( { requestUtils } ) => {
 	await remove(
@@ -43,6 +52,9 @@ test.beforeAll( async ( { requestUtils } ) => {
 			files: {
 				'main.ocs': SCRIPT,
 				'assets/panel-editor.js': EDITOR,
+				'templates/drawn.html':
+					'<h2>{{ heading }}</h2><p id="said"></p>',
+				'assets/drawn.js': DRAWN,
 				'patterns/intro.html':
 					'<!-- wp:paragraph --><p>E2E pattern words</p><!-- /wp:paragraph -->',
 			},
@@ -62,7 +74,7 @@ test.afterAll( async ( { requestUtils } ) => {
 		path: '/wp/v2/pages?search=E2E&status=any&per_page=100&context=edit&_fields=id,title',
 	} );
 	for ( const { id } of pages.filter( ( item ) =>
-		[ 'E2E Panels', 'E2E Pattern', 'E2E Gift cart' ].includes(
+		[ 'E2E Drawn', 'E2E Panels', 'E2E Pattern', 'E2E Gift cart' ].includes(
 			item.title.raw
 		)
 	) ) {
@@ -113,6 +125,46 @@ test( "an extension's block is edited in its frame, holds blocks, and brings no 
 	await expect(
 		page.locator( 'script[src*="/orillacart/extensions/panels/"]' )
 	).toHaveCount( 0 );
+} );
+
+test( 'the editor draws a block in a frame as shoppers see it, and lets it do nothing', async ( {
+	admin,
+	editor,
+	page,
+} ) => {
+	const called: string[] = [];
+	page.on( 'request', ( request ) => {
+		if ( request.url().includes( 'addons/x/panels' ) ) {
+			called.push( request.url() );
+		}
+	} );
+	await admin.createNewPost( { postType: 'page', title: 'E2E Drawn' } );
+	await editor.insertBlock( { name: 'orillacart-addon/drawn' } );
+	const block = editor.canvas.locator(
+		'[data-type="orillacart-addon/drawn"]'
+	);
+	const frame = block
+		.locator( 'iframe[data-orillacart-preview]' )
+		.contentFrame()
+		.locator( 'iframe' )
+		.contentFrame();
+	await expect( frame.locator( '#said' ) ).toHaveText(
+		'drawn, orillacart_preview'
+	);
+	await expect( frame.locator( 'h2' ) ).toHaveText( 'No heading' );
+
+	// A click on it chooses the block, as on any other; its settings draw it anew.
+	await editor.selectBlocks( block );
+	await editor.openDocumentSettingsSidebar();
+	const heading = page.getByLabel( 'Heading', { exact: true } );
+	await heading.fill( 'Papers' );
+	await expect( frame.locator( 'h2' ) ).toHaveText( 'Papers', {
+		timeout: 20000,
+	} );
+	await expect( frame.locator( '#said' ) ).toHaveText(
+		'drawn, orillacart_preview'
+	);
+	expect( called ).toEqual( [] );
 } );
 
 test( "an extension's pattern is offered by the editor", async ( {

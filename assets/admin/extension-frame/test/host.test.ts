@@ -188,7 +188,7 @@ function pageOf( element: HTMLIFrameElement ): string {
 
 function keyOf( element: HTMLIFrameElement ): string {
 	return (
-		new RegExp( `name="${ KEY_META }" content="([0-9a-f]+)"` ).exec(
+		new RegExp( `name="${ KEY_META }" content="([0-9a-f]+) ` ).exec(
 			pageOf( element )
 		)?.[ 1 ] ?? ''
 	);
@@ -271,7 +271,8 @@ function post(
 }
 
 describe( 'the key a frame is given (PLAN 968, 976)', () => {
-	const meta = `<meta name="${ KEY_META }" content="ab12">`;
+	// The address its messages go to stands beside it: this page's.
+	const meta = `<meta name="${ KEY_META }" content="ab12 ${ window.location.origin }">`;
 
 	it( 'goes first in the head, after what the page opens with', () => {
 		expect( withKey( PAGE, 'ab12' ) ).toBe(
@@ -464,6 +465,16 @@ describe( "a frame's notice (PLAN 969, 975)", () => {
 		expect( holder.querySelector( '.notice-error' )?.textContent ).toBe(
 			'Extension “OrillaCart” (loyalty): Reconnect your payments.'
 		);
+
+		// The next takes its place: many would push the screen out of sight.
+		page.port.postMessage( {
+			source: FROM_FRAME,
+			id: 8,
+			kind: 'notice',
+			payload: { text: 'Done.', tone: 'success' },
+		} );
+		await until( () => holder.querySelector( '.notice-success' ) !== null );
+		expect( holder.querySelectorAll( '.notice' ) ).toHaveLength( 1 );
 		page.port.close();
 		detach();
 	} );

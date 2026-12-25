@@ -1,6 +1,6 @@
 import { api, forgetNonce } from '../api';
 import { formBody } from '../dom';
-import { bindAddToCart, setCartCount } from '../product';
+import { bindAddToCart, choiceOf, setCartCount } from '../product';
 import { NO_HEADERS } from './support/no-headers';
 
 type Call = { url: string; init: RequestInit };
@@ -260,7 +260,7 @@ describe( 'add to cart', () => {
 					? `<div class="orillacart-product-price" data-orillacart-for="9">${ price }</div><div class="orillacart-product-price" data-orillacart-for="10"><p data-orillacart-price>12.00 EUR</p></div>`
 					: ''
 			}
-			<section class="orillacart-product" data-orillacart-for="9">
+			<section class="orillacart-product orillacart-product--form" data-orillacart-for="9">
 				${ priceApart ? '' : price }
 				<span data-orillacart-sku>H</span>
 				<p data-orillacart-stock></p>
@@ -284,6 +284,64 @@ describe( 'add to cart', () => {
 		} );
 		form.dispatchEvent( new Event( 'change' ) );
 	}
+
+	it( 'says what is chosen, and when it changes', () => {
+		const form = page();
+		const heard: unknown[] = [];
+		const hear = () => heard.push( choiceOf( 9 ) );
+		document.addEventListener( 'orillacart:choice-changed', hear );
+		expect( choiceOf( 10 ) ).toBeNull();
+		const none = {
+			product_id: 9,
+			variation_id: null,
+			option_ids: [],
+			bundle_choices: [],
+			quantity: 1,
+		};
+		expect( choiceOf( 9 ) ).toEqual( none );
+
+		choose( form, [ '5', '' ] );
+		choose( form, [ '5', '8' ] );
+		const quantity = form.querySelector( 'input[name="quantity"]' );
+		( quantity as HTMLInputElement ).value = '3';
+		quantity?.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+		document.removeEventListener( 'orillacart:choice-changed', hear );
+		expect( heard ).toEqual( [
+			{ ...none, option_ids: [ 5 ] },
+			{ ...none, option_ids: [ 5, 8 ], variation_id: 1 },
+			{ ...none, option_ids: [ 5, 8 ], variation_id: 1, quantity: 3 },
+		] );
+	} );
+
+	it.each( [ 'before', 'after' ] as const )(
+		"says what is chosen in the product's own form, with a card of it %s",
+		( where ) => {
+			const form = page();
+			form.closest( 'section' )?.[ where ](
+				document
+					.createRange()
+					.createContextualFragment(
+						'<form data-orillacart-add-to-cart><input type="hidden" name="product_id" value="9"><input type="hidden" name="quantity" value="1"></form>'
+					)
+			);
+			const heard: unknown[] = [];
+			const hear = () => heard.push( choiceOf( 9 )?.quantity );
+			document.addEventListener( 'orillacart:choice-changed', hear );
+			const quantity = form.querySelector< HTMLInputElement >(
+				'input[name="quantity"]'
+			);
+			if ( quantity ) {
+				quantity.value = '3';
+			}
+			quantity?.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+			document.removeEventListener( 'orillacart:choice-changed', hear );
+			expect( heard ).toEqual( [ 3 ] );
+
+			// A page with the card alone has the card's.
+			form.remove();
+			expect( choiceOf( 9 )?.quantity ).toBe( 1 );
+		}
+	);
 
 	it( 'shows the chosen variation and refuses one that is not for sale', () => {
 		const form = page();

@@ -8,6 +8,9 @@
 import { HOOKS, HTMLElement as Base, Window } from '@remote-dom/polyfill';
 
 import { EVENTS, METHOD_NAMES, SVG } from './allowed';
+import { canvases } from './canvas';
+import { PREVENTED } from './prevent';
+import { seen } from './seen';
 import { matches } from './selectors';
 import {
 	BODY,
@@ -15,10 +18,10 @@ import {
 	ROOT,
 	type Drawn,
 	type Happened,
-	type Read,
 	type Start,
 	type State,
 	type Step,
+	type Told,
 } from './wire';
 
 export type Mirror = {
@@ -26,6 +29,8 @@ export type Mirror = {
 	/** The window's own, which hear at the document what a page's window hears there. */
 	listeners: Record< 'addEventListener' | 'removeEventListener', unknown >;
 	happen: ( happened: Happened ) => void;
+	/** What the window says of the layout. */
+	told: ( told: Told ) => void;
 	/** The number the window knows a part by, once it is on the screen. */
 	idOf: ( node: unknown ) => number;
 	/** Sends what has changed so far, now. */
@@ -145,9 +150,37 @@ function styleOf( element: Element ): CSSStyleDeclaration {
 // The library's elements are typed as the browser's; what is added to them here is not.
 type Any = any;
 
+/**
+ * Whether two parts say the same, whatever the order of their attributes.
+ *
+ * @param one   A part.
+ * @param other Another.
+ */
+function equal( one: Any, other: Any ): boolean {
+	const attributes = ( { attributes: held = [] }: Any ): string =>
+		JSON.stringify(
+			Array.from( held as Iterable< Attr >, ( { name, value } ) => [
+				name,
+				value,
+			] ).sort()
+		);
+	return (
+		!! other &&
+		one.nodeType === other.nodeType &&
+		one.nodeName === other.nodeName &&
+		( one.data ?? '' ) === ( other.data ?? '' ) &&
+		attributes( one ) === attributes( other ) &&
+		one.childNodes.length === other.childNodes.length &&
+		Array.from( one.childNodes as Iterable< Any > ).every( ( child, at ) =>
+			equal( child, other.childNodes[ at ] )
+		)
+	);
+}
+
 export function mirror(
 	begin: Start,
-	send: ( steps: Step[] ) => void
+	send: ( steps: Step[] ) => void,
+	show: ( id: number, picture: ImageBitmap ) => void = () => undefined
 ): Mirror {
 	const window = new Window();
 	const page = window.document as Any;
@@ -173,12 +206,14 @@ export function mirror(
 		if ( id !== undefined ) {
 			ids.delete( node );
 			nodes.delete( id );
+			layout.forget( id );
 		}
 		node.childNodes?.forEach( forget );
 	};
 
 	const flush = (): void => {
 		waits = false;
+		steps.push( ...layout.watches() );
 		if ( steps.length > 0 ) {
 			send( steps );
 			steps = [];
@@ -191,12 +226,15 @@ export function mirror(
 		}
 	};
 
-	const step = ( taken: Step ): void => {
-		steps.push( taken );
+	const wake = (): void => {
 		if ( ! waits ) {
 			waits = true;
 			queueMicrotask( flush );
 		}
+	};
+	const step = ( taken: Step ): void => {
+		steps.push( taken );
+		wake();
 	};
 
 	// A change to a part the window has; while the window tells one of its own, nothing is sent back.
@@ -230,7 +268,9 @@ export function mirror(
 			),
 			values: Object.entries( live.get( node ) ?? {} ).filter(
 				( [ name ] ) =>
-					! [ 'files', 'cursor', 'scroll' ].includes( name )
+					! [ 'files', 'cursor', 'scroll', 'flaw', 'said' ].includes(
+						name
+					)
 			),
 			children: Array.from( node.childNodes as Iterable< Any > ).map(
 				drawn
@@ -277,7 +317,8 @@ export function mirror(
 
 	// What a field holds beside its attributes: kept here, and set on the real one.
 	const hold = ( node: Any, name: string, value: unknown ): void => {
-		live.set( node, { ...live.get( node ), [ name ]: value } );
+		// What was wrong with it was wrong with what it held.
+		live.set( node, { ...live.get( node ), flaw: '', [ name ]: value } );
 		change( node, ( id ) => ( { do: 'set', id, name, value } ) );
 	};
 	const held = ( node: Any, name: string ): Any => live.get( node )?.[ name ];
@@ -336,6 +377,12 @@ export function mirror(
 			return null;
 		},
 	} );
+	( window as Any ).Node.prototype.isSameNode = function ( other: Any ) {
+		return other === this;
+	};
+	( window as Any ).Node.prototype.isEqualNode = function ( other: Any ) {
+		return equal( this, other );
+	};
 	property( element, 'style', styleOf, ( node, value ) =>
 		node.setAttribute( 'style', String( value ) )
 	);
@@ -389,22 +436,26 @@ export function mirror(
 			? page.getElementById( node.getAttribute( 'form' ) )
 			: node.closest( 'form' )
 	);
-	for ( const [ name, get ] of [
-		[ 'getBoundingClientRect', 'orillacart.measure( element )' ],
-		[ 'getContext', 'orillacart.canvas( element )' ],
-	] as const ) {
-		element[ name ] = () => {
-			throw new Error(
-				`${ name }() needs the page, which answers later: use await ${ get }.`
-			);
-		};
-	}
 	for ( const name of METHOD_NAMES ) {
 		html[ name ] = function ( ...args: unknown[] ) {
 			// After what was changed before it, in the same batch.
 			change( this, ( id ) => ( { do: 'call', id, name, with: args } ) );
 		};
 	}
+	// Known here at once: the window answers no call.
+	const captured = new WeakMap< object, Set< number > >();
+	const { setPointerCapture, releasePointerCapture } = html;
+	html.setPointerCapture = function ( pointer: number ) {
+		captured.set( this, new Set( captured.get( this ) ).add( pointer ) );
+		setPointerCapture.call( this, pointer );
+	};
+	html.releasePointerCapture = function ( pointer: number ) {
+		captured.get( this )?.delete( pointer );
+		releasePointerCapture.call( this, pointer );
+	};
+	html.hasPointerCapture = function ( pointer: number ) {
+		return captured.get( this )?.has( pointer ) ?? false;
+	};
 	const handlers = new WeakMap< object, Record< string, Any > >();
 	for ( const type of EVENTS ) {
 		// The document's too: React asks it which events there are.
@@ -468,6 +519,15 @@ export function mirror(
 	class Canvas extends Base {}
 	class Dialog extends Base {}
 	class IFrame extends Base {}
+	canvases( Canvas.prototype, ( canvas, picture ) => {
+		// The canvas is on the screen before what is on it.
+		flush();
+		const id = ids.get( canvas );
+		if ( id !== undefined ) {
+			show( id, picture );
+		}
+	} );
+	class Slot extends Base {}
 
 	const ticks = ( node: Any ): boolean =>
 		[ 'checkbox', 'radio' ].includes( node.type );
@@ -547,6 +607,19 @@ export function mirror(
 		'value',
 		( node ) => node.getAttribute( 'value' ) ?? node.textContent.trim(),
 		( node, value ) => node.setAttribute( 'value', String( value ) )
+	);
+	property( Select.prototype, 'type', ( node ) =>
+		node.multiple ? 'select-multiple' : 'select-one'
+	);
+	property( TextArea.prototype, 'type', () => 'textarea' );
+	property( Option.prototype, 'index', ( node ) =>
+		optionsOf( node.closest( 'select' ) ?? node ).indexOf( node )
+	);
+	property(
+		Option.prototype,
+		'label',
+		( node ) => node.getAttribute( 'label' ) ?? node.textContent.trim(),
+		( node, value ) => node.setAttribute( 'label', String( value ) )
 	);
 	property( Option.prototype, 'text', ( node ) => node.textContent.trim() );
 	for ( const [ name, at ] of [
@@ -640,6 +713,79 @@ export function mirror(
 	};
 	Object.assign( Form.prototype, { requestSubmit, submit: requestSubmit } );
 
+	// What is wrong with a field: what the extension says of it, else what the browser last did.
+	const { setCustomValidity, reportValidity } = html;
+	const checks = ( node: Any ): boolean =>
+		! node.disabled &&
+		! node.hasAttribute( 'readonly' ) &&
+		! [ 'hidden', 'button', 'reset' ].includes( node.type );
+	const missing = ( node: Any ): boolean => {
+		if ( ! node.required ) {
+			return false;
+		}
+		if ( node.type === 'radio' ) {
+			// One of those with its name is enough.
+			return ! Array.from(
+				page.querySelectorAll( 'input' ) as Iterable< Any >
+			).some(
+				( other ) =>
+					other.checked &&
+					other.type === 'radio' &&
+					other.name === node.name &&
+					other.form === node.form
+			);
+		}
+		return ticks( node ) ? ! node.checked : node.value === '';
+	};
+	const wrong = ( node: Any ): string =>
+		checks( node )
+			? held( node, 'said' ) ||
+				held( node, 'flaw' ) ||
+				( missing( node ) ? 'Please fill in this field.' : '' )
+			: '';
+	for ( const on of [
+		Input.prototype,
+		TextArea.prototype,
+		Select.prototype,
+	] ) {
+		property( on, 'validationMessage', wrong );
+		property( on, 'willValidate', checks );
+		property( on, 'validity', ( node ) => ( {
+			valid: wrong( node ) === '',
+			customError: Boolean( held( node, 'said' ) ),
+			valueMissing: missing( node ),
+		} ) );
+		Object.assign( on, {
+			setCustomValidity( this: Any, text: unknown ) {
+				live.set( this, {
+					...live.get( this ),
+					said: String( text ?? '' ),
+				} );
+				setCustomValidity.call( this, String( text ?? '' ) );
+			},
+			checkValidity( this: Any ) {
+				return wrong( this ) === '';
+			},
+			reportValidity( this: Any ) {
+				reportValidity.call( this );
+				return wrong( this ) === '';
+			},
+		} );
+	}
+	const holds = ( form: Any ): boolean =>
+		form.elements.every(
+			( field: Any ) => field.checkValidity?.() ?? true
+		);
+	Object.assign( Form.prototype, {
+		checkValidity( this: Any ) {
+			return holds( this );
+		},
+		reportValidity( this: Any ) {
+			reportValidity.call( this );
+			return holds( this );
+		},
+	} );
+
 	const tags: Record< string, typeof Base > = {
 		input: Input,
 		textarea: TextArea,
@@ -651,12 +797,53 @@ export function mirror(
 		img: Image,
 		canvas: Canvas,
 		dialog: Dialog,
+		iframe: IFrame,
+		slot: Slot,
 	};
 	const defined = window.customElements.get.bind( window.customElements );
 	window.customElements.get = ( name: string ) =>
 		( Object.hasOwn( tags, name ) ? tags[ name ] : undefined ) ??
 		defined( name ) ??
 		( Base as Any );
+
+	// What a script's own elements are made from. One that was in the document before it had a name for them becomes
+	// what they are, as in a page.
+	let becoming: Any = null;
+	const Made = function ( this: Any ): Any {
+		const node = becoming;
+		if ( ! node ) {
+			return Reflect.construct( Base, [], new.target );
+		}
+		becoming = null;
+		return Object.setPrototypeOf( node, new.target.prototype );
+	} as unknown as typeof Base;
+	Object.defineProperty( Made, 'prototype', { value: Base.prototype } );
+	Object.setPrototypeOf( Made, Base );
+	const define = window.customElements.define.bind( window.customElements );
+	window.customElements.define = ( name: string, Own: Any ) => {
+		define( name, Own );
+		for ( const node of Array.from(
+			page.getElementsByTagName( name ) as Iterable< Any >
+		) ) {
+			becoming = node;
+			try {
+				new Own();
+			} finally {
+				becoming = null;
+			}
+			for ( const attribute of Own.observedAttributes ?? [] ) {
+				if ( node.hasAttribute( attribute ) ) {
+					node.attributeChangedCallback?.(
+						attribute,
+						null,
+						node.getAttribute( attribute ),
+						null
+					);
+				}
+			}
+			node.connectedCallback?.();
+		}
+	};
 
 	const Native = globalThis.FormData;
 	class FieldsData extends Native {
@@ -691,6 +878,7 @@ export function mirror(
 	}
 
 	Object.assign( window, {
+		HTMLElement: Made,
 		HTMLInputElement: Input,
 		HTMLTextAreaElement: TextArea,
 		HTMLSelectElement: Select,
@@ -702,6 +890,7 @@ export function mirror(
 		HTMLCanvasElement: Canvas,
 		HTMLDialogElement: Dialog,
 		HTMLIFrameElement: IFrame,
+		HTMLSlotElement: Slot,
 		FormData: FieldsData,
 		// What is selected of the page's text is the page's to know.
 		getSelection: () => ( {
@@ -711,37 +900,66 @@ export function mirror(
 			focusOffset: 0,
 			isCollapsed: true,
 			rangeCount: 0,
+			removeAllRanges: () => undefined,
+			addRange: () => undefined,
 			toString: () => '',
 		} ),
 		innerWidth: begin.size.width,
 		innerHeight: begin.size.height,
 		devicePixelRatio: begin.size.ratio,
 	} );
+	const layout = seen(
+		window,
+		{ screen: begin.size, measured: begin.measured },
+		( node ) => ids.get( node as object ),
+		( id ) => nodes.get( id ),
+		step,
+		wake
+	);
 	page.activeElement = page.body;
 	page.readyState = 'loading';
 
-	// The screen's HTML, in the document before the extension's scripts run.
-	const build = ( part: Read ): Any => {
-		if ( typeof part === 'string' ) {
-			return page.createTextNode( part );
+	// The screen's HTML, in the document before the extension's scripts run: the window has drawn it.
+	const build = ( part: Drawn, known = true ): Any => {
+		if ( typeof part === 'number' || 'comment' in part ) {
+			return page.createComment( '' );
 		}
-		const made = part.svg
-			? page.createElementNS( SVG, part.name )
-			: page.createElement( part.name );
+		const text = 'text' in part;
+		let made;
+		if ( text ) {
+			made = page.createTextNode( part.text );
+		} else {
+			made = part.svg
+				? page.createElementNS( SVG, part.name )
+				: page.createElement( part.name );
+		}
+		if ( known ) {
+			know( made, part.id );
+			last = Math.max( last, part.id );
+		}
+		if ( text ) {
+			return made;
+		}
 		for ( const [ name, value ] of part.attributes ) {
 			made.setAttribute( name, value );
 		}
-		( made.localName === 'template' ? made.content : made ).append(
-			...part.children.map( build )
-		);
+		made.append( ...part.children.map( ( child ) => build( child ) ) );
+		if ( part.within ) {
+			made.content.append(
+				...part.within.map( ( child ) => build( child, false ) )
+			);
+		}
 		return made;
 	};
 	told = true;
+	for ( const [ name, value ] of begin.root ) {
+		page.documentElement.setAttribute( name, value );
+	}
 	for ( const [ name, value ] of begin.body ) {
 		page.body.setAttribute( name, value );
 	}
+	page.body.append( ...begin.screen.map( ( part ) => build( part ) ) );
 	told = false;
-	page.body.append( ...begin.screen.map( build ) );
 
 	const keep = ( state: State ): void => {
 		const node = nodes.get( state.id );
@@ -759,6 +977,9 @@ export function mirror(
 				);
 			}
 			mine.checked = state.checked;
+		}
+		if ( state.flaw !== undefined ) {
+			mine.flaw = state.flaw;
 		}
 		if ( state.cursor ) {
 			mine.cursor = state.cursor;
@@ -783,6 +1004,31 @@ export function mirror(
 		}
 	};
 
+	// Said once for each event, for who writes the extension: it looks as if it worked.
+	const late = new Set< string >();
+	const tellLate = ( event: Any, target: Any ): void => {
+		const { type } = event;
+		if ( ! [ ...PREVENTED, 'wheel' ].includes( type ) ) {
+			return;
+		}
+		const prevent = event.preventDefault;
+		event.preventDefault = function () {
+			prevent.call( this );
+			if (
+				! late.has( type ) &&
+				! target.closest?.( '[data-oc-prevent]' )
+			) {
+				late.add( type );
+				// eslint-disable-next-line no-console
+				console.warn(
+					`OrillaCart: preventDefault() on ${ type } comes too late in a frame. Say it beforehand on the element: data-oc-prevent="${
+						type === 'keydown' ? `keydown:${ event.key }` : type
+					}".`
+				);
+			}
+		};
+	};
+
 	const happen = ( happened: Happened ): void => {
 		// The window has these already: nothing of them is sent back.
 		told = true;
@@ -802,6 +1048,7 @@ export function mirror(
 				innerHeight: happened.fields.height,
 				devicePixelRatio: happened.fields.ratio,
 			} );
+			layout.turned( happened.fields );
 		}
 		if ( happened.type === 'focusin' ) {
 			page.activeElement = target;
@@ -813,6 +1060,7 @@ export function mirror(
 			cancelable: true,
 		} ) as Any;
 		Object.assign( event, happened.fields );
+		tellLate( event, target );
 		event.relatedTarget = nodes.get( happened.related ?? 0 ) ?? null;
 		event.submitter = nodes.get( happened.submitter ?? 0 ) ?? null;
 		if ( happened.transfer ) {
@@ -825,6 +1073,9 @@ export function mirror(
 			};
 			event.dataTransfer = transfer;
 			event.clipboardData = transfer;
+		}
+		if ( happened.type === 'lostpointercapture' ) {
+			captured.get( target )?.delete( event.pointerId );
 		}
 		target.dispatchEvent( event );
 		if ( happened.type === 'click' && ! event.defaultPrevented ) {
@@ -872,6 +1123,17 @@ export function mirror(
 		window,
 		listeners,
 		happen,
+		told: ( { measured, observed, features } ) => {
+			if ( measured ) {
+				layout.measured( measured );
+			}
+			if ( observed ) {
+				layout.observed( observed.by, observed.entries );
+			}
+			if ( features ) {
+				layout.turned( { features } );
+			}
+		},
 		idOf: ( node ) => ids.get( node as object ) ?? 0,
 		flush,
 	};

@@ -9,7 +9,9 @@ use OrillaCart\Tests\Fixtures\Extension\PlainSettingRules;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCartExtensions\Packages\Application\AnonymousCaller;
 use OrillaCartExtensions\Packages\Application\ExtensionLimits;
+use OrillaCartExtensions\Packages\Application\FrameErrors;
 use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Domain\ExtensionRun;
 use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Packages\Domain\PackageState;
@@ -17,6 +19,7 @@ use OrillaCartExtensions\Scripting\Application\Compiler;
 use OrillaCartExtensions\Scripting\Application\Host\Builtins;
 use OrillaCartExtensions\Scripting\Application\HostCatalog;
 use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryRunLog;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -65,6 +68,32 @@ final class RouteLimitsAndFailuresTest extends TestCase
             $service->failed('shopx', 'Division by zero');
         }
         self::assertSame(PackageState::Stopped, $this->package->state());
+    }
+
+    /** What a visitor's browser says of a frame's script is to be read, and stops nothing. */
+    public function testAFramesErrorsAreKeptAFewAnHour(): void
+    {
+        $runs = new InMemoryRunLog();
+        $limits = LimitsInMemory::with(ExtensionLimits::register(...));
+        $errors = new FrameErrors($this->packages(), $runs, $limits, new ImmediateTransactions(), new MockClock('2026-12-25 12:00:00'));
+
+        $errors->report('shopx', 'TypeError: x is null', 'shopx/gift.js:12');
+        $errors->report('other', 'TypeError: x is null', 'other/gift.js:12');
+        $errors->report('shopx', '', 'shopx/gift.js:12');
+        self::assertCount(1, $runs->recent('shopx'));
+        self::assertSame([], $runs->recent('other'));
+        self::assertSame(['script shopx/gift.js:12', ExtensionRun::ERROR, 'TypeError: x is null'], [$runs->recent('shopx')[0]->what(), $runs->recent('shopx')[0]->outcome(), $runs->recent('shopx')[0]->message()]);
+
+        for ($i = 0; $i < 40; ++$i) {
+            $errors->report('shopx', "Error {$i}", '');
+        }
+        self::assertCount(5, $runs->recent('shopx'), 'one visitor pushes nothing out of the list');
+        self::assertSame(0, $this->package->failures());
+
+        $this->package->disable($this->package->createdAt());
+        $quiet = new InMemoryRunLog();
+        new FrameErrors($this->packages(), $quiet, LimitsInMemory::with(ExtensionLimits::register(...)), new ImmediateTransactions(), new MockClock())->report('shopx', 'Error', '');
+        self::assertSame([], $quiet->recent('shopx'));
     }
 
     public function testARoutesCacheAndLimitArePointedOutWhereTheyDoNothing(): void
@@ -118,7 +147,12 @@ final class RouteLimitsAndFailuresTest extends TestCase
             }
         };
 
-        return new PackageService(new class ($this->package) implements PackageRepository {
+        return new PackageService($this->packages(), new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), new MockClock('2026-11-13 12:00:00'), new NullLogger(), new ImmediateTransactions(), callers: $caller, limits: LimitsInMemory::with(ExtensionLimits::register(...)), settingRules: PlainSettingRules::make());
+    }
+
+    private function packages(): PackageRepository
+    {
+        return new class ($this->package) implements PackageRepository {
             public function __construct(private readonly Package $package) {}
 
             public function all(): array
@@ -139,7 +173,7 @@ final class RouteLimitsAndFailuresTest extends TestCase
             public function save(Package $package): void {}
 
             public function remove(Package $package): void {}
-        }, new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), new MockClock('2026-11-13 12:00:00'), new NullLogger(), new ImmediateTransactions(), callers: $caller, limits: LimitsInMemory::with(ExtensionLimits::register(...)), settingRules: PlainSettingRules::make());
+        };
     }
 
     public function caller(): ?string

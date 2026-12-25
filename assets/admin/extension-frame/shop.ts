@@ -4,8 +4,23 @@
  * adds to the cart as the shop's own buttons do, opens only pages of the site, and its notices are text. What moves
  * the shopper or fills their cart waits for something they did in the frame, which its window tells (runtime.ts).
  */
-import { attach, notOwn, ownCall, tell, type Framed } from './channel';
-import { CART_CHANGED, type CartAnswer, type FrameMessage } from './protocol';
+import {
+	attach,
+	failuresOf,
+	notOwn,
+	ownCall,
+	tell,
+	type Framed,
+} from './channel';
+import {
+	CART_CHANGED,
+	CHOICE_CHANGED,
+	type CartAnswer,
+	type FrameMessage,
+	type ShownCart,
+} from './protocol';
+import { keep, kept, type Keeps } from './kept';
+import { copy, leave, outside, save } from './reach';
 import { onSchemeChange, themeFonts, themeValues, wearing } from './theme';
 
 /** Sent on the document for a theme with a cart drawer, which opens it and stops the event. */
@@ -18,7 +33,12 @@ export type Shop = NonNullable< Window[ 'orillacart' ] >;
  * The site's address, the parts of it a frame does not open (the admin and the login page), and the theme's
  * stylesheets for content outside its own pages.
  */
-export type Site = { home: string; closed: string[]; sheets: string[] };
+export type Site = {
+	home: string;
+	closed: string[];
+	sheets: string[];
+	keeps: Keeps;
+};
 
 export type ShopFrame = {
 	element: HTMLIFrameElement;
@@ -30,6 +50,14 @@ export type ShopFrame = {
 	themed: boolean;
 	/** Whether it may fill the cart: on the checkout, only an extension granted `cart: change`. */
 	fillsCart: boolean;
+	/** Whether it may read the cart: an extension granted `cart: read` or `cart: change`. */
+	readsCart: boolean;
+	/** Whether it may keep values in the browser: an extension granted `browser: keep`. */
+	keeps: boolean;
+	/** The product whose page it is on. */
+	product: number | null;
+	/** On the checkout it leads to no other site. */
+	onCheckout: boolean;
 };
 
 /**
@@ -95,6 +123,37 @@ async function add( shop: Shop, item: unknown ): Promise< CartAnswer > {
 			};
 }
 
+async function show( shop: Shop ): Promise< ShownCart > {
+	const result = await shop.api< ShownCart >( 'GET', '/cart' );
+	if ( ! result.ok ) {
+		throw new Error( result.message );
+	}
+	const { items, subtotal, currency, orderable, lines } = result.data;
+	return {
+		items,
+		subtotal,
+		currency,
+		orderable,
+		// By name: the shop's own answer also has what the shopper wrote on an item, which is not the extension's to see.
+		lines: lines.map( ( line ) => ( {
+			id: line.id,
+			type: line.type,
+			product_id: line.product_id,
+			variation_id: line.variation_id,
+			sku: line.sku,
+			name: line.name,
+			quantity: line.quantity,
+			unit_price: line.unit_price,
+			total: line.total,
+			changeable:
+				( line as { quantity_changeable?: boolean } )
+					.quantity_changeable ?? false,
+			removable: line.removable,
+			problem: line.problem,
+		} ) ),
+	};
+}
+
 function notice( frame: ShopFrame, text: string, tone: string ): void {
 	const last = frame.element.previousElementSibling;
 	const box =
@@ -116,7 +175,51 @@ function notice( frame: ShopFrame, text: string, tone: string ): void {
 	box.textContent = line;
 }
 
+/** The frames answered on this page, each with whose it is and how much it told lately. */
+const attached = new Map<
+	Framed,
+	{ extension: string; since: number; told: number }
+>();
+const LONGEST_TOLD = 20000;
+const MOST_TOLD = 50;
+const TOLD_WITHIN = 1000;
+
+/**
+ * Tells the extension's other frames on the page what one of them says.
+ *
+ * @param from      The frame.
+ * @param extension Whose it is.
+ * @param data      What it says, as JSON has it.
+ */
+function passOn( from: Framed, extension: string, data: unknown ): number {
+	const text = JSON.stringify( data ?? null );
+	const own = attached.get( from );
+	if ( ! own || text.length > LONGEST_TOLD ) {
+		throw new Error(
+			`A frame tells the others at most ${ LONGEST_TOLD } characters at once.`
+		);
+	}
+	if ( Date.now() - own.since > TOLD_WITHIN ) {
+		own.since = Date.now();
+		own.told = 0;
+	}
+	if ( ++own.told > MOST_TOLD ) {
+		throw new Error(
+			`A frame tells the others at most ${ MOST_TOLD } things a second.`
+		);
+	}
+	const others = Array.from( attached ).filter(
+		( [ framed, other ] ) =>
+			framed !== from && other.extension === extension
+	);
+	others.forEach( ( [ framed ] ) =>
+		tell( framed, { said: { data: JSON.parse( text ) as unknown } } )
+	);
+	return others.length;
+}
+
 async function answer(
+	framed: Framed,
 	frame: ShopFrame,
 	message: FrameMessage,
 	shop: Shop,
@@ -145,6 +248,13 @@ async function answer(
 				);
 			}
 			return add( shop, message.payload );
+		case 'cart.show':
+			if ( ! frame.readsCart ) {
+				throw new Error(
+					'A frame reads the cart only with needs: { cart: read }.'
+				);
+			}
+			return show( shop );
 		case 'cart.open':
 			return ! document.dispatchEvent(
 				new CustomEvent( OPEN_MINI_CART, { cancelable: true } )
@@ -157,13 +267,49 @@ async function answer(
 			);
 			return null;
 		case 'navigate': {
-			const url = siteUrl( String( message.payload?.url ?? '' ), site );
+			const asked = String( message.payload?.url ?? '' );
+			const url = siteUrl( asked, site );
 			if ( url === null ) {
-				throw new Error( 'A frame opens only pages of this site.' );
+				const elsewhere = outside( asked );
+				if (
+					elsewhere === null ||
+					( frame.onCheckout && elsewhere.startsWith( 'https:' ) )
+				) {
+					throw new Error( 'A frame opens only pages of this site.' );
+				}
+				leave( elsewhere, frame.name || frame.extension );
+				return null;
 			}
 			window.location.assign( url );
 			return null;
 		}
+		case 'keep':
+		case 'kept': {
+			// Never on the checkout, where a script written for every page is told so.
+			if ( frame.onCheckout ) {
+				return message.kind === 'kept' ? null : false;
+			}
+			if ( ! frame.keeps ) {
+				throw new Error(
+					'A frame keeps values only with needs: { browser: keep }.'
+				);
+			}
+			if ( message.kind === 'kept' ) {
+				return kept(
+					frame.extension,
+					site.keeps,
+					message.payload?.name
+				);
+			}
+			const { name, value } = message.payload ?? {};
+			return keep( frame.extension, site.keeps, name, value );
+		}
+		case 'copy':
+			return copy( message.payload?.text );
+		case 'save':
+			return save( message.payload );
+		case 'frames.tell':
+			return passOn( framed, frame.extension, message.payload?.data );
 		default:
 			throw new Error( 'Unknown call.' );
 	}
@@ -184,10 +330,26 @@ export function attachToShop(
 	const framed: Framed = {
 		element: frame.element,
 		page: frame.themed ? wearing( frame.page, site.sheets ) : frame.page,
-		answer: ( message ) => answer( frame, message, shop, site ),
+		// It shows now: what stood in its place goes (PLAN 1424).
+		fitted: () => {
+			const before = frame.element.previousElementSibling;
+			if ( before?.matches( '[data-orillacart-meanwhile]' ) ) {
+				before.remove();
+			}
+		},
+		answer: ( message ) => answer( framed, frame, message, shop, site ),
+		failed: ( failed ) =>
+			void shop.api( 'POST', failuresOf( frame.extension ), failed ),
 	};
+	const { product } = frame;
+	const chosen = () =>
+		product === null ? {} : { choice: shop.choiceOf( product ) };
+	framed.greet = () => ( {
+		...( frame.themed ? { theme: themeValues( frame.element ) } : {} ),
+		...chosen(),
+	} );
+	const choosing = (): void => tell( framed, chosen() );
 	if ( frame.themed ) {
-		framed.greet = () => ( { theme: themeValues( frame.element ) } );
 		// After the frame shows: a font comes when it comes, as in any page.
 		framed.greeted = () =>
 			void document.fonts.ready
@@ -199,9 +361,15 @@ export function attachToShop(
 	}
 	const heard = (): void => tell( framed, { cartChanged: true } );
 	document.addEventListener( CART_CHANGED, heard );
+	if ( product !== null ) {
+		document.addEventListener( CHOICE_CHANGED, choosing );
+	}
+	attached.set( framed, { extension: frame.extension, since: 0, told: 0 } );
 	const release = attach( framed );
 	return () => {
+		attached.delete( framed );
 		document.removeEventListener( CART_CHANGED, heard );
+		document.removeEventListener( CHOICE_CHANGED, choosing );
 		release();
 	};
 }

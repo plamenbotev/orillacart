@@ -244,6 +244,18 @@ The script language's reference for whoever writes an extension: every host func
 
 - Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
 
+### `GET /addons/extensions/shopper-values`
+
+What extensions may keep in shoppers' browsers.
+
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
+
+### `PUT /addons/extensions/shopper-values`
+
+Chooses what extensions may keep in shoppers' browsers.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+
 ### `POST /addons/extensions/upload`
 
 Installs an extension from a zip of its files, sent as the form's field "file": the .ocs scripts, templates/….html and .md files, at the zip's root or in one folder, with an optional extension.json (the id, name, version and translations an export writes). It is a draft. An installed one with the zip's id is replaced only through POST /addons/extensions/{id}/upload. Answers the extension and the zip's files that are not an extension's, which were left out.
@@ -357,6 +369,12 @@ Writes one file of an extension (a script ending in .ocs, or a template under te
 Removes one file of an extension; the files before are kept as a version, and an enabled extension runs its old files until enabled again.
 
 - Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+
+### `POST /addons/extensions/{id}/frame-errors`
+
+From a visitor's browser: what it says is kept to be read, and whether it was kept is told nobody.
+
+- Who: anyone; needs a nonce (not with an API key); at most 1200 every ten minutes from each address
 
 ### `POST /addons/extensions/{id}/preview`
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCartExtensions\Tests\Integration;
 
 use OrillaCart\Tests\Integration\RestTestCase;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionShopperValues;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\TransientExtensionCache;
 use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
 use Symfony\Component\Clock\NativeClock;
@@ -783,6 +784,23 @@ final class PackagesRestTest extends RestTestCase
         self::assertArrayHasKey('{{#items}}…{{/items}}', self::assoc($reference['templates']), 'the tags of an extension\'s templates');
         self::assertArrayNotHasKey('template_sandbox', $reference);
         self::assertStringStartsWith('# Writing extension scripts', self::string($this->data($this->request('GET', '/addons/extensions/script-guide'))['markdown']));
+    }
+
+    /** PLAN 1427: the visitor is asked until the owner chooses otherwise. */
+    public function testTheOwnerChoosesWhatExtensionsKeepInShoppersBrowsers(): void
+    {
+        $path = '/addons/extensions/shopper-values';
+        delete_option(OptionShopperValues::OPTION);
+        try {
+            self::assertSame(['keep' => 'agreed'], $this->data($this->request('GET', $path)));
+            self::assertSame(['keep' => 'never'], $this->data($this->request('PUT', $path, ['keep' => 'never'], nonce: true)));
+            self::assertSame(['keep' => 'never'], $this->data($this->request('GET', $path)));
+            self::assertSame(422, $this->request('PUT', $path, ['keep' => 'sometimes'], nonce: true)->get_status());
+            $this->actAs('subscriber');
+            self::assertSame(403, $this->request('PUT', $path, ['keep' => 'always'], nonce: true)->get_status());
+        } finally {
+            delete_option(OptionShopperValues::OPTION);
+        }
     }
 
     public function testAnExtensionMustDeclareWhatItNeedsAndTheManagerMustGrantIt(): void

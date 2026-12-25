@@ -3,30 +3,41 @@
  * which has no window, no document and no address to move, draws what the worker asks and the list allows, tells it
  * what the visitor does, and passes its calls to the shop's page, which checks and answers them.
  */
-import { drawing, type Drawing } from './draw';
+import { drawing, TooMuch, type Drawing } from './draw';
 import { watching } from './embeds';
 import { acts, hearing } from './events';
+import { fitting } from './fit';
+import { layout } from './layout';
+import { preventing } from './prevent';
 import {
 	CART_CHANGED,
+	CHOICE_CHANGED,
 	FROM_FRAME,
 	FROM_HOST,
 	KEY_META,
 	THEME_NAMES,
+	TOLD,
 	type FrameMessage,
 	type FromPage,
 	type HostMessage,
 	type Request,
+	type Seen,
 	type ShopPage,
 } from './protocol';
-import { broughtScripts, type Script } from './scripts';
-import type {
-	FromWorker,
-	Happened,
-	LocalRequest,
-	Read,
-	Size,
-	Start,
-	ToWorker,
+import { broughtScripts, inOne, lineIn, placeOf, type Script } from './scripts';
+import type { ShopSettings } from './words';
+import {
+	BODY,
+	ROOT,
+	type Drawn,
+	type FromWorker,
+	type Happened,
+	type LocalRequest,
+	type Sight,
+	type Size,
+	type Start,
+	type Step,
+	type ToWorker,
 } from './wire';
 
 /** What the shop's page puts in the frame's document. */
@@ -39,8 +50,13 @@ type Given = {
 	missing?: string;
 	/** The shop's page it is on; none in the admin. */
 	page?: ShopPage;
+	shop: ShopSettings;
+	/** Something of the page's stands in its place until its scripts ran (PLAN 1424). */
+	waits?: boolean;
 	/** Said when the extension's script does not start. */
 	broken: string;
+	/** Said when it asked for more than a frame may hold, and was stopped. */
+	stopped: string;
 };
 
 /** The calls the worker may pass to the shop's page. */
@@ -51,17 +67,36 @@ const PASSED = [
 	'media',
 	'cart.add',
 	'cart.open',
+	'cart.show',
+	'keep',
+	'kept',
+	'copy',
+	'save',
+	'frames.tell',
 	'block.get',
 	'block.set',
 ];
 
-/** On the shop's pages, those of them that move the shopper or fill their cart: only after they did something here. */
-const AFTER_ACT = [ 'navigate', 'cart.add', 'cart.open' ];
+/** Those of them that move the visitor, open something over the page or fill their cart: only after they did something here. */
+const AFTER_ACT = [
+	'navigate',
+	'media',
+	'cart.add',
+	'cart.open',
+	'copy',
+	'save',
+];
+
+/** Calls on their way at once: past them a call is refused, not kept. */
+const MOST_WAITING = 100;
 
 // The frame's key, taken out of the page first, and a channel of this page's own: the shop's page answers only
 // through it (PLAN 968, 974). The worker is given neither.
 const keyHolder = document.querySelector( `meta[name="${ KEY_META }"]` );
-const key = keyHolder?.getAttribute( 'content' ) ?? '';
+// Beside it, the address of the page the frame is in: its messages go to no other.
+const [ key = '', page = '' ] = (
+	keyHolder?.getAttribute( 'content' ) ?? ''
+).split( ' ' );
 keyHolder?.remove();
 const given = JSON.parse(
 	document.getElementById( 'orillacart-frame' )?.textContent ?? '{}'
@@ -116,9 +151,20 @@ port.onmessage = ( event: MessageEvent ) => {
 		if ( told.cartChanged ) {
 			tell( { happened: windowEvent( CART_CHANGED ) } );
 		}
+		if ( told.said ) {
+			tell( { happened: windowEvent( TOLD, told.said ) } );
+		}
+		if ( told.choice !== undefined ) {
+			tell( {
+				happened: windowEvent( CHOICE_CHANGED, {
+					choice: told.choice,
+				} ),
+			} );
+		}
 		ready = true;
 		queued.splice( 0 ).forEach( post );
-		height();
+		fit.changed();
+		fit.again();
 		return;
 	}
 	waiting.get( message.id )?.( message );
@@ -127,24 +173,53 @@ port.onmessage = ( event: MessageEvent ) => {
 // Past the frame around this one, which has no script (enclosed(), channel.ts), to the shop's page.
 window.parent.parent.postMessage(
 	{ source: FROM_FRAME, id: 0, kind: 'hello', payload: null, key },
-	'*',
+	page,
 	[ port2 ]
 );
 
-// The frame is as tall as what it shows.
-function height(): void {
-	if ( ready ) {
-		post( {
-			source: FROM_FRAME,
-			id: 0,
-			kind: 'height',
-			payload: Math.ceil(
-				document.documentElement.getBoundingClientRect().height
-			),
-		} );
+/** Until its scripts ran, a frame with something in its place says no height: it would take the place over empty. */
+let held = given.waits === true && brought !== null;
+function show(): void {
+	if ( held ) {
+		held = false;
+		fit.again();
 	}
 }
-new ResizeObserver( height ).observe( document.documentElement );
+
+const fit = fitting( document, window, ( height ) => {
+	// Said again once the page listens.
+	if ( ready && ! held ) {
+		post( { source: FROM_FRAME, id: 0, kind: 'height', payload: height } );
+	}
+} );
+const watched = new ResizeObserver( fit.changed );
+watched.observe( document.documentElement );
+watched.observe( document.body );
+for ( const type of [ 'toggle', 'transitionend', 'animationend', 'load' ] ) {
+	document.addEventListener( type, fit.changed, true );
+}
+
+/** The dialog over the rest, which stands where the visitor looks and not in the middle of a frame taller than that. */
+let dialog: Element | null = null;
+
+function placeDialog(): void {
+	const open = document.querySelector( 'dialog:modal' );
+	if ( open && open !== dialog ) {
+		const mine = next++;
+		waiting.set( mine, ( { value } ) => {
+			const { top, height } = value as Seen;
+			const { style } = document.documentElement;
+			style.setProperty( '--oc-screen-top', `${ Number( top ) }px` );
+			style.setProperty(
+				'--oc-screen-height',
+				`${ Number( height ) }px`
+			);
+			fit.changed();
+		} );
+		post( { source: FROM_FRAME, id: mine, kind: 'seen', payload: null } );
+	}
+	dialog = open;
+}
 
 const size = (): Size => ( {
 	width: window.innerWidth,
@@ -165,28 +240,38 @@ function windowEvent(
 	return { type, target: 0, bubbles: false, fields, states: [] };
 }
 
+let numbered = ROOT;
+
 /**
  * The screen's HTML as the browser reads it, in a document that runs and loads nothing.
  *
  * @param node A part of it.
  */
-function read( node: Node ): Read[] {
+function read( node: Node ): Drawn[] {
 	if ( node instanceof Text ) {
-		return [ node.data ];
+		return [ { id: ++numbered, text: node.data } ];
 	}
 	if ( ! ( node instanceof Element ) ) {
 		return [];
 	}
-	const inside = node instanceof HTMLTemplateElement ? node.content : node;
 	return [
 		{
+			id: ++numbered,
 			name: node.localName,
 			...( node instanceof SVGElement ? { svg: true } : {} ),
 			attributes: Array.from( node.attributes, ( { name, value } ) => [
 				name,
 				value,
 			] ),
-			children: Array.from( inside.childNodes ).flatMap( read ),
+			values: [],
+			children: Array.from( node.childNodes ).flatMap( read ),
+			...( node instanceof HTMLTemplateElement
+				? {
+						within: Array.from( node.content.childNodes ).flatMap(
+							read
+						),
+					}
+				: {} ),
 		},
 	];
 }
@@ -198,38 +283,62 @@ function absent(): string {
 	return line.outerHTML;
 }
 
-function start(): Worker {
+const written = ( { attributes }: Element ): Array< [ string, string ] > =>
+	Array.from( attributes, ( { name, value } ) => [ name, value ] );
+
+/**
+ * Draws a batch, and what follows from it.
+ *
+ * @param steps The batch.
+ */
+function take( steps: Step[] ): void {
+	drawn.take( steps );
+	embeds();
+	prevented();
+	placeDialog();
+	fit.changed();
+	lies.changed();
+}
+
+/**
+ * Draws the screen's HTML, before the extension's scripts are there.
+ */
+function first(): Drawn[] {
 	const screen = new DOMParser().parseFromString(
 		brought ? given.screen : absent(),
 		'text/html'
 	);
-	const scripts = brought ?? [];
+	const parts = [
+		...Array.from( screen.head.childNodes ),
+		...Array.from( screen.body.childNodes ),
+	].flatMap( read );
+	take(
+		parts.map( ( node, at ) => ( { do: 'insert', into: BODY, at, node } ) )
+	);
+	return parts;
+}
+
+/**
+ * Starts the extension's scripts.
+ *
+ * @param screen What is drawn.
+ */
+function start( screen: Drawn[] ): Worker {
 	const begin: Start = {
 		page: given.page ?? null,
-		screen: [
-			...Array.from( screen.head.childNodes ),
-			...Array.from( screen.body.childNodes ),
-		].flatMap( read ),
-		body: Array.from( document.body.attributes, ( { name, value } ) => [
-			name,
-			value,
-		] ),
-		size: size(),
+		shop: given.shop,
+		screen,
+		measured: lies.told( true ),
+		root: written( document.documentElement ),
+		body: written( document.body ),
+		size: { ...size(), features: lies.features() },
 	};
 	// One worker of the shop's document and then the extension's scripts. The frame's policy lets a page's script
 	// come only from the shop's two files, so nothing of an extension's can run in this window.
 	const url = URL.createObjectURL(
-		new Blob(
-			[
-				`importScripts(${ JSON.stringify( given.worker ) });\n`,
-				`orillacartStart(${ JSON.stringify( begin ) });\n`,
-				...scripts.map( ( { code } ) => `${ code }\n;\n` ),
-				`//# sourceURL=${ scripts
-					.map( ( { name } ) => name.replace( /[^\w./-]/g, '' ) )
-					.join( '+' ) }\n`,
-			],
-			{ type: 'text/javascript' }
-		)
+		new Blob( inOne( given.worker, begin, brought ?? [] ), {
+			type: 'text/javascript',
+		} )
 	);
 	return new Worker( url );
 }
@@ -237,27 +346,90 @@ function start(): Worker {
 const embeds = watching( ( payload ) =>
 	post( { source: FROM_FRAME, id: 0, kind: 'embeds', payload } )
 );
+const prevented = preventing( document );
 const acted = acts( window );
-const worker = start();
 let begun = false;
+/** Whether the worker tells of its mistakes itself: not when the script could not be read at all. */
+let tells = false;
 
-const tell = ( message: ToWorker, transfer: Transferable[] = [] ): void =>
-	worker.postMessage( message, transfer );
+let worker: Worker | null = null;
+/** What happened before the worker was there to hear it. */
+const early: ToWorker[] = [];
+
+function tell( message: ToWorker, transfer: Transferable[] = [] ): void {
+	if ( worker ) {
+		worker.postMessage( message, transfer );
+	} else {
+		early.push( message );
+	}
+}
+/** How the parts lie now, before what the worker is told next. */
+const tellLayout = (): void => {
+	// What it starts with has the first of it.
+	const measured = worker && lies.told();
+	if ( measured ) {
+		tell( { told: { measured } } );
+	}
+};
 
 const drawn: Drawing = drawing(
 	document,
 	( type ) => heard.listen( type ),
-	( form, by ) => heard.submit( form, by )
+	( form, by ) => heard.submit( form, by ),
+	Boolean( given.page ),
+	( asked ) => {
+		if ( asked.do === 'look' ) {
+			lies.look( asked.id, asked.what, asked.name );
+		} else if ( asked.do === 'watch' ) {
+			lies.watch( asked );
+		} else {
+			lies.unwatch( asked.by, asked.id );
+		}
+	}
+);
+const lies = layout(
+	document,
+	( id ) => drawn.node( id ),
+	( node ) => drawn.idOf( node as Node ),
+	( brought ?? [] ).map( ( { code } ) => code ).join( '\n' ),
+	( measured ) => tell( { told: { measured } } ),
+	( by: number, entries: Sight[] ) => {
+		tellLayout();
+		tell( { told: { observed: { by, entries } } } );
+	},
+	( features ) => tell( { told: { features } } )
 );
 const heard = hearing(
 	document,
 	() => drawn,
-	( happened ) => tell( { happened } )
+	( happened ) => {
+		tellLayout();
+		tell( { happened } );
+	}
 );
 
-window.addEventListener( 'resize', () =>
-	tell( { happened: windowEvent( 'resize', size() ) } )
-);
+// The page around hears no key pressed here: a dialog of its own around the frame would stay open.
+window.addEventListener( 'keydown', ( event ) => {
+	if (
+		event.isTrusted &&
+		event.key === 'Escape' &&
+		! event.isComposing &&
+		! document.querySelector( 'dialog:modal, :popover-open' )
+	) {
+		post( {
+			source: FROM_FRAME,
+			id: 0,
+			kind: 'escape',
+			payload: null,
+		} );
+	}
+} );
+
+window.addEventListener( 'resize', () => {
+	fit.resized();
+	tellLayout();
+	tell( { happened: windowEvent( 'resize', size() ) } );
+} );
 
 function local( id: number, request: LocalRequest ): boolean {
 	const node = drawn.node( Number( request.payload ) );
@@ -313,15 +485,76 @@ function pass( id: number, request: Request ): void {
 	post( { ...request, source: FROM_FRAME, id: mine } );
 }
 
-worker.onmessage = ( event: MessageEvent ) => {
-	begun = true;
+/**
+ * A line of the shop's in the frame, in place of what the extension drew.
+ *
+ * @param text What it says.
+ */
+function say( text: string ): void {
+	const line = document.createElement( 'p' );
+	line.textContent = text;
+	document.body.replaceChildren( line );
+	fit.changed();
+	show();
+}
+
+/**
+ * Tells the page of a mistake in the extension's script, for who writes it.
+ *
+ * @param text What the browser says of it.
+ * @param line The line of the worker's file.
+ */
+function failed( text: string, line: number ): void {
+	post( {
+		source: FROM_FRAME,
+		id: 0,
+		kind: 'failed',
+		payload: {
+			message: text.slice( 0, 500 ),
+			place: placeOf( brought ?? [], line ),
+		},
+	} );
+}
+
+function hearWorker( event: MessageEvent ): void {
 	const message = event.data as Partial<
 		Extract< FromWorker, { ask: number } > &
-			Extract< FromWorker, { steps: unknown } >
+			Extract< FromWorker, { steps: unknown } > &
+			Extract< FromWorker, { show: number } > &
+			Extract< FromWorker, { ran: true } > &
+			Extract< FromWorker, { failed: unknown } >
 	> | null;
 	if ( Array.isArray( message?.steps ) ) {
-		drawn.take( message.steps );
-		embeds();
+		begun = true;
+		try {
+			take( message.steps );
+		} catch ( error ) {
+			if ( ! ( error instanceof TooMuch ) ) {
+				throw error;
+			}
+			worker?.terminate();
+			say( given.stopped );
+		}
+		return;
+	}
+	if ( message?.picture instanceof ImageBitmap ) {
+		const canvas = drawn.node( Number( message.show ) );
+		if ( canvas instanceof HTMLCanvasElement ) {
+			canvas
+				.getContext( 'bitmaprenderer' )
+				?.transferFromImageBitmap( message.picture );
+		}
+		return;
+	}
+	if ( message?.failed ) {
+		tells = true;
+		const { text, stack } = message.failed;
+		failed( String( text ), lineIn( brought ?? [], String( stack ) ) );
+		return;
+	}
+	begun = true;
+	if ( message?.ran ) {
+		show();
 		return;
 	}
 	const { ask, request } = message ?? {};
@@ -333,13 +566,14 @@ worker.onmessage = ( event: MessageEvent ) => {
 			if ( ! PASSED.includes( request.kind ) ) {
 				throw new Error( 'Unknown call.' );
 			}
-			if (
-				given.page &&
-				AFTER_ACT.includes( request.kind ) &&
-				! acted()
-			) {
+			if ( waiting.size >= MOST_WAITING ) {
 				throw new Error(
-					'A frame does this only right after the shopper clicks or types in it.'
+					'Too many calls are waiting for their answers.'
+				);
+			}
+			if ( AFTER_ACT.includes( request.kind ) && ! acted() ) {
+				throw new Error(
+					'A frame does this only right after a click or a key in it.'
 				);
 			}
 			pass( ask, {
@@ -354,13 +588,30 @@ worker.onmessage = ( event: MessageEvent ) => {
 			error: error instanceof Error ? error.message : 'Refused.',
 		} );
 	}
-};
+}
 
 // A script with a mistake in its writing runs nothing at all, the screen's HTML included: say so in its place.
-worker.onerror = ( event ) => {
+function hearMistake( event: ErrorEvent ): void {
 	if ( ! begun ) {
-		const line = document.createElement( 'p' );
-		line.textContent = `${ given.broken } ${ event.message ?? '' }`;
-		document.body.appendChild( line );
+		say( `${ given.broken } ${ event.message ?? '' }` );
+		if ( ! tells ) {
+			failed( event.message ?? '', event.lineno );
+		}
 	}
+}
+
+const screen = first();
+/** The browser may start a frame before the page around it has given it its size: by the next time it paints, it has. */
+const IN_A_MOMENT = 100;
+const begin = (): void => {
+	if ( worker ) {
+		return;
+	}
+	worker = start( screen );
+	worker.onmessage = hearWorker;
+	worker.onerror = hearMistake;
+	early.splice( 0 ).forEach( ( message ) => tell( message ) );
 };
+requestAnimationFrame( () => setTimeout( begin ) );
+// One out of sight is not painted.
+setTimeout( begin, IN_A_MOMENT );

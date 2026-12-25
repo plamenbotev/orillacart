@@ -20,8 +20,19 @@ function notDone( message: FrameMessage ): string {
 			return __( 'call one of its own routes', 'orillacart' );
 		case 'cart.add':
 			return __( 'put a product in the cart', 'orillacart' );
+		case 'cart.show':
+			return __( 'read the cart', 'orillacart' );
 		case 'cart.open':
 			return __( 'open the cart', 'orillacart' );
+		case 'copy':
+			return __( 'copy a text', 'orillacart' );
+		case 'save':
+			return __( 'save a file', 'orillacart' );
+		case 'frames.tell':
+			return __( 'tell its other frames', 'orillacart' );
+		case 'keep':
+		case 'kept':
+			return __( 'keep a value in the browser', 'orillacart' );
 		case 'navigate':
 			return __( 'open another page', 'orillacart' );
 		case 'media':
@@ -64,7 +75,7 @@ async function answer(
 }
 
 /** A line under the frame: a notice of the view's own, or what it asked for and did not get. */
-export type Said = { kind: 'notice' | 'not-done'; text: string };
+export type Said = { kind: 'notice' | 'not-done' | 'failed'; text: string };
 
 /**
  * Answers a preview's frame, until it is let go.
@@ -72,15 +83,20 @@ export type Said = { kind: 'notice' | 'not-done'; text: string };
  * @param element The frame, empty.
  * @param page    Its document.
  * @param said    Hears what the frame says and asks for.
+ * @param escaped Called when Escape is pressed in the frame.
  */
 export function preview(
 	element: HTMLIFrameElement,
 	page: string,
-	said: ( line: Said ) => void
+	said: ( line: Said ) => void,
+	escaped?: () => void
 ): () => void {
 	return attach( {
 		element,
 		page,
 		answer: ( message ) => answer( message, said ),
+		failed: ( { message, place } ) =>
+			said( { kind: 'failed', text: `${ message } (${ place })` } ),
+		...( escaped ? { escaped } : {} ),
 	} );
 }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Packages\Application;
 
+use OrillaCartExtensions\Packages\Application\Dto\ShownFrame;
+
 /**
  * An extension's screen in the admin, or its part of a page of the shop, in a frame of its own (design 83): its scripts run in a worker there, with no
  * page and no origin of the site's, and reach the page only through the bridge, whose every message the page's side
@@ -13,6 +15,9 @@ interface ExtensionFrames
 {
     /** Loads the admin's side of the frames on the screen being shown. */
     public function enqueue(): void;
+
+    /** Loads in the block editor what draws the frames of the blocks being edited. */
+    public function enqueueInTheEditor(): void;
 
     /**
      * The frame, ready to print.
@@ -27,13 +32,9 @@ interface ExtensionFrames
     /**
      * A frame on one of the shop's pages, ready to print: started when the shopper comes near it. Nothing on a
      * payment or an account page, where a frame could ask for what those pages ask for; on the checkout only for an
-     * extension granted it, under its name (design 87); in the editor, its name in its place.
-     *
-     * @param string       $html  as render()'s
-     * @param list<string> $files as render()'s
-     * @param bool         $themed whether it looks as the page around it does: the theme's styles, colours and fonts
+     * extension granted it, under its name (design 87); in the block editor, a preview that does nothing.
      */
-    public function shown(string $extension, string $html, string $title, string $name, array $files, bool $themed = true): string;
+    public function shown(string $extension, ShownFrame $frame): string;
 
     /** Where a view stands, for its preview: a page of the shop, a screen of the admin, an email. */
     public const string ON_THE_SHOP = 'shop';

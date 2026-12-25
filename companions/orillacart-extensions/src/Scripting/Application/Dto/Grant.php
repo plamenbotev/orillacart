@@ -17,6 +17,9 @@ final readonly class Grant
     /** Before a host the extension shows pages, pictures and films of and links to: `embed:maps.example`. */
     private const string EMBED = 'embed:';
 
+    /** Before one of those whose pages may send forms and open windows: `embed_forms:booking.example`. */
+    private const string EMBED_FORMS = 'embed_forms:';
+
     /** The name its records, and its fields on the shop's, are kept under: its own, or a test's, which starts empty. */
     public string $keeps;
 
@@ -86,10 +89,32 @@ final readonly class Grant
      */
     public static function embedsIn(array $permissions): array
     {
+        return self::hostsIn(self::EMBED, $permissions);
+    }
+
+    /**
+     * Those of them whose pages may also send forms and open windows, as a sign-in or a booking does.
+     *
+     * @param list<string> $permissions
+     *
+     * @return list<string> hosts, in lower case
+     */
+    public static function embedFormsIn(array $permissions): array
+    {
+        return self::hostsIn(self::EMBED_FORMS, $permissions);
+    }
+
+    /**
+     * @param list<string> $permissions
+     *
+     * @return list<string>
+     */
+    private static function hostsIn(string $area, array $permissions): array
+    {
         $hosts = [];
         foreach ($permissions as $permission) {
-            if (str_starts_with($permission, self::EMBED)) {
-                $hosts[] = strtolower(substr($permission, \strlen(self::EMBED)));
+            if (str_starts_with($permission, $area)) {
+                $hosts[] = strtolower(substr($permission, \strlen($area)));
             }
         }
 

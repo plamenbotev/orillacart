@@ -143,14 +143,102 @@ export function startAddToCart(): void {
 	document.addEventListener( DRAWN, bindAll );
 }
 
+/** Sent on the document when the shopper chose otherwise in a product's form: a variation, an option, how many. */
+export const CHOICE_CHANGED = 'orillacart:choice-changed';
+
+/** What is chosen in a product's form, as the cart's API takes it; the answers to its questions are the shopper's own. */
+export type Choice = {
+	product_id: number;
+	/** The variation the options make, once every choice is made. */
+	variation_id: number | null;
+	option_ids: number[];
+	bundle_choices: number[];
+	quantity: number;
+};
+
+/**
+ * What the shopper chose in the page's form for a product; null where the page has none. A card of the product may
+ * stand beside its own form, with nothing to choose in it: it answers only where it is alone.
+ *
+ * @param product The product.
+ */
+export function choiceOf( product: number ): Choice | null {
+	const forms = Array.from(
+		document.querySelectorAll< HTMLFormElement >(
+			'form[data-orillacart-add-to-cart]'
+		)
+	).filter(
+		( candidate ) =>
+			candidate.querySelector< HTMLInputElement >( '[name="product_id"]' )
+				?.value === String( product )
+	);
+	const form =
+		forms.find( ( own ) => own.closest( '.orillacart-product--form' ) ) ??
+		forms[ 0 ];
+	if ( ! form ) {
+		return null;
+	}
+	const {
+		option_ids: options = [],
+		bundle_choices: bundle = [],
+		quantity,
+	} = formBody( form, {
+		lists: [ 'option_ids', 'bundle_choices' ],
+		numbers: [ 'quantity' ],
+	} );
+	const ids = ( list: unknown ): number[] =>
+		( Array.isArray( list ) ? list : [] )
+			.map( Number )
+			.filter( ( id ) => id > 0 );
+	return {
+		product_id: product,
+		variation_id: variationOf( form, variationsOf( form ) )?.id ?? null,
+		option_ids: ids( options ),
+		bundle_choices: ids( bundle ),
+		quantity: Number( quantity ) || 1,
+	};
+}
+
+const variationsOf = ( form: HTMLFormElement ): Variation[] =>
+	JSON.parse( form.dataset.variations ?? '[]' ) as Variation[];
+
+const attributesOf = ( form: HTMLFormElement ): HTMLElement[] =>
+	Array.from(
+		form.querySelectorAll< HTMLElement >( '[data-orillacart-option]' )
+	);
+
+const chosenIn = ( form: HTMLFormElement ): number[] =>
+	attributesOf( form )
+		.map( chosenOption )
+		.filter( ( id ) => id > 0 )
+		.sort( ( a, b ) => a - b );
+
+/**
+ * The variation the chosen options make.
+ *
+ * @param form       The add-to-cart form.
+ * @param variations The product's variations.
+ */
+function variationOf(
+	form: HTMLFormElement,
+	variations: Variation[]
+): Variation | undefined {
+	const chosen = chosenIn( form );
+	return variations.find(
+		( candidate ) =>
+			candidate.option_ids.length === chosen.length &&
+			candidate.option_ids.every(
+				( id, index ) => id === chosen[ index ]
+			)
+	);
+}
+
 export function bindAddToCart( form: HTMLFormElement ): void {
 	if ( bound.has( form ) ) {
 		return;
 	}
 	bound.add( form );
-	const variations = JSON.parse(
-		form.dataset.variations ?? '[]'
-	) as Variation[];
+	const variations = variationsOf( form );
 	const gallery = bindGallery( productParts( form ) );
 	if ( variations.length > 0 ) {
 		form.addEventListener( 'change', () =>
@@ -170,6 +258,13 @@ export function bindAddToCart( form: HTMLFormElement ): void {
 			}
 		} );
 		void showBundle( form, bundle );
+	}
+
+	// After the form shows it.
+	for ( const type of [ 'change', 'input' ] ) {
+		form.addEventListener( type, () =>
+			document.dispatchEvent( new CustomEvent( CHOICE_CHANGED ) )
+		);
 	}
 
 	bindConditions( form );
@@ -418,23 +513,12 @@ function showVariation(
 	variations: Variation[],
 	gallery: Gallery | null
 ): void {
-	const attributes = Array.from(
-		form.querySelectorAll< HTMLElement >( '[data-orillacart-option]' )
-	);
-	const chosen = attributes
-		.map( chosenOption )
-		.filter( ( id ) => id > 0 )
-		.sort( ( a, b ) => a - b );
+	const attributes = attributesOf( form );
+	const chosen = chosenIn( form );
 	attributes.forEach( ( attribute ) =>
 		markGone( attribute, attributes, variations )
 	);
-	const variation = variations.find(
-		( candidate ) =>
-			candidate.option_ids.length === chosen.length &&
-			candidate.option_ids.every(
-				( id, index ) => id === chosen[ index ]
-			)
-	);
+	const variation = variationOf( form, variations );
 	const product = form.closest( '.orillacart-product' );
 	const button = form.querySelector< HTMLButtonElement >(
 		'button[type="submit"]'

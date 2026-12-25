@@ -19,7 +19,7 @@ $configuration = new Configuration()
     ->addPathToScan(__DIR__ . '/network.php', isDev: false)
     // WordPress's classes, and those of what a site may run beside it (WP-CLI, HyperDB, LudicrousDB), come with
     // the site, not with Composer; GdImage and Transliterator are used only where the extension is there.
-    ->ignoreUnknownClassesRegex('~^(WP_|(Plugin|Theme)_Upgrader$|wpdb$|hyperdb$|LudicrousDB$|WpOrg\\\\|mysqli|GdImage$|Transliterator$|Factory$)~')
+    ->ignoreUnknownClassesRegex('~^(WP$|WP_|(Plugin|Theme)_Upgrader$|wpdb$|hyperdb$|LudicrousDB$|WpOrg\\\\|mysqli|GdImage$|Transliterator$|Factory$)~')
     // The container's configurator functions are loaded by its loader, not by the autoloader.
     ->ignoreUnknownFunctionsRegex('~^(WP_CLI|Symfony\\\\Component\\\\DependencyInjection\\\\Loader\\\\Configurator)\\\\~')
     // PHP's extensions are left out: the analyser sees only those the PHP it runs on has loaded, so the same

@@ -13,6 +13,7 @@ use OrillaCart\Extension\Rest\Route;
 use OrillaCartExtensions\Packages\Application\Captures;
 use OrillaCartExtensions\Packages\Application\Dto\PreviewExtension;
 use OrillaCartExtensions\Packages\Application\Dto\RunFunction;
+use OrillaCartExtensions\Packages\Application\FrameErrors;
 use OrillaCartExtensions\Packages\Application\PackagePreview;
 use OrillaCartExtensions\Packages\Application\PackageRecordings;
 use OrillaCartExtensions\Packages\Application\PackageService;
@@ -63,6 +64,16 @@ final readonly class PackageRunRoutes
         'required' => ['id'],
         'additionalProperties' => false,
     ];
+    private const array FRAME_ERROR = [
+        'type' => 'object',
+        'properties' => [
+            'id' => Input::ID_RULE,
+            'message' => ['description' => 'What the browser said. 1 to 500 characters.', 'type' => 'string', 'minLength' => 1, 'maxLength' => 500],
+            'place' => ['description' => 'The script and its line: "gifts/gift.js:12". At most 100 characters.', 'type' => 'string', 'pattern' => '^[A-Za-z0-9_./-]{0,90}(:[0-9]{1,7})?$', 'default' => ''],
+        ],
+        'required' => ['id', 'message'],
+        'additionalProperties' => false,
+    ];
     private const array CAPTURE = [
         'type' => 'object',
         'properties' => [
@@ -98,6 +109,7 @@ final readonly class PackageRunRoutes
         private PackageRecordings $recordings,
         private PackagePreview $preview,
         private Answers $answers,
+        private FrameErrors $frameErrors,
     ) {}
 
     #[Route('POST', '/extensions/{id}/test', Access::Extensions, patterns: ['id' => self::ID], keys: true, changes: false)]
@@ -134,6 +146,17 @@ final readonly class PackageRunRoutes
         $limit = $request->query['limit'] ?? 50;
 
         return $this->answers->ok(fn(): mixed => ['runs' => $this->packages->runs($request->params['id'], is_numeric($limit) ? (int) $limit : 50)]);
+    }
+
+    /** From a visitor's browser: what it says is kept to be read, and whether it was kept is told nobody. */
+    #[Route('POST', '/extensions/{id}/frame-errors', Access::Anyone, limit: 20, patterns: ['id' => self::ID], changes: false)]
+    public function frameError(Request $request): Answer
+    {
+        $input = $this->answers->input($request, self::FRAME_ERROR);
+
+        return $this->answers->ok(function () use ($request, $input): void {
+            $this->frameErrors->report($request->params['id'], $input->text('message'), $input->text('place'));
+        });
     }
 
     #[Route('POST', '/extensions/{id}/capture', Access::Extensions, patterns: ['id' => self::ID], keys: true)]

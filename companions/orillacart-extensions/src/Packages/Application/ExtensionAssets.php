@@ -80,6 +80,16 @@ final class ExtensionAssets implements AgreedSites
         return Grant::embedsIn($this->tested?->manifest($extension)?->needs() ?? $this->granted($extension));
     }
 
+    /**
+     * Those of them whose pages may send forms and open windows.
+     *
+     * @return list<string> hosts, in lower case
+     */
+    public function embedForms(string $extension): array
+    {
+        return Grant::embedFormsIn($this->tested?->manifest($extension)?->needs() ?? $this->granted($extension));
+    }
+
     /** Whether a manager granted the extension's frames a place on the checkout, or the cart there (design 87). */
     public function allows(string $extension, string $permission): bool
     {

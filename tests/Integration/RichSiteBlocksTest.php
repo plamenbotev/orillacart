@@ -51,6 +51,10 @@ final class RichSiteBlocksTest extends RestTestCase
           settings: { start: text { label: "Start" } }
           fn render(settings, context) { return { start: settings.start } }
         }
+        site_block "wrap" {
+          title: "Wrap", template: "counter.html", assets: ["counter.js"], height: 320, meanwhile: "plain.html"
+          fn render(settings) { return { start: settings.start } }
+        }
         site_block "card" {
           title: "Card", template: "counter.html"
           fn render(settings) { return { start: "plain" } }
@@ -80,6 +84,7 @@ final class RichSiteBlocksTest extends RestTestCase
         $this->request('DELETE', '/addons/extensions/blocks', nonce: true);
         $installed = $this->request('POST', '/addons/extensions', ['id' => 'blocks', 'name' => 'Blocks', 'files' => [
             'main.ocs' => self::SCRIPT,
+            'templates/plain.html' => '<p onclick="alert(1)"><b>{{ start }}</b></p>',
             'templates/counter.html' => '<form id="f"><b>{{ start }}</b></form>',
             'assets/counter.js' => 'orillacart.page',
             'assets/counter.css' => 'b { color: green }',
@@ -208,7 +213,7 @@ final class RichSiteBlocksTest extends RestTestCase
         $query = $GLOBALS['wp_query'];
         $GLOBALS['wp_query'] = new \WP_Query(['p' => $product, 'post_type' => ProductPostType::NAME]);
         $html = $counter->render(['start' => '</script><b>']);
-        self::assertMatchesRegularExpression('/^<div class="orillacart-extension" data-orillacart-extension="blocks" style="contain: paint; isolation: isolate"><div data-orillacart-stays="[0-9a-f]{16}">' . preg_quote('<iframe class="orillacart-extension-frame" data-orillacart-frame data-orillacart-theme data-extension="blocks" data-embeds="" data-extension-name="Blocks" sandbox="allow-scripts" ', '/') . '/', $html);
+        self::assertMatchesRegularExpression('/^<div class="orillacart-extension" data-orillacart-extension="blocks" style="contain: paint; isolation: isolate"><div data-orillacart-stays="[0-9a-f]{16}">' . preg_quote('<iframe class="orillacart-extension-frame" data-orillacart-frame data-orillacart-theme data-product="' . $product . '" data-extension="blocks" data-embeds="" data-extension-name="Blocks" sandbox="allow-scripts" ', '/') . '/', $html);
         self::assertStringContainsString(' title="Counter" ', $html);
         self::assertStringNotContainsString('<script', $html, 'nothing of it runs in the page');
         self::assertSame(1, preg_match('#data-document="([^"]*)"#', $html, $match));
@@ -243,6 +248,14 @@ final class RichSiteBlocksTest extends RestTestCase
         }
         self::assertStringNotContainsString('data-scripts', $html);
         self::assertStringContainsString('orillacart.page', $html);
+
+        $wrap = $this->provider('wrap');
+        self::assertInstanceOf(ScriptedSiteBlock::class, $wrap);
+        $html = $wrap->render(['start' => 'Blue']);
+        self::assertStringContainsString('<div data-orillacart-meanwhile style="min-height:320px"><p><b>Blue</b></p></div><iframe ', $html, 'plain HTML of the page, cleaned, until the frame shows (PLAN 1424)');
+        self::assertStringNotContainsString('onclick', $html);
+        self::assertStringContainsString('border:0;height:0px"', $html);
+        self::assertStringContainsString('&quot;waits&quot;:true', $html);
 
         $GLOBALS['wp_query'] = new \WP_Query(['page_id' => $checkout]);
         $beside = $counter->render(['start' => '1']);

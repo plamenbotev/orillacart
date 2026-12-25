@@ -13,7 +13,7 @@ use OrillaCartExtensions\Scripting\Application\Scripts;
 /**
  * The words an extension shows people, to translate (design 57): those its declarations hold where a person reads
  * them (a setting's label, a payment method's name, a column's label), those its scripts' `__` calls mark, and
- * those its templates' do. Each with the places it stands; the same words in the same context are one. They are
+ * those its templates and its browser scripts (`orillacart.__`) do. Each with the places it stands; the same words in the same context are one. They are
  * the words of the files it runs (Package::running()): for an enabled extension the ones it was enabled with, so an
  * edit's words wait, as the edit does, until a manager enables it again.
  */
@@ -49,6 +49,12 @@ final readonly class ExtensionWords
             $add($word['text'], \sprintf('%s, line %d', $placed['file'], $placed['line']), $word['plural'], $word['context']);
         }
         foreach ($running as $path => $content) {
+            if (str_starts_with($path, ExtensionAssets::FOLDER) && str_ends_with($path, '.js')) {
+                foreach (BrowserWords::of($content) as $word) {
+                    $add($word['text'], \sprintf('%s, line %d', $path, $word['line']), $word['plural'], $word['context']);
+                }
+                continue;
+            }
             if ($this->templates === null || !Package::isTemplate($path)) {
                 continue;
             }

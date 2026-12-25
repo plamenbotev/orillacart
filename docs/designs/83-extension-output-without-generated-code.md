@@ -109,13 +109,19 @@ Extensions no longer replace the shop's templates. They add to pages only throug
   contains it, and the page policy stops it loading anything from elsewhere.
 - **Images, video and audio** may come from the package, the media library, product images, `data:` and `blob:`.
 - **Canvas:** the worker gets an `OffscreenCanvas`, so chart and drawing libraries render in the worker.
-- **Reading layout** (sizes, scroll position) answers asynchronously. Libraries that measure while drawing need
-  an async version.
-- Preact, React and Vue's runtime render through this DOM. Libraries that need the real DOM synchronously do not.
+- **Reading layout** (2026-12-25, PLAN 1420): a worker cannot wait for its window, and libraries read sizes and styles in the
+  same breath they use them. So the window draws the screen's HTML before the worker starts and sends its boxes and styles
+  with it, then what changed after each batch and before each event (`layout.ts`); the worker answers from that (`seen.ts`).
+  What was drawn a moment ago is one step behind, and the observers, which are the window's real ones, call when it is
+  known. Nothing is measured for scripts that ask for nothing, the parts told of have a limit, and only the extension's own
+  parts are told. `orillacart.measure()` still asks the window itself.
+- Preact, React and Vue's runtime render through this DOM, and most libraries that measure do too.
 
 **Links and forms**
 - A link is drawn as usual, but the browser never follows it on its own. The shop's script catches the click, and
-  the bridge opens a page of the shop in the shop's own window; it refuses any other address.
+  the bridge opens a page of the shop in the shop's own window. An address elsewhere (`https:`, one `mailto:`, a `tel:`
+  number) the page writes anew, shows and asks about before it opens, never from the checkout to another site (PLAN
+  1423); it refuses any other.
 - A form is drawn without an address. On submit, the shop's script passes its fields to the worker. The worker's
   handler sends them through `orillacart.api()`, which reaches only the extension's own routes. Those routes check
   rights, validate and are rate-limited as usual.
@@ -128,11 +134,18 @@ Extensions no longer replace the shop's templates. They add to pages only throug
   - the extension's own public routes, with the shopper's nonce added by the parent;
   - add to cart, through the shop's cart and its checks;
   - navigate to a page of the site;
-  - grow or shrink the frame to fit its content.
+  - grow or shrink the frame to fit its content;
+  - after a click, copy a text or save a file of a listed kind under a name the page writes anew (PLAN 1422);
+  - tell the same extension's other frames on the page something, as JSON (PLAN 1428);
+  - keep a few small values in the shopper's browser, with a permission of its own, never on the checkout, and only as
+    far as the owner's setting and the visitor's consent let it (PLAN 1427).
 - Each message is checked by the shop's script in the parent page.
 
 **On the storefront**
-- Frames load lazily and carry a title for screen readers.
+- Frames load lazily and carry a title for screen readers. Until one shows, it keeps the `height` its extension names, and
+  plain HTML of the page stands there where it has a `meanwhile` template (PLAN 1424).
+- In the block editor a block's frame is drawn out of reach (`inert`), and the page's side is a preview's: it does
+  nothing it is asked (PLAN 1425).
 - They are never placed on payment or account-security pages. On the checkout they show since design 87, with a
   permission of their own.
 - Their document comes from a cacheable address of the shop, with the package's files cached for long.
@@ -273,14 +286,17 @@ and no other.
   of OpenStreetMap and Google show there, but YouTube's player stays black and Vimeo's does not start; placed by the
   page, YouTube's plays. The developer writes a plain `<iframe>` and does not see this.
 - It never holds the shop's own site, runs as its own site, and cannot move the shop's page.
+- **It stays on the granted hosts** (2026-12-25). Each stands in a page of the shop's own with no script, whose
+  `frame-src` names those hosts, so the browser refuses another site at a redirect or when the page moves itself, not only
+  at the first address. It opens no window and sends no form without `embed_forms`, a permission of its own per host.
 - The other site learns the visitor's address, as on any page that shows it; the manager is told so where the host is
   granted. The shop puts no button of its own before it: that would make maps and videos a feature of the shop's
   again. An extension that asks first adds its `<iframe>` after a click.
 - **Each host is a permission of its own** (`embed:www.youtube-nocookie.com`), so the manager reads it by name, and one
   added later waits for the extension to be enabled again.
 - None of it shows on the checkout, in a frame that may show there (design 87), nor on the account or a receipt.
-- A map library that measures the page as it draws (Leaflet, Google's script) does not run in the worker as it is,
-  since a worker has no layout to measure. Its map goes in as an `<iframe>`, or is drawn on a `<canvas>` or from tiles.
+- Leaflet runs in the worker, with tiles of a granted host. Google's script loads others as it runs, which a worker
+  refuses: its map goes in as an `<iframe>`.
 
 **The same list for an extension's HTML in the shop's pages and emails** (PLAN 1381, 2026-12-24): links, pictures and films
 there are of the shop's site or of an `embed` host too, so one list says where an extension leads and loads from. It stops

@@ -48,7 +48,7 @@ deptrac:
     - name: WordPress
       collectors:
         - type: classNameRegex
-          value: '#^(WP_|wpdb$|WpOrg\\Requests\\)#'
+          value: '#^(WP$|WP_|wpdb$|WpOrg\\Requests\\)#'
     # Array shapes named with @phpstan-type, which deptrac reads as classes of the file's namespace: only types.
     - name: TypeAliases
       collectors:

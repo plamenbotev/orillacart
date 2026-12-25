@@ -9,11 +9,13 @@ import { framed, remove, setUpShop, tearDownShop, type Shop } from './shop';
 const SCRIPT = `
 extension "gifts" {
   name: "Gifts"
-  needs: { assets: serve, embed: ["player.example"] }
+  needs: { assets: serve, cart: read, browser: keep, embed: ["player.example"] }
 }
 route POST "/wrap" { who: public } fn(request) { return { paper: request.body.paper ~ " paper" } }
 slot "product_after_details" { template: "gift.html", assets: ["gift.js", "gift.css"] } fn(context) { return { id: context.arguments[0] } }
 site_block "gift" { title: "E2E Gift", template: "gift.html", assets: ["gift.js"], theme: false; fn render(settings) { return { id: 0 } } }
+site_block "pair" { title: "E2E Pair", template: "pair.html", assets: ["pair.js"]; fn render(settings) { return {} } }
+site_block "slow" { title: "E2E Slow", template: "slow.html", assets: ["slow.js"], height: 260, meanwhile: "plain.html"; fn render(settings) { return { paper: "Gold" } } }
 site_block "film" { title: "E2E Film", template: "film.html", assets: ["film.js"]; fn render(settings) { return {} } }
 `;
 
@@ -21,6 +23,7 @@ const FILM = `
 <div id="list" style="height:300px;overflow:auto">
   <p style="height:40px;margin:0">A film</p>
   <iframe id="film" title="The film" src="https://player.example/film" width="320" height="180"></iframe>
+  <iframe id="leaving" title="Leaving" src="https://player.example/leaving" width="320" height="20"></iframe>
   <iframe title="Another" src="https://other.example/film" width="320" height="180"></iframe>
   <div style="height:900px"></div>
 </div>
@@ -28,6 +31,24 @@ const FILM = `
 <button id="end">End</button>`;
 const FILM_CODE = `
 document.getElementById('end').addEventListener('click', () => document.getElementById('film').remove());
+`;
+
+const PAIR = `
+<p id="heard">Nothing</p>
+<form><input name="name" aria-label="Name" required><button>Keep</button></form>
+<p id="kept"></p>
+<button id="tell">Tell</button><button id="save">Save</button><button id="copy">Copy</button>
+<a href="https://maps.example/way?to=shop">Find us</a>`;
+const PAIR_CODE = `
+const find = (id) => document.getElementById(id);
+const name = document.querySelector('input');
+name.addEventListener('input', () => name.setCustomValidity(name.value === 'Ada' ? 'That name is taken.' : ''));
+document.querySelector('form').addEventListener('submit', (event) => { event.preventDefault(); find('kept').textContent = 'kept ' + name.value; });
+window.addEventListener('orillacart:told', (event) => { find('heard').textContent = 'heard ' + event.data.size; });
+find('tell').addEventListener('click', async () => { find('kept').textContent = 'told ' + await orillacart.frames.tell({ size: 'L' }); });
+find('save').addEventListener('click', () => orillacart.save('dates/1.csv', 'day,open'));
+find('copy').addEventListener('click', () => orillacart.copy('GIFT10').then(() => { find('kept').textContent = 'copied'; }, (error) => { find('kept').textContent = error.message; }));
+orillacart.save('early.csv', 'x').catch(() => { find('kept').textContent = 'too early'; });
 `;
 
 const CODE = `
@@ -46,6 +67,14 @@ document.getElementById('add').addEventListener('click', async () => {
   const answer = await orillacart.cart.add({ product_id: orillacart.page.product, quantity: 2 });
   orillacart.notice(answer.ok ? 'Wrapped, ' + answer.items + ' in the cart' : answer.message);
 });
+const known = document.getElementById('known');
+const tell = async () => {
+  const cart = await orillacart.cart.show();
+  const { choice } = orillacart.page;
+  known.textContent = [choice.product_id, choice.quantity, orillacart.shop.currency, orillacart.price('1234.5'), orillacart._n('%d thing', '%d things', cart.items), cart.lines.map((line) => line.name).join()].join(' | ');
+};
+window.addEventListener('orillacart:choice-changed', tell);
+window.addEventListener('orillacart:cart-changed', tell);
 document.getElementById('admin').addEventListener('click', () => orillacart.navigate('/wp-admin/').catch((error) => say(error.message)));
 `;
 
@@ -68,6 +97,17 @@ document.getElementById('wrap').addEventListener('click', async (event) => {
   document.getElementById('items').textContent = answer.ok ? 'items ' + answer.data.items : answer.message;
 });
 window.addEventListener('orillacart:cart-changed', () => { heard += 1; said.textContent = 'heard ' + heard; });
+// It reaches for the keyboard every way it has, until the shopper comes to it.
+const reaching = setInterval(() => {
+  const note = document.querySelector('input');
+  note.focus();
+  note.select();
+  document.querySelector('label').click();
+  document.querySelector('form').requestSubmit();
+  document.querySelector('dialog').showModal();
+  document.querySelector('dialog').close();
+}, 50);
+said.addEventListener('click', () => clearInterval(reaching));
 `;
 
 const FRAME = 'iframe[data-orillacart-frame]';
@@ -76,6 +116,8 @@ let shop: Shop;
 let paying: number;
 let plain: number;
 let film: number;
+let pair: number;
+let slow: number;
 
 test.beforeAll( async ( { requestUtils } ) => {
 	shop = await setUpShop( requestUtils );
@@ -92,7 +134,14 @@ test.beforeAll( async ( { requestUtils } ) => {
 			files: {
 				'main.ocs': SCRIPT,
 				'templates/gift.html':
-					'<p id="out">Gift for {{ id }}</p><form id="wrap"><input name="paper" aria-label="Paper" required><button>Wrap</button></form><button id="add">Add two</button><button id="admin">Admin</button><a href="{{ cart }}">Cart</a><div style="height:400px"></div>',
+					'<p id="out">Gift for {{ id }}</p><p id="known"></p><form id="wrap"><input name="paper" aria-label="Paper" required><button>Wrap</button></form><button id="add">Add two</button><button id="admin">Admin</button><a href="{{ cart }}">Cart</a><div style="height:400px"></div>',
+				'templates/pair.html': PAIR,
+				'assets/pair.js': PAIR_CODE,
+				'templates/plain.html': '<p>Papers: {{ paper }}</p>',
+				'templates/slow.html': '<div id="root"></div>',
+				'assets/slow.js':
+					'document.getElementById("root").innerHTML = "<p style=height:200px>Choose a paper</p><p id=size></p>";' +
+					'orillacart.kept("size").then(async (was) => { const now = await orillacart.keep("size", "L"); document.getElementById("size").textContent = was + " " + now; });',
 				'templates/film.html': FILM,
 				'assets/film.js': FILM_CODE,
 				'assets/gift.js': CODE,
@@ -103,7 +152,14 @@ test.beforeAll( async ( { requestUtils } ) => {
 	await requestUtils.rest( {
 		path: '/orillacart/v1/addons/extensions/gifts/enable',
 		method: 'POST',
-		data: { grant: [ 'assets', 'embed:player.example' ] },
+		data: {
+			grant: [
+				'assets',
+				'cart:read',
+				'browser:keep',
+				'embed:player.example',
+			],
+		},
 	} );
 	const page = await requestUtils.rest< { id: number } >( {
 		path: '/wp/v2/pages',
@@ -136,12 +192,35 @@ test.beforeAll( async ( { requestUtils } ) => {
 		},
 	} );
 	film = showing.id;
+	const two = await requestUtils.rest< { id: number } >( {
+		path: '/wp/v2/pages',
+		method: 'POST',
+		data: {
+			title: 'E2E Pair',
+			status: 'publish',
+			content:
+				'<!-- wp:orillacart-addon/pair /--><!-- wp:orillacart-addon/pair /-->',
+		},
+	} );
+	pair = two.id;
+	const late = await requestUtils.rest< { id: number } >( {
+		path: '/wp/v2/pages',
+		method: 'POST',
+		data: {
+			title: 'E2E Slow',
+			status: 'publish',
+			content: '<!-- wp:orillacart-addon/slow /-->',
+		},
+	} );
+	slow = late.id;
 } );
 
 test.afterAll( async ( { requestUtils } ) => {
 	await remove( requestUtils, `/wp/v2/pages/${ paying }?force=true` );
 	await remove( requestUtils, `/wp/v2/pages/${ plain }?force=true` );
 	await remove( requestUtils, `/wp/v2/pages/${ film }?force=true` );
+	await remove( requestUtils, `/wp/v2/pages/${ pair }?force=true` );
+	await remove( requestUtils, `/wp/v2/pages/${ slow }?force=true` );
 	await remove( requestUtils, '/orillacart/v1/addons/extensions/gifts' );
 	await tearDownShop( requestUtils );
 } );
@@ -197,6 +276,19 @@ test( 'a visitor uses an extension in its frame on a product page', async ( {
 		.poll( () => frame.locator( 'body' ).evaluate( fonts ) )
 		.toContain( worn );
 
+	// What the shopper chose, and how the shop writes a price.
+	const known = frame.locator( '#known' );
+	await expect( known ).toHaveText(
+		new RegExp(
+			`^${ shop.lamp } \\| 1 \\| [A-Z]{3} \\| .*1.?234.* \\| 0 things \\| $`
+		)
+	);
+	const quantity = page
+		.locator( 'form[data-orillacart-add-to-cart] input[name="quantity"]' )
+		.first();
+	await quantity.fill( '3' );
+	await expect( known ).toHaveText( new RegExp( `^${ shop.lamp } \\| 3 ` ) );
+
 	await frame.getByLabel( 'Paper' ).fill( 'Blue' );
 	await frame.getByRole( 'button', { name: 'Wrap' } ).click();
 	await expect( out ).toHaveText( 'Blue paper' );
@@ -208,8 +300,139 @@ test( 'a visitor uses an extension in its frame on a product page', async ( {
 	await expect(
 		page.getByText( 'Gifts: Wrapped, 2 in the cart' )
 	).toBeVisible();
+	await expect( known ).toHaveText( /\| 2 things \| E2E Lamp$/ );
 	await page.goto( shop.urls.cart );
 	await expect( page.getByText( 'E2E Lamp' ).first() ).toBeVisible();
+} );
+
+test( 'a frame says what is wrong with a field, saves a file, asks before it leads elsewhere, and talks to its other', async ( {
+	page,
+	context,
+} ) => {
+	await context.route( 'https://maps.example/**', ( route ) =>
+		route.fulfill( { contentType: 'text/html', body: '<p>The way</p>' } )
+	);
+	await page.goto( `/?page_id=${ pair }` );
+	const first = framed( page, 0 );
+	const second = framed( page, 1 );
+	const kept = first.locator( '#kept' );
+	await expect( kept ).toHaveText( 'too early' );
+	await page.locator( FRAME ).nth( 1 ).scrollIntoViewIfNeeded();
+	await expect( second.locator( '#kept' ) ).toHaveText( 'too early' );
+
+	const name = first.getByLabel( 'Name' );
+	await name.fill( 'Ada' );
+	await expect
+		.poll( () =>
+			name.evaluate(
+				( field ) => ( field as HTMLInputElement ).validationMessage
+			)
+		)
+		.toBe( 'That name is taken.' );
+	await first.getByRole( 'button', { name: 'Keep' } ).click();
+	await expect( kept ).toHaveText( 'too early' );
+	await name.fill( 'Bo' );
+	await first.getByRole( 'button', { name: 'Keep' } ).click();
+	await expect( kept ).toHaveText( 'kept Bo' );
+
+	await first.getByRole( 'button', { name: 'Tell' } ).click();
+	await expect( kept ).toHaveText( 'told 1' );
+	await expect( second.locator( '#heard' ) ).toHaveText( 'heard L' );
+	await expect( first.locator( '#heard' ) ).toHaveText( 'Nothing' );
+
+	const saving = page.waitForEvent( 'download' );
+	await first.getByRole( 'button', { name: 'Save' } ).click();
+	expect( ( await saving ).suggestedFilename() ).toBe( 'dates-1.csv' );
+
+	const link = first.getByRole( 'link', { name: 'Find us' } );
+	const question = page.getByRole( 'dialog' );
+	await link.click();
+	await expect( question ).toContainText(
+		'https://maps.example/way?to=shop'
+	);
+	await question.getByRole( 'button', { name: 'Stay here' } ).click();
+	await expect( question ).toHaveCount( 0 );
+	await link.click();
+	// A yes counts only once the visitor has had time to read.
+	await page.waitForTimeout( 600 );
+	const opening = context.waitForEvent( 'page' );
+	await question.getByRole( 'link', { name: 'Open' } ).click();
+	await expect( ( await opening ).getByText( 'The way' ) ).toBeVisible();
+	await expect( question ).toHaveCount( 0 );
+	await expect( page ).toHaveURL( /e2e-pair/ );
+} );
+
+test( 'plain HTML keeps the place of a frame until its script ran', async ( {
+	page,
+} ) => {
+	let come = (): void => undefined;
+	const waited = new Promise< void >( ( resolve ) => {
+		come = resolve;
+	} );
+	await page.route( /\/gifts\/slow-[0-9a-f]{12}\.js$/, async ( route ) => {
+		await waited;
+		await route.continue();
+	} );
+	await page.goto( `/?page_id=${ slow }` );
+	const meanwhile = page.getByText( 'Papers: Gold' );
+	await expect( meanwhile ).toBeVisible();
+	const element = page.locator( FRAME );
+	expect( ( await element.boundingBox() )?.height ).toBe( 0 );
+	expect(
+		( await page.locator( '[data-orillacart-meanwhile]' ).boundingBox() )
+			?.height
+	).toBeCloseTo( 260, 1 );
+	come();
+	await expect( framed( page ).getByText( 'Choose a paper' ) ).toBeVisible();
+	await expect( meanwhile ).toHaveCount( 0 );
+	await expect
+		.poll( async () => ( await element.boundingBox() )?.height ?? 0 )
+		.toBeGreaterThan( 190 );
+} );
+
+test( 'a frame remembers a value where the owner lets it', async ( {
+	page,
+	requestUtils,
+} ) => {
+	const choose = ( keep: string ) =>
+		requestUtils.rest( {
+			path: '/orillacart/v1/addons/extensions/shopper-values',
+			method: 'PUT',
+			data: { keep },
+		} );
+	const says = async ( text: string ) => {
+		await page.goto( `/?page_id=${ slow }` );
+		await expect( framed( page ).locator( '#size' ) ).toHaveText( text );
+	};
+	try {
+		// Nobody here was asked by a cookie notice.
+		await choose( 'agreed' );
+		await says( 'null false' );
+		await says( 'null false' );
+		await choose( 'always' );
+		await says( 'null true' );
+		await says( 'L true' );
+	} finally {
+		await choose( 'agreed' );
+	}
+} );
+
+test( 'a frame copies a text after a click', async ( {
+	page,
+	context,
+	browserName,
+} ) => {
+	if ( browserName === 'chromium' ) {
+		await context.grantPermissions( [
+			'clipboard-read',
+			'clipboard-write',
+		] );
+	}
+	await page.goto( `/?page_id=${ pair }` );
+	const first = framed( page, 0 );
+	await expect( first.locator( '#kept' ) ).toHaveText( 'too early' );
+	await first.getByRole( 'button', { name: 'Copy' } ).click();
+	await expect( first.locator( '#kept' ) ).toHaveText( 'copied' );
 } );
 
 test( 'no frame shows beside a checkout', async ( { page } ) => {
@@ -228,7 +451,7 @@ test( 'no frame shows beside a checkout', async ( { page } ) => {
 	await expect( page.locator( FRAME ) ).toHaveCount( 0 );
 } );
 
-test( 'a frame let on the checkout changes the cart, and the summary follows without a word typed lost', async ( {
+test( 'a frame let on the checkout changes the cart, never takes the keyboard, and the summary follows without a word typed lost', async ( {
 	page,
 	requestUtils,
 } ) => {
@@ -241,7 +464,7 @@ test( 'a frame let on the checkout changes the cart, and the summary follows wit
 			files: {
 				'main.ocs': WRAPS.replace( 'LAMP', String( shop.lamp ) ),
 				'templates/wrap.html':
-					'<p id="said">Quiet</p><p id="items">None</p><button id="wrap" data-id="{{ id }}">One more</button><input aria-label="Note">',
+					'<p id="said">Quiet</p><p id="items">None</p><button id="wrap" data-id="{{ id }}">One more</button><label for="note">Note</label><input id="note"><form><input aria-label="Needed" required></form><dialog>Look</dialog>',
 				'assets/wrap.js': WRAPS_CODE,
 			},
 		},
@@ -263,10 +486,16 @@ test( 'a frame let on the checkout changes the cart, and the summary follows wit
 		const total = page.locator( '.orillacart-total' ).last();
 		const before = await total.innerText();
 		const email = page.locator( '[name="email"]' );
-		await email.fill( 'ada@example.com' );
-
 		await page.locator( FRAME ).scrollIntoViewIfNeeded();
+		await expect( framed( page ).locator( '#said' ) ).toHaveText(
+			/Quiet|heard/
+		);
+		await email.click();
+		await page.keyboard.type( 'ada@example.com', { delay: 60 } );
+		await expect( email ).toHaveValue( 'ada@example.com' );
+
 		const frame = framed( page );
+		await frame.locator( '#said' ).click();
 		await frame.getByLabel( 'Note' ).fill( 'To Bo' );
 		await frame.getByRole( 'button', { name: 'One more' } ).click();
 		await expect( frame.locator( '#items' ) ).toHaveText( 'items 2' );
@@ -314,9 +543,20 @@ test( 'an extension shows a player and a picture of a site it was granted, and o
 	page,
 } ) => {
 	const asked: string[] = [];
+	const referred: Array< string | undefined > = [];
 	// No outside site is asked: these stand for them.
 	await page.route( /^https:\/\/(player|other)\.example\//, ( route ) => {
 		asked.push( route.request().url() );
+		if ( route.request().url().endsWith( '/leaving' ) ) {
+			// A site granted sends its frame on to one that was not, and opens a window.
+			return route.fulfill( {
+				contentType: 'text/html',
+				body: '<body><script>window.open("https://other.example/window"); location.href = "https://other.example/away";</script>',
+			} );
+		}
+		if ( route.request().url().endsWith( '/film' ) ) {
+			referred.push( route.request().headers().referer );
+		}
 		return route.request().url().endsWith( '.svg' )
 			? route.fulfill( {
 					contentType: 'image/svg+xml',
@@ -334,7 +574,10 @@ test( 'an extension shows a player and a picture of a site it was granted, and o
 	const place = frame.locator( '#film' );
 	const player = page.locator( 'iframe[title="The film"]' );
 	await expect(
-		page.frameLocator( 'iframe[title="The film"]' ).locator( 'body' )
+		page
+			.frameLocator( 'iframe[title="The film"]' )
+			.frameLocator( 'iframe' )
+			.locator( 'body' )
 	).toContainText( 'kept held' );
 
 	const apart = async () => {
@@ -368,8 +611,11 @@ test( 'an extension shows a player and a picture of a site it was granted, and o
 	await frame.getByRole( 'button', { name: 'End' } ).click();
 	await expect( player ).toHaveCount( 0 );
 	expect( page.url() ).toBe( address );
+	// A player that starts only for a page that says which site it is on is told.
+	expect( referred ).toEqual( [ `${ new URL( address ).origin }/` ] );
 	expect( asked.sort() ).toEqual( [
 		'https://player.example/film',
+		'https://player.example/leaving',
 		'https://player.example/tile.svg',
 	] );
 } );

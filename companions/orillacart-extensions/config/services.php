@@ -28,6 +28,7 @@ use OrillaCartExtensions\Packages\Application\RolledBackTests;
 use OrillaCartExtensions\Packages\Application\RouteAnswers;
 use OrillaCartExtensions\Packages\Application\RunLog;
 use OrillaCartExtensions\Packages\Application\RunningExtensions;
+use OrillaCartExtensions\Packages\Application\ShopperValuesSetting;
 use OrillaCartExtensions\Packages\Application\ShownSlots;
 use OrillaCartExtensions\Packages\Application\SiteWords;
 use OrillaCartExtensions\Packages\Application\TakenWithOrders;
@@ -42,6 +43,7 @@ use OrillaCartExtensions\Packages\Http\RouteRegistrant;
 use OrillaCartExtensions\Packages\Http\ScriptedRouteAnswers;
 use OrillaCartExtensions\Packages\Http\ScriptedRouteRegistrant;
 use OrillaCartExtensions\Packages\Http\ScriptRoutes;
+use OrillaCartExtensions\Packages\Http\ShopperValuesRoutes;
 use OrillaCartExtensions\Packages\Infrastructure\Database\DatabasePackageRepository;
 use OrillaCartExtensions\Packages\Infrastructure\Database\DatabasePackageVersions;
 use OrillaCartExtensions\Packages\Infrastructure\Database\DatabaseRecordings;
@@ -49,6 +51,7 @@ use OrillaCartExtensions\Packages\Infrastructure\Database\DatabaseRunLog;
 use OrillaCartExtensions\Packages\Infrastructure\PackageViewSources;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionCaptures;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionRunningExtensions;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionShopperValues;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\ScriptedSlots;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\TransientExtensionCache;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\UploadedAssetFiles;
@@ -123,7 +126,7 @@ return static function (ContainerConfigurator $container): void {
     // The host functions scripts may call: every tagged namespace, gathered once.
     $services->set(HostCatalog::class)->args(['$namespaces' => tagged_iterator(HostNamespace::TAG)])->public();
     // Each class of routes is made when one of its routes is called.
-    $services->get(RouteRegistrant::class)->arg('$routes', array_combine($routes = [PackageRoutes::class, PackageFileRoutes::class, PackageRunRoutes::class, ScriptRoutes::class], array_map(service_closure(...), $routes)))->public();
+    $services->get(RouteRegistrant::class)->arg('$routes', array_combine($routes = [PackageRoutes::class, PackageFileRoutes::class, PackageRunRoutes::class, ScriptRoutes::class, ShopperValuesRoutes::class], array_map(service_closure(...), $routes)))->public();
     $services->get(ScriptedRouteRegistrant::class)->arg('$answers', service_closure(ScriptedRouteAnswers::class))->public();
 
     $services->alias(ShownSlots::class, ScriptedSlots::class);
@@ -149,6 +152,7 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(RunLog::class, DatabaseRunLog::class);
     $services->alias(Recordings::class, DatabaseRecordings::class);
     $services->alias(Captures::class, OptionCaptures::class);
+    $services->alias(ShopperValuesSetting::class, OptionShopperValues::class);
     $services->alias(ExtensionCache::class, TransientExtensionCache::class);
     // What scripts read as the time is in the shop's timezone (PLAN 851): time.*, a job's "at", a test's "now",
     // and the dates of the extensions' records and fields, read in the shop's zone when they name none (PLAN 1087).

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Tests\Unit\Packages;
 
+use OrillaCart\Extension\Shop;
 use OrillaCart\Shared\I18n\Language;
 use OrillaCart\Shared\I18n\PluralForms;
 use OrillaCart\Shared\I18n\Translations;
@@ -13,6 +14,7 @@ use OrillaCart\Tests\Fixtures\FakeLanguages;
 use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
 use OrillaCart\Tests\Fixtures\I18n\FakeTranslationService;
 use OrillaCart\Translations\Application\WordLists;
+use OrillaCartExtensions\Packages\Application\BrowserWords;
 use OrillaCartExtensions\Packages\Application\Dto\ExtensionWord;
 use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
 use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
@@ -20,6 +22,7 @@ use OrillaCartExtensions\Packages\Application\ExtensionTranslations;
 use OrillaCartExtensions\Packages\Application\ExtensionWordHolder;
 use OrillaCartExtensions\Packages\Application\ExtensionWords;
 use OrillaCartExtensions\Packages\Application\FilesUnderTest;
+use OrillaCartExtensions\Packages\Application\FrameSettings;
 use OrillaCartExtensions\Packages\Application\Host\TextFunctions;
 use OrillaCartExtensions\Packages\Application\PackageTranslations;
 use OrillaCartExtensions\Packages\Domain\Package;
@@ -198,6 +201,48 @@ final class ExtensionTranslationsTest extends TestCase
         self::assertSame(['1 produkt', '3 produkty', '5 produktów', '22 produkty'], [$script->run('fn_items', 1), $script->run('fn_items', 3), $script->run('fn_items', 5), $script->run('fn_items', 22)], 'Polish has three forms');
         $this->holder->kept()->save(7, [ExtensionWord::keyOf('%d item', '%d items') => ['pl_PL' => ['%d produkt', '%d produkty', '']]]);
         self::assertSame('5 produkty', $script->run('fn_items', 5), 'a form left empty takes the nearest filled one before it');
+    }
+
+    public function testAFramesScriptIsGivenItsWordsAndHowTheShopWritesPrices(): void
+    {
+        $code = <<<'JS'
+            const { __ } = orillacart;
+            say(orillacart.__('Hello %s', name), orillacart._x("Post", 'a verb'), orillacart.__( `It\'s \u20ac5` ));
+            say(orillacart._n('%d item', "%d items", n), orillacart._n('%d day', '%d days', n));
+            say(orillacart.__(name), orillacart.__('a' + name), orillacart._x('Alone'), orillacart.__('Not translated'), my_orillacart.__('Other'));
+            JS;
+        self::assertSame(
+            [['Hello %s', null, '', 2], ['Post', null, 'a verb', 2], ['It\'s €5', null, '', 2], ['%d item', '%d items', '', 3], ['%d day', '%d days', '', 3], ['Not translated', null, '', 4]],
+            array_map(static fn(array $word): array => array_values($word), BrowserWords::of($code)),
+            'a word made as the script runs cannot be listed',
+        );
+        $this->package->write('assets/hello.js', $code, new \DateTimeImmutable('2026-11-10'));
+        $listed = array_column(array_map(static fn(ExtensionWord $word): array => [$word->text, $word->where], new ExtensionWords($this->scripts)->of($this->package)), 1, 0);
+        self::assertSame(['main.ocs, line 13', 'assets/hello.js, line 2'], $listed['Hello %s'], 'the same words are one word');
+
+        $this->holder->kept()->save(7, [
+            ExtensionWord::keyOf('Hello %s') => ['pl_PL' => 'Cześć %s'],
+            ExtensionWord::keyOf('Post', null, 'a verb') => ['pl_PL' => 'Wyślij'],
+            ExtensionWord::keyOf('%d item', '%d items') => ['pl_PL' => ['%d produkt', '%d produkty', '%d produktów']],
+        ]);
+        $this->locale->locale = 'pl_PL';
+        $shop = self::createStub(Shop::class);
+        $shop->method('currency')->willReturn('EUR');
+        $shop->method('shopperCurrency')->willReturn('JPY');
+        $shop->method('language')->willReturn('pl_PL');
+        $shop->method('decimals')->willReturnCallback(static fn(?string $currency): int => $currency === 'JPY' ? 0 : 2);
+        $shop->method('money')->willReturnCallback(static fn(string $amount, ?string $currency): string => $currency === 'JPY' ? '¥1,234' : "1\u{a0}234,55 €");
+
+        $given = new FrameSettings($shop, $this->translations)->of('greeter', [$code]);
+        self::assertSame(['pl-PL', 'JPY'], [$given['language'], $given['currency']]);
+        self::assertSame([
+            'EUR' => ['before' => '', 'thousands' => "\u{a0}", 'point' => ',', 'after' => ' €', 'decimals' => 2],
+            'JPY' => ['before' => '¥', 'thousands' => ',', 'point' => '', 'after' => '', 'decimals' => 0],
+        ], $given['prices']);
+        self::assertSame(["\x04Hello %s" => 'Cześć %s', "a verb\x04Post" => 'Wyślij'], $given['words'], 'a word not translated is not sent');
+        self::assertSame(["\x04%d item\0%d items"], array_keys($given['plurals']));
+        ['forms' => $forms, 'by' => $by] = $given['plurals']["\x04%d item\0%d items"];
+        self::assertSame(['%d produktów', '%d produkt', '%d produkty', '%d produktów', '%d produkty'], array_map(static fn(int $count): string => $forms[$by[$count]], [0, 1, 3, 12, 122]));
     }
 
     public function testDeclaredWordsAreShownTranslated(): void

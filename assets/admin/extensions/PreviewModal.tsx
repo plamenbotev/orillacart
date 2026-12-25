@@ -96,19 +96,61 @@ function choicesOf( data: PreviewableViews ): Choice[] {
 }
 
 /**
+ * What the preview's frame says or asked for, in words.
+ *
+ * @param said The line.
+ */
+function toldAs( said: Said ): string {
+	switch ( said.kind ) {
+		case 'notice':
+			return sprintf(
+				/* translators: %s: what an extension's view tells who looks at it */
+				__( 'It says: %s', 'orillacart' ),
+				said.text
+			);
+		case 'failed':
+			return sprintf(
+				/* translators: %s: what the browser says is wrong in an extension's script, and where */
+				__( 'Its script has a mistake: %s', 'orillacart' ),
+				said.text
+			);
+		case 'not-done':
+			return sprintf(
+				/* translators: %s: what an extension's view asked for, such as "put a product in the cart" */
+				__(
+					'It asked to %s. A preview only shows: nothing was done.',
+					'orillacart'
+				),
+				said.text
+			);
+	}
+}
+
+/**
  * A view in its sandboxed frame, with what the frame says under it.
  *
  * @param props
- * @param props.page  The frame's document.
- * @param props.width How wide it is shown.
+ * @param props.page     The frame's document.
+ * @param props.width    How wide it is shown.
+ * @param props.onEscape Closes the dialog around it.
  */
-function Shown( { page, width }: { page: string; width: string } ) {
+function Shown( {
+	page,
+	width,
+	onEscape,
+}: {
+	page: string;
+	width: string;
+	onEscape: () => void;
+} ) {
+	const escape = useRef( onEscape );
+	escape.current = onEscape;
 	const frame = useRef< HTMLIFrameElement >( null );
 	const [ said, setSaid ] = useState< Said | null >( null );
 	useEffect( () => {
 		setSaid( null );
 		return frame.current
-			? preview( frame.current, page, setSaid )
+			? preview( frame.current, page, setSaid, () => escape.current() )
 			: undefined;
 	}, [ page ] );
 	return (
@@ -123,24 +165,7 @@ function Shown( { page, width }: { page: string; width: string } ) {
 				/>
 			</div>
 			<div role="status">
-				{ said !== null && (
-					<p>
-						{ said.kind === 'notice'
-							? sprintf(
-									/* translators: %s: what an extension's view tells who looks at it */
-									__( 'It says: %s', 'orillacart' ),
-									said.text
-								)
-							: sprintf(
-									/* translators: %s: what an extension's view asked for, such as "put a product in the cart" */
-									__(
-										'It asked to %s. A preview only shows: nothing was done.',
-										'orillacart'
-									),
-									said.text
-								) }
-					</p>
-				) }
+				{ said !== null && <p>{ toldAs( said ) }</p> }
 			</div>
 		</>
 	);
@@ -247,7 +272,11 @@ export function PreviewModal( {
 			) }
 			{ ( listed.loading || shown.loading ) && <Spinner /> }
 			{ shown.data !== undefined && view?.html !== '' && (
-				<Shown page={ shown.data.document } width={ width } />
+				<Shown
+					page={ shown.data.document }
+					width={ width }
+					onEscape={ onClose }
+				/>
 			) }
 			{ view?.html === '' && (
 				<>

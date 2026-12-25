@@ -92,7 +92,7 @@ deptrac:
     - name: WordPress
       collectors:
         - type: classNameRegex
-          value: '#^(WP_|Plugin_Upgrader$|wpdb$|WpOrg\\Requests\\)#'
+          value: '#^(WP$|WP_|Plugin_Upgrader$|wpdb$|WpOrg\\Requests\\)#'
     # PDF invoices: only the Platform's adapter (Platform\Pdf) knows the library.
     - name: Dompdf
       collectors:

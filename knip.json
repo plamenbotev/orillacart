@@ -2,6 +2,7 @@
 	"$schema": "https://unpkg.com/knip@6/schema.json",
 	"entry": [
 		"assets/admin/*/index.{ts,tsx}",
+		"assets/admin/extension-frame/editor.ts",
 		"assets/admin/extension-frame/runtime.ts",
 		"assets/admin/extension-frame/storefront.ts",
 		"assets/admin/extension-frame/worker.ts",

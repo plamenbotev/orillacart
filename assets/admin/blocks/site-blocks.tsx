@@ -30,28 +30,7 @@ import ServerSideRender from '@wordpress/server-side-render';
 import { attach } from '../extension-frame/host';
 import { useTerms } from './choices';
 import { ProductChooser } from './ProductChooser';
-
-type Kind =
-	| 'text'
-	| 'number'
-	| 'boolean'
-	| 'choice'
-	| 'image'
-	| 'link'
-	| 'color'
-	| 'product'
-	| 'category'
-	| 'rich_text'
-	| 'list';
-
-export interface SiteBlockSetting {
-	key: string;
-	label: string;
-	type: Kind;
-	help: string;
-	choices: Record< string, string >;
-	fields?: SiteBlockSetting[];
-}
+import { settingsOf, toSet, type SiteBlockSetting } from './settings';
 
 export interface SiteBlockDefinition {
 	name: string;
@@ -481,9 +460,6 @@ function EditorFrame( {
 		if ( ! element ) {
 			return undefined;
 		}
-		const keys = new Set(
-			definition.settings.map( ( setting ) => setting.key )
-		);
 		return attach( {
 			element,
 			extension: definition.extension ?? '',
@@ -491,14 +467,14 @@ function EditorFrame( {
 			// Given to the frame with its key, so its code runs once (PLAN 972).
 			page: definition.editor ?? '',
 			block: {
-				get: () => current.current.attributes,
+				get: () =>
+					settingsOf(
+						definition.settings,
+						current.current.attributes
+					),
 				set: ( next ) =>
 					current.current.onChange(
-						Object.fromEntries(
-							Object.entries( next ).filter( ( [ key ] ) =>
-								keys.has( key )
-							)
-						)
+						toSet( definition.settings, next )
 					),
 			},
 		} );

@@ -198,6 +198,21 @@ export const fetchExtensions = () =>
 		path: `${ BASE }/addons/extensions`,
 	} ).then( ( data ) => data.extensions );
 
+/** Whether extensions keep small values in shoppers' browsers: never, once the visitor agreed, or always. */
+export type ShopperValues = 'never' | 'agreed' | 'always';
+
+const SHOPPER_VALUES = `${ BASE }/addons/extensions/shopper-values`;
+
+export const fetchShopperValues = () =>
+	apiFetch< { keep: ShopperValues } >( { path: SHOPPER_VALUES } );
+
+export const saveShopperValues = ( keep: ShopperValues ) =>
+	apiFetch< { keep: ShopperValues } >( {
+		path: SHOPPER_VALUES,
+		method: 'PUT',
+		data: { keep },
+	} );
+
 export const fetchExtension = ( id: string ) =>
 	apiFetch< Extension >( { path: `${ BASE }/addons/extensions/${ id }` } );
 
@@ -238,6 +253,7 @@ export const createFile = ( id: string, path: string ) =>
  * its files, so its key carries when they were last saved.
  */
 export const extensionKeys = {
+	shopperValues: [ 'extension-shopper-values' ] as const,
 	all: [ 'extensions' ] as const,
 	/**
 	 * One extension with its files' contents, as its editor shows it.

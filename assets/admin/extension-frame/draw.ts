@@ -12,13 +12,21 @@ import {
 	SVG,
 	writtenAs,
 } from './allowed';
-import { BODY, HEAD, ROOT, type Drawn, type Step } from './wire';
+import { BODY, HEAD, ROOT, type Asked, type Drawn, type Step } from './wire';
 
 /** Data a screen's template carries for its script, and parts to copy: the worker's, and nothing to draw. */
 const NOT_DRAWN = [ 'script', 'template', 'noscript' ];
 
+/** More than any screen needs, and few enough for a phone: a script that goes past them is stopped. */
+const MOST_PARTS = 50000;
+const MOST_STEPS = 100000;
+const DEEPEST = 500;
+
+/** Said of a frame whose script asked for more than a page may hold. */
+export class TooMuch extends Error {}
+
 export type Drawing = {
-	/** Takes a batch of steps. */
+	/** Takes a batch of steps; throws TooMuch when the frame would hold more than it may. */
 	take: ( steps: Step[] ) => void;
 	/** The part of the page a number stands for. */
 	node: ( id: number ) => Node | undefined;
@@ -26,14 +34,39 @@ export type Drawing = {
 	idOf: ( node: EventTarget | null ) => number;
 };
 
+/**
+ * Does something an extension's worker asked for, leaving the keyboard where the visitor has it: a part that takes the
+ * focus would take what is typed next in the page around the frame, too. While they are not in the frame, nothing in
+ * it can be focused for as long as the call takes, whichever way the browser would do it.
+ *
+ * @param page The frame's page.
+ * @param work What is asked.
+ */
+export function withoutKeyboard< T >( page: Document, work: () => T ): T {
+	const root = page.documentElement;
+	if ( page.hasFocus() || root.inert ) {
+		return work();
+	}
+	root.inert = true;
+	try {
+		return work();
+	} finally {
+		root.inert = false;
+	}
+}
+
 export function drawing(
 	page: Document,
 	onListen: ( type: string ) => void,
-	onSubmit: ( form: HTMLFormElement, by: number | null ) => void
+	onSubmit: ( form: HTMLFormElement, by: number | null ) => void,
+	onShop = false,
+	onAsk: ( asked: Asked ) => void = () => undefined
 ): Drawing {
 	const nodes = new Map< number, Node >();
 	const ids = new WeakMap< Node, number >();
 	const refused = new Set< string >();
+	/** How many parts it made that are still held. */
+	let parts = 0;
 	// The head holds the shop's own first: the extension's come after.
 	const before = page.head.childNodes.length;
 
@@ -67,7 +100,12 @@ export function drawing(
 			on.removeAttribute( writtenAs( on, name ) );
 			return;
 		}
-		const allowed = attributeOf( on, String( name ), String( value ) );
+		const allowed = attributeOf(
+			on,
+			String( name ),
+			String( value ),
+			onShop
+		);
 		if ( allowed ) {
 			on.setAttribute( ...allowed );
 		} else {
@@ -92,10 +130,14 @@ export function drawing(
 	 * places.
 	 *
 	 * @param drawn What the worker drew.
+	 * @param depth How deep in it.
 	 */
-	const make = ( drawn: Drawn ): Node => {
+	const make = ( drawn: Drawn, depth = 0 ): Node => {
 		if ( typeof drawn === 'number' ) {
 			return nodes.get( drawn ) ?? page.createComment( '' );
+		}
+		if ( ++parts > MOST_PARTS || depth > DEEPEST ) {
+			throw new TooMuch();
 		}
 		let node: Node;
 		if ( 'text' in drawn ) {
@@ -111,7 +153,7 @@ export function drawing(
 					attribute( made, key, value );
 				}
 				for ( const child of drawn.children ) {
-					made.appendChild( make( child ) );
+					made.appendChild( make( child, depth + 1 ) );
 				}
 				// Last: a list's value needs its options.
 				for ( const [ key, value ] of drawn.values ) {
@@ -133,6 +175,7 @@ export function drawing(
 	};
 
 	const forget = ( node: Node ): void => {
+		parts--;
 		const id = ids.get( node );
 		if ( id !== undefined ) {
 			nodes.delete( id );
@@ -174,6 +217,11 @@ export function drawing(
 			case 'listen':
 				onListen( String( asked.to ) );
 				return;
+			case 'look':
+			case 'watch':
+			case 'unwatch':
+				onAsk( asked );
+				return;
 			case 'attribute':
 			case 'set':
 			case 'call':
@@ -203,12 +251,23 @@ export function drawing(
 					return;
 				}
 				if ( mayCall( on, asked.name ) ) {
-					const answer = (
-						on as unknown as Record<
-							string,
-							( ...args: unknown[] ) => unknown
-						>
-					 )[ asked.name ]?.( ...asked.with );
+					// A modal dialog takes the keyboard whatever is around it: it shows as any other.
+					if (
+						asked.name === 'showModal' &&
+						on instanceof HTMLDialogElement &&
+						! page.hasFocus()
+					) {
+						on.open = true;
+						return;
+					}
+					const answer = withoutKeyboard( page, () =>
+						(
+							on as unknown as Record<
+								string,
+								( ...args: unknown[] ) => unknown
+							>
+						 )[ asked.name ]?.( ...asked.with )
+					);
 					// play() answers later, and is refused before the visitor's first click.
 					if ( answer instanceof Promise ) {
 						answer.catch( () => undefined );
@@ -226,11 +285,17 @@ export function drawing(
 
 	return {
 		take: ( steps ) => {
+			if ( steps.length > MOST_STEPS ) {
+				throw new TooMuch();
+			}
 			const removed: Node[] = [];
 			for ( const asked of steps ) {
 				try {
 					step( asked, removed );
 				} catch ( error ) {
+					if ( error instanceof TooMuch ) {
+						throw error;
+					}
 					// One step that cannot be taken does not stop the ones after it.
 					// eslint-disable-next-line no-console
 					console.warn( 'OrillaCart: a step was not drawn.', error );

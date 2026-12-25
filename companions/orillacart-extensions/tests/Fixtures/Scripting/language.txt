@@ -1,4 +1,4 @@
-version 12
+version 13
 beside cart-actions
 beside cart-coupons
 beside cart-cross-sells
@@ -139,6 +139,8 @@ declaration order_filter option label
 declaration page = named
 declaration page handler = given 1
 declaration page option assets
+declaration page option height
+declaration page option meanwhile
 declaration page option template
 declaration page option theme
 declaration page option title
@@ -172,6 +174,8 @@ declaration product_block fn render = given 2
 declaration product_block option assets
 declaration product_block option beside
 declaration product_block option description
+declaration product_block option height
+declaration product_block option meanwhile
 declaration product_block option template
 declaration product_block option theme
 declaration product_block option title
@@ -216,7 +220,9 @@ declaration site_block option assets
 declaration site_block option beside
 declaration site_block option description
 declaration site_block option editor
+declaration site_block option height
 declaration site_block option inner
+declaration site_block option meanwhile
 declaration site_block option settings
 declaration site_block option template
 declaration site_block option theme
@@ -225,6 +231,8 @@ declaration site_block requires fn render
 declaration slot = named
 declaration slot handler = given 1
 declaration slot option assets
+declaration slot option height
+declaration slot option meanwhile
 declaration slot option template
 declaration slot option theme
 declaration test = named
@@ -512,12 +520,15 @@ options shop.products.search = sku, words, category_id, limit, page
 options url.query = key
 options views.show = name, settings, query, arguments, product
 permission assets: serve
+permission browser: keep
 permission cart: change
+permission cart: read
 permission checkout: show
 permission customers: create
 permission customers: read
 permission email: send
 permission embed: hosts
+permission embed_forms: hosts
 permission http: hosts
 permission orders: create
 permission orders: read

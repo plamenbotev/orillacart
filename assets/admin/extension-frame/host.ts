@@ -6,8 +6,9 @@
 import apiFetch from '@wordpress/api-fetch';
 import { __, sprintf } from '@wordpress/i18n';
 
-import { attach as answered, notOwn, ownCall } from './channel';
+import { attach as answered, failuresOf, notOwn, ownCall } from './channel';
 import type { ApiResult, FrameMessage, MediaItem, Violation } from './protocol';
+import { copy, leave, outside, save } from './reach';
 
 const TONES = [ 'success', 'error', 'warning', 'info' ];
 
@@ -113,7 +114,13 @@ function notice( frame: Frame, text: string, tone: string ): void {
 	close.className = 'notice-dismiss';
 	close.addEventListener( 'click', () => box.remove() );
 	box.appendChild( close );
-	frame.element.parentElement?.insertBefore( box, frame.element );
+	// One for a frame, the last it said: they would push the screen out of sight.
+	const last = frame.element.previousElementSibling;
+	if ( last instanceof HTMLElement && last.dataset.orillacartFrameNotice ) {
+		last.remove();
+	}
+	box.dataset.orillacartFrameNotice = '1';
+	frame.element.before( box );
 }
 
 type MediaFrame = {
@@ -207,16 +214,33 @@ async function answer(
 				`${ window.location.origin }/wp-admin/`;
 			const url = String( message.payload?.url ?? '' );
 			if ( ! isAdminUrl( url, admin ) ) {
-				throw new Error( "A screen opens only the admin's screens." );
+				const elsewhere = outside( url );
+				if ( elsewhere === null ) {
+					throw new Error(
+						"A screen opens only the admin's screens."
+					);
+				}
+				leave( elsewhere, frame.name || frame.extension );
+				return null;
 			}
 			window.location.assign( new URL( url, admin ).toString() );
 			return null;
 		}
 		case 'media':
 			return media( message.payload ?? {} );
+		case 'copy':
+			return copy( message.payload?.text );
+		case 'save':
+			return save( message.payload );
+		// A screen has one frame.
+		case 'frames.tell':
+			return 0;
 		case 'hello':
 		case 'height':
 		case 'embeds':
+		case 'escape':
+		case 'seen':
+		case 'failed':
 			return null;
 		case 'block.get':
 			if ( ! frame.block ) {
@@ -248,5 +272,11 @@ export function attach( frame: Frame ): () => void {
 		element: frame.element,
 		page: frame.page,
 		answer: ( message ) => answer( frame, message ),
+		failed: ( data ) =>
+			void apiFetch( {
+				path: `/orillacart/v1${ failuresOf( frame.extension ) }`,
+				method: 'POST',
+				data,
+			} ).catch( () => undefined ),
 	} );
 }

@@ -144,7 +144,7 @@ final readonly class ScriptDocumentation
             . '- Methods: `' . implode('`, `', $frame['methods']) . "`. `scrollTo` takes `{ left, top }`; there is no `scrollBy`.\n"
             . '- Properties set: `' . implode('`, `', $frame['properties']) . "`, besides text, attributes, classes and styles.\n"
             . '- Events: `' . implode('`, `', $frame['events']) . "`.\n"
-            . "- `getBoundingClientRect()`, `offsetWidth` and the like know nothing of the page: ask `await orillacart.measure(element)`.\n";
+            . "- `getBoundingClientRect()`, `offsetWidth` and the like answer as of the last event: for what was drawn since, ask `await orillacart.measure(element)`.\n";
         $out .= "\n## Functions\n\nEvery call out of a script is one of these; `[needs …]` is the permission it takes.\n\n";
         $namespace = null;
         // The builtins first, then each namespace: the catalogue sorts by name, which mixes them.

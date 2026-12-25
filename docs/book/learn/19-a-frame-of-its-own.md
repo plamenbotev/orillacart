@@ -215,9 +215,11 @@ document.getElementById('add').addEventListener('click', async (event) => {
 - The words come from the template, where the translator finds them. A text written in the script stays in one
   language.
 
-**A frame does nothing to a shopper who only looks at the page.** Adding to the cart and opening another page
-(`orillacart.navigate(url)`) work only in the few seconds after the shopper clicks or types *in the frame*. Call
-`cart.add` as the script starts, and it fails.
+**A frame does nothing to a shopper who only looks at the page.** Adding to the cart, opening another page
+(`orillacart.navigate(url)`), copying a text (`orillacart.copy(text)`) and saving a file
+(`orillacart.save('dates.csv', text)`) work only in the few seconds after the shopper clicks or types *in the frame*. Call
+`cart.add` as the script starts, and it fails. For a link to another site the shop shows the shopper the address and asks
+first.
 
 ## On the checkout
 
@@ -256,7 +258,7 @@ a moment later. What the shopper typed stays, and your frame is not started agai
 | `import`, `import()`, `eval` | refused: one plain script, below |
 | `onclick="…"` in the template | not drawn: use `addEventListener` |
 | An `<iframe>`, picture or film of another site | not loaded, unless `needs: { embed: ["its.host"] }` names the site and the owner granted it |
-| Ask for the size of an element with `getBoundingClientRect()` | an error: `await orillacart.measure(element)` answers it |
+| Ask for the size of an element you drew a moment ago | the answer is one step old: `await orillacart.measure(element)` asks the page itself |
 | Show in the account, on a receipt or in an email | no frame shows there, and the check refuses `assets` on their slots |
 | Show at the checkout | only with `needs: { checkout: show }` granted, and never next to the payment |
 
@@ -274,7 +276,8 @@ npx esbuild src/calculator.jsx --bundle --minify --format=iife --outfile=assets/
 ```
 
 The extension holds the bundle, `assets/calculator.js`; the sources stay with you. Frameworks that draw through the
-document, such as React and Preact, work as they are. A library that must measure the page while it draws does not.
+document, such as React and Preact, work as they are, and so do most libraries that measure the page as they draw:
+Leaflet, Swiper, SortableJS. One that makes code from text as it runs, as Alpine's usual build does, does not.
 A file may be up to 512 KB, but a shopper waits for every one of them: keep a bundle small, and ask first whether ten
 lines would do.
 

@@ -2,7 +2,7 @@
  * What happens in the frame, told to the extension's worker (design 83). The frame never follows a link, sends a
  * form or opens a dropped file: the worker is told, and does what its bridge allows.
  */
-import type { Drawing } from './draw';
+import { withoutKeyboard, type Drawing } from './draw';
 import { EVENTS } from './allowed';
 import type { Happened, State } from './wire';
 
@@ -17,6 +17,12 @@ const ALWAYS = [
 	'toggle',
 	'close',
 ];
+
+/** Many times between two pictures: the worker is told once for each, with the latest. */
+const FAST = [ 'pointermove', 'mousemove', 'touchmove', 'wheel', 'scroll' ];
+
+/** What a turn of the wheel adds up to. */
+const TURNED = [ 'deltaX', 'deltaY' ] as const;
 
 /** What a worker is told of an event, when the event has it. */
 const FIELDS = [
@@ -79,6 +85,25 @@ function cursorOf(
 	return from === null || to === null ? {} : { cursor: [ from, to ] };
 }
 
+/**
+ * What the browser itself finds wrong with a field.
+ *
+ * @param field The field.
+ */
+function flawOf(
+	field: HTMLInputElement | HTMLTextAreaElement
+): Pick< State, 'flaw' > {
+	if ( ! field.validity.customError ) {
+		return { flaw: field.validationMessage };
+	}
+	// What the extension said of it hides the browser's own words.
+	const said = field.validationMessage;
+	field.setCustomValidity( '' );
+	const flaw = field.validationMessage;
+	field.setCustomValidity( said );
+	return { flaw };
+}
+
 function stateOf( node: EventTarget, drawing: Drawing ): State | null {
 	const id = drawing.idOf( node );
 	if ( ! id || drawing.node( id ) !== node ) {
@@ -99,11 +124,17 @@ function stateOf( node: EventTarget, drawing: Drawing ): State | null {
 					id,
 					value: node.value,
 					checked: node.checked,
+					...flawOf( node ),
 					...cursorOf( node ),
 				};
 	}
 	if ( node instanceof HTMLTextAreaElement ) {
-		return { id, value: node.value, ...cursorOf( node ) };
+		return {
+			id,
+			value: node.value,
+			...flawOf( node ),
+			...cursorOf( node ),
+		};
 	}
 	if (
 		node instanceof HTMLDialogElement ||
@@ -146,7 +177,10 @@ export function hearing(
 		return state ? [ state ] : [];
 	};
 
-	const report = ( event: Event ): void => {
+	const report = (
+		event: Event,
+		turned: Partial< Record< ( typeof TURNED )[ number ], number > > = {}
+	): void => {
 		const target = drawing().idOf( event.target );
 		if ( ! target ) {
 			return;
@@ -164,7 +198,7 @@ export function hearing(
 			type: event.type,
 			target,
 			bubbles: event.bubbles,
-			fields,
+			fields: { ...fields, ...turned },
 			states: statesAt( event ),
 		};
 		const related = drawing().idOf(
@@ -187,12 +221,49 @@ export function hearing(
 		tell( happened );
 	};
 
+	const held = new Map< string, { event: Event; turned: object } >();
+	let next = 0;
+	const release = (): void => {
+		cancelAnimationFrame( next );
+		next = 0;
+		const waiting = Array.from( held.values() );
+		held.clear();
+		waiting.forEach( ( { event, turned } ) => report( event, turned ) );
+	};
+	const hold = ( event: Event ): void => {
+		const by = `${ event.type } ${ drawing().idOf( event.target ) } ${
+			( event as PointerEvent ).pointerId ?? ''
+		}`;
+		const before = held.get( by )?.turned as
+			Partial< Record< string, number > > | undefined;
+		held.set( by, {
+			event,
+			turned:
+				event.type === 'wheel'
+					? Object.fromEntries(
+							TURNED.map( ( name ) => [
+								name,
+								( before?.[ name ] ?? 0 ) +
+									( event as WheelEvent )[ name ],
+							] )
+						)
+					: {},
+		} );
+		next ||= requestAnimationFrame( release );
+	};
+
 	/**
 	 * The document hears each event on its way down: those that do not bubble pass here too.
 	 *
 	 * @param event What happened.
 	 */
 	const hear = ( event: Event ): void => {
+		if ( FAST.includes( event.type ) ) {
+			hold( event );
+			return;
+		}
+		// In the order they happened.
+		release();
 		if ( event.type === 'reset' ) {
 			// Its fields are emptied after the event.
 			setTimeout( () => report( event ) );
@@ -221,7 +292,7 @@ export function hearing(
 					submitter instanceof HTMLButtonElement &&
 					submitter.formNoValidate
 				) &&
-				! form.reportValidity() )
+				! withoutKeyboard( page, () => form.reportValidity() ) )
 		) {
 			return;
 		}
@@ -274,6 +345,7 @@ export function hearing(
 		const { target } = event;
 		if (
 			event.key === 'Enter' &&
+			! event.defaultPrevented &&
 			! event.isComposing &&
 			target instanceof HTMLInputElement &&
 			target.form &&

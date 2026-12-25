@@ -2,7 +2,13 @@
  * Design 83, PLAN 1291: the shop's page fetches a frame's scripts, only the site's own and only as the page named
  * them, and gives the frame their text.
  */
-import { broughtScripts, withScripts } from '../scripts';
+import {
+	broughtScripts,
+	inOne,
+	lineIn,
+	placeOf,
+	withScripts,
+} from '../scripts';
 
 const PAGE =
 	'<html><head><!--orillacart-scripts--><style></style></head><body></body></html>';
@@ -94,4 +100,46 @@ it.each( [
 it( 'come with the page when it names none', async () => {
 	expect( await withScripts( PAGE, undefined ) ).toBe( PAGE );
 	expect( fetched ).not.toHaveBeenCalled();
+} );
+
+describe( 'where a mistake is', () => {
+	const scripts = [
+		{ name: 'gifts/one.js', code: 'a\nb' },
+		{ name: 'gifts/two.js', code: 'c' },
+	];
+
+	it( "names the script and its line of the worker's file", () => {
+		const lines = inOne( '/worker.js', {}, scripts )
+			.join( '' )
+			.split( '\n' );
+		for ( const [ code, place ] of [
+			[ 'a', 'gifts/one.js:1' ],
+			[ 'b', 'gifts/one.js:2' ],
+			[ 'c', 'gifts/two.js:1' ],
+		] as const ) {
+			expect( placeOf( scripts, lines.indexOf( code ) + 1 ) ).toBe(
+				place
+			);
+		}
+		expect( placeOf( scripts, 1 ) ).toBe( '' );
+	} );
+
+	it( 'is read from what each browser says', () => {
+		expect(
+			lineIn(
+				scripts,
+				'Error: x\n    at run (http://a/worker.js:1:2)\n    at go (gifts/one.js+gifts/two.js:6:11)'
+			)
+		).toBe( 6 );
+		expect( lineIn( scripts, 'go@gifts/one.js+gifts/two.js:7:3' ) ).toBe(
+			7
+		);
+		expect(
+			lineIn(
+				scripts,
+				'@blob:null/74549b2f-88ab:4:60\nV@http://a/worker.js:1:9'
+			)
+		).toBe( 4 );
+		expect( lineIn( scripts, '' ) ).toBe( 0 );
+	} );
 } );

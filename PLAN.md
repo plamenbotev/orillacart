@@ -1978,6 +1978,36 @@ an extension is checked with given data, and looked at, before anyone enables it
 |---|---|---|---|---|
 | ✅ | 1403 | P2 | OC-017. Going over to whole units between order and payment rounded two items at 10.50 and 19.50 to 11 and 20 on an invoice for 30. Use the currency's full decimals throughout the page and e-invoice when a price, charge, discount or tax needs them | be9d5614 |
 
+## Extension frames: faults and features (2026-12-25)
+
+From an audit of what an extension's sandboxed frame can and cannot do, agreed 2026-12-25. Nothing here gives a frame the
+network, the shop's page or its cookies: each is data it is told, or a request the shop's page checks and answers. Files
+sent from a frame stay put off (1290).
+
+| | No. | Priority | What | Commit |
+|---|---|---|---|---|
+| ✅ | 1409 | P2 | A dialog in an extension's frame opens where the shopper is looking, not in the middle of a frame taller than the screen or cut off by a short one | |
+| ✅ | 1410 | P2 | `100vh` in an extension's styles no longer makes its frame grow without end | |
+| ✅ | 1411 | P2 | A frame's script says beforehand which keys, typing, drags and wheel turns the browser is not to act on; until now `preventDefault()` came too late and only looked as if it worked | |
+| ✅ | 1412 | P2 | Dragging goes on past the frame's edge, and lists can be sorted by dragging | |
+| ✅ | 1413 | P2 | A shop written from right to left has its frames so too | |
+| ✅ | 1414 | P2 | A mistake in a frame's script after its start shows on the extension's debug screen | |
+| ✅ | 1415 | P2 | Menus and date pickers open at the bottom of a frame are no longer cut off | |
+| ✅ | 1416 | P2 | The frame tests run in Firefox as well, and Escape closes an extension's preview when pressed in its frame | |
+| ✅ | 1417 | P1 | A frame on a product page knows the variation, the options and the quantity chosen, and hears when they change | |
+| ✅ | 1418 | P1 | A frame knows the shop's language and currency, writes prices as the shop does, and has its own words translated | |
+| ✅ | 1419 | P1 | A frame reads the cart without a route of its own, with a permission the manager grants | |
+| ✅ | 1420 | P1 | The styles, sizes, screen and visibility functions popular libraries ask for work in a frame | |
+| ✅ | 1421 | P2 | A frame's form shows error messages of the extension's own on its fields | |
+| ✅ | 1422 | P2 | A frame copies text and saves a file, only after the shopper clicks | |
+| ✅ | 1423 | P2 | A link in a frame to another site, an email or a phone number works: the shop shows the address and asks first | |
+| ✅ | 1424 | P2 | A frame keeps its place on the page and can show plain HTML before its script starts | |
+| ✅ | 1425 | P2 | The block editor shows an extension's frame live, as a preview that can do nothing | |
+| ✅ | 1426 | P3 | A frame hears of a moving pointer and a scroll once per picture drawn, not hundreds of times a second | |
+| ✅ | 1427 | P3 | An extension keeps a few small values in the shopper's browser, never on the checkout, under a consent setting of the owner's | |
+| ✅ | 1428 | P3 | The frames of one extension on a page can send each other messages | |
+| ✅ | 1429 | P2 | From the review of these: a frame's `price()` rounds a number as the same amount in text (10000.005 lost a cent) and writes one in a currency the shop has not without twelve decimals; what a frame is told of the shopper's choice comes from the product's own form, not from a card of the same product before it | |
+
 ## Deliberately not carried over
 
 Per-file prices and choosing which files to buy; download limits multiplied by quantity; editing the country list (ISO
