@@ -12,9 +12,8 @@ use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Ordering\Application\OrderService;
 
 /**
- * Counts every order again, for a shop that had orders before the reports, or after the time zone changed. Each
- * run queues the next thousand orders and the run after them, so it walks a million orders without holding a
- * request or a worker for long.
+ * Repair the daily totals from the facts first, then count every order again. One step repairs a page of days
+ * or queues the next thousand orders, so a large shop holds neither a request nor a worker for long.
  */
 final readonly class RebuildReports implements JobHandler, ShowsPayload
 {
@@ -26,6 +25,7 @@ final readonly class RebuildReports implements JobHandler, ShowsPayload
     public function __construct(
         private OrderService $orders,
         private Jobs $jobs,
+        private ReportStore $store,
     ) {}
 
     public static function type(): string
@@ -48,7 +48,6 @@ final readonly class RebuildReports implements JobHandler, ShowsPayload
         return 30 * 2 ** ($attempt - 1);
     }
 
-    /** One step reads a thousand order ids and queues a job for each. */
     public function lockSeconds(): int
     {
         return 1800;
@@ -56,7 +55,7 @@ final readonly class RebuildReports implements JobHandler, ShowsPayload
 
     public function handle(array $jobs, JobProgress $progress): array
     {
-        // Each step is settled as soon as its orders are queued: run again, it would queue them twice.
+        // Settle each step as soon as it finishes so retrying another cannot queue its orders twice.
         foreach ($jobs as $job) {
             $this->step($job);
             $progress->done($job);
@@ -67,7 +66,7 @@ final readonly class RebuildReports implements JobHandler, ShowsPayload
 
     public function shownPayload(array $payload): array
     {
-        return array_intersect_key($payload, ['after' => true]);
+        return array_intersect_key($payload, ['after' => true, 'currency' => true, 'through' => true]);
     }
 
     public function shownKey(string $uniqueKey): string
@@ -77,6 +76,9 @@ final readonly class RebuildReports implements JobHandler, ShowsPayload
 
     public function describe(array $payload, ?string $uniqueKey): string
     {
+        if (isset($payload['through'])) {
+            return 'Counting daily sales again';
+        }
         $after = $payload['after'] ?? 0;
 
         return \sprintf('Counting the orders after #%d again', \is_int($after) ? $after : 0);
@@ -84,8 +86,19 @@ final readonly class RebuildReports implements JobHandler, ShowsPayload
 
     private function step(QueuedJob $job): void
     {
-        $after = $job->payload['after'] ?? 0;
-        $ids = $this->orders->ids(\is_int($after) ? $after : 0, self::BATCH);
+        $after = \is_int($job->payload['after'] ?? null) ? $job->payload['after'] : 0;
+        if ($after === 0) {
+            $next = $this->store->rebuildDays(
+                \is_string($job->payload['currency'] ?? null) ? $job->payload['currency'] : '',
+                \is_string($job->payload['through'] ?? null) ? $job->payload['through'] : '',
+            );
+            if ($next !== null) {
+                $this->jobs->push(self::TYPE, $next, self::KEY);
+
+                return;
+            }
+        }
+        $ids = $this->orders->ids($after, self::BATCH);
         $this->jobs->pushMany(ProjectOrders::TYPE, array_map(static fn(int $id): array => ['key' => (string) $id, 'payload' => []], $ids));
         if (\count($ids) === self::BATCH) {
             $this->jobs->push(self::TYPE, ['after' => $ids[\count($ids) - 1]], self::KEY);

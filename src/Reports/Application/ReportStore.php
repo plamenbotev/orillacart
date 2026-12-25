@@ -18,4 +18,11 @@ interface ReportStore
      * @param list<OrderFacts> $facts    of the orders that still exist
      */
     public function replace(array $orderIds, array $facts): void;
+
+    /**
+     * Recount a page of daily totals from the existing facts. Start at the beginning with no cursor.
+     *
+     * @return array{currency: string, through: string}|null where to resume, or null once the days are current
+     */
+    public function rebuildDays(string $currency = '', string $through = ''): ?array;
 }

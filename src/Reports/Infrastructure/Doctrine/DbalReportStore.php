@@ -28,6 +28,11 @@ final readonly class DbalReportStore implements ReportStore
 
     public function __construct(private ReportTables $tables, private Transactions $transactions) {}
 
+    public function rebuildDays(string $currency = '', string $through = ''): ?array
+    {
+        return $this->transactions->run(fn(): ?array => new ReportDays($this->tables)->rebuild($currency, $through));
+    }
+
     public function replace(array $orderIds, array $facts): void
     {
         OrderFacts::coveredBy($orderIds, $facts);
@@ -38,12 +43,25 @@ final readonly class DbalReportStore implements ReportStore
         // In the shop's transaction (PLAN 1159): the work's own when one is open, else one of its own.
         $this->transactions->run(function () use ($connection, $orderIds, $facts): void {
             // Whose first paid order may change: the customers the orders were of, and those they are of now.
-            $customers = array_map(static fn(OrderFacts $facts): string => $facts->order->customerKey, $facts);
+            $days = new ReportDays($this->tables);
+            $customers = [];
+            foreach ($facts as $fact) {
+                $customers[] = $fact->order->customerKey;
+                if ($fact->order->counted) {
+                    $days->include($fact->order->orderId);
+                }
+            }
+            sort($orderIds);
             foreach (array_chunk($orderIds, self::CHUNK) as $ids) {
                 $in = implode(', ', array_fill(0, \count($ids), '?'));
-                foreach ($connection->fetchFirstColumn("SELECT customer_key FROM {$this->tables->orders()} WHERE order_id IN ({$in}) FOR UPDATE", $ids) as $key) {
-                    $customers[] = \is_scalar($key) ? (string) $key : '';
+                $paid = [];
+                foreach ($connection->fetchAllAssociative("SELECT order_id, customer_key, counted FROM {$this->tables->orders()} WHERE order_id IN ({$in}) FOR UPDATE", $ids) as $row) {
+                    $customers[] = \is_scalar($row['customer_key']) ? (string) $row['customer_key'] : '';
+                    if ((bool) $row['counted']) {
+                        $paid[] = self::orderId($row['order_id']);
+                    }
                 }
+                $days->remove($paid);
                 foreach ([$this->tables->orders(), $this->tables->lines(), $this->tables->coupons(), $this->tables->refunds(), $this->tables->taxes()] as $table) {
                     $connection->executeStatement("DELETE FROM {$table} WHERE order_id IN ({$in})", $ids);
                 }
@@ -84,7 +102,8 @@ final readonly class DbalReportStore implements ReportStore
             $this->insert($this->tables->taxes(), ['order_id', 'day', 'counted', 'currency', 'country', 'region', 'level', 'code', 'jurisdiction', 'percent', 'kind', 'taxable', 'amount', 'refunded', 'exempt'], array_map(static fn(CollectedTax $tax): array => [
                 $tax->orderId, $tax->day->format(self::DAY), (int) $tax->counted, $tax->currency, $tax->country, $tax->region, $tax->level, $tax->code, $tax->jurisdiction, $tax->percent, $tax->kind, $tax->taxable, $tax->amount, $tax->refunded, (int) $tax->exempt,
             ], array_merge(...array_map(static fn(OrderFacts $facts): array => $facts->taxes, $facts))));
-            $this->markFirstPaid($customers);
+            $this->markFirstPaid($customers, $days);
+            $days->finish();
         });
     }
 
@@ -96,7 +115,7 @@ final readonly class DbalReportStore implements ReportStore
      *
      * @param list<string> $customers
      */
-    private function markFirstPaid(array $customers): void
+    private function markFirstPaid(array $customers, ReportDays $days): void
     {
         $customers = array_values(array_unique($customers));
         sort($customers);
@@ -115,11 +134,12 @@ final readonly class DbalReportStore implements ReportStore
                 $previous = $row['customer_key'];
                 $marked = (bool) $row['first_paid'];
                 if ($first && !$marked) {
-                    $set[] = $row['order_id'];
+                    $set[] = self::orderId($row['order_id']);
                 } elseif (!$first && $marked) {
-                    $clear[] = $row['order_id'];
+                    $clear[] = self::orderId($row['order_id']);
                 }
             }
+            $days->remarking([...$set, ...$clear]);
             foreach ([1 => $set, 0 => $clear] as $value => $ids) {
                 if ($ids !== []) {
                     $connection->executeStatement("UPDATE {$this->tables->orders()} SET first_paid = {$value} WHERE order_id IN (?)", [$ids], [ArrayParameterType::INTEGER]);
@@ -128,8 +148,13 @@ final readonly class DbalReportStore implements ReportStore
         }
     }
 
+    private static function orderId(mixed $value): int
+    {
+        return is_numeric($value) ? (int) $value : throw new \UnexpectedValueException('Missing report order id.');
+    }
+
     /**
-     * @param list<string>                          $columns
+     * @param list<string>                $columns
      * @param list<list<int|string|null>> $rows
      */
     private function insert(string $table, array $columns, array $rows): void

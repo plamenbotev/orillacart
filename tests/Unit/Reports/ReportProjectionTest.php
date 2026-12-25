@@ -62,7 +62,7 @@ final class ReportProjectionTest extends TestCase
                 return new \DateTimeZone('America/New_York');
             }
         };
-        $this->shop->jobs->with(new ProjectOrders($this->shop->orders, $this->shop->refunds, $this->store, $calendar, new Signatures('test secret'), $this->shop->settingsService), new RebuildReports($this->shop->orders, $this->shop->jobs->jobs));
+        $this->shop->jobs->with(new ProjectOrders($this->shop->orders, $this->shop->refunds, $this->store, $calendar, new Signatures('test secret'), $this->shop->settingsService), new RebuildReports($this->shop->orders, $this->shop->jobs->jobs, $this->store));
         $counting = new CountChangedOrders($this->shop->jobs->jobs);
         $this->shop->events->addListener(OrderPlaced::class, $counting->placed(...));
         $this->shop->events->addListener(OrderStatusChanged::class, $counting->statusChanged(...));

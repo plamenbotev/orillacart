@@ -14,8 +14,8 @@ use OrillaCart\Reports\Domain\Period;
 use OrillaCart\Shared\Domain\Money;
 
 /**
- * The reports' SQL, on the facts tables alone: each query reads one table by its (counted, currency, day) index,
- * and names products and categories from WordPress last, for the rows it returns.
+ * The overview and the customer chart sum the days. The facts answer what cannot be added across days.
+ * Products and categories are named from WordPress last, for the rows returned.
  */
 final readonly class DbalReportQueries implements ReportQueries
 {
@@ -29,15 +29,18 @@ final readonly class DbalReportQueries implements ReportQueries
 
     public function totals(Period $period, string $currency): SalesTotals
     {
-        $orders = $this->tables->orders();
+        $range = [$currency, ...$this->days($period)];
+        // A buyer can occur on several days. Count them once for the whole range from the buyers index.
         $row = $this->tables->connection()->fetchAssociative(
-            "SELECT COUNT(*) AS orders, COALESCE(SUM(o.items), 0) AS items, COALESCE(SUM(o.gross), 0) AS gross,
+            "SELECT COALESCE(SUM(o.orders), 0) AS orders, COALESCE(SUM(o.items), 0) AS items, COALESCE(SUM(o.gross), 0) AS gross,
                     COALESCE(SUM(o.discount), 0) AS discounts, COALESCE(SUM(o.shipping_total), 0) AS shipping,
                     COALESCE(SUM(o.tax), 0) AS taxes, COALESCE(SUM(o.total), 0) AS total,
-                    COUNT(DISTINCT o.customer_key) AS customers, COALESCE(SUM(o.first_paid), 0) AS new_customers
-             FROM {$orders} o
-             WHERE o.counted = 1 AND o.currency = ? AND o.day BETWEEN ? AND ?",
-            [$currency, ...$this->days($period)],
+                    (SELECT COUNT(DISTINCT customer_key) FROM {$this->tables->orders()}
+                     WHERE counted = 1 AND currency = ? AND day BETWEEN ? AND ?) AS customers,
+                    COALESCE(SUM(o.first_paid * o.orders), 0) AS new_customers
+             FROM {$this->tables->dailySales()} o
+             WHERE o.currency = ? AND o.day BETWEEN ? AND ?",
+            [...$range, ...$range],
         );
         $row = $row === false ? [] : $row;
         [$refunds, $refundedItems] = $this->refunds($period, $currency);
@@ -61,9 +64,9 @@ final readonly class DbalReportQueries implements ReportQueries
     {
         $series = [];
         foreach ($this->tables->connection()->fetchAllAssociative(
-            "SELECT {$this->bucket($interval, 'o.day')} AS bucket, COUNT(*) AS orders, SUM(o.gross) AS gross, SUM(o.discount) AS discounts, SUM(o.total) AS total
-             FROM {$this->tables->orders()} o
-             WHERE o.counted = 1 AND o.currency = ? AND o.day BETWEEN ? AND ?
+            "SELECT {$this->bucket($interval, 'o.day')} AS bucket, SUM(o.orders) AS orders, SUM(o.gross) AS gross, SUM(o.discount) AS discounts, SUM(o.total) AS total
+             FROM {$this->tables->dailySales()} o
+             WHERE o.currency = ? AND o.day BETWEEN ? AND ?
              GROUP BY bucket",
             [$currency, ...$this->days($period)],
         ) as $row) {
@@ -86,11 +89,11 @@ final readonly class DbalReportQueries implements ReportQueries
 
     public function breakdowns(Period $period, string $currency, int $limit): array
     {
-        // One reading of the period's orders for the four: each asked alone read them all again.
+        // All four splits share one reading of the days.
         $rows = $this->tables->connection()->fetchAllAssociative(
-            "SELECT o.payment, o.country, o.shipping, o.source, COUNT(*) AS orders, SUM(o.total) AS total
-             FROM {$this->tables->orders()} o
-             WHERE o.counted = 1 AND o.currency = ? AND o.day BETWEEN ? AND ?
+            "SELECT o.payment, o.country, o.shipping, o.source, SUM(o.orders) AS orders, SUM(o.total) AS total
+             FROM {$this->tables->dailySales()} o
+             WHERE o.currency = ? AND o.day BETWEEN ? AND ?
              GROUP BY o.payment, o.country, o.shipping, o.source",
             [$currency, ...$this->days($period)],
         );
@@ -204,9 +207,9 @@ final readonly class DbalReportQueries implements ReportQueries
         $series = [];
         // A customer's first paid order is marked as the store writes it: nothing of their other orders is read.
         foreach ($this->tables->connection()->fetchAllAssociative(
-            "SELECT {$this->bucket($interval, 'o.day')} AS bucket, o.first_paid AS first, COUNT(*) AS orders, SUM(o.total) AS total
-             FROM {$this->tables->orders()} o
-             WHERE o.counted = 1 AND o.currency = ? AND o.day BETWEEN ? AND ?
+            "SELECT {$this->bucket($interval, 'o.day')} AS bucket, o.first_paid AS first, SUM(o.orders) AS orders, SUM(o.total) AS total
+             FROM {$this->tables->dailySales()} o
+             WHERE o.currency = ? AND o.day BETWEEN ? AND ?
              GROUP BY bucket, o.first_paid",
             [$currency, ...$this->days($period)],
         ) as $row) {

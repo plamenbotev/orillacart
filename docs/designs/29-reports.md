@@ -7,20 +7,32 @@ performance and do some analysis … use the best approach".
 
 Reports never read the orders. Each order is projected into fact tables by a background job (`reports.order`,
 lane `reports`) whenever it is placed, paid, edited, refunded or deleted; the job writes the order's rows again
-from scratch, so the facts never drift. Queries read one fact table each through a `(counted, currency, day)`
-index, so a report over a year of a busy shop stays quick, and placing orders never waits for reporting.
+from scratch. Placing orders never waits for reporting.
 
 - `report_orders`: one row per order: its day on the shop's calendar (site time zone), status, whether it counts
   (processing, shipped, completed, refunded), customer key (account, or guest email), country, payment, shipping,
   items, gross, discount, shipping, tax and total, and whether it is its customer's first paid order (`first_paid`,
   kept by the store whenever it writes any order of the customer, PLAN 1034).
+- `report_daily_sales` (PLAN 1182): paid orders grouped by currency, shop day, first or returning order, payment,
+  country, shipping and source. The sales and customer charts and the four splits sum these rows. The overview
+  counts distinct buyers across the whole period from the order index, since one person may buy on several days.
 - `report_order_lines`: product, variation, quantity and net (line total less its discount).
 - `report_order_coupons`: code (an automatic discount by its description) and amount.
 - `report_refunds`: money given back, on the day it went back, not the order's day.
 
-`wp orillacart reports rebuild` (or "Count every order again" on the screen) walks every order a thousand at a time
-through the job queue; the migration queues one for the orders placed before the reports. A rebuild is needed after
-changing the site's time zone.
+The migration fills the days from the existing paid orders. A batch collects the old amounts to subtract
+and the new amounts to add, including orders outside the batch whose first-purchase mark changes. Once it
+has locked and written the facts it applies both sets together in primary key order (currency, day, first
+purchase, split key). This keeps two workers moving orders between days from taking the same locks in opposite
+orders. The last delete visits only those keys, dropping groups left empty. All these writes share one
+transaction. Refunds keep their own dates.
+
+`wp orillacart reports rebuild` (or "Count every order again" on the screen) first replaces the daily totals
+from the paid facts. Replaying changes alone would preserve any earlier discrepancy, for example after an
+old worker wrote only the facts during an upgrade. Each job takes up to 31 occupied days of one currency
+from the two tables together, so it recreates missing groups and removes obsolete ones. It locks the facts
+before replacing the corresponding days. Once those totals agree, the rebuild queues every order a thousand
+at a time as before, including after a change of time zone.
 
 ## Figures
 

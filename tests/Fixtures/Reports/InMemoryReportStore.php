@@ -19,6 +19,12 @@ final class InMemoryReportStore implements ReportStore
     /** @var array<int, OrderFacts> */
     public array $facts = [];
 
+    public function rebuildDays(string $currency = '', string $through = ''): ?array
+    {
+        // The in-memory store keeps no separate totals that could be out of step with its facts.
+        return null;
+    }
+
     public function replace(array $orderIds, array $facts): void
     {
         OrderFacts::coveredBy($orderIds, $facts);

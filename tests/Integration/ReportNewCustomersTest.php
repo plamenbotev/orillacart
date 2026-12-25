@@ -16,6 +16,7 @@ use OrillaCart\Reports\Infrastructure\Doctrine\DbalReportQueries;
 use OrillaCart\Reports\Infrastructure\Doctrine\DbalReportStore;
 use OrillaCart\Reports\Infrastructure\Doctrine\ReportTables;
 use OrillaCart\Shared\Domain\Money;
+use PHPUnit\Framework\Attributes\TestWith;
 
 /**
  * New customers told from returning ones by the mark the store keeps of each customer's first paid order
@@ -109,11 +110,65 @@ final class ReportNewCustomersTest extends RestTestCase
         $this->assertSameAsBefore('moved');
     }
 
-    public function testTwoWorkersWritingOneCustomersOrdersAtOnceLeaveOneFirstOrder(): void
+    public function testRecountContinuesPastTheFirstPageAndRemovesADayWithNoFacts(): void
+    {
+        $orders = [];
+        $start = new \DateTimeImmutable('2034-01-01');
+        for ($i = 0; $i < 32; ++$i) {
+            $orders[self::FIRST_ID + $i] = [$start->modify("+{$i} days"), 'c91099', true, 'EUR'];
+        }
+        $this->write(array_keys($orders), $orders);
+        $table = $this->tables->dailySales();
+        $this->tables->connection()->executeStatement("UPDATE {$table} SET day = '2034-02-02' WHERE currency = 'EUR' AND day = '2034-02-01'");
+        $cursor = $this->store->rebuildDays();
+        self::assertNotNull($cursor);
+        while ($cursor !== null) {
+            $next = $this->store->rebuildDays($cursor['currency'], $cursor['through']);
+            if ($next !== null) {
+                self::assertGreaterThan([$cursor['currency'], $cursor['through']], [$next['currency'], $next['through']]);
+            }
+            $cursor = $next;
+        }
+        $period = new Period($start, new \DateTimeImmutable('2034-02-02'));
+        $series = $this->queries->series($period, Interval::Day, 'EUR');
+        self::assertCount(32, $series);
+        self::assertSame('2034-02-01', array_key_last($series));
+        self::assertSame(32, $this->queries->totals($period, 'EUR')->orders);
+    }
+
+    public function testWorkersMovingSalesInOppositeDirectionsTakeTheDaysInOneOrder(): void
+    {
+        // Disjoint orders and customers. Only the two daily groups are shared, each kept by another sale.
+        $one = '2034-03-01 10:00:00';
+        $two = '2034-03-02 10:00:00';
+        $left = $right = $orders = [];
+        for ($i = 0; $i < 42; ++$i) {
+            $id = self::FIRST_ID + $i;
+            $buyer = 'c' . $id;
+            $placed = new \DateTimeImmutable($i < 21 ? $one : $two);
+            $orders[$id] = [$placed, $buyer, true, 'EUR'];
+            if ($i < 20) {
+                $left[] = [$id, $two, $buyer, true];
+            } elseif ($i > 21) {
+                $right[] = [$id, $one, $buyer, $i !== 41];
+            }
+        }
+        $this->write(array_keys($orders), $orders);
+        $answers = AtOnce::together(AtOnce::facts($left), AtOnce::facts($right));
+        self::assertSame([200, 200], array_column($answers, 'status'), (string) json_encode($answers));
+        $period = new Period(new \DateTimeImmutable($one), new \DateTimeImmutable($two));
+        $series = $this->queries->series($period, Interval::Day, 'EUR');
+        self::assertSame([20, 21], array_column($series, 'orders'));
+        self::assertSame(['200', '210'], array_column($series, 'gross'));
+    }
+
+    #[TestWith(['c91099', 1])]
+    #[TestWith(['c91100', 2])]
+    public function testTwoWorkersWritingTheSameDayKeepBothOrdersAndOneFirstPerCustomer(string $other, int $customers): void
     {
         $orders = [
             [self::FIRST_ID, '2034-03-01 10:00:00', 'c91099', true],
-            [self::FIRST_ID + 1, '2034-03-01 10:00:01', 'c91099', true],
+            [self::FIRST_ID + 1, '2034-03-01 10:00:01', $other, true],
         ];
 
         $answers = AtOnce::together(AtOnce::facts([$orders[1]]), AtOnce::facts([$orders[0]]));
@@ -127,12 +182,15 @@ final class ReportNewCustomersTest extends RestTestCase
             }
         }
         self::assertSame(
-            [[self::FIRST_ID, 1], [self::FIRST_ID + 1, 0]],
+            [[self::FIRST_ID, 1], [self::FIRST_ID + 1, $customers - 1]],
             array_map(static fn(array $row): array => [self::int($row['order_id']), self::int($row['first_paid'])], $this->tables->connection()->fetchAllAssociative(
                 "SELECT order_id, first_paid FROM {$this->tables->orders()} WHERE order_id IN (?, ?) ORDER BY order_id",
                 [self::FIRST_ID, self::FIRST_ID + 1],
             )),
         );
+        $day = new \DateTimeImmutable('2034-03-01');
+        $totals = $this->queries->totals(new Period($day, $day), 'EUR');
+        self::assertSame([2, '20', $customers, $customers], [$totals->orders, $totals->total, $totals->customers, $totals->newCustomers]);
     }
 
     /**

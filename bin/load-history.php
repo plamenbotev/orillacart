@@ -57,7 +57,23 @@ $wpdb->query("UPDATE {$prefix}orders SET status = {$status('id')}, paid_at = IF(
 $wpdb->query("UPDATE {$prefix}payments SET status = IF({$paid('order_id')}, 'completed', 'cancelled'), settled_at = IF({$paid('order_id')}, created_at + INTERVAL 1 HOUR, NULL) WHERE order_id > {$placed}");
 $wpdb->query("UPDATE {$prefix}report_orders SET status = {$status('order_id')}, counted = {$paid('order_id')} WHERE order_id > {$placed}");
 $wpdb->query("UPDATE {$prefix}report_order_lines SET counted = {$paid('order_id')} WHERE order_id > {$placed}");
-foreach (['orders', 'order_lines', 'order_notes', 'payments', 'report_orders', 'report_order_lines'] as $table) {
+
+// The copies went straight to the facts, past the store that marks first orders and keeps the days.
+$orders = $prefix . 'report_orders';
+$days = $prefix . 'report_daily_sales';
+foreach ([
+    "UPDATE {$orders} o JOIN (
+        SELECT order_id, ROW_NUMBER() OVER (PARTITION BY customer_key ORDER BY placed_at, order_id) AS position_in_history
+        FROM {$orders} WHERE counted = 1
+    ) ranked USING (order_id) SET o.first_paid = (ranked.position_in_history = 1)",
+    "DELETE FROM {$days}",
+    \OrillaCart\Reports\Infrastructure\Doctrine\ReportDays::insert($orders, $days),
+] as $statement) {
+    if ($wpdb->query($statement) === false) {
+        WP_CLI::error($wpdb->last_error);
+    }
+}
+foreach (['orders', 'order_lines', 'order_notes', 'payments', 'report_orders', 'report_order_lines', 'report_daily_sales'] as $table) {
     $wpdb->get_results("ANALYZE TABLE {$prefix}{$table}");
 }
 

@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
+use OrillaCart\Jobs\Application\JobRunner;
 use OrillaCart\Platform\Doctrine\AfterCommit;
 use OrillaCart\Platform\Doctrine\DatabaseConfig;
 use OrillaCart\Platform\Doctrine\DoctrineTransactions;
@@ -162,7 +163,11 @@ final class ReportQueriesTest extends RestTestCase
 
             $before = $this->rowsRead();
             self::assertSame(['2031-01-01' => ['new' => 0, 'returning' => 2999, 'new_total' => '0', 'returning_total' => '29990']], $this->queries->customerSeries($rest, Interval::Month, 'EUR'));
-            self::assertLessThan(10000, $this->rowsRead() - $before, 'each of 2 999 orders was told new or returning more than once');
+            self::assertLessThan(300, $this->rowsRead() - $before, 'the customer chart read the 2 999 individual orders');
+            $before = $this->rowsRead();
+            self::assertSame(2999, $this->queries->series($rest, Interval::Day, 'EUR')['2031-01-02']['orders']);
+            self::assertSame([['key' => 'BG', 'orders' => 2999, 'total' => '29990']], $this->queries->breakdowns($rest, 'EUR', 5)['country']);
+            self::assertLessThan(300, $this->rowsRead() - $before, 'the sales chart and splits read the 2 999 individual orders');
             self::assertSame([['customer_id' => null, 'name' => 'Regular', 'orders' => 2999, 'total' => '29990']], $this->queries->topCustomers($rest, 'EUR', 3));
         } finally {
             $this->store->replace($ids, []);
@@ -177,6 +182,83 @@ final class ReportQueriesTest extends RestTestCase
         }
 
         return $read;
+    }
+
+    public function testRebuildingRepairsWrongMissingAndObsoleteDaysFromTheFacts(): void
+    {
+        $facts = [
+            $this->facts(990001, '2030-03-02', 'c7', '15.1234'),
+            $this->facts(990002, '2030-03-02', 'c8', '21.8766'),
+            $this->facts(990003, '2030-03-09', 'c7', '30', currency: 'USD'),
+        ];
+        $this->store->replace(self::ORDERS, $facts);
+        $daily = $this->tables->dailySales();
+        $connection = $this->tables->connection();
+        // A writer still on the old version updated the facts alone. One group is short and one on the wrong day.
+        $connection->executeStatement("UPDATE {$daily} SET orders = 1, total = 15.1234 WHERE currency = 'EUR' AND day = '2030-03-02'");
+        $connection->executeStatement("UPDATE {$daily} SET day = '2030-03-10' WHERE currency = 'USD' AND day = '2030-03-09'");
+
+        $this->actAs('administrator');
+        $runner = self::kernel()->container()->get(JobRunner::class);
+        self::assertInstanceOf(JobRunner::class, $runner);
+        $march = new Period(new \DateTimeImmutable('2030-03-01'), new \DateTimeImmutable('2030-03-31'));
+        foreach (['repair', 'repeat'] as $pass) {
+            self::assertSame(202, $this->request('POST', '/reports/rebuild', nonce: true)->get_status());
+            do {
+                $run = $runner->work(['reports'], 100, 'test');
+                self::assertSame(0, $run->failed + $run->retried);
+            } while ($run->done > 0);
+            $totals = $this->queries->totals($march, 'EUR');
+            self::assertSame([2, '37'], [$totals->orders, $totals->total], $pass);
+            self::assertSame(['2030-03-09'], array_keys($this->queries->series($march, Interval::Day, 'USD')), $pass);
+        }
+        $this->store->replace(self::ORDERS, []);
+        self::assertSame([], $this->queries->series($march, Interval::Day, 'EUR'));
+    }
+
+    public function testARepeatedBatchAndAnEditMoveOnlyTheirShareOfADay(): void
+    {
+        $march = new Period(new \DateTimeImmutable('2030-03-01'), new \DateTimeImmutable('2030-03-31'));
+        $facts = [
+            $this->facts(990001, '2030-03-02', 'c7', '15.1234'),
+            $this->facts(990002, '2030-03-02', 'c8', '21.8766'),
+            $this->facts(990003, '2030-03-09', 'c7', '30'),
+        ];
+        $this->store->replace(self::ORDERS, $facts);
+        $this->store->replace(self::ORDERS, $facts);
+
+        $totals = $this->queries->totals($march, 'EUR');
+        self::assertSame([3, '67', 2, 2], [$totals->orders, $totals->total, $totals->customers, $totals->newCustomers]);
+        self::assertCount(1, $this->tables->connection()->fetchFirstColumn(
+            "SELECT day FROM {$this->tables->dailySales()} WHERE day = '2030-03-02' AND currency = 'EUR' AND orders = 2",
+        ));
+
+        // Moving the first order past the third makes the third a first, outside the batch and in another currency.
+        $this->store->replace([990001], [$this->facts(990001, '2030-03-11', 'c7', '12', currency: 'USD')]);
+        self::assertSame([['key' => 'BG', 'orders' => 2, 'total' => '51.8766']], $this->queries->breakdowns($march, 'EUR', 5)['country']);
+        self::assertSame(2, $this->queries->totals($march, 'EUR')->newCustomers);
+        self::assertSame(0, $this->queries->totals($march, 'USD')->newCustomers);
+
+        $this->store->replace([990002], [$this->facts(990002, '2030-03-02', 'c8', '21.8766', counted: false)]);
+        self::assertSame(['2030-03-09'], array_keys($this->queries->series($march, Interval::Day, 'EUR')));
+        $this->store->replace([990003], []);
+        self::assertSame([], $this->queries->series($march, Interval::Day, 'EUR'));
+        self::assertSame(1, $this->queries->totals($march, 'USD')->newCustomers);
+    }
+
+    public function testLongShippingNamesThatDifferAtTheEndKeepSeparateTotals(): void
+    {
+        $day = new \DateTimeImmutable('2030-03-02');
+        $period = new Period($day, $day);
+        $name = str_repeat('Д', 253) . ':';
+        $this->store->replace(self::ORDERS, [
+            $this->facts(990001, '2030-03-02', 'c7', '15', shipping: $name . '1'),
+            $this->facts(990002, '2030-03-02', 'c8', '21', shipping: $name . '2'),
+        ]);
+        $second = ['key' => $name . '2', 'orders' => 1, 'total' => '21'];
+        self::assertSame([$second, ['key' => $name . '1', 'orders' => 1, 'total' => '15']], $this->queries->breakdowns($period, 'EUR', 5)['shipping']);
+        $this->store->replace([990001], []);
+        self::assertSame([$second], $this->queries->breakdowns($period, 'EUR', 5)['shipping']);
     }
 
     public function testTotalSalesLoseRefundsWithTheirTaxAndNetOnlyTheItemsShare(): void
@@ -286,13 +368,13 @@ final class ReportQueriesTest extends RestTestCase
      * @param array{string, string}|null $coupon
      * @param list<CollectedTax>         $taxes
      */
-    private function facts(int $id, string $day, string $customer, string $gross, bool $counted = true, string $currency = 'EUR', ?array $refund = null, ?array $coupon = null, array $taxes = [], string $country = 'BG', ?string $region = null, string $tax = '0', ?string $rate = null, string $source = ''): OrderFacts
+    private function facts(int $id, string $day, string $customer, string $gross, bool $counted = true, string $currency = 'EUR', ?array $refund = null, ?array $coupon = null, array $taxes = [], string $country = 'BG', ?string $region = null, string $tax = '0', ?string $rate = null, string $source = '', string $shipping = ''): OrderFacts
     {
         $date = new \DateTimeImmutable($day);
         $discount = $coupon[1] ?? '0';
 
         return new OrderFacts(
-            new SoldOrder($id, $date, $date->setTime(10, 0), $counted, $counted ? 'processing' : 'pending_payment', $currency, $customer, str_starts_with($customer, 'c') ? (int) substr($customer, 1) : null, 'Ada Lovelace', $country, 'Bank transfer', '', 2, $gross, $discount, '0', $tax, (string) Money::of($gross)->add(Money::of($tax)), $region, false, $rate, $source),
+            new SoldOrder($id, $date, $date->setTime(10, 0), $counted, $counted ? 'processing' : 'pending_payment', $currency, $customer, str_starts_with($customer, 'c') ? (int) substr($customer, 1) : null, 'Ada Lovelace', $country, 'Bank transfer', $shipping, 2, $gross, $discount, '0', $tax, (string) Money::of($gross)->add(Money::of($tax)), $region, false, $rate, $source),
             [new SoldLine($id, $date, $counted, $currency, $this->product, null, 'Report lamp', 2, (string) ((float) $gross - (float) $discount))],
             $coupon === null ? [] : [new UsedCoupon($id, $date, $counted, $currency, $coupon[0], $coupon[1])],
             $refund === null ? [] : [new GivenRefund($id, $id, new \DateTimeImmutable($refund[0]), $currency, $refund[1], $refund[2] ?? '0', $refund[3] ?? $refund[1])],
