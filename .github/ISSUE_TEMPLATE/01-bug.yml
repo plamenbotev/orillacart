@@ -1,0 +1,44 @@
+name: Bug report
+description: Show what went wrong and how to reproduce it.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report is public. Use made-up orders and customers. Remove personal data and secrets
+        from text and screenshots. Report suspected security issues privately to the maintainer.
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened?
+      description: Who was affected? Include the exact error or an example of a wrong result.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Start with the shop settings and sample data that matter.
+      placeholder: |
+        1. Set the shop to show whole currency units.
+        2. Open an invoice for an older order with fractional prices.
+        3. Compare the line prices with the order.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen instead?
+      description: Give the result that would show the fix works.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Versions and setup
+      description: OrillaCart version or commit, WordPress, PHP and relevant plugins or browser, if known.
+  - type: input
+    id: related
+    attributes:
+      label: Related work
+      description: PLAN number, issue or pull request, if known.

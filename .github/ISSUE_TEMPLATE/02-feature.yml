@@ -1,0 +1,41 @@
+name: Feature request
+description: Describe what someone needs to do in the shop.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: Use fictional examples. Issues and their attachments are public.
+  - type: textarea
+    id: need
+    attributes:
+      label: Who needs this and why?
+      description: What are they trying to do? How do they manage today?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would change?
+      description: Walk through one example from the shopper's or staff member's point of view.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: How would we know it works?
+      description: List observable results. Include a case where today's behaviour should stay the same.
+      placeholder: |
+        - [ ] A shopper can see the available pickup times before placing an order.
+        - [ ] Shops without pickup keep their existing checkout.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Limits and open questions
+      description: What can wait? Which choices belong to the shop owner?
+  - type: input
+    id: related
+    attributes:
+      label: Related work
+      description: PLAN number, design, issue or pull request, if known.

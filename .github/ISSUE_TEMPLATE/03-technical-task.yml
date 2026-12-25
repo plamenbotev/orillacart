@@ -1,0 +1,36 @@
+name: Technical task
+description: Plan a focused improvement to code, performance, tests, tooling or documentation.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: Keep this public task free of secrets, customer data and private reports.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: What needs improving?
+      description: Point to the current code, a missing test or a measurement. Explain the cost.
+    validations:
+      required: true
+  - type: textarea
+    id: approach
+    attributes:
+      label: Proposed steps and scope
+      description: Name the affected parts, the smallest useful change and what should stay untouched.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance checks
+      description: Give a command or scenario and its expected result for each important case.
+      placeholder: |
+        - [ ] Reproduce the original case on a disposable shop.
+        - [ ] The focused test passes twice without leaving data behind.
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies and related work
+      description: Link the PLAN row, relevant files and PRs. Say what must happen before work can start.
