@@ -972,7 +972,8 @@ if ($registry->version() >= 15) {
 - **Check the arguments yourself**, as the schema says: the shop passes them as the model sent them. Throw
   `ToolRefused` with what to correct, and details (each field) if it helps; the model reads both. Anything else
   thrown is logged, and the model is told the tool failed.
-- **A tool that changes something** is written into the change log as the assistant's, with the key's name.
+- **A tool that changes something** is written into the change log as the assistant's, with the key's name,
+  whatever way the call ended: one that refused or failed may have changed a part before it did, and its line says so.
 - **`ToolCall`** says whom the assistant acts as (`userId`) and with which key (`keyName`).
 
 A route the add-on has already can be a tool too ([Routes](#routes)). A text the assistant should read first, such as a

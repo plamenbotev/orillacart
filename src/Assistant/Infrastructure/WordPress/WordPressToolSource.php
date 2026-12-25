@@ -9,8 +9,7 @@ use OrillaCart\Assistant\Application\Dto\ToolDefinition;
 use OrillaCart\Assistant\Application\Dto\ToolOutcome;
 use OrillaCart\Assistant\Application\InputSchemas;
 use OrillaCart\Assistant\Application\ToolSource;
-use OrillaCart\Audit\Application\ChangeLog;
-use OrillaCart\Audit\Application\Dto\RecordedChange;
+use OrillaCart\Assistant\Infrastructure\ToolCallLog;
 use OrillaCart\Catalog\Application\Dto\ProductPostChange;
 use OrillaCart\Catalog\Application\ProductPosts;
 use OrillaCart\Catalog\Application\ProductTranslations;
@@ -20,12 +19,10 @@ use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\CategoryLayout;
 use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\CategoryOrder;
 use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\CategoryThumbnail;
 use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\ProductGallery;
-use OrillaCart\Shared\Http\Routing\RouteDefinition;
 use OrillaCart\Shared\Http\Routing\Tool;
 use OrillaCart\Shared\I18n\ContentLanguages;
 use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Storefront\Infrastructure\WordPress\WrittenBlocks;
-use Psr\Log\LoggerInterface;
 
 /**
  * Tools for what WordPress keeps of the shop rather than the shop's own tables: a product's post (name, texts,
@@ -47,8 +44,7 @@ final readonly class WordPressToolSource implements ToolSource
     public function __construct(
         private ProductPosts $posts,
         private ToolFiles $files,
-        private ChangeLog $log,
-        private LoggerInterface $logger,
+        private ToolCallLog $calls,
         private ProductTranslations $translations,
         private ContentLanguages $languages,
         private PageTools $pages,
@@ -104,8 +100,16 @@ final readonly class WordPressToolSource implements ToolSource
 
     public function run(ToolDefinition $tool, array $arguments, Caller $caller): ToolOutcome
     {
+        return $this->calls->around($tool, $arguments, $caller, fn(): ToolOutcome => $this->answer($tool, $arguments));
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     */
+    private function answer(ToolDefinition $tool, array $arguments): ToolOutcome
+    {
         try {
-            $answer = match ($tool->name) {
+            return ToolOutcome::done(match ($tool->name) {
                 'find_products' => $this->findProducts($arguments),
                 'create_product' => $this->createProduct($arguments),
                 'change_product_content' => $this->changeProduct($arguments, false),
@@ -116,20 +120,10 @@ final readonly class WordPressToolSource implements ToolSource
                 'delete_category' => $this->deleteCategory($arguments),
                 'upload_image' => $this->uploadImage($arguments),
                 default => $this->pages->answer($tool->name, $arguments) ?? $this->templates->answer($tool->name, $arguments) ?? $this->layouts->answer($tool->name, $arguments) ?? throw new \InvalidArgumentException("The shop has no tool {$tool->name}."),
-            };
+            });
         } catch (\InvalidArgumentException $e) {
             return ToolOutcome::refused($e->getMessage());
         }
-        if (!$tool->readOnly) {
-            unset($arguments['file_base64']);
-            try {
-                $this->log->record(RecordedChange::by($caller->userId, 'CALL', '/assistant/' . $tool->name, '/assistant/' . $tool->name, $arguments)->via(RouteDefinition::VIA_ASSISTANT, $caller->keyName));
-            } catch (\Throwable $e) {
-                $this->logger->error('The change log could not record the tool {tool}: {message}', ['tool' => $tool->name, 'message' => $e->getMessage()]);
-            }
-        }
-
-        return ToolOutcome::done($answer);
     }
 
     /**
@@ -415,6 +409,8 @@ final readonly class WordPressToolSource implements ToolSource
             throw new \InvalidArgumentException('The key\'s role may not add files to the media library. Use a picture that is there, or ask the owner for a key with the Catalog editor role.');
         }
         $name = sanitize_file_name(ToolArguments::requiredString($arguments, 'file_name', 200));
+        // Read before the picture is stored: a refusal after it would leave the picture there.
+        $alt = ToolArguments::optionalString($arguments, 'alt');
         $temporary = $this->files->write($arguments);
         try {
             // By name and by content, whatever else the media library is let take.
@@ -434,7 +430,6 @@ final readonly class WordPressToolSource implements ToolSource
                 unlink($temporary);
             }
         }
-        $alt = ToolArguments::optionalString($arguments, 'alt');
         if ($alt !== null) {
             update_post_meta($id, '_wp_attachment_image_alt', sanitize_text_field($alt));
         }

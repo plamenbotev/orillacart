@@ -15,6 +15,7 @@ use OrillaCart\Assistant\Application\EverydayTools;
 use OrillaCart\Assistant\Application\McpServer;
 use OrillaCart\Assistant\Application\ToolSource;
 use OrillaCart\Assistant\Infrastructure\AddOnToolSource;
+use OrillaCart\Assistant\Infrastructure\ToolCallLog;
 use OrillaCart\Assistant\Infrastructure\WordPress\Hooks\CallApprovalPage;
 use OrillaCart\Assistant\Infrastructure\WordPress\OnceClaims;
 use OrillaCart\Assistant\Infrastructure\WordPress\SignedRequestStates;
@@ -283,12 +284,16 @@ final class AssistantMcpTest extends RestTestCase
         $refused = $this->mcp('tools/call', ['name' => 'e2e_stamp', 'arguments' => []]);
         self::assertTrue(self::at($refused, 'result', 'isError'));
         self::assertStringStartsWith('Give a word.', self::textAt($refused, 'result', 'content', 0, 'text'));
+        // It may have changed a part before it said no: the call is in the change log, and how it ended.
+        global $wpdb;
+        \assert($wpdb instanceof \wpdb);
+        $line = $wpdb->get_row("SELECT route, sent_values FROM {$wpdb->prefix}orillacart_change_log ORDER BY id DESC LIMIT 1", ARRAY_A);
+        self::assertSame('CALL /assistant/e2e_stamp', self::at($line, 'route'));
+        self::assertStringContainsString('"call_ended":"refused"', self::textAt($line, 'sent_values'));
 
         $stamped = $this->mcp('tools/call', ['name' => 'e2e_stamp', 'arguments' => ['word' => 'mcp']]);
         self::assertFalse(self::at($stamped, 'result', 'isError'));
         self::assertSame('mcp', get_option('orillacart_e2e_stamp'));
-        global $wpdb;
-        \assert($wpdb instanceof \wpdb);
         self::assertSame(
             ['route' => 'CALL /assistant/e2e_stamp', 'via' => 'assistant', 'key_name' => 'Assistant (Shop manager)'],
             $wpdb->get_row("SELECT route, via, key_name FROM {$wpdb->prefix}orillacart_change_log ORDER BY id DESC LIMIT 1", ARRAY_A),
@@ -411,7 +416,7 @@ final class AssistantMcpTest extends RestTestCase
                     });
                 }
             });
-            $source = new AddOnToolSource($registry, [$shop], $log, $logger);
+            $source = new AddOnToolSource($registry, [$shop], new ToolCallLog($log, $logger), $logger);
             self::assertSame(['copycat_orders'], array_map(static fn(ToolDefinition $tool): string => $tool->name, $source->tools()));
             self::assertCount(1, $source->tools());
         } finally {
@@ -443,6 +448,10 @@ final class AssistantMcpTest extends RestTestCase
         self::assertSame('A dot', get_post_meta($imageId, '_wp_attachment_image_alt', true));
         $text = $this->mcp('tools/call', ['name' => 'upload_image', 'arguments' => ['file_name' => 'note.txt', 'file_base64' => base64_encode('hello')]]);
         self::assertTrue(self::at($text, 'result', 'isError'), 'only pictures');
+        $held = array_sum((array) wp_count_attachments());
+        $wrong = $this->mcp('tools/call', ['name' => 'upload_image', 'arguments' => ['file_name' => 'dot.png', 'file_base64' => self::DOT, 'alt' => ['A dot']]]);
+        self::assertTrue(self::at($wrong, 'result', 'isError'));
+        self::assertSame($held, array_sum((array) wp_count_attachments()), 'refused before the picture is stored');
         $svg = $this->mcp('tools/call', ['name' => 'upload_image', 'arguments' => ['file_name' => 'logo.svg', 'file_base64' => base64_encode('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')]]);
         self::assertTrue(self::at($svg, 'result', 'isError'), 'not an SVG, whatever the media library takes');
 
