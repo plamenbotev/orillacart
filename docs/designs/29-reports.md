@@ -20,14 +20,19 @@ from scratch. Placing orders never waits for reporting.
 - `report_order_coupons`: code (an automatic discount by its description) and amount.
 - `report_refunds`: money given back, on the day it went back, not the order's day.
 
-The migration fills the days from the existing paid orders. On each replacement the store subtracts the old
-orders, drops empty groups and adds the new orders after marking each buyer's first purchase. A change to that
-mark moves the affected order between groups even if it was outside the batch. All of this runs in the same
-transaction as the facts, so repeating a job counts each sale once. Refunds keep their own dates.
+The migration fills the days from the existing paid orders. A batch collects the old amounts to subtract
+and the new amounts to add, including orders outside the batch whose first-purchase mark changes. Once it
+has locked and written the facts it applies both sets together in primary key order (currency, day, first
+purchase, split key). This keeps two workers moving orders between days from taking the same locks in opposite
+orders. The last delete visits only those keys, dropping groups left empty. All these writes share one
+transaction. Refunds keep their own dates.
 
-`wp orillacart reports rebuild` (or "Count every order again" on the screen) walks every order a thousand at a time
-through the job queue; the migration queues one for the orders placed before the reports. A rebuild is needed after
-changing the site's time zone.
+`wp orillacart reports rebuild` (or "Count every order again" on the screen) first replaces the daily totals
+from the paid facts. Replaying changes alone would preserve any earlier discrepancy, for example after an
+old worker wrote only the facts during an upgrade. Each job takes up to 31 occupied days of one currency
+from the two tables together, so it recreates missing groups and removes obsolete ones. It locks the facts
+before replacing the corresponding days. Once those totals agree, the rebuild queues every order a thousand
+at a time as before, including after a change of time zone.
 
 ## Figures
 

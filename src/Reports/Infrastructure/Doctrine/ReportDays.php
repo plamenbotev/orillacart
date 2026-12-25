@@ -7,9 +7,8 @@ namespace OrillaCart\Reports\Infrastructure\Doctrine;
 use Doctrine\DBAL\ArrayParameterType;
 
 /**
- * One batch's changes to the days. Take the old facts out before they go and put the new ones in once their
- * first-order marks are final, all in the transaction that replaces the facts. Even a batch spread over a year
- * reads only the orders it changes. Writers of the same day add to its locked row in the database.
+ * Collect both sides of a batch before touching the days. Writers take the same primary keys in the same
+ * order, even when two orders swap days, or when changing a buyer's first order moves another order too.
  */
 final class ReportDays
 {
@@ -19,11 +18,65 @@ final class ReportDays
     private const string KEY = 'currency, day, first_paid, split_key';
     private const string LABELS = 'payment, country, shipping, source';
     private const array SUMS = ['orders', 'items', 'gross', 'discount', 'shipping_total', 'tax', 'total'];
+    private const int CHUNK = 500;
+    private const int PAGE = 31;
+    private const string RANGE = 'currency = ? AND day BETWEEN ? AND ?';
 
     /** @var array<int, true> Orders to include at the end, once each. */
     private array $pending = [];
 
+    /** @var array<string, list<list<string>>> Signed contributions by the complete daily key. */
+    private array $changes = [];
+
     public function __construct(private readonly ReportTables $tables) {}
+
+    /**
+     * Visit both indexes: a day can be missing on either side. Rebuild at most one currency and a page
+     * of occupied days in a transaction, including all groups of the last day.
+     *
+     * @return array{currency: string, through: string}|null
+     */
+    public function rebuild(string $currency, string $through): ?array
+    {
+        $orders = $this->tables->orders();
+        $daily = $this->tables->dailySales();
+        $connection = $this->tables->connection();
+        $limit = self::PAGE + 1;
+        $rest = 'currency > ? OR (currency = ? AND day > ?)';
+        $after = [$currency, $currency, $through === '' ? '1000-01-01' : $through];
+        $days = $connection->fetchAllAssociative(
+            "(SELECT DISTINCT currency, day FROM {$orders} WHERE counted = 1 AND ({$rest}) ORDER BY currency, day LIMIT {$limit})
+             UNION
+             (SELECT DISTINCT currency, day FROM {$daily} WHERE {$rest} ORDER BY currency, day LIMIT {$limit})
+             ORDER BY currency, day LIMIT {$limit}",
+            [...$after, ...$after],
+        );
+        if ($days === []) {
+            return null;
+        }
+        $currency = $days[0]['currency'];
+        $first = $last = $days[0]['day'];
+        $more = false;
+        foreach ($days as $index => $row) {
+            if ($index === self::PAGE || $row['currency'] !== $currency) {
+                $more = true;
+                break;
+            }
+            $last = $row['day'];
+        }
+        if (!\is_string($currency) || !\is_string($first) || !\is_string($last)) {
+            throw new \UnexpectedValueException('Missing report day.');
+        }
+        // Take the locks in the same order as replace(): facts before days. A concurrent projection either
+        // contributes to this recount or applies its change to the corrected totals afterwards.
+        $range = self::RANGE;
+        $params = [$currency, $first, $last];
+        $connection->fetchOne("SELECT COUNT(*) FROM {$orders} WHERE counted = 1 AND {$range} FOR UPDATE", $params);
+        $connection->executeStatement("DELETE FROM {$daily} WHERE {$range}", $params);
+        $connection->executeStatement(self::insert($orders, $daily, range: true), $params);
+
+        return $more ? ['currency' => $currency, 'through' => $last] : null;
+    }
 
     public function include(int $id): void
     {
@@ -50,62 +103,77 @@ final class ReportDays
     /** @param list<int> $ids */
     public function remove(array $ids): void
     {
-        $key = self::KEY;
-        $split = self::SPLIT;
-        $daily = $this->tables->dailySales();
-        $before = self::totals($this->tables->orders(), true);
-        $subtract = implode(', ', array_map(static fn(string $sum): string => "d.{$sum} = d.{$sum} - old_rows.{$sum}", self::SUMS));
-        foreach (array_chunk($ids, 500) as $chunk) {
-            $this->tables->connection()->executeStatement(
-                "UPDATE {$daily} d JOIN ({$before}) old_rows USING ({$key}) SET {$subtract}",
-                [$chunk],
-                [ArrayParameterType::INTEGER],
-            );
-            // No empty groups in the charts, and no label left behind when the last sale is erased.
-            $this->tables->connection()->executeStatement(
-                "DELETE d FROM {$this->tables->orders()} o JOIN {$daily} d USING (currency, day, first_paid)
-                 WHERE o.order_id IN (?) AND o.counted = 1 AND d.split_key = {$split} AND d.orders = 0",
-                [$chunk],
-                [ArrayParameterType::INTEGER],
-            );
+        $this->collect($ids, true);
+    }
+
+    /** @param list<int> $ids */
+    private function collect(array $ids, bool $remove): void
+    {
+        $totals = self::totals($this->tables->orders(), ' AND order_id IN (?)', $remove);
+        foreach (array_chunk($ids, self::CHUNK) as $chunk) {
+            // A locking read sees the current facts, even inside a transaction with an older snapshot.
+            foreach ($this->tables->connection()->fetchAllNumeric("{$totals} FOR UPDATE", [$chunk], [ArrayParameterType::INTEGER]) as $row) {
+                $values = array_map(static fn(mixed $value): string => \is_scalar($value) ? (string) $value : throw new \UnexpectedValueException('Missing report total.'), $row);
+                $this->changes[implode(':', \array_slice($values, 0, 4))][] = $values;
+            }
         }
     }
 
     public function finish(): void
     {
+        $this->collect(array_keys($this->pending), false);
+        if ($this->changes === []) {
+            return;
+        }
+        ksort($this->changes, \SORT_STRING);
         $daily = $this->tables->dailySales();
-        $insert = self::insert($this->tables->orders(), $daily, true);
-        $add = implode(', ', array_map(static fn(string $sum): string => "{$sum} = {$daily}.{$sum} + incoming.{$sum}", self::SUMS));
-        foreach (array_chunk(array_keys($this->pending), 500) as $ids) {
-            $this->tables->connection()->executeStatement(
-                "{$insert} ON DUPLICATE KEY UPDATE {$add}",
-                [$ids],
-                [ArrayParameterType::INTEGER],
+        $connection = $this->tables->connection();
+        $columns = self::columns();
+        $add = implode(', ', array_map(static fn(string $sum): string => "{$sum} = {$sum} + VALUES({$sum})", self::SUMS));
+        foreach (array_chunk(array_merge(...array_values($this->changes)), self::CHUNK) as $part) {
+            $row = '(' . implode(', ', array_fill(0, \count($part[0]), '?')) . ')';
+            $values = implode(', ', array_fill(0, \count($part), $row));
+            $connection->executeStatement(
+                "INSERT INTO {$daily} ({$columns}) VALUES {$values} ON DUPLICATE KEY UPDATE {$add}",
+                array_merge(...$part),
+            );
+        }
+        // Drive the delete from the exact keys we hold. A tuple IN can scan the whole table, locking
+        // unrelated groups in a different order. A group losing its last sale may have gained another.
+        $key = self::KEY;
+        foreach (array_chunk(array_keys($this->changes), self::CHUNK) as $keys) {
+            $touched = implode(' UNION ALL ', array_fill(0, \count($keys), 'SELECT ? AS currency, ? AS day, ? AS first_paid, ? AS split_key'));
+            $connection->executeStatement(
+                "DELETE d FROM ({$touched}) changed STRAIGHT_JOIN {$daily} d FORCE INDEX (PRIMARY) USING ({$key}) WHERE d.orders = 0",
+                array_merge(...array_map(static fn(string $group): array => explode(':', $group), $keys)),
             );
         }
     }
 
-    /** The load test writes its history in SQL and fills all days at once. */
-    public static function insert(string $orders, string $daily, bool $batch): string
+    private static function columns(): string
     {
-        $sums = implode(', ', self::SUMS);
-        $key = self::KEY;
-        $labels = self::LABELS;
-        $totals = self::totals($orders, $batch);
-
-        return "INSERT INTO {$daily} ({$key}, {$labels}, {$sums}) SELECT * FROM ({$totals}) incoming ORDER BY {$key}";
+        return self::KEY . ', ' . self::LABELS . ', ' . implode(', ', self::SUMS);
     }
 
-    private static function totals(string $orders, bool $batch): string
+    /** A rebuild fills a range. The load test writes its history in SQL and fills all days at once. */
+    public static function insert(string $orders, string $daily, bool $range = false): string
+    {
+        $columns = self::columns();
+        $where = $range ? ' AND ' . self::RANGE : '';
+
+        return "INSERT INTO {$daily} ({$columns}) " . self::totals($orders, $where, false);
+    }
+
+    private static function totals(string $orders, string $where, bool $remove): string
     {
         $key = self::KEY;
         $split = self::SPLIT;
         $labels = self::LABELS;
-        $only = $batch ? ' AND order_id IN (?)' : '';
+        $sign = $remove ? '-' : '';
 
         return "SELECT currency, day, first_paid, {$split} AS split_key, {$labels},
-                       COUNT(*) AS orders, SUM(items) AS items, SUM(gross) AS gross, SUM(discount) AS discount,
-                       SUM(shipping_total) AS shipping_total, SUM(tax) AS tax, SUM(total) AS total
-                FROM {$orders} o WHERE counted = 1{$only} GROUP BY {$key}, {$labels}";
+                       {$sign}SUM(1) AS orders, {$sign}SUM(items) AS items, {$sign}SUM(gross) AS gross, {$sign}SUM(discount) AS discount,
+                       {$sign}SUM(shipping_total) AS shipping_total, {$sign}SUM(tax) AS tax, {$sign}SUM(total) AS total
+                FROM {$orders} o WHERE counted = 1{$where} GROUP BY {$key}, {$labels}";
     }
 }

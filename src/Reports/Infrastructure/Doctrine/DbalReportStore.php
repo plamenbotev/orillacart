@@ -28,6 +28,11 @@ final readonly class DbalReportStore implements ReportStore
 
     public function __construct(private ReportTables $tables, private Transactions $transactions) {}
 
+    public function rebuildDays(string $currency = '', string $through = ''): ?array
+    {
+        return $this->transactions->run(fn(): ?array => new ReportDays($this->tables)->rebuild($currency, $through));
+    }
+
     public function replace(array $orderIds, array $facts): void
     {
         OrderFacts::coveredBy($orderIds, $facts);
@@ -46,6 +51,7 @@ final readonly class DbalReportStore implements ReportStore
                     $days->include($fact->order->orderId);
                 }
             }
+            sort($orderIds);
             foreach (array_chunk($orderIds, self::CHUNK) as $ids) {
                 $in = implode(', ', array_fill(0, \count($ids), '?'));
                 $paid = [];

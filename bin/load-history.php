@@ -67,7 +67,7 @@ foreach ([
         FROM {$orders} WHERE counted = 1
     ) ranked USING (order_id) SET o.first_paid = (ranked.position_in_history = 1)",
     "DELETE FROM {$days}",
-    \OrillaCart\Reports\Infrastructure\Doctrine\ReportDays::insert($orders, $days, false),
+    \OrillaCart\Reports\Infrastructure\Doctrine\ReportDays::insert($orders, $days),
 ] as $statement) {
     if ($wpdb->query($statement) === false) {
         WP_CLI::error($wpdb->last_error);

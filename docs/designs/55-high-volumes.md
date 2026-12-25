@@ -96,8 +96,10 @@ The year held 87 567 paid EUR orders by 19 781 buyers. Each query returned the s
 | Weekly customer chart | 67 → 4 | 91 → 3 |
 | Four sales splits | 84 → 5 | 103 → 5 |
 
-The cost moves to the reporting worker. Replacing 500 orders spread across a year with the same index took
-about 42 → 56 ms on MariaDB and 51 → 80 ms on MySQL. The migration builds the index and groups the existing
+The cost moves to the reporting worker. In a separate check of the ordered writes, 87 600 paid orders across
+365 days made 1 095 daily groups. Replacing 500 orders spread across that year took 90 ms on MariaDB 12.3
+and 95 ms on MySQL 8.4 (median of five warm runs). Recounting those groups took 12 steps. Both databases
+gave the same totals as grouping the orders directly. The migration builds the index and groups the existing
 facts once. Allow time for both on a large shop.
 
 ## Not changed, and why

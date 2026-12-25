@@ -39,7 +39,8 @@ In a shop with several currencies the figures are in the shop's own, and the rep
 out because they were paid in another.
 
 If you change the rule in point 2, or the figures ever look wrong after a migration, **Count every order
-again** rebuilds them in the background.
+again** rebuilds them in the background. It first corrects the daily totals from the recorded sales, then
+checks each order. Wait for the rebuild to finish before comparing figures.
 
 ## Overview
 
