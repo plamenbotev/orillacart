@@ -108,7 +108,8 @@ An email is a subject and a list of **pieces**. Click one to change it, press **
   still goes.
 - **Some things an email cannot go without**: the link that confirms an address, the code of a gift card, what the law
   asks for when an order is confirmed. Leave one out, and the editor says so under **Added when it is sent**, and the shop
-  puts it at the end.
+  puts it at the end. If you delete a linked picture from the media library or a button has no words for a particular
+  customer, the shop adds the original button unless another link in the email still leads there.
 - **Preview and test** shows the email as a computer or a phone would, with a real order. **Send me a test** sends it to
   your own address. An order's email shows its customer's address and what they bought, so its preview is for staff who
   may look at orders.

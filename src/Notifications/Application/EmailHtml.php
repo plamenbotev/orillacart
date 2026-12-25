@@ -34,12 +34,14 @@ final readonly class EmailHtml
      * @param array<string, string>  $values   by name, as HTML; "to_order" is the place "order"
      * @param array<string, string>  $parts    the shop's drawings, by name
      * @param \Closure(int): ?string $pictures a picture's address, by its id in the media library
+     * @param (\Closure(string): void)|null $linked told of each place a visible link leads to
      */
     public function __construct(
         private EmailLook $look,
         private array $values,
         private array $parts,
         private \Closure $pictures,
+        private ?\Closure $linked = null,
     ) {}
 
     /** @param list<EmailPiece> $pieces */
@@ -105,9 +107,12 @@ final readonly class EmailHtml
     /** One that leads nowhere, as to the tracking of a courier without any, is left out. */
     private function button(ButtonPiece $piece): string
     {
-        $address = $this->address($piece->leads);
         $text = EmailText::filled(EmailText::plain($piece->text), fn(string $name): ?string => $this->values[$name] ?? null);
-        if ($address === null || $text === null || trim($text) === '') {
+        if ($text === null || trim($text) === '') {
+            return '';
+        }
+        $address = $this->address($piece->leads);
+        if ($address === null) {
             return '';
         }
         if ($piece->link) {
@@ -163,7 +168,14 @@ final readonly class EmailHtml
         }
         $address = trim($this->values['to_' . $leads->place] ?? '');
 
-        return $address === '' ? null : $address;
+        if ($address === '') {
+            return null;
+        }
+        if ($this->linked !== null) {
+            ($this->linked)($leads->place);
+        }
+
+        return $address;
     }
 
     private static function styled(TextStyle $style): string

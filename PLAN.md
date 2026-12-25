@@ -1929,6 +1929,7 @@ email's words and layout in the block editor; the Twig box goes.
 | ✅ | 1374 | P2 | An email's words in the site's other languages, for the shop's screen and WPML's translators; words nobody changed keep the plugin's translation | |
 | ✅ | 1375 | P2 | The fields extensions add to orders, products and customers are values an email can name | |
 | ✅ | 1376 | P3 | An order's items in an email show the products' extension fields the shop picks | |
+| ⬜ | 1404 | P2 | OC-018. A deleted picture or a button with no words for this customer could leave an email without a link it needs. Put the original button back if nothing else in the email leads there | |
 
 **Extensions' parts in the emails ([design 91](docs/designs/91-extensions-parts-in-emails.md)), agreed 2026-12-24:** what an
 extension has to say in an email, placed by the owner.
