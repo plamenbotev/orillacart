@@ -157,20 +157,24 @@ export type Choice = {
 };
 
 /**
- * What the shopper chose in the page's form for a product; null where the page has none.
+ * What the shopper chose in the page's form for a product; null where the page has none. A card of the product may
+ * stand beside its own form, with nothing to choose in it: it answers only where it is alone.
  *
  * @param product The product.
  */
 export function choiceOf( product: number ): Choice | null {
-	const form = Array.from(
+	const forms = Array.from(
 		document.querySelectorAll< HTMLFormElement >(
 			'form[data-orillacart-add-to-cart]'
 		)
-	).find(
+	).filter(
 		( candidate ) =>
 			candidate.querySelector< HTMLInputElement >( '[name="product_id"]' )
 				?.value === String( product )
 	);
+	const form =
+		forms.find( ( own ) => own.closest( '.orillacart-product--form' ) ) ??
+		forms[ 0 ];
 	if ( ! form ) {
 		return null;
 	}

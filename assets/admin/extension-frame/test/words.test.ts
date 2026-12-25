@@ -49,6 +49,31 @@ it( 'writes a price as the shop does', () => {
 } );
 
 it.each( [
+	[ 10000.005, '10.000,01 €' ],
+	[ '10000.005', '10.000,01 €' ],
+	[ -10000.005, '-10.000,01 €' ],
+	[ '-10000.005', '-10.000,01 €' ],
+	// What a computer makes of 1.3 * 1.15 is a little under 1.495.
+	[ 1.3 * 1.15, '1,50 €' ],
+	[ 0.0000001, '0,00 €' ],
+] )( 'rounds the amount meant by %s, a number or text', ( amount, is ) => {
+	expect( price( amount ) ).toBe( is );
+} );
+
+it.each( [
+	[ 5, '5 CHF' ],
+	[ 12.5, '12.5 CHF' ],
+	[ '12.50', '12.50 CHF' ],
+	[ 0.1 + 0.2, '0.3 CHF' ],
+	[ 0.0000001, '0.0000001 CHF' ],
+] )(
+	'writes %s in a currency the shop has not as it was given',
+	( amount, is ) => {
+		expect( price( amount, 'CHF' ) ).toBe( is );
+	}
+);
+
+it.each( [
 	[ '1.005', 2, '1.01' ],
 	[ '-0.004', 2, '0.00' ],
 	[ '0.995', 2, '1.00' ],

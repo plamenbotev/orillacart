@@ -44,16 +44,26 @@ export function rounded( amount: string, decimals: number ): string {
 }
 
 /**
+ * A number as the amount it stands for. A computer's number is exact to fifteen digits: they give 10000.005 back as
+ * it was typed, and 1.495 for 1.3 * 1.15, which it holds a little under that.
+ *
+ * @param value The number.
+ */
+function decimal( value: number ): string {
+	const near = Number( value.toPrecision( 15 ) );
+	return Math.abs( near ) < 1e-6
+		? // Written with a power otherwise; twelve decimals are more than any currency has.
+			near.toFixed( 12 ).replace( /\.?0+$/, '' )
+		: String( near );
+}
+
+/**
  * An amount as a script has it, without the sign of a power: 1e21 and what is no number are not amounts.
  *
- * @param value What the script gave.
+ * @param value What the script gave: text is kept as it is.
  */
 function amountOf( value: unknown ): string {
-	const text =
-		typeof value === 'number' && Math.abs( value ) < 1e15
-			? // Twelve decimals are more than any currency has.
-				value.toFixed( 12 )
-			: String( value );
+	const text = typeof value === 'number' ? decimal( value ) : String( value );
 	if ( ! /^\s*-?\d+(\.\d+)?\s*$/.test( text ) ) {
 		throw new TypeError( `${ text } is not an amount: "12.50" is one.` );
 	}
