@@ -69,7 +69,7 @@ final readonly class SyncSubscriber implements JobHandler, ShowsPayload
     {
         $email = $job->payload['email'] ?? null;
         $forget = ($job->payload['forget'] ?? false) === true;
-        $list = \is_string($job->payload['list'] ?? null) ? $this->newsletter->list($job->payload['list'], any: $forget) : null;
+        $list = \is_string($job->payload['list'] ?? null) ? $this->newsletter->list($job->payload['list'], left: $forget) : null;
         if (!\is_string($email) || $list === null) {
             return JobOutcome::done();
         }

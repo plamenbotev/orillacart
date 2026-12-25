@@ -274,7 +274,7 @@ final class ScriptedProvidersTest extends RestTestCase
               fn tiles() { return [home.tile("Pallets", "12", "ready", "orders")] }
               fn needs_you() { return [home.line("A pallet waits", "orders", "info")] }
             }
-            assistant_tool "warehouse_lookup" {
+            assistant_tool "scripted_lookup" {
               title: "Look up a pallet", description: "Where a pallet is.", read_only: true
               input: { type: "object", properties: { pallet: { type: "string" } }, required: ["pallet"] }
               fn run(arguments, call) {
@@ -282,7 +282,7 @@ final class ScriptedProvidersTest extends RestTestCase
                 return { pallet: arguments.pallet, bay: 4, by: call.user_id }
               }
             }
-            assistant_tool "warehouse_count" {
+            assistant_tool "scripted_count" {
               title: "Count pallets", description: "How many pallets a bay holds.", read_only: true
               input: { bay: text { required: true, help: "The bay's letter" }, limit: number, kinds: choice { of: ["euro", "half"] } }
               fn run(arguments, call) { return { bay: arguments.bay } }
@@ -372,10 +372,10 @@ final class ScriptedProvidersTest extends RestTestCase
         // WordPress 7.2 drops a script's text with its tag; before it the text stayed.
         self::assertMatchesRegularExpression('~^<div class="orillacart-extension" data-orillacart-extension="scripted" style="contain: paint; isolation: isolate"><p class="banner big">Hi &amp; welcome(alert\(1\))?</p></div>$~', $banner->render(['heading' => 'Hi & welcome', 'size' => 'big']), 'cleaned as a post: the script tag goes');
 
-        $tool = $this->provider('warehouse_lookup');
+        $tool = $this->provider('scripted_lookup');
         self::assertInstanceOf(\OrillaCartExtensions\Packages\Application\Adapters\ScriptedAssistantTool::class, $tool);
-        self::assertSame(['warehouse_lookup', 'scripted', 'Look up a pallet', true, null, ['pallet']], [$tool->name(), $tool->addOn(), $tool->title(), $tool->readOnly(), $tool->risk(), $tool->inputSchema()['required'] ?? null]);
-        $short = $this->provider('warehouse_count');
+        self::assertSame(['scripted_lookup', 'scripted', 'Look up a pallet', true, null, ['pallet']], [$tool->name(), $tool->addOn(), $tool->title(), $tool->readOnly(), $tool->risk(), $tool->inputSchema()['required'] ?? null]);
+        $short = $this->provider('scripted_count');
         self::assertInstanceOf(\OrillaCartExtensions\Packages\Application\Adapters\ScriptedAssistantTool::class, $short);
         self::assertSame(['type' => 'object', 'properties' => ['bay' => ['type' => 'string', 'description' => 'The bay\'s letter'], 'limit' => ['type' => 'number'], 'kinds' => ['type' => 'string', 'enum' => ['euro', 'half']]], 'required' => ['bay']], $short->inputSchema(), 'the short form of the object fields is a JSON schema (PLAN 372)');
         self::assertSame(['pallet' => 'P1', 'bay' => 4, 'by' => 5], $tool->run(['pallet' => 'P1'], new \OrillaCart\Extension\Assistant\ToolCall(5, null)));

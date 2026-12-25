@@ -1,4 +1,4 @@
-version 49
+version 50
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -1052,6 +1052,7 @@ OrillaCart\Extension\Registry::event(OrillaCart\Extension\Event\EventDeclaration
 OrillaCart\Extension\Registry::events(): OrillaCart\Extension\Event\Events
 OrillaCart\Extension\Registry::holdsSecrets(OrillaCart\Extension\Security\HoldsSecrets $holder): void
 OrillaCart\Extension\Registry::homeContributor(OrillaCart\Extension\Home\HomeContributor $contributor): void
+OrillaCart\Extension\Registry::isTaken(string $part, string $id): bool
 OrillaCart\Extension\Registry::jobs(): OrillaCart\Extension\Background\Jobs
 OrillaCart\Extension\Registry::limits(): OrillaCart\Extension\Limit\Limits
 OrillaCart\Extension\Registry::log(): OrillaCart\Extension\Log

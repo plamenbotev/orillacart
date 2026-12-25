@@ -17,6 +17,7 @@ use OrillaCart\Newsletter\Domain\SignUp;
 use OrillaCart\Newsletter\Domain\SignUpSource;
 use OrillaCart\Newsletter\Domain\Subscriber;
 use OrillaCart\Newsletter\Domain\SubscriberRepository;
+use OrillaCart\Shared\Extension\HeldSettings;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use OrillaCart\Shared\Lifecycle\Languages;
 use OrillaCart\Shared\Persistence\Transactions;
@@ -52,7 +53,7 @@ final readonly class Newsletter
         return new NewsletterSettingsView(
             $settings->offered,
             $settings->consent,
-            array_map(static fn(MailingList $list): MailingListView => new MailingListView($list->id(), $list->name(), \in_array($list->id(), $settings->lists, true)), $this->extensions->mailingLists()),
+            array_map(static fn(MailingList $list): MailingListView => new MailingListView($list->id(), $list->name(), ($settings->lists[$list->id()] ?? null) === HeldSettings::holder($list)), $this->extensions->mailingLists()),
             $this->subscribers->countSubscribed(),
             $settings->confirmNew,
         );
@@ -66,19 +67,33 @@ final readonly class Newsletter
     public function updateSettings(UpdateNewsletterSettings $command): NewsletterSettingsView
     {
         return $this->transactions->run(function () use ($command): NewsletterSettingsView {
-            $known = array_map(static fn(MailingList $list): string => $list->id(), $this->extensions->mailingLists());
-            $unknown = array_diff($command->lists, $known);
+            $known = [];
+            foreach ($this->extensions->mailingLists() as $list) {
+                $known[$list->id()] = HeldSettings::holder($list);
+            }
+            $unknown = array_diff($command->lists, array_keys($known));
             if ($unknown !== []) {
                 throw new NewsletterRuleViolation('No add-on brings the mailing list %s.', 'orillacart_unknown_mailing_list', values: [implode(', ', $unknown)]);
             }
             $before = $this->settings->load();
-            $lists = array_values(array_unique($command->lists));
-            $this->settings->save(new NewsletterSettings($command->offered, trim($command->consent), $lists, $command->confirmNew));
-            foreach (array_diff($lists, $before->lists) as $list) {
+            $lists = array_intersect_key($known, array_flip($command->lists));
+            $left = array_diff_assoc($before->lists, $lists) + $before->left;
+            $this->settings->save(new NewsletterSettings($command->offered, trim($command->consent), $lists, $command->confirmNew, array_diff_assoc($left, $lists)));
+            foreach (array_keys(array_diff_assoc($lists, $before->lists)) as $list) {
                 $this->sendEveryone($list);
             }
 
             return $this->settings();
+        });
+    }
+
+    /** The lists of a holder (HeldSettings::holder) are chosen no more, nor told of anybody: what brought them is gone. */
+    public function forgetListsOf(string $holder): void
+    {
+        $this->transactions->run(function () use ($holder): void {
+            $before = $this->settings->load();
+            $others = static fn(string $of): bool => $of !== $holder;
+            $this->settings->save(new NewsletterSettings($before->offered, $before->consent, array_filter($before->lists, $others), $before->confirmNew, array_filter($before->left, $others)));
         });
     }
 
@@ -175,8 +190,8 @@ final readonly class Newsletter
     }
 
     /**
-     * The privacy tools erase the person: the shop forgets the sign-up, and every list it knows (the ones it no
-     * longer sends sign-ups to included) deletes them, or takes them off when it cannot delete.
+     * The privacy tools erase the person: the shop forgets the sign-up, and every list its sign-ups go to or went to
+     * deletes them, or takes them off when it cannot delete. One never turned on has nobody, and hears nothing.
      *
      * @return bool whether there was one
      */
@@ -188,8 +203,9 @@ final readonly class Newsletter
                 return false;
             }
             $this->subscribers->remove($subscriber);
-            foreach ($this->extensions->mailingLists() as $list) {
-                $this->jobs->push(SyncSubscriber::TYPE, ['list' => $list->id(), 'email' => $subscriber->email(), 'forget' => true], "forget:{$list->id()}:{$subscriber->email()}");
+            $settings = $this->settings->load();
+            foreach (array_keys($settings->lists + $settings->left) as $list) {
+                $this->jobs->push(SyncSubscriber::TYPE, ['list' => $list, 'email' => $subscriber->email(), 'forget' => true], "forget:{$list}:{$subscriber->email()}");
             }
 
             return true;
@@ -257,7 +273,7 @@ final readonly class Newsletter
     /** Each list the sign-ups go to hears how the email stands now. */
     private function sync(string $email): void
     {
-        foreach ($this->settings->load()->lists as $list) {
+        foreach (array_keys($this->settings->load()->lists) as $list) {
             $this->jobs->push(SyncSubscriber::TYPE, ['list' => $list, 'email' => $email], "{$list}:{$email}");
         }
     }
@@ -291,17 +307,17 @@ final readonly class Newsletter
     }
 
     /**
-     * The list of the id, when the sign-ups still go to it; with $any, any list an add-on registers.
+     * The list of the id, when the sign-ups still go to it, or with $left went to it: the one the owner turned on, and no
+     * other that comes under its id.
      *
      * @internal for SyncSubscriber
      */
-    public function list(string $id, bool $any = false): ?MailingList
+    public function list(string $id, bool $left = false): ?MailingList
     {
-        if (!$any && !\in_array($id, $this->settings->load()->lists, true)) {
-            return null;
-        }
+        $settings = $this->settings->load();
+        $holders = [$settings->lists[$id] ?? null, $left ? $settings->left[$id] ?? null : null];
         foreach ($this->extensions->mailingLists() as $list) {
-            if ($list->id() === $id) {
+            if ($list->id() === $id && \in_array(HeldSettings::holder($list), $holders, true)) {
                 return $list;
             }
         }

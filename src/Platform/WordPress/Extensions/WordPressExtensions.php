@@ -245,9 +245,12 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     public function cartRule(CartRule $rule): void
     {
-        if ($this->accepts('cart rule', $rule->id(), $this->parts->cartRules[$rule->id()] ?? null, $rule)) {
-            $this->parts->cartRules[$rule->id()] = $rule;
+        $id = $rule->id();
+        if (!$this->accepts('cart rule', $id, $this->parts->cartRules[$id] ?? null, $rule, dropped: false)) {
+            // A rule is there to refuse: without it the shop would sell what it was to keep back. No id is one of these.
+            $id .= '#' . \count($this->parts->cartRules);
         }
+        $this->parts->cartRules[$id] = $rule;
     }
 
     public function cartLineType(CartLineType $type): void
@@ -1111,32 +1114,40 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         return array_values($this->parts->orderAdjusters);
     }
 
-    /**
-     * Whether an add-on's registration can be kept: made on the action, with a well-formed id no one took.
-     */
     /** Whether an add-on's part may have this id: lowercase letters, digits and underscores, up to 40, from a letter. */
     public static function isId(string $id): bool
     {
         return preg_match('/^[a-z][a-z0-9_]{0,39}\z/', $id) === 1;
     }
 
-    private function accepts(string $kind, string $id, ?object $taken, object $registered): bool
+    /** @param bool $dropped what the log says becomes of one that cannot be */
+    private function accepts(string $kind, string $id, ?object $taken, object $registered, bool $dropped = true): bool
     {
+        $outcome = $dropped ? 'left out' : 'asked all the same; give it an id of its own';
         if (!$this->collecting) {
             throw new \LogicException(\sprintf('Register a %s on the %s action.', $kind, self::ACTION));
         }
         if (!self::isId($id)) {
-            $this->logger->error('A {kind} was registered with the id "{id}"; ids are lowercase letters, digits and underscores, up to 40. It is left out.', ['kind' => $kind, 'id' => $id]);
+            $this->logger->error('A {kind} was registered with the id "{id}"; ids are lowercase letters, digits and underscores, up to 40. It is {outcome}.', ['kind' => $kind, 'id' => $id, 'outcome' => $outcome]);
 
             return false;
         }
         if ($taken !== null) {
-            $this->logger->error('Two of the {kind}s use the id "{id}": {first} and {second}. The second is left out.', ['kind' => $kind, 'id' => $id, 'first' => $taken::class, 'second' => $registered::class]);
+            $this->logger->error('Two of the {kind}s use the id "{id}": {first} and {second}. The second is {outcome}.', ['kind' => $kind, 'id' => $id, 'first' => $taken::class, 'second' => $registered::class, 'outcome' => $outcome]);
 
             return false;
         }
 
         return true;
+    }
+
+    public function isTaken(string $part, string $id): bool
+    {
+        if (!$this->collecting) {
+            $this->collect();
+        }
+
+        return isset($this->parts->of($part)[$id]);
     }
 
     private function collect(): void

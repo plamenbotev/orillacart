@@ -91,6 +91,25 @@ final class ExtensionDeclarationsTest extends TestCase
         self::assertStringContainsString($message, implode("\n", $findings));
     }
 
+    /** Under a name the shop does not take, a part compiled, was enabled and was never there: a rule that never refused. */
+    public function testANameTheShopWouldNotTakeIsAFinding(): void
+    {
+        $named = static fn(string $declaration): string => implode("\n", array_map(strval(...), new ExtensionDeclarations()->check(Parser::parse("extension \"club\" { needs: { cart: read } }\n" . $declaration . "\n"))));
+        $rule = static fn(string $name): string => 'cart_rule "' . $name . '" { fn check(cart) { return [] } }';
+        $tool = static fn(string $name): string => 'assistant_tool "' . $name . '" { fn run(input, call) { return {} } }';
+
+        foreach (['adults', str_repeat('a', 40), 'a1_'] as $name) {
+            self::assertSame('', $named($rule($name)), $name);
+        }
+        foreach (['age-check', 'Adults', '1st', 'x_other_total', 'adults\\n', str_repeat('a', 41)] as $name) {
+            self::assertStringContainsString('a name is lowercase letters', $named($rule($name)), $name);
+        }
+        self::assertStringContainsString('up to 35 long', $named('pattern "' . str_repeat('a', 36) . '" { title: "A" }'), 'with the extension\'s id before it');
+        self::assertSame('', $named($tool('club_' . str_repeat('a', 59))));
+        self::assertStringContainsString('"club_report"', $named($tool('report')));
+        self::assertStringContainsString('share their names', $named("product_block \"a\" { fn render(product, settings) { return \"\" } }\nsite_block \"a\" { fn render(settings) { return \"\" } }"));
+    }
+
     public function testWhoMayChangeACartReadsIt(): void
     {
         $source = "extension \"x\" { needs: { cart: change } }\non cart_item_added fn(event) { }\n";

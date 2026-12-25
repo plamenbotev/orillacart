@@ -7,6 +7,7 @@ namespace OrillaCartExtensions\Packages\Application\Adapters;
 use OrillaCart\Extension\Marketing\ForgetsSubscribers;
 use OrillaCart\Extension\Marketing\MailingList;
 use OrillaCart\Extension\Marketing\Subscriber;
+use OrillaCart\Extension\SettingsHolder;
 use OrillaCartExtensions\Packages\Application\Values;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
 
@@ -14,7 +15,7 @@ use OrillaCartExtensions\Packages\Domain\HandlerFailed;
  * `mailing_list "id" { name; fn subscribe(subscriber); fn unsubscribe(email); fn forget(email) }`: a list the
  * shop's newsletter signs people up to, in a background job that tries again when the script says unavailable.
  */
-final class ScriptedMailingList extends ScriptedProvider implements MailingList, ForgetsSubscribers
+final class ScriptedMailingList extends ScriptedProvider implements MailingList, ForgetsSubscribers, SettingsHolder
 {
     public function name(): string
     {

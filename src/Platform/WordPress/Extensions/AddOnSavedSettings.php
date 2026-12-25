@@ -5,16 +5,18 @@ declare(strict_types=1);
 namespace OrillaCart\Platform\WordPress\Extensions;
 
 use OrillaCart\Extension\SavedSettings;
+use OrillaCart\Newsletter\Application\Newsletter;
 use OrillaCart\Payment\Application\PaymentMethodService;
 use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shipping\Application\CarrierService;
 
-/** Forgets what the shop keeps for the gateways and couriers an add-on brought for another. */
+/** Forgets what the shop keeps for the gateways, couriers and mailing lists an add-on brought for another. */
 final readonly class AddOnSavedSettings implements SavedSettings
 {
     public function __construct(
         private PaymentMethodService $payments,
         private CarrierService $carriers,
+        private Newsletter $newsletter,
         private Transactions $transactions,
     ) {}
 
@@ -26,6 +28,7 @@ final readonly class AddOnSavedSettings implements SavedSettings
         $this->transactions->run(function () use ($holder): void {
             $this->payments->forgetSettingsOf($holder);
             $this->carriers->forgetSettingsOf($holder);
+            $this->newsletter->forgetListsOf($holder);
         });
     }
 }

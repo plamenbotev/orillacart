@@ -10,7 +10,7 @@ use OrillaCart\Extension\ProviderUnavailable;
 use OrillaCart\Tests\Fixtures\Outbound;
 
 /** A mailing list that keeps what it heard, and is down while asked to be. */
-final class RecordingMailingList implements MailingList
+class RecordingMailingList implements MailingList
 {
     /** @var list<string> "+ada@example.com" for a sign-up, "-ada@example.com" for leaving */
     public array $heard = [];

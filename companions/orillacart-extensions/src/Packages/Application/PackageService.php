@@ -90,6 +90,7 @@ final readonly class PackageService
         private ?SettingRules $settingRules = null,
         private ?SavedSettings $savedSettings = null,
         private ?PermissionWords $permissions = null,
+        private ?ClaimedNames $names = null,
     ) {}
 
     /** @return list<PackageView> */
@@ -256,7 +257,9 @@ final readonly class PackageService
         if (!$compiled->ok()) {
             throw new PackageRuleViolation('The extension does not compile: %s', 'orillacart_extension_does_not_compile', values: [implode('; ', $this->findings($package, $compiled))]);
         }
-        $package->mustBeGranted($this->manifest($package)->needs(), $command->grant);
+        $manifest = $this->manifest($package);
+        $package->mustBeGranted($manifest->needs(), $command->grant);
+        $this->names?->mustBeFree($package->slug(), $manifest, $this->loaded());
 
         return $compiled;
     }

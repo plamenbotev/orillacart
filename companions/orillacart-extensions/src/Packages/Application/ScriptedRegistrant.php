@@ -64,6 +64,10 @@ final readonly class ScriptedRegistrant
             try {
                 // Its id is its own from here on: the plugins register after the extensions.
                 $this->markup->of($loaded->slug);
+                $held = ClaimedNames::heldInThe($registry, $loaded);
+                if ($held !== []) {
+                    throw new \RuntimeException(\sprintf('Another add-on of the shop has these names already: %s.', implode(', ', $held)));
+                }
                 // All made before the first is registered: an extension is taken whole or not at all.
                 $providers = $this->providers($loaded);
                 $columns = $this->columns($loaded);

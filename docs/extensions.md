@@ -55,6 +55,7 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   (`Orders::search` with an `OrderQuery`); 39 since classes with attributes (`add()`);
   40 since work in the background (`jobs()`);
   46 since parts of the shop's emails (`emailPart()`);
+  50 since whether an id is registered already (`isTaken()`);
   41 since routes (`Rest\Route`) and staff rights (`staffRight()`);
   42 since being asked before a change (`Event\Asked`), the events of shipments, returns, invoices and customers,
   `CustomerSummary::$test`, screens in the Shop menu (`adminScreen()`), tables of the add-on's own (`tables()`),
@@ -215,9 +216,12 @@ final class BookingSecrets implements OrillaCart\Extension\Security\HoldsSecrets
 }
 ```
 
-- **`savedSettings()`** forgets what the shop keeps for a gateway or courier. It is for an add-on that brings those of
-  others, as OrillaCart Extensions does: each says whose its settings are (`SettingsHolder`), the shop gives them to
-  that one alone, and `forget($holder)` removes them and switches the payment method or carrier off when that one goes.
+- **`isTaken('cartRule', $id)`** says whether an id is registered already (since version 50). The shop keeps the first part of
+  an id and leaves the next one out, with a line in the log; only a cart rule is asked all the same, as it is there to
+  refuse. It is for an add-on that registers parts others wrote.
+- **`savedSettings()`** forgets what the shop keeps for a gateway, a courier or a mailing list. It is for an add-on that brings those of
+  others, as OrillaCart Extensions does: each says whose its settings are (`SettingsHolder`), the shop gives them (a
+  mailing list its sign-ups) to that one alone, and `forget($holder)` removes them and switches the payment method, carrier or list off when that one goes.
 - **`settingRules()`** is what the shop does with a gateway's settings, for a screen of your own: `accept($fields, $saved,
   $sent, 'Acme Bookings')` gives the settings to keep, or throws `\InvalidArgumentException` with words for the person;
   a secret left empty stays, and is forgotten when where it goes changes (`goesWith`, above). `$settings->missing($fields)`

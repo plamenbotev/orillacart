@@ -67,7 +67,7 @@ final class ReadingRunsTest extends TestCase
                 return [shipping.rate("r", "Relay", money("1"))]
               }
             }
-            assistant_tool "sales_report" {
+            assistant_tool "shopx_sales_report" {
               title: "Sales report"
               description: "Reads a sales report"
               input: { to: text }

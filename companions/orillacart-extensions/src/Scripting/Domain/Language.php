@@ -47,7 +47,9 @@ final class Language
      * 14: no limit any more on how often an extension may fail: nothing but its owner switches one off. The limit
      *     errors_in_a_row_before_stopped is out of version 1's list too, frozen anew before any shop ran an extension.
      * 15: a cart_rule and the events of the cart (cart_item_added, cart_item_changed, cart_item_removed) need `cart: read` or
-     *     `cart: change`, since they are given every shopper's cart.
+     *     `cart: change`, since they are given every shopper's cart. What the shop registers by a name (a gateway, a rule, a field, a
+     *     block) has one it takes: lowercase letters, digits and _, up to 40, not `x_` first; a tool's begins with the
+     *     extension's id.
      */
     public const int VERSION = 15;
 }

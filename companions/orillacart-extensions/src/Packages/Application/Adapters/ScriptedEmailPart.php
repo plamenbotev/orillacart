@@ -11,6 +11,7 @@ use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
 use OrillaCartExtensions\Packages\Application\Dto\RunTerms;
 use OrillaCartExtensions\Packages\Application\ExtensionAssets;
 use OrillaCartExtensions\Packages\Application\ScriptRunner;
+use OrillaCartExtensions\Scripting\Application\ExtensionDeclarations;
 use OrillaCartExtensions\Scripting\Domain\Ops;
 
 /**
@@ -31,7 +32,7 @@ final class ScriptedEmailPart extends ScriptedProvider implements EmailPart
     /** With the extension's own before it: an email that names a part gets no other extension's of the name. */
     public function id(): string
     {
-        return $this->loaded->slug . '_' . parent::id();
+        return ExtensionDeclarations::registeredName($this->loaded->slug, $this->kind(), parent::id());
     }
 
     public function title(): string

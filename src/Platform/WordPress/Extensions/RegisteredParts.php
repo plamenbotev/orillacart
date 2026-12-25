@@ -136,4 +136,43 @@ final class RegisteredParts
     public array $stores = [];
     /** @var array<string, Interval> the calls that run on a schedule */
     public array $schedules = [];
+
+    /**
+     * The parts one method of the registry registers, by their ids.
+     *
+     * @return array<string, object>
+     *
+     * @throws \LogicException for a method that registers nothing by an id
+     */
+    public function of(string $method): array
+    {
+        return match ($method) {
+            'paymentGateway' => $this->gateways,
+            'shippingMethod' => $this->methods,
+            'priceAdjuster' => $this->adjusters,
+            'orderAdjuster' => $this->orderAdjusters,
+            'cartRule' => $this->cartRules,
+            'cartLineType' => $this->cartLineTypes,
+            'checkoutField' => $this->fields,
+            'addressCheck' => $this->addressChecks,
+            'orderFee' => $this->fees,
+            'orderAction' => $this->actions,
+            'orderColumn' => $this->orderColumns,
+            'productColumn' => $this->productColumns,
+            'mailingList' => $this->mailingLists,
+            'orderFilter' => $this->orderFilters,
+            'orderSearch' => $this->orderSearches,
+            'productFilter' => $this->productFilters,
+            'productSearch' => $this->productSearches,
+            'taxProvider' => $this->taxProviders,
+            'eInvoiceSender' => $this->eInvoiceSenders,
+            'assistantTool' => $this->assistantTools,
+            'productBlock', 'siteBlock' => $this->productBlocks + $this->siteBlocks,
+            'homeContributor' => $this->homeContributors,
+            'emailPart' => $this->emailParts,
+            'blockPattern' => $this->blockPatterns,
+            'templateFilter' => $this->templateFilters,
+            default => throw new \LogicException(\sprintf('The registry registers nothing by an id with "%s".', $method)),
+        };
+    }
 }

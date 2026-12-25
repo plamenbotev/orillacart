@@ -312,6 +312,16 @@ interface Registry
      */
     public function markup(string $id): Markup;
 
+    /**
+     * Whether a part of this id is registered already, by whichever add-on: the first of an id is kept, and any later one
+     * left out. For an add-on that registers parts others wrote, and asks before it takes them in. Since version 50.
+     *
+     * @param string $part the method that registers it: "cartRule", "checkoutField"; the two kinds of block share their ids
+     *
+     * @throws \LogicException for a method that registers nothing by an id
+     */
+    public function isTaken(string $part, string $id): bool;
+
     /** Writes to the shop's log, where the shop manager looks when something went wrong. */
     public function log(): Log;
 }

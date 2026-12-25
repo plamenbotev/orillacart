@@ -679,6 +679,15 @@ adjuster's id as `source`.
 - **A payment gateway or a carrier that cannot say whether it is ready** (`not_ready`, `is_ready`) is not offered; the
   shop's others are, and the Payments screen says why.
 
+### Names
+
+What the shop registers by a name (a gateway, a carrier, a rule, a fee, an adjuster, a checkout field, an order action, a
+column, a filter, Home, a block, a pattern, a part of the emails, a mailing list, a tool) has a name of lowercase letters,
+digits and `_`, from a letter, up to 40 long and not beginning with `x_`; a tool's begins with the extension's id
+(`helpdesk_open_ticket`) and may have 64. All add-ons share these names, and the shop keeps one of each: an extension is not
+enabled while another add-on has a name of its, and the Extensions screen says which. Begin yours with the extension's id
+where another could think of the same.
+
 ### Checkout fields, order actions, columns and filters
 
 ```
@@ -766,7 +775,7 @@ home "tickets" {
   }
 }
 
-assistant_tool "open_ticket" {
+assistant_tool "guide_open_ticket" {
   title: "Open a support ticket"
   description: "Records a ticket for the shop's team"
   input: { subject: text, priority: number }

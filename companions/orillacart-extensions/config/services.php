@@ -6,6 +6,7 @@ use OrillaCart\Extension\Registry;
 use OrillaCartExtensions\Packages\Application\AssetFiles;
 use OrillaCartExtensions\Packages\Application\CallerRights;
 use OrillaCartExtensions\Packages\Application\Captures;
+use OrillaCartExtensions\Packages\Application\ClaimedNames;
 use OrillaCartExtensions\Packages\Application\DrawnViews;
 use OrillaCartExtensions\Packages\Application\ExtensionAssets;
 use OrillaCartExtensions\Packages\Application\ExtensionCache;
@@ -175,6 +176,7 @@ return static function (ContainerConfigurator $container): void {
     $services->get(ExtensionFunctions::class)->arg('$packages', service_closure(PackageService::class));
     $services->get(TakenWithOrders::class)->arg('$packages', service_closure(PackageService::class));
     // The registry asks the extensions what they register, which needs this.
+    $services->get(ClaimedNames::class)->arg('$registry', service_closure(Registry::class));
     $services->get(DrawnViews::class)->arg('$registry', service_closure(Registry::class));
     $services->get(ExtensionMarkup::class)->arg('$registry', service_closure(Registry::class))->arg('$sites', service_closure(ExtensionAssets::class));
 };

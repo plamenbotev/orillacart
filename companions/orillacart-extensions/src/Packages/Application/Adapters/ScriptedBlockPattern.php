@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCartExtensions\Packages\Application\Adapters;
 
 use OrillaCart\Extension\Storefront\BlockPattern;
+use OrillaCartExtensions\Scripting\Application\ExtensionDeclarations;
 
 /**
  * `pattern "hero" { title: "Hero", description, categories: ["banner"], file: "patterns/hero.html" }` (design 73): a
@@ -17,7 +18,7 @@ final class ScriptedBlockPattern extends ScriptedProvider implements BlockPatter
 
     public function id(): string
     {
-        return $this->loaded->slug . '_' . parent::id();
+        return ExtensionDeclarations::registeredName($this->loaded->slug, $this->kind(), parent::id());
     }
 
     public function title(): string
