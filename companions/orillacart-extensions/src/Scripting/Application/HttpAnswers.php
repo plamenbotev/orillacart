@@ -205,7 +205,8 @@ final class HttpAnswers
             return \count($a) === \count($b) && array_all($a, static fn(mixed $value, int|string $key): bool => \array_key_exists($key, $b) && self::same($value, $b[$key]));
         }
 
-        return $a === $b || ((\is_int($a) || \is_float($a)) && (\is_int($b) || \is_float($b)) && (float) $a === (float) $b);
+        // The language compares two integers exactly, even beyond the precision of a float.
+        return Ops::eq($a, $b);
     }
 
     /** @return array<string, string> a query's or a form's values, by name as it is written there */

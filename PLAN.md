@@ -1963,7 +1963,7 @@ an extension is checked with given data, and looked at, before anyone enables it
 |---|---|---|---|---|
 | ✅ | 1396 | P3 | The assistant can set the width and spacing of an extension's block, which it is refused today although the block has them | |
 | ✅ | 1397 | P2 | Example files: a situation as JSON (other services' answers, settings, shop data, the time), its requests checked too, used by an extension's tests | |
-| ✅ | 1405 | P2 | OC-019. Reordering the fields of the same request left an extension test repeating its first answer. Keep the answers in one sequence and repeat the last | 09a62dab |
+| ✅ | 1405 | P2 | OC-019. Keep one sequence of answers when request fields change order, but keep different integer IDs separate even when converting them to floating point would lose precision | 09a62dab |
 | ✅ | 1406 | P2 | OC-020. A missing or malformed request body passed an extension test that expected JSON `null`. Require the actual JSON value | 09a62dab |
 | ✅ | 1398 | P2 | A test can draw a view of the extension and check it, and every view an example names is drawn on each test run | |
 | ✅ | 1399 | P2 | Tests run on made-up data alone, product mockups included, whatever was granted: they start in an empty shop. The previews go by the same rules with 1400 | with 1386 |

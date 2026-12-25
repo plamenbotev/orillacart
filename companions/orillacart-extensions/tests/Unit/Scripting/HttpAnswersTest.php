@@ -8,6 +8,7 @@ use OrillaCartExtensions\Scripting\Application\Dto\Example;
 use OrillaCartExtensions\Scripting\Application\HttpAnswers;
 use OrillaCartExtensions\Scripting\Domain\ScriptError;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /** Which answer a request gets in a test or a preview: the request is compared with what the example says of it (design 93). */
@@ -75,6 +76,31 @@ final class HttpAnswersTest extends TestCase
 
         self::assertSame(['POST https://a.example/x (2 of its 2 answers)'], $answers->unused());
         self::assertSame(['pending', 'delivered', 'delivered'], [$ask(), $ask(), $ask()]);
+        self::assertSame([], $answers->unused());
+    }
+
+    #[TestWith(['query'])]
+    #[TestWith(['json'])]
+    public function testLargeIntegerIdsKeepTheirOwnAnswers(string $field): void
+    {
+        $entry = static fn(string $id, int $status): string => \sprintf(
+            '{ "request": { "method": "POST", "url": "https://a.example/x", "%s": { "id": %s } }, "response": { "status": %d } }',
+            $field,
+            $id,
+            $status,
+        );
+        $first = '1234567890123456789';
+        $second = '1234567890123456790';
+        $answers = self::of($entry($first, 201) . ',' . $entry($second, 202));
+        $ask = static function (string $id) use ($answers, $field): int {
+            $url = 'https://a.example/x' . ($field === 'query' ? '?id=' . $id : '');
+            $body = $field === 'json' ? '{"id":' . $id . '}' : null;
+
+            return $answers->answer('POST', $url, [], $body)['status'];
+        };
+
+        self::assertSame(202, $ask($second));
+        self::assertSame(201, $ask($first));
         self::assertSame([], $answers->unused());
     }
 
