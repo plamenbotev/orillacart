@@ -177,7 +177,7 @@ final readonly class PaymentMethodService
             $settings,
             $secretsSet,
             $gateway->settings(),
-            $gateway->notReady($saved, $this->shop->current()->currency, $this->shop->current()->priceDecimals),
+            $this->gateways->notReady($gateway, $saved, $this->shop->current()->currency, $this->shop->current()->priceDecimals),
             $gateway instanceof HandlesNotifications ? $this->urls->notificationUrl($gateway->id()) : null,
             (string) $method->fee(),
             $method->feePercent(),

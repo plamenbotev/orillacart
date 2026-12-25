@@ -44,7 +44,7 @@ final class ScriptedMailingList extends ScriptedProvider implements MailingList,
     private function tell(string $function, array $args): void
     {
         try {
-            $this->call($function, $args);
+            $this->call($function, $args, self::nothing());
         } catch (HandlerFailed $e) {
             throw new \RuntimeException($e->getMessage(), 0, $e);
         }

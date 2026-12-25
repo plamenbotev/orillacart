@@ -57,11 +57,11 @@ final class TakenWithOrdersTest extends TestCase
         foreach (['return 1 / 0', 'return false'] as $body) {
             try {
                 $this->taken($body)->take(41);
-            } catch (HandlerFailed|\UnexpectedValueException $e) {
-                $failed[] = $e::class;
+            } catch (HandlerFailed $e) {
+                $failed[] = $e->getMessage();
             }
         }
-        self::assertSame([HandlerFailed::class, \UnexpectedValueException::class], $failed);
+        self::assertSame(['Division by zero', '"take" answers null, or text that says why the order cannot be placed.'], $failed);
     }
 
     /** The shop's transaction waits for it. */

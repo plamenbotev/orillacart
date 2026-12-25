@@ -8,6 +8,7 @@ use OrillaCart\Extension\Data\ShopRecord;
 use OrillaCart\Extension\Notifications\EmailPart;
 use OrillaCart\Extension\Notifications\ShownEmail;
 use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
+use OrillaCartExtensions\Packages\Application\Dto\RunTerms;
 use OrillaCartExtensions\Packages\Application\ExtensionAssets;
 use OrillaCartExtensions\Packages\Application\ScriptRunner;
 use OrillaCartExtensions\Scripting\Domain\Ops;
@@ -58,7 +59,7 @@ final class ScriptedEmailPart extends ScriptedProvider implements EmailPart
 
     public function pieces(ShownEmail $email): array
     {
-        return self::said($this->call('pieces', [self::told($email)], onlyReads: true));
+        return $this->call('pieces', [self::told($email)], self::said(...), new RunTerms(onlyReads: true));
     }
 
     /**

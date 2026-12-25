@@ -46,15 +46,15 @@ final class ScriptedProductBlock extends ScriptedProvider implements ProductBloc
     public function render(ShownProduct $product, array $settings): string
     {
         try {
-            $html = $this->call('render', [Values::record($product), $settings]);
+            $answer = $this->call('render', [Values::record($product), $settings], fn(mixed $answer): array|string => ShownViews::answered($this->declaration, $answer));
         } catch (HandlerFailed) {
             return '';
         }
-        if (isset($this->declaration['props']['template'])) {
-            return $this->views->show($this->loaded, $this->declaration, ShownViews::data($html));
+        if (\is_array($answer)) {
+            return $this->views->show($this->loaded, $this->declaration, $answer);
         }
 
-        $html = $this->markup->html(Values::text($html));
+        $html = $this->markup->html($answer);
 
         return $html === '' ? '' : ExtensionBox::around($html, $this->loaded->slug);
     }

@@ -659,6 +659,11 @@ adjuster's id as `source`.
   the way past it. A rule that would rather let the cart through catches the failure and answers `[]`; keep what it
   needs of a service in `cache.set` and `objects`, for a run makes at most 5 HTTP calls. A price, a fee or an
   adjustment that fails is left out, and the order says so.
+- **An answer of another kind** than the function is asked for (a text from `check` of a `cart_rule`, a map with no
+  end from a page's handler) is a failure as well: it is in the extension's runs, with what was expected, and what the
+  shop does is what it does when the function breaks.
+- **A payment gateway or a carrier that cannot say whether it is ready** (`not_ready`, `is_ready`) is not offered; the
+  shop's others are, and the Payments screen says why.
 
 ### Checkout fields, order actions, columns and filters
 

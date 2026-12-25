@@ -13,6 +13,7 @@ use OrillaCart\Payment\Application\Gateways;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 
 /**
  * The shop's gateways answer a refund alike (PLAN 1077, 1078): one contract, run on each. A no is RefundRefused; the
@@ -84,7 +85,7 @@ final class GatewayAnswersTest extends TestCase
 
     private function gateway(string $id): FindsRefunds
     {
-        $gateway = new Gateways($this->shop->extensions)->get($id);
+        $gateway = new Gateways($this->shop->extensions, new NullLogger())->get($id);
         self::assertInstanceOf(FindsRefunds::class, $gateway);
 
         return $gateway;

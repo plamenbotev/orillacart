@@ -69,7 +69,7 @@ final readonly class ExtensionWork
         }
         try {
             // Money a script packed for its job is money again, in its currency.
-            $this->runner->run($loaded, $method, array_map(Ops::unpack(...), array_values($arguments)));
+            $this->runner->run($loaded, $method, array_map(Ops::unpack(...), array_values($arguments)), static fn(mixed $answer): null => null);
         } catch (HandlerFailed $e) {
             throw $e->kind === HandlerFailed::UNAVAILABLE ? $e : new GiveUp($e->getMessage(), previous: $e);
         }

@@ -635,7 +635,7 @@ final class TestShop
         $this->paymentMethodRecords = $methodRecords = new InMemoryPaymentMethodRepository();
         $methodRecords->transactions = $this->transactions;
         $this->paymentRecords = new InMemoryPaymentRepository($this->transactions);
-        $gateways = new Gateways($extensions);
+        $gateways = new Gateways($extensions, new \Psr\Log\NullLogger());
         $this->paymentMethods = new PaymentMethodService($methodRecords, $gateways, $settings, $urls, $this->contentTranslations, $this->transactions, $this->translationPackages);
         $this->packageSources->append(new PaymentMethodPackages($methodRecords));
         $payments = new Payments($this->paymentRecords, $methodRecords, $gateways, $urls, $this->clock, $this->logger, $this->transactions);

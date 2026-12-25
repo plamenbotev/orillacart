@@ -131,7 +131,7 @@ final class PackageChangesInTransactionsTest extends TestCase
         try {
             $this->transactions->run(function () use ($runner, $loaded): never {
                 try {
-                    $runner->run($loaded, 'fn_boom', []);
+                    $runner->run($loaded, 'fn_boom', [], static fn(mixed $answer): mixed => $answer);
                 } catch (HandlerFailed) {
                 }
 
@@ -163,7 +163,7 @@ final class PackageChangesInTransactionsTest extends TestCase
         $result = new RolledBackTests($this->transactions)->forARun()(function () use ($runner, $loaded): TestResult {
             $this->transactions->run(function () use ($runner, $loaded): void {
                 try {
-                    $runner->run($loaded, 'fn_boom', []);
+                    $runner->run($loaded, 'fn_boom', [], static fn(mixed $answer): mixed => $answer);
                 } catch (HandlerFailed) {
                 }
             });
@@ -178,7 +178,7 @@ final class PackageChangesInTransactionsTest extends TestCase
 
         // Outside the test run, the same failure counts again.
         try {
-            $runner->run($loaded, 'fn_boom', []);
+            $runner->run($loaded, 'fn_boom', [], static fn(mixed $answer): mixed => $answer);
         } catch (HandlerFailed) {
         }
         self::assertSame(1, $this->packages->find('notes')?->failures());

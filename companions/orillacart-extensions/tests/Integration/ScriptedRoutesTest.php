@@ -51,8 +51,15 @@ final class ScriptedRoutesTest extends RestTestCase
           return { tickets: ["one", "two"], from: request.query.from ?? "nowhere" }
         }
         page "/framed" { template: "support.html", assets: ["admin.js"] } fn(request) { return { tickets: [], from: request.query.country } }
+        page "/endless" { template: "support.html" } fn(request) { return { tickets: endless() } }
+        fn endless() {
+          let all = ["one"]
+          for i in 1..40 { all = [all, all] }
+          return all
+        }
         page "/refuses" { template: "support.html" } fn(request) { fail refused("We do not deliver to " ~ request.query.country) }
         slot "product_after_details" { template: "note.html" } fn(context) { return { label: "Shelf A" } }
+        slot "cart_after_totals" { template: "note.html" } fn(context) { return { label: endless() } }
         slot "cart_after" { template: "plain.html" }
         slot "cart_before" { template: "pictures.html" } fn(context) { return { from: ["https://tiles.example/1.png", "https://evil.example/1.png?e=ada", "/2.png"] } }
         admin_page "/tickets" { title: "Tickets", template: "admin.html", assets: ["admin.js", "admin.css"] } fn(request) {
@@ -288,6 +295,18 @@ final class ScriptedRoutesTest extends RestTestCase
             wp_delete_post($post, true);
             remove_shortcode('oc_probe');
         }
+    }
+
+    /** The rest of the page is there, and the extension's failure is counted and told, as any other of it. */
+    public function testAnAnswerTooLargeForAPageIsTheExtensionsFailureAndNoneOfThePages(): void
+    {
+        $this->expectOutputRegex('/The extension "pages" failed: The script would make more than its \d+ bytes of values/');
+        $page = do_blocks('<!-- wp:orillacart/extension-page {"extension":"pages","path":"/endless"} /--><!-- wp:paragraph --><p>After it</p><!-- /wp:paragraph -->');
+        self::assertStringContainsString('After it', $page);
+        self::assertSame(1, $this->data($this->request('GET', '/addons/extensions/pages'))['failures'] ?? null);
+
+        do_action('orillacart_cart_after_totals');
+        self::assertSame(2, $this->data($this->request('GET', '/addons/extensions/pages'))['failures'] ?? null);
     }
 
     /** Design 60: an extension's screens in the Shop menu, before System, rendered from its template. */

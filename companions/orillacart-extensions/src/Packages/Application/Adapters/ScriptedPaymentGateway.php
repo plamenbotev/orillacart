@@ -40,25 +40,20 @@ class ScriptedPaymentGateway extends ScriptedProvider implements PaymentGateway,
             return $this->missingSetting($settings);
         }
         try {
-            $answer = $this->call('not_ready', [self::values($settings), $currency, $decimals]);
+            return $this->call('not_ready', [self::values($settings), $currency, $decimals], static fn(mixed $answer): ?string => $answer === false ? null : Values::optionalText($answer));
         } catch (HandlerFailed $e) {
             return $e->getMessage();
         }
-
-        return $answer === null || $answer === false ? null : Values::text($answer);
     }
 
     public function start(PaymentSession $session, Settings $settings): PaymentStart
     {
         try {
-            $start = $this->expect($this->call('start', [Values::session($session), self::values($settings)]), PaymentStart::class, 'start');
+            return $this->call('start', [Values::session($session), self::values($settings)], self::one(PaymentStart::class, 'start'));
         } catch (HandlerFailed $e) {
             // Refused: the provider will not take this payment; the shop tells the customer as it does for any gateway.
             throw new \OrillaCart\Extension\ProviderUnavailable($this->title(), $e->getMessage(), $e);
         }
-        \assert($start instanceof PaymentStart);
-
-        return $start;
     }
 
     public function reference(PaymentReturn $return): ?string
@@ -69,12 +64,10 @@ class ScriptedPaymentGateway extends ScriptedProvider implements PaymentGateway,
             return \is_string($reference) && $reference !== '' ? $reference : null;
         }
         try {
-            $answer = $this->call('reference', [Values::paymentReturn($return)]);
+            return $this->call('reference', [Values::paymentReturn($return)], Values::optionalText(...));
         } catch (HandlerFailed) {
             return null;
         }
-
-        return $answer === null ? null : Values::text($answer);
     }
 
     public function returned(string $reference, PaymentReturn $return, Settings $settings): PaymentOutcome
@@ -83,13 +76,10 @@ class ScriptedPaymentGateway extends ScriptedProvider implements PaymentGateway,
             return PaymentOutcome::pending($reference);
         }
         try {
-            $outcome = $this->expect($this->call('returned', [$reference, Values::paymentReturn($return), self::values($settings)]), PaymentOutcome::class, 'returned');
+            return $this->call('returned', [$reference, Values::paymentReturn($return), self::values($settings)], self::one(PaymentOutcome::class, 'returned'));
         } catch (HandlerFailed) {
             return PaymentOutcome::failed($reference);
         }
-        \assert($outcome instanceof PaymentOutcome);
-
-        return $outcome;
     }
 
     public function notified(Notification $notification, Settings $settings): ?PaymentOutcome
@@ -98,17 +88,10 @@ class ScriptedPaymentGateway extends ScriptedProvider implements PaymentGateway,
             return null;
         }
         try {
-            $answer = $this->call('notified', [Values::notification($notification, RequestHeaders::named($this->declaration)), self::values($settings)]);
+            return $this->call('notified', [Values::notification($notification, RequestHeaders::named($this->declaration)), self::values($settings)], self::oneOrNone(PaymentOutcome::class, 'notified'));
         } catch (HandlerFailed $e) {
             throw new InvalidNotification($e->getMessage(), 0, $e);
         }
-        if ($answer === null) {
-            return null;
-        }
-        $outcome = $this->expect($answer, PaymentOutcome::class, 'notified');
-        \assert($outcome instanceof PaymentOutcome);
-
-        return $outcome;
     }
 
     public function check(string $reference, ?string $transactionId, Settings $settings): PaymentOutcome
@@ -117,12 +100,9 @@ class ScriptedPaymentGateway extends ScriptedProvider implements PaymentGateway,
             return PaymentOutcome::pending($reference);
         }
         try {
-            $outcome = $this->expect($this->call('check', [$reference, $transactionId, self::values($settings)]), PaymentOutcome::class, 'check');
+            return $this->call('check', [$reference, $transactionId, self::values($settings)], self::one(PaymentOutcome::class, 'check'));
         } catch (HandlerFailed) {
             return PaymentOutcome::pending($reference);
         }
-        \assert($outcome instanceof PaymentOutcome);
-
-        return $outcome;
     }
 }

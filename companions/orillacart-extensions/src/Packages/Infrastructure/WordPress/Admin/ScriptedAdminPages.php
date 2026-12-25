@@ -107,13 +107,12 @@ final class ScriptedAdminPages
         $data = [];
         if ($declaration['handler'] !== null) {
             try {
-                $answer = $this->runner->run($loaded, (string) $declaration['handler'], [self::request($path)]);
+                $data = $this->runner->run($loaded, (string) $declaration['handler'], [self::request($path)], ShownViews::data(...));
             } catch (HandlerFailed $e) {
                 printf('<div class="notice notice-%s inline"><p>%s</p></div></div>', $e->kind === HandlerFailed::REFUSED ? 'warning' : 'error', esc_html($e->kind === HandlerFailed::REFUSED ? $e->getMessage() : __('The extension could not show this page; the Extensions screen says why.', 'orillacart-extensions')));
 
                 return;
             }
-            $data = ShownViews::data($answer);
         }
         try {
             // Text for the frame's document, never HTML of the admin's page: the frame draws of it what its list allows.

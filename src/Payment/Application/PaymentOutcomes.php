@@ -125,7 +125,19 @@ final readonly class PaymentOutcomes
             throw new PaymentNotFound();
         }
         $return = new PaymentReturn($query, $cancelled);
-        $reference = $gateway instanceof HandlesReturns ? $gateway->reference($return) : null;
+        try {
+            $reference = $gateway instanceof HandlesReturns ? $gateway->reference($return) : null;
+        } catch (\Throwable $e) {
+            // The gateway broke before it said which payment it is: the signed address does, and the provider's
+            // notification settles it later.
+            $this->logger->warning('{gateway} could not read which payment the customer came back from, taken from the address: {message}', ['gateway' => $gatewayId, 'message' => $e->getMessage(), 'exception' => $e]);
+            $payment = $this->payments->find((int) $id);
+            if ($payment === null || $payment->gateway() !== $gatewayId) {
+                throw new PaymentNotFound();
+            }
+
+            return $this->links->receiptUrl($payment->orderId());
+        }
         $payment = $reference === null ? null : $this->payments->findByReference($gatewayId, $reference);
         if ($reference === null && $gateway instanceof HandlesReturns) {
             // A provider that names nothing on the way back (Stripe's cancel address): the signed address names

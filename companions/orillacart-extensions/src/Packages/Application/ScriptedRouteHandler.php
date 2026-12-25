@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Limit\Limits;
+use OrillaCartExtensions\Packages\Application\Dto\RunTerms;
 use OrillaCartExtensions\Packages\Application\Dto\ScriptResponse;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
 use OrillaCartExtensions\Packages\Domain\PackageState;
@@ -61,7 +62,8 @@ final readonly class ScriptedRouteHandler
             }
         }
         try {
-            $answer = $this->runner->run($loaded, (string) $declaration['handler'], [$request], $spending, $onlyReads);
+            // A map or a value: JSON, as the common case needs no respond.json().
+            return $this->runner->run($loaded, (string) $declaration['handler'], [$request], static fn(mixed $answer): ScriptResponse => $answer instanceof ScriptResponse ? $answer : ScriptResponse::json(Ops::plain($answer)), new RunTerms($spending, $onlyReads));
         } catch (HandlerFailed $e) {
             if (\is_array($e->data) && ($e->data['too_many'] ?? false) === true) {
                 throw self::tooMany($e->data['retry_after'] ?? 60);
@@ -72,11 +74,6 @@ final readonly class ScriptedRouteHandler
                 default => new ScriptResponse(ScriptResponse::ERROR, 500, message: 'The extension failed; the shop logged it.'),
             };
         }
-        if ($answer instanceof ScriptResponse) {
-            return $answer;
-        }
-        // A map or a value: JSON, as the common case needs no respond.json().
-        return ScriptResponse::json(Ops::plain($answer));
     }
 
     /**

@@ -360,6 +360,16 @@ final class ShippingQuotesTest extends TestCase
         $this->classes->create(new SaveShippingClass(' Bulky '));
     }
 
+    public function testACarrierWhoseAddOnBreaksWhenAskedIfItIsReadyLeavesTheOthers(): void
+    {
+        $this->carriers->create(new SaveCarrier('Courier', method: TestShipMethod::ID, methodSettings: ['account' => 'A-1', 'per_kg' => '2']));
+        $this->carriers->create(new SaveCarrier('Post', rates: [new SaveShippingRate('Anywhere', '4')]));
+        $this->method->broken = true;
+
+        self::assertSame(['Anywhere'], $this->offered('BG'));
+        self::assertStringContainsString('The add-on broke.', (string) json_encode($this->logger->records));
+    }
+
     /**
      * @param list<ParcelItem> $items
      *

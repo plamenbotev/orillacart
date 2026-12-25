@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace OrillaCart\Shipping\Application;
 
+use OrillaCart\Extension\Settings;
 use OrillaCart\Extension\Shipping\OffersPickupPoints;
 use OrillaCart\Extension\Shipping\PickupPoint;
 use OrillaCart\Extension\Shipping\PickupQuery;
 use OrillaCart\Extension\Shipping\Rate;
 use OrillaCart\Extension\Shipping\Shipment;
 use OrillaCart\Extension\Shipping\ShipmentItem;
+use OrillaCart\Extension\Shipping\ShippingMethod;
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shipping\Application\Dto\ParcelItem;
@@ -220,7 +222,7 @@ final readonly class ShippingQuotes
         if ($carrier->method() === null || $query->country === null) {
             return [];
         }
-        if ($method === null || $settings === null || !$method->isReady($settings)) {
+        if ($method === null || $settings === null || !$this->ready($method, $settings, $carrier)) {
             // The shop sees it among its problems: a carrier quietly gone from checkout reads as "cannot be shipped".
             $this->logger->warning($method === null
                 ? 'Carrier {carrier} uses the shipping method {method}, whose add-on is not on: checkout leaves the carrier out. Turn the add-on on, or choose another way to price it.'
@@ -262,6 +264,18 @@ final readonly class ShippingQuotes
         $this->cache->put($key, array_map(static fn(Rate $rate): array => ['code' => $rate->code, 'name' => $rate->name, 'price' => $rate->price, 'days' => $rate->deliveryDays, 'pickup' => $rate->toPickupPoint], $rates), self::KEEP_SECONDS);
 
         return $rates;
+    }
+
+    /** Whether the method can quote with its settings; one that breaks on the question cannot, and the other carriers can. */
+    private function ready(ShippingMethod $method, Settings $settings, Carrier $carrier): bool
+    {
+        try {
+            return $method->isReady($settings);
+        } catch (\Throwable $e) {
+            $this->logger->warning('{method} could not say whether it is ready for carrier {carrier}: {message}', ['method' => $method->name(), 'carrier' => $carrier->name(), 'message' => $e->getMessage(), 'exception' => $e]);
+
+            return false;
+        }
     }
 
     /**

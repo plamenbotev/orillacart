@@ -57,7 +57,7 @@ final class PersonalDataInExtensions implements HoldsPersonalData
                     continue;
                 }
                 try {
-                    $records = Ops::plain($this->runner->run($loaded, $declaration['handler'], [['email' => $email, 'customer_id' => $customerId]]));
+                    $records = $this->runner->run($loaded, $declaration['handler'], [['email' => $email, 'customer_id' => $customerId]], static fn(mixed $answer): mixed => Ops::plain($answer));
                 } catch (HandlerFailed) {
                     continue;
                 }

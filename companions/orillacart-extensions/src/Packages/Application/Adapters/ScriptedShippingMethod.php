@@ -34,7 +34,7 @@ class ScriptedShippingMethod extends ScriptedProvider implements ShippingMethod,
             return $this->missingSetting($settings) === null;
         }
         try {
-            return Ops::truthy($this->call('is_ready', [self::values($settings)]));
+            return $this->call('is_ready', [self::values($settings)], Ops::truthy(...));
         } catch (HandlerFailed) {
             return false;
         }
@@ -43,13 +43,11 @@ class ScriptedShippingMethod extends ScriptedProvider implements ShippingMethod,
     public function quote(Shipment $shipment, Settings $settings): array
     {
         try {
-            $answer = $this->call('quote', [Values::shipment($shipment), self::values($settings)]);
+            return $this->call('quote', [Values::shipment($shipment), self::values($settings)], self::each(Rate::class, 'quote'));
         } catch (HandlerFailed) {
             // Refused: this method does not ship there.
             return [];
         }
-
-        return $this->listOf($answer, Rate::class, 'quote');
     }
 
     public function pickupPoints(PickupQuery $query, Settings $settings): array
@@ -58,30 +56,9 @@ class ScriptedShippingMethod extends ScriptedProvider implements ShippingMethod,
             return [];
         }
         try {
-            $answer = $this->call('pickup_points', [Values::pickupQuery($query), self::values($settings)]);
+            return $this->call('pickup_points', [Values::pickupQuery($query), self::values($settings)], self::each(PickupPoint::class, 'pickup_points'));
         } catch (HandlerFailed) {
             return [];
         }
-
-        return $this->listOf($answer, PickupPoint::class, 'pickup_points');
-    }
-
-    /**
-     * @template T of object
-     *
-     * @param class-string<T> $class
-     *
-     * @return list<T>
-     */
-    protected function listOf(mixed $answer, string $class, string $function): array
-    {
-        $items = [];
-        foreach (Ops::iterable($answer === null ? [] : $answer) as $item) {
-            $checked = $this->expect($item, $class, $function);
-            \assert($checked instanceof $class);
-            $items[] = $checked;
-        }
-
-        return $items;
     }
 }

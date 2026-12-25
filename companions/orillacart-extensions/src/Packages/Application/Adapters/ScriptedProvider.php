@@ -9,9 +9,12 @@ use OrillaCart\Extension\Setting;
 use OrillaCart\Extension\Settings;
 use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
 use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
+use OrillaCartExtensions\Packages\Application\Dto\RunTerms;
 use OrillaCartExtensions\Packages\Application\ScriptRunner;
 use OrillaCartExtensions\Packages\Application\Values;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Scripting\Domain\Ops;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
 
 /**
  * What the scripted providers share: the declaration they stand for, its settings, and running one of its
@@ -77,19 +80,23 @@ abstract class ScriptedProvider
     }
 
     /**
-     * Runs the declaration's function; a script that says it cannot reach its provider, or broke, raises what the
-     * shop expects of any provider.
+     * Runs the declaration's function; a script that says it cannot reach its provider, broke, or answered what is no
+     * answer to it, raises what the shop expects of any provider.
      *
-     * @param list<mixed> $args
-     * @param int         $items how many items of a cart or an order it is asked about (Budget::about())
+     * @template T
+     *
+     * @param list<mixed>        $args
+     * @param \Closure(mixed): T $read  what the shop makes of its answer (ScriptRunner::run())
+     *
+     * @return T
      *
      * @throws ProviderUnavailable
      * @throws HandlerFailed for a `refused` failure, which each caller turns into its own answer
      */
-    protected function call(string $function, array $args, bool $onlyReads = false, int $items = 0): mixed
+    protected function call(string $function, array $args, \Closure $read, RunTerms $terms = new RunTerms()): mixed
     {
         try {
-            return $this->runner->run($this->loaded, ScriptRunner::method($this->declaration, $function), $args, onlyReads: $onlyReads, items: $items);
+            return $this->runner->run($this->loaded, ScriptRunner::method($this->declaration, $function), $args, $read, $terms);
         } catch (HandlerFailed $e) {
             if ($e->kind === HandlerFailed::REFUSED) {
                 throw $e;
@@ -100,17 +107,61 @@ abstract class ScriptedProvider
     }
 
     /**
-     * What the function must have answered with.
+     * Reads an answer that is one of these.
      *
-     * @param class-string $class
+     * @template T of object
+     *
+     * @param class-string<T> $class
+     *
+     * @return \Closure(mixed): T
      */
-    protected function expect(mixed $value, string $class, string $function): object
+    protected static function one(string $class, string $function): \Closure
     {
-        if (!$value instanceof $class) {
-            throw new ProviderUnavailable($this->title(), \sprintf('"%s" answered %s where %s was expected.', $function, \OrillaCartExtensions\Scripting\Domain\Ops::kind($value), new \ReflectionClass($class)->getShortName()));
-        }
+        return static fn(mixed $answer): object => $answer instanceof $class
+            ? $answer
+            : throw new ScriptError(\sprintf('"%s" answered %s where %s was expected.', $function, Ops::kind($answer), new \ReflectionClass($class)->getShortName()));
+    }
 
-        return $value;
+    /**
+     * As one(), or nothing.
+     *
+     * @template T of object
+     *
+     * @param class-string<T> $class
+     *
+     * @return \Closure(mixed): (T|null)
+     */
+    protected static function oneOrNone(string $class, string $function): \Closure
+    {
+        $one = self::one($class, $function);
+
+        return static fn(mixed $answer): ?object => $answer === null ? null : $one($answer);
+    }
+
+    /**
+     * Reads an answer that is a list of these; nothing is none.
+     *
+     * @template T of object
+     *
+     * @param class-string<T> $class
+     *
+     * @return \Closure(mixed): list<T>
+     */
+    protected static function each(string $class, string $function): \Closure
+    {
+        $one = self::one($class, $function);
+
+        return static fn(mixed $answer): array => array_values(array_map($one, Ops::iterable($answer)));
+    }
+
+    /**
+     * Reads the answer of a function that is called for what it does.
+     *
+     * @return \Closure(mixed): null
+     */
+    protected static function nothing(): \Closure
+    {
+        return static fn(mixed $answer): null => null;
     }
 
     /** A required setting left empty: the provider is not ready. */

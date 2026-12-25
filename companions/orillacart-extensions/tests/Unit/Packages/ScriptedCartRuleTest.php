@@ -30,6 +30,8 @@ use Symfony\Component\Clock\NativeClock;
 /** A script's cart rule holds for a cart however full it is, and one it cannot check is not ordered. */
 final class ScriptedCartRuleTest extends TestCase
 {
+    private InMemoryPackageRepository $packages;
+
     public function testARuleThatLooksEveryLineUpHoldsForAFullCart(): void
     {
         $rule = $this->rule("for line in basket.lines {\n if adults(line.product_id) { return [cart.refuse(\"Adults only.\")] }\n }\n return []");
@@ -44,6 +46,20 @@ final class ScriptedCartRuleTest extends TestCase
         self::assertContains(FailsClosed::class, class_implements($rule));
         $this->expectException(ProviderUnavailable::class);
         $rule->check(self::cart(100));
+    }
+
+    /** It is the extension's mistake, so it is counted and told as one, and the cart is refused as for any failure. */
+    public function testAnAnswerThatIsNoRefusalIsTheExtensionsFailure(): void
+    {
+        foreach (['return ["Adults only."]', 'return "Adults only."', 'return 7'] as $wrong) {
+            $rule = $this->rule($wrong);
+            try {
+                $rule->check(self::cart(1));
+                self::fail($wrong);
+            } catch (ProviderUnavailable) {
+                self::assertSame(1, $this->packages->all()[0]->failures(), $wrong);
+            }
+        }
     }
 
     /** A cart whose last line alone, product 99, is for adults. */
@@ -62,7 +78,7 @@ final class ScriptedCartRuleTest extends TestCase
         $script = "extension \"adults\" { name: \"Adults\" }\ncart_rule \"adults\" { fn check(basket) {\n {$body}\n } }\n";
         $clock = new NativeClock();
         $transactions = new ImmediateTransactions();
-        $packages = new InMemoryPackageRepository();
+        $packages = $this->packages = new InMemoryPackageRepository();
         $scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
         self::assertSame([], array_map(strval(...), $scripts->compile($script, 'adults')->findings));
         $service = new PackageService($packages, $scripts, $clock, new NullLogger(), $transactions, settingRules: PlainSettingRules::make());
