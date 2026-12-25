@@ -24,6 +24,8 @@ return [
     'prefix' => 'OrillaCartExtensions\Vendor',
     'finders' => [
         Finder::create()->files()->in(['src', 'config', 'generated'])->name('*.php'),
+        // Lists its PHP reads as data (config/frame.json).
+        Finder::create()->files()->in('config')->name('*.json'),
         Finder::create()->files()->ignoreVCS(true)->in('vendor')->name('*.php')->notPath($vendorFiles['php_excluded']),
         Finder::create()->files()->ignoreVCS(true)->in('vendor')->path($vendorFiles['data']),
         Finder::create()->append(['orillacart-extensions.php', 'uninstall.php']),

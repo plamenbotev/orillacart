@@ -125,6 +125,12 @@ if ($wpCli !== []) {
 }
 echo "No function of WP-CLI's is prefixed\n";
 
+// A list the scripts' reference reads as data, which PHP-Scoper leaves behind unless its finder names it.
+if (!is_file($extensionsDir . '/config/frame.json')) {
+    $fail("The build of OrillaCart Extensions has no config/frame.json; name it in its scoper.inc.php's finders.\n");
+}
+echo "The list of what a frame's script may do is in the build\n";
+
 // Twig writes PHP for each template that names its own classes; they must be the prefixed ones.
 // Rendered through the plugin's own factory, from a template in a temporary plugin folder.
 $plugin = sys_get_temp_dir() . '/orillacart-check-build-' . bin2hex(random_bytes(4));

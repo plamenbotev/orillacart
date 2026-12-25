@@ -1,0 +1,45 @@
+{
+	"properties": {
+		"value": ["string", ["input", "textarea", "select"]],
+		"checked": ["boolean", ["input"]],
+		"indeterminate": ["boolean", ["input"]],
+		"selected": ["boolean", ["option"]],
+		"scrollTop": ["number", null],
+		"scrollLeft": ["number", null],
+		"currentTime": ["number", ["audio", "video"]],
+		"volume": ["number", ["audio", "video"]],
+		"playbackRate": ["number", ["audio", "video"]],
+		"muted": ["boolean", ["audio", "video"]]
+	},
+	"methods": {
+		"focus": null,
+		"blur": null,
+		"click": null,
+		"scrollIntoView": null,
+		"scrollTo": null,
+		"select": ["input", "textarea"],
+		"setSelectionRange": ["input", "textarea"],
+		"reset": ["form"],
+		"show": ["dialog"],
+		"showModal": ["dialog"],
+		"close": ["dialog"],
+		"showPopover": null,
+		"hidePopover": null,
+		"play": ["audio", "video"],
+		"pause": ["audio", "video"],
+		"load": ["audio", "video"]
+	},
+	"events": [
+		"click", "dblclick", "auxclick", "contextmenu", "mousedown", "mouseup", "mousemove", "mouseover",
+		"mouseout", "mouseenter", "mouseleave", "pointerdown", "pointerup", "pointermove", "pointerover",
+		"pointerout", "pointerenter", "pointerleave", "pointercancel", "gotpointercapture", "lostpointercapture",
+		"touchstart", "touchend", "touchmove", "touchcancel", "wheel", "keydown", "keyup", "keypress", "focus",
+		"blur", "focusin", "focusout", "input", "beforeinput", "change", "invalid", "reset", "submit", "select",
+		"compositionstart", "compositionupdate", "compositionend", "copy", "cut", "paste", "dragenter", "dragover",
+		"dragleave", "drop", "load", "error", "scroll", "scrollend", "resize", "toggle", "beforetoggle", "close",
+		"cancel", "transitionstart", "transitionend", "transitionrun", "transitioncancel", "animationstart",
+		"animationend", "animationiteration", "animationcancel", "play", "playing", "pause", "ended", "timeupdate",
+		"volumechange", "loadedmetadata", "loadeddata", "canplay", "canplaythrough", "durationchange", "seeking",
+		"seeked", "waiting", "ratechange"
+	]
+}

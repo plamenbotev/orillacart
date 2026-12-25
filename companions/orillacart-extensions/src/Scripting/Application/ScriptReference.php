@@ -279,7 +279,7 @@ final readonly class ScriptReference
     public function __construct(private HostCatalog $catalog) {}
 
     /**
-     * @return array{language: string, declarations: array<string, string>, functions: list<array{name: string, summary: string, arguments: array{int, ?int}, needs: ?string, made_in_tests: bool}>, filters: list<string>, tests: list<string>, keywords: list<string>, events: array<string, string>, slots: array<string, string>, beside: list<string>, handlers: array<string, string>, permissions: array<string, string>, kinds: array<string, string>, limits: array<string, int>, templates: array<string, string>}
+     * @return array{language: string, declarations: array<string, string>, functions: list<array{name: string, summary: string, arguments: array{int, ?int}, needs: ?string, made_in_tests: bool}>, filters: list<string>, tests: list<string>, keywords: list<string>, events: array<string, string>, slots: array<string, string>, beside: list<string>, frame: array{methods: list<string>, properties: list<string>, events: list<string>}, handlers: array<string, string>, permissions: array<string, string>, kinds: array<string, string>, limits: array<string, int>, templates: array<string, string>}
      */
     public function reference(): array
     {
@@ -308,6 +308,30 @@ final readonly class ScriptReference
             'templates' => self::TEMPLATES,
             'slots' => self::SLOTS,
             'beside' => self::BESIDE,
+            'frame' => self::frame(),
         ];
+    }
+
+    /**
+     * What a script in a frame of the extension's may do to what it drew, from the list the frame itself goes by
+     * (config/frame.json, assets/admin/extension-frame/allowed.ts).
+     *
+     * @return array{methods: list<string>, properties: list<string>, events: list<string>}
+     */
+    private static function frame(): array
+    {
+        $list = json_decode((string) file_get_contents(\dirname(__DIR__, 3) . '/config/frame.json'), true, flags: \JSON_THROW_ON_ERROR);
+        $list = \is_array($list) ? $list : [];
+        $said = [];
+        foreach (['methods', 'properties'] as $kind) {
+            $said[$kind] = [];
+            foreach (\is_array($list[$kind] ?? null) ? $list[$kind] : [] as $name => $rule) {
+                // A property's rule is its type, then its elements; a method's its elements alone.
+                $elements = $kind === 'properties' && \is_array($rule) ? ($rule[1] ?? null) : $rule;
+                $said[$kind][] = $name . (\is_array($elements) ? ' (' . implode(', ', array_filter($elements, \is_string(...))) . ')' : '');
+            }
+        }
+
+        return $said + ['events' => array_values(array_filter(\is_array($list['events'] ?? null) ? $list['events'] : [], \is_string(...)))];
     }
 }

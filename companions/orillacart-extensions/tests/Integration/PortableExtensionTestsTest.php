@@ -388,6 +388,23 @@ final class PortableExtensionTestsTest extends RestTestCase
         self::assertSame('The block "tracking" has no setting "size": it has count.', $said[5]['message']);
     }
 
+    /** The guide's worked example, its files as they are written there: what an extension's writer copies works. */
+    public function testTheGuidesCarouselPassesItsTestsAndIsDrawn(): void
+    {
+        $guide = (string) file_get_contents(\dirname(__DIR__, 2) . '/docs/extension-scripts-guide.md');
+        $files = [];
+        preg_match_all('/^`([\w.\/-]+)`:\n\n```\w*\n(.*?)^```$/ms', substr($guide, (int) strpos($guide, '## 18. ')), $found, \PREG_SET_ORDER);
+        foreach ($found as [, $path, $content]) {
+            $files[$path] = $content;
+        }
+        self::assertSame(['main.ocs', 'templates/carousel.html', 'assets/carousel.css', 'assets/carousel.js', 'examples/new-in.json'], array_keys($files));
+        $made = $this->request('POST', '/addons/extensions', ['id' => 'probe', 'name' => 'Probe', 'files' => $files], nonce: true);
+        self::assertSame(201, $made->get_status(), (string) wp_json_encode($made->get_data()));
+
+        $said = $this->tests();
+        self::assertSame([true, true, true], array_column($said, 'ok'), (string) wp_json_encode($said));
+    }
+
     /** A draft's templates and filters are its own, and a changed one's are the changed ones (PLAN 1386). */
     public function testATestUsesTheTemplatesAndFiltersOfTheFilesItTests(): void
     {

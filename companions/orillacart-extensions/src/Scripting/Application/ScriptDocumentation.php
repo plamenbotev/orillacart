@@ -138,6 +138,13 @@ final readonly class ScriptDocumentation
             $out .= '- `' . $declaration . '`: ' . $what . "\n";
         }
         $out .= "\nThe shop's blocks a block may name in `beside`: " . implode(', ', array_map(static fn(string $name): string => '`' . $name . '`', $reference['beside'])) . ".\n";
+        $frame = $reference['frame'];
+        $out .= "\n## In a frame\n\nThe script of a frame of the extension's draws with `document`, and of what it drew only this reaches the page. "
+            . "Any other method is an error, and any other property says nothing to the page.\n\n"
+            . '- Methods: `' . implode('`, `', $frame['methods']) . "`. `scrollTo` takes `{ left, top }`; there is no `scrollBy`.\n"
+            . '- Properties set: `' . implode('`, `', $frame['properties']) . "`, besides text, attributes, classes and styles.\n"
+            . '- Events: `' . implode('`, `', $frame['events']) . "`.\n"
+            . "- `getBoundingClientRect()`, `offsetWidth` and the like know nothing of the page: ask `await orillacart.measure(element)`.\n";
         $out .= "\n## Functions\n\nEvery call out of a script is one of these; `[needs …]` is the permission it takes.\n\n";
         $namespace = null;
         // The builtins first, then each namespace: the catalogue sorts by name, which mixes them.

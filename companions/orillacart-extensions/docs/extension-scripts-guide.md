@@ -1074,6 +1074,9 @@ What a screen may show, in its template and from its scripts:
   letter, have happened when the script hears of them.
 - **What the page alone knows** is asked for, not read: `getBoundingClientRect()` and `canvas.getContext()` are errors
   that name `orillacart.measure()` and `orillacart.canvas()`.
+- **What a script may ask of an element** is a list: `scrollTo({ left, top })` and `scrollIntoView()` are on it and
+  `scrollBy()` is not. All the methods, properties and events are in the
+  [reference](../../../docs/extension-scripts.md#in-a-frame), taken from the list the frame itself goes by.
 - **No other address**: `eval`, `import()`, `importScripts()` and a script the screen does not name are refused.
   Pictures, styles and fonts load from the site and its uploads.
 
@@ -1126,6 +1129,15 @@ The answer is `{ products, total, page, pages, per_page, facets, price_range, ca
 products go, or build your own from `products` (`url`, `image`, `price` as shown, `regular_price` while a sale runs),
 and each facet's values as the shopper's choices with their `count`. Reads are never rate limited, and a cached one
 costs the shop once per choice.
+
+What a listed product has, for a card of your own:
+
+- `price`, `regular_price` and `highest_price` are text (`"49.00"`), or null: compare and print them as
+  `money(product.price)`. `price` is null where the shop hides it; `highest_price` is there when the choices cost
+  differently ("from 15.00 to 22.00").
+- `type` is `"physical"` or `"virtual"`, no other word.
+- `image` is null for a product without a picture, else `{ url, alt, width, height }`.
+- A product the shopper can buy at once has `for_sale` and `in_stock` and no `highest_price`; link any other to its page.
 
 ## 10. Templates and slots
 
@@ -1635,6 +1647,32 @@ March.
 JSON, 30 days at most), `cache.get(key)` reads it (null when gone), `cache.forget(key)` drops it and
 `cache.remember(key, seconds, fn() { … })` gives the kept value or keeps what the closure makes (and answers it
 as it is kept, so the first run reads what every later one will): a provider's access token, a rate table for an hour. Each extension has its own keys; uninstalling forgets them. An extension keeps at most 1000 values and 8 MB at a time; past that `cache.set` is an error until some expire or are forgotten, so keep under keys that repeat (a postcode, a product id), not one per request.
+
+**Another service's data on a page.** Do not ask the service while a shopper waits: a slow one slows the page, a run
+has five calls, and an extension 500 an hour. Ask on a schedule, keep what you need as objects, and let the view read
+those:
+
+```
+extension "ratings" { name: "Ratings", needs: { http: ["api.ratings.example"] } }
+object "rating" { fields: { product: number, stars: text }, index: [product] }
+
+every "hourly" fn() {
+  let answer = http.get("https://api.ratings.example/v1/ratings")
+  if answer.status != 200 { fail unavailable("Ratings answered " ~ answer.status) }
+  for one in answer.json.ratings {
+    objects.rating.upsert("product", { product: one.product, stars: one.stars })
+  }
+}
+
+product_block "stars" { title: "Stars", fn render(product, settings) {
+  let kept = objects.rating.query({ where: { product: product.id }, limit: 1 })
+  return kept ? "<p>" ~ kept[0].stars ~ " of 5</p>" : ""
+} }
+```
+
+The service's answer stands in an example, and a test runs the schedule's work and then draws the view. An example says
+what you believe the service answers, not what it does: once the extension is enabled, check it against the
+provider's own test account.
 
 **Saying what happened.** `log.info(message, data?)`, `log.warn` and `log.error` add a line to the run's record
 on the Extensions screen (Recent runs), the data as JSON, 500 characters at most. A run keeps 20 lines of `log.info` and 20 of `log.warn` and
@@ -2279,3 +2317,146 @@ fn site_of(postcode) {
   return site
 }
 ```
+
+## 18. A block in a frame: a product carousel
+
+A row of products the shopper moves with a swipe or the arrows, and buys from. Its files:
+
+`main.ocs`:
+
+```
+extension "carousel" {
+  name: "Product carousel"
+  version: "1.0.0"
+  needs: { assets: serve }
+}
+
+fn card(product) {
+  let on_sale = product.price != null and product.regular_price != null and money(product.price) < money(product.regular_price)
+  return {
+    id: product.id, name: product.name, url: product.url,
+    image: product.image ? product.image.url : null,
+    price: product.price == null ? "" : price.text(money(product.price)),
+    was: on_sale ? price.text(money(product.regular_price)) : null,
+    # One with prices from-to has choices to make first, on its own page.
+    buyable: product.for_sale and product.in_stock and product.highest_price == null,
+    sold_out: not product.in_stock,
+  }
+}
+
+site_block "carousel" {
+  title: "Product carousel"
+  settings: {
+    heading: text { label: "Heading" }
+    count: number { label: "How many products", help: "10 when left empty, 24 at most." }
+    category: category { label: "Only from this category" }
+  }
+  template: "carousel.html"
+  assets: ["carousel.js", "carousel.css"]
+  fn render(settings, context) {
+    let listed = shop.catalog.list({ per_page: settings.count ?? 10, category_id: settings.category ?? null })
+    return { heading: settings.heading ?? "", products: listed.products|map(fn(product) { return card(product) }) }
+  }
+}
+
+test "a card says what the shopper can do" fn() {
+  let shown = views.show("site_block", "carousel", { settings: { heading: "New in" } })
+  assert "New in" in shown.html and "Desk lamp" in shown.html, shown.html
+  let blanket = shown.data.products[1]
+  assert blanket.buyable and blanket.was != null, "one on sale"
+  assert not shown.data.products[2].buyable, "one with choices"
+  assert shown.data.products[3].sold_out, "one sold out"
+}
+test "no more than were asked for" fn() {
+  assert len(views.show("site_block", "carousel", { settings: { count: 3 } }).data.products) == 3
+}
+```
+
+`templates/carousel.html`:
+
+```html
+<h2>{{ heading }}</h2>
+<div class="row">
+  <button type="button" id="back" aria-label="{{ "Earlier products" }}">‹</button>
+  <ul id="track" tabindex="0">
+    {{#products}}
+    <li>
+      <a href="{{ url }}">{{#image}}<img src="{{ image }}" alt="">{{/image}} {{ name }}</a>
+      <p>{{ price }}{{#was}} <s>{{ was }}</s>{{/was}}</p>
+      {{#buyable}}<button type="button" class="add" data-product="{{ id }}" aria-label="{{ "Add to cart" }}: {{ name }}">{{ "Add to cart" }}</button>{{/buyable}}
+      {{#sold_out}}<p>{{ "Sold out" }}</p>{{/sold_out}}
+    </li>
+    {{/products}}
+  </ul>
+  <button type="button" id="on" aria-label="{{ "More products" }}">›</button>
+</div>
+```
+
+`assets/carousel.css`:
+
+```css
+.row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+#track { display: flex; gap: 24px; margin: 0; padding: 4px; list-style: none; overflow-x: auto; scroll-snap-type: x mandatory; }
+#track li { flex: 0 0 calc((100% - 72px) / 4); min-width: 0; scroll-snap-align: start; }
+/* A fixed height: pictures of any shape make cards of one height. */
+#track img { display: block; width: 100%; height: 200px; object-fit: contain; }
+@media (max-width: 700px) {
+  #track { gap: 12px; }
+  #track li { flex-basis: calc((100% - 12px) / 2); }
+  #track img { height: 130px; }
+}
+@media (prefers-reduced-motion: no-preference) { #track { scroll-behavior: smooth; } }
+```
+
+`assets/carousel.js`:
+
+```js
+const track = document.getElementById('track');
+const back = document.getElementById('back');
+const on = document.getElementById('on');
+let size = null;
+
+// Which arrow has somewhere to go.
+function arrows() {
+  if (!size) return;
+  back.disabled = track.scrollLeft <= 8;
+  on.disabled = track.scrollLeft >= size.scrollWidth - size.width - 8;
+}
+// Only the page knows how wide the row is: it is asked, and answers later.
+async function look() {
+  size = await orillacart.measure(track);
+  arrows();
+}
+async function move(way) {
+  await look();
+  track.scrollTo({ left: Math.max(0, track.scrollLeft + way * size.width) });
+}
+back.addEventListener('click', () => move(-1));
+on.addEventListener('click', () => move(1));
+track.addEventListener('scroll', arrows);
+window.addEventListener('resize', look);
+look();
+
+for (const button of document.querySelectorAll('button.add')) {
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    const result = await orillacart.cart.add({ product_id: Number(button.dataset.product), quantity: 1 });
+    button.disabled = false;
+    orillacart.notice(result.ok ? 'It is in your cart.' : result.message, result.ok ? 'success' : 'error');
+  });
+}
+```
+
+`examples/new-in.json`:
+
+```json
+{
+  "title": "A heading and three products",
+  "shows": [{ "kind": "site_block", "name": "carousel", "settings": { "heading": "New in", "count": 3 } }]
+}
+```
+
+It needs no permission to read the catalogue: `shop.catalog.list` gives what any shopper sees. The tests and the preview
+draw it with the product mockups, so the one on sale, the one with choices and the sold-out one are looked at before
+a customer meets them. What the scripts do in the frame (the arrows, the button) no test runs: look at it once,
+in the owner's **Preview**.

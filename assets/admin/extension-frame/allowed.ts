@@ -3,9 +3,11 @@
  * methods and events, for the admin and the storefront. What is not named here is not drawn. The list leaves out what
  * runs code, moves the frame, loads a document or names an address to send to: script, meta, base, link,
  * object, embed, on…, action, formaction, srcdoc, is, nonce, contenteditable; and `name` on a form and a picture,
- * which would put them in place of the document's own properties.
+ * which would put them in place of the document's own properties. The properties, methods and events are in frame.json,
+ * which the reference of the script language reads too: what it tells an extension's writer is what the frame does.
  */
 
+import frame from '../../../companions/orillacart-extensions/config/frame.json';
 import { EMBED } from './embeds';
 
 export const HTML = 'http://www.w3.org/1999/xhtml';
@@ -276,22 +278,11 @@ export function attributeOf(
 	return checked === null ? null : [ writtenAs( element, known ), checked ];
 }
 
-const FIELDS = [ 'input', 'textarea', 'select' ];
-const PLAYERS = [ 'audio', 'video' ];
-
 /** The live values a worker sets: the property, its type, and the elements that have it (all when none is named). */
-const PROPERTIES: Record< string, [ string, string[]? ] > = {
-	value: [ 'string', FIELDS ],
-	checked: [ 'boolean', [ 'input' ] ],
-	indeterminate: [ 'boolean', [ 'input' ] ],
-	selected: [ 'boolean', [ 'option' ] ],
-	scrollTop: [ 'number' ],
-	scrollLeft: [ 'number' ],
-	currentTime: [ 'number', PLAYERS ],
-	volume: [ 'number', PLAYERS ],
-	playbackRate: [ 'number', PLAYERS ],
-	muted: [ 'boolean', PLAYERS ],
-};
+const PROPERTIES = frame.properties as unknown as Record<
+	string,
+	[ string, string[] | null ]
+>;
 
 export function maySet(
 	element: Element,
@@ -309,24 +300,7 @@ export function maySet(
 }
 
 /** What a worker may have an element do, and which elements (all when none is named). */
-const METHODS: Record< string, string[] | null > = {
-	focus: null,
-	blur: null,
-	click: null,
-	scrollIntoView: null,
-	scrollTo: null,
-	select: [ 'input', 'textarea' ],
-	setSelectionRange: [ 'input', 'textarea' ],
-	reset: [ 'form' ],
-	show: [ 'dialog' ],
-	showModal: [ 'dialog' ],
-	close: [ 'dialog' ],
-	showPopover: null,
-	hidePopover: null,
-	play: PLAYERS,
-	pause: PLAYERS,
-	load: PLAYERS,
-};
+const METHODS: Record< string, string[] | null > = frame.methods;
 
 export const METHOD_NAMES = Object.keys( METHODS );
 
@@ -341,6 +315,4 @@ export function mayCall( element: Element, name: string ): boolean {
 }
 
 /** The events a worker hears of. A submit is not the browser's: the frame may send no form, so its script tells. */
-export const EVENTS = words(
-	'click dblclick auxclick contextmenu mousedown mouseup mousemove mouseover mouseout mouseenter mouseleave pointerdown pointerup pointermove pointerover pointerout pointerenter pointerleave pointercancel gotpointercapture lostpointercapture touchstart touchend touchmove touchcancel wheel keydown keyup keypress focus blur focusin focusout input beforeinput change invalid reset submit select compositionstart compositionupdate compositionend copy cut paste dragenter dragover dragleave drop load error scroll scrollend resize toggle beforetoggle close cancel transitionstart transitionend transitionrun transitioncancel animationstart animationend animationiteration animationcancel play playing pause ended timeupdate volumechange loadedmetadata loadeddata canplay canplaythrough durationchange seeking seeked waiting ratechange'
-);
+export const EVENTS = frame.events;
