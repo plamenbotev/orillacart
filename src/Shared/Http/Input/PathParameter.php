@@ -10,7 +10,7 @@ use OrillaCart\Shared\Http\Routing\RouteDefinition;
 use Psr\Http\Message\ServerRequestInterface;
 
 /**
- * Reads the {placeholders} of the matched route. The route's requirements already checked their format;
+ * Reads the {placeholders} of the matched route. The route's requirements already checked their format, as the address writes them;
  * a missing value means the action and its route disagree.
  */
 final class PathParameter
@@ -19,12 +19,9 @@ final class PathParameter
     public static function all(ServerRequestInterface $request, RouteDefinition $route): array
     {
         preg_match_all('/\{([A-Za-z_][A-Za-z0-9_]*)\}/', $route->path, $names);
-        // A request the shop built itself, for the assistant, has its values as they are.
-        $plain = $request->getAttribute(CsrfMiddleware::CHECKED) === true;
         $all = [];
         foreach ($names[1] as $name) {
-            $value = $request->getAttribute($name);
-            $all[$name] = \is_scalar($value) ? ($plain ? (string) $value : rawurldecode((string) $value)) : null;
+            $all[$name] = self::decoded($request, $name);
         }
 
         return $all;
@@ -32,9 +29,20 @@ final class PathParameter
 
     public static function string(ServerRequestInterface $request, string $name): string
     {
-        $value = $request->getAttribute($name);
+        $value = self::decoded($request, $name) ?? '';
 
-        return \is_string($value) && $value !== '' ? $value : throw new \LogicException(\sprintf('The route has no "%s" placeholder.', $name));
+        return $value !== '' ? $value : throw new \LogicException(\sprintf('The route has no "%s" placeholder.', $name));
+    }
+
+    /** WordPress gives a placeholder as the address has it, percent-encoded; a request the shop built itself, for the assistant, as it is. */
+    private static function decoded(ServerRequestInterface $request, string $name): ?string
+    {
+        $value = $request->getAttribute($name);
+        if (!\is_scalar($value)) {
+            return null;
+        }
+
+        return $request->getAttribute(CsrfMiddleware::CHECKED) === true ? (string) $value : rawurldecode((string) $value);
     }
 
     /**

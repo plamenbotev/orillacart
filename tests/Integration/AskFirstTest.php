@@ -93,6 +93,28 @@ final class AskFirstTest extends TestCase
         }
     }
 
+    /** A link another site can open: it puts nothing in the cart until the visitor says so. */
+    public function testACouponInALinkAsksToo(): void
+    {
+        $hook = SiteWiring::get(CartLinks::class);
+        self::assertInstanceOf(CartFromReminder::class, $hook);
+        $died = static fn(): \Closure => static function (mixed $message): never {
+            throw new \DomainException(\is_string($message) ? $message : '');
+        };
+        add_filter('wp_die_handler', $died);
+        $_GET = [CartFromReminder::COUPON => 'spring<b>'];
+        $_SERVER = ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/cart/?' . CartFromReminder::COUPON . '=spring'] + $_SERVER;
+        try {
+            $hook();
+            self::fail('used without asking');
+        } catch (\DomainException $asked) {
+            self::assertStringContainsString('Use the coupon', $asked->getMessage());
+            self::assertStringNotContainsString('spring', $asked->getMessage(), 'the page says nothing the link wrote');
+        } finally {
+            remove_filter('wp_die_handler', $died);
+        }
+    }
+
     /**
      * @param array<string, string> $post
      * @param array<string, string> $headers

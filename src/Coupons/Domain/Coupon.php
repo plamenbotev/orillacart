@@ -194,13 +194,19 @@ class Coupon
         return mb_strtoupper(trim($code));
     }
 
+    /** Whether a text, normalized, can be a coupon's code. */
+    public static function isCode(string $code): bool
+    {
+        return mb_strlen($code) <= self::MAX_CODE_LENGTH && preg_match('/^[\p{L}\p{N}_-]+\z/u', $code) === 1;
+    }
+
     /**
      * @throws CouponRuleViolation for terms that do not make a coupon
      */
     public function change(CouponTerms $terms): void
     {
         $code = self::normalize($terms->code);
-        if ($code === '' || mb_strlen($code) > self::MAX_CODE_LENGTH || preg_match('/^[\p{L}\p{N}_-]+$/u', $code) !== 1) {
+        if (!self::isCode($code)) {
             throw new CouponRuleViolation('A code has up to %d letters, digits, dashes and underscores.', 'orillacart_invalid_coupon_code', values: [self::MAX_CODE_LENGTH]);
         }
         if ($terms->kind === CouponKind::Percent && (!$terms->amount->isPercentOff() || $terms->amount->isZero())) {
@@ -669,11 +675,9 @@ class Coupon
     private function buyGet(Basket $basket): array
     {
         $discounts = [];
-        foreach ($this->unitsGiven($basket) as $unit) {
-            $discounts[$unit['line']] = ($discounts[$unit['line']] ?? Money::zero())->add(Money::fromTenThousandths($unit['price'])->percent($this->amount));
-        }
-        foreach ($discounts as $index => $discount) {
-            $discounts[$index] = self::atMost($discount, $basket->lines[$index]->total);
+        foreach ($this->unitsGiven($basket) as $index => $count) {
+            $line = $basket->lines[$index];
+            $discounts[$index] = self::atMost(self::unitPrice($line)->percent($this->amount)->times($count), $line->total);
         }
         ksort($discounts);
 
@@ -699,86 +703,92 @@ class Coupon
                 $left -= $units[$index];
             }
         } else {
-            foreach ($this->unitsGiven($basket) as $unit) {
-                $units[$unit['line']] = ($units[$unit['line']] ?? 0) + 1;
-            }
+            $units = $this->unitsGiven($basket);
         }
 
         return array_filter($units, static fn(int $count): bool => $count > 0);
     }
 
     /**
-     * The items buy-get gives, each on its own.
+     * How many items of each line buy-get gives. Counted by line, never item by item: the rounds that take the same
+     * from the same lines are counted at once, so the work grows with the lines and not with how many are ordered.
      *
-     * @return list<array{line: int, unit: int, price: int}>
+     * @return array<int, int> by the line's index
      */
     private function unitsGiven(Basket $basket): array
     {
-        $buyable = self::units($this->matching($basket));
-        $giftable = self::units($this->givesOthers() ? $this->giftable($basket) : $this->matching($basket));
+        $buyable = $this->matching($basket);
+        $giftable = $this->givesOthers() ? $this->giftable($basket) : $buyable;
+        $left = array_map(static fn(BasketLine $line): int => $line->quantity, $buyable + $giftable);
+        $price = array_map(static fn(BasketLine $line): int => self::unitPrice($line)->tenThousandths, $buyable + $giftable);
         // The items written as given by it are the ones it gives, before any other, and the last it counts as
         // bought: an order's lines say which items were free, and a return is judged by them.
-        $own = array_map(fn(BasketLine $line): int => $line->givenBy === $this->code ? 1 : 0, $basket->lines);
-        usort($buyable, static fn(array $a, array $b): int => [$own[$a['line']] ?? 0, $b['price'], $a['line'], $a['unit']] <=> [$own[$b['line']] ?? 0, $a['price'], $b['line'], $b['unit']]);
-        usort($giftable, static fn(array $a, array $b): int => [$own[$b['line']] ?? 0, $a['price'], $a['line'], $a['unit']] <=> [$own[$a['line']] ?? 0, $b['price'], $b['line'], $b['unit']]);
-        $used = [];
+        $own = array_map(fn(BasketLine $line): int => $line->givenBy === $this->code ? 1 : 0, $buyable + $giftable);
+        $dearest = array_keys($buyable);
+        usort($dearest, static fn(int $a, int $b): int => [$own[$a], $price[$b], $a] <=> [$own[$b], $price[$a], $b]);
+        $cheapest = array_keys($giftable);
+        usort($cheapest, static fn(int $a, int $b): int => [$own[$b], $price[$a], $a] <=> [$own[$a], $price[$b], $b]);
         $all = [];
         while (true) {
-            $bought = self::pick($buyable, $this->buyQuantity, $used);
-            if ($bought === null) {
+            $bought = self::pick($dearest, $this->buyQuantity, $left);
+            $given = $bought === null ? null : self::pick($cheapest, $this->getQuantity, self::without($left, $bought));
+            if ($bought === null || $given === null) {
                 break;
             }
-            $given = self::pick($giftable, $this->getQuantity, $used + $bought);
-            if ($given === null) {
-                break;
+            // The same round again for as long as each of its lines has what it takes: one that takes the last of a
+            // line comes once.
+            $rounds = \PHP_INT_MAX;
+            foreach (array_keys($bought + $given) as $line) {
+                $rounds = min($rounds, intdiv($left[$line], ($bought[$line] ?? 0) + ($given[$line] ?? 0)));
             }
-            $used += $bought + $given;
-            $all = [...$all, ...array_values($given)];
+            $left = self::without(self::without($left, $bought, $rounds), $given, $rounds);
+            foreach ($given as $line => $count) {
+                $all[$line] = ($all[$line] ?? 0) + $count * $rounds;
+            }
         }
 
         return $all;
     }
 
     /**
-     * @param list<array{line: int, unit: int, price: int}> $units in the order to take them
-     * @param array<string, array{line: int, unit: int, price: int}> $used
+     * @param list<int> $lines the lines' indexes, in the order to take from them
+     * @param array<int, int> $left how many items each still has
      *
-     * @return array<string, array{line: int, unit: int, price: int}>|null the first $count not used, by key
+     * @return array<int, int>|null how many it takes of each line for $count in all, or null when there are not enough
      */
-    private static function pick(array $units, int $count, array $used): ?array
+    private static function pick(array $lines, int $count, array $left): ?array
     {
         $picked = [];
-        foreach ($units as $unit) {
-            if (\count($picked) === $count) {
-                break;
-            }
-            $key = "{$unit['line']}:{$unit['unit']}";
-            if (!isset($used[$key])) {
-                $picked[$key] = $unit;
+        foreach ($lines as $line) {
+            $taken = min($count, $left[$line] ?? 0);
+            if ($taken > 0) {
+                $picked[$line] = $taken;
+                $count -= $taken;
             }
         }
 
-        return \count($picked) === $count ? $picked : null;
+        return $count === 0 ? $picked : null;
     }
 
     /**
-     * Each item of the lines on its own, at its share of what the line costs now.
+     * @param array<int, int> $left
+     * @param array<int, int> $taken
      *
-     * @param array<int, BasketLine> $lines
-     *
-     * @return list<array{line: int, unit: int, price: int}> prices in ten-thousandths
+     * @return array<int, int>
      */
-    private static function units(array $lines): array
+    private static function without(array $left, array $taken, int $times = 1): array
     {
-        $units = [];
-        foreach ($lines as $index => $line) {
-            $price = $line->total->proportion(Money::of('1'), Money::of((string) $line->quantity))->tenThousandths;
-            for ($unit = 0; $unit < $line->quantity; ++$unit) {
-                $units[] = ['line' => $index, 'unit' => $unit, 'price' => $price];
-            }
+        foreach ($taken as $line => $count) {
+            $left[$line] = ($left[$line] ?? 0) - $count * $times;
         }
 
-        return $units;
+        return $left;
+    }
+
+    /** One item's share of what its line costs now. */
+    private static function unitPrice(BasketLine $line): Money
+    {
+        return $line->total->proportion(Money::of('1'), Money::of((string) $line->quantity));
     }
 
     /** Buy-get names the items it gives, rather than giving off those it applies to. */

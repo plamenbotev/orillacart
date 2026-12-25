@@ -21,6 +21,7 @@ use OrillaCart\Payment\Application\Dto\PaymentOptionView;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\NotFound;
 use OrillaCart\Shared\Domain\RuleViolation;
+use OrillaCart\Shared\Validation\CommandChecks;
 
 /**
  * Orders add-ons place (design 61), as the shop places one by hand: the same pricing, stock and checks, and the
@@ -29,7 +30,7 @@ use OrillaCart\Shared\Domain\RuleViolation;
  */
 final readonly class ExtensionOrders implements CreatesOrders
 {
-    public function __construct(private ManualOrders $orders) {}
+    public function __construct(private ManualOrders $orders, private CommandChecks $checks) {}
 
     public function create(NewOrderRequest $request): OrderSummary
     {
@@ -50,6 +51,7 @@ final readonly class ExtensionOrders implements CreatesOrders
             fields: $request->fields,
             test: $request->test,
         );
+        $this->checks->check($command);
         try {
             return OrderSummaries::summary($this->orders->create($command, null));
         } catch (RuleViolation $e) {
@@ -63,21 +65,23 @@ final readonly class ExtensionOrders implements CreatesOrders
             throw new \InvalidArgumentException('An order has at least one item.');
         }
         $shipping = $request->shippingAddress ?? $request->billing;
+        $command = new QuoteOrder(
+            array_map(static fn(NewOrderItem $item): EditedItem => new EditedItem($item->productId, $item->quantity, $item->optionIds, $item->unitPrice), $request->items),
+            $request->billing->country,
+            $request->billing->state,
+            $shipping->country,
+            $shipping->state,
+            $shipping->postcode,
+            $request->billing->postcode,
+            $request->shippingOption,
+            $request->customerId,
+            $request->email === '' ? null : $request->email,
+            $request->payment,
+            fields: $request->fields,
+        );
+        $this->checks->check($command);
         try {
-            $quote = $this->orders->quote(new QuoteOrder(
-                array_map(static fn(NewOrderItem $item): EditedItem => new EditedItem($item->productId, $item->quantity, $item->optionIds, $item->unitPrice), $request->items),
-                $request->billing->country,
-                $request->billing->state,
-                $shipping->country,
-                $shipping->state,
-                $shipping->postcode,
-                $request->billing->postcode,
-                $request->shippingOption,
-                $request->customerId,
-                $request->email === '' ? null : $request->email,
-                $request->payment,
-                fields: $request->fields,
-            ));
+            $quote = $this->orders->quote($command);
         } catch (RuleViolation|NotFound $e) {
             throw new \InvalidArgumentException($e->getMessage(), 0, $e);
         }

@@ -34,6 +34,7 @@ final readonly class CheckoutCodes
         private CheckoutCart $cart,
         private CheckoutSummary $checkout,
         private Transactions $transactions,
+        private Discounts $discounts,
     ) {}
 
     /**
@@ -125,6 +126,19 @@ final readonly class CheckoutCodes
             }
             $this->carts->useCoupons($contents->cartId, $codes);
         });
+    }
+
+    /**
+     * Puts the coupon a reminder's link offered in the owner's cart, where a coupon has that code; whether it holds
+     * shows at checkout, where the shopper can take it out.
+     *
+     * @return string|null the cart's token, when it is a new one
+     */
+    public function offerCoupon(CartOwner $owner, string $typed): ?string
+    {
+        $code = $this->discounts->codeOf($typed);
+
+        return $code === null ? null : $this->carts->offerCoupon($owner, $code);
     }
 
     /**

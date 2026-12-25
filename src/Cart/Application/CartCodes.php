@@ -56,15 +56,15 @@ final readonly class CartCodes
         });
     }
 
-    /** Puts a coupon code a reminder offered in the owner's cart; checkout decides whether it holds. */
+    /** Puts a coupon's code a reminder offered in the owner's cart (CheckoutCodes::offerCoupon() says that it is one). */
     public function offerCoupon(CartOwner $owner, string $code): ?string
     {
         return $this->changes->change(function () use ($owner, $code): ?string {
             [$cart, $newToken] = $this->changes->locked($owner);
-            if ($cart === null || trim($code) === '') {
+            if ($cart === null) {
                 return $newToken;
             }
-            $cart->useCoupons([...$cart->coupons(), trim($code)], $this->clock->now());
+            $cart->useCoupons([...$cart->coupons(), $code], $this->clock->now());
             $this->carts->save($cart);
 
             return $newToken;

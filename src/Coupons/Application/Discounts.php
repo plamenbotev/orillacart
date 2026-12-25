@@ -44,6 +44,15 @@ final readonly class Discounts
         private ContentTranslations $texts,
     ) {}
 
+    /** The code of the coupon a text names, or null where no coupon has it. An automatic discount has no code to enter. */
+    public function codeOf(string $typed): ?string
+    {
+        $code = Coupon::normalize($typed);
+        $coupon = Coupon::isCode($code) ? $this->coupons->findByCodes([$code])[$code] ?? null : null;
+
+        return $coupon?->isAutomatic() === false ? $code : null;
+    }
+
     /**
      * @param list<string> $codes as the customer entered them
      */
