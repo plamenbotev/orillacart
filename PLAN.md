@@ -1973,7 +1973,7 @@ an extension is checked with given data, and looked at, before anyone enables it
 
 | | No. | Priority | What | Commit |
 |---|---|---|---|---|
-| ⬜ | 1403 | P2 | OC-017. Going over to whole units between order and payment rounded two items at 10.50 and 19.50 to 11 and 20 on an invoice for 30. Keep the decimals of the individual prices, charges, discounts and taxes on the page and in the e-invoice | |
+| ✅ | 1403 | P2 | OC-017. Going over to whole units between order and payment rounded two items at 10.50 and 19.50 to 11 and 20 on an invoice for 30. Keep the decimals of the individual prices, charges, discounts and taxes on the page and in the e-invoice | be9d5614 |
 
 ## Deliberately not carried over
 
