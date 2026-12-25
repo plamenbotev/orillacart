@@ -123,9 +123,9 @@ wait for an old example.
 
 ## Beside it
 
-**The width of an add-on's block.** `AddOnSiteBlocks` registers on `wp_loaded`. WordPress adds the attributes of a
-block's `supports` (`align`, `style`) during `init`, so they are probably missing, and the assistant is told the block has
-no such setting. A failing test confirms the cause first; `AddOnProductBlocks` is looked at for the same.
+**The width of an add-on's block** (built, PLAN 1396). WordPress adds the settings of a block's `supports` (`align`,
+`style`) once, at `init`, and add-ons' blocks are registered on `wp_loaded`; so they had none, and the assistant was
+refused a width the block has. Both places that register them now ask WordPress to add them.
 
 **The guide.** What a frame's script may do on the page is generated from `allowed.ts`, as the functions are from the
 code. The reference says that a listed product's `price` is text for `money()`, and its `type` `physical` or `virtual`.

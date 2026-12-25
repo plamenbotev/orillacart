@@ -1960,7 +1960,7 @@ an extension is checked with given data, and looked at, before anyone enables it
 
 | | No. | Priority | What | Commit |
 |---|---|---|---|---|
-| ⬜ | 1396 | P3 | The assistant can set the width and spacing of an extension's block, which it is refused today although the block has them | |
+| ✅ | 1396 | P3 | The assistant can set the width and spacing of an extension's block, which it is refused today although the block has them | |
 | ⬜ | 1397 | P2 | Example files: a situation as JSON (other services' answers, settings, shop data, the time), its requests checked too, used by an extension's tests | |
 | ⬜ | 1398 | P2 | A test can draw a view of the extension and check it, and every view an example names is drawn on each test run | |
 | ⬜ | 1399 | P2 | Tests and previews share one set of rules: made-up data alone, sample products of the shop's included, nothing kept, nothing counted against the extension customers use | |

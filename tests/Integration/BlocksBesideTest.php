@@ -8,9 +8,11 @@ use OrillaCart\Cart\Http\CartCookie;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Extension\Storefront\SiteBlock;
 use OrillaCart\Extension\Storefront\StandsBeside;
+use OrillaCart\Platform\WordPress\Extensions\WordPressOwnSites;
 use OrillaCart\Shared\WordPress\HookedLayout;
 use OrillaCart\Storefront\Infrastructure\WordPress\BlocksBeside;
 use OrillaCart\Storefront\Infrastructure\WordPress\Hooks\AddOnSiteBlocks;
+use OrillaCart\Storefront\Infrastructure\WordPress\WrittenBlocks;
 use OrillaCart\Tests\Fixtures\Payment\FixedExtensions;
 use Psr\Log\AbstractLogger;
 
@@ -96,6 +98,17 @@ final class BlocksBesideTest extends RestTestCase
             $wpdb->query("DELETE FROM {$wpdb->prefix}orillacart_{$table}");
         }
         parent::tearDown();
+    }
+
+    /** The width and spacing its `supports` promise: WordPress gives blocks these settings at init, before add-ons' are registered (PLAN 1396). */
+    public function testItsWidthAndSpacingAreSettingsItHas(): void
+    {
+        $wide = '<!-- wp:' . self::GIFT . ' {"align":"wide","style":{"spacing":{"padding":{"top":"10px"}}}} /-->';
+        self::assertStringContainsString('"align":"wide"', new WrittenBlocks(new WordPressOwnSites())->page($wide, ''), 'the assistant may set them');
+
+        $shown = do_blocks($wide);
+        self::assertStringContainsString('alignwide', $shown);
+        self::assertStringContainsString('padding-top:10px', $shown);
     }
 
     public function testItStandsInTheLayoutsTheShopStartsFrom(): void

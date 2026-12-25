@@ -61,6 +61,8 @@ final readonly class AddOnSiteBlocks
                 'render_callback' => fn(array $attributes, string $content = '', ?\WP_Block $wpBlock = null): string => $this->render($block, $attributes, $content, $wpBlock),
             ]);
         }
+        // The settings `supports` brings (width, spacing): WordPress added them to the blocks it knew at init.
+        \WP_Block_Supports::init();
     }
 
     /** What the editor builds each block's sidebar from. */

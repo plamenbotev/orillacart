@@ -60,6 +60,8 @@ final readonly class AddOnProductBlocks
                 'render_callback' => fn(array $attributes, string $content = '', ?\WP_Block $wpBlock = null): string => $this->render($block, $attributes, BlockContext::of($content, $wpBlock)),
             ]);
         }
+        // The settings `supports` brings (width, spacing): WordPress added them to the blocks it knew at init.
+        \WP_Block_Supports::init();
     }
 
     /** The editor gives each the shop's product block editing (assets/admin/blocks/product-blocks.tsx). */
