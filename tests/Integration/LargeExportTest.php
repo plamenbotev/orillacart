@@ -59,10 +59,29 @@ final class LargeExportTest extends RestTestCase
         rsort($numbers);
         self::assertSame($numbers, $newestFirst, 'each order once, newest first');
         self::assertSame([0, 0, 0], $kept, 'three batches, each forgotten once written');
+        $this->assertMiddlePage($newestFirst, 11, 'order_by=number&order=desc');
 
         // Every total the same: the number tells them apart, so a batch neither repeats nor skips one.
         sort($numbers);
-        self::assertSame($numbers, $this->numbers($export, new OrderQuery(order: 'asc', orderBy: OrderSearch::BY_TOTAL)));
+        $byTotal = $this->numbers($export, new OrderQuery(order: 'asc', orderBy: OrderSearch::BY_TOTAL));
+        self::assertSame($numbers, $byTotal);
+        $this->assertMiddlePage($byTotal, 13, 'order_by=total&order=asc');
+    }
+
+    /**
+     * PLAN 1186: pages 11 and 13 of 23 each skip 100 orders, from opposite ends of the list.
+     *
+     * @param list<int> $exported
+     */
+    private function assertMiddlePage(array $exported, int $page, string $sort): void
+    {
+        $response = $this->request('GET', "/orders?per_page=10&page={$page}&{$sort}");
+        self::assertSame(200, $response->get_status());
+        $data = $this->data($response);
+        self::assertSame(self::ORDERS, $data['total']);
+        self::assertIsArray($data['orders']);
+        self::assertSame(\array_slice($exported, ($page - 1) * 10, 10), array_column($data['orders'], 'number'));
+        self::assertSame(array_fill(0, 10, 1), array_column($data['orders'], 'items'));
     }
 
     /**

@@ -14,6 +14,8 @@ $to = gmdate('Y-m-d');
 $routes = [
     'Orders, first page' => '/orders',
     'Orders, page 200' => '/orders?page=200',
+    'Orders, page 2500' => '/orders?page=2500',
+    'Orders, page 2500 by total' => '/orders?page=2500&order_by=total',
     'Orders, last page' => '/orders?page=5000',
     'Orders, searched by email' => '/orders?search=buyer17%40load.example',
     'Orders, searched by a name' => '/orders?search=lamp',

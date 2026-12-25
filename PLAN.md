@@ -1660,7 +1660,7 @@ each with the findings it closes. "F" numbers are the review's.
 | ✅ | 1183 | P3 | Three integration-test setup helpers made for the contracts overlap (`InventoryInMySql`, `OwnShopTransactions`, `RereadEntities`) and two switch off foreign-key checks; make them one | 04899887 |
 | ✅ | 1184 | P3 | Bulk deletes outside the cart were not checked for reading the loaded rows again afterwards, the mistake fixed in the cart by 1160 | 04899887 |
 | ✅ | 1185 | P3 | Left by 736: the checkout summary and the pre-order checks still each lean on 13–14 other parts; the shipping and payment choices could become small parts of their own | 1ce7b219 |
-| ⬜ | 1186 | P4 | Left by 1179: picking a page by its number in the middle of a very long orders list still takes about 0.1 s (next, previous, first and last are fast) | |
+| 🔄 | 1186 | P4 | On a numbered page far from either end of the orders list, find the page's numbers first and read only those orders in full. At 100 000 orders, page 2500 went from 41 to 22 ms by number and from 70 to 14 ms by total on MariaDB | |
 | ✅ | 1187 | P4 | Extension scripts' `shop.categories.list` and `shop.attributes.sets` ask the shop for everything at once; the answer is counted, but built whole first. Paging them needs new extension API methods with a limit | 1ce7b219 |
 | ✅ | 1188 | P4 | The plugin's claims in WordPress's options table that ran out are cleared only when a new claim is taken; a daily clean-up would remove them | 1ce7b219 |
 | ✅ | 1189 | P3 | Gift card entries have no database link to their card, so entries can outlive a card that is deleted; add the foreign key | 7ec5f9e5 |
