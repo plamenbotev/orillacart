@@ -15,6 +15,7 @@ use OrillaCartExtensions\Packages\Application\CacheRoom;
 use OrillaCartExtensions\Packages\Application\Dto\ScriptResponse;
 use OrillaCartExtensions\Packages\Application\ExtensionCache;
 use OrillaCartExtensions\Packages\Application\ExtensionLimits;
+use OrillaCartExtensions\Packages\Application\FilesUnderTest;
 use OrillaCartExtensions\Packages\Application\Host\ExtensionFunctions;
 use OrillaCartExtensions\Packages\Application\Host\HourlyQuota;
 use OrillaCartExtensions\Packages\Application\Values;
@@ -35,6 +36,7 @@ use OrillaCartExtensions\Scripting\Domain\EmptyMap;
 use OrillaCartExtensions\Scripting\Domain\Language;
 use OrillaCartExtensions\Scripting\Domain\Ops;
 use OrillaCartExtensions\Scripting\Domain\ScriptError;
+use OrillaCartExtensions\Tests\Fixtures\Packages\ShopInTests;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\MarkupInMemory;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -160,7 +162,7 @@ final class HostEdgesTest extends TestCase
         });
         $registry = self::createStub(Registry::class);
         $registry->method('customers')->willReturn($customers);
-        $functions = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter)), static fn(): never => throw new \LogicException('Not in this test.'), new MockClock(), MarkupInMemory::with());
+        $functions = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter)), static fn(): never => throw new \LogicException('Not in this test.'), new MockClock(), MarkupInMemory::with(), new FilesUnderTest(), ShopInTests::with());
         $context = new Context(HostCatalog::of($functions->functions()), new Budget(), new Grant('crm', ['customers:read']));
 
         $found = (array) $context->call('shop.customers.search', [['words' => 'ada']]);

@@ -38,28 +38,28 @@ final readonly class ObjectFunctions implements HostNamespace
             new HostFunction('objects.*.create', function (Context $c, string $type, mixed $data): array {
                 $checked = $this->checked($c, $type, $data, true);
 
-                return $this->records->create($c->grant->extension, $type, $checked);
+                return $this->records->create($c->grant->keeps, $type, $checked);
             }, 1, 1, 'objects.<type>.create(data): a new record of the declared kind; answers it with its id', null, HostFunction::QUERY, writes: true),
-            new HostFunction('objects.*.find', fn(Context $c, string $type, mixed $id): ?array => $this->records->find($c->grant->extension, $type, Ops::integer($id)), 1, 1, 'objects.<type>.find(id): the record, or null', null, HostFunction::QUERY, writes: false),
+            new HostFunction('objects.*.find', fn(Context $c, string $type, mixed $id): ?array => $this->records->find($c->grant->keeps, $type, Ops::integer($id)), 1, 1, 'objects.<type>.find(id): the record, or null', null, HostFunction::QUERY, writes: false),
             new HostFunction('objects.*.update', function (Context $c, string $type, mixed $id, mixed $data): ?array {
                 $checked = $this->checked($c, $type, $data, false);
 
-                return $this->records->update($c->grant->extension, $type, Ops::integer($id), $checked);
+                return $this->records->update($c->grant->keeps, $type, Ops::integer($id), $checked);
             }, 2, 2, 'objects.<type>.update(id, data): changes the fields given; answers the record, or null', null, HostFunction::QUERY, writes: true),
-            new HostFunction('objects.*.delete', fn(Context $c, string $type, mixed $id): bool => $this->records->delete($c->grant->extension, $type, Ops::integer($id)), 1, 1, 'objects.<type>.delete(id): removes the record; whether there was one', null, HostFunction::QUERY, writes: true),
-            new HostFunction('objects.*.query', fn(Context $c, string $type, mixed $query = []): array => $c->measured($this->records->page($c->grant->extension, $type, $this->query($c, $type, $query))['records']), 0, 1, 'objects.<type>.query({ where, order_by, limit, after }): the records that match (at most 200). where filters on indexed fields, references, id, created_at and updated_at: { state: "open", "priority >": 2, "state in": ["open", "new"], closed_at: null }; order_by a field, "-" before it for the other way', null, HostFunction::QUERY, writes: false),
+            new HostFunction('objects.*.delete', fn(Context $c, string $type, mixed $id): bool => $this->records->delete($c->grant->keeps, $type, Ops::integer($id)), 1, 1, 'objects.<type>.delete(id): removes the record; whether there was one', null, HostFunction::QUERY, writes: true),
+            new HostFunction('objects.*.query', fn(Context $c, string $type, mixed $query = []): array => $c->measured($this->records->page($c->grant->keeps, $type, $this->query($c, $type, $query))['records']), 0, 1, 'objects.<type>.query({ where, order_by, limit, after }): the records that match (at most 200). where filters on indexed fields, references, id, created_at and updated_at: { state: "open", "priority >": 2, "state in": ["open", "new"], closed_at: null }; order_by a field, "-" before it for the other way', null, HostFunction::QUERY, writes: false),
             new HostFunction('objects.*.page', function (Context $c, string $type, mixed $query = []): array {
-                $page = $this->records->page($c->grant->extension, $type, $this->query($c, $type, $query));
+                $page = $this->records->page($c->grant->keeps, $type, $this->query($c, $type, $query));
 
                 return $c->measured($page + ['has_more' => $page['next'] !== null]);
             }, 0, 1, 'objects.<type>.page(query): as query, with where the next page starts: { records, next, has_more }; give `after: page.next` for the next', null, HostFunction::QUERY, writes: false),
-            new HostFunction('objects.*.count', fn(Context $c, string $type, mixed $query = []): int => $this->records->count($c->grant->extension, $type, $this->query($c, $type, $query)), 0, 1, 'objects.<type>.count({ where }): how many match', null, HostFunction::QUERY, writes: false),
+            new HostFunction('objects.*.count', fn(Context $c, string $type, mixed $query = []): int => $this->records->count($c->grant->keeps, $type, $this->query($c, $type, $query)), 0, 1, 'objects.<type>.count({ where }): how many match', null, HostFunction::QUERY, writes: false),
             new HostFunction('objects.*.delete_where', function (Context $c, string $type, mixed $where): int {
                 $matching = $this->matching($c, $type, $where);
                 $removed = $this->transactions->run(function () use ($c, $type, $matching): int {
                     $removed = 0;
                     foreach ($matching as $id) {
-                        $removed += $this->records->delete($c->grant->extension, $type, $id) ? 1 : 0;
+                        $removed += $this->records->delete($c->grant->keeps, $type, $id) ? 1 : 0;
                     }
 
                     return $removed;
@@ -75,7 +75,7 @@ final readonly class ObjectFunctions implements HostNamespace
                 $changed = $this->transactions->run(function () use ($c, $type, $matching, $checked): int {
                     $changed = 0;
                     foreach ($matching as $id) {
-                        $changed += $this->records->update($c->grant->extension, $type, $id, $checked) === null ? 0 : 1;
+                        $changed += $this->records->update($c->grant->keeps, $type, $id, $checked) === null ? 0 : 1;
                     }
 
                     return $changed;
@@ -95,30 +95,30 @@ final readonly class ObjectFunctions implements HostNamespace
                     throw new ScriptError(\sprintf('More than one record has this "%s": upsert changes one.', $field));
                 }
                 if ($found !== []) {
-                    return $this->records->update($c->grant->extension, $type, $found[0], $this->checked($c, $type, $map, false)) ?? [];
+                    return $this->records->update($c->grant->keeps, $type, $found[0], $this->checked($c, $type, $map, false)) ?? [];
                 }
 
-                return $this->records->create($c->grant->extension, $type, $this->checked($c, $type, $map, true));
+                return $this->records->create($c->grant->keeps, $type, $this->checked($c, $type, $map, true));
             }, 2, 2, 'objects.<type>.upsert(field, data): changes the record whose indexed field has the data\'s value, or makes one; answers it', null, HostFunction::QUERY, writes: true),
             new HostFunction('objects.*.increment', function (Context $c, string $type, mixed $id, mixed $field, mixed $by = 1): ?array {
                 $name = Ops::text($field);
-                $declared = $this->definitions->object($c->grant->extension, $type);
+                $declared = $this->definitions->object($c->grant->keeps, $type);
                 if (($declared[$name][0] ?? null) !== 'number') {
                     throw new ScriptError(\sprintf('increment adds to a number field; "%s" is not one.', $name));
                 }
                 $amount = self::amount($by);
 
-                return $this->records->increment($c->grant->extension, $type, Ops::integer($id), $name, $amount);
+                return $this->records->increment($c->grant->keeps, $type, Ops::integer($id), $name, $amount);
             }, 2, 3, 'objects.<type>.increment(id, field, by?): adds to a number field (1 when not said, -1 to take away), at once for every run: two adding together both count; answers the record, or null', null, HostFunction::QUERY, writes: true),
-            new HostFunction('fields.get', fn(Context $c, mixed $kind, mixed $id, mixed $field): mixed => $this->records->fields($c->grant->extension, $this->owner($c, $kind, Ops::text($field)), Ops::integer($id))[Ops::text($field)] ?? null, 3, 3, 'fields.get(kind, id, field): the extension\'s field on a product, order or customer', null, HostFunction::QUERY, writes: false),
-            new HostFunction('fields.of', fn(Context $c, mixed $kind, mixed $id): array => $this->records->fields($c->grant->extension, $this->owner($c, $kind, null), Ops::integer($id)), 2, 2, 'fields.of(kind, id): every field of the extension\'s on the record', null, HostFunction::QUERY, writes: false),
-            new HostFunction('fields.increment', fn(Context $c, mixed $kind, mixed $id, mixed $field, mixed $by = 1): int|float => $this->records->incrementField($c->grant->extension, $this->owner($c, $kind, Ops::text($field)), Ops::integer($id), Ops::text($field), self::amount($by)), 3, 4, 'fields.increment(kind, id, field, by?): adds to a number field of the extension\'s on a product, order or customer (1 when not said, -1 to take away; one not set counts from 0), at once for every run: two adding together both count; answers what it is now', null, HostFunction::QUERY, writes: true),
+            new HostFunction('fields.get', fn(Context $c, mixed $kind, mixed $id, mixed $field): mixed => $this->records->fields($c->grant->keeps, $this->owner($c, $kind, Ops::text($field)), Ops::integer($id))[Ops::text($field)] ?? null, 3, 3, 'fields.get(kind, id, field): the extension\'s field on a product, order or customer', null, HostFunction::QUERY, writes: false),
+            new HostFunction('fields.of', fn(Context $c, mixed $kind, mixed $id): array => $this->records->fields($c->grant->keeps, $this->owner($c, $kind, null), Ops::integer($id)), 2, 2, 'fields.of(kind, id): every field of the extension\'s on the record', null, HostFunction::QUERY, writes: false),
+            new HostFunction('fields.increment', fn(Context $c, mixed $kind, mixed $id, mixed $field, mixed $by = 1): int|float => $this->records->incrementField($c->grant->keeps, $record = $this->owner($c, $kind, Ops::text($field)), self::held($c, $record, Ops::integer($id)), Ops::text($field), self::amount($by)), 3, 4, 'fields.increment(kind, id, field, by?): adds to a number field of the extension\'s on a product, order or customer (1 when not said, -1 to take away; one not set counts from 0), at once for every run: two adding together both count; answers what it is now', null, HostFunction::QUERY, writes: true),
             new HostFunction('fields.set', function (Context $c, mixed $kind, mixed $id, mixed $field, mixed $value): null {
                 $record = $this->owner($c, $kind, Ops::text($field));
-                $declared = $this->definitions->fields($c->grant->extension, $record->value);
+                $declared = $this->definitions->fields($c->grant->keeps, $record->value);
                 $checked = ObjectDefinitions::check($declared, [Ops::text($field) => $value], false, $this->clock->now());
                 // A value is written on a record of the shop's; clearing one where there is none does nothing.
-                $this->records->setField($c->grant->extension, $record, Ops::integer($id), Ops::text($field), $checked[Ops::text($field)]);
+                $this->records->setField($c->grant->keeps, $record, self::held($c, $record, Ops::integer($id)), Ops::text($field), $checked[Ops::text($field)]);
 
                 return null;
             }, 4, 4, 'fields.set(kind, id, field, value): writes the extension\'s field on a product, order or customer; null clears it', null, HostFunction::QUERY, writes: true),
@@ -128,12 +128,31 @@ final readonly class ObjectFunctions implements HostNamespace
     /** @return array<string, mixed> */
     private function checked(Context $c, string $type, mixed $data, bool $whole): array
     {
-        return ObjectDefinitions::check($this->definitions->object($c->grant->extension, $type), self::map($data), $whole, $this->clock->now());
+        $declared = $this->definitions->object($c->grant->keeps, $type);
+        $checked = ObjectDefinitions::check($declared, self::map($data), $whole, $this->clock->now());
+        foreach ($checked as $field => $value) {
+            $record = ShopRecord::tryFrom($declared[$field][0] ?? '');
+            if ($record !== null && \is_array($value)) {
+                self::held($c, $record, Ops::integer($value['id'] ?? null));
+            }
+        }
+
+        return $checked;
+    }
+
+    /** A test's records are about what the test made: whether the shop has a record of an id is the shop's to know (design 93). */
+    private static function held(Context $c, ShopRecord $record, int $id): int
+    {
+        if ($c->grant->inATest() && !$c->didMake($record->value, $id)) {
+            throw new ScriptError(\sprintf('There is no %s %d in this shop: a test names what it made itself.', $record->value, $id));
+        }
+
+        return $id;
     }
 
     private function query(Context $c, string $type, mixed $query): ObjectQuery
     {
-        return ObjectDefinitions::query($query, $this->definitions->object($c->grant->extension, $type), $this->definitions->indexed($c->grant->extension, $type), $this->clock->now());
+        return ObjectDefinitions::query($query, $this->definitions->object($c->grant->keeps, $type), $this->definitions->indexed($c->grant->keeps, $type), $this->clock->now());
     }
 
     /**
@@ -161,7 +180,7 @@ final readonly class ObjectFunctions implements HostNamespace
      */
     private function ids(Context $c, string $type, array $query): array
     {
-        return $this->records->ids($c->grant->extension, $type, $this->query($c, $type, $query));
+        return $this->records->ids($c->grant->keeps, $type, $this->query($c, $type, $query));
     }
 
     /** @return array<mixed> */
@@ -177,7 +196,7 @@ final readonly class ObjectFunctions implements HostNamespace
     private function owner(Context $c, mixed $kind, ?string $field): ShopRecord
     {
         $owner = Ops::text($kind);
-        $declared = $this->definitions->fields($c->grant->extension, $owner);
+        $declared = $this->definitions->fields($c->grant->keeps, $owner);
         if ($field !== null && !isset($declared[$field])) {
             throw new ScriptError(\sprintf('No field "%s" is declared on %s; declare it with "fields on %s { %s: text }".', $field, $owner, $owner, $field));
         }

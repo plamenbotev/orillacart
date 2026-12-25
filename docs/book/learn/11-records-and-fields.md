@@ -186,8 +186,8 @@ Two shoppers may do something in the same second. Two functions are made for tha
 
 ## Test with records
 
-Inside a test, records are written to the real database, and **undone when the test ends**. A test may create
-what it needs and leaves nothing behind:
+A test starts with **no records at all**, whatever your extension keeps in the shop. It creates what it needs in the
+real database, and all of it is **undone when the test ends**:
 
 ```
 fn book(number, weight) {
@@ -231,8 +231,7 @@ test "a parcel needs a number" fn() {
 every day the test runs. Without it, a test about dates passes today and fails tomorrow.
 
 Note `assert len(waiting()) == 1`. It holds although the Console's parcel `BG1` may still be in the shop: did you
-run `forget`? If the test fails here, you have found out why tests should not depend on what is already there.
-A better test counts only what it made: `where: { number: "BG123" }`.
+run `forget`? The test does not see it. So a test passes or fails the same in every shop.
 
 ## A field on the shop's own records
 
@@ -299,7 +298,7 @@ personal data in a setting, and do not pass emails around where an id would do.
 1. Add a `recipient` text field and a function `for_recipient(name)` that finds a person's parcels. Run it. What
    does the shop say, and what must you change in the declaration?
 2. Write `fn heaviest(n)` that gives the `n` heaviest booked parcels. Which field needs an index now?
-3. Change the first test so that it passes whatever parcels are already in the shop.
+3. Book three parcels in the first test and mark one delivered. How many does `waiting()` give now?
 4. Write `fn weigh_again(id, extra)` with `increment`, and a test that calls it twice.
 5. Add `fields on order { parcel_note: text { label: "Note for the Post" } }`, enable, and find the field on an
    order's screen. Then read it in the Console with `fields.get("order", <an order's number>, "parcel_note")`.

@@ -6,6 +6,7 @@ namespace OrillaCartExtensions\Tests\Unit\Packages;
 
 use OrillaCart\Extension\Data\Transactions;
 use OrillaCart\Extension\Shop;
+use OrillaCartExtensions\Packages\Application\FilesUnderTest;
 use OrillaCartExtensions\Packages\Application\ObjectDefinitions;
 use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Application\PackageTests;
@@ -74,28 +75,20 @@ final class PackageTestsTest extends TestCase
         $this->package->changeSettings(['api_secret' => 'stored-secret'], $at);
     }
 
-    public function testADraftsTestsReachNoShopFunctionButTheStandInsAnswerForWhatItDeclares(): void
+    /** What a test may do does not go by what a manager granted: a draft's and an enabled one's answer the same (design 93). */
+    public function testATestReachesTheStandInsAloneWhateverWasGranted(): void
     {
-        $results = $this->results();
+        $draft = $this->results();
+        $this->package->enable(['orders:read', 'customers:read'], ['orders:read', 'customers:read'], new \DateTimeImmutable('2026-11-10'));
 
-        self::assertFalse($results['reads an order']['ok'], 'a draft was granted nothing');
-        self::assertStringContainsString('not granted', (string) $results['reads an order']['message']);
-        self::assertTrue($results['posts to its provider']['ok'], (string) $results['posts to its provider']['message']);
-        self::assertTrue($results['mails']['ok'], (string) $results['mails']['message']);
-        self::assertSame([], $this->sent, 'the mail was held');
-    }
-
-    public function testAnEnabledExtensionsTestsHaveWhatWasGrantedAndNoMore(): void
-    {
-        $this->package->enable(['orders:read'], ['orders:read'], new \DateTimeImmutable('2026-11-10'));
-
-        $results = $this->results();
-
-        self::assertTrue($results['reads an order']['ok'], (string) $results['reads an order']['message']);
-        self::assertFalse($results['reads a customer']['ok'], 'the files declare customers, the manager did not grant them');
-        self::assertStringContainsString('not granted', (string) $results['reads a customer']['message']);
-        self::assertTrue($results['mails']['ok'], (string) $results['mails']['message']);
-        self::assertSame([], $this->sent);
+        foreach (['a draft' => $draft, 'enabled and granted' => $this->results()] as $when => $results) {
+            self::assertTrue($results['reads an order']['ok'], $when . ': ' . $results['reads an order']['message']);
+            self::assertFalse($results['reads a customer']['ok'], $when . ': it says nothing of tests');
+            self::assertStringContainsString('shop.customers.find reads the shop, which a test does not', (string) $results['reads a customer']['message']);
+            self::assertTrue($results['posts to its provider']['ok'], (string) $results['posts to its provider']['message']);
+            self::assertTrue($results['mails']['ok'], (string) $results['mails']['message']);
+            self::assertSame([], $this->sent, 'the mail was held');
+        }
     }
 
     public function testATestReadsNoStoredSettingOnlyItsOwn(): void
@@ -151,8 +144,8 @@ final class PackageTestsTest extends TestCase
         $sent = &$this->sent;
         $catalog = HostCatalog::of([
             ...new Builtins()->functions(),
-            new HostFunction('shop.orders.find', static fn(Context $c, mixed $id): string => 'order ' . Ops::text($id), 1, 1, '', 'orders:read', HostFunction::QUERY),
-            new HostFunction('shop.customers.find', static fn(Context $c, mixed $id): string => 'customer ' . Ops::text($id), 1, 1, '', 'customers:read', HostFunction::QUERY),
+            new HostFunction('shop.orders.find', static fn(Context $c, mixed $id): string => throw new \LogicException('The shop\'s order was read.'), 1, 1, '', 'orders:read', HostFunction::QUERY, static fn(Context $c, mixed $id): string => 'order ' . Ops::text($id), writes: false),
+            new HostFunction('shop.customers.find', static fn(Context $c, mixed $id): string => 'customer ' . Ops::text($id), 1, 1, '', 'customers:read', HostFunction::QUERY, writes: false),
             new HostFunction('shop.email.send', static function (Context $c, mixed $to) use (&$sent): bool {
                 $sent[] = Ops::text($to);
 
@@ -213,6 +206,6 @@ final class PackageTestsTest extends TestCase
         $shop = self::createStub(Shop::class);
         $shop->method('isReadOnly')->willReturn($this->readOnly);
 
-        return new PackageTests($repository, $scripts, new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock()), $definitions, $transactions, new \Symfony\Component\Clock\NativeClock(), $shop);
+        return new PackageTests($repository, $scripts, new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock()), $definitions, $transactions, new \Symfony\Component\Clock\NativeClock(), new FilesUnderTest(), $shop);
     }
 }

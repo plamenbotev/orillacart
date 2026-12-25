@@ -23,11 +23,9 @@ use Psr\Clock\ClockInterface;
  * Runs a script's own `test "name" { … } fn() { … }` declarations. Each test gets a fresh instance of the class
  * whose `http.*` answer from the test's `http` map and refuse anything not in it, whose `time.*` stand at the
  * test's `now`, whose `settings.get` reads the test's `settings` over the grant's, and whose `jobs.push`
- * records instead of queuing. A function that reaches outside the shop runs as it says it does in tests (mail
- * held, an order placed as a test order) and is listed in the result's `effects`; one that says nothing, and
- * counts as email, refuses. The stand-ins answer for what the script declares (`$declared`) though the grant may
- * not hold it, since they reach no one; a function that makes what a test needs (a customer, a product, an order)
- * answers without its permission declared, as it says it does then (HostFunction::$madeInTests); everything else is the shop's host, held to the grant. The package layer
+ * records instead of queuing. A function of the shop's runs as it says it does in tests (mail held, an order placed as a
+ * test order, a search that finds what the test made), and one that takes a permission and says nothing of tests is
+ * refused; what changes something is listed in the result's `effects`. The package layer
  * runs each test inside a transaction it rolls back, so records and field values leave no trace. For a request that may only read, the
  * package layer narrows the host so that every function that writes refuses, the recording stand-ins aside.
  */
@@ -49,7 +47,7 @@ final readonly class ScriptTests
     public function run(string $source, string $scope, Grant $grant, ?TestRun $how = null): array
     {
         $how ??= TestRun::plain();
-        [$isolate, $narrow, $declared, $debug, $secrets] = [$how->isolate, $how->narrow, $how->declared, $how->debug, $how->secrets];
+        [$isolate, $narrow, $debug, $secrets] = [$how->isolate, $how->narrow, $how->debug, $how->secrets];
         $script = $this->scripts->load($source, $scope, RunSetup::granted($grant));
         $results = [];
         $jobs = [];
@@ -69,7 +67,7 @@ final readonly class ScriptTests
                 continue;
             }
             $recorder = $debug !== null && ($declaration['name'] ?? 'test') === $debug ? new Recorder($secrets) : null;
-            $one = fn(): TestResult => $this->one($source, $scope, $grant, $declaration, $narrow, $declared, $recorder, $jobs, $settings);
+            $one = fn(): TestResult => $this->one($source, $scope, $grant, $declaration, $narrow, $recorder, $jobs, $settings);
             $results[] = $isolate === null ? $one() : $isolate($one, $declaration['name'] ?? 'test');
         }
 
@@ -79,11 +77,10 @@ final readonly class ScriptTests
     /**
      * @param array{name: ?string, props: array<string, mixed>, handler: ?string} $declaration
      * @param (\Closure(HostCatalog): HostCatalog)|null                         $narrow
-     * @param list<string>                                                     $declared
      * @param list<string>                                                     $declaredJobs the jobs the extension declares
      * @param list<string>                                                     $declaredSettings the settings it declares, its providers' own among them
      */
-    private function one(string $source, string $scope, Grant $grant, array $declaration, ?\Closure $narrow, array $declared, ?Recorder $recorder = null, array $declaredJobs = [], array $declaredSettings = []): TestResult
+    private function one(string $source, string $scope, Grant $grant, array $declaration, ?\Closure $narrow, ?Recorder $recorder = null, array $declaredJobs = [], array $declaredSettings = []): TestResult
     {
         $standsAt = null;
         $name = $declaration['name'] ?? 'test';
@@ -91,7 +88,7 @@ final readonly class ScriptTests
         $http = [];
         $jobs = [];
         $effects = [];
-        $fakes = self::doubles($this->scripts->catalog()->all(), $effects, array_values(array_intersect($declared, $grant->permissions)));
+        $fakes = self::doubles($this->scripts->catalog()->all(), $effects);
         $answers = [];
         foreach (\is_array($props['http'] ?? null) ? $props['http'] : [] as $key => $value) {
             $answers[(string) $key] = $value;
@@ -224,10 +221,7 @@ final readonly class ScriptTests
                 $settings[(string) $key] = Ops::text($value);
             }
         }
-        $testGrant = new Grant($grant->extension, $grant->permissions, $grant->hosts, $settings);
-        $fakes = array_map(static fn(HostFunction $f): HostFunction => $f->needs !== null && \in_array($f->needs, $declared, true)
-            ? new HostFunction($f->name, $f->callable, $f->leastArguments, $f->mostArguments, $f->summary, null, $f->counts, $f->inTests, $f->writes, $f->madeInTests, $f->takesValues)
-            : $f, $fakes);
+        $testGrant = new Grant($grant->extension, $grant->permissions, $grant->hosts, $settings, keeps: $grant->keeps);
         $host = $this->scripts->catalog()->with($fakes);
         $script = $this->scripts->load($source, $scope, RunSetup::granted($testGrant)->calling($narrow === null ? $host : $narrow($host))->recordedBy($recorder));
         $context = $script->context();
@@ -359,41 +353,37 @@ final readonly class ScriptTests
     }
 
     /**
-     * The stand-ins for the functions that reach outside the shop, recording each call into $effects.
+     * What stands in for the shop's functions, so that a test reaches nothing of the shop's (design 93): each as it says
+     * it works in tests, on what the test itself made. One that takes a permission and says nothing of tests is refused:
+     * what a test may do is a list of what is allowed. What changes something is recorded into $effects.
      *
-     * A function that makes what a test needs stands in as it says it does without its permission, asking none,
-     * when the script does not declare it.
+     * A function that makes what a test needs asks no permission here; outside a test's body the static check asks it.
      *
      * @param array<string, HostFunction>                             $functions
      * @param list<array{function: string, arguments: list<mixed>}> $effects
-     * @param list<string>                                          $declared
      *
      * @return list<HostFunction>
      */
-    private static function doubles(array $functions, array &$effects, array $declared = []): array
+    private static function doubles(array $functions, array &$effects): array
     {
         $doubles = [];
         foreach ($functions as $function) {
-            $inTests = $function->inTests;
-            $needs = $function->needs;
-            // Its real work on what the shop has takes the permission declared and granted: declared alone is the
-            // extension's word, and a test sent to run would change the shop's own products on it.
-            if ($function->madeInTests !== null && $needs !== null && !\in_array($needs, $declared, true)) {
-                $inTests = $function->madeInTests;
-                $needs = null;
-            }
-            if ($inTests === null && $function->counts !== HostFunction::EMAIL) {
+            $inTests = $function->madeInTests ?? $function->inTests;
+            if ($inTests === null && $function->needs === null && $function->counts !== HostFunction::EMAIL) {
                 continue;
             }
             $name = $function->name;
-            $doubles[] = new HostFunction($name, static function (Context $c, mixed ...$arguments) use ($inTests, $name, &$effects): mixed {
+            $reads = $function->writes === false;
+            $doubles[] = new HostFunction($name, static function (Context $c, mixed ...$arguments) use ($inTests, $name, $reads, &$effects): mixed {
                 if ($inTests === null) {
-                    throw new ScriptError(\sprintf('%s does not run in tests', $name));
+                    throw new ScriptError(\sprintf($reads ? '%1$s reads the shop, which a test does not: give what it answers in the test\'s shop map, "%1$s": …' : '%s does not run in tests', $name));
                 }
-                $effects[] = ['function' => $name, 'arguments' => array_map(Ops::plain(...), array_values($arguments))];
+                if (!$reads) {
+                    $effects[] = ['function' => $name, 'arguments' => array_map(Ops::plain(...), array_values($arguments))];
+                }
 
                 return $inTests($c, ...$arguments);
-            }, $function->leastArguments, $function->mostArguments, $function->summary, $needs, $function->counts, $inTests, $function->writes, $function->madeInTests, $function->takesValues);
+            }, $function->leastArguments, $function->mostArguments, $function->summary, $function->madeInTests === null ? $function->needs : null, $function->counts, $inTests, $function->writes, $function->madeInTests, $function->takesValues);
         }
 
         return $doubles;

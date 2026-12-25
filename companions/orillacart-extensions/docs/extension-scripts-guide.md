@@ -1907,12 +1907,11 @@ test "a provider that is down is unavailable" {
 ```
 
 A `test "name" { … } fn() { … }` runs its body whether or not the extension is enabled, and reports the first
-failure with its message, file and line. The shop's own functions (`shop.*` reads and marks) have only what a manager
-granted when enabling the extension, so a draft's or a disabled extension's tests reach none of them; the stand-ins
-below answer for whatever the `needs` declare, granted or not, since they reach no one. Without the grant, the
-functions that change the catalogue work on what the test itself made: a product it created, a new attribute set
-(no `id`). With a read-only API key the
-saved files are tested; files sent with the request are refused. Inside a test:
+failure with its message, file and line. **A test starts in an empty shop**: it finds what it made itself, what its
+`shop` map answers and the product mockups, and none of the shop's customers, orders, products or of the records the
+extension keeps, whatever a manager granted. So a draft's tests and an enabled extension's answer the same, in every
+shop. Its templates (`view()`) and its order and product filters are those of the files being tested. With a read-only
+API key the saved files are tested; files sent with the request are refused. Inside a test:
 
 - `http.*` answer from the test's `http` map and nothing leaves the shop. A key is `"METHOD url"`, `"url"` for any
   method, or a prefix ending in `*`. The answer is `{ status, json | body, headers }`, status 200 when absent. A
@@ -1930,16 +1929,20 @@ saved files are tested; files sent with the request are refused. Inside a test:
   seconds outside 1 to 30 days, a value over 64 KB. Each call counts as a query of the run's 50, and what is read
   back is a copy of what was kept, as in the shop.
 - `shop.email.send` sends nothing, and refuses the address, the subject and the body the shop would refuse.
-- `objects.*` and `fields.*` work on the shop's database inside a transaction rolled back after the test, so a test
-  may create records and read them back and leaves none behind. Tests run on this shop's data: a record or field
-  naming a product, order or customer the shop has not fails with which (`There is no customer 2 in this shop`),
-  so a test that must run on any shop makes what it needs (below) or looks it up (`shop.products.search`,
-  `shop.customers.search`) instead of naming ids of the shop it was written on. Should the database still refuse a
+- `objects.*` and `fields.*` start empty and work inside a transaction rolled back after the test, so a test
+  may create records and read them back and leaves none behind. A record or field naming a product, order or customer
+  the test did not make fails with which (`There is no customer 2 in this shop: a test names what it made itself`):
+  a test makes what it needs (below). Should the database still refuse a
   write, the tests after it are reported `Not run`, naming the one that broke it.
 - `shop.email.send` holds the mail: it answers true and sends nothing. `shop.orders.create` places a test order
   (never emailed, never invoiced) inside the same rolled-back transaction. The result's `effects` lists each such
   call with its arguments, so a test can be checked for what it would have sent.
-- Everything else, `shop.*` included, is the real shop, held to what was granted.
+- `shop.*` works on what the test made. A `find` of anything else answers `null`, a search does not list it, a mark
+  on it is `false`, and an order or a cart with it is refused in the shop's words, as for one that is not there.
+- `shop.catalog.list` answers the **product mockups**, eight made-up products, the same in every shop: an ordinary one,
+  two on sale, one with prices from and to, one sold out, one on backorder, one without a price or stock, one
+  without a picture and one with a very long name. `shop.products.find` knows them too. They are only shown: an order takes
+  a product the test made. They stand in every category, tag, brand and filter.
 - Tests run with a read-only key refuse every function that writes, as the extension's routes do on such a key:
   `objects.*` and `fields.*` writes, marks, mail and test orders fail the test with `refused`. The `http.*`
   answers and `jobs.push`, which only record, work as above.
@@ -1975,8 +1978,8 @@ test "a trade customer orders" fn() {
   test's own body (and in functions written inside it): what they make is the test's, undone with it. Outside a
   test's body, in a helper function the test calls, they take their permission as anywhere else: `customers:
   create`, `products: write`, `orders: create`. The reference marks them `in tests: none`.
-- `shop.products.publish` and `shop.products.add_variation` need no permission in a test's body for a product the
-  same test made; for any other product they take `products: publish` and `products: write`. An order is placed
+- `shop.products.publish` and `shop.products.add_variation` need no permission in a test's body, and work on a product
+  the same test made; any other is refused. An order is placed
   only for a published product, so a test publishes the one it made.
 - A customer made in a test is a test customer and its orders test orders: never emailed, never invoiced. A product
   made in a test is a draft until it publishes it.
@@ -1990,7 +1993,7 @@ test "a trade customer orders" fn() {
 
 #### Mocking reads
 
-Where making the records is too much (a customer with forty orders, a product another extension keeps) or the
+Where making the records is too much (a customer with forty orders, a product of an unusual kind) or the
 test checks the extension's own logic, a test answers reads itself with a `shop` map, as `http` answers requests:
 
 ```
@@ -2018,11 +2021,11 @@ test "a customer of forty orders is gold" {
   (`'shop.customers.find(2)'`, `'shop.products.search({"sku": "MUG-1"})'`; single quotes spare escaping), which is
   tried first. Arguments match as JSON values: `2` is not `"2"`.
 - A mocked function asked what the map does not answer fails the test, saying which key to add; one the map does
-  not name is the real shop's. The result's `mocked` lists each call the map answered.
+  not name answers from what the test made. The result's `mocked` lists each call the map answered.
 - What the map can answer: every function that reads the shop or the extension's records (`shop.*` reads,
   `objects.<type>.find`, `query`, `count`, `fields.get`, `fields.of`), and those of namespaces add-ons give.
   What writes is never mocked and stays real inside the test's rollback, so a record naming a mocked customer is
-  refused as one naming any customer the shop does not have. `http`, `now` and `settings` have maps of their own.
+  refused as one naming any customer the test did not make. `http`, `now` and `settings` have maps of their own.
 - An answer is written as the real one would be: amounts as `money("12.50")`, so they compare as the shop's do;
   `null` for "none such". Write only the keys the extension reads: a mocked map is not checked against the real
   one's shape, which a test that makes its records (above) is.

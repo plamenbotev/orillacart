@@ -24,6 +24,7 @@ And what happens to what a test does:
 | makes a product, a customer, an order (in its own body) | the same: real, then undone; never emailed or invoiced |
 | calls `jobs.push` | records the job; nothing is queued |
 | calls `shop.email.send` | holds the mail; nothing is sent |
+| reads the shop's customers, orders, products or your records | finds only what the test made; `shop.catalog.list` gives eight made-up products |
 | reads the saved settings | cannot: it sees only its own `settings` |
 
 A test's result lists the requests it made, the jobs it pushed and the things it created, so you can check what
@@ -64,7 +65,8 @@ What makes a good test:
   the first thing you read.
 - **It gives its `assert` a message** when the reason is not obvious: `assert total == money("90"), "the total is "
   ~ total`. The message is what you get instead of a debugger.
-- **It depends on nothing that is already in the shop.** It makes what it needs, or answers the read itself.
+- **It gives the code something to read.** It makes what it needs, or answers the read itself: nothing of the shop is
+  there.
 - **It tests one thing.** Three small tests tell you more than one large one, because each failure points at one
   cause.
 
@@ -228,7 +230,7 @@ And three situations that confuse everyone once:
    Write down the keys of `shipment` and the kind of each value. Does it match the table in Lesson 7?
 5. Add `log.info("quoted", { country: shipment.country })` to `quote`, enable, load the checkout, and find the
    line under **Recent runs**.
-6. A test of yours passes alone and fails when run with the others. Name two possible causes, using what this
-   lesson says about what a test may depend on.
+6. A function of yours works in the Console and gives nothing in its test. Name two possible causes, using what this
+   lesson says about what a test finds.
 
 Next: Lesson 17, *Releasing*.

@@ -1944,7 +1944,7 @@ extension has to say in an email, placed by the owner.
 | ✅ | 1383 | P3 | Enabling an extension says that one which reads orders or customers has to be trusted with them | |
 | ✅ | 1384 | P3 | An order is found by its number however long it is: one of ten digits was not. The tests' own ids no longer grow by twelve million a run | |
 | ✅ | 1385 | P3 | A stopped extension whose files no longer compile is not counted as failing on each request, which could leave the old files' problem on the fixed ones just enabled | |
-| ⬜ | 1386 | P3 | An extension's tests see the files being tested, not only the enabled ones: its templates (`view()`) and its order and product marks are missing in the tests of a draft, and the old ones are used in the tests of a changed one | |
+| ✅ | 1386 | P3 | An extension's tests see the files being tested, not only the enabled ones: its templates (`view()`) and its order and product marks are missing in the tests of a draft, and the old ones are used in the tests of a changed one | with 1399 |
 | ✅ | 1387 | P2 | The assistant can arrange the parts of the cart, the checkout and the account, as an owner can in the editor, with a draft to look at first; the parts nobody can buy without stay. Changes what designs 85 and 86 decided | |
 | ✅ | 1388 | P2 | A key of the Catalog editor role can find, make and write products and categories through the assistant: those tools ask for a full manager's right | |
 | ✅ | 1389 | P2 | The owner is not asked to say yes to a call the shop will refuse anyway (a block a page may not have, an extension only an administrator logged in may enable): the assistant is told at once | |
@@ -1963,7 +1963,7 @@ an extension is checked with given data, and looked at, before anyone enables it
 | ✅ | 1396 | P3 | The assistant can set the width and spacing of an extension's block, which it is refused today although the block has them | |
 | ⬜ | 1397 | P2 | Example files: a situation as JSON (other services' answers, settings, shop data, the time), its requests checked too, used by an extension's tests | |
 | ⬜ | 1398 | P2 | A test can draw a view of the extension and check it, and every view an example names is drawn on each test run | |
-| ⬜ | 1399 | P2 | Tests and previews share one set of rules: made-up data alone, sample products of the shop's included, nothing kept, nothing counted against the extension customers use | |
+| ✅ | 1399 | P2 | Tests run on made-up data alone, product mockups included, whatever was granted: they start in an empty shop. The previews go by the same rules with 1400 | with 1386 |
 | ⬜ | 1400 | P2 | The assistant previews anything an extension shows, blocks and email parts included, before it is enabled | |
 | ⬜ | 1401 | P3 | The script guide says what a frame's script may do on the page, how prices and product types are written, and builds a carousel | |
 | ⬜ | 1402 | P2 | The owner sees a Preview beside Enable, at phone and computer width, and is told which tests fail | |

@@ -22,13 +22,13 @@ use OrillaCartExtensions\Scripting\Application\ScriptTests;
 use OrillaCartExtensions\Scripting\Domain\Refusal;
 
 /**
- * An extension's own tests, run against the shop whether or not the extension is enabled. The shop's own functions
- * hold to what a manager granted when enabling it (nothing, for one never enabled or since disabled); what the
- * files declare beyond that reaches only the stand-ins, which reach no one. A test reads only the settings it
+ * An extension's own tests, run whether or not the extension is enabled, in a shop with nothing in it but what the
+ * test makes and the product mockups (MadeInTheTest, design 93): none of the shop's customers, orders, products or
+ * the extension's own records, whatever a manager granted. A test reads only the settings it
  * gives itself, never the stored ones, so no stored secret can be read or carried out by a test. Its records and field values are rolled back after each test, its HTTP calls answered
  * from the test's map, its jobs recorded, its mail held and its orders placed as test orders (never sent, never
  * invoiced), so files sent with the request reach no one. Files sent with the request lie over the saved ones (a path sent
- * replaces its file or is added, null removes one), so an editor tests what is on screen and an assistant sends only
+ * replaces its file or is added, null removes one), templates too, so an editor tests what is on screen and an assistant sends only
  * the file it changed. On a request that may only read (a read-only key), files cannot be sent, and every
  * function that writes refuses in the tests too, as in the extension's runs: the HTTP answers and the jobs, which
  * only record, aside.
@@ -42,6 +42,7 @@ final readonly class PackageTests
         private ObjectDefinitions $definitions,
         private Transactions $transactions,
         private \Psr\Clock\ClockInterface $clock,
+        private FilesUnderTest $tested,
         private ?Shop $shop = null,
         private ?RolledBackCaches $caches = null,
         private ?Recordings $recordings = null,
@@ -62,21 +63,19 @@ final readonly class PackageTests
         if ($readOnly && $files !== null) {
             throw new Refusal('This API key only reads: it tests the saved files, not files sent with the request.', 'orillacart_read_only_key', status: 403);
         }
-        $scripts = [];
-        foreach ($package->scripts() as $file) {
-            $scripts[$file->path()] = $file->content();
+        $laid = [];
+        foreach ($package->files() as $file) {
+            $laid[$file->path()] = $file->content();
         }
         // What was sent lies over the saved files: a path stands in for its file or is added, null removes it.
         foreach ($files ?? [] as $path => $content) {
-            if (!str_ends_with((string) $path, '.ocs')) {
-                continue;
-            }
             if ($content === null) {
-                unset($scripts[(string) $path]);
+                unset($laid[(string) $path]);
             } else {
-                $scripts[(string) $path] = $content;
+                $laid[(string) $path] = $content;
             }
         }
+        $scripts = array_filter($laid, static fn(string $path): bool => str_ends_with($path, '.ocs'), \ARRAY_FILTER_USE_KEY);
         $source = implode("\n", $scripts);
         $scope = $files === null ? $slug : 'test/' . $slug;
         $compiled = $this->scripts->compile($source, $scope);
@@ -86,14 +85,17 @@ final readonly class PackageTests
             throw new PackageRuleViolation('The extension does not compile: %s', 'orillacart_extension_does_not_compile', values: [implode('; ', $findings)]);
         }
         $manifest = PackageManifest::of($this->scripts->load($source, $scope)->program());
-        $grant = new Grant($slug, array_values(array_intersect($manifest->needs(), $package->granted())), $manifest->hosts());
-        $this->definitions->use($slug, $manifest);
+        // What it declares, granted or not: a test reaches nothing of the shop's (design 93). Its records are kept
+        // under a name of the run's, where there are none yet, and go with it.
+        $keeps = 't_' . bin2hex(random_bytes(12));
+        $grant = new Grant($slug, $manifest->needs(), $manifest->hosts(), keeps: $keeps);
+        $this->definitions->use($keeps, $manifest);
         try {
             $narrow = $readOnly ? static fn(HostCatalog $host): HostCatalog => ScriptRunner::readingOnly($host, ScriptTests::RECORDED) : null;
             $isolate = new RolledBackTests($this->transactions, $this->caches)->forARun();
-            $results = $this->tests->run($source, $scope, $grant, TestRun::isolated($isolate)->narrowedBy($narrow)->declaring($manifest->needs())->recording($debug, Debugging::secrets($package, $manifest)));
+            $results = $this->tested->during($slug, $manifest, $laid, fn(): array => $this->tests->run($source, $scope, $grant, TestRun::isolated($isolate)->narrowedBy($narrow)->recording($debug, Debugging::secrets($package, $manifest))));
         } finally {
-            $this->definitions->forget($slug);
+            $this->definitions->forget($keeps);
         }
 
         return array_map(function (TestResult $result) use ($scripts, $slug): array {

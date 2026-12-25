@@ -23,6 +23,7 @@ use OrillaCartExtensions\Packages\Application\ExtensionLimits;
 use OrillaCartExtensions\Packages\Application\ExtensionTranslations;
 use OrillaCartExtensions\Packages\Application\ExtensionWordHolder;
 use OrillaCartExtensions\Packages\Application\ExtensionWords;
+use OrillaCartExtensions\Packages\Application\FilesUnderTest;
 use OrillaCartExtensions\Packages\Application\Host\ExtensionFunctions;
 use OrillaCartExtensions\Packages\Application\Host\HourlyQuota;
 use OrillaCartExtensions\Packages\Application\Host\JobFunctions;
@@ -47,6 +48,7 @@ use OrillaCartExtensions\Scripting\Application\Scripts;
 use OrillaCartExtensions\Scripting\Application\Views;
 use OrillaCartExtensions\Tests\Fixtures\Packages\FakeSiteWords;
 use OrillaCartExtensions\Tests\Fixtures\Packages\ScriptStoreShop;
+use OrillaCartExtensions\Tests\Fixtures\Packages\ShopInTests;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\HostMemory;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\MarkupInMemory;
@@ -152,7 +154,7 @@ final class PackageHostMemoryTest extends TestCase
             new ViewFunctions(self::views(), MarkupInMemory::with()),
             new TextFunctions(self::words($repository)),
             new HttpFunctions($quota, new AddOnRequests()),
-            new ShopFunctions($shop, $quota, static fn(): PackageService => $packages, $clock, MarkupInMemory::with()),
+            new ShopFunctions($shop, $quota, static fn(): PackageService => $packages, $clock, MarkupInMemory::with(), new FilesUnderTest(), ShopInTests::with()),
         ];
 
         return new HostCatalog($namespaces);

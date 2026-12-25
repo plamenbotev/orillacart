@@ -19,6 +19,7 @@ use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
 use OrillaCartExtensions\Packages\Application\ExtensionTranslations;
 use OrillaCartExtensions\Packages\Application\ExtensionWordHolder;
 use OrillaCartExtensions\Packages\Application\ExtensionWords;
+use OrillaCartExtensions\Packages\Application\FilesUnderTest;
 use OrillaCartExtensions\Packages\Application\Host\TextFunctions;
 use OrillaCartExtensions\Packages\Application\PackageTranslations;
 use OrillaCartExtensions\Packages\Domain\Package;
@@ -298,7 +299,7 @@ final class ExtensionTranslationsTest extends TestCase
         ]);
         $this->locale->locale = 'de_DE';
         $this->package->enable([], [], new \DateTimeImmutable('2026-11-10'));
-        $views = new Views(new PackageViewSources($this->repository, $this->translations), MarkupInMemory::with());
+        $views = new Views(new PackageViewSources($this->repository, $this->translations, new FilesUnderTest()), MarkupInMemory::with());
 
         self::assertSame("<p>Danke</p>\n<p>3</p>\n", $views->render('greeter', 'note.html', ['days' => 3]));
 

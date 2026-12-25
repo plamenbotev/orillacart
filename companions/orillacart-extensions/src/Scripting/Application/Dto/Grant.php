@@ -17,6 +17,9 @@ final readonly class Grant
     /** Before a host the extension shows pages, pictures and films of and links to: `embed:maps.example`. */
     private const string EMBED = 'embed:';
 
+    /** The name its records, and its fields on the shop's, are kept under: its own, or a test's, which starts empty. */
+    public string $keeps;
+
     /** What the run hides: the secret settings it started with and those it learned since. */
     public RunSecrets $secrets;
 
@@ -27,6 +30,7 @@ final readonly class Grant
      * @param list<string>               $secrets     the values of its secret settings
      * @param list<string>               $secretKeys  the settings its files declare secret: a value settings.set
      *                                                saves under one is hidden from then on
+     * @param string|null                $keeps       the name its records are kept under, when not its own
      */
     public function __construct(
         public string $extension = '',
@@ -35,7 +39,9 @@ final readonly class Grant
         public array $settings = [],
         array $secrets = [],
         public array $secretKeys = [],
+        ?string $keeps = null,
     ) {
+        $this->keeps = $keeps ?? $extension;
         $this->secrets = new RunSecrets($secrets);
     }
 
@@ -100,6 +106,12 @@ final readonly class Grant
         $host = parse_url($url, \PHP_URL_HOST);
 
         return preg_match('/[\x00-\x20\x7f\\\\]/', $url) !== 1 && preg_match('#^https://#i', $url) === 1 && \is_string($host) && \in_array(strtolower($host), array_map(strtolower(...), $hosts), true);
+    }
+
+    /** Whether it is a test's or a preview's run, which reaches nothing the shop has. */
+    public function inATest(): bool
+    {
+        return $this->keeps !== $this->extension;
     }
 
     public function allows(string $permission): bool

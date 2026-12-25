@@ -12,6 +12,7 @@ use OrillaCart\Extension\Catalog\ProductDraft;
 use OrillaCart\Platform\WordPress\Plugin;
 use OrillaCart\Tests\Integration\RestTestCase;
 use OrillaCartExtensions\Packages\Application\PackageTests;
+use OrillaCartExtensions\Packages\Application\ProductMockups;
 use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
 
 /**
@@ -124,6 +125,7 @@ final class PortableExtensionTestsTest extends RestTestCase
         OCS;
 
     private ?int $other = null;
+    private ?int $buyer = null;
 
     protected function setUp(): void
     {
@@ -140,6 +142,10 @@ final class PortableExtensionTestsTest extends RestTestCase
         $this->request('DELETE', '/addons/extensions/probe', nonce: true);
         if ($this->other !== null) {
             wp_delete_post($this->other, true);
+        }
+        if ($this->buyer !== null) {
+            require_once ABSPATH . 'wp-admin/includes/user.php';
+            wp_delete_user($this->buyer);
         }
         parent::tearDown();
     }
@@ -230,6 +236,99 @@ final class PortableExtensionTestsTest extends RestTestCase
         self::assertStringNotContainsString('does not compile', (string) wp_json_encode($debugged->get_data()));
     }
 
+    /**
+     * A test finds none of what the shop has, though a manager granted the extension all of it (design 93): not its
+     * customers, orders, products and carts, nor the records and fields the extension keeps while it runs.
+     */
+    public function testATestReachesNothingOfTheShops(): void
+    {
+        $customer = wp_insert_user(['user_login' => 'real-buyer', 'user_email' => 'real-buyer@example.com', 'user_pass' => wp_generate_password(), 'role' => 'orillacart_customer']);
+        self::assertIsInt($customer);
+        $this->buyer = $customer;
+        wp_publish_post((int) $this->other);
+        $script = strtr(<<<'OCS'
+            extension "probe" { name: "Probe", needs: { customers: read, orders: read, products: [read, write], cart: change } }
+            object "note" { fields: { text: text, product: product } }
+            fields on product { tag: text }
+            route POST "/keep" { who: manager } fn(request) {
+              objects.note.create({ text: "real", product: OTHER })
+              fields.set("product", OTHER, "tag", "real")
+              return { found: shop.products.find(OTHER) != null, customer: shop.customers.find(BUYER) != null, notes: objects.note.count({}) }
+            }
+            test "reaches nothing" fn() {
+              assert shop.products.find(OTHER) == null
+              assert shop.products.search({ words: "probe" }).products == []
+              assert shop.customers.find(BUYER) == null
+              assert shop.customers.search({ email: "real-buyer@example.com" }).customers == []
+              assert shop.orders.search({}).orders == []
+              assert shop.products.mark(OTHER, "late") == false
+              assert objects.note.count({}) == 0 and fields.get("product", OTHER, "tag") == null
+              let fails = fn(work) {
+                try { work() } catch e { return e.message }
+                return "it did not fail"
+              }
+              let m = fails(fn() { objects.note.create({ text: "x", product: OTHER }) })
+              assert "a test names what it made itself" in m, m
+              m = fails(fn() { fields.set("product", OTHER, "tag", "x") })
+              assert "a test names what it made itself" in m, m
+              let gone = fails(fn() { shop.cart.add({ product_id: 1999999999, quantity: 1 }) })
+              m = fails(fn() { shop.cart.add({ product_id: OTHER, quantity: 1 }) })
+              assert m == gone and m != "it did not fail", m
+              let made = shop.products.create({ name: "Made", price: "1.00", type: "virtual", stock_mode: "always_available" })
+              shop.products.publish(made.id)
+              gone = fails(fn() { shop.orders.quote({ customer_id: 1999999999, email: "a@example.com", items: [{ product_id: made.id, quantity: 1 }] }) })
+              m = fails(fn() { shop.orders.quote({ customer_id: BUYER, email: "a@example.com", items: [{ product_id: made.id, quantity: 1 }] }) })
+              assert m == gone and m != "it did not fail", m
+              m = fails(fn() { shop.cart.add({ product_id: MOCKUP, quantity: 1 }) })
+              assert "only shown" in m, m
+            }
+            test "finds the product mockups" fn() {
+              let listed = shop.catalog.list({ per_page: 20, sort: "price_desc" })
+              assert listed.total == 8 and len(listed.products) == 8, json.text(listed)
+              let sold_out = 0
+              let unpriced = 0
+              for p in listed.products {
+                if not p.in_stock { sold_out = sold_out + 1 }
+                if p.price == null { unpriced = unpriced + 1 }
+              }
+              assert sold_out == 2 and unpriced == 1, json.text(listed)
+              let one = shop.products.find(listed.products[0].id)
+              assert one.name == listed.products[0].name, json.text(one)
+            }
+            product_filter "late" { label: "Late" fn find(text) { return null } }
+            OCS, ['OTHER' => (string) $this->other, 'BUYER' => (string) $customer, 'MOCKUP' => (string) ProductMockups::FIRST]);
+        $this->install(['main.ocs' => $script], ['customers:read', 'orders:read', 'products:read', 'products:write', 'cart:change']);
+        self::readScriptedRoutes();
+        $kept = $this->request('POST', '/addons/x/probe/keep', [], nonce: true);
+        self::assertSame(['found' => true, 'customer' => true, 'notes' => 1], (array) $kept->get_data(), 'the extension itself finds them');
+
+        $said = $this->tests();
+        self::assertSame([true, true], array_column($said, 'ok'), (string) wp_json_encode($said));
+    }
+
+    /** A draft's templates and filters are its own, and a changed one's are the changed ones (PLAN 1386). */
+    public function testATestUsesTheTemplatesAndFiltersOfTheFilesItTests(): void
+    {
+        $script = <<<'OCS'
+            extension "probe" { name: "Probe", needs: { products: [read, write] } }
+            product_filter "late" { label: "Late" fn find(text) { return null } }
+            test "shows and marks" fn() {
+              let p = shop.products.create({ name: "Probe marked", price: "1.00" })
+              assert shop.products.mark(p.id, "late") and shop.products.is_marked(p.id, "late")
+              assert "SAID" in json.text(view("card.html", {}))
+            }
+            OCS;
+        $made = $this->request('POST', '/addons/extensions', ['id' => 'probe', 'name' => 'Probe', 'files' => ['main.ocs' => str_replace('SAID', 'one', $script), 'templates/card.html' => '<p>one</p>']], nonce: true);
+        self::assertSame(201, $made->get_status(), (string) wp_json_encode($made->get_data()));
+        $said = $this->tests();
+        self::assertSame([true], array_column($said, 'ok'), 'a draft: ' . wp_json_encode($said));
+
+        $enabled = $this->request('POST', '/addons/extensions/probe/enable', ['grant' => ['products:read', 'products:write']], nonce: true);
+        self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
+        $said = $this->tests(['main.ocs' => str_replace(['SAID', '"late"'], ['two', '"later"'], $script), 'templates/card.html' => '<p>two</p>']);
+        self::assertSame([true], array_column($said, 'ok'), 'files sent over an enabled one: ' . wp_json_encode($said));
+    }
+
     public function testAnImportRowTakesEachStockModeItLists(): void
     {
         $rows = self::kernel()->container()->get(ProductRows::class);
@@ -249,13 +348,16 @@ final class PortableExtensionTestsTest extends RestTestCase
         return str_replace(['ADDRESS', 'OTHER'], [self::ADDRESS, (string) $this->other], self::PROBE);
     }
 
-    /** @param array<string, string> $files */
-    private function install(array $files): void
+    /**
+     * @param array<string, string> $files
+     * @param list<string>          $grant
+     */
+    private function install(array $files, array $grant = ['customers:read', 'orders:read']): void
     {
         $installed = $this->request('POST', '/addons/extensions', ['id' => 'probe', 'name' => 'Probe', 'files' => $files], nonce: true);
         self::assertSame(201, $installed->get_status(), (string) wp_json_encode($installed->get_data()));
         // Granted only what it declares: nothing it makes in its tests asks for more.
-        $enabled = $this->request('POST', '/addons/extensions/probe/enable', ['grant' => ['customers:read', 'orders:read']], nonce: true);
+        $enabled = $this->request('POST', '/addons/extensions/probe/enable', ['grant' => $grant], nonce: true);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
     }
 

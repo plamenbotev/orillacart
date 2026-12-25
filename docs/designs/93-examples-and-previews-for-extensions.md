@@ -86,7 +86,7 @@ Read-only is not enough: a preview answers whoever asked, and an assistant's ans
 | --- | --- |
 | The example's data | yes |
 | What the run itself made (a test's customers, products and orders) | yes |
-| The shop's own sample products (below), where the example gives none | yes |
+| The product mockups (below), where the example gives none | yes |
 | The shop's customers, orders, products and categories | no: only the example's |
 | The extension's stored records, fields and cached values | no: they start empty |
 | Its saved settings and secrets | no: only the example's |
@@ -96,14 +96,16 @@ Read-only is not enough: a preview answers whoever asked, and an assistant's ans
 cannot know of a shop that is closed as a whole: a trade shop behind a login, a members' plugin that hides pages. An
 exception for "what every visitor sees" would be wrong there, and it would make a test's result depend on the shop.
 
-**The sample products** are one fixed set the shop brings for `shop.catalog.list` and `shop.products`: an ordinary one, one
+**The product mockups** are one fixed set the shop brings for `shop.catalog.list` and `shop.products`: an ordinary one, one
 on sale, one with choices and prices from-to, one sold out, one on backorder, one whose price is hidden, one without a
 picture and one with a very long name. They have the fields and kinds a real answer has (a price as text, `physical`
 and `virtual`), and a contract test holds them to it. So an extension that lists products is previewed without writing
 an example, and meets at once the products that most often break one.
 
-This holds whatever a manager granted, for enabled extensions and new files alike. It is the list of what is allowed;
-any other read stops the run and says what to add to the example. A test then passes or fails the same in every shop.
+**So a run starts in an empty shop with the product mockups in its catalogue.** A search finds what the run made, a find of
+anything else answers null, and the extension's records are kept under a name of the run's own. This holds whatever a
+manager granted, for enabled extensions and new files alike. It is the list of what is allowed: a function of the
+shop's that does not say how it works in a test is refused. A test then passes or fails the same in every shop.
 
 What a run writes is rolled back. Mail, jobs and calls out are recorded, never made. A failed preview or test never
 counts towards stopping the extension that customers use, nor goes in its run log.
@@ -151,5 +153,5 @@ examples against a service's published description; a mock server.
 
 ## To find out while building
 
-- The run's own records starting empty: whether the run can go under a name of its own, or the stores need a mark.
-- How many tests in the examples and starter extensions lean on granted reads today; those get an example.
+- ~~The run's own records starting empty~~: they are kept under a name of the run's own, in a transaction rolled back.
+- ~~How many tests lean on granted reads today~~: none of the examples', starters' or samples' did.

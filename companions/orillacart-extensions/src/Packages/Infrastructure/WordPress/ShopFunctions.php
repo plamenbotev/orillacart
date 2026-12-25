@@ -6,7 +6,11 @@ namespace OrillaCartExtensions\Packages\Infrastructure\WordPress;
 
 use OrillaCart\Extension\Order\OrderQuery;
 use OrillaCart\Extension\Registry;
+use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
+use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
+use OrillaCartExtensions\Packages\Application\FilesUnderTest;
 use OrillaCartExtensions\Packages\Application\Host\HourlyQuota;
+use OrillaCartExtensions\Packages\Application\Host\MadeInTheTest;
 use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Application\Values;
 use OrillaCartExtensions\Scripting\Application\Context;
@@ -42,6 +46,8 @@ final readonly class ShopFunctions implements HostNamespace
         private \Closure $packages,
         private ClockInterface $clock,
         private ExtensionMarkup $markup,
+        private FilesUnderTest $tested,
+        private MadeInTheTest $inTests,
     ) {}
 
     /** @param array<mixed> $order */
@@ -80,7 +86,7 @@ final readonly class ShopFunctions implements HostNamespace
 
     public function functions(): array
     {
-        return [
+        return $this->inTests->saying([
             new HostFunction('shop.orders.search', function (Context $c, mixed $query = null): array {
                 $query = $query === null ? [] : self::map($query, 'shop.orders.search');
                 Values::only($query, ['status', 'text', 'customer_id', 'placed_from', 'placed_before', 'paid', 'test', 'limit', 'before'], 'shop.orders.search');
@@ -136,7 +142,7 @@ final readonly class ShopFunctions implements HostNamespace
             new HostFunction('shop.orders.quote', fn(Context $c, mixed $order): array => Values::orderQuote($this->placed(fn() => $this->registry()->orderCreation()->quote($this->orderRequest(self::map($order, 'shop.orders.quote'))))), 1, 1, 'shop.orders.quote({ …as shop.orders.create }): what the order would cost and how it could ship and be paid, nothing placed: { needs_shipping, shipping_options: [{ id, carrier, name, price, tax, total, to_pickup_point }], shipping_option, payments, subtotal, shipping, tax, total, currency }', 'orders:read', HostFunction::QUERY, writes: false),
             ...$this->catalog(),
             new HostFunction('shop.products.is_marked', fn(Context $c, mixed $productId, mixed $mark): bool => $this->mark($c, 'product_filter', $mark, fn() => $this->registry()->products()->isMarked(Ops::integer($productId), Values::text($mark))), 2, 2, 'shop.products.is_marked(product_id, filter_id): whether the product is under the filter', 'products:read', HostFunction::QUERY, writes: false),
-        ];
+        ]);
     }
 
     /**
@@ -159,7 +165,7 @@ final readonly class ShopFunctions implements HostNamespace
         };
         $own = static fn(\Closure $work, string $name): \Closure => static function (Context $c, mixed $id, mixed ...$rest) use ($work, $name): mixed {
             if (!$c->didMake('product', self::id($id))) {
-                throw new ScriptError(\sprintf('In a test, %s without its permission declared works on a product the test made (shop.products.create), not on product %s.', $name, Values::text($id)));
+                throw new ScriptError(\sprintf('In a test, %s works on a product the test made (shop.products.create), not on product %s.', $name, Values::text($id)));
             }
 
             return $work($c, $id, ...$rest);
@@ -203,8 +209,8 @@ final readonly class ShopFunctions implements HostNamespace
                 'own' => $own($testing, $name),
                 // Makes one of its own; the shop's are not the test's to replace.
                 'new' => static function (Context $c, mixed $made, mixed ...$rest) use ($testing, $name): mixed {
-                    if (\is_array($made) && isset($made['id'])) {
-                        throw new ScriptError(\sprintf('In a test, %s without its permission granted makes a new one: leave the id out.', $name));
+                    if (\is_array($made) && isset($made['id']) && !$c->didMake(MadeInTheTest::ATTRIBUTE_SET, Ops::integer($made['id']))) {
+                        throw new ScriptError(\sprintf('In a test, %s makes a new one: leave the id out.', $name));
                     }
 
                     return $testing($c, $made, ...$rest);
@@ -489,26 +495,25 @@ final readonly class ShopFunctions implements HostNamespace
         }
     }
 
-    /**
-     * @param \Closure(): bool $work
-     */
+    /** What the extension declares: the files its tests run over, else those that run. */
+    private function declared(string $extension): ?PackageManifest
+    {
+        $packages = ($this->packages)();
+        \assert($packages instanceof PackageService);
+
+        return $this->tested->manifest($extension) ?? array_find($packages->loaded(), static fn(LoadedPackage $loaded): bool => $loaded->slug === $extension)?->manifest;
+    }
+
     /**
      * Marks of one of the extension's own filters: another extension's or an add-on's filter is theirs to fill.
+     *
+     * @param \Closure(): bool $work
      */
     private function mark(Context $c, string $kind, mixed $filter, \Closure $work): bool
     {
         $id = Values::text($filter);
-        $own = [];
-        $packages = ($this->packages)();
-        \assert($packages instanceof PackageService);
-        foreach ($packages->loaded() as $loaded) {
-            if ($loaded->slug === $c->grant->extension) {
-                foreach ($loaded->manifest->ofKind($kind) as $declaration) {
-                    $own[] = $declaration['name'];
-                }
-            }
-        }
-        if (!\in_array($id, $own, true)) {
+        $own = $this->declared($c->grant->extension)?->ofKind($kind) ?? [];
+        if (!\in_array($id, array_column($own, 'name'), true)) {
             throw new ScriptError(\sprintf('"%s" is not one of the extension\'s filters: declare `%s "%s" { … }` to mark by it', $id, $kind, $id));
         }
         try {

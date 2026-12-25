@@ -27,6 +27,11 @@ final class OwnPlugin implements MainFile
         return $this->file;
     }
 
+    public function address(string $path): string
+    {
+        return plugins_url($path, $this->file);
+    }
+
     public function path(string $relative): string
     {
         return \dirname($this->file) . '/' . $relative;

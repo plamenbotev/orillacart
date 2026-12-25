@@ -9,4 +9,7 @@ interface MainFile
 {
     /** The full path of its main file. */
     public function file(): string;
+
+    /** The address of one of the files it comes with. */
+    public function address(string $path): string;
 }

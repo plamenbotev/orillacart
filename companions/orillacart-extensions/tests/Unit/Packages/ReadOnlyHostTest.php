@@ -14,6 +14,7 @@ use OrillaCartExtensions\Scripting\Application\Host\HostNamespace;
 use OrillaCartExtensions\Scripting\Application\HostCatalog;
 use OrillaCartExtensions\Scripting\Application\Scripts;
 use OrillaCartExtensions\Scripting\Application\ScriptTests;
+use OrillaCartExtensions\Tests\Fixtures\Packages\ShopInTests;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
 
@@ -51,8 +52,15 @@ final class ReadOnlyHostTest extends TestCase
             \assert(class_exists($class));
             $host = new \ReflectionClass($class)->newInstanceWithoutConstructor();
             \assert($host instanceof HostNamespace);
+            if (property_exists($host, 'inTests')) {
+                new \ReflectionProperty($host, 'inTests')->setValue($host, ShopInTests::with());
+            }
             foreach ($host->functions() as $function) {
                 self::assertNotNull($function->writes, \sprintf('%s says whether it writes', $function->name));
+                // The tests answer http themselves (ScriptTests); anything else that takes a permission has its own answer for them.
+                if ($function->needs !== null && $function->counts !== HostFunction::HTTP) {
+                    self::assertNotNull($function->madeInTests ?? $function->inTests, \sprintf('%s says how it works in a test, which reaches nothing of the shop\'s', $function->name));
+                }
                 if ($function->writes) {
                     $writing[] = $function->name;
                 }

@@ -205,8 +205,10 @@ decides `heavy`, and the template only prints.
 
 ## Testing code that reads
 
-A test runs against the shop it runs on. A test that names product 137 passes on one shop and fails on every
-other. There are two honest ways to test reading code, and you have met both:
+A test starts in an empty shop: `shop.products.find(137)` is `null` there, though your shop has a product 137. So a
+test passes or fails the same in every shop, and shows nobody your customers. (`shop.catalog.list` is the one that
+is not empty: it lists eight made-up products, the *product mockups*.) There are two ways to give reading code
+something to read, and you have met both:
 
 **Make what you need** (Lesson 8). The test creates a product, reads it back, and all of it is undone:
 

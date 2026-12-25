@@ -7,6 +7,7 @@ namespace OrillaCartExtensions\Packages\Infrastructure\WordPress;
 use OrillaCart\Extension\Cart\CartRefused;
 use OrillaCart\Extension\Cart\ShopperCart;
 use OrillaCart\Extension\Registry;
+use OrillaCartExtensions\Packages\Application\Host\MadeInTheTest;
 use OrillaCartExtensions\Packages\Application\Values;
 use OrillaCartExtensions\Scripting\Application\Context;
 use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
@@ -30,6 +31,7 @@ final readonly class CartFunctions implements HostNamespace
     public function __construct(
         #[AutowireServiceClosure(Registry::class)]
         private \Closure $registry,
+        private MadeInTheTest $inTests,
     ) {
         /** @var \WeakMap<Context, ShopperCart> $tried */
         $tried = new \WeakMap();
@@ -38,7 +40,7 @@ final readonly class CartFunctions implements HostNamespace
 
     public function functions(): array
     {
-        return [
+        return $this->inTests->saying([
             $this->function('shop.cart.show', static fn(ShopperCart $cart): array => Values::shownCart($cart->show()), 0, 'shop.cart.show(): the cart of the shopper whose page calls the route: { items, subtotal, currency, orderable, lines[{ id, type (product | given | add_on), product_id, variation_id, sku, name, quantity, unit_price, total, changeable, removable, problem }] }. shop.cart works in a route that is no GET, called by orillacart.api() or the shop\'s own script', false),
             $this->function('shop.cart.add', static function (ShopperCart $cart, array $given): array {
                 $item = $given[0] ?? null;
@@ -51,7 +53,7 @@ final readonly class CartFunctions implements HostNamespace
             }, 1, 'shop.cart.add({ product_id, quantity, option_ids, bundle_choices }): puts a product in the cart at the shop\'s price, as its button does, and answers the cart as show() does; what the shop refuses (sold out, a cart rule, a product with questions of its own) fails with the words for the shopper. The page draws its cart anew by itself'),
             $this->function('shop.cart.change', static fn(ShopperCart $cart, array $given): array => Values::shownCart($cart->change(Ops::integer($given[0] ?? null), Ops::integer($given[1] ?? null))), 2, 'shop.cart.change(line_id, quantity): how many of a line the shopper has from now on, 0 to take it out; answers the cart, and refuses as add() does'),
             $this->function('shop.cart.remove', static fn(ShopperCart $cart, array $given): array => Values::shownCart($cart->change(Ops::integer($given[0] ?? null), 0)), 1, 'shop.cart.remove(line_id): takes a line out of the cart; answers the cart'),
-        ];
+        ]);
     }
 
     /** @param \Closure(ShopperCart, list<mixed>): array<string, mixed> $work what it does with the arguments it is given */

@@ -226,7 +226,7 @@ final class ScriptTestsTest extends TestCase
         $made = [];
         $catalog = HostCatalog::of([
             ...new Builtins()->functions(),
-            new HostFunction('shop.things.create', static fn(Context $c, mixed $name): string => throw new \LogicException('the live function never runs in a test'), 1, 1, '', 'things:create', HostFunction::QUERY, static fn(Context $c, string $name): string => 'declared ' . $name, writes: true, madeInTests: static function (Context $c, string $name) use (&$made): string {
+            new HostFunction('shop.things.create', static fn(Context $c, mixed $name): string => throw new \LogicException('the live function never runs in a test'), 1, 1, '', 'things:create', HostFunction::QUERY, writes: true, madeInTests: static function (Context $c, string $name) use (&$made): string {
                 $made[] = $name;
 
                 return 'made ' . $name;
@@ -254,14 +254,11 @@ final class ScriptTestsTest extends TestCase
             extension "maker" { name: "Maker", needs: { things: create } }
 
             test "makes" fn() {
-              assert shop.things.create("mug") == "declared mug"
+              assert shop.things.create("mug") == "made mug"
             }
             OCS;
-        $results = new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock())->run($declared . "\n", 'maker_declared', new Grant('maker', ['things:create']), \OrillaCartExtensions\Scripting\Application\Dto\TestRun::plain()->declaring(['things:create']));
-        self::assertTrue($results[0]->ok, (string) $results[0]->message);
-        // Declared and not granted, it is the extension's word alone: the stand-in answers, which touches only what the test made.
-        $results = new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock())->run(str_replace('declared mug', 'made mug', $declared) . "\n", 'maker_ungranted', new Grant('maker'), \OrillaCartExtensions\Scripting\Application\Dto\TestRun::plain()->declaring(['things:create']));
-        self::assertTrue($results[0]->ok, (string) $results[0]->message);
+        $results = new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock())->run($declared . "\n", 'maker_declared', new Grant('maker', ['things:create']));
+        self::assertTrue($results[0]->ok, 'declared and granted, it is still the stand-in: ' . $results[0]->message);
 
         $outside = <<<'OCS'
             extension "maker" { name: "Maker" }
@@ -276,7 +273,7 @@ final class ScriptTestsTest extends TestCase
         self::assertCount(1, $findings, 'outside a test\'s body it takes its permission');
         self::assertStringContainsString('"shop.things.create" needs the permission "things:create"', $findings[0]->message);
     }
-    public function testTheShopsReadsAnswerFromTheTestsMapAndWritesStayReal(): void
+    public function testTheShopsReadsAnswerFromTheTestsMap(): void
     {
         $real = [];
         $catalog = HostCatalog::of([
@@ -287,7 +284,7 @@ final class ScriptTestsTest extends TestCase
                 return null;
             }, 1, 1, '', 'customers:read', HostFunction::QUERY, writes: false),
             new HostFunction('shop.products.search', static fn(Context $c, mixed $query = null): array => [], 0, 1, '', 'products:read', HostFunction::QUERY, writes: false),
-            new HostFunction('shop.orders.find', static fn(Context $c, mixed $number): array => ['number' => $number, 'real' => true], 1, 1, '', 'orders:read', HostFunction::QUERY, writes: false),
+            new HostFunction('shop.orders.find', static fn(Context $c, mixed $number): never => throw new \LogicException('The shop\'s order was read.'), 1, 1, '', 'orders:read', HostFunction::QUERY, static fn(Context $c, mixed $number): array => ['number' => $number, 'made' => true], writes: false),
             new HostFunction('shop.orders.mark', static fn(Context $c, mixed $number, mixed $mark): bool => true, 2, 2, '', 'orders:write', HostFunction::QUERY, writes: true),
             new HostFunction('objects.*.find', static fn(Context $c, string $type, mixed $id): ?array => null, 1, 1, '', null, HostFunction::QUERY, writes: false),
         ]);
@@ -309,7 +306,7 @@ final class ScriptTestsTest extends TestCase
               assert shop.customers.find(3) == null, "any other call"
               let found = shop.products.search({ sku: "MUG-1" })
               assert found.products[0].price == money("12.50"), "an amount is money"
-              assert shop.orders.find(5).real, "what the map does not name is the shop's"
+              assert shop.orders.find(5).made, "what the map does not name is what the test made"
               assert objects.ticket.find(9).subject == "Late", "the extension's own records too"
               assert objects.note.find(9) == null, "another kind is the real store's"
             }
@@ -328,7 +325,7 @@ final class ScriptTestsTest extends TestCase
             OCS;
         self::assertSame([], $scripts->compile($source, 'trade')->findings);
 
-        $results = new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock())->run($source . "\n", 'trade_tests', new Grant('trade', ['customers:read', 'products:read', 'orders:read', 'orders:write']), \OrillaCartExtensions\Scripting\Application\Dto\TestRun::plain()->declaring(['customers:read', 'products:read', 'orders:read', 'orders:write']));
+        $results = new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock())->run($source . "\n", 'trade_tests', new Grant('trade', ['customers:read', 'products:read', 'orders:read', 'orders:write']));
 
         self::assertTrue($results[0]->ok, (string) $results[0]->message);
         self::assertSame([], $real, 'the mocked function never reached the shop');
