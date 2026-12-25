@@ -4,7 +4,7 @@
 import { attach, tell } from '../channel';
 import { acts } from '../events';
 import type { FrameMessage } from '../protocol';
-import { attachToShop, OPEN_MINI_CART, siteUrl } from '../shop';
+import { attachToShop, OPEN_MINI_CART, siteUrl, type Site } from '../shop';
 
 jest.mock( '../channel', () => ( {
 	...jest.requireActual( '../channel' ),
@@ -12,7 +12,8 @@ jest.mock( '../channel', () => ( {
 	tell: jest.fn(),
 } ) );
 
-const SITE = {
+const SITE: Site = {
+	keeps: 'always',
 	sheets: [],
 	home: 'http://localhost/shop/',
 	closed: [
@@ -80,6 +81,7 @@ describe( 'a frame of the shop', () => {
 				readsCart: true,
 				product: 7,
 				onCheckout: false,
+				keeps: true,
 			},
 			shop,
 			SITE
@@ -101,6 +103,7 @@ describe( 'a frame of the shop', () => {
 				readsCart: false,
 				product: null,
 				onCheckout: true,
+				keeps: false,
 			},
 			shop,
 			SITE
@@ -298,12 +301,26 @@ describe( 'a frame of the shop', () => {
 				readsCart: false,
 				product: null,
 				onCheckout,
+				keeps: false,
 			},
 			shop,
 			SITE
 		);
 		return jest.mocked( attach ).mock.lastCall![ 0 ];
 	};
+
+	it( 'takes away what stood in its place once it shows, and nothing else', () => {
+		const { fitted } = jest.mocked( attach ).mock.lastCall![ 0 ];
+		element.insertAdjacentHTML( 'beforebegin', '<p>Another part</p>' );
+		fitted?.();
+		expect( document.querySelector( 'p' ) ).not.toBeNull();
+		element.insertAdjacentHTML(
+			'beforebegin',
+			'<div data-orillacart-meanwhile>Plain</div>'
+		);
+		fitted?.();
+		expect( document.body.textContent ).toBe( 'Another part' );
+	} );
 
 	it( 'leads from the checkout to no other site, only to an address to write to or call', async () => {
 		const { answer } = another( 'gifts', true );
@@ -320,6 +337,25 @@ describe( 'a frame of the shop', () => {
 		expect( document.querySelector( 'dialog' )?.textContent ).toContain(
 			'tel:+359888123456'
 		);
+	} );
+
+	it( 'keeps a value where it was granted, and leaves it be on the checkout', async () => {
+		window.localStorage.clear();
+		expect( await ask( 'keep', { name: 'size', value: 'L' } ) ).toBe(
+			true
+		);
+		const asks = ( on: ReturnType< typeof another >, kind: string ) =>
+			on.answer( {
+				kind,
+				payload: { name: 'size', value: 'M' },
+			} as unknown as FrameMessage );
+		await expect( asks( another( 'gifts' ), 'keep' ) ).rejects.toThrow(
+			'needs: { browser: keep }'
+		);
+		const paying = another( 'gifts', true );
+		expect( await asks( paying, 'kept' ) ).toBeNull();
+		expect( await asks( paying, 'keep' ) ).toBe( false );
+		expect( await ask( 'kept', { name: 'size' } ) ).toBe( 'L' );
 	} );
 
 	it( "tells the extension's other frames, and no one else's, a few at a time", async () => {

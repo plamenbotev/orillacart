@@ -62,6 +62,8 @@ describe( "a preview's frame", () => {
 		'copy',
 		'save',
 		'frames.tell',
+		'keep',
+		'kept',
 		'media',
 		'block.set',
 		'unheard.of',

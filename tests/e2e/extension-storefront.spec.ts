@@ -9,12 +9,13 @@ import { framed, remove, setUpShop, tearDownShop, type Shop } from './shop';
 const SCRIPT = `
 extension "gifts" {
   name: "Gifts"
-  needs: { assets: serve, cart: read, embed: ["player.example"] }
+  needs: { assets: serve, cart: read, browser: keep, embed: ["player.example"] }
 }
 route POST "/wrap" { who: public } fn(request) { return { paper: request.body.paper ~ " paper" } }
 slot "product_after_details" { template: "gift.html", assets: ["gift.js", "gift.css"] } fn(context) { return { id: context.arguments[0] } }
 site_block "gift" { title: "E2E Gift", template: "gift.html", assets: ["gift.js"], theme: false; fn render(settings) { return { id: 0 } } }
 site_block "pair" { title: "E2E Pair", template: "pair.html", assets: ["pair.js"]; fn render(settings) { return {} } }
+site_block "slow" { title: "E2E Slow", template: "slow.html", assets: ["slow.js"], height: 260, meanwhile: "plain.html"; fn render(settings) { return { paper: "Gold" } } }
 site_block "film" { title: "E2E Film", template: "film.html", assets: ["film.js"]; fn render(settings) { return {} } }
 `;
 
@@ -116,6 +117,7 @@ let paying: number;
 let plain: number;
 let film: number;
 let pair: number;
+let slow: number;
 
 test.beforeAll( async ( { requestUtils } ) => {
 	shop = await setUpShop( requestUtils );
@@ -135,6 +137,11 @@ test.beforeAll( async ( { requestUtils } ) => {
 					'<p id="out">Gift for {{ id }}</p><p id="known"></p><form id="wrap"><input name="paper" aria-label="Paper" required><button>Wrap</button></form><button id="add">Add two</button><button id="admin">Admin</button><a href="{{ cart }}">Cart</a><div style="height:400px"></div>',
 				'templates/pair.html': PAIR,
 				'assets/pair.js': PAIR_CODE,
+				'templates/plain.html': '<p>Papers: {{ paper }}</p>',
+				'templates/slow.html': '<div id="root"></div>',
+				'assets/slow.js':
+					'document.getElementById("root").innerHTML = "<p style=height:200px>Choose a paper</p><p id=size></p>";' +
+					'orillacart.kept("size").then(async (was) => { const now = await orillacart.keep("size", "L"); document.getElementById("size").textContent = was + " " + now; });',
 				'templates/film.html': FILM,
 				'assets/film.js': FILM_CODE,
 				'assets/gift.js': CODE,
@@ -145,7 +152,14 @@ test.beforeAll( async ( { requestUtils } ) => {
 	await requestUtils.rest( {
 		path: '/orillacart/v1/addons/extensions/gifts/enable',
 		method: 'POST',
-		data: { grant: [ 'assets', 'cart:read', 'embed:player.example' ] },
+		data: {
+			grant: [
+				'assets',
+				'cart:read',
+				'browser:keep',
+				'embed:player.example',
+			],
+		},
 	} );
 	const page = await requestUtils.rest< { id: number } >( {
 		path: '/wp/v2/pages',
@@ -189,6 +203,16 @@ test.beforeAll( async ( { requestUtils } ) => {
 		},
 	} );
 	pair = two.id;
+	const late = await requestUtils.rest< { id: number } >( {
+		path: '/wp/v2/pages',
+		method: 'POST',
+		data: {
+			title: 'E2E Slow',
+			status: 'publish',
+			content: '<!-- wp:orillacart-addon/slow /-->',
+		},
+	} );
+	slow = late.id;
 } );
 
 test.afterAll( async ( { requestUtils } ) => {
@@ -196,6 +220,7 @@ test.afterAll( async ( { requestUtils } ) => {
 	await remove( requestUtils, `/wp/v2/pages/${ plain }?force=true` );
 	await remove( requestUtils, `/wp/v2/pages/${ film }?force=true` );
 	await remove( requestUtils, `/wp/v2/pages/${ pair }?force=true` );
+	await remove( requestUtils, `/wp/v2/pages/${ slow }?force=true` );
 	await remove( requestUtils, '/orillacart/v1/addons/extensions/gifts' );
 	await tearDownShop( requestUtils );
 } );
@@ -335,6 +360,61 @@ test( 'a frame says what is wrong with a field, saves a file, asks before it lea
 	await expect( ( await opening ).getByText( 'The way' ) ).toBeVisible();
 	await expect( question ).toHaveCount( 0 );
 	await expect( page ).toHaveURL( /e2e-pair/ );
+} );
+
+test( 'plain HTML keeps the place of a frame until its script ran', async ( {
+	page,
+} ) => {
+	let come = (): void => undefined;
+	const waited = new Promise< void >( ( resolve ) => {
+		come = resolve;
+	} );
+	await page.route( /\/gifts\/slow-[0-9a-f]{12}\.js$/, async ( route ) => {
+		await waited;
+		await route.continue();
+	} );
+	await page.goto( `/?page_id=${ slow }` );
+	const meanwhile = page.getByText( 'Papers: Gold' );
+	await expect( meanwhile ).toBeVisible();
+	const element = page.locator( FRAME );
+	expect( ( await element.boundingBox() )?.height ).toBe( 0 );
+	expect(
+		( await page.locator( '[data-orillacart-meanwhile]' ).boundingBox() )
+			?.height
+	).toBeCloseTo( 260, 1 );
+	come();
+	await expect( framed( page ).getByText( 'Choose a paper' ) ).toBeVisible();
+	await expect( meanwhile ).toHaveCount( 0 );
+	await expect
+		.poll( async () => ( await element.boundingBox() )?.height ?? 0 )
+		.toBeGreaterThan( 190 );
+} );
+
+test( 'a frame remembers a value where the owner lets it', async ( {
+	page,
+	requestUtils,
+} ) => {
+	const choose = ( keep: string ) =>
+		requestUtils.rest( {
+			path: '/orillacart/v1/addons/extensions/shopper-values',
+			method: 'PUT',
+			data: { keep },
+		} );
+	const says = async ( text: string ) => {
+		await page.goto( `/?page_id=${ slow }` );
+		await expect( framed( page ).locator( '#size' ) ).toHaveText( text );
+	};
+	try {
+		// Nobody here was asked by a cookie notice.
+		await choose( 'agreed' );
+		await says( 'null false' );
+		await says( 'null false' );
+		await choose( 'always' );
+		await says( 'null true' );
+		await says( 'L true' );
+	} finally {
+		await choose( 'agreed' );
+	}
 } );
 
 test( 'a frame copies a text after a click', async ( {

@@ -8,7 +8,7 @@ defined('WP_UNINSTALL_PLUGIN') || exit;
 // what they keep stay in the shop's tables, so installed again it goes on where it was.
 (static function (): void {
     $forget = static function (): void {
-        foreach (['orillacart_extensions_build', 'orillacart_extensions_running', 'orillacart_extensions_mark', 'orillacart_extension_captures'] as $option) {
+        foreach (['orillacart_extensions_build', 'orillacart_extensions_running', 'orillacart_extensions_mark', 'orillacart_extension_captures', 'orillacart_extension_shopper_values'] as $option) {
             delete_option($option);
         }
         foreach (['orillacart_extensions_not_ready', 'orillacart_extension_files_check'] as $transient) {

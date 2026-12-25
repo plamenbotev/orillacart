@@ -204,6 +204,13 @@ function start( begin: Start ): void {
 			const data = await new Blob( [ content ] ).arrayBuffer();
 			await ask( { kind: 'save', payload: { name, data } } );
 		},
+		// On the storefront, with needs: { browser: keep }: a small value kept in the shopper's browser, whether it is; null
+		// forgets it.
+		keep: ( name: string, value: unknown ): Promise< boolean > =>
+			ask( { kind: 'keep', payload: { name, value } } ),
+		// The value kept, or null.
+		kept: ( name: string ): Promise< unknown > =>
+			ask( { kind: 'kept', payload: { name } } ),
 		frames: {
 			// Tells the extension's other frames on the page, as 'orillacart:told'; answers how many there are.
 			tell: ( data: unknown ): Promise< number > =>
@@ -253,6 +260,8 @@ function start( begin: Start ): void {
 		);
 		drawnIn.readyState = 'complete';
 		own.window.dispatchEvent( new own.window.Event( 'load' ) );
+		own.flush();
+		send( { ran: true } );
 	} );
 }
 

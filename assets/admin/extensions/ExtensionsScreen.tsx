@@ -77,6 +77,7 @@ import {
 	type RunResult,
 	type TestResult,
 } from './api';
+import { ShopperValuesSection } from './ShopperValuesSection';
 import { PreviewModal } from './PreviewModal';
 import { CodeEditor } from './editor/CodeEditor';
 import { Debugger } from './editor/Debugger';
@@ -273,6 +274,9 @@ export function ExtensionsScreen() {
 					/>
 				</Section>
 			) }
+			{ extensions?.some( ( { needs } ) =>
+				needs.includes( 'browser:keep' )
+			) && <ShopperValuesSection onError={ setError } /> }
 		</Page>
 	);
 }

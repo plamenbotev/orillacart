@@ -171,7 +171,9 @@
             "beside",
             "template",
             "assets",
-            "theme"
+            "theme",
+            "height",
+            "meanwhile"
         ],
         "blocks": [],
         "functions": [
@@ -188,7 +190,9 @@
             "editor",
             "template",
             "assets",
-            "theme"
+            "theme",
+            "height",
+            "meanwhile"
         ],
         "blocks": [],
         "functions": [
@@ -248,7 +252,9 @@
             "template",
             "title",
             "assets",
-            "theme"
+            "theme",
+            "height",
+            "meanwhile"
         ],
         "blocks": [],
         "functions": []
@@ -267,7 +273,9 @@
         "options": [
             "template",
             "assets",
-            "theme"
+            "theme",
+            "height",
+            "meanwhile"
         ],
         "blocks": [],
         "functions": []

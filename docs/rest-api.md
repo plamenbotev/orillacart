@@ -244,6 +244,18 @@ The script language's reference for whoever writes an extension: every host func
 
 - Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
 
+### `GET /addons/extensions/shopper-values`
+
+What extensions may keep in shoppers' browsers.
+
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
+
+### `PUT /addons/extensions/shopper-values`
+
+Chooses what extensions may keep in shoppers' browsers.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+
 ### `POST /addons/extensions/upload`
 
 Installs an extension from a zip of its files, sent as the form's field "file": the .ocs scripts, templates/….html and .md files, at the zip's root or in one folder, with an optional extension.json (the id, name, version and translations an export writes). It is a draft. An installed one with the zip's id is replaced only through POST /addons/extensions/{id}/upload. Answers the extension and the zip's files that are not an extension's, which were left out.

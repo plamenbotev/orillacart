@@ -19,6 +19,7 @@ import {
 	type FrameMessage,
 	type ShownCart,
 } from './protocol';
+import { keep, kept, type Keeps } from './kept';
 import { copy, leave, outside, save } from './reach';
 import { onSchemeChange, themeFonts, themeValues, wearing } from './theme';
 
@@ -32,7 +33,12 @@ export type Shop = NonNullable< Window[ 'orillacart' ] >;
  * The site's address, the parts of it a frame does not open (the admin and the login page), and the theme's
  * stylesheets for content outside its own pages.
  */
-export type Site = { home: string; closed: string[]; sheets: string[] };
+export type Site = {
+	home: string;
+	closed: string[];
+	sheets: string[];
+	keeps: Keeps;
+};
 
 export type ShopFrame = {
 	element: HTMLIFrameElement;
@@ -46,6 +52,8 @@ export type ShopFrame = {
 	fillsCart: boolean;
 	/** Whether it may read the cart: an extension granted `cart: read` or `cart: change`. */
 	readsCart: boolean;
+	/** Whether it may keep values in the browser: an extension granted `browser: keep`. */
+	keeps: boolean;
 	/** The product whose page it is on. */
 	product: number | null;
 	/** On the checkout it leads to no other site. */
@@ -275,6 +283,27 @@ async function answer(
 			window.location.assign( url );
 			return null;
 		}
+		case 'keep':
+		case 'kept': {
+			// Never on the checkout, where a script written for every page is told so.
+			if ( frame.onCheckout ) {
+				return message.kind === 'kept' ? null : false;
+			}
+			if ( ! frame.keeps ) {
+				throw new Error(
+					'A frame keeps values only with needs: { browser: keep }.'
+				);
+			}
+			if ( message.kind === 'kept' ) {
+				return kept(
+					frame.extension,
+					site.keeps,
+					message.payload?.name
+				);
+			}
+			const { name, value } = message.payload ?? {};
+			return keep( frame.extension, site.keeps, name, value );
+		}
 		case 'copy':
 			return copy( message.payload?.text );
 		case 'save':
@@ -301,6 +330,13 @@ export function attachToShop(
 	const framed: Framed = {
 		element: frame.element,
 		page: frame.themed ? wearing( frame.page, site.sheets ) : frame.page,
+		// It shows now: what stood in its place goes (PLAN 1424).
+		fitted: () => {
+			const before = frame.element.previousElementSibling;
+			if ( before?.matches( '[data-orillacart-meanwhile]' ) ) {
+				before.remove();
+			}
+		},
 		answer: ( message ) => answer( framed, frame, message, shop, site ),
 		failed: ( failed ) =>
 			void shop.api( 'POST', failuresOf( frame.extension ), failed ),

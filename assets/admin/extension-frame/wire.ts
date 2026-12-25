@@ -95,6 +95,8 @@ export type FromWorker =
 	| { ask: number; request: Request | LocalRequest }
 	/** What a canvas shows: a copy of the worker's own (canvas.ts). */
 	| { show: number; picture: ImageBitmap }
+	/** The scripts ran, and what they drew at once is sent. */
+	| { ran: true }
 	/** A mistake in the extension's script, a promise that failed with nobody to hear included. */
 	| { failed: { text: string; stack: string } };
 

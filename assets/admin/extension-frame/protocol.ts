@@ -145,6 +145,8 @@ export type Request =
 	| { kind: 'cart.add'; payload: CartItem }
 	| { kind: 'cart.open'; payload: null }
 	| { kind: 'cart.show'; payload: null }
+	| { kind: 'keep'; payload: { name: string; value: unknown } }
+	| { kind: 'kept'; payload: { name: string } }
 	| { kind: 'copy'; payload: { text: string } }
 	| { kind: 'save'; payload: { name: string; data: ArrayBuffer } }
 	| { kind: 'frames.tell'; payload: { data: unknown } }

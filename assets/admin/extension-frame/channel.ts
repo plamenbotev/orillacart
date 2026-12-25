@@ -32,6 +32,8 @@ export type Framed = {
 	greet?: () => FromPage;
 	/** Called once the frame said hello. */
 	greeted?: () => void;
+	/** Called when the frame says how tall it is. */
+	fitted?: () => void;
 	/** Hears of a mistake in the extension's script. */
 	failed?: ( failed: Failed ) => void;
 	/** Called when Escape is pressed in the frame, where the page hears no key. */
@@ -304,6 +306,7 @@ function handle(
 		if ( Number.isFinite( height ) && height > 0 ) {
 			frame.element.style.height = `${ Math.min( TALLEST, height ) }px`;
 			placed.get( frame )?.fit();
+			frame.fitted?.();
 		}
 		return;
 	}

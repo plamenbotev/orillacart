@@ -6,6 +6,7 @@ namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Markup\Markup;
 use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
+use OrillaCartExtensions\Packages\Application\Dto\ShownFrame;
 use OrillaCartExtensions\Scripting\Application\Views;
 use OrillaCartExtensions\Scripting\Domain\Ops;
 
@@ -111,7 +112,17 @@ final readonly class ShownViews
         $files = self::files($declaration);
         if ($files !== []) {
             $title = $declaration['props']['title'] ?? null;
-            $html = $this->frames->shown($loaded->slug, $html, \is_string($title) && trim($title) !== '' ? $loaded->word($title) : $loaded->name, $loaded->name, $files, ($declaration['props']['theme'] ?? true) !== false);
+            $height = $declaration['props']['height'] ?? null;
+            $meanwhile = $declaration['props']['meanwhile'] ?? null;
+            $html = $this->frames->shown($loaded->slug, new ShownFrame(
+                $html,
+                \is_string($title) && trim($title) !== '' ? $loaded->word($title) : $loaded->name,
+                $loaded->name,
+                $files,
+                ($declaration['props']['theme'] ?? true) !== false,
+                \is_int($height) ? $height : null,
+                \is_string($meanwhile) ? $this->views->render($loaded->slug, $meanwhile, $data) : '',
+            ));
         }
 
         return ExtensionBox::around($html, $loaded->slug);

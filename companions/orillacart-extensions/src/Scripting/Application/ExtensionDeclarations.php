@@ -53,15 +53,15 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'product_filter' => ['name' => true, 'props' => ['label'], 'functions' => ['find' => 1]],
         'home' => ['name' => true, 'props' => [], 'functions' => ['tiles' => 0, 'needs_you' => 0]],
         'assistant_tool' => ['name' => true, 'props' => ['title', 'description', 'input', 'read_only', 'risk', 'right'], 'functions' => ['run' => 2], 'required' => ['run']],
-        'product_block' => ['name' => true, 'props' => ['title', 'description', 'beside', 'template', 'assets', 'theme'], 'functions' => ['render' => 2], 'required' => ['render']],
-        'site_block' => ['name' => true, 'props' => ['title', 'description', 'beside', 'settings', 'inner', 'editor', 'template', 'assets', 'theme'], 'functions' => ['render' => 2], 'required' => ['render']],
+        'product_block' => ['name' => true, 'props' => ['title', 'description', 'beside', 'template', 'assets', 'theme', 'height', 'meanwhile'], 'functions' => ['render' => 2], 'required' => ['render']],
+        'site_block' => ['name' => true, 'props' => ['title', 'description', 'beside', 'settings', 'inner', 'editor', 'template', 'assets', 'theme', 'height', 'meanwhile'], 'functions' => ['render' => 2], 'required' => ['render']],
         'pattern' => ['name' => true, 'props' => ['title', 'description', 'categories', 'file']],
         'email_part' => ['name' => true, 'props' => ['title', 'description', 'about'], 'functions' => ['pieces' => 1], 'required' => ['pieces']],
         'mailing_list' => ['name' => true, 'props' => ['name'], 'functions' => ['subscribe' => 1, 'unsubscribe' => 1, 'forget' => 1], 'required' => ['subscribe', 'unsubscribe']],
         'route' => ['name' => true, 'props' => ['who', 'tool', 'title', 'description', 'input', 'risk', 'limit', 'cache', 'right', 'headers'], 'handler' => 1, 'handler_required' => true],
-        'page' => ['name' => true, 'props' => ['template', 'title', 'assets', 'theme'], 'handler' => 1, 'handler_required' => true],
+        'page' => ['name' => true, 'props' => ['template', 'title', 'assets', 'theme', 'height', 'meanwhile'], 'handler' => 1, 'handler_required' => true],
         'admin_page' => ['name' => true, 'props' => ['title', 'template', 'right', 'assets'], 'handler' => 1, 'handler_required' => true],
-        'slot' => ['name' => true, 'props' => ['template', 'assets', 'theme'], 'handler' => 1],
+        'slot' => ['name' => true, 'props' => ['template', 'assets', 'theme', 'height', 'meanwhile'], 'handler' => 1],
         'object' => ['name' => true, 'props' => ['fields', 'index']],
         'fields' => ['name' => false, 'props' => ['*']],
         'on' => ['name' => false, 'props' => [], 'handler' => 1, 'handler_required' => true],
@@ -72,6 +72,8 @@ final readonly class ExtensionDeclarations implements DeclarationRules
     ];
 
     /** The slots a frame may show in: not the one before the order button, the account's or the receipt's (design 83). */
+    /** The tallest place a frame may keep (assets/admin/extension-frame/channel.ts lets one that shows grow further). */
+    private const int TALLEST = 4000;
     private const array FRAMED_SLOTS = ['product_before_form', 'product_after_form', 'product_after_details', 'cart_before', 'cart_after_totals', 'cart_after', 'checkout_before_details', 'checkout_after_details', 'checkout_after_billing', 'checkout_after_shipping'];
 
     /**
@@ -91,6 +93,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'checkout' => ['show'],
         'email' => ['send'],
         'assets' => ['serve'],
+        'browser' => ['keep'],
         'http' => null,
         'embed' => null,
         'embed_forms' => null,
@@ -303,10 +306,12 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         }
         // A page's, an admin page's, a slot's or a block's template is one of the extension's own: its name is checked as
         // the shop will use it (ViewParser::PATH), so a name that climbs out of its folder is refused here.
-        if (\in_array($declaration->kind, ['page', 'admin_page', 'slot', 'product_block', 'site_block'], true) && isset($declaration->props['template'])) {
-            $template = $declaration->props['template'];
-            if (!$template instanceof Str || preg_match(ViewParser::PATH, ltrim($template->value, '/')) !== 1) {
-                $findings[] = self::finding($template, \sprintf('%s: template is a path in the extension\'s templates folder in quotes, such as "card.html" (lowercase letters, digits, _, ., - and /, no ".." and no "./")', $label));
+        if (\in_array($declaration->kind, ['page', 'admin_page', 'slot', 'product_block', 'site_block'], true)) {
+            foreach (['template', 'meanwhile'] as $prop) {
+                $template = $declaration->props[$prop] ?? null;
+                if ($template !== null && (!$template instanceof Str || preg_match(ViewParser::PATH, ltrim($template->value, '/')) !== 1)) {
+                    $findings[] = self::finding($template, \sprintf('%s: %s is a path in the extension\'s templates folder in quotes, such as "card.html" (lowercase letters, digits, _, ., - and /, no ".." and no "./")', $label, $prop));
+                }
             }
         }
         if ($declaration->kind === 'email_part' && self::recordsOf($declaration) === null) {
@@ -368,6 +373,11 @@ final readonly class ExtensionDeclarations implements DeclarationRules
                 return [self::finding($theme, \sprintf('%s: theme is for a frame, which names assets: what shows in the page wears the theme always', $label))];
             }
         }
+        foreach (['height', 'meanwhile'] as $waits) {
+            if ($files === null && isset($declaration->props[$waits]) && \in_array($waits, self::KINDS[$declaration->kind]['props'] ?? [], true)) {
+                return [self::finding($declaration->props[$waits], \sprintf('%s: %s is for a frame, which names assets: what shows in the page is there at once', $label, $waits))];
+            }
+        }
         if ($files === null || !\in_array('assets', self::KINDS[$declaration->kind]['props'] ?? [], true)) {
             return [];
         }
@@ -377,6 +387,10 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         $findings = [];
         if (!isset($declaration->props['template'])) {
             $findings[] = self::finding($files, \sprintf('%s: what names assets shows in a frame, which begins as a template: add template: "….html"', $label));
+        }
+        $height = $declaration->props['height'] ?? null;
+        if ($height !== null && !($height instanceof Literal && \is_int($height->value) && $height->value >= 1 && $height->value <= self::TALLEST)) {
+            $findings[] = self::finding($height, \sprintf('%s: height is the pixels its frame takes before it shows, a whole number from 1 to %d', $label, self::TALLEST));
         }
         if ($declaration->kind === 'slot' && $declaration->name !== null && isset(ScriptReference::SLOTS[$declaration->name]) && !\in_array($declaration->name, self::FRAMED_SLOTS, true)) {
             $findings[] = self::finding($files, \sprintf('%s: no frame shows before the order button, in the account or on a receipt: leave out assets, or use %s', $label, implode(', ', self::FRAMED_SLOTS)));

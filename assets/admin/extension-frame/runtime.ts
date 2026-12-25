@@ -51,6 +51,8 @@ type Given = {
 	/** The shop's page it is on; none in the admin. */
 	page?: ShopPage;
 	shop: ShopSettings;
+	/** Something of the page's stands in its place until its scripts ran (PLAN 1424). */
+	waits?: boolean;
 	/** Said when the extension's script does not start. */
 	broken: string;
 	/** Said when it asked for more than a frame may hold, and was stopped. */
@@ -66,6 +68,8 @@ const PASSED = [
 	'cart.add',
 	'cart.open',
 	'cart.show',
+	'keep',
+	'kept',
 	'copy',
 	'save',
 	'frames.tell',
@@ -173,9 +177,18 @@ window.parent.parent.postMessage(
 	[ port2 ]
 );
 
+/** Until its scripts ran, a frame with something in its place says no height: it would take the place over empty. */
+let held = given.waits === true && brought !== null;
+function show(): void {
+	if ( held ) {
+		held = false;
+		fit.again();
+	}
+}
+
 const fit = fitting( document, window, ( height ) => {
 	// Said again once the page listens.
-	if ( ready ) {
+	if ( ready && ! held ) {
 		post( { source: FROM_FRAME, id: 0, kind: 'height', payload: height } );
 	}
 } );
@@ -481,6 +494,8 @@ function say( text: string ): void {
 	const line = document.createElement( 'p' );
 	line.textContent = text;
 	document.body.replaceChildren( line );
+	fit.changed();
+	show();
 }
 
 /**
@@ -506,6 +521,7 @@ function hearWorker( event: MessageEvent ): void {
 		Extract< FromWorker, { ask: number } > &
 			Extract< FromWorker, { steps: unknown } > &
 			Extract< FromWorker, { show: number } > &
+			Extract< FromWorker, { ran: true } > &
 			Extract< FromWorker, { failed: unknown } >
 	> | null;
 	if ( Array.isArray( message?.steps ) ) {
@@ -518,7 +534,6 @@ function hearWorker( event: MessageEvent ): void {
 			}
 			worker?.terminate();
 			say( given.stopped );
-			fit.changed();
 		}
 		return;
 	}
@@ -538,6 +553,10 @@ function hearWorker( event: MessageEvent ): void {
 		return;
 	}
 	begun = true;
+	if ( message?.ran ) {
+		show();
+		return;
+	}
 	const { ask, request } = message ?? {};
 	if ( typeof ask !== 'number' || ! request ) {
 		return;

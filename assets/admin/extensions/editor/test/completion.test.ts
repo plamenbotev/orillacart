@@ -119,7 +119,7 @@ describe( 'ocsCompletion', () => {
 
 describe( 'declarations', () => {
 	it( 'offers what a declaration may say, inside its own block only', () => {
-		const slot = [ 'template', 'assets', 'theme' ];
+		const slot = [ 'template', 'assets', 'theme', 'height', 'meanwhile' ];
 		expect( complete( 'slot "cart_after" { t' ) ).toEqual( slot );
 		expect(
 			complete(

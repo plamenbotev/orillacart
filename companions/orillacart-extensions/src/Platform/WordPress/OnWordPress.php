@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Platform\WordPress;
 
+use OrillaCartExtensions\Packages\Application\ExtensionFrames;
 use OrillaCartExtensions\Packages\Application\ShownSlots;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\Admin\ExtensionFilesHealth;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\Admin\ScriptedAdminPages;
@@ -33,7 +34,7 @@ final class OnWordPress
     private static array $sites = [];
 
     public function __construct(
-        #[AutowireLocator([ShownSlots::class, ScriptedAdminPages::class, ExtensionsScreen::class, ExtensionPageBlock::class, ExtensionFilesHealth::class, PreparedProgramsHealth::class, OwnLifecycle::class, ExtensionCommand::class, ScriptCommand::class])]
+        #[AutowireLocator([ShownSlots::class, ExtensionFrames::class, ScriptedAdminPages::class, ExtensionsScreen::class, ExtensionPageBlock::class, ExtensionFilesHealth::class, PreparedProgramsHealth::class, OwnLifecycle::class, ExtensionCommand::class, ScriptCommand::class])]
         private readonly ContainerInterface $services,
         private readonly OwnPlugin $plugin,
     ) {}
@@ -60,6 +61,12 @@ final class OnWordPress
         add_action('admin_enqueue_scripts', static function (): void {
             self::here(ExtensionsScreen::class)?->finish();
         }, 20);
+        // In the editor this one loads in the document the blocks are in, a frame of the editor's own.
+        add_action('enqueue_block_assets', static function (): void {
+            if (is_admin()) {
+                self::here(ExtensionFrames::class)?->enqueueInTheEditor();
+            }
+        });
         add_filter('site_status_tests', self::tests(...));
         add_filter('debug_information', self::info(...));
         // After the shop brought its tables up to date (init), before anything is shown.

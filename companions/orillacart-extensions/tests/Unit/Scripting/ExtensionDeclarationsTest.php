@@ -69,6 +69,10 @@ final class ExtensionDeclarationsTest extends TestCase
         yield 'a frame with nothing to begin as' => ['site_block "x" { title: "X", assets: ["x.js"]; fn render(settings) { return {} } }', 'add template: "….html"'];
         yield 'a theme for what is in the page' => ['page "/x" { template: "x.html", theme: false } fn(request) { return {} }', 'theme is for a frame, which names assets'];
         yield 'a theme that is no yes or no' => ['page "/x" { template: "x.html", assets: ["x.js"], theme: "dark" } fn(request) { return {} }', 'theme is true or false'];
+        yield 'a place kept for what is in the page' => ['slot "product_after_details" { template: "x.html", height: 300 }', 'height is for a frame, which names assets'];
+        yield 'a place of no size' => ['slot "product_after_details" { template: "x.html", assets: ["x.js"], height: 0 }', 'a whole number from 1 to'];
+        yield 'a place as tall as text' => ['slot "product_after_details" { template: "x.html", assets: ["x.js"], height: "300px" }', 'a whole number from 1 to'];
+        yield 'something meanwhile from out of its folder' => ['slot "product_after_details" { template: "x.html", assets: ["x.js"], meanwhile: "../x.html" }', 'meanwhile is a path in the extension\'s templates folder'];
         yield 'a frame that holds blocks' => ['site_block "x" { title: "X", inner: true, template: "x.html", assets: ["x.js"]; fn render(settings) { return {} } }', 'a block in a frame holds no blocks of the page'];
         yield 'a block beside one there is not' => ['site_block "x" { title: "X", beside: { "cart-total": "after" }; fn render(settings) { return "" } }', 'the shop has no block "cart-total" to stand beside: did you mean "cart-totals"?'];
         yield 'a block on a side there is not' => ['product_block "x" { title: "X", beside: { "product-price": "inside" }; fn render(product, settings) { return "" } }', 'a block stands "before" or "after" another'];

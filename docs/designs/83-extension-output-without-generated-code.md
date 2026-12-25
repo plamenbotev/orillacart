@@ -136,11 +136,16 @@ Extensions no longer replace the shop's templates. They add to pages only throug
   - navigate to a page of the site;
   - grow or shrink the frame to fit its content;
   - after a click, copy a text or save a file of a listed kind under a name the page writes anew (PLAN 1422);
-  - tell the same extension's other frames on the page something, as JSON (PLAN 1428).
+  - tell the same extension's other frames on the page something, as JSON (PLAN 1428);
+  - keep a few small values in the shopper's browser, with a permission of its own, never on the checkout, and only as
+    far as the owner's setting and the visitor's consent let it (PLAN 1427).
 - Each message is checked by the shop's script in the parent page.
 
 **On the storefront**
-- Frames load lazily and carry a title for screen readers.
+- Frames load lazily and carry a title for screen readers. Until one shows, it keeps the `height` its extension names, and
+  plain HTML of the page stands there where it has a `meanwhile` template (PLAN 1424).
+- In the block editor a block's frame is drawn out of reach (`inert`), and the page's side is a preview's: it does
+  nothing it is asked (PLAN 1425).
 - They are never placed on payment or account-security pages. On the checkout they show since design 87, with a
   permission of their own.
 - Their document comes from a cacheable address of the shop, with the package's files cached for long.

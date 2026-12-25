@@ -1261,6 +1261,7 @@ admin screen); past them the render fails.
   | `cart.open()` | asks the theme to open its cart drawer; `false` when it has none |
   | `navigate(url)` | opens a page of the site; for another site, an email address or a telephone number the shop shows the address and asks first; the admin and the login page are refused |
   | `copy(text)`, `save(name, content)` | as in an admin screen |
+  | `keep(name, value)`, `kept(name)` | a small value kept in the shopper's browser, and read again (below) |
   | `frames.tell(data)` | tells the extension's other frames on the page; answers how many heard |
   | `notice(text, tone)` | a line above the frame that begins with the extension's name |
   | `page` | `{ product, category }`: the id of the product or the category the page shows, else null |
@@ -1326,6 +1327,18 @@ admin screen); past them the render fails.
     `window.addEventListener('orillacart:told', (event) => use(event.data))` in the others. The data is what JSON holds, at
     most 20,000 characters, 50 times a second. A frame starts when the shopper comes near it, so it misses what was told
     before: let it ask, and the others answer. No other extension's frame hears it.
+  - **Keeping a value in the shopper's browser** needs `needs: { browser: keep }`: `await orillacart.keep('size', 'L')` answers
+    whether it is kept, `await orillacart.kept('size')` gives it back on the next page or visit, or null, and `keep('size', null)`
+    forgets it. An extension has 10 names and 4,000 characters in all, of what JSON holds. The owner chooses for the whole
+    shop: never, once the visitor agreed to preferences in a cookie notice (through WordPress's Consent API), or always.
+    On the checkout nothing is kept or read. So write a script that works when `kept` answers null, and keep nothing
+    secret or about the person: whoever uses the browser next has it.
+  - **Keeping the frame's place.** Beside `assets`, `height: 320` is the pixels the frame takes until it says how tall it is, so
+    the page does not jump. `meanwhile: "wrap-plain.html"` is a template of plain HTML that stands there until the frame's
+    scripts ran. It gets the same data, is cleaned as any HTML of the page (below), and is what search engines and visitors
+    without scripts see.
+  - **In the block editor** a block is drawn in its frame as shoppers will see it, with its scripts, and does nothing: what it
+    asks for is refused, as in a preview (§16).
   - **Reading the cart**: `await orillacart.cart.show()` answers what `shop.cart.show()` does, without a route, with
     `needs: { cart: read }` (or `cart: change`): `{ items, subtotal, currency, orderable, lines }`. What the shopper wrote on
     an item is not in it.
@@ -2255,7 +2268,7 @@ draws one of the extension's views as the shop would, from its saved files, enab
 **Seeing it in a browser.** **Preview**, beside **Enable** on the extension's page, shows the same view in its sandboxed
 frame, with its scripts and stylesheets from the saved files, at a phone's and a computer's width: once for each view an
 example `shows`, and once without one. The frame may draw, measure and show a notice. `orillacart.api`, `cart.add`,
-`cart.open`, `navigate`, `copy`, `save`, `frames.tell` and `media` do nothing there and are answered as refused, so a script that handles a refusal is
+`cart.open`, `navigate`, `copy`, `save`, `keep`, `kept`, `frames.tell` and `media` do nothing there and are answered as refused, so a script that handles a refusal is
 seen handling it. `orillacart.page` names no product and no category. The SVGs its stylesheets name show too.
 
 ```json

@@ -49,6 +49,7 @@ final readonly class PermissionWords
             $permission === 'checkout:show' => $this->words->text('it shows parts of its own on the checkout, under its name; they cannot read what customers type into the shop’s form'),
             $permission === 'email:send' => $this->words->text('it sends emails from the shop’s address'),
             $permission === 'assets:serve' => $this->words->text('it runs scripts of its own in visitors’ browsers, in frames apart from the shop’s pages'),
+            $permission === 'browser:keep' => $this->words->text('it keeps a few small values in a visitor’s browser, such as a choice they made, where your setting under the list of extensions allows it'),
             $permission === 'http' && $hosts !== [] => $this->words->text('it may send data to these sites, and no other: %s', [implode(', ', $hosts)]),
             $permission === 'http' => $this->words->text('it sends requests to other sites'),
             str_starts_with($permission, 'embed_forms:') => $this->words->text('the pages it shows of this site may also send forms and open windows, as a sign-in or a booking does'),

@@ -30,6 +30,9 @@ function notDone( message: FrameMessage ): string {
 			return __( 'save a file', 'orillacart' );
 		case 'frames.tell':
 			return __( 'tell its other frames', 'orillacart' );
+		case 'keep':
+		case 'kept':
+			return __( 'keep a value in the browser', 'orillacart' );
 		case 'navigate':
 			return __( 'open another page', 'orillacart' );
 		case 'media':

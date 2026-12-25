@@ -12,6 +12,6 @@ use ShipMonk\ComposerDependencyAnalyser\Config\Configuration;
 return new Configuration()
     ->addPathToScan(__DIR__ . '/config', isDev: false)
     ->addPathToScan(__DIR__ . '/orillacart-extensions.php', isDev: false)
-    ->ignoreUnknownClassesRegex('~^(OrillaCart\\\\|WP_|wpdb$|WpOrg\\\\)~')
+    ->ignoreUnknownClassesRegex('~^(OrillaCart\\\\|WP$|WP_|wpdb$|WpOrg\\\\)~')
     ->ignoreUnknownFunctionsRegex('~^(WP_CLI|Symfony\\\\Component\\\\DependencyInjection\\\\Loader\\\\Configurator)\\\\~')
     ->disableExtensionsAnalysis();

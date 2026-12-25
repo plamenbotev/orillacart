@@ -441,8 +441,14 @@ test( 'a worker finds no way out of its frame', async ( { admin, page } ) => {
 	const frame = framed( page );
 	await expect( frame.locator( '#done' ) ).toHaveText( 'Tried' );
 	// By hand too: a link and a button of the screen.
+	// The link's address is shown and asked about, and nothing is opened until the visitor says so (PLAN 1423).
 	await frame.locator( '#away' ).click();
+	const question = page.locator( '[data-orillacart-leaving]' );
+	await expect( question ).toContainText( 'https://elsewhere.example/link' );
+	await question.getByRole( 'button', { name: 'Stay here' } ).click();
+	await expect( question ).toHaveCount( 0 );
 	await frame.locator( '#away' ).click( { button: 'middle' } );
+	await expect( question ).toHaveCount( 0 );
 	await frame.locator( '#js' ).click();
 	await frame.locator( '#send' ).click();
 	await frame.locator( '#raw' ).click();

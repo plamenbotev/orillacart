@@ -84,6 +84,16 @@ const CALLS: [ call: string, template: string, detail: string ][] = [
 		"on the storefront, after a click: the theme's cart drawer",
 	],
 	[
+		'orillacart.keep',
+		"orillacart.keep('${size}', ${value})",
+		"with needs: { browser: keep }: a small value kept in the shopper's browser",
+	],
+	[
+		'orillacart.kept',
+		"orillacart.kept('${size}')",
+		'the value kept, or null',
+	],
+	[
 		'orillacart.copy',
 		"orillacart.copy('${text}')",
 		'after a click: puts a text on the clipboard',
