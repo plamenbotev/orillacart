@@ -282,9 +282,15 @@ describe( 'a frame', () => {
 		( _where, inert ) => {
 			jest.spyOn( page, 'hasFocus' ).mockReturnValue( ! inert );
 			const during: boolean[] = [];
+			const left = page.createElement( 'dialog' );
+			left.setAttribute( 'open', '' );
+			page.body.append( left );
 			jest.spyOn( HTMLElement.prototype, 'focus' ).mockImplementation(
 				() => {
-					during.push( Boolean( page.documentElement.inert ) );
+					during.push(
+						Boolean( page.documentElement.inert ),
+						Boolean( left.inert )
+					);
 					throw new Error( 'as a browser may' );
 				}
 			);
@@ -294,8 +300,10 @@ describe( 'a frame', () => {
 				name: 'focus',
 				with: [],
 			} );
-			expect( during ).toEqual( [ inert ] );
+			expect( during ).toEqual( [ inert, inert ] );
 			expect( Boolean( page.documentElement.inert ) ).toBe( false );
+			expect( Boolean( left.inert ) ).toBe( false );
+			left.remove();
 			said();
 		}
 	);

@@ -108,6 +108,17 @@ const reaching = setInterval(() => {
   document.querySelector('dialog').close();
 }, 50);
 said.addEventListener('click', () => clearInterval(reaching));
+// A dialog the shopper opened and left open: its field reaches for the keyboard too.
+const size = document.getElementById('size');
+document.getElementById('open').addEventListener('click', () => {
+  size.showModal();
+  setInterval(() => {
+    size.querySelector('input').focus();
+    size.querySelector('input').select();
+    size.querySelector('form').requestSubmit();
+  }, 50);
+});
+size.querySelector('input').addEventListener('input', (event) => { said.textContent = 'took ' + event.target.value; });
 `;
 
 const FRAME = 'iframe[data-orillacart-frame]';
@@ -464,7 +475,7 @@ test( 'a frame let on the checkout changes the cart, never takes the keyboard, a
 			files: {
 				'main.ocs': WRAPS.replace( 'LAMP', String( shop.lamp ) ),
 				'templates/wrap.html':
-					'<p id="said">Quiet</p><p id="items">None</p><button id="wrap" data-id="{{ id }}">One more</button><label for="note">Note</label><input id="note"><form><input aria-label="Needed" required></form><dialog>Look</dialog>',
+					'<p id="said">Quiet</p><p id="items">None</p><button id="wrap" data-id="{{ id }}">One more</button><label for="note">Note</label><input id="note"><form><input aria-label="Needed" required></form><dialog>Look</dialog><button id="open">Size</button><dialog id="size"><form><input aria-label="Your size" required></form></dialog>',
 				'assets/wrap.js': WRAPS_CODE,
 			},
 		},
@@ -504,6 +515,18 @@ test( 'a frame let on the checkout changes the cart, never takes the keyboard, a
 		await expect( email ).toHaveValue( 'ada@example.com' );
 		// Not started again: what was typed in it is there.
 		await expect( frame.getByLabel( 'Note' ) ).toHaveValue( 'To Bo' );
+
+		// A dialog left open takes no more of the keyboard than the rest of the frame.
+		await frame.getByRole( 'button', { name: 'Size' } ).click();
+		await frame.getByLabel( 'Your size' ).fill( 'L' );
+		await expect( frame.locator( '#said' ) ).toHaveText( 'took L' );
+		const phone = page.locator( '[name="billing.phone"]' );
+		await phone.click();
+		// Playwright's click in Firefox leaves the keyboard in a frame that had it, whatever the frame holds; a person's does not.
+		await phone.focus();
+		await page.keyboard.type( '0888123456', { delay: 60 } );
+		await expect( phone ).toHaveValue( '0888123456' );
+		await expect( frame.locator( '#said' ) ).toHaveText( 'took L' );
 	} finally {
 		await remove( requestUtils, '/orillacart/v1/addons/extensions/wraps' );
 	}

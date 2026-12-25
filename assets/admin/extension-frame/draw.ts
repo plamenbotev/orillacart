@@ -47,11 +47,16 @@ export function withoutKeyboard< T >( page: Document, work: () => T ): T {
 	if ( page.hasFocus() || root.inert ) {
 		return work();
 	}
-	root.inert = true;
+	// A modal dialog the visitor left open stands outside what its page being inert reaches: each is made so itself.
+	const closed = [
+		root,
+		...page.querySelectorAll< HTMLElement >( 'dialog[open]' ),
+	].filter( ( element ) => ! element.inert );
+	closed.forEach( ( element ) => ( element.inert = true ) );
 	try {
 		return work();
 	} finally {
-		root.inert = false;
+		closed.forEach( ( element ) => ( element.inert = false ) );
 	}
 }
 
