@@ -19,6 +19,7 @@ final readonly class RunSetup
      * @param Recorder|null         $recorder records the run from the debug build (design 71)
      * @param (\Closure(): void)|null $spending asked before the run's first call that spends or writes
      *                                          (Context::whenSpending)
+     * @param bool                    $takesPayment the run is a payment gateway's (Context::$takesPayment)
      */
     private function __construct(
         public Budget $budget,
@@ -26,6 +27,7 @@ final readonly class RunSetup
         public ?HostCatalog $catalog = null,
         public ?Recorder $recorder = null,
         public ?\Closure $spending = null,
+        public bool $takesPayment = false,
     ) {}
 
     /** The shop's budget and nothing granted: a run that only reads what the script declares, or a check. */
@@ -49,18 +51,23 @@ final readonly class RunSetup
     /** The same, calling this host instead of the shop's (a test's stand-ins, a read-only request's). */
     public function calling(?HostCatalog $catalog): self
     {
-        return new self($this->budget, $this->grant, $catalog, $this->recorder, $this->spending);
+        return new self($this->budget, $this->grant, $catalog, $this->recorder, $this->spending, $this->takesPayment);
     }
 
     /** The same, from the debug build, recorded. */
     public function recordedBy(?Recorder $recorder): self
     {
-        return new self($this->budget, $this->grant, $this->catalog, $recorder, $this->spending);
+        return new self($this->budget, $this->grant, $this->catalog, $recorder, $this->spending, $this->takesPayment);
     }
 
     /** @param (\Closure(): void)|null $spending */
     public function spendingChecked(?\Closure $spending): self
     {
-        return new self($this->budget, $this->grant, $this->catalog, $this->recorder, $spending);
+        return new self($this->budget, $this->grant, $this->catalog, $this->recorder, $spending, $this->takesPayment);
+    }
+
+    public function takingPayment(bool $takesPayment): self
+    {
+        return new self($this->budget, $this->grant, $this->catalog, $this->recorder, $this->spending, $takesPayment);
     }
 }

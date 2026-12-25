@@ -15,6 +15,7 @@ use OrillaCart\Extension\Payment\PaymentSession;
 use OrillaCart\Extension\Payment\PaymentStart;
 use OrillaCart\Extension\Settings;
 use OrillaCart\Extension\SettingsHolder;
+use OrillaCartExtensions\Packages\Application\Dto\RunTerms;
 use OrillaCartExtensions\Packages\Application\Values;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
 use OrillaCartExtensions\Scripting\Application\RequestHeaders;
@@ -104,5 +105,10 @@ class ScriptedPaymentGateway extends ScriptedProvider implements PaymentGateway,
         } catch (HandlerFailed) {
             return PaymentOutcome::pending($reference);
         }
+    }
+
+    protected function call(string $function, array $args, \Closure $read, RunTerms $terms = new RunTerms(takesPayment: true)): mixed
+    {
+        return parent::call($function, $args, $read, $terms);
     }
 }

@@ -13,6 +13,7 @@ use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Application\ScriptedRouteHandler;
 use OrillaCartExtensions\Packages\Application\ScriptedRoutes;
 use OrillaCartExtensions\Packages\Application\ScriptRunner;
+use OrillaCartExtensions\Packages\Application\WhoAsks;
 use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Scripting\Application\Compiler;
@@ -134,7 +135,7 @@ final class HostLimitsTest extends TestCase
                 return 60;
             }
         });
-        $quota = new HourlyQuota($refuseAll);
+        $quota = new HourlyQuota($refuseAll, self::createStub(WhoAsks::class));
         $catalog = HostCatalog::of([
             ...new Builtins()->functions(),
             new HostFunction('log.info', static fn(Context $c, mixed $message): bool => $c->logged('info', \is_string($message) ? $message : ''), 1, 1, '', writes: false),

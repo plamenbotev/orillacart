@@ -21,16 +21,14 @@ final readonly class CheckoutCart
     ) {}
 
     /**
-     * What the cart holds, for a change to it by what it holds, inside that change's transaction: a visitor's cart
-     * the customer logged in with becomes theirs first, as every change to a cart makes it, and the cart's lock is
-     * held from here (CartChanges::hold()), so two changes at once do not each start from what the other is about
-     * to replace.
+     * What the cart holds, for a change to it: a visitor's cart the customer logged in with becomes theirs first, as
+     * every change to a cart makes it.
      *
      * @throws CheckoutRuleViolation for an empty cart, or one a cart rule refuses
      */
     public function claimedContents(CartOwner $owner): CartContents
     {
-        $this->changes->hold($owner);
+        $this->changes->claim($owner);
 
         return $this->contents($owner);
     }

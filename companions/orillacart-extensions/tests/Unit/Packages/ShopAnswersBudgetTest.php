@@ -21,6 +21,7 @@ use OrillaCart\Tests\Fixtures\Extension\LimitsInMemory;
 use OrillaCartExtensions\Packages\Application\ExtensionLimits;
 use OrillaCartExtensions\Packages\Application\FilesUnderTest;
 use OrillaCartExtensions\Packages\Application\Host\HourlyQuota;
+use OrillaCartExtensions\Packages\Application\WhoAsks;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\ShopFunctions;
 use OrillaCartExtensions\Scripting\Application\Context;
 use OrillaCartExtensions\Scripting\Application\Dto\Budget;
@@ -242,7 +243,7 @@ final class ShopAnswersBudgetTest extends TestCase
         $registry->method('attributeSets')->willReturn($sets);
         $registry->method('products')->willReturn($products);
 
-        $shop = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...))), static fn(): never => throw new \LogicException('Not asked'), new MockClock('2026-12-20 10:00:00'), MarkupInMemory::with(), new FilesUnderTest(), ShopInTests::with());
+        $shop = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...)), self::createStub(WhoAsks::class)), static fn(): never => throw new \LogicException('Not asked'), new MockClock('2026-12-20 10:00:00'), MarkupInMemory::with(), new FilesUnderTest(), ShopInTests::with());
 
         return new Context(new HostCatalog([$shop]), new Budget(), new Grant('big', ['products:read']));
     }

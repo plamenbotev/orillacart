@@ -44,18 +44,6 @@ final readonly class CartChanges
     }
 
     /**
-     * For work that reads the cart and then changes it by what it read (checkout's codes), inside that work's
-     * transaction: the cart is claimed as claim() does and its lock is held from here, so what is read next is what
-     * the change starts from, and a second change to the same cart waits for this one.
-     *
-     * @return string|null the token for the browser, as claim() gives it
-     */
-    public function hold(CartOwner $owner): ?string
-    {
-        return $this->locked($owner)[1];
-    }
-
-    /**
      * Whether claim() would join the browser's cart with one the customer's account holds: what they read as their
      * cart (the browser's) is then not all an order placed after claiming would hold.
      */

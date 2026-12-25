@@ -764,7 +764,7 @@ final class TestShop
             new OrderRecording($this->transactions, $this->cartPlacing, $this->orders, $this->discounts, $this->giftCardPayments, $this->orderPayments),
             new OrderPaymentStart($this->orders, $this->orderPayments, $links, $payments, $vatNumbers, $this->cartPlacing, $this->cartClearing, $this->transactions),
         );
-        $this->checkoutCodes = new CheckoutCodes($this->cartCodes, $this->pricing, $this->giftCardPayments, $this->currencies, $this->checkoutCart, $this->checkoutSummary, $this->transactions, $this->discounts);
+        $this->checkoutCodes = new CheckoutCodes($this->cartCodes, $this->pricing, $this->giftCardPayments, $this->currencies, $this->checkoutCart, $this->checkoutSummary, $this->discounts);
         $this->events->addListener(CartChanged::class, new KeepGivenItems($this->givenItems, $this->checkoutEstimates)->changed(...));
         $this->promotionProgress = new PromotionProgress($this->checkoutEstimates, $this->cartReads, $this->pricing, $this->promotions, $this->currencies, $quotes, $this->shownPrices);
         $this->reorder = new Reorder($this->orders, $this->cartAdding, $this->cartReads);

@@ -19,6 +19,7 @@ use OrillaCart\Coupons\Application\Discounts;
 use OrillaCart\Customers\Application\CustomerService;
 use OrillaCart\Customers\Domain\CustomerNotFound;
 use OrillaCart\Extension\Checkout\FieldContext;
+use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Ordering\Application\Dto\AddOrderNote;
 use OrillaCart\Ordering\Application\Dto\NewOrder;
 use OrillaCart\Ordering\Application\Dto\OrderView;
@@ -139,6 +140,7 @@ final readonly class ManualOrders
         // VAT register, the courier and the tax service are asked before the transaction, never in it (design 79):
         // priced here first, refused before anything changes, and priced in it again from their answers.
         $answers = OutsideAnswers::gathering();
+        $failed = $this->failures->mark();
         $request = PricingRequest::forManual($command->items, $command->customerId, $command->email)
             ->to(
                 new TaxAddress($shippingAddress->country, $shippingAddress->state, $shippingAddress->postcode, $shippingAddress->city, $shippingAddress->street),
@@ -157,9 +159,23 @@ final readonly class ManualOrders
         if ($refusal !== null) {
             throw new CheckoutRuleViolation($refusal, 'orillacart_not_paid_on_word');
         }
-        $failed = $this->failures->mark();
         // In the site's language, which the order has for its emails, whichever the admin's is (design 51).
-        $order = $this->languages->in(null, fn(): OrderView => $this->transactions->run(function () use ($command, $request, $billingAddress, $shippingAddress, $currency, $userId, $failed, $test, $first): OrderView {
+        $order = $this->languages->in(null, fn(): OrderView => $this->placed($command, $request, $billingAddress, $shippingAddress, $userId, $failed, $test, $first));
+
+        return $this->orders->order($order->number);
+    }
+
+    /**
+     * @param Priced $first the order as priced before its transaction
+     */
+    private function placed(CreateOrder $command, PricingRequest $request, AddressData $billingAddress, AddressData $shippingAddress, ?int $userId, int $failed, bool $test, array $first): OrderView
+    {
+        $currency = $this->settings->current()->currency;
+        // The answers checked as at checkout, before the transaction, as an add-on may ask another server: a required
+        // question unanswered refuses the order.
+        [$answers, $shopAnswers] = $this->fields->answers($command->fields, new FieldContext($command->email, $billingAddress->country, $first['needs_shipping'] ? $shippingAddress->country : null, $command->customerId), array_map(static fn(array $line): ItemQuote => $line['quote'], $first['lines']), $first['needs_shipping']);
+
+        return $this->transactions->run(function () use ($command, $request, $billingAddress, $shippingAddress, $currency, $userId, $failed, $test, $first, $answers, $shopAnswers): OrderView {
             // The rows it will change, locked before pricing reads them, in the order every order locks them: the
             // items' stock, the customer's turn at a first order, the coupons (PLAN 1146, 1127).
             $this->orderLines->lockStock($first);
@@ -174,8 +190,6 @@ final readonly class ManualOrders
             }
             $bill = $priced['bill'];
             $pickupPoint = $this->pricing->pickupPoint($priced, $shippingAddress->country, $shippingAddress->postcode, $command->pickupPoint);
-            // The answers checked as at checkout: a required question unanswered refuses the order.
-            [$answers, $shopAnswers] = $this->fields->answers($command->fields, new FieldContext($command->email, $billingAddress->country, $priced['needs_shipping'] ? $shippingAddress->country : null, $command->customerId), array_map(static fn(array $line): ItemQuote => $line['quote'], $priced['lines']), $priced['needs_shipping']);
 
             $order = $this->orders->place(new NewOrder(
                 $command->customerId,
@@ -217,9 +231,7 @@ final readonly class ManualOrders
             }
 
             return $order;
-        }));
-
-        return $this->orders->order($order->number);
+        });
     }
 
 }

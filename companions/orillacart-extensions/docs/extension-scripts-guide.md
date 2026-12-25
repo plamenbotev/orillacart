@@ -446,7 +446,14 @@ long text, `join` with a long separator) stops the run before it does; a value n
 for `unique`, `intersect` and `without`, and for the host. A function of the shop given something that is not
 the whole number it takes (an id, a limit, a count of days: `"12abc"`, `1.9`, `"soon"`) is an error, never 12, 1 or 0. Across runs an extension sends at most 50 emails, makes 500 HTTP calls and places 500 orders an hour; past that the
 run stops as `unavailable`, with `retry_after` in seconds, and no `catch` sees it. It is no failure of the
-extension's: it does not count towards stopping it.
+extension's.
+
+Visitors and customers have shares of these: one of them a fifth of the hour at most, and all of them together four
+fifths, so that no one uses it up for the others and jobs, shipments and staff always have some left. A payment
+gateway's calls are held to half the hour for one caller instead, as a payment provider tells of every payment from
+the same few addresses. A site changes each with the filter `orillacart_rate_limits`: `addon:extension_http` and
+`addon:extension_http_visitor`, `_visitors` and `_payer`, and the same for `extension_emails`, `extension_jobs` and
+`extension_orders`.
 
 ## 8. Providers
 
@@ -1123,7 +1130,7 @@ What a screen may show, in its template and from its scripts:
 
 A script with a mistake in its writing does not start, and the screen says so with the browser's message. One it makes later,
 a promise nobody caught included, is among the extension's recent runs as `script tickets/tickets.js:12`, also when it
-happens in a shopper's browser: a few an hour are kept, and they never stop the extension.
+happens in a shopper's browser: a few an hour are kept.
 
 ```js
 // assets/tickets.js
@@ -1726,7 +1733,7 @@ JSON, 30 days at most), `cache.get(key)` reads it (null when gone), `cache.forge
 as it is kept, so the first run reads what every later one will): a provider's access token, a rate table for an hour. Each extension has its own keys; uninstalling forgets them. An extension keeps at most 1000 values and 8 MB at a time; past that `cache.set` is an error until some expire or are forgotten, so keep under keys that repeat (a postcode, a product id), not one per request.
 
 **Another service's data on a page.** Do not ask the service while a shopper waits: a slow one slows the page, a run
-has five calls, and an extension 500 an hour. Ask on a schedule, keep what you need as objects, and let the view read
+has five calls, an extension 500 an hour, and one visitor a fifth of those. Ask on a schedule, keep what you need as objects, and let the view read
 those:
 
 ```

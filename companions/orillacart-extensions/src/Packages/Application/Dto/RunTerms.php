@@ -14,10 +14,13 @@ final readonly class RunTerms
      *                                           refuses, as for a read-only key, so nothing runs unasked on the
      *                                           extension's word
      * @param int                     $items     how many items of a cart or an order it is asked about (Budget::about())
+     * @param bool                    $takesPayment the run is a payment gateway's: what it calls out for is counted apart from
+     *                                           what visitors' pages do (HourlyQuota)
      */
     public function __construct(
         public ?\Closure $spending = null,
         public bool $onlyReads = false,
         public int $items = 0,
+        public bool $takesPayment = false,
     ) {}
 }

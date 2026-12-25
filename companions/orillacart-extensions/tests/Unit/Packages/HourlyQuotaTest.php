@@ -8,6 +8,7 @@ use OrillaCart\Shared\Http\Security\RateLimiter;
 use OrillaCart\Tests\Fixtures\Extension\LimitsInMemory;
 use OrillaCartExtensions\Packages\Application\ExtensionLimits;
 use OrillaCartExtensions\Packages\Application\Host\HourlyQuota;
+use OrillaCartExtensions\Packages\Application\WhoAsks;
 use OrillaCartExtensions\Scripting\Application\Context;
 use OrillaCartExtensions\Scripting\Application\Dto\Budget;
 use OrillaCartExtensions\Scripting\Application\Dto\Grant;
@@ -33,7 +34,7 @@ final class HourlyQuotaTest extends TestCase
                 return $this->hits[$guard . '|' . $caller] > 2 ? 600 : null;
             }
         };
-        $quota = new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter));
+        $quota = new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter), self::createStub(WhoAsks::class));
         $mailer = new Context(HostCatalog::of([]), new Budget(), new Grant('mailer'));
         $other = new Context(HostCatalog::of([]), new Budget(), new Grant('other'));
 
@@ -51,6 +52,52 @@ final class HourlyQuotaTest extends TestCase
             self::assertSame(['retry_after' => 600], $e->data);
         }
         self::assertSame(['addon:extension_emails|extension:mailer' => 3, 'addon:extension_emails|extension:other' => 1, 'addon:extension_http|extension:mailer' => 1], $limiter->hits);
+    }
+
+    public function testOneVisitorSpendsAShareAndAllOfThemLeaveSomeToTheShop(): void
+    {
+        $visitor = null;
+        $asks = self::createStub(WhoAsks::class);
+        $asks->method('visitor')->willReturnCallback(static function () use (&$visitor): ?string {
+            return $visitor;
+        });
+        $quota = new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...)), $asks);
+        $page = new Context(HostCatalog::of([]), new Budget(), new Grant('mailer'));
+        $gateway = new Context(HostCatalog::of([]), new Budget(), new Grant('mailer'), true);
+        $spend = static function (Context $c) use ($quota): int {
+            $made = 0;
+            while (true) {
+                try {
+                    $quota->take($c, HourlyQuota::HTTP, 'HTTP calls');
+                } catch (LimitReached) {
+                    return $made;
+                }
+                ++$made;
+            }
+        };
+
+        foreach (['ip:1', 'ip:2', 'ip:3', 'ip:4'] as $visitor) {
+            self::assertSame(100, $spend($page), 'a fifth each');
+        }
+        $visitor = 'ip:5';
+        self::assertSame(0, $spend($page), 'four fifths for all of them');
+        $quota->take($gateway, HourlyQuota::HTTP, 'HTTP calls');
+        $visitor = null;
+        self::assertSame(99, $spend($page), 'the rest is the shop\'s own work');
+    }
+
+    public function testAPaymentProvidersFewAddressesSpendHalf(): void
+    {
+        $asks = self::createStub(WhoAsks::class);
+        $asks->method('visitor')->willReturn('ip:provider');
+        $quota = new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...)), $asks);
+        $gateway = new Context(HostCatalog::of([]), new Budget(), new Grant('pay'), true);
+        for ($i = 0; $i < 250; ++$i) {
+            $quota->take($gateway, HourlyQuota::HTTP, 'HTTP calls');
+        }
+        $this->expectException(LimitReached::class);
+        $this->expectExceptionMessage('One visitor had the extension make their share of its HTTP calls for this hour');
+        $quota->take($gateway, HourlyQuota::HTTP, 'HTTP calls');
     }
 
     public function testAnHourTakesFiftyEmailsAndFiveHundredCalls(): void

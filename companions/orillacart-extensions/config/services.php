@@ -34,6 +34,7 @@ use OrillaCartExtensions\Packages\Application\ShownSlots;
 use OrillaCartExtensions\Packages\Application\SiteWords;
 use OrillaCartExtensions\Packages\Application\TakenWithOrders;
 use OrillaCartExtensions\Packages\Application\TemplateWords;
+use OrillaCartExtensions\Packages\Application\WhoAsks;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Packages\Domain\PackageStates;
 use OrillaCartExtensions\Packages\Domain\PackageVersions;
@@ -64,6 +65,7 @@ use OrillaCartExtensions\Packages\Infrastructure\WordPress\WordPressRedirectTarg
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\WordPressRolledBackCaches;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\WordPressRouteAnswers;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\WordPressSiteWords;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\WordPressWhoAsks;
 use OrillaCartExtensions\Packages\Infrastructure\ZipPackageArchives;
 use OrillaCartExtensions\Platform\OwnPlugin;
 use OrillaCartExtensions\Platform\Scripting\PluginScriptGuide;
@@ -154,6 +156,7 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(RunLog::class, DatabaseRunLog::class);
     $services->alias(Failures::class, DatabaseFailures::class);
     $services->alias(FailureMailSetting::class, OptionFailureMail::class);
+    $services->alias(WhoAsks::class, WordPressWhoAsks::class);
     $services->alias(Recordings::class, DatabaseRecordings::class);
     $services->alias(Captures::class, OptionCaptures::class);
     $services->alias(ShopperValuesSetting::class, OptionShopperValues::class);

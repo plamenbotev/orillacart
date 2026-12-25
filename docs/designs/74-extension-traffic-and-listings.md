@@ -27,6 +27,12 @@ the counts of account and manager routes (652), are gone. A site's `orillacart_r
 `addon:extension_public`, and `addon:extension_route` for every route's own limit, but cannot switch them off. Public writes
 still pass the site's human check; reads and signed-in callers no longer do.
 
+**One visitor spends a share.** What an extension may do in an hour (500 calls out, 50 emails, 500 orders, 10 000 jobs)
+is one count for all its runs, and a single visitor's requests, well within the 1 200, could use it all: its payment
+and delivery then failed for everyone. One visitor or customer now takes a fifth at most and all of them together four
+fifths, whatever ran for them: a route, a page, a delivery quote. The rest is for jobs, booked shipments and staff. A
+payment gateway's runs take from the whole, half of it for one caller (`HourlyQuota`).
+
 **A read the route keeps.** `cache: seconds` (up to 3 600) on a public GET route answers a visitor from what an
 earlier one got, by path, parameters and query (in any order), language, currency, the extension's build and
 settings, and the search index's generation, so a product changed is answered anew. Guests only (a signed-in

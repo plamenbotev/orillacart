@@ -34,6 +34,7 @@ use OrillaCartExtensions\Packages\Application\Host\ShippingFunctions;
 use OrillaCartExtensions\Packages\Application\Host\TextFunctions;
 use OrillaCartExtensions\Packages\Application\Host\ViewFunctions;
 use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Application\WhoAsks;
 use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\HttpFunctions;
@@ -141,7 +142,7 @@ final class PackageHostMemoryTest extends TestCase
         $kept->records->create('big', 'ticket', ['title' => 'One', 'state' => 'open']);
         $limiter = new CountingRateLimiter();
         $limiter->limits = array_fill_keys(array_map(static fn(string $name): string => AddOnLimits::PREFIX . $name, [HourlyQuota::HTTP, HourlyQuota::JOBS, HourlyQuota::EMAILS, HourlyQuota::ORDERS]), 0);
-        $quota = new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter));
+        $quota = new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter), self::createStub(WhoAsks::class));
         $shop = static fn(): never => throw new \LogicException(HostMemory::REACHED . 'the catalogue');
         $jobs = self::createStub(Jobs::class);
         $namespaces = [

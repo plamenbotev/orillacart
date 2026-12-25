@@ -437,7 +437,7 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   `Shared\WordPress\Transients::keep()`, which refuses less than a second; PHPStan refuses `set_transient()`
   elsewhere.
 - **An order priced twice is priced at one moment** (PLAN 1129): priced before its transaction to ask the
-  couriers and the tax service, and again in it from their answers, both read the time once
+  couriers, the tax service and the add-ons that change its price, and again in it from their answers, both read the time once
   (`OutsideAnswers::moment()`, `PricingRequest::$at`): its sales, price rules, coupons' dates and the day taxed
   are those of the first, so midnight between them changes nothing.
 - **Two writers of one record** (design 79, PLAN 1070): an entity changed after it is made carries

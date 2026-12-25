@@ -125,7 +125,7 @@ final readonly class ScriptRunner
             if (!$callsOut) {
                 $host = self::staying($host ?? $this->scripts->catalog());
             }
-            $script = $this->scripts->load($package->runningSource(), $package->slug(), RunSetup::granted($grant, Budget::about($terms->items))->calling($host)->recordedBy($recorder)->spendingChecked($terms->spending));
+            $script = $this->scripts->load($package->runningSource(), $package->slug(), RunSetup::granted($grant, Budget::about($terms->items))->calling($host)->recordedBy($recorder)->spendingChecked($terms->spending)->takingPayment($terms->takesPayment));
             $result = $read($script->run($method, ...$args));
         } catch (ScriptFailure $e) {
             // Saying "unavailable" or "refused" is an answer, not a failure of the extension.

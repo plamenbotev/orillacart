@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Cart\Application;
 
 use OrillaCart\Cart\Application\Dto\CartOwner;
+use OrillaCart\Cart\Domain\Cart;
 use OrillaCart\Cart\Domain\CartRepository;
 use OrillaCart\Cart\Domain\Event\CartChanged;
 use OrillaCart\Cart\Domain\GivenItem;
@@ -23,36 +24,51 @@ final readonly class CartCodes
     ) {}
 
     /**
-     * Keeps the gift card codes the customer entered, and whether they pay with their store credit.
+     * Changes the gift card codes the customer entered.
      *
-     * @param list<string> $codes
+     * @param \Closure(list<string>): list<string> $change of the codes the cart holds, read under its lock
      */
-    public function useGiftCards(int $cartId, array $codes, bool $storeCredit): void
+    public function changeGiftCards(int $cartId, \Closure $change): void
     {
-        $this->changes->change(function () use ($cartId, $codes, $storeCredit): void {
-            $cart = $this->carts->find($cartId, true);
+        $this->changed($cartId, fn(Cart $cart) => $cart->useGiftCards($change($cart->giftCards()), $this->clock->now()));
+    }
+
+    /** Whether they pay with their store credit. */
+    public function useStoreCredit(int $cartId, bool $use): void
+    {
+        $this->changed($cartId, fn(Cart $cart) => $cart->useStoreCredit($use, $this->clock->now()));
+    }
+
+    /**
+     * Changes the coupon codes of the cart, which checkout accepted.
+     *
+     * @param \Closure(list<string>): list<string> $change of the codes the cart holds, read under its lock
+     */
+    public function changeCoupons(int $cartId, \Closure $change): void
+    {
+        $this->changes->change(function (\Closure $tell) use ($cartId, $change): void {
+            $cart = $this->changed($cartId, fn(Cart $cart) => $cart->useCoupons($change($cart->coupons()), $this->clock->now()));
             if ($cart !== null) {
-                $cart->useGiftCards($codes, $this->clock->now());
-                $cart->useStoreCredit($storeCredit, $this->clock->now());
-                $this->carts->save($cart);
+                $tell(new CartChanged($cart->id(), $cart->customerId()));
             }
         });
     }
 
     /**
-     * Keeps the coupon codes checkout accepted for the cart.
+     * @param \Closure(Cart): void $change
      *
-     * @param list<string> $codes
+     * @return Cart|null the cart changed; null for one that is gone
      */
-    public function useCoupons(int $cartId, array $codes): void
+    private function changed(int $cartId, \Closure $change): ?Cart
     {
-        $this->changes->change(function (\Closure $tell) use ($cartId, $codes): void {
+        return $this->changes->change(function () use ($cartId, $change): ?Cart {
             $cart = $this->carts->find($cartId, true);
             if ($cart !== null) {
-                $cart->useCoupons($codes, $this->clock->now());
+                $change($cart);
                 $this->carts->save($cart);
-                $tell(new CartChanged($cart->id(), $cart->customerId()));
             }
+
+            return $cart;
         });
     }
 

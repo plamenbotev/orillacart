@@ -13,7 +13,7 @@ use Psr\Clock\ClockInterface;
 
 /**
  * What went wrong in an extension's script in a visitor's browser (design 83), among the extension's runs. Whoever
- * opens the page may send it, so it is only words to read: it never counts towards stopping the extension, and a few
+ * opens the page may send it, so it is only words to read: it is no failure of the extension's, and a few
  * an hour are kept, from one visitor fewer still, so they push nothing else out of the list.
  */
 final readonly class FrameErrors

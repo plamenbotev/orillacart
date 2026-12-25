@@ -15,6 +15,7 @@ use OrillaCart\Tests\Fixtures\Extension\LimitsInMemory;
 use OrillaCartExtensions\Packages\Application\ExtensionLimits;
 use OrillaCartExtensions\Packages\Application\FilesUnderTest;
 use OrillaCartExtensions\Packages\Application\Host\HourlyQuota;
+use OrillaCartExtensions\Packages\Application\WhoAsks;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\ShopFunctions;
 use OrillaCartExtensions\Scripting\Application\Context;
 use OrillaCartExtensions\Scripting\Application\Dto\Budget;
@@ -151,7 +152,7 @@ final class OrderMailQuotaTest extends TestCase
                 return null;
             }
         };
-        $functions = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter)), static fn(): never => throw new \LogicException('Marks are not in this test.'), new \Symfony\Component\Clock\MockClock(), MarkupInMemory::with(sites: ['agreed.example']), new FilesUnderTest(), ShopInTests::with());
+        $functions = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter), self::createStub(WhoAsks::class)), static fn(): never => throw new \LogicException('Marks are not in this test.'), new \Symfony\Component\Clock\MockClock(), MarkupInMemory::with(sites: ['agreed.example']), new FilesUnderTest(), ShopInTests::with());
 
         return new Context(HostCatalog::of($functions->functions()), $budget ?? new Budget(), new Grant('placer', $permissions));
     }

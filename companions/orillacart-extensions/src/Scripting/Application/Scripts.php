@@ -65,7 +65,7 @@ final class Scripts
             $program = self::$programs[$key] = Engine::program($compiled->program);
             $this->store->put($key, $compiled->program);
         }
-        $context = new Context($run->catalog ?? $this->catalog, $run->budget, $run->grant);
+        $context = new Context($run->catalog ?? $this->catalog, $run->budget, $run->grant, $run->takesPayment);
         if ($run->recorder !== null) {
             $context->record($run->recorder);
         }

@@ -19,6 +19,7 @@ use OrillaCartExtensions\Packages\Application\FilesUnderTest;
 use OrillaCartExtensions\Packages\Application\Host\ExtensionFunctions;
 use OrillaCartExtensions\Packages\Application\Host\HourlyQuota;
 use OrillaCartExtensions\Packages\Application\Values;
+use OrillaCartExtensions\Packages\Application\WhoAsks;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\ShopFunctions;
 use OrillaCartExtensions\Scripting\Application\Compiler;
 use OrillaCartExtensions\Scripting\Application\Context;
@@ -162,7 +163,7 @@ final class HostEdgesTest extends TestCase
         });
         $registry = self::createStub(Registry::class);
         $registry->method('customers')->willReturn($customers);
-        $functions = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter)), static fn(): never => throw new \LogicException('Not in this test.'), new MockClock(), MarkupInMemory::with(), new FilesUnderTest(), ShopInTests::with());
+        $functions = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter), self::createStub(WhoAsks::class)), static fn(): never => throw new \LogicException('Not in this test.'), new MockClock(), MarkupInMemory::with(), new FilesUnderTest(), ShopInTests::with());
         $context = new Context(HostCatalog::of($functions->functions()), new Budget(), new Grant('crm', ['customers:read']));
 
         $found = (array) $context->call('shop.customers.search', [['words' => 'ada']]);

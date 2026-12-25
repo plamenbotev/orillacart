@@ -51,6 +51,8 @@ final class Context
         private readonly HostCatalog $catalog,
         private readonly Budget $budget = new Budget(),
         public readonly Grant $grant = new Grant(),
+        /** A payment gateway's run: what it spends of the extension's hour is counted apart from the visitors' pages. */
+        public readonly bool $takesPayment = false,
     ) {
         $this->startedAt = hrtime(true) / 1e9;
         $this->heldAtStart = memory_get_usage();
