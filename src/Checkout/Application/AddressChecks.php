@@ -85,7 +85,7 @@ final readonly class AddressChecks
                 $this->logger->error('The address check {check} failed: {message}', ['check' => $check->id(), 'message' => $e->getMessage(), 'exception' => $e]);
                 if ($check instanceof FailsClosed) {
                     $unchecked = true;
-                    $this->closedFailures->failed('address_check:' . $check->id(), \sprintf('The address check %s failed (%s): no order can be placed until it answers.', $check->id(), mb_substr($e->getMessage(), 0, 200)));
+                    $this->closedFailures->failed('address_check:' . $check->id(), \sprintf('The address check %s failed: no order can be placed until it answers. The log says why.', $check->id()));
 
                     return new AddressSuggestionView(self::UNCHECKED, false);
                 }

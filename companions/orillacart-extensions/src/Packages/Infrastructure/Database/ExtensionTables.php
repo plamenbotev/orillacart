@@ -85,6 +85,19 @@ final readonly class ExtensionTables implements HoldsSecrets
             INDEX extension_recording_recent (extension, id),
             INDEX extension_recording_at (recorded_at)
         )',
+        // Which functions failed lately, without the message (Failures); nothing stops an extension but its owner.
+        6 => 'CREATE TABLE IF NOT EXISTS {extension_failures} (
+            extension VARCHAR(40) NOT NULL,
+            what VARCHAR(120) NOT NULL,
+            times INT NOT NULL,
+            first_at DATETIME NOT NULL,
+            last_at DATETIME NOT NULL,
+            told_at DATETIME NULL,
+            PRIMARY KEY (extension, what),
+            INDEX extension_failure_at (last_at)
+        )',
+        7 => 'UPDATE {packages} SET state = \'disabled\', granted = \'[]\', revision = revision + 1 WHERE state = \'stopped\'',
+        8 => 'ALTER TABLE {packages} DROP COLUMN failures, DROP COLUMN last_problem',
     ];
 
     public function __construct(private Database $database, private Registry $registry) {}

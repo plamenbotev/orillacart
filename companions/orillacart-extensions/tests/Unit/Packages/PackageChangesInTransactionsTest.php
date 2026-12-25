@@ -17,18 +17,19 @@ use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Application\RolledBackTests;
 use OrillaCartExtensions\Packages\Application\RunLog;
 use OrillaCartExtensions\Packages\Application\ScriptRunner;
+use OrillaCartExtensions\Packages\Domain\FailedFunction;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
-use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
-use OrillaCartExtensions\Packages\Domain\PackageState;
 use OrillaCartExtensions\Scripting\Application\Compiler;
 use OrillaCartExtensions\Scripting\Application\Dto\TestResult;
 use OrillaCartExtensions\Scripting\Application\Host\Builtins;
 use OrillaCartExtensions\Scripting\Application\HostCatalog;
 use OrillaCartExtensions\Scripting\Application\Scripts;
 use OrillaCartExtensions\Scripting\Application\ScriptStore;
+use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryFailures;
 use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryPackageRepository;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 use Psr\Log\NullLogger;
@@ -41,7 +42,7 @@ use Symfony\Component\Clock\MockClock;
 final class PackageChangesInTransactionsTest extends TestCase
 {
     private const string SCRIPT = <<<'OCS'
-        extension "notes" { name: "Notes", needs: { } }
+        extension "notes" { name: "Notes", needs: { customers: read } }
         settings { colour: text { label: "Colour" } }
         fn hello() { return "hello" }
         fn boom() { return 1 / 0 }
@@ -56,6 +57,7 @@ final class PackageChangesInTransactionsTest extends TestCase
     private \ArrayObject $forgotten;
     private PackageRepository $packages;
     private RunLog $runs;
+    private InMemoryFailures $failures;
     private Scripts $scripts;
 
     protected function setUp(): void
@@ -75,9 +77,8 @@ final class PackageChangesInTransactionsTest extends TestCase
         $service->deleteFile('notes', 'more.ocs');
         $service->saveSettings('notes', new SavePackageSettings(['colour' => 'red']));
         $service->setSetting('notes', 'colour', 'blue');
-        $service->enable('notes', new EnablePackage([]));
-        $service->failed('notes', 'it broke');
-        $service->succeeded('notes');
+        $service->enable('notes', new EnablePackage(['customers:read']));
+        $service->failed('notes', 'fn boom', 'it broke');
         self::assertTrue($service->scheduleDue('notes', 'hourly', 3600, new \DateTimeImmutable('2026-12-19 12:00:00')));
         $service->disable('notes');
         $service->import(new PackageExport('notes', 'Notes', '1.0', ['main.ocs' => self::SCRIPT]), replace: true);
@@ -85,7 +86,7 @@ final class PackageChangesInTransactionsTest extends TestCase
         $service->uninstall('copied');
 
         self::assertSame(0, $this->transactions->depth);
-        self::assertGreaterThanOrEqual(13, $this->transactions->outermost);
+        self::assertGreaterThanOrEqual(12, $this->transactions->outermost);
     }
 
     /** What the shop saved for an extension's payment methods and couriers goes with it, and is not another's files' to read. */
@@ -117,13 +118,13 @@ final class PackageChangesInTransactionsTest extends TestCase
     /**
      * PLAN 1144: a run that failed inside work the shop then refused (an order a failing price adjuster left
      * unpriced) is counted, and in the run log, though the work's transaction rolled back. Before, both were
-     * written inside it and rolled back with it: the extension was never stopped, and its log showed nothing.
+     * written inside it and rolled back with it: nobody was told, and its log showed nothing.
      */
     public function testAFailureIsCountedAndLoggedThoughTheWorkAroundItRollsBack(): void
     {
         $service = $this->service();
         $service->install(new InstallPackage('notes', 'Notes', ['main.ocs' => self::SCRIPT]));
-        $service->enable('notes', new EnablePackage([]));
+        $service->enable('notes', new EnablePackage(['customers:read']));
         $loaded = array_values($service->loaded())[0] ?? null;
         self::assertNotNull($loaded);
         $runner = new ScriptRunner($this->scripts, $service, new NullLogger(), $this->transactions, new \Symfony\Component\Clock\NativeClock(), $this->runs);
@@ -140,13 +141,13 @@ final class PackageChangesInTransactionsTest extends TestCase
         } catch (\DomainException) {
         }
 
-        self::assertSame(1, $this->packages->find('notes')?->failures(), 'counted towards stopping it');
+        self::assertSame(['fn boom'], $this->failed(), 'among what failed');
         self::assertSame(['fn boom'], $this->recorded->getArrayCopy(), 'in its run log');
     }
 
     /**
      * PLAN 1144: a handler that fails inside the extension's own test run (its tests run in a transaction rolled
-     * back after each, design 69) belongs to the test's report: it neither counts towards stopping the live
+     * back after each, design 69) belongs to the test's report: it is neither among what failed of the live
      * extension, nor is in its run log, nor is logged as the live extension failing. Counted once the work around
      * it ended, it was counted after the test's rollback.
      */
@@ -154,7 +155,7 @@ final class PackageChangesInTransactionsTest extends TestCase
     {
         $service = $this->service();
         $service->install(new InstallPackage('notes', 'Notes', ['main.ocs' => self::SCRIPT]));
-        $service->enable('notes', new EnablePackage([]));
+        $service->enable('notes', new EnablePackage(['customers:read']));
         $loaded = array_values($service->loaded())[0] ?? null;
         self::assertNotNull($loaded);
         $runner = new ScriptRunner($this->scripts, $service, new NullLogger(), $this->transactions, new \Symfony\Component\Clock\NativeClock(), $this->runs);
@@ -172,7 +173,7 @@ final class PackageChangesInTransactionsTest extends TestCase
         }, 'places an order');
 
         self::assertFalse($result->ok, 'the test reports it');
-        self::assertSame(0, $this->packages->find('notes')?->failures(), 'not counted towards stopping it');
+        self::assertSame([], $this->failed(), 'the live extension did not fail');
         self::assertSame([], $this->recorded->getArrayCopy(), 'not in its live run log');
         self::assertSame([], array_filter($this->logged->getArrayCopy(), static fn(string $line): bool => str_contains($line, 'failed')), 'not logged as the live extension failing');
 
@@ -181,7 +182,7 @@ final class PackageChangesInTransactionsTest extends TestCase
             $runner->run($loaded, 'fn_boom', [], static fn(mixed $answer): mixed => $answer);
         } catch (HandlerFailed) {
         }
-        self::assertSame(1, $this->packages->find('notes')?->failures());
+        self::assertSame(['fn boom'], $this->failed());
     }
 
     /** PLAN 1144: the test's stores are rolled back as the database rolls back, so the test above can fail. */
@@ -194,7 +195,7 @@ final class PackageChangesInTransactionsTest extends TestCase
             $this->transactions->run(function (): never {
                 $package = $this->packages->find('notes');
                 self::assertNotNull($package);
-                $package->failed('broke', new \DateTimeImmutable());
+                $package->rename('Other');
                 $this->packages->save($package);
 
                 throw new \DomainException('refused');
@@ -202,18 +203,22 @@ final class PackageChangesInTransactionsTest extends TestCase
         } catch (\DomainException) {
         }
 
-        self::assertSame(0, $this->packages->find('notes')?->failures());
+        self::assertSame('Notes', $this->packages->find('notes')?->name());
     }
 
     /**
-     * PLAN 1385: a stopped extension whose files no longer compile runs nothing, so no request counts a failure of
-     * it. Before, each did, and one under way while its fixed files were enabled left the old files' problem on them.
+     * One that no longer compiles is said to have failed, once in its log, and named where it has a say in what may be
+     * ordered: its rule is not there to refuse a cart, and the shop must not take its silence for a yes.
      */
-    public function testOnlyAnEnabledExtensionThatNoLongerCompilesIsCountedAsFailed(): void
+    #[TestWith(['', false])]
+    #[TestWith(['cart_rule "age" { fn check(basket) { return [] } }', true])]
+    #[TestWith(['checkout_field "born" { label: "Born", fn check(answer, context) { return null } }', true])]
+    #[TestWith(['checkout_field "note" { label: "Note" }', false])]
+    public function testAnEnabledExtensionThatNoLongerCompilesIsMissedWhereItChecksOrders(string $declares, bool $missed): void
     {
         $service = $this->service();
-        $service->install(new InstallPackage('notes', 'Notes', ['main.ocs' => self::SCRIPT . "\nfn size() { return json.text([1]) }"]));
-        $service->enable('notes', new EnablePackage([]));
+        $service->install(new InstallPackage('notes', 'Notes', ['main.ocs' => self::SCRIPT . "\nfn size() { return json.text([1]) }\n" . $declares]));
+        $service->enable('notes', new EnablePackage(['customers:read']));
         // The shop's next version, whose scripts have no json.text(), with none of the programs made before it.
         $none = HostCatalog::of([]);
         $programs = new class implements ScriptStore {
@@ -229,17 +234,21 @@ final class PackageChangesInTransactionsTest extends TestCase
 
             public function put(string $key, array $program): void {}
         };
-        $later = new PackageService($this->packages, new Scripts(new Compiler($none), $none, $programs), new MockClock('2026-12-19 12:00:00'), new NullLogger(), $this->transactions);
+        $later = new PackageService($this->packages, new Scripts(new Compiler($none), $none, $programs), new MockClock('2026-12-19 12:00:00'), new NullLogger(), $this->transactions, runs: $this->runs, failures: $this->failures);
 
-        self::assertSame([], $later->loaded(PackageState::Stopped));
-        self::assertSame(1, $this->packages->find('notes')?->failures(), 'enabled: counted towards stopping it');
+        $running = $later->start();
+        $later->start();
+        self::assertSame([[], $missed ? ['notes'] : []], [$running->loaded, $running->missed]);
+        self::assertSame([[FailedFunction::START], [FailedFunction::START]], [$this->failed(), $this->recorded->getArrayCopy()]);
 
-        for ($i = 1; $i < Package::FAILURES_TO_STOP; $i++) {
-            $service->failed('notes', 'the last one');
-        }
-        self::assertSame(PackageState::Stopped, $this->packages->find('notes')->state());
-        self::assertSame([], $later->loaded(PackageState::Stopped));
-        self::assertSame('the last one', $this->packages->find('notes')?->lastProblem(), 'stopped: left as it was');
+        $service->disable('notes');
+        self::assertSame([], $later->start()->missed, 'switched off by a manager, it is not missed');
+    }
+
+    /** @return list<string> the functions of it that failed */
+    private function failed(): array
+    {
+        return array_map(static fn(FailedFunction $one): string => $one->what, $this->failures->since(new \DateTimeImmutable('@0')));
     }
 
     private function service(): PackageService
@@ -289,7 +298,7 @@ final class PackageChangesInTransactionsTest extends TestCase
             {
                 $this->logged[] = (string) $message;
             }
-        }, $transactions, runs: $runs, settingRules: PlainSettingRules::make(), savedSettings: new class ($this->forgotten) implements SavedSettings {
+        }, $transactions, runs: $runs, failures: $this->failures = new InMemoryFailures($transactions), settingRules: PlainSettingRules::make(), savedSettings: new class ($this->forgotten) implements SavedSettings {
             /** @param \ArrayObject<int, string> $forgotten */
             public function __construct(private readonly \ArrayObject $forgotten) {}
 

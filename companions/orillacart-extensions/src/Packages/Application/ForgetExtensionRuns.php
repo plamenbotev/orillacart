@@ -18,6 +18,7 @@ final readonly class ForgetExtensionRuns
     public function __construct(
         private RunLog $runs,
         private Recordings $recordings,
+        private Failures $failures,
         private ClockInterface $clock,
         private Registry $shop,
     ) {}
@@ -29,5 +30,6 @@ final readonly class ForgetExtensionRuns
         // Apart: what one forgot is kept if the other fails.
         $this->shop->transactions()->run(fn() => $this->runs->forgetBefore($now->sub(new \DateInterval(\sprintf('P%dD', $this->shop->shop()->historyDays())))));
         $this->shop->transactions()->run(fn() => $this->recordings->forgetBefore($now->sub(new \DateInterval('PT' . Recordings::KEPT_HOURS . 'H'))));
+        $this->shop->transactions()->run(fn() => $this->failures->forgetBefore($now->modify('-' . Failures::KEPT_DAYS . ' days')));
     }
 }

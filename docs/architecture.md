@@ -388,9 +388,9 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   rollback of the outermost transaction in which WordPress ran queries lets go of WordPress's object cache, which
   kept what WordPress wrote in it (`RolledBackObjectCache`, PLAN 1137), a commit the database refused as much as a
   rollback (`SettingsCommitFailsTest`, PLAN 1166). What must be kept whatever the work's
-  outcome (an extension's failure counted towards stopping it, its run's log line) waits for the outermost
+  outcome (that an extension's function failed, its run's log line) waits for the outermost
   transaction to end, committed or not (`Transactions::afterwards()`, PLAN 1144), except inside the extension's own
-  test run, whose failures are the test's report and leave the live extension's count alone (`ExtensionTestRun`); files are deleted once the
+  test run, whose failures are the test's report and are no failure of the live extension (`ExtensionTestRun`); files are deleted once the
   deletion of the rows naming them is kept (`OnceKept::defer()`, PLAN 1151). The integration tests run in a shop whose zone is Europe/Sofia, so a date written in UTC where the
   shop's zone was meant shows.
 - **When the database gives a transaction up** (PLAN 1013): a deadlock's loser loses its whole transaction.

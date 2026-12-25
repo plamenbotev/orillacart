@@ -34,10 +34,9 @@ caller's answer may be theirs: group prices, their account), and only answers th
 cache, or transients without one. Guests are priced at the shop's address, so no visitor's address is in the key.
 `X-OrillaCart-Cache: hit|miss` says which.
 
-**Failures a visitor cannot use to stop an extension.** Ten failures in a row stop an extension. A visitor who
-finds the input a public route breaks on could send it ten times and switch the extension off for everyone. Now
-an anonymous caller's (a visitor's or a customer's) failures count once an hour each: real traffic meeting a real
-failure still stops it after ten callers in a row; staff, jobs, WP-Cron and the command line count in full.
+**Failures stop no extension.** A visitor who finds the input a public route breaks on can send it as often as they
+like. For a while an extension stopped after ten failures in a row, with a visitor's counted once an hour each; since
+2026-12-26 nothing but its owner switches one off. What failed is written once a minute at most and said to the owner.
 
 **The shop's listing for extensions.** `shop.catalog.list(query)`, and `Registry::catalog()` for PHP add-ons (API
 29), are the shop page's own listing (`ShopListing`): the search index, filters with counts, price range, sorts,

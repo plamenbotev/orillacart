@@ -6,6 +6,7 @@ namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Data\ShopRecord;
 use OrillaCart\Extension\Registry;
+use OrillaCartExtensions\Packages\Application\Adapters\MissedCartRule;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedAssistantTool;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedBlockPattern;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedCartRule;
@@ -36,7 +37,7 @@ use Psr\Log\LoggerInterface;
  * that run the scripts: payment gateways, shipping methods, cart rules, order fees, price and order adjusters,
  * checkout fields, order actions, columns, filters and searches, Home contributors, assistant tools, product
  * blocks, site blocks, block patterns and mailing lists; and the fields it declares on products and orders as columns of the exports. One
- * extension that cannot be read does not keep the others out.
+ * extension that cannot start does not keep the others out; where it checks orders, none is taken without it.
  */
 final readonly class ScriptedRegistrant
 {
@@ -57,7 +58,9 @@ final readonly class ScriptedRegistrant
     {
         // First: an extension that fails while it registers is counted.
         ExtensionLimits::register($registry);
-        foreach ($this->packages->loaded() as $loaded) {
+        $running = $this->packages->start();
+        $missed = $running->missed;
+        foreach ($running->loaded as $loaded) {
             try {
                 // Its id is its own from here on: the plugins register after the extensions.
                 $this->markup->of($loaded->slug);
@@ -72,8 +75,14 @@ final readonly class ScriptedRegistrant
                 }
             } catch (\Throwable $e) {
                 $this->logger->error('The extension "{extension}" could not register: {message}', ['extension' => $loaded->slug, 'message' => $e->getMessage(), 'exception' => $e]);
-                $this->packages->failed($loaded->slug, $e->getMessage());
+                $this->packages->couldNotStart($loaded->slug, $e->getMessage());
+                if (OrderGuards::in($loaded->package->runningSource())) {
+                    $missed[] = $loaded->slug;
+                }
             }
+        }
+        foreach ($missed as $extension) {
+            $registry->cartRule(new MissedCartRule($extension));
         }
     }
 

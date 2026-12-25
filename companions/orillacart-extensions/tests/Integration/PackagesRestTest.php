@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCartExtensions\Tests\Integration;
 
 use OrillaCart\Tests\Integration\RestTestCase;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionFailureMail;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionShopperValues;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\TransientExtensionCache;
 use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
@@ -800,6 +801,22 @@ final class PackagesRestTest extends RestTestCase
             self::assertSame(403, $this->request('PUT', $path, ['keep' => 'always'], nonce: true)->get_status());
         } finally {
             delete_option(OptionShopperValues::OPTION);
+        }
+    }
+
+    public function testTheOwnerChoosesWhetherTheShopWritesWhenAnExtensionFails(): void
+    {
+        $path = '/addons/extensions/failure-mail';
+        delete_option(OptionFailureMail::OPTION);
+        try {
+            self::assertSame(['send' => true], $this->data($this->request('GET', $path)));
+            self::assertSame(['send' => false], $this->data($this->request('PUT', $path, ['send' => false], nonce: true)));
+            self::assertSame(['send' => false], $this->data($this->request('GET', $path)));
+            self::assertSame(422, $this->request('PUT', $path, [], nonce: true)->get_status(), 'left out is not no');
+            $this->actAs('subscriber');
+            self::assertSame(403, $this->request('PUT', $path, ['send' => true], nonce: true)->get_status());
+        } finally {
+            delete_option(OptionFailureMail::OPTION);
         }
     }
 

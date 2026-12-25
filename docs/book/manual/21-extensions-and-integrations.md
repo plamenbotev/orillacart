@@ -19,15 +19,14 @@ talk to the internet, except through doors the shop holds open or shut.
 | Column | Says |
 | --- | --- |
 | **Extension**, **ID**, **Version** | What it is |
-| **State** | **Draft**, **Enabled**, **Disabled** or **Stopped** |
-| **Last problem** | The latest failure, if any |
+| **State** | **Draft**, **Enabled** or **Disabled** |
+| **Failed lately** | The functions of it that failed in the last week, if any |
 
 | State | Means |
 | --- | --- |
 | **Draft** | Installed. Does nothing yet. |
 | **Enabled** | Running |
 | **Disabled** | Switched off by a person. Its files, settings and records stay. |
-| **Stopped** | Switched off by the shop, because it kept failing |
 
 ### Installing
 
@@ -111,8 +110,13 @@ A new version is imported over the old one with **Replace it**. Two things then 
   of the records first.
 
 The shop protects itself, too. Each run has a budget of time and work; an extension that exceeds it is
-stopped for that run. One that keeps failing is **Stopped** altogether, and you are told. A broken extension
-does not take the checkout down with it: where it fails, the shop goes on without it.
+stopped for that run. A broken extension does not take the checkout down with it: where it fails, the shop goes on
+without it. The exception is one that checks carts or answers at checkout, such as an age check: while its check
+fails, no order it should have checked is taken, and **Home** says so. Disable it if you want to sell without it.
+
+An extension that fails stays enabled, and you are told: on **Home**, on the extension's page, which names what
+failed, and by email. **When an extension fails**, under the list, switches the email off; it goes to the site's
+administration address, at most once a day for each extension, and never quotes a customer.
 
 ### Where extensions show up
 

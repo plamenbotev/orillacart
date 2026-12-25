@@ -71,12 +71,14 @@ import {
 	type ExtensionRun,
 	type ExtensionSetting,
 	type ExtensionVersion,
+	type Failure,
 	type Finding,
 	type RecordingSummary,
 	type Reference,
 	type RunResult,
 	type TestResult,
 } from './api';
+import { FailureMailSection } from './FailureMailSection';
 import { ShopperValuesSection } from './ShopperValuesSection';
 import { PreviewModal } from './PreviewModal';
 import { CodeEditor } from './editor/CodeEditor';
@@ -89,8 +91,16 @@ const STATES: Record< Extension[ 'state' ], { label: string; tone: Tone } > = {
 	draft: { label: __( 'Draft', 'orillacart' ), tone: 'neutral' },
 	enabled: { label: __( 'Enabled', 'orillacart' ), tone: 'success' },
 	disabled: { label: __( 'Disabled', 'orillacart' ), tone: 'neutral' },
-	stopped: { label: __( 'Stopped', 'orillacart' ), tone: 'danger' },
 };
+
+/**
+ * What failed, in words.
+ *
+ * @param failure      One function that failed.
+ * @param failure.what Its name in the script's words.
+ */
+const failureName = ( { what }: Failure ) =>
+	what === 'start' ? __( 'Its start', 'orillacart' ) : what;
 
 const STARTER = `extension "my_extension" {
   name: "My extension"
@@ -260,13 +270,15 @@ export function ExtensionsScreen() {
 							},
 							{
 								id: 'problem',
-								label: __( 'Last problem', 'orillacart' ),
+								label: __( 'Failed lately', 'orillacart' ),
 								render: ( row ) =>
-									row.last_problem === null ? (
+									row.failures.length === 0 ? (
 										'—'
 									) : (
 										<span className="oc-clamp">
-											{ row.last_problem }
+											{ row.failures
+												.map( failureName )
+												.join( ', ' ) }
 										</span>
 									),
 							},
@@ -277,6 +289,9 @@ export function ExtensionsScreen() {
 			{ extensions?.some( ( { needs } ) =>
 				needs.includes( 'browser:keep' )
 			) && <ShopperValuesSection onError={ setError } /> }
+			{ extensions !== null && extensions.length > 0 && (
+				<FailureMailSection onError={ setError } />
+			) }
 		</Page>
 	);
 }
@@ -683,7 +698,7 @@ function ExtensionEditor( {
 								busy || ( extension.findings ?? [] ).length > 0
 							}
 						>
-							{ extension.stale || extension.state === 'stopped'
+							{ extension.stale
 								? __( 'Enable again', 'orillacart' )
 								: __( 'Enable', 'orillacart' ) }
 						</Button>
@@ -728,28 +743,31 @@ function ExtensionEditor( {
 					) }
 				</Notice>
 			) }
-			{ extension.last_problem && (
-				<Notice
-					status={
-						extension.state === 'stopped' ? 'error' : 'warning'
-					}
-					isDismissible={ false }
-				>
-					{ extension.state === 'stopped'
-						? sprintf(
-								/* translators: 1: how many times, 2: the problem */
-								__(
-									'Stopped after failing %1$d times in a row: %2$s',
+			{ extension.failures.length > 0 && (
+				<Notice status="warning" isDismissible={ false }>
+					<p>
+						{ may( 'orillacart_extensions' )
+							? __(
+									'These functions failed in the last week. The extension stays enabled; its recent runs below say why they failed. Enabling it again clears this list.',
 									'orillacart'
-								),
-								extension.failures,
-								extension.last_problem
-							)
-						: sprintf(
-								/* translators: %s: the problem */
-								__( 'Last problem: %s', 'orillacart' ),
-								extension.last_problem
-							) }
+								)
+							: __(
+									'These functions failed in the last week. The extension stays enabled. Someone who may change extensions can see why.',
+									'orillacart'
+								) }
+					</p>
+					<ul>
+						{ extension.failures.map( ( failure ) => (
+							<li key={ failure.what }>
+								{ sprintf(
+									/* translators: 1: a function of the extension, such as "on order_paid"; 2: a date and time */
+									__( '%1$s, last on %2$s', 'orillacart' ),
+									failureName( failure ),
+									new Date( failure.last_at ).toLocaleString()
+								) }
+							</li>
+						) ) }
+					</ul>
 				</Notice>
 			) }
 

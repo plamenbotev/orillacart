@@ -734,7 +734,7 @@ final class TestShop
         $vatNumbers = new VatNumbers($this->vies = new FakeVatRegistry($this->clock), $this->taxSettings, $settings, $geography);
         $this->pricing = new OrderPricing($quotes, $taxes, $shippingQuotes, $settings, $this->discounts, $fees, $this->currencies, $this->taxServices, $this->clock, $this->importSchemes, new SofiaCalendar(), $giftCardProducts = new GiftCardProducts($this->giftCardSettings), new ExtensionPriceChanges($extensions, $this->logger, $this->failures), $vatNumbers);
         $orderLines = new PricedOrderLines($this->stock, $this->shopForms);
-        $checkoutFields = new CheckoutFields($extensions, $this->logger, $this->failures, $this->shopForms, $this->fieldAnswers);
+        $checkoutFields = new CheckoutFields($extensions, $this->logger, $this->failures, $this->shopForms, $this->fieldAnswers, $this->closedFailures);
         $this->editing = new OrderEditing($this->orders, $this->pricing, $orderLines, $this->transactions, $shippingQuotes, $this->discounts, $this->languages, $checkoutFields);
         $this->manualOrders = new ManualOrders($this->pricing, $orderLines, $this->orders, $this->orderPayments, $paymentOptions, new AddressRules($settings, $geography), $this->customers, $settings, $this->transactions, $this->discounts, $this->failures, $this->languages, $vatNumbers, $checkoutFields, $paidOnWord);
         $this->shopperLocks = new FakeShopperLocks();
@@ -745,7 +745,7 @@ final class TestShop
         $this->opening = new ShopOpening(new InMemoryOpening(), $this->visitor = new FakeAuthorization());
         $this->givenItems = new GivenItems($this->cartReads, $this->cartCodes, $this->pricing, $quotes, $this->currencies, $this->discounts);
         $this->emailConfirmations = new EmailConfirmations($this->signatures, $this->jobs->jobs, $this->clock, new InMemoryConfirmedEmails($this->clock));
-        $placingFields = new CheckoutFields($extensions, $this->logger, $this->failures, $this->shopForms, $this->fieldAnswers);
+        $placingFields = new CheckoutFields($extensions, $this->logger, $this->failures, $this->shopForms, $this->fieldAnswers, $this->closedFailures);
         $minimum = new MinimumOrder($settings, $this->currencies);
         $giftCardPlans = new GiftCardPlans($this->giftCardPayments, $giftCardProducts);
         $this->checkoutCart = new CheckoutCart($this->cartReads, $this->cartChanges);

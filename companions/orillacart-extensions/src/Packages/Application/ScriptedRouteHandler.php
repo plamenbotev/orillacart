@@ -8,7 +8,6 @@ use OrillaCart\Extension\Limit\Limits;
 use OrillaCartExtensions\Packages\Application\Dto\RunTerms;
 use OrillaCartExtensions\Packages\Application\Dto\ScriptResponse;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
-use OrillaCartExtensions\Packages\Domain\PackageState;
 use OrillaCartExtensions\Scripting\Application\RequestHeaders;
 use OrillaCartExtensions\Scripting\Application\Scripts;
 use OrillaCartExtensions\Scripting\Domain\LimitReached;
@@ -40,10 +39,6 @@ final readonly class ScriptedRouteHandler
             return new ScriptResponse(ScriptResponse::ERROR, 404, message: 'No extension answers here.');
         }
         [$loaded, $declaration] = $found;
-        // Asked of the row, not of the list the routes were registered from: it may have stopped since.
-        if ($this->routes->stopped($loaded->slug)) {
-            return new ScriptResponse(ScriptResponse::ERROR, 503, message: \sprintf('The extension "%s" is stopped after failing; a manager enables it again.', $loaded->name));
-        }
         $spending = null;
         if ($caller !== null && ScriptedRoutes::who($declaration) === 'public') {
             $count = fn() => $this->count($loaded->slug, $method . ' ' . $path, ScriptedRoutes::limitOf($declaration), $caller);
@@ -103,7 +98,7 @@ final readonly class ScriptedRouteHandler
         [$loaded, $declaration] = $found;
         $seconds = ScriptedRoutes::cacheOf($declaration);
 
-        return $seconds === 0 || $loaded->state !== PackageState::Enabled ? null : [$seconds, $loaded->slug . '|' . md5(Scripts::checksum($loaded->package->runningSource()) . '|' . serialize($loaded->package->settings()))];
+        return $seconds === 0 ? null : [$seconds, $loaded->slug . '|' . md5(Scripts::checksum($loaded->package->runningSource()) . '|' . serialize($loaded->package->settings()))];
     }
 
     /**

@@ -12,7 +12,6 @@ use OrillaCart\Extension\Background\Jobs;
 use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
 use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
-use OrillaCartExtensions\Packages\Domain\PackageState;
 use OrillaCartExtensions\Scripting\Domain\Ops;
 use Psr\Clock\ClockInterface;
 
@@ -60,18 +59,17 @@ final readonly class ExtensionWork
     #[Job(self::RUN, shows: ['extension', 'what'])]
     public function run(string $extension, string $what, array $declared, array $arguments): void
     {
-        $loaded = array_find($this->packages->loaded(PackageState::Stopped), static fn(LoadedPackage $loaded): bool => $loaded->slug === $extension)
+        $loaded = array_find($this->packages->loaded(), static fn(LoadedPackage $loaded): bool => $loaded->slug === $extension)
             ?? throw new GiveUp(\sprintf('The extension "%s" is gone.', $extension));
         $method = self::handlerOf($loaded->manifest, $declared)
             ?? throw new GiveUp(\sprintf('The extension "%s" no longer has the handler this job was for (%s): it was changed since the job was queued.', $extension, $what));
-        if ($loaded->package->state() === PackageState::Stopped) {
-            throw new GiveUp(\sprintf('The extension "%s" is stopped.', $extension));
-        }
         try {
             // Money a script packed for its job is money again, in its currency.
             $this->runner->run($loaded, $method, array_map(Ops::unpack(...), array_values($arguments)), static fn(mixed $answer): null => null);
         } catch (HandlerFailed $e) {
-            throw $e->kind === HandlerFailed::UNAVAILABLE ? $e : new GiveUp($e->getMessage(), previous: $e);
+            // Who sees the shop's jobs may not see the extensions' runs, where the script's own words are.
+            $said = \sprintf('The extension "%s" failed (%s): its runs on the Extensions screen say why.', $extension, $what);
+            throw $e->kind === HandlerFailed::UNAVAILABLE ? new HandlerFailed(HandlerFailed::UNAVAILABLE, $said) : new GiveUp($said);
         }
     }
 

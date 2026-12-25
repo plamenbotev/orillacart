@@ -42,7 +42,7 @@ final class PackageRoutesTest extends TestCase
 
         self::assertSame(201, $answer->status);
         self::assertIsArray($answer->data);
-        self::assertSame(['notes', 'draft', 0, null], [$answer->data['id'], $answer->data['state'], $answer->data['failures'], $answer->data['last_problem']]);
+        self::assertSame(['notes', 'draft', []], [$answer->data['id'], $answer->data['state'], $answer->data['failures']]);
         self::assertIsArray($answer->data['files']);
         self::assertIsArray($answer->data['files'][0]);
         self::assertSame(['path', 'content', 'updated_at'], array_keys($answer->data['files'][0]));

@@ -7,13 +7,12 @@ namespace OrillaCartExtensions\Packages\Application;
 use OrillaCart\Extension\Rest\Access;
 use OrillaCart\Extension\Rest\Route;
 use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
-use OrillaCartExtensions\Packages\Domain\PackageState;
 use OrillaCartExtensions\Scripting\Application\ShopRights;
 
 /**
  * The `route METHOD "/path" { who } fn(request)` declarations of the enabled extensions as REST routes
  * under `/addons/x/<extension>/…`, on the shop's registry as any plugin's: authorization, nonce, guards, the change
- * log are the shop's. A stopped extension keeps its routes, which answer 503, so a caller learns why rather than meeting a 404.
+ * log are the shop's.
  *
  * @phpstan-type Declaration array{kind: string, words: list<string>, name: ?string, props: array<string, mixed>, functions: array<string, string>, nested: list<array<string, mixed>>, handler: ?string}
  */
@@ -37,14 +36,8 @@ final class ScriptedRoutes
 
     public function __construct(private readonly PackageService $packages) {}
 
-    /** Whether the extension a route is of is stopped now: asked of its row, not of the list it was registered from. */
-    public function stopped(string $slug): bool
-    {
-        return $this->packages->isStopped($slug);
-    }
-
     /**
-     * The routes of the enabled and the stopped extensions, as the shop's registry takes them.
+     * The routes of the enabled extensions, as the shop's registry takes them.
      *
      * @return list<array{LoadedPackage, Route}>
      */
@@ -88,9 +81,6 @@ final class ScriptedRoutes
     {
         $routes = [];
         foreach ($this->handlers() as $key => [$loaded, $declaration]) {
-            if ($loaded->state !== PackageState::Enabled) {
-                continue;
-            }
             if (self::who($declaration) !== 'manager') {
                 continue;
             }
@@ -217,7 +207,7 @@ final class ScriptedRoutes
         }
         $this->handlers = [];
         $taken = [];
-        foreach ($this->packages->loaded(PackageState::Stopped) as $loaded) {
+        foreach ($this->packages->loaded() as $loaded) {
             foreach ($loaded->manifest->ofKind('route') as $declaration) {
                 $method = strtoupper($declaration['words'][0] ?? 'GET');
                 if (!\in_array($method, ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], true) || $declaration['handler'] === null) {

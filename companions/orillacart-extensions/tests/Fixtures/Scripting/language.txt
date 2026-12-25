@@ -1,4 +1,4 @@
-version 13
+version 14
 beside cart-actions
 beside cart-coupons
 beside cart-cross-sells
@@ -471,7 +471,6 @@ limit cache_values = 1000
 limit calls = 5000
 limit emails = 5
 limit emails_per_hour = 50
-limit errors_in_a_row_before_stopped = 10
 limit http_calls = 5
 limit http_calls_per_hour = 500
 limit job_due_within_days = 90

@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Tests\Integration;
 
+use OrillaCart\Extension\Cart\CartRule;
+use OrillaCart\Extension\Cart\CheckedCart;
+use OrillaCart\Extension\FailsClosed;
 use OrillaCart\Extension\Payment\Notification;
 use OrillaCart\Extension\Payment\PaymentReturn;
 use OrillaCart\Extension\Payment\PaymentSession;
 use OrillaCart\Extension\Payment\RefundRequest;
 use OrillaCart\Extension\ProviderUnavailable;
+use OrillaCart\Extension\Registry;
 use OrillaCart\Extension\Settings;
 use OrillaCart\Extension\Shipping\PickupQuery;
 use OrillaCart\Extension\Shipping\Shipment;
@@ -19,16 +23,18 @@ use OrillaCartExtensions\Packages\Application\Adapters\ScriptedPaymentGateway;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedRefundingGateway;
 use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Application\ScriptedRegistrant;
-use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionRunningExtensions;
 use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
 
 /**
  * Design 56: a payment gateway and a shipping method written as scripts answer the add-on API's contracts through
  * the adapters, with the scripts' failures turned into what the shop expects, and an extension that keeps failing
- * stopped.
+ * goes on.
  */
 final class ScriptedProvidersTest extends RestTestCase
 {
+    use ExtensionTablesInMySql;
+
     private const string SCRIPT = <<<'OCS'
         extension "scripted" {
           name: "Scripted providers"
@@ -149,7 +155,7 @@ final class ScriptedProvidersTest extends RestTestCase
         } catch (ProviderUnavailable $e) {
             self::assertStringContainsString('ScriptPay takes payments up to 1000.', $e->getMessage());
         }
-        self::assertSame(0, $this->packages->package('scripted')->failures, 'refusing is an answer, not a failure');
+        self::assertSame([], $this->packages->package('scripted')->failures, 'refusing is an answer, not a failure');
     }
 
     public function testAScriptedShippingMethodQuotesBooksAndTracks(): void
@@ -177,14 +183,14 @@ final class ScriptedProvidersTest extends RestTestCase
         self::assertSame(['on_the_way', 'Left the depot'], [$method->track('SS-100', $settings)->status, $method->track('SS-100', $settings)->description]);
     }
 
-    public function testAnExtensionThatKeepsBreakingIsStoppedAndItsProvidersGo(): void
+    public function testAnExtensionThatKeepsBreakingGoesOnAndSaysWhatFailed(): void
     {
         $broken = $this->provider('brokenpay');
         self::assertInstanceOf(ScriptedPaymentGateway::class, $broken);
-        // Each failure is logged, the stop as an error: the test site's logger prints them.
-        $this->expectOutputRegex('/WARNING: The extension "scripted" failed: Division by zero.*ERROR: The extension "scripted" failed 10 times in a row and was stopped/s');
+        // Logged once a minute at most: the test site's logger prints it.
+        $this->expectOutputRegex('/WARNING: The extension "scripted" failed \(payment_gateway brokenpay: start\): Division by zero(?!.*WARNING)/s');
         $session = new PaymentSession(9, 102, '1.00', 'EUR', 'https://shop/back', 'https://shop/cancel');
-        for ($attempt = 1; $attempt <= Package::FAILURES_TO_STOP; ++$attempt) {
+        for ($attempt = 1; $attempt <= 12; ++$attempt) {
             try {
                 $broken->start($session, new Settings([]));
                 self::fail('A broken script cannot start a payment');
@@ -193,12 +199,34 @@ final class ScriptedProvidersTest extends RestTestCase
             }
         }
         $package = $this->packages->package('scripted');
-        self::assertSame(['stopped', Package::FAILURES_TO_STOP], [$package->state, $package->failures]);
-        self::assertStringContainsString('Division by zero', (string) $package->lastProblem);
-        self::assertSame([], $this->packages->loaded(), 'a stopped extension registers nothing');
+        self::assertSame(['enabled', ['payment_gateway brokenpay: start']], [$package->state, array_column($package->failures, 'what')]);
+        self::assertNotSame([], $this->packages->loaded(), 'its providers are still there');
 
         $enabled = $this->data($this->request('POST', '/addons/extensions/scripted/enable', ['grant' => ['http', 'orders:read', 'customers:read', 'prices:change', 'payments:take']], nonce: true));
-        self::assertSame(['enabled', 0], [$enabled['state'], $enabled['failures']], 'a manager enables it again after reading the problem');
+        self::assertSame(['enabled', []], [$enabled['state'], $enabled['failures']], 'a manager enables it again after mending it');
+    }
+
+    /** Enabled by an older version of the shop, with a function this one does not have. */
+    public function testWhereARuleCannotStartNoCartIsOrderedWithoutIt(): void
+    {
+        $this->expectOutputRegex('/WARNING: The extension "scripted" failed \(start\)/');
+        $source = 'extension "scripted" { name: "Scripted" }' . "\n" . 'cart_rule "age" { fn check(cart) { return shop.gone.by() } }';
+        $tables = $this->tables();
+        $this->inTransaction(static fn() => $tables->database()->execute('UPDATE {packages} SET enabled_files = ?, revision = revision + 1 WHERE slug = ?', [json_encode([['main.ocs', $source]]), 'scripted']));
+        update_option(OptionRunningExtensions::MARK, 'changed', true);
+
+        $rules = [];
+        $registry = self::createStub(Registry::class);
+        $registry->method('cartRule')->willReturnCallback(static function (CartRule $rule) use (&$rules): void {
+            $rules[] = $rule;
+        });
+        $this->registrant->register($registry);
+
+        self::assertCount(1, $rules);
+        self::assertInstanceOf(FailsClosed::class, $rules[0]);
+        self::assertSame('missed_scripted', $rules[0]->id());
+        $this->expectException(ProviderUnavailable::class);
+        $rules[0]->check(new CheckedCart(null, [], 'EUR'));
     }
 
     public function testTheOtherContractsAnswerThroughTheirAdapters(): void
@@ -373,7 +401,7 @@ final class ScriptedProvidersTest extends RestTestCase
         } catch (ProviderUnavailable $e) {
             self::assertStringContainsString('CRM down', $e->getMessage());
         }
-        self::assertSame(0, $this->packages->package('scripted')->failures, 'none of these counted as a failure');
+        self::assertSame([], $this->packages->package('scripted')->failures, 'none of these counted as a failure');
     }
 
     private function provider(string $id): \OrillaCartExtensions\Packages\Application\Adapters\ScriptedProvider

@@ -14,6 +14,7 @@ use OrillaCartExtensions\Packages\Application\Adapters\ScriptedCartRule;
 use OrillaCartExtensions\Packages\Application\Host\ContractFunctions;
 use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Application\ScriptRunner;
+use OrillaCartExtensions\Packages\Domain\FailedFunction;
 use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Scripting\Application\Compiler;
 use OrillaCartExtensions\Scripting\Application\Context;
@@ -21,6 +22,7 @@ use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
 use OrillaCartExtensions\Scripting\Application\Host\Builtins;
 use OrillaCartExtensions\Scripting\Application\HostCatalog;
 use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryFailures;
 use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryPackageRepository;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
@@ -30,7 +32,7 @@ use Symfony\Component\Clock\NativeClock;
 /** A script's cart rule holds for a cart however full it is, and one it cannot check is not ordered. */
 final class ScriptedCartRuleTest extends TestCase
 {
-    private InMemoryPackageRepository $packages;
+    private InMemoryFailures $failures;
 
     public function testARuleThatLooksEveryLineUpHoldsForAFullCart(): void
     {
@@ -57,7 +59,7 @@ final class ScriptedCartRuleTest extends TestCase
                 $rule->check(self::cart(1));
                 self::fail($wrong);
             } catch (ProviderUnavailable) {
-                self::assertSame(1, $this->packages->all()[0]->failures(), $wrong);
+                self::assertSame(['cart_rule adults: check'], array_map(static fn(FailedFunction $one): string => $one->what, $this->failures->since(new \DateTimeImmutable('@0'))), $wrong);
             }
         }
     }
@@ -78,10 +80,10 @@ final class ScriptedCartRuleTest extends TestCase
         $script = "extension \"adults\" { name: \"Adults\" }\ncart_rule \"adults\" { fn check(basket) {\n {$body}\n } }\n";
         $clock = new NativeClock();
         $transactions = new ImmediateTransactions();
-        $packages = $this->packages = new InMemoryPackageRepository();
+        $packages = new InMemoryPackageRepository();
         $scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
         self::assertSame([], array_map(strval(...), $scripts->compile($script, 'adults')->findings));
-        $service = new PackageService($packages, $scripts, $clock, new NullLogger(), $transactions, settingRules: PlainSettingRules::make());
+        $service = new PackageService($packages, $scripts, $clock, new NullLogger(), $transactions, failures: $this->failures = new InMemoryFailures(), settingRules: PlainSettingRules::make());
         $package = new Package('adults', 'Adults', $clock->now());
         $package->write('main.ocs', $script, $clock->now());
         $package->enable([], [], $clock->now());

@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use OrillaCart\Extension\Registry;
-use OrillaCartExtensions\Packages\Application\AnonymousCaller;
 use OrillaCartExtensions\Packages\Application\AssetFiles;
 use OrillaCartExtensions\Packages\Application\CallerRights;
 use OrillaCartExtensions\Packages\Application\Captures;
@@ -14,6 +13,8 @@ use OrillaCartExtensions\Packages\Application\ExtensionFields;
 use OrillaCartExtensions\Packages\Application\ExtensionFrames;
 use OrillaCartExtensions\Packages\Application\ExtensionRecords;
 use OrillaCartExtensions\Packages\Application\ExtensionStore;
+use OrillaCartExtensions\Packages\Application\FailureMailSetting;
+use OrillaCartExtensions\Packages\Application\Failures;
 use OrillaCartExtensions\Packages\Application\Host\ExtensionFunctions;
 use OrillaCartExtensions\Packages\Application\Host\JobFunctions;
 use OrillaCartExtensions\Packages\Application\Host\ObjectFunctions;
@@ -36,6 +37,7 @@ use OrillaCartExtensions\Packages\Application\TemplateWords;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Packages\Domain\PackageStates;
 use OrillaCartExtensions\Packages\Domain\PackageVersions;
+use OrillaCartExtensions\Packages\Http\FailureMailRoutes;
 use OrillaCartExtensions\Packages\Http\PackageFileRoutes;
 use OrillaCartExtensions\Packages\Http\PackageRoutes;
 use OrillaCartExtensions\Packages\Http\PackageRunRoutes;
@@ -44,18 +46,19 @@ use OrillaCartExtensions\Packages\Http\ScriptedRouteAnswers;
 use OrillaCartExtensions\Packages\Http\ScriptedRouteRegistrant;
 use OrillaCartExtensions\Packages\Http\ScriptRoutes;
 use OrillaCartExtensions\Packages\Http\ShopperValuesRoutes;
+use OrillaCartExtensions\Packages\Infrastructure\Database\DatabaseFailures;
 use OrillaCartExtensions\Packages\Infrastructure\Database\DatabasePackageRepository;
 use OrillaCartExtensions\Packages\Infrastructure\Database\DatabasePackageVersions;
 use OrillaCartExtensions\Packages\Infrastructure\Database\DatabaseRecordings;
 use OrillaCartExtensions\Packages\Infrastructure\Database\DatabaseRunLog;
 use OrillaCartExtensions\Packages\Infrastructure\PackageViewSources;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionCaptures;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionFailureMail;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionRunningExtensions;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionShopperValues;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\ScriptedSlots;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\TransientExtensionCache;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\UploadedAssetFiles;
-use OrillaCartExtensions\Packages\Infrastructure\WordPress\WordPressAnonymousCaller;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\WordPressCallerRights;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\WordPressRedirectTargets;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\WordPressRolledBackCaches;
@@ -126,7 +129,7 @@ return static function (ContainerConfigurator $container): void {
     // The host functions scripts may call: every tagged namespace, gathered once.
     $services->set(HostCatalog::class)->args(['$namespaces' => tagged_iterator(HostNamespace::TAG)])->public();
     // Each class of routes is made when one of its routes is called.
-    $services->get(RouteRegistrant::class)->arg('$routes', array_combine($routes = [PackageRoutes::class, PackageFileRoutes::class, PackageRunRoutes::class, ScriptRoutes::class, ShopperValuesRoutes::class], array_map(service_closure(...), $routes)))->public();
+    $services->get(RouteRegistrant::class)->arg('$routes', array_combine($routes = [PackageRoutes::class, PackageFileRoutes::class, PackageRunRoutes::class, ScriptRoutes::class, ShopperValuesRoutes::class, FailureMailRoutes::class], array_map(service_closure(...), $routes)))->public();
     $services->get(ScriptedRouteRegistrant::class)->arg('$answers', service_closure(ScriptedRouteAnswers::class))->public();
 
     $services->alias(ShownSlots::class, ScriptedSlots::class);
@@ -142,7 +145,6 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(AssetFiles::class, UploadedAssetFiles::class);
     $services->alias(ExtensionFrames::class, WordPressExtensionFrames::class);
     $services->alias(RouteAnswers::class, WordPressRouteAnswers::class);
-    $services->alias(AnonymousCaller::class, WordPressAnonymousCaller::class);
     $services->alias(CallerRights::class, WordPressCallerRights::class);
     $services->alias(MainFile::class, OwnPlugin::class);
     $services->alias(SiteWords::class, WordPressSiteWords::class);
@@ -150,6 +152,8 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(PackageArchives::class, ZipPackageArchives::class);
     $services->alias(PackageVersions::class, DatabasePackageVersions::class);
     $services->alias(RunLog::class, DatabaseRunLog::class);
+    $services->alias(Failures::class, DatabaseFailures::class);
+    $services->alias(FailureMailSetting::class, OptionFailureMail::class);
     $services->alias(Recordings::class, DatabaseRecordings::class);
     $services->alias(Captures::class, OptionCaptures::class);
     $services->alias(ShopperValuesSetting::class, OptionShopperValues::class);

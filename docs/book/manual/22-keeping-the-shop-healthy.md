@@ -165,7 +165,7 @@ its own.
 - **Status**: anything not good?
 - **Background jobs**: anything failed?
 - **Integrations**: keys never used, apps nobody remembers connecting.
-- **Extensions**: any *Stopped*, any with a *last problem*?
+- **Extensions**: any that *failed lately*?
 - **Orders › Needs attention**: empty?
 - **A backup you have actually restored once.** An untested backup is a hope.
 

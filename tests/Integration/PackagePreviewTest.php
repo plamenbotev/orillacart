@@ -99,7 +99,7 @@ final class PackagePreviewTest extends RestTestCase
         self::assertStringContainsString('no answer for GET https://api.carrier.example/parcels', (string) wp_json_encode($answer->get_data(), JSON_UNESCAPED_SLASHES));
         self::assertStringContainsString('(main.ocs, line ', (string) wp_json_encode($answer->get_data()));
 
-        self::assertSame(0, $this->data($this->request('GET', '/addons/extensions/previewed'))['failures']);
+        self::assertSame([], $this->data($this->request('GET', '/addons/extensions/previewed'))['failures']);
         self::assertSame([], $this->data($this->request('GET', '/addons/extensions/previewed/runs'))['runs']);
     }
 

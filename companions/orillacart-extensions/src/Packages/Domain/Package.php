@@ -6,13 +6,13 @@ namespace OrillaCartExtensions\Packages\Domain;
 
 /**
  * An extension written in the shop's script language (design 56): its files, where it stands, the permissions a
- * manager granted it, its settings, and how it has been doing. It lives in the site's database, so it follows the
+ * manager granted it, and its settings. It lives in the site's database, so it follows the
  * tenant; the compiled class is derived from its files and kept as a cache.
  *
  * Its files are part of it: read when first asked for, and saved with it. It knows what of it is not saved yet
  * (changes(), fileChanges()), so a save writes that alone.
  *
- * @phpstan-type PackageValues array{name: string, version: string, state: string, granted: list<string>, enabled_checksum: string, enabled_files: list<array{string, string}>|null, failures: int, last_problem: string|null, settings: array<string, string|bool>, schedule_runs: array<string, string>, created_at: string, updated_at: string}
+ * @phpstan-type PackageValues array{name: string, version: string, state: string, granted: list<string>, enabled_checksum: string, enabled_files: list<array{string, string}>|null, settings: array<string, string|bool>, schedule_runs: array<string, string>, created_at: string, updated_at: string}
  */
 final class Package
 {
@@ -28,8 +28,6 @@ final class Package
     public const string PATH = '#^(?:(?:[a-z0-9_-]+/)*[a-z0-9_.-]+\\.(ocs|md)|templates/(?:[a-z0-9_-]+/)*[a-z0-9_.-]+\\.html|assets/(?:[a-z0-9_-]+/)*[a-z0-9_-]+(?:\\.(?:min|[0-9]+))*\\.(js|css|svg)|patterns/[a-z0-9_-]+\\.html|examples/[a-z0-9_-]+\\.json)$#D';
     /** What an asset under assets/ may be named, without the folder. */
     public const string ASSET = '#^(?:[a-z0-9_-]+/)*[a-z0-9_-]+(?:\\.(?:min|[0-9]+))*\\.(js|css|svg)$#D';
-    /** Failures in a row after which the shop stops the extension. */
-    public const int FAILURES_TO_STOP = 10;
 
     private ?int $id = null;
     /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
@@ -51,9 +49,6 @@ final class Package
      * @var list<array{0: string, 1: string}>|null [path, content] pairs, in the order of files()
      */
     private ?array $enabledFiles = null;
-
-    private int $failures = 0;
-    private ?string $lastProblem = null;
 
     /** @var array<string, string|bool> the values of its `settings` declaration */
     private array $settings = [];
@@ -114,8 +109,6 @@ final class Package
         $this->granted = $values['granted'];
         $this->enabledChecksum = $values['enabled_checksum'];
         $this->enabledFiles = $values['enabled_files'];
-        $this->failures = $values['failures'];
-        $this->lastProblem = $values['last_problem'];
         $this->settings = $values['settings'];
         $this->scheduleRuns = $values['schedule_runs'];
         $this->createdAt = self::moment($values['created_at']);
@@ -153,8 +146,6 @@ final class Package
             'granted' => $this->granted,
             'enabled_checksum' => $this->enabledChecksum,
             'enabled_files' => $this->enabledFiles,
-            'failures' => $this->failures,
-            'last_problem' => $this->lastProblem,
             'settings' => $this->settings,
             'schedule_runs' => $this->scheduleRuns,
             'created_at' => $this->createdAt->setTimezone($utc)->format(self::MOMENT),
@@ -260,16 +251,6 @@ final class Package
     public function granted(): array
     {
         return $this->granted;
-    }
-
-    public function failures(): int
-    {
-        return $this->failures;
-    }
-
-    public function lastProblem(): ?string
-    {
-        return $this->lastProblem;
     }
 
     public function createdAt(): \DateTimeImmutable
@@ -380,15 +361,14 @@ final class Package
     }
 
     /**
-     * The files it runs: as they stood when it was enabled while it is, and while the shop holds it stopped (its
-     * routes still answer, that it is stopped); the files as they are otherwise.
+     * The files it runs: as they stood when it was enabled while it is; the files as they are otherwise.
      *
      * @return array<string, string> path → content
      */
     public function running(): array
     {
         $files = [];
-        if (($this->state->runs() || $this->state === PackageState::Stopped) && $this->enabledFiles !== null) {
+        if ($this->state->runs() && $this->enabledFiles !== null) {
             foreach ($this->enabledFiles as [$path, $content]) {
                 $files[$path] = $content;
             }
@@ -518,8 +498,6 @@ final class Package
         foreach ($this->files() as $file) {
             $this->enabledFiles[] = [$file->path(), $file->content()];
         }
-        $this->failures = 0;
-        $this->lastProblem = null;
         $this->updatedAt = $at;
     }
 
@@ -531,33 +509,6 @@ final class Package
         }
         $this->granted = [];
         $this->updatedAt = $at;
-    }
-
-    /**
-     * A run failed: counted; after FAILURES_TO_STOP in a row the extension stops.
-     *
-     * @return bool whether this failure stopped it
-     */
-    public function failed(string $problem, \DateTimeImmutable $at): bool
-    {
-        $this->lastProblem = mb_substr($problem, 0, 2000);
-        $this->updatedAt = $at;
-        if (!$this->state->runs()) {
-            return false;
-        }
-        if (++$this->failures >= self::FAILURES_TO_STOP) {
-            $this->state = PackageState::Stopped;
-
-            return true;
-        }
-
-        return false;
-    }
-
-    /** A run went well: the failures in a row start over. */
-    public function succeeded(): void
-    {
-        $this->failures = 0;
     }
 
     /** @return array<string, string|bool> */

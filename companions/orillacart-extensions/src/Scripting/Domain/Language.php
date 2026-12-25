@@ -44,6 +44,8 @@ final class Language
      * 13: `needs: { embed_forms: ["host"] }`, the sites of `embed` whose pages may send forms and open windows (design 83); `cart: read`, for
      *     `orillacart.cart.show()` in a frame; `height` and `meanwhile` beside `assets`, what keeps a frame's place until it shows;
      *     `browser: keep`, for `orillacart.keep()` and `kept()` in a frame.
+     * 14: no limit any more on how often an extension may fail: nothing but its owner switches one off. The limit
+     *     errors_in_a_row_before_stopped is out of version 1's list too, frozen anew before any shop ran an extension.
      */
-    public const int VERSION = 13;
+    public const int VERSION = 14;
 }

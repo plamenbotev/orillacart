@@ -278,12 +278,13 @@ Handlers run inside the request or job that needs them, through the interpreter,
 tighten and not loosen beyond the shop's ceiling: 100 000 steps, 2 s of CPU, 16 MB of values held at once, 5 HTTP
 calls, 20 object queries. Event handlers (`on order_placed`) run in a job in the `addons` lane, never in the
 request that placed the order; providers, routes, fees, rules and template data run inline because their answer is
-needed, with the same budgets. Ten failures in a row switch the extension to "stopped", keep its routes answering
-503 with a plain message, and put a line on Home; a manager starts it again after reading the problem.
+needed, with the same budgets. A function that fails is listed on the extension's page and said on Home and by
+email; the extension stays enabled. (It was stopped after ten failures in a row until 2026-12-26: a visitor who found
+what breaks one function could switch the whole extension off, and a rule meant to refuse carts went with it.)
 
 ## The admin and the agent
 
-**Extensions screen** (Settings › Extensions): the list with state, version and last problem; an editor with the
+**Extensions screen** (Settings › Extensions): the list with state, version and what failed lately; an editor with the
 package's files, syntax errors and the static check's findings as you type, a "Check" button and a "Run" console
 that calls one function with sample input against a read-only view of the shop; settings per extension from its
 `settings` block; permissions asked for and granted; versions kept on each save with rollback; import and export of

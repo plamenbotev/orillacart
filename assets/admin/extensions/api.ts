@@ -6,7 +6,7 @@ import type { Recording } from './editor/replay';
 
 const BASE = '/orillacart/v1';
 
-export type ExtensionState = 'draft' | 'enabled' | 'disabled' | 'stopped';
+export type ExtensionState = 'draft' | 'enabled' | 'disabled';
 
 export interface ExtensionFile {
 	path: string;
@@ -44,6 +44,15 @@ export function withContents(
 				: file
 		),
 	};
+}
+
+/** A function that failed: how often (counted once a minute at most) and when. */
+export interface Failure {
+	/** In the script's words, `on order_paid`; `start` when the extension could not start. */
+	what: string;
+	times: number;
+	first_at: string;
+	last_at: string;
 }
 
 export interface ExtensionVersion {
@@ -92,8 +101,8 @@ export interface Extension {
 	hosts?: string[] | null;
 	/** The headers of a request it reads besides the usual ones, to check who sent it. */
 	headers?: string[] | null;
-	failures: number;
-	last_problem: string | null;
+	/** Which of its functions failed in the last week; why is in its runs. */
+	failures: Failure[];
 	created_at: string;
 	updated_at: string;
 	files: ExtensionFile[] | null;
@@ -213,6 +222,18 @@ export const saveShopperValues = ( keep: ShopperValues ) =>
 		data: { keep },
 	} );
 
+const FAILURE_MAIL = `${ BASE }/addons/extensions/failure-mail`;
+
+export const fetchFailureMail = () =>
+	apiFetch< { send: boolean } >( { path: FAILURE_MAIL } );
+
+export const saveFailureMail = ( send: boolean ) =>
+	apiFetch< { send: boolean } >( {
+		path: FAILURE_MAIL,
+		method: 'PUT',
+		data: { send },
+	} );
+
 export const fetchExtension = ( id: string ) =>
 	apiFetch< Extension >( { path: `${ BASE }/addons/extensions/${ id }` } );
 
@@ -254,6 +275,7 @@ export const createFile = ( id: string, path: string ) =>
  */
 export const extensionKeys = {
 	shopperValues: [ 'extension-shopper-values' ] as const,
+	failureMail: [ 'extension-failure-mail' ] as const,
 	all: [ 'extensions' ] as const,
 	/**
 	 * One extension with its files' contents, as its editor shows it.

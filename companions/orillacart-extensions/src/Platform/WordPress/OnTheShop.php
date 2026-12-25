@@ -9,11 +9,12 @@ use OrillaCartExtensions\Packages\Application\AssistantGuides;
 use OrillaCartExtensions\Packages\Application\ExtensionStore;
 use OrillaCartExtensions\Packages\Application\ExtensionWordHolder;
 use OrillaCartExtensions\Packages\Application\ExtensionWork;
+use OrillaCartExtensions\Packages\Application\FailingExtensions;
 use OrillaCartExtensions\Packages\Application\ForgetExtensionRuns;
 use OrillaCartExtensions\Packages\Application\PersonalDataInExtensions;
 use OrillaCartExtensions\Packages\Application\ScriptedRegistrant;
-use OrillaCartExtensions\Packages\Application\StoppedExtensions;
 use OrillaCartExtensions\Packages\Application\TakenWithOrders;
+use OrillaCartExtensions\Packages\Application\TellOfFailures;
 use OrillaCartExtensions\Packages\Http\RouteRegistrant;
 use OrillaCartExtensions\Packages\Http\ScriptedRouteRegistrant;
 use OrillaCartExtensions\Packages\Infrastructure\Database\ExtensionTables;
@@ -31,6 +32,7 @@ final readonly class OnTheShop
      * @param \Closure(): ScriptedEvents      $events
      * @param \Closure(): ForgetExtensionRuns $forgetting
      * @param \Closure(): TakenWithOrders     $taken
+     * @param \Closure(): TellOfFailures      $telling
      */
     public function __construct(
         #[AutowireServiceClosure(ExtensionWork::class)]
@@ -41,6 +43,8 @@ final readonly class OnTheShop
         private \Closure $forgetting,
         #[AutowireServiceClosure(TakenWithOrders::class)]
         private \Closure $taken,
+        #[AutowireServiceClosure(TellOfFailures::class)]
+        private \Closure $telling,
         private ExtensionTables $tables,
         private ExtensionStore $store,
         private ExtensionWordHolder $words,
@@ -49,7 +53,7 @@ final readonly class OnTheShop
         private AssistantGuides $guides,
         private PersonalDataInExtensions $personalData,
         private ExtensionsScreen $screen,
-        private StoppedExtensions $stopped,
+        private FailingExtensions $failing,
         private ScriptedRegistrant $extensions,
         private OnWordPress $wordpress,
     ) {}
@@ -68,7 +72,8 @@ final readonly class OnTheShop
         $registry->add(ScriptedEvents::class, $this->events);
         $registry->add(ForgetExtensionRuns::class, $this->forgetting);
         $registry->add(TakenWithOrders::class, $this->taken);
-        $registry->homeContributor($this->stopped);
+        $registry->add(TellOfFailures::class, $this->telling);
+        $registry->homeContributor($this->failing);
         $this->extensions->register($registry);
         $this->scriptedRoutes->register($registry);
         $this->wordpress->start();

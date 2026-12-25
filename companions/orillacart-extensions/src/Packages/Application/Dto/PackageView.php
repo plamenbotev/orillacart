@@ -18,6 +18,7 @@ final readonly class PackageView
     /**
      * @param list<string>                    $granted
      * @param list<string>                    $needs       what the scripts declare they need, when they compile
+     * @param list<FailureView>               $failures    which of its functions failed lately; why is in its runs, for who may change it
      * @param list<PackageFileView>|null      $files
      * @param list<array<string, mixed>>|null $settings    the declared settings with their shown values
      * @param list<string>|null               $findings    what the static check says, when asked
@@ -30,8 +31,7 @@ final readonly class PackageView
         public bool $stale,
         public array $granted,
         public array $needs,
-        public int $failures,
-        public ?string $lastProblem,
+        public array $failures,
         public string $createdAt,
         public string $updatedAt,
         public ?array $files = null,
@@ -44,7 +44,7 @@ final readonly class PackageView
          */
         public ?array $routes = null,
         /**
-         * After an enable, a disable or a stop: the extension's files on the web that could not be made what it
+         * After an enable or a disable: the extension's files on the web that could not be made what it
          * serves (PHP may not write there), so the old ones may still be served or new ones missing (PLAN 996).
          *
          * @var list<string>|null
@@ -61,24 +61,30 @@ final readonly class PackageView
     /**
      * An extension as the list shows it: without its files, settings or findings.
      *
-     * @param list<string> $needs what the scripts declare they need, when they compile
+     * @param list<string>      $needs what the scripts declare they need, when they compile
+     * @param list<FailureView> $failures
      */
-    public static function listed(Package $package, array $needs): self
+    public static function listed(Package $package, array $needs, array $failures): self
     {
-        return self::of($package, $needs, null, null, null, null, null, null, null, null);
+        return self::of($package, $needs, $failures, null, null, null, null, null, null, null, null);
     }
 
-    /** One extension as it is read: with what its details say. */
-    public static function shown(Package $package, PackageDetails $details): self
+    /**
+     * One extension as it is read: with what its details say.
+     *
+     * @param list<FailureView> $failures
+     */
+    public static function shown(Package $package, PackageDetails $details, array $failures): self
     {
         $contents = $details->contents;
         $files = $contents === false ? null : array_map(static fn(PackageFile $file): PackageFileView => PackageFileView::fromFile($file, $contents === true || \in_array($file->path(), $contents, true)), $package->files());
 
-        return self::of($package, $details->needs, $files, $details->settings, $details->findings, $details->routes, $details->filesNotRight, $details->hosts, $details->headers, $details->needsSaid);
+        return self::of($package, $details->needs, $failures, $files, $details->settings, $details->findings, $details->routes, $details->filesNotRight, $details->hosts, $details->headers, $details->needsSaid);
     }
 
     /**
      * @param list<string>                                                $needs
+     * @param list<FailureView>                                           $failures
      * @param list<PackageFileView>|null                                  $files
      * @param list<array<string, mixed>>|null                             $settings
      * @param list<string>|null                                           $findings
@@ -88,7 +94,7 @@ final readonly class PackageView
      * @param list<string>|null                                           $headers
      * @param array<string, string>|null                                  $needsSaid
      */
-    private static function of(Package $package, array $needs, ?array $files, ?array $settings, ?array $findings, ?array $routes, ?array $filesNotRight, ?array $hosts, ?array $headers, ?array $needsSaid): self
+    private static function of(Package $package, array $needs, array $failures, ?array $files, ?array $settings, ?array $findings, ?array $routes, ?array $filesNotRight, ?array $hosts, ?array $headers, ?array $needsSaid): self
     {
         return new self(
             $package->slug(),
@@ -98,8 +104,7 @@ final readonly class PackageView
             $package->isStale(),
             $package->granted(),
             $needs,
-            $package->failures(),
-            $package->lastProblem(),
+            $failures,
             $package->createdAt()->format(\DATE_ATOM),
             $package->updatedAt()->format(\DATE_ATOM),
             $files,

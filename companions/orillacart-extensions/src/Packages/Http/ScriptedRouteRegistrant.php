@@ -32,7 +32,7 @@ final readonly class ScriptedRouteRegistrant
                 $registry->route($route, fn(Request $request): Answer => ($this->answers)()->answer($request, $route->path));
             } catch (\LogicException $e) {
                 // One route the shop cannot take does not keep the others from registering.
-                $this->packages->failed($loaded->slug, \sprintf('The route %s %s cannot be registered: %s', $route->method, $route->path, $e->getMessage()));
+                $this->packages->couldNotStart($loaded->slug, \sprintf('The route %s %s cannot be registered: %s', $route->method, $route->path, $e->getMessage()));
             }
         }
         foreach ($this->routes->manager() as [$loaded, $declaration, $method, $path]) {

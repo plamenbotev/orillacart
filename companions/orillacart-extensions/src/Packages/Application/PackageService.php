@@ -7,7 +7,6 @@ namespace OrillaCartExtensions\Packages\Application;
 use OrillaCart\Extension\Background\Jobs;
 use OrillaCart\Extension\Data\StorePart;
 use OrillaCart\Extension\Data\Transactions;
-use OrillaCart\Extension\Limit\Limits;
 use OrillaCart\Extension\SavedSettings;
 use OrillaCart\Extension\Setting;
 use OrillaCart\Extension\SettingRules;
@@ -16,6 +15,7 @@ use OrillaCartExtensions\Packages\Application\Adapters\ScriptedProvider;
 use OrillaCartExtensions\Packages\Application\Dto\ArchiveFile;
 use OrillaCartExtensions\Packages\Application\Dto\ArchiveInstalled;
 use OrillaCartExtensions\Packages\Application\Dto\EnablePackage;
+use OrillaCartExtensions\Packages\Application\Dto\FailureView;
 use OrillaCartExtensions\Packages\Application\Dto\InstallPackage;
 use OrillaCartExtensions\Packages\Application\Dto\ListedExtension;
 use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
@@ -25,10 +25,12 @@ use OrillaCartExtensions\Packages\Application\Dto\PackageExport;
 use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
 use OrillaCartExtensions\Packages\Application\Dto\PackageView;
 use OrillaCartExtensions\Packages\Application\Dto\RunFunction;
+use OrillaCartExtensions\Packages\Application\Dto\RunningPackages;
 use OrillaCartExtensions\Packages\Application\Dto\RunResult;
 use OrillaCartExtensions\Packages\Application\Dto\SavePackageSettings;
 use OrillaCartExtensions\Packages\Domain\ExtensionRecording;
 use OrillaCartExtensions\Packages\Domain\ExtensionRun;
+use OrillaCartExtensions\Packages\Domain\FailedFunction;
 use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Packages\Domain\PackageFile;
 use OrillaCartExtensions\Packages\Domain\PackageFileExists;
@@ -60,7 +62,7 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Extensions written in the script language: installing, writing their files, checking, enabling with granted
- * permissions, disabling, uninstalling, their settings, the console, and what happens when one keeps failing.
+ * permissions, disabling, uninstalling, their settings, the console, and what is known of its failures.
  * Each change is saved in one transaction. What follows it outside the database (the files served on the web, the
  * translation plugin told) waits until it is saved, and a script's run is never inside one: it may call other sites.
  */
@@ -81,8 +83,7 @@ final readonly class PackageService
         private ?PackageArchives $archives = null,
         private ?ExtensionAssets $assets = null,
         private ?Recordings $recordings = null,
-        private ?AnonymousCaller $callers = null,
-        private ?Limits $limits = null,
+        private ?Failures $failures = null,
         private ?ExtensionCache $cache = null,
         private ?Jobs $jobs = null,
         private ?ListedExtensions $listedExtensions = null,
@@ -91,13 +92,12 @@ final readonly class PackageService
         private ?PermissionWords $permissions = null,
     ) {}
 
-    /** The guard that lets one anonymous caller's failures count once an hour (ExtensionLimits). */
-    public const string FAILURES_GUARD = 'extension_failures';
-
     /** @return list<PackageView> */
     public function all(): array
     {
-        return array_map(fn(Package $package): PackageView => PackageView::listed($package, $this->needsOf($package)), $this->packages->all());
+        $failures = $this->failuresByExtension();
+
+        return array_map(fn(Package $package): PackageView => PackageView::listed($package, $this->needsOf($package), $failures[$package->slug()] ?? []), $this->packages->all());
     }
 
     public function package(string $slug): PackageView
@@ -218,6 +218,8 @@ final readonly class PackageService
         $manifest = $this->manifest($package);
         $this->transactions->run(function () use ($package, $manifest, $command, $compiled, $slug): void {
             $package->enable($manifest->needs(), $command->grant, $this->clock->now());
+            // What failed was of the files it ran until now.
+            $this->failures?->forgetExtension($slug);
             $this->describeFrom($package, $compiled);
             $this->packages->save($package);
             // An index the version adds covers the records made before it.
@@ -287,6 +289,7 @@ final readonly class PackageService
             $package = $this->get($slug);
             $this->store?->of(new StorePart($slug, $slug))->forget();
             $this->runs?->forgetExtension($slug);
+            $this->failures?->forgetExtension($slug);
             $this->recordings?->forgetExtension($slug);
             $this->versions?->forget($package);
             $this->translations?->forget($package);
@@ -394,7 +397,7 @@ final readonly class PackageService
     }
 
     /**
-     * The console: runs one top-level function with the default budget. An enabled (or stopped) extension runs the
+     * The console: runs one top-level function with the default budget. An enabled extension runs the
      * files a manager approved when enabling it, with what was granted then; a draft or a disabled one runs its
      * files as saved with nothing granted (no permissions, no hosts, no settings), so an edit reaches nothing
      * until a manager approves it by enabling. What it returns, or how it failed, and what the run used.
@@ -620,18 +623,25 @@ final readonly class PackageService
     }
 
     /**
-     * The extensions that run, each with its compiled class, and those in the state asked for besides (the stopped
-     * ones, for the routes that answer 503); one that no longer compiles (a host function went) is counted as
-     * failed and left out.
+     * The extensions that run, each with its compiled class.
      *
      * @return list<LoadedPackage>
      */
-    public function loaded(?PackageState $also = null): array
+    public function loaded(): array
+    {
+        return $this->start()->loaded;
+    }
+
+    /**
+     * The enabled extensions as they start; one that no longer compiles (a host function went) is counted as failed,
+     * and named where the shop must not sell without it.
+     */
+    public function start(): RunningPackages
     {
         $loaded = [];
-        $others = [];
+        $missed = [];
         foreach ($this->listed() as $entry) {
-            if ($entry->state !== PackageState::Enabled && $entry->state !== $also) {
+            if ($entry->state !== PackageState::Enabled) {
                 continue;
             }
             $slug = $entry->slug;
@@ -647,20 +657,18 @@ final readonly class PackageService
                 try {
                     $program = $this->scripts->load($package->runningSource(), $slug, RunSetup::granted($this->grantOf($package)))->program();
                 } catch (\InvalidArgumentException $e) {
-                    // One that is stopped does not run, so nothing of it fails: counted here, an answer still under way
-                    // when its fixed files are enabled would say of them what was wrong with the old ones.
-                    if ($entry->state === PackageState::Enabled) {
-                        $this->failed($slug, $e->getMessage());
+                    $this->couldNotStart($slug, $e->getMessage());
+                    if (OrderGuards::in($package->runningSource())) {
+                        $missed[] = $slug;
                     }
                     continue;
                 }
                 $find = static fn(): Package => $package;
             }
-            $one = new LoadedPackage($slug, $entry->name, $entry->state, $program, PackageManifest::of($program), $find, $this->words);
-            $entry->state === PackageState::Enabled ? $loaded[] = $one : $others[] = $one;
+            $loaded[] = new LoadedPackage($slug, $entry->name, $entry->state, $program, PackageManifest::of($program), $find, $this->words);
         }
 
-        return [...$loaded, ...$others];
+        return new RunningPackages($loaded, $missed);
     }
 
     /**
@@ -681,75 +689,42 @@ final readonly class PackageService
     }
 
     /**
-     * A run of the extension failed in the shop: logged, counted, and after enough in a row the extension stops. A
-     * visitor's or customer's failures count once an hour each (AnonymousCaller). Counted once the transaction the
-     * run happened in ends, whatever its outcome (PLAN 1144): an order the failure made the shop refuse rolls back,
-     * and the count went with it, so a failing extension was never stopped. Not in the extension's own test run,
-     * whose failures are the test's report (ExtensionTestRun).
+     * A function of the extension failed in the shop: logged and kept for the owner to see, once a minute at most, as a
+     * visitor who found what breaks it may send that over and over. It switches nothing off. Kept once the transaction
+     * the run happened in ends, whatever its outcome (PLAN 1144): an order the failure made the shop refuse rolls back,
+     * and what failed would go with it. Not in the extension's own test run, whose failures are the test's report
+     * (ExtensionTestRun).
+     *
+     * @param string $what the function, in the script's words: "on order_paid"
      */
-    public function failed(string $slug, string $problem): void
+    public function failed(string $slug, string $what, string $problem): void
     {
-        if (ExtensionTestRun::underway()) {
-            // A handler failing in the extension's own test is in the test's report; the live extension did not fail.
-            return;
-        }
-        $caller = $this->callers?->who();
-        $this->transactions->afterwards(function () use ($slug, $problem, $caller): void {
-            $package = $this->packages->find($slug);
-            if ($package === null) {
-                return;
-            }
-            if ($caller !== null && $this->limits?->hit(self::FAILURES_GUARD, 'ext:' . $slug . '|' . $caller) !== null) {
-                $this->logger->warning('The extension "{extension}" failed again for the same caller, not counted towards stopping it: {problem}', ['extension' => $slug, 'problem' => $problem]);
-
-                return;
-            }
-            $stopped = $this->transactions->run(function () use ($slug, $problem): bool {
-                // Locked: pages opened together count one each, and none is refused for coming second (PLAN 1363).
-                $package = $this->packages->locked($slug);
-                if ($package === null) {
-                    return false;
-                }
-                $stopped = $package->failed($problem, $this->clock->now());
-                $this->packages->save($package);
-
-                return $stopped;
-            });
-            if ($stopped) {
-                $this->assets?->publish($slug);
-                $this->logger->error('The extension "{extension}" failed {count} times in a row and was stopped: {problem}', ['extension' => $slug, 'count' => Package::FAILURES_TO_STOP, 'problem' => $problem]);
-            } else {
-                $this->logger->warning('The extension "{extension}" failed: {problem}', ['extension' => $slug, 'problem' => $problem]);
-            }
-        });
+        $this->countFailure($slug, $what, $problem, false);
     }
 
-    /**
-     * Whether the extension is stopped now, as its row has it: not as an entity loaded earlier in this request,
-     * which a failure counted since (and a rollback that dropped the loaded entities) leaves behind.
-     */
-    public function isStopped(string $slug): bool
+    /** The extension, or a part of it, could not start: no run says why, so its log is given one that does. */
+    public function couldNotStart(string $slug, string $problem): void
     {
-        return $this->packages->find($slug)?->state() === PackageState::Stopped;
+        $this->countFailure($slug, FailedFunction::START, $problem, true);
     }
 
-    /** A run went well: the failures in a row start again, once the transaction it ran in ends, as failed() counts. */
-    public function succeeded(string $slug): void
+    private function countFailure(string $slug, string $what, string $problem, bool $logsRun): void
     {
         if (ExtensionTestRun::underway()) {
             return;
         }
-        $this->transactions->afterwards(function () use ($slug): void {
-            if (($this->packages->find($slug)?->failures() ?? 0) === 0) {
+        $this->transactions->afterwards(function () use ($slug, $what, $problem, $logsRun): void {
+            $now = $this->clock->now();
+            if ($this->failures?->knownSince($slug, $what, $now->modify('-1 minute')) === true) {
                 return;
             }
-            $this->transactions->run(function () use ($slug): void {
-                $package = $this->packages->locked($slug);
-                if ($package !== null && $package->failures() > 0) {
-                    $package->succeeded();
-                    $this->packages->save($package);
+            $this->transactions->run(function () use ($slug, $what, $problem, $logsRun, $now): void {
+                $this->failures?->record($slug, $what, $now);
+                if ($logsRun) {
+                    $this->runs?->record($slug, $what, ExtensionRun::ERROR, $problem, [], $now);
                 }
             });
+            $this->logger->warning('The extension "{extension}" failed ({what}): {problem}', ['extension' => $slug, 'what' => $what, 'problem' => $problem]);
         });
     }
 
@@ -906,10 +881,21 @@ final readonly class PackageService
         return implode("\n", $lines);
     }
 
-    /** How many extensions the shop stopped: for the Home screen. */
-    public function stopped(): int
+    /** The extension's name; null for one the shop does not have. */
+    public function nameOf(string $slug): ?string
     {
-        return \count(array_filter($this->listed(), static fn(ListedExtension $entry): bool => $entry->state === PackageState::Stopped));
+        return $this->packages->find($slug)?->name();
+    }
+
+    /** @return array<string, list<FailureView>> what of each extension failed lately, by its id */
+    private function failuresByExtension(): array
+    {
+        $by = [];
+        foreach ($this->failures?->since($this->clock->now()->modify('-' . Failures::KEPT_DAYS . ' days')) ?? [] as $failed) {
+            $by[$failed->extension][] = FailureView::of($failed);
+        }
+
+        return $by;
     }
 
     /**
@@ -933,10 +919,9 @@ final readonly class PackageService
         return $this->packages->find($slug) ?? throw new PackageNotFound($slug);
     }
 
-    /** Whether a manager approved the files it runs: enabled, or stopped after failing while enabled. */
     /**
      * What a console run of the extension runs, and with what: the files a manager approved and what was granted
-     * then for an enabled (or stopped) one; its files as saved with nothing granted for a draft or a disabled one.
+     * then for an enabled one; its files as saved with nothing granted for a draft or a disabled one.
      * The console and the shell (design 80) both run this way.
      *
      * @return array{string, Grant}
@@ -948,9 +933,10 @@ final readonly class PackageService
         return [self::approved($package) ? $package->runningSource() : $package->source(), $this->grantOf($package)];
     }
 
+    /** Whether a manager approved the files it runs. */
     private static function approved(Package $package): bool
     {
-        return $package->state()->runs() || $package->state() === PackageState::Stopped;
+        return $package->state()->runs();
     }
 
     private function compile(Package $package): Compiled
@@ -1075,7 +1061,7 @@ final readonly class PackageService
             ], $shown);
         }
 
-        return PackageView::shown($package, new PackageDetails($needs, $contents, $settings, $this->findings($package, $compiled), $routes, $filesNotRight, $hosts, $headers, $this->permissions?->of($needs, $hosts)));
+        return PackageView::shown($package, new PackageDetails($needs, $contents, $settings, $this->findings($package, $compiled), $routes, $filesNotRight, $hosts, $headers, $this->permissions?->of($needs, $hosts)), $this->failuresByExtension()[$package->slug()] ?? []);
     }
 
     /**

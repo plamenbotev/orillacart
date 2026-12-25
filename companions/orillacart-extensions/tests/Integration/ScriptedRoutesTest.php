@@ -15,7 +15,6 @@ use OrillaCart\Tests\Integration\AtOnce;
 use OrillaCart\Tests\Integration\RestTestCase;
 use OrillaCart\Tests\Integration\SiteWiring;
 use OrillaCartExtensions\Packages\Application\PackageService;
-use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
 
 /**
@@ -92,14 +91,14 @@ final class ScriptedRoutesTest extends RestTestCase
         self::readScriptedRoutes();
     }
 
-    /** PLAN 1363: pages opened together while an extension fails; none lost its extensions, each failure counts. */
-    public function testFailuresAtTheSameMomentEachCount(): void
+    /** PLAN 1363: pages opened together while an extension fails; none lost its extensions, and it goes on. */
+    public function testFailuresAtTheSameMomentDisturbNothing(): void
     {
         $answers = AtOnce::together(...array_fill(0, 4, AtOnce::request('GET', '/addons/x/pages/broken', user: get_current_user_id())));
 
         self::assertStringNotContainsString('changed meanwhile', (string) wp_json_encode($answers));
         $package = $this->data($this->request('GET', '/addons/extensions/pages'));
-        self::assertSame(4, $package['failures'] ?? null, (string) wp_json_encode($answers));
+        self::assertSame(['enabled', ['route GET /broken']], [$package['state'] ?? null, self::failed($package)], (string) wp_json_encode($answers));
     }
 
     public function testManagerRoutesAreTheAssistantsTools(): void
@@ -239,22 +238,18 @@ final class ScriptedRoutesTest extends RestTestCase
         return '2001:db8:' . dechex(random_int(1, 0xFFFF)) . ':' . dechex(random_int(1, 0xFFFF)) . '::7';
     }
 
-    public function testAStoppedExtensionsRoutesSaySo(): void
+    public function testARouteThatKeepsFailingLeavesTheExtensionsOthersAnswering(): void
     {
         wp_set_current_user(0);
-        $this->expectOutputRegex('/WARNING: The extension "pages" failed: Division by zero.*ERROR: The extension "pages" failed 10 times/s');
-        for ($i = 0; $i < Package::FAILURES_TO_STOP; ++$i) {
+        $this->expectOutputRegex('/WARNING: The extension "pages" failed \(route GET \/broken\): Division by zero/');
+        for ($i = 0; $i < 12; ++$i) {
             $broken = $this->request('GET', '/addons/x/pages/broken');
             self::assertSame(500, $broken->get_status(), 'a broken handler is a failure of the extension');
         }
 
         $answer = $this->request('GET', '/addons/x/pages/hello/ada');
-        self::assertSame(503, $answer->get_status(), (string) wp_json_encode($answer->get_data()));
-        $message = $this->data($answer)['message'] ?? null;
-        self::assertIsString($message);
-        self::assertStringContainsString('stopped', $message);
-        $packages = OnTheSite::get(PackageService::class);
-        self::assertSame('stopped', $packages->package('pages')->state);
+        self::assertSame(200, $answer->get_status(), (string) wp_json_encode($answer->get_data()));
+        self::assertSame('enabled', OnTheSite::get(PackageService::class)->package('pages')->state);
     }
 
     public function testAPageRendersOnItsBlockWithTheQueryAsTheRequest(): void
@@ -300,13 +295,23 @@ final class ScriptedRoutesTest extends RestTestCase
     /** The rest of the page is there, and the extension's failure is counted and told, as any other of it. */
     public function testAnAnswerTooLargeForAPageIsTheExtensionsFailureAndNoneOfThePages(): void
     {
-        $this->expectOutputRegex('/The extension "pages" failed: The script would make more than its \d+ bytes of values/');
+        $this->expectOutputRegex('/The extension "pages" failed \(page \/endless\): The script would make more than its \d+ bytes of values/');
         $page = do_blocks('<!-- wp:orillacart/extension-page {"extension":"pages","path":"/endless"} /--><!-- wp:paragraph --><p>After it</p><!-- /wp:paragraph -->');
         self::assertStringContainsString('After it', $page);
-        self::assertSame(1, $this->data($this->request('GET', '/addons/extensions/pages'))['failures'] ?? null);
+        self::assertSame(['page /endless'], self::failed($this->data($this->request('GET', '/addons/extensions/pages'))));
 
         do_action('orillacart_cart_after_totals');
-        self::assertSame(2, $this->data($this->request('GET', '/addons/extensions/pages'))['failures'] ?? null);
+        self::assertEqualsCanonicalizing(['page /endless', 'slot cart_after_totals'], self::failed($this->data($this->request('GET', '/addons/extensions/pages'))));
+    }
+
+    /**
+     * @param array<mixed> $package as the shop answers it
+     *
+     * @return list<mixed> the functions of it that failed
+     */
+    private static function failed(array $package): array
+    {
+        return array_column(\is_array($package['failures'] ?? null) ? $package['failures'] : [], 'what');
     }
 
     /** Design 60: an extension's screens in the Shop menu, before System, rendered from its template. */

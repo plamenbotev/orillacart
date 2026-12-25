@@ -174,8 +174,6 @@ final readonly class DatabasePackageRepository implements PackageRepository, Pac
             'granted' => self::granted($row),
             'enabled_checksum' => $row->text('enabled_checksum'),
             'enabled_files' => self::enabledFiles($row),
-            'failures' => $row->int('failures'),
-            'last_problem' => $row->textOrNull('last_problem'),
             'settings' => $this->settings($row),
             'schedule_runs' => $row->texts('schedule_runs'),
             'created_at' => $row->text('created_at'),

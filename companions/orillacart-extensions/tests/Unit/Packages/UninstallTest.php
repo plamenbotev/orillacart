@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCartExtensions\Tests\Unit\Packages;
 
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionCaptures;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionFailureMail;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionRunningExtensions;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionShopperValues;
 use OrillaCartExtensions\Platform\OwnPlugin;
@@ -18,7 +19,7 @@ final class UninstallTest extends TestCase
     {
         $file = (string) file_get_contents(new OwnPlugin()->path('uninstall.php'));
 
-        foreach ([OwnLifecycle::BUILD_OPTION, OptionRunningExtensions::OPTION, OptionRunningExtensions::MARK, OptionCaptures::OPTION, OptionShopperValues::OPTION] as $option) {
+        foreach ([OwnLifecycle::BUILD_OPTION, OptionRunningExtensions::OPTION, OptionRunningExtensions::MARK, OptionCaptures::OPTION, OptionShopperValues::OPTION, OptionFailureMail::OPTION] as $option) {
             self::assertStringContainsString("'{$option}'", $file);
         }
     }

@@ -7,11 +7,13 @@ namespace OrillaCartExtensions\Tests\Unit\Packages;
 use OrillaCart\Tests\Fixtures\Extension\LimitsInMemory;
 use OrillaCart\Tests\Fixtures\Extension\PlainSettingRules;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
-use OrillaCartExtensions\Packages\Application\AnonymousCaller;
+use OrillaCartExtensions\Packages\Application\Dto\EnablePackage;
+use OrillaCartExtensions\Packages\Application\Dto\FailureView;
 use OrillaCartExtensions\Packages\Application\ExtensionLimits;
 use OrillaCartExtensions\Packages\Application\FrameErrors;
 use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Domain\ExtensionRun;
+use OrillaCartExtensions\Packages\Domain\FailedFunction;
 use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Packages\Domain\PackageState;
@@ -19,6 +21,7 @@ use OrillaCartExtensions\Scripting\Application\Compiler;
 use OrillaCartExtensions\Scripting\Application\Host\Builtins;
 use OrillaCartExtensions\Scripting\Application\HostCatalog;
 use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryFailures;
 use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryRunLog;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
@@ -26,15 +29,15 @@ use Psr\Log\NullLogger;
 use Symfony\Component\Clock\MockClock;
 
 /**
- * Design 74: an anonymous caller's failures count once an hour each towards stopping an extension, so no visitor
- * switches one off for everyone by sending what it breaks on ten times; staff, jobs and the command line count in
- * full. And a route's `cache` and `limit` are pointed out where they do nothing, and so is a file a frame would
+ * An extension that fails is said to the owner and goes on.
+ * And a route's `cache` and `limit` are pointed out where they do nothing, and so is a file a frame would
  * load that the extension does not have (design 83).
  */
 final class RouteLimitsAndFailuresTest extends TestCase
 {
     private Package $package;
-    private ?string $caller = null;
+    private InMemoryFailures $failures;
+    private MockClock $clock;
 
     protected function setUp(): void
     {
@@ -42,32 +45,28 @@ final class RouteLimitsAndFailuresTest extends TestCase
         $this->package = new Package('shopx', 'Shop X', $at);
         $this->package->write('main.ocs', "extension \"shopx\" { name: \"Shop X\" }\n", $at);
         $this->package->enable([], [], $at);
+        $this->failures = new InMemoryFailures();
+        $this->clock = new MockClock('2026-11-13 12:00:00');
     }
 
-    public function testOneVisitorsFailuresCountOnceAnHour(): void
+    /** Whoever sends it, however often and from however many places: the extension goes on. */
+    public function testNoNumberOfFailuresSwitchesAnExtensionOffAndEachIsWrittenOnceAMinute(): void
     {
         $service = $this->service();
-        $this->caller = 'ip:203.0.113.7';
-        for ($i = 0; $i < Package::FAILURES_TO_STOP * 2; ++$i) {
-            $service->failed('shopx', 'Division by zero');
+        for ($i = 0; $i < 50; ++$i) {
+            $service->failed('shopx', 'route GET /q', 'Division by zero');
         }
-        self::assertSame(1, $this->package->failures(), 'the same visitor again is logged, not counted');
+        $service->failed('shopx', 'on order_paid', 'Division by zero');
+        self::assertSame(PackageState::Enabled, $this->package->state());
+        self::assertSame([['on order_paid', 1], ['route GET /q', 1]], $this->failed());
 
-        for ($i = 1; $i < Package::FAILURES_TO_STOP; ++$i) {
-            $this->caller = 'ip:203.0.113.' . (10 + $i);
-            $service->failed('shopx', 'Division by zero');
-        }
-        self::assertSame(PackageState::Stopped, $this->package->state(), 'ten visitors in a row meet a real failure');
-    }
+        $this->clock->modify('+2 minutes');
+        $service->failed('shopx', 'route GET /q', 'Division by zero');
+        self::assertSame([['route GET /q', 2], ['on order_paid', 1]], $this->failed());
+        self::assertSame($this->failed(), array_map(static fn(FailureView $one): array => [$one->what, $one->times], $service->all()[0]->failures));
 
-    public function testStaffJobsAndTheCommandLineCountInFull(): void
-    {
-        $service = $this->service();
-        $this->caller = null;
-        for ($i = 0; $i < Package::FAILURES_TO_STOP; ++$i) {
-            $service->failed('shopx', 'Division by zero');
-        }
-        self::assertSame(PackageState::Stopped, $this->package->state());
+        $service->enable('shopx', new EnablePackage([]));
+        self::assertSame([], $this->failed(), 'enabled again, what failed was of the files before');
     }
 
     /** What a visitor's browser says of a frame's script is to be read, and stops nothing. */
@@ -88,7 +87,7 @@ final class RouteLimitsAndFailuresTest extends TestCase
             $errors->report('shopx', "Error {$i}", '');
         }
         self::assertCount(5, $runs->recent('shopx'), 'one visitor pushes nothing out of the list');
-        self::assertSame(0, $this->package->failures());
+        self::assertSame([], $this->failed());
 
         $this->package->disable($this->package->createdAt());
         $quiet = new InMemoryRunLog();
@@ -138,16 +137,7 @@ final class RouteLimitsAndFailuresTest extends TestCase
     private function service(): PackageService
     {
         $catalog = HostCatalog::of(new Builtins()->functions());
-        $caller = new class ($this) implements AnonymousCaller {
-            public function __construct(private readonly RouteLimitsAndFailuresTest $test) {}
-
-            public function who(): ?string
-            {
-                return $this->test->caller();
-            }
-        };
-
-        return new PackageService($this->packages(), new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), new MockClock('2026-11-13 12:00:00'), new NullLogger(), new ImmediateTransactions(), callers: $caller, limits: LimitsInMemory::with(ExtensionLimits::register(...)), settingRules: PlainSettingRules::make());
+        return new PackageService($this->packages(), new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), $this->clock, new NullLogger(), new ImmediateTransactions(), failures: $this->failures, settingRules: PlainSettingRules::make());
     }
 
     private function packages(): PackageRepository
@@ -176,8 +166,9 @@ final class RouteLimitsAndFailuresTest extends TestCase
         };
     }
 
-    public function caller(): ?string
+    /** @return list<array{string, int}> which functions failed, and how often */
+    private function failed(): array
     {
-        return $this->caller;
+        return array_map(static fn(FailedFunction $one): array => [$one->what, $one->times], $this->failures->since(new \DateTimeImmutable('2026-11-01')));
     }
 }

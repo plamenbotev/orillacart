@@ -210,6 +210,18 @@ Installs a new extension as a draft: its id, name and files, or no files to writ
   - `name` (string): required; Not empty. At most 100 characters.
   - `files` (object|array): By path.
 
+### `GET /addons/extensions/failure-mail`
+
+Whether the shop writes to the owner when an extension fails.
+
+- Who: staff who may see extensions, keys and webhooks (`orillacart_view_extensions`)
+
+### `PUT /addons/extensions/failure-mail`
+
+Chooses whether the shop writes to the owner when an extension fails.
+
+- Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
+
 ### `POST /addons/extensions/import`
 
 Puts an exported extension in place as a draft, when no extension has its id: the file as export gives it. An installed one with that id is replaced only by extensions_replace (POST /addons/extensions/{id}/import).

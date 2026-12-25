@@ -379,9 +379,9 @@ fn checked(answer) {
 
 | Failure               | Meaning                                  | The shop                                                                   |
 | --------------------- | ---------------------------------------- | -------------------------------------------------------------------------- |
-| `unavailable(msg)`    | the provider cannot be reached right now | shows the method as unavailable or retries the job later; not counted      |
-| `refused(msg, data?)` | a plain answer to whoever asked          | shows the message: a 400 on a route, a refusal in the console; not counted |
-| `error(msg, data?)`   | a problem of the extension's             | logs it under the extension and counts it                                  |
+| `unavailable(msg)`    | the provider cannot be reached right now | shows the method as unavailable or retries the job later; no failure       |
+| `refused(msg, data?)` | a plain answer to whoever asked          | shows the message: a 400 on a route, a refusal in the console; no failure  |
+| `error(msg, data?)`   | a problem of the extension's             | logs it under the extension and lists the function among those that failed  |
 | `fail "text"`         | same as `error`                          |                                                                            |
 | `assert test, msg?`   | an `assertion`: the test did not hold    | a failed test in the editor; an error in a handler                          |
 
@@ -392,9 +392,15 @@ fn rate_of(zone) { return settings.get("rates")[zone] ?? fail refused("No rate f
 ```
 
 Anything else that goes wrong is also an error: dividing by zero, adding money to a list, calling an unknown
-member of `shop`, a budget used up. Ten errors in a row stop the extension: its providers disappear, its routes
-answer 503, Home says so, and a manager enables it again after reading the problem on the Extensions screen.
-One success resets the count.
+member of `shop`, a budget used up. The extension stays enabled and its other functions go on. Its page on the
+Extensions screen names the functions that failed in the last week, **Recent runs** there says why (to whoever may
+change extensions, as a message may quote a customer), Home says that it failed, and the shop writes to the site's
+address, at most once a day for each extension, unless the owner switches that off on the Extensions screen.
+Enabling it again clears the list.
+
+An enabled extension that cannot start at all, because the shop no longer has a function it calls, is out of the shop
+until its files are mended. Where it has a `cart_rule` or a `checkout_field` with a `check`, no order is taken
+meanwhile: the shop cannot tell which carts it would have refused. Disable it to sell without it.
 
 `try … catch e { … }` catches a failure or an error. `e` is a map `{ kind, message, data }`, with `kind` one of
 `unavailable`, `refused`, `error` or `assertion`. An error's message quotes what the script gave as far as a line
@@ -1006,8 +1012,7 @@ address of the site, or over https to a host declared in `needs.http`; anywhere 
 301, 302, 303, 307 or 308, 302 when left out (304 to 306 send no one anywhere and are an error). A redirect is
 for a visitor's browser: a signed-in caller (a script calling with the user's nonce, such as an admin screen's
 `orillacart.api()`) gets 409 instead, since what it is sent to would answer as that user. Because WordPress's REST server
-answers JSON, `respond.html` travels as `{ "html": "…" }` for the caller to insert. A stopped extension's routes
-answer 503 with a plain message. The same routes become the assistant's tools when declared as such (PLAN 331).
+answers JSON, `respond.html` travels as `{ "html": "…" }` for the caller to insert. The same routes become the assistant's tools when declared as such (PLAN 331).
 
 A `page` is a storefront page of the extension's own, with a URL of the site's: the buyer portal, an application
 form, a tracking page. It is rendered by the shop's **Extension page** block, so it lives wherever that block is
@@ -1454,8 +1459,8 @@ admin screen); past them the render fails.
   The paths follow the site's uploads folder; the one Site Health shows is the site's own.
 
   What is in the folder follows what runs: enabling an extension writes all the files it may serve and removes the
-  rest, so a file the new version dropped is not served from its old address; switching it off, its being stopped
-  or uninstalled takes its files down. Pages only read what is there. Switching the plugin on or updating it
+  rest, so a file the new version dropped is not served from its old address; switching it off or uninstalling it
+  takes its files down. Pages only read what is there. Switching the plugin on or updating it
   writes every extension's files again; switching it off removes them. What the shop could not change (PHP may not
   write to a file or folder there) is said when you enable or disable, and named in Site Health, which makes the
   folder right again each time it looks. A CDN or caching proxy in front of the site keeps its own copies: purge
@@ -2290,7 +2295,7 @@ seen handling it. `orillacart.page` names no product and no category. The SVGs i
   these files now.
 - **It runs as a test does**, on made-up data alone: nothing of the shop's, nor the extension's stored records and
   settings, whatever a manager granted. The catalogue holds the product mockups. What it writes is undone.
-- A view that fails says why and where. It counts towards nothing and is in no run log.
+- A view that fails says why and where. It is no failure of the extension's and is in no run log.
 
 ## 17. A complete example
 

@@ -267,7 +267,6 @@ final readonly class ScriptReference
         'regex_pattern_length' => 1000,
         'regex_matches' => 1000,
         'webhook_tolerance_seconds' => 300,
-        'errors_in_a_row_before_stopped' => 10,
         // Each extension's public routes that change something, per caller in 10 minutes, unless a route declares
         // its own limit; signed-in callers are not counted, a public read only once it spends (design 74).
         'public_route_writes_per_10_minutes' => 1200,

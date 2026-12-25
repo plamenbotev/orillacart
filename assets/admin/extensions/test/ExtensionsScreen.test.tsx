@@ -48,8 +48,7 @@ const greeter: Extension = {
 	stale: false,
 	granted: [],
 	needs: [ 'orders:read' ],
-	failures: 0,
-	last_problem: null,
+	failures: [],
 	created_at: '2026-11-07T10:00:00+00:00',
 	updated_at: '2026-11-07T10:00:00+00:00',
 	files: [
@@ -105,6 +104,11 @@ function serve(
 					{ ...greeter, files: null, settings: null, findings: null },
 				],
 			} );
+		}
+		if (
+			request.path === '/orillacart/v1/addons/extensions/failure-mail'
+		) {
+			return Promise.resolve( { send: true } );
 		}
 		if (
 			request.path === '/orillacart/v1/addons/extensions/script-reference'
@@ -665,6 +669,50 @@ describe( 'ExtensionsScreen', () => {
 				exact: false,
 			} )
 		).toBeVisible();
+	} );
+
+	it( 'says which functions failed lately, in the list and on its page', async () => {
+		const failing = {
+			...greeter,
+			failures: [
+				{
+					what: 'on order_paid',
+					times: 3,
+					first_at: '2026-12-25T10:00:00+00:00',
+					last_at: '2026-12-26T10:00:00+00:00',
+				},
+				{
+					what: 'start',
+					times: 1,
+					first_at: '2026-12-26T09:00:00+00:00',
+					last_at: '2026-12-26T09:00:00+00:00',
+				},
+			],
+		};
+		serve( ( { path, method } ) => {
+			if ( method !== undefined ) {
+				return undefined;
+			}
+			if ( path === '/orillacart/v1/addons/extensions' ) {
+				return Promise.resolve( { extensions: [ failing ] } );
+			}
+			return path === '/orillacart/v1/addons/extensions/greeter'
+				? Promise.resolve( failing )
+				: undefined;
+		} );
+		render( <ExtensionsScreen /> );
+		expect(
+			await screen.findByText( 'on order_paid, Its start' )
+		).toBeInTheDocument();
+		await userEvent.click(
+			screen.getByRole( 'button', { name: 'Greeter' } )
+		);
+		expect(
+			await screen.findByText( /^on order_paid, last on/ )
+		).toBeInTheDocument();
+		expect(
+			screen.getByText( /its recent runs below say why/ )
+		).toBeInTheDocument();
 	} );
 
 	it( 'shows staff who may only look at extensions neither their runs nor their recordings', async () => {

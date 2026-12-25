@@ -2007,6 +2007,7 @@ sent from a frame stay put off (1290).
 | ✅ | 1427 | P3 | An extension keeps a few small values in the shopper's browser, never on the checkout, under a consent setting of the owner's | |
 | ✅ | 1428 | P3 | The frames of one extension on a page can send each other messages | |
 | ✅ | 1429 | P2 | From the review of these: a frame's `price()` rounds a number as the same amount in text (10000.005 lost a cent) and writes one in a currency the shop has not without twelve decimals; what a frame is told of the shopper's choice comes from the product's own form, not from a card of the same product before it | |
+| ⬜ | 1430 | P3 | A plugin's price adjuster, order fee, order adjuster or tax service that says orders wait while it fails (`FailsClosed`) refuses them without telling the owner: only cart rules and checkout fields say so on Home. Report these through `ClosedFailures` too | |
 
 ## Deliberately not carried over
 
