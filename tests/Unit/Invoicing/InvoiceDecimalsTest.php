@@ -84,12 +84,21 @@ final class InvoiceDecimalsTest extends TestCase
         $this->price('HUF', 0);
         $this->shop->orderPayments->markPaidByShop($order, '', 7);
 
-        [, , $gross, $paid, $rounding] = $this->totals($order);
-        self::assertSame($paid, $gross, 'the lines add up to what was paid');
-        self::assertSame('', $rounding, 'no invented rounding of −1 Ft');
+        self::assertSame(['30.00', '0.00', '30.00', '30.00', ''], $this->totals($order), 'the lines add up to what was paid without rounding');
         $page = $this->page($order);
-        self::assertMatchesRegularExpression('/10\.50? HUF/', $page);
-        self::assertMatchesRegularExpression('/19\.50? HUF/', $page);
+        self::assertStringContainsString('10.50 HUF', $page);
+        self::assertStringContainsString('19.50 HUF', $page);
+        self::assertStringContainsString('30.00 HUF', $page);
+    }
+
+    public function testAHalfForintInTheTotalUsesBothCurrencyDecimals(): void
+    {
+        $order = $this->placed('HUF', null, '10.50', '19', '0');
+        $this->price('HUF', 0);
+        $this->shop->orderPayments->markPaidByShop($order, '', 7);
+
+        self::assertSame('29.50', $this->totals($order)[2]);
+        self::assertStringContainsString('29.50 HUF', $this->page($order));
     }
 
     public function testTheNetAmountsKeepTheirCentsEvenWhenTheTotalAndItsTaxAreWhole(): void
@@ -110,7 +119,7 @@ final class InvoiceDecimalsTest extends TestCase
         $this->price('HUF', 0);
         $this->shop->orderPayments->markPaidByShop($order, '', 7);
 
-        self::assertMatchesRegularExpression('/10\.50? HUF/', $this->page($order));
+        self::assertStringContainsString('10.50 HUF', $this->page($order));
     }
 
     public function testAnEInvoiceHasTheTwoDecimalsTheStandardAllowsAndThePageAllThree(): void

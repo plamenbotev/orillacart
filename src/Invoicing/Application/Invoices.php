@@ -316,7 +316,8 @@ final readonly class Invoices
             }
         }
 
-        return min($limit, $needed);
+        // A half forint needs one digit to store, but the currency writes it as 0.50.
+        return $needed > $shops ? $limit : $shops;
     }
 
     private function view(Invoice $invoice, string $key): InvoiceView

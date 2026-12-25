@@ -17,8 +17,8 @@ does not rewrite last year's invoices.
 
 Its amounts have the decimals **you charged in when it was issued**: a shop that prices in whole forints gets
 invoices in whole forints, and stays with them if you change the decimals later.
-If you switch to whole forints while an order awaits payment, its invoice keeps the decimals the prices,
-discounts and taxes need. Two items at 10.50 and 19.50 still add up to 30 on the invoice.
+If you switch to whole forints while an order awaits payment and its amounts still need decimals, the invoice
+uses both decimal places throughout. Two items at 10.50 and 19.50 appear with a total of 30.00 HUF.
 
 A test order takes no invoice and no credit note, so trying things out never leaves a gap in the numbers.
 
