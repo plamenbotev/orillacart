@@ -306,6 +306,39 @@ final class PortableExtensionTestsTest extends RestTestCase
         self::assertSame([true, true], array_column($said, 'ok'), (string) wp_json_encode($said));
     }
 
+    /** A situation written once as JSON, with its requests checked, and used by the tests that name it (PLAN 1397). */
+    public function testATestRunsInTheSituationOfItsExample(): void
+    {
+        $script = <<<'OCS'
+            extension "probe" { name: "Probe", needs: { http: ["api.carrier.example"], orders: read } }
+            settings { api_key: secret { label: "Key" }, count: number { label: "Count" } }
+            fn parcels(number) {
+              let order = shop.orders.find(number)
+              return http.get("https://api.carrier.example/parcels", { query: { order: order.number }, headers: { "X-Key": settings.get("api_key") } }).json.parcels
+            }
+            test "lists them" { example: "two-parcels" } fn() {
+              assert len(parcels(1007)) == 2 and shop.orders.find(1).total == money("9.00")
+              assert time.today() == "2026-12-25" and settings.get("count") == "3", settings.get("count")
+            }
+            test "writes over it" { example: "two-parcels", settings: { api_key: "another" } } fn() { parcels(1007) }
+            test "names none" { example: "three-parcels" } fn() { assert true }
+            OCS;
+        $example = '{ "title": "Two parcels", "now": "2026-12-25 10:00", "settings": { "api_key": "made-up", "count": 3 },
+            "shop": { "shop.orders.find": { "number": 1007, "total": { "$money": "9.00" } } },
+            "http": [{ "request": { "method": "GET", "url": "https://api.carrier.example/parcels", "query": { "order": "1007" }, "headers": { "X-Key": "made-up" } }, "response": { "json": { "parcels": [{ "code": "A1" }, { "code": "B2" }] } } }] }';
+        $this->install(['main.ocs' => $script, 'examples/two-parcels.json' => $example], ['http', 'orders:read']);
+
+        $said = $this->tests();
+        self::assertSame([true, false, false], array_column($said, 'ok'), (string) wp_json_encode($said));
+        self::assertStringContainsString('but the header "x-key" is "another" and not "made-up"', (string) $said[1]['message']);
+        self::assertSame(['GET https://api.carrier.example/parcels'], $said[1]['unused'], 'reported, and not what failed it');
+        self::assertStringContainsString('There is no example "three-parcels": the extension has two-parcels.', (string) $said[2]['message']);
+
+        $refused = $this->request('PUT', '/addons/extensions/probe/files/examples/two-parcels.json', ['content' => '{ "title": "x", "https": [] }'], nonce: true);
+        self::assertSame(422, $refused->get_status(), (string) wp_json_encode($refused->get_data()));
+        self::assertStringContainsString('examples/two-parcels.json: The file has no field \"https\"', (string) wp_json_encode($refused->get_data(), JSON_UNESCAPED_SLASHES));
+    }
+
     /** A draft's templates and filters are its own, and a changed one's are the changed ones (PLAN 1386). */
     public function testATestUsesTheTemplatesAndFiltersOfTheFilesItTests(): void
     {
@@ -364,7 +397,7 @@ final class PortableExtensionTestsTest extends RestTestCase
     /**
      * @param array<string, string|null>|null $files
      *
-     * @return list<array{name: string, ok: bool, effects: list<array{function: string}>, mocked?: list<array{function: string}>}>
+     * @return list<array{name: string, ok: bool, message: ?string, unused: list<string>, effects: list<array{function: string}>, mocked?: list<array{function: string}>}>
      */
     private function tests(?array $files = null): array
     {
@@ -373,7 +406,7 @@ final class PortableExtensionTestsTest extends RestTestCase
         $tests = $this->data($answer)['tests'] ?? [];
         self::assertIsArray($tests);
 
-        /** @var list<array{name: string, ok: bool, effects: list<array{function: string}>, mocked?: list<array{function: string}>}> $tests */
+        /** @var list<array{name: string, ok: bool, message: ?string, unused: list<string>, effects: list<array{function: string}>, mocked?: list<array{function: string}>}> $tests */
         return $tests;
     }
 }

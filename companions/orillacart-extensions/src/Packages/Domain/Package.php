@@ -21,11 +21,11 @@ final class Package
     public const int MAX_FILES = 50;
     /**
      * What a package's file may be named, in lowercase: scripts, templates and notes anywhere; scripts,
-     * stylesheets and SVGs for the browser under assets/ (design 59). An asset's name is allowed, not screened:
+     * stylesheets and SVGs for the browser under assets/ (design 59), examples under examples/ (design 93). An asset's name is allowed, not screened:
      * letters, digits, `-` and `_`, then only `.min` or numbers (`app.min.js`, `lib-3.7.1.min.js`) before its kind,
      * so no part of it is one a web server set up with `AddHandler` would run (`x.php.js`).
      */
-    public const string PATH = '#^(?:(?:[a-z0-9_-]+/)*[a-z0-9_.-]+\\.(ocs|md)|templates/(?:[a-z0-9_-]+/)*[a-z0-9_.-]+\\.html|assets/(?:[a-z0-9_-]+/)*[a-z0-9_-]+(?:\\.(?:min|[0-9]+))*\\.(js|css|svg)|patterns/[a-z0-9_-]+\\.html)$#D';
+    public const string PATH = '#^(?:(?:[a-z0-9_-]+/)*[a-z0-9_.-]+\\.(ocs|md)|templates/(?:[a-z0-9_-]+/)*[a-z0-9_.-]+\\.html|assets/(?:[a-z0-9_-]+/)*[a-z0-9_-]+(?:\\.(?:min|[0-9]+))*\\.(js|css|svg)|patterns/[a-z0-9_-]+\\.html|examples/[a-z0-9_-]+\\.json)$#D';
     /** What an asset under assets/ may be named, without the folder. */
     public const string ASSET = '#^(?:[a-z0-9_-]+/)*[a-z0-9_-]+(?:\\.(?:min|[0-9]+))*\\.(js|css|svg)$#D';
     /** Failures in a row after which the shop stops the extension. */
@@ -591,7 +591,7 @@ final class Package
     /**
      * Whether a path names a kind of file the package holds, where it holds that kind: a script, a template or a
      * note anywhere, a script, a stylesheet or an SVG for the browser under assets/ at the top, a block pattern
-     * under patterns/. Its name is not looked at here: checkPath() refuses one the package does not take. A file of
+     * under patterns/, an example under examples/. Its name is not looked at here: checkPath() refuses one the package does not take. A file of
      * another kind, or of this kind somewhere else (`docs/assets/logo.svg`, a tool's), is no file of the package.
      */
     public static function holdsKind(string $path): bool
@@ -600,7 +600,7 @@ final class Package
     }
 
     /** What holdsKind() allows, in any case of letters (a zip's `Assets/App.JS` is kept lowercase). */
-    private const string KINDS = '#^(?:.+\.(?:ocs|md)|templates/.+\.html|assets/.+\.(?:js|css|svg)|patterns/[^/]+\.html)$#iD';
+    private const string KINDS = '#^(?:.+\.(?:ocs|md)|templates/.+\.html|assets/.+\.(?:js|css|svg)|patterns/[^/]+\.html|examples/[^/]+\.json)$#iD';
 
     /** Whether a file of the package is one of its templates (design 83): an .html file under templates/. */
     public static function isTemplate(string $path): bool
@@ -611,7 +611,7 @@ final class Package
     public static function checkPath(string $path): void
     {
         if (preg_match(self::PATH, $path) !== 1 || str_contains($path, '..') || \strlen($path) > PackageFile::MAX_PATH_LENGTH) {
-            throw new PackageRuleViolation('A file is named like "main.ocs", "templates/support.html" or "assets/portal.js": lowercase letters, digits, dashes, underscores and dots, in folders, ending in .ocs or .md; a template (.html) under templates/; a script, a stylesheet or an SVG (.js, .css, .svg) under assets/, with no other dot in its name; a block pattern (.html) under patterns/.', 'orillacart_invalid_extension_file');
+            throw new PackageRuleViolation('A file is named like "main.ocs", "templates/support.html" or "assets/portal.js": lowercase letters, digits, dashes, underscores and dots, in folders, ending in .ocs or .md; a template (.html) under templates/; a script, a stylesheet or an SVG (.js, .css, .svg) under assets/, with no other dot in its name; a block pattern (.html) under patterns/; an example (.json) under examples/.', 'orillacart_invalid_extension_file');
         }
     }
 }

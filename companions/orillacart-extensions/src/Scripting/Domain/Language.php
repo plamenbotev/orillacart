@@ -39,6 +39,7 @@ final class Language
      * 10: `email_part`, something the extension says in the shop's emails, where the owner puts it (design 91). In its place the slot email_after_order is
      * gone, taken back before any shop ran an extension: its HTML went into the emails past the part's rules. And
      * links and pictures of any site: those of the shop's own and of `needs.embed` show, others are left out.
+     * 11: `example` on a test, which then runs in the situation of a file of the extension's, examples/<name>.json (design 93).
      */
-    public const int VERSION = 10;
+    public const int VERSION = 11;
 }

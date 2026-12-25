@@ -741,7 +741,7 @@ function ExtensionEditor( {
 			<Section
 				title={ __( 'Files', 'orillacart' ) }
 				description={ __(
-					'Scripts end in .ocs and compile together; templates go under templates/, and scripts, styles and SVGs for the browser under assets/. A change to an enabled extension runs once it is enabled again.',
+					'Scripts end in .ocs and compile together; templates go under templates/, scripts, styles and SVGs for the browser under assets/, and examples (.json) for its tests under examples/. A change to an enabled extension runs once it is enabled again.',
 					'orillacart'
 				) }
 			>

@@ -21,12 +21,14 @@ final readonly class TestRun
      *                                                                             (design 71), by name
      * @param list<string>                                                 $secrets  values a recording never shows: the
      *                                                                             extension's secret settings
+     * @param array<string, Example>                                        $examples the situations a test may name
      */
     private function __construct(
         public ?\Closure $isolate,
         public ?\Closure $narrow = null,
         public ?string $debug = null,
         public array $secrets = [],
+        public array $examples = [],
     ) {}
 
     /** Each test as it is, nothing undone after it: a script whose host keeps nothing (a test's own fakes). */
@@ -44,12 +46,18 @@ final readonly class TestRun
     /** @param (\Closure(HostCatalog): HostCatalog)|null $narrow */
     public function narrowedBy(?\Closure $narrow): self
     {
-        return new self($this->isolate, $narrow, $this->debug, $this->secrets);
+        return new self($this->isolate, $narrow, $this->debug, $this->secrets, $this->examples);
     }
 
     /** @param list<string> $secrets */
     public function recording(?string $debug, array $secrets): self
     {
-        return new self($this->isolate, $this->narrow, $debug, $secrets);
+        return new self($this->isolate, $this->narrow, $debug, $secrets, $this->examples);
+    }
+
+    /** @param array<string, Example> $examples by name */
+    public function with(array $examples): self
+    {
+        return new self($this->isolate, $this->narrow, $this->debug, $this->secrets, $examples);
     }
 }

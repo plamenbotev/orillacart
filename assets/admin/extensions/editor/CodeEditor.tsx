@@ -233,7 +233,8 @@ function languageFor( path: string ): Extension {
 		return html();
 	}
 	// The files for the browser (design 59): assets/*.js, *.css, *.svg.
-	if ( path.endsWith( '.js' ) ) {
+	// An example (design 93) is JSON, which is JavaScript's own way to write a value.
+	if ( path.endsWith( '.js' ) || path.endsWith( '.json' ) ) {
 		return javascript();
 	}
 	if ( path.endsWith( '.css' ) ) {

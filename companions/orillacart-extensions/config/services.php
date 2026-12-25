@@ -98,7 +98,7 @@ return static function (ContainerConfigurator $container): void {
             '../src/*/Domain/',
             '../src/*/Application/Dto/',
             '../src/Platform/Services.php',
-            '../src/Scripting/Application/{Scope,Context,CompiledScript,ScriptSession,Engine,Program,Frame,Cell,ViewRender}.php',
+            '../src/Scripting/Application/{Scope,Context,CompiledScript,ScriptSession,Engine,Program,Frame,Cell,ViewRender,HttpAnswers}.php',
             '../src/Scripting/Application/Nodes/',
             '../src/Packages/Application/Adapters/',
             '../src/Packages/Infrastructure/Database/{HeldPackages,LatestRows,Row,RowsHoldingEmail}.php',
@@ -106,7 +106,7 @@ return static function (ContainerConfigurator $container): void {
 
     // Application services are each area's API, as the core's are.
     $services->load('OrillaCartExtensions\\', '../src/*/Application/')
-        ->exclude(['../src/*/Application/Dto/', '../src/Scripting/Application/Nodes/', '../src/Scripting/Application/{Scope,Context,CompiledScript,ScriptSession,Engine,Program,Frame,Cell,ViewRender}.php', '../src/Packages/Application/Adapters/', '../src/Packages/Application/{PackageAlreadyInstalled,DeclaredField,TestDone}.php'])
+        ->exclude(['../src/*/Application/Dto/', '../src/Scripting/Application/Nodes/', '../src/Scripting/Application/{Scope,Context,CompiledScript,ScriptSession,Engine,Program,Frame,Cell,ViewRender,HttpAnswers}.php', '../src/Packages/Application/Adapters/', '../src/Packages/Application/{PackageAlreadyInstalled,DeclaredField,TestDone}.php'])
         ->public();
 
     // Built when first asked for: the package service needs it.

@@ -55,11 +55,12 @@ export function extensionId( folder: string ): string | null {
 
 /**
  * What is a file of an extension, and where, as the shop takes them (Package::holdsKind): scripts and notes,
- * templates, the files its frames load and block patterns. Anything else in the folder is the author's own: a
+ * templates, the files its frames load and block patterns, and the
+ * examples it is tested in. Anything else in the folder is the author's own: a
  * bundle's sources, its package.json, a README.md in capitals.
  */
 const OF_AN_EXTENSION =
-	/^(?:.+\.ocs|[a-z0-9_./-]+\.md|templates\/.+\.html|assets\/.+\.(?:js|css|svg)|patterns\/[^/]+\.html)$/;
+	/^(?:.+\.ocs|[a-z0-9_./-]+\.md|templates\/.+\.html|assets\/.+\.(?:js|css|svg)|patterns\/[^/]+\.html|examples\/[^/]+\.json)$/;
 
 /** The extension's files in the folder, path relative to it → content. */
 export function extensionFiles( folder: string ): Record< string, string > {

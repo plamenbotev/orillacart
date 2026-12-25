@@ -58,6 +58,7 @@ try {
 	const kept = [
 		'assets/gift.css',
 		'assets/gift.js',
+		'examples/two-parcels.json',
 		'main.ocs',
 		'patterns/hero.html',
 		'readme.md',

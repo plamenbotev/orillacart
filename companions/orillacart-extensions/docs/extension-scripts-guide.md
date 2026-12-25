@@ -1859,7 +1859,7 @@ fn posted() {
   `wp orillacart extension export <id>` and `wp orillacart extension install file.zip`. A zip you make yourself
   needs only the files, at its root or in one folder; the `extension` block names the extension, and files that
   are not an extension's (a LICENSE, `package.json`, an image in `docs/`) are left out and named: only scripts,
-templates, `.md` pages, `assets/` scripts, styles and SVG images and `patterns/*.html` come in. A package's paths are lowercase, so a
+templates, `.md` pages, `assets/` scripts, styles and SVG images, `patterns/*.html` and `examples/*.json` come in. A package's paths are lowercase, so a
   zip's `README.md` comes in as `readme.md`. Block patterns (`patterns/*.html`) come in as the export writes them; a zip with two names that would be the same file (`README.md` and
   `readme.md`) is refused, so neither is kept in the other's place. A new extension comes in as a draft. A file with the id of an
   installed extension replaces it only when you say so: Import asks, naming the installed one; the command line
@@ -1953,6 +1953,56 @@ and the VS Code command sends the folder's files the same way. Files sent to tes
 /addons/extensions/{id}/test`, `/debug`, the assistant's `extensions_test` and `extensions_debug`) lie over the saved ones: a
 path sent stands in for its saved file or is added, `null` removes one, and the files not sent stay as saved, so
 sending one changed file is enough.
+
+#### Examples: a situation as data
+
+An **example** is one situation, written once as JSON in `examples/<name>.json` and used by any test that names it:
+
+```json
+{
+  "title": "Two parcels on the way",
+  "now": "2026-12-25 10:00",
+  "settings": { "api_key": "made-up" },
+  "shop": { "shop.orders.find": { "number": 1007, "total": { "$money": "9.00" } } },
+  "http": [
+    {
+      "request": { "method": "GET", "url": "https://api.carrier.example/parcels", "query": { "order": "1007" } },
+      "response": { "status": 200, "json": { "parcels": [{ "code": "A1" }, { "code": "B2" }] } }
+    }
+  ]
+}
+```
+
+```
+extension "tracking" { name: "Tracking", needs: { http: ["api.carrier.example"], orders: read } }
+settings { api_key: secret { label: "API key" } }
+
+fn parcels(id) {
+  let order = shop.orders.find(id)
+  return http.get("https://api.carrier.example/parcels", { query: { order: order.number } }).json.parcels
+}
+
+test "both parcels are listed" { example: "two-parcels" } fn() {
+  assert len(parcels(1007)) == 2
+}
+```
+
+- `title` is the only field required. `now`, `settings` and `shop` hold what a test's own do; an amount in `shop` is
+  `{ "$money": "9.00" }`. A setting the extension does not declare fails the test. What the test writes itself goes over
+  its example.
+- `http` lists the answers of other services, each with the request it belongs to. `method` and `url` are required; a
+  `url` ending in `*` is any that starts so, and one without a `?` is of any query. `query`, `headers`, `json`,
+  `form` and `body` are compared when written: of a map the fields written, with others beside them; a list whole. So an
+  example checks what the extension sends, not only what it does with the answer.
+- Entries of the same request answer in their order, and the last one repeats: "pending", then "delivered".
+- A request nothing answers fails the test, with the nearest entry and what differs. An answer nobody asked for is
+  listed in the result's `unused` and fails nothing.
+- `shows` lists views to draw: `{ "kind": "site_block", "name": "tracking", "settings": { "count": 3 } }`. A block takes
+  `settings`, a page or a GET route `query`, a slot or an email part `arguments`.
+- The file has no conditions and does not say what should come out: the test does. A field the format does not name is
+  refused with its place when the file is saved.
+- Write made-up data: an example goes with the extension to every shop it is installed on, its title and answers too.
+  Never paste a real key or a customer's data in one.
 
 #### Making what a test needs
 

@@ -28,5 +28,7 @@ final readonly class TestResult
         public ?\OrillaCartExtensions\Scripting\Application\Recorder $recorder = null,
         /** @var list<array{function: string, arguments: list<mixed>}> the shop's reads the test's `shop` map answered */
         public array $mocked = [],
+        /** @var list<string> the requests it had an answer for and nobody made */
+        public array $unused = [],
     ) {}
 }

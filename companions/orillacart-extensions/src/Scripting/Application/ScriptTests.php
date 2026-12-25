@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Scripting\Application;
 
+use OrillaCartExtensions\Scripting\Application\Dto\Example;
 use OrillaCartExtensions\Scripting\Application\Dto\Grant;
 use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
 use OrillaCartExtensions\Scripting\Application\Dto\RunSetup;
@@ -20,7 +21,8 @@ use OrillaCartExtensions\Scripting\Domain\ScriptFailure;
 use Psr\Clock\ClockInterface;
 
 /**
- * Runs a script's own `test "name" { … } fn() { … }` declarations. Each test gets a fresh instance of the class
+ * Runs a script's own `test "name" { … } fn() { … }` declarations, in the situation of the example one names
+ * (Example), with what it writes itself over it. Each test gets a fresh instance of the class
  * whose `http.*` answer from the test's `http` map and refuse anything not in it, whose `time.*` stand at the
  * test's `now`, whose `settings.get` reads the test's `settings` over the grant's, and whose `jobs.push`
  * records instead of queuing. A function of the shop's runs as it says it does in tests (mail held, an order placed as a
@@ -67,7 +69,7 @@ final readonly class ScriptTests
                 continue;
             }
             $recorder = $debug !== null && ($declaration['name'] ?? 'test') === $debug ? new Recorder($secrets) : null;
-            $one = fn(): TestResult => $this->one($source, $scope, $grant, $declaration, $narrow, $recorder, $jobs, $settings);
+            $one = fn(): TestResult => $this->one($source, $scope, $grant, $declaration, $narrow, $recorder, $jobs, $settings, $how->examples);
             $results[] = $isolate === null ? $one() : $isolate($one, $declaration['name'] ?? 'test');
         }
 
@@ -79,8 +81,9 @@ final readonly class ScriptTests
      * @param (\Closure(HostCatalog): HostCatalog)|null                         $narrow
      * @param list<string>                                                     $declaredJobs the jobs the extension declares
      * @param list<string>                                                     $declaredSettings the settings it declares, its providers' own among them
+     * @param array<string, Example>                                           $examples the extension's, by name
      */
-    private function one(string $source, string $scope, Grant $grant, array $declaration, ?\Closure $narrow, ?Recorder $recorder = null, array $declaredJobs = [], array $declaredSettings = []): TestResult
+    private function one(string $source, string $scope, Grant $grant, array $declaration, ?\Closure $narrow, ?Recorder $recorder = null, array $declaredJobs = [], array $declaredSettings = [], array $examples = []): TestResult
     {
         $standsAt = null;
         $name = $declaration['name'] ?? 'test';
@@ -89,10 +92,19 @@ final readonly class ScriptTests
         $jobs = [];
         $effects = [];
         $fakes = self::doubles($this->scripts->catalog()->all(), $effects);
-        $answers = [];
-        foreach (\is_array($props['http'] ?? null) ? $props['http'] : [] as $key => $value) {
-            $answers[(string) $key] = $value;
+        $written = static fn(string $prop): array => \is_array($props[$prop] ?? null) ? $props[$prop] : [];
+        $example = null;
+        if (isset($props['example'])) {
+            $of = Ops::text($props['example']);
+            $example = $examples[$of] ?? null;
+            $undeclared = array_diff(array_keys($example->settings ?? []), $declaredSettings);
+            if ($example === null || $undeclared !== []) {
+                return new TestResult($name, false, $example === null
+                    ? \sprintf('There is no example "%s": the extension has %s.', $of, $examples === [] ? 'none; one is a file examples/' . $of . '.json' : implode(', ', array_keys($examples)))
+                    : \sprintf('The example "%s" gives the setting "%s", which the extension does not declare.', $of, reset($undeclared)), null, [], [], []);
+            }
         }
+        $answers = new HttpAnswers($written('http'), $example);
         foreach (['get', 'post', 'put', 'patch', 'delete'] as $method) {
             $fakes[] = new HostFunction('http.' . $method, static function (Context $c, mixed $url, mixed $options = []) use (&$http, $answers, $method): array {
                 // Refused as the shop would refuse it: a host not declared, an address not https, an option it has not.
@@ -103,9 +115,9 @@ final readonly class ScriptTests
                 }
                 $options = HostRules::httpOptions('http.' . $method, $options);
                 // The headers and the body are made as the shop makes them, so what it refuses is refused here.
-                HostRules::httpSent($options, $c->room());
+                [$headers, $body] = HostRules::httpSent($options, $c->room());
                 $url = EncodingFunctions::withQuery($url, $options['query'] ?? null, $c->room());
-                $answer = self::answer($answers, strtoupper($method), $url);
+                $answer = $answers->answer(strtoupper($method), $url, $headers, $body);
                 $http[] = ['method' => strtoupper($method), 'url' => $url, 'status' => $answer['status']];
 
                 return $answer;
@@ -113,7 +125,7 @@ final readonly class ScriptTests
         }
         $mocked = [];
         try {
-            array_push($fakes, ...$this->mocks(\is_array($props['shop'] ?? null) ? $props['shop'] : [], $mocked));
+            array_push($fakes, ...$this->mocks($written('shop') + ($example->shop ?? []), $mocked));
         } catch (ScriptError $e) {
             return new TestResult($name, false, $e->getMessage(), null, [], [], []);
         }
@@ -196,13 +208,14 @@ final readonly class ScriptTests
 
             return false;
         }, 1, 1, '', writes: true);
-        if (isset($props['now'])) {
+        $moment = $props['now'] ?? $example?->now;
+        if ($moment !== null) {
             try {
                 // In the shop's timezone unless it names its own, as time.parse reads a moment; "" is no moment.
-                $now = TimeFunctions::momentIn(Ops::text($props['now']), $this->clock->now()->getTimezone());
+                $now = TimeFunctions::momentIn(Ops::text($moment), $this->clock->now()->getTimezone());
                 $standsAt = $now;
             } catch (ScriptError) {
-                return new TestResult($name, false, \sprintf('"%s" is not a moment the test can stand at', Ops::text($props['now'])), null, [], [], []);
+                return new TestResult($name, false, \sprintf('"%s" is not a moment the test can stand at', Ops::text($moment)), null, [], [], []);
             }
             array_push($fakes, ...new TimeFunctions(new readonly class ($now) implements ClockInterface {
                 public function __construct(private \DateTimeImmutable $now) {}
@@ -214,7 +227,7 @@ final readonly class ScriptTests
             })->functions());
         }
         $settings = $grant->settings;
-        foreach (\is_array($props['settings'] ?? null) ? $props['settings'] : [] as $key => $value) {
+        foreach ($written('settings') + ($example->settings ?? []) as $key => $value) {
             if (\is_string($value) || \is_bool($value)) {
                 $settings[(string) $key] = $value;
             } elseif ($value !== null) {
@@ -250,7 +263,7 @@ final readonly class ScriptTests
             $recorder->failed((string) $outcome[1], $line ?? 0, \count($stack));
         }
 
-        return new TestResult($name, $outcome[0], $outcome[1], $line, $http, $jobs, $context->used(), $effects, $stack, $recorder, $mocked);
+        return new TestResult($name, $outcome[0], $outcome[1], $line, $http, $jobs, $context->used(), $effects, $stack, $recorder, $mocked, $answers->unused());
     }
 
     /**
@@ -387,49 +400,5 @@ final readonly class ScriptTests
         }
 
         return $doubles;
-    }
-
-    /**
-     * The answer the test's map holds for a request: under "METHOD url", under "url" for any method, or under a
-     * key ending in `*` that the request starts with. Absent, the request fails as an error of the test's.
-     *
-     * @param array<string, mixed> $answers
-     *
-     * @return array{status: int, headers: array<string, string>, body: string, json: mixed, truncated: bool}
-     */
-    private static function answer(array $answers, string $method, string $url): array
-    {
-        $found = $answers[$method . ' ' . $url] ?? $answers[$url] ?? null;
-        if ($found === null) {
-            foreach ($answers as $key => $value) {
-                $pattern = str_starts_with($key, $method . ' ') ? substr($key, \strlen($method) + 1) : $key;
-                if (str_ends_with($pattern, '*') && str_starts_with($url, substr($pattern, 0, -1))) {
-                    $found = $value;
-                    break;
-                }
-            }
-        }
-        if ($found === null) {
-            throw new ScriptError(\sprintf('The test has no answer for %s %s: add "%s %s": { status: 200, json: { … } } to its http map', $method, $url, $method, $url));
-        }
-        $answer = \is_array($found) ? $found : ['body' => $found];
-        $json = $answer['json'] ?? null;
-        $body = isset($answer['body']) ? Ops::text($answer['body']) : ($json === null ? '' : Ops::json($json));
-        if ($json === null && $body !== '') {
-            try {
-                $json = Ops::fromJson($body);
-            } catch (ScriptError) {
-                $json = null;
-            }
-        }
-        $headers = [];
-        foreach (\is_array($answer['headers'] ?? null) ? $answer['headers'] : [] as $header => $value) {
-            $headers[strtolower((string) $header)] = Ops::text($value);
-        }
-
-        $truncated = Ops::truthy($answer['truncated'] ?? false);
-
-        // A body cut short is no JSON, as with the shop.
-        return ['status' => isset($answer['status']) ? Ops::integer($answer['status']) : 200, 'headers' => $headers, 'body' => $body, 'json' => $truncated ? null : $json, 'truncated' => $truncated];
     }
 }

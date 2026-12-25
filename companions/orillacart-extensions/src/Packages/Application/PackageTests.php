@@ -12,6 +12,7 @@ use OrillaCartExtensions\Packages\Domain\ExtensionRun;
 use OrillaCartExtensions\Packages\Domain\PackageNotFound;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Packages\Domain\PackageRuleViolation;
+use OrillaCartExtensions\Scripting\Application\Dto\Example;
 use OrillaCartExtensions\Scripting\Application\Dto\Finding;
 use OrillaCartExtensions\Scripting\Application\Dto\Grant;
 use OrillaCartExtensions\Scripting\Application\Dto\TestResult;
@@ -20,6 +21,7 @@ use OrillaCartExtensions\Scripting\Application\HostCatalog;
 use OrillaCartExtensions\Scripting\Application\Scripts;
 use OrillaCartExtensions\Scripting\Application\ScriptTests;
 use OrillaCartExtensions\Scripting\Domain\Refusal;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
 
 /**
  * An extension's own tests, run whether or not the extension is enabled, in a shop with nothing in it but what the
@@ -54,7 +56,7 @@ final readonly class PackageTests
      *
      * @param string|null                $debug the test to record for the debugger (design 71), by name
      *
-     * @return list<array{name: string, ok: bool, message: ?string, file: ?string, line: ?int, http: list<array{method: string, url: string, status: int}>, jobs: list<array{name: string, payload: mixed, at: ?string}>, used: array<string, int|float>, effects: list<array{function: string, arguments: list<mixed>}>, mocked: list<array{function: string, arguments: list<mixed>}>, stack: list<array{fn: string, file: string, line: int}>, recording: array<string, mixed>|null}>
+     * @return list<array{name: string, ok: bool, message: ?string, file: ?string, line: ?int, http: list<array{method: string, url: string, status: int}>, jobs: list<array{name: string, payload: mixed, at: ?string}>, used: array<string, int|float>, effects: list<array{function: string, arguments: list<mixed>}>, mocked: list<array{function: string, arguments: list<mixed>}>, unused: list<string>, stack: list<array{fn: string, file: string, line: int}>, recording: array<string, mixed>|null}>
      */
     public function run(string $slug, ?array $files = null, ?string $debug = null): array
     {
@@ -75,6 +77,11 @@ final readonly class PackageTests
                 $laid[(string) $path] = $content;
             }
         }
+        try {
+            $examples = Example::among($laid);
+        } catch (ScriptError $e) {
+            throw PackageRuleViolation::example($e);
+        }
         $scripts = array_filter($laid, static fn(string $path): bool => str_ends_with($path, '.ocs'), \ARRAY_FILTER_USE_KEY);
         $source = implode("\n", $scripts);
         $scope = $files === null ? $slug : 'test/' . $slug;
@@ -93,7 +100,7 @@ final readonly class PackageTests
         try {
             $narrow = $readOnly ? static fn(HostCatalog $host): HostCatalog => ScriptRunner::readingOnly($host, ScriptTests::RECORDED) : null;
             $isolate = new RolledBackTests($this->transactions, $this->caches)->forARun();
-            $results = $this->tested->during($slug, $manifest, $laid, fn(): array => $this->tests->run($source, $scope, $grant, TestRun::isolated($isolate)->narrowedBy($narrow)->recording($debug, Debugging::secrets($package, $manifest))));
+            $results = $this->tested->during($slug, $manifest, $laid, fn(): array => $this->tests->run($source, $scope, $grant, TestRun::isolated($isolate)->narrowedBy($narrow)->recording($debug, Debugging::secrets($package, $manifest))->with($examples)));
         } finally {
             $this->definitions->forget($keeps);
         }
@@ -118,6 +125,7 @@ final readonly class PackageTests
                 'used' => $result->used,
                 'effects' => $result->effects,
                 'mocked' => $result->mocked,
+                'unused' => $result->unused,
                 'stack' => Debugging::stack($scripts, $result->stack),
                 'recording' => $recording,
             ];

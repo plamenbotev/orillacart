@@ -40,6 +40,7 @@ use OrillaCartExtensions\Packages\Domain\PackageVersion;
 use OrillaCartExtensions\Packages\Domain\PackageVersions;
 use OrillaCartExtensions\Scripting\Application\CompiledScript;
 use OrillaCartExtensions\Scripting\Application\Dto\Compiled;
+use OrillaCartExtensions\Scripting\Application\Dto\Example;
 use OrillaCartExtensions\Scripting\Application\Dto\Finding;
 use OrillaCartExtensions\Scripting\Application\Dto\Grant;
 use OrillaCartExtensions\Scripting\Application\Dto\RunSetup;
@@ -52,6 +53,7 @@ use OrillaCartExtensions\Scripting\Domain\Catchable;
 use OrillaCartExtensions\Scripting\Domain\LimitReached;
 use OrillaCartExtensions\Scripting\Domain\Ops;
 use OrillaCartExtensions\Scripting\Domain\Parser;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
 use OrillaCartExtensions\Scripting\Domain\SyntaxError;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
@@ -121,13 +123,25 @@ final readonly class PackageService
         }
         $package = new Package($command->id, $command->name, $this->clock->now());
         foreach ($command->files as $path => $content) {
-            $package->write($path, $content, $this->clock->now());
+            self::write($package, $path, $content, $this->clock->now());
         }
         $this->describeFrom($package, $this->compile($package));
         $this->packages->save($package);
         $this->versions?->keep($package, 'Installed', $this->clock->now());
 
         return $package;
+    }
+
+    /** A file of the extension's; an example is read first, and refused with what is wrong and where. */
+    private static function write(Package $package, string $path, string $content, \DateTimeImmutable $at): PackageFile
+    {
+        try {
+            Example::among([$path => $content]);
+        } catch (ScriptError $e) {
+            throw PackageRuleViolation::example($e);
+        }
+
+        return $package->write($path, $content, $at);
     }
 
     /**
@@ -143,7 +157,7 @@ final readonly class PackageService
                 throw new PackageFileExists($path);
             }
             $before = $package->file($path)?->content();
-            $saved = $package->write($path, $content, $this->clock->now());
+            $saved = self::write($package, $path, $content, $this->clock->now());
             $compiled = $this->compile($package);
             $this->describeFrom($package, $compiled);
             $this->packages->save($package);
@@ -503,7 +517,7 @@ final readonly class PackageService
             }
         }
         foreach ($export->files as $path => $content) {
-            $package->write($path, $content, $now);
+            self::write($package, $path, $content, $now);
         }
         $compiled = $this->compile($package);
         if (!$keepSecrets) {
@@ -1096,7 +1110,7 @@ final readonly class PackageService
                 }
             }
             foreach ($version->files() as $path => $content) {
-                $package->write($path, $content, $now);
+                self::write($package, $path, $content, $now);
             }
             $compiled = $this->compile($package);
             $this->describeFrom($package, $compiled);

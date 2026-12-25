@@ -68,7 +68,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'personal_data' => ['name' => false, 'props' => [], 'handler' => 1, 'handler_required' => true],
         'job' => ['name' => true, 'props' => [], 'handler' => 1, 'handler_required' => true],
         'every' => ['name' => true, 'props' => [], 'handler' => 0, 'handler_required' => true],
-        'test' => ['name' => true, 'props' => ['http', 'now', 'settings', 'shop'], 'handler' => 0, 'handler_required' => true],
+        'test' => ['name' => true, 'props' => ['example', 'http', 'now', 'settings', 'shop'], 'handler' => 0, 'handler_required' => true],
     ];
 
     /** The slots a frame may show in: not the one before the order button, the account's or the receipt's (design 83). */
