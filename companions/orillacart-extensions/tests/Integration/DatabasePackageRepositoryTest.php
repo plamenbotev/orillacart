@@ -44,7 +44,7 @@ final class DatabasePackageRepositoryTest extends PackageRepositoryContract
     {
         $package = $this->saved();
         self::assertSame('', $this->sealed($package->id()), 'no settings, nothing to seal');
-        $package->changeSettings(['key' => 'k3y-1314'], $this->at('10:01'));
+        $package->changeSettings(['key' => 'k3y-1314'], [], $this->at('10:01'));
         $this->save($package);
         self::assertStringNotContainsString('k3y-1314', $this->sealed($package->id()));
 

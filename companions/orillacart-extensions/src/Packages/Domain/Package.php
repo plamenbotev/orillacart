@@ -12,7 +12,7 @@ namespace OrillaCartExtensions\Packages\Domain;
  * Its files are part of it: read when first asked for, and saved with it. It knows what of it is not saved yet
  * (changes(), fileChanges()), so a save writes that alone.
  *
- * @phpstan-type PackageValues array{name: string, version: string, state: string, granted: list<string>, enabled_checksum: string, enabled_files: list<array{string, string}>|null, settings: array<string, string|bool>, schedule_runs: array<string, string>, created_at: string, updated_at: string}
+ * @phpstan-type PackageValues array{name: string, version: string, state: string, granted: list<string>, enabled_checksum: string, enabled_files: list<array{string, string}>|null, settings: array<string, string|bool>, secret_settings: list<string>, schedule_runs: array<string, string>, created_at: string, updated_at: string}
  */
 final class Package
 {
@@ -52,6 +52,14 @@ final class Package
 
     /** @var array<string, string|bool> the values of its `settings` declaration */
     private array $settings = [];
+
+    /**
+     * The keys whose value was saved as a secret. It stays one until it is cleared, whatever the files say of it
+     * since: a file changed to call it plain text must not show it.
+     *
+     * @var list<string>
+     */
+    private array $secretSettings = [];
 
     /** @var array<string, string> when each `every` schedule last ran, by its key, as ISO 8601 */
     private array $scheduleRuns = [];
@@ -110,6 +118,7 @@ final class Package
         $this->enabledChecksum = $values['enabled_checksum'];
         $this->enabledFiles = $values['enabled_files'];
         $this->settings = $values['settings'];
+        $this->secretSettings = $values['secret_settings'];
         $this->scheduleRuns = $values['schedule_runs'];
         $this->createdAt = self::moment($values['created_at']);
         $this->updatedAt = self::moment($values['updated_at']);
@@ -147,6 +156,7 @@ final class Package
             'enabled_checksum' => $this->enabledChecksum,
             'enabled_files' => $this->enabledFiles,
             'settings' => $this->settings,
+            'secret_settings' => $this->secretSettings,
             'schedule_runs' => $this->scheduleRuns,
             'created_at' => $this->createdAt->setTimezone($utc)->format(self::MOMENT),
             'updated_at' => $this->updatedAt->setTimezone($utc)->format(self::MOMENT),
@@ -546,10 +556,27 @@ final class Package
         return $this->settings;
     }
 
-    /** @param array<string, string|bool> $settings */
-    public function changeSettings(array $settings, \DateTimeImmutable $at): void
+    /**
+     * The settings whose value was saved as a secret and is still there.
+     *
+     * @return list<string> keys
+     */
+    public function secretSettings(): array
+    {
+        return $this->secretSettings;
+    }
+
+    /**
+     * @param array<string, string|bool> $settings
+     * @param list<string>               $secret   the keys the files declare secret
+     */
+    public function changeSettings(array $settings, array $secret, \DateTimeImmutable $at): void
     {
         $this->settings = $settings;
+        $this->secretSettings = array_values(array_filter(
+            array_unique([...$this->secretSettings, ...$secret]),
+            static fn(string $key): bool => \is_string($settings[$key] ?? null) && $settings[$key] !== '',
+        ));
         $this->updatedAt = $at;
     }
 

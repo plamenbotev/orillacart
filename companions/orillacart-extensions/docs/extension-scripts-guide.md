@@ -353,7 +353,8 @@ Kinds: `text`, `secret`, `boolean`, `number`, `choice` (with `of`, a list or a m
 `label`, `required` and `help`. A secret takes `goes_with`, the settings that say where it goes or whose it is
 (an address, a user, live or test): when the manager changes one of them, the saved secret is forgotten unless
 typed again. `goes_with: []` keeps it whatever changes, for a secret that goes to the one host the `needs` name;
-a secret without `goes_with` goes with every other setting, so any change asks for it again (the static check points such a secret out). The manager fills them on the Extensions screen; a secret is sealed in the
+a secret without `goes_with` goes with every other setting, so any change asks for it again (the static check points such a secret out). A value saved as a
+secret stays one until it is cleared, also where the files call the setting something else since. The manager fills them on the Extensions screen; a secret is sealed in the
 database and shown as dots. A script reads them with `settings.get("api_key")`. Provider handlers also receive
 the whole map as their last parameter (`fn quote(shipment, settings)`), and a provider's own `settings { … }`
 block inside its declaration adds settings that only it sees. `settings.set("token", value)` saves one of the

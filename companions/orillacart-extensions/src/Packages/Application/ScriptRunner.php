@@ -115,7 +115,7 @@ final readonly class ScriptRunner
         }
         // A run a reading one set off only reads too.
         $onlyReads = $this->reading->enter($terms->onlyReads) || $terms->onlyReads;
-        $grant = new Grant($package->slug(), $package->granted(), $loaded->manifest->hosts(), $package->settings(), Debugging::secrets($package, $loaded->manifest), Debugging::secretKeys($loaded->manifest));
+        $grant = new Grant($package->slug(), $package->granted(), $loaded->manifest->hosts(), $package->settings(), Debugging::secrets($package, $loaded->manifest), Debugging::secretKeys($package, $loaded->manifest));
         $script = null;
         $now = $this->clock->now();
         // A live capture armed for the extension records this run from its debug build (design 71).

@@ -83,13 +83,23 @@ final class Debugging
     }
 
     /**
-     * The settings the extension's files declare secret.
+     * The settings that are secret: those the extension's files declare so, and those whose value was saved as one.
      *
      * @return list<string>
      */
-    public static function secretKeys(?PackageManifest $manifest): array
+    public static function secretKeys(Package $package, ?PackageManifest $manifest): array
     {
-        return array_values(array_map(static fn(Setting $setting): string => $setting->key, array_filter($manifest?->settings() ?? [], static fn(Setting $setting): bool => $setting->type === Setting::SECRET)));
+        return array_values(array_unique([...$package->secretSettings(), ...self::declaredSecret($manifest?->settings() ?? [])]));
+    }
+
+    /**
+     * @param list<Setting> $settings
+     *
+     * @return list<string> the keys of those that are secrets
+     */
+    public static function declaredSecret(array $settings): array
+    {
+        return array_values(array_map(static fn(Setting $setting): string => $setting->key, array_filter($settings, static fn(Setting $setting): bool => $setting->type === Setting::SECRET)));
     }
 
     /**
@@ -101,9 +111,9 @@ final class Debugging
     {
         $secrets = [];
         $values = $package->settings();
-        foreach ($manifest?->settings() ?? [] as $setting) {
-            $value = $values[$setting->key] ?? null;
-            if ($setting->type === Setting::SECRET && \is_string($value) && \strlen($value) >= 4) {
+        foreach (self::secretKeys($package, $manifest) as $key) {
+            $value = $values[$key] ?? null;
+            if (\is_string($value) && \strlen($value) >= 4) {
                 $secrets[] = $value;
             }
         }

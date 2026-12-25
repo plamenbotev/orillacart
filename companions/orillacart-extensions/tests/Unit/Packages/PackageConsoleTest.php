@@ -48,7 +48,7 @@ final class PackageConsoleTest extends TestCase
         $at = new \DateTimeImmutable('2026-11-10');
         $this->package = new Package('peek', 'Peek', $at);
         $this->package->write('main.ocs', self::APPROVED . "\n", $at);
-        $this->package->changeSettings(['api_secret' => 'stored-secret'], $at);
+        $this->package->changeSettings(['api_secret' => 'stored-secret'], ['api_secret'], $at);
     }
 
     public function testAnEnabledExtensionsConsoleRunsTheFilesItWasEnabledWith(): void

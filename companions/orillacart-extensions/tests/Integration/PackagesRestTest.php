@@ -308,8 +308,8 @@ final class PackagesRestTest extends RestTestCase
         self::assertStringContainsString("\n- changed: main.ocs (", $said);
         self::assertStringContainsString("\n- added: extra.ocs (", $this->said('extensions_replace', ['extension' => 'greeter', 'files' => ['main.ocs' => $other, 'extra.ocs' => '']] + $export));
         self::assertStringContainsString("\n- removed: main.ocs", $this->said('extensions_replace', ['extension' => 'greeter', 'files' => []] + $export));
-        $said = $this->said('extensions_save_settings', ['id' => 'greeter', 'settings' => ['greeting' => 'Bye', 'token' => 'sk_live_9', 'other' => '1']]);
-        self::assertMatchesRegularExpression('/\(greeting\): Hello → Bye\n.*\(token\): a new value, not shown\n- other: not a setting it has$/', $said);
+        $said = $this->said('extensions_save_settings', ['id' => 'greeter', 'settings' => ['greeting' => 'Bye', 'token' => 'sk_live_9']]);
+        self::assertMatchesRegularExpression('/\(greeting\): Hello → Bye\n.*\(token\): a new value, not shown$/', $said);
         self::assertStringNotContainsString('sk_live_9', $said);
 
         $refused = $this->request('POST', '/addons/extensions/import', $export, nonce: true);

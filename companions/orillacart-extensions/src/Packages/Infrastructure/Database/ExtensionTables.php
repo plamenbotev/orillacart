@@ -111,6 +111,8 @@ final readonly class ExtensionTables implements HoldsSecrets
             INDEX extension_kept_room (extension, area, ends_at, bytes),
             INDEX extension_kept_end (ends_at)
         )',
+        // Which settings were saved as secrets (Package::secretSettings()).
+        10 => 'ALTER TABLE {packages} ADD secret_settings TEXT NOT NULL AFTER settings',
     ];
 
     public function __construct(private Database $database, private Registry $registry) {}

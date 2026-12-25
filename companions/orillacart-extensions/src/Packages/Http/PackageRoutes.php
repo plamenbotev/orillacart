@@ -294,7 +294,11 @@ final readonly class PackageRoutes
      */
     public function saySettings(array $arguments): ?string
     {
-        return \is_string($arguments['id'] ?? null) ? $this->packages->settingsSummary($arguments['id'], \is_array($arguments['settings'] ?? null) ? $arguments['settings'] : []) : null;
+        try {
+            return \is_string($arguments['id'] ?? null) ? $this->packages->settingsSummary($arguments['id'], \is_array($arguments['settings'] ?? null) ? $arguments['settings'] : []) : null;
+        } catch (PackageRuleViolation $e) {
+            throw new ToolRefused($e->getMessage());
+        }
     }
 
     /** @param Schema $schema */

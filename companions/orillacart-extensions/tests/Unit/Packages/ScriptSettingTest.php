@@ -45,7 +45,7 @@ final class ScriptSettingTest extends TestCase
         $service->enable('sync', new EnablePackage($service->package('sync')->filesDigest ?? '', []));
         $package = $packages->find('sync');
         self::assertNotNull($package);
-        $package->changeSettings(['api_key' => 'k-123', 'shop_name' => '', 'last_sync' => ''], new \DateTimeImmutable('2026-12-19'));
+        $package->changeSettings(['api_key' => 'k-123', 'shop_name' => '', 'last_sync' => ''], ['api_key'], new \DateTimeImmutable('2026-12-19'));
         $packages->save($package);
 
         $service->setSetting('sync', 'last_sync', '2026-12-19T12:00:00+02:00');

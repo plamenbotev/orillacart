@@ -20,7 +20,7 @@ use Psr\Log\LoggerInterface;
 final readonly class DatabasePackageRepository implements PackageRepository, PackageStates, ListedExtensions
 {
     /** The columns that hold a list or a map, as JSON; `settings` is sealed besides. */
-    private const array JSON = ['granted', 'enabled_files', 'schedule_runs'];
+    private const array JSON = ['granted', 'enabled_files', 'secret_settings', 'schedule_runs'];
 
     private HeldPackages $held;
 
@@ -175,6 +175,7 @@ final readonly class DatabasePackageRepository implements PackageRepository, Pac
             'enabled_checksum' => $row->text('enabled_checksum'),
             'enabled_files' => self::enabledFiles($row),
             'settings' => $this->settings($row),
+            'secret_settings' => array_values($row->texts('secret_settings')),
             'schedule_runs' => $row->texts('schedule_runs'),
             'created_at' => $row->text('created_at'),
             'updated_at' => $row->text('updated_at'),

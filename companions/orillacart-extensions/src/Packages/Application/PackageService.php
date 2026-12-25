@@ -312,14 +312,6 @@ final readonly class PackageService
     }
 
     /**
-     * @throws PackageRuleViolation for a setting the extension does not declare, or a required one left empty
-     */
-    public function saveSettings(string $slug, SavePackageSettings $command): PackageView
-    {
-        return $this->savedSettings($slug, $command->settings, false);
-    }
-
-    /**
      * `settings.set(key, value)` of the extension's own script: one setting, null to clear it. The secrets stay:
      * a manager's change to what a secret goes with forgets it, a script's note of its last run does not. Only this
      * setting is checked, against what the running files declare (read from their class, never compiled again),
@@ -341,7 +333,7 @@ final readonly class PackageService
             if ($values->missing([$field]) !== null) {
                 throw new PackageRuleViolation('"%s" is required.', 'orillacart_extension_setting_required', values: [$field->label]);
             }
-            $package->changeSettings(array_replace($package->settings(), [$key => $values->all()[$key]]), $this->clock->now());
+            $package->changeSettings(array_replace($package->settings(), [$key => $values->all()[$key]]), Debugging::declaredSecret([$field]), $this->clock->now());
             $this->packages->save($package);
         });
     }
@@ -376,23 +368,48 @@ final readonly class PackageService
     {
         $program = $this->scripts->stored($package->slug(), Scripts::checksum($package->runningSource()));
 
-        return $program !== null ? PackageManifest::of($program)->settings() : ($this->settingFields($package)[1] ?? []);
+        return $program !== null ? self::heldSecret($package, PackageManifest::of($program)->settings()) : ($this->settingFields($package)[1] ?? []);
     }
 
     /**
-     * @param array<string, string|bool> $settings
+     * What a save of these settings leaves of all the files declare, as the shop's rules have it: what was not sent
+     * stays, and a secret goes when what it goes with changes. Both the save and the question before it are of this.
+     *
+     * @param array<array-key, mixed> $sent
+     *
+     * @return array{list<Setting>, array<string, string|bool>} the settings declared, and their values after it
+     *
+     * @throws PackageRuleViolation for a setting the extension does not declare, a required one left empty, or files
+     *                              that do not compile
      */
-    private function savedSettings(string $slug, array $settings, bool $keepSecrets): PackageView
+    private function settingsAfter(Package $package, array $sent): array
     {
-        $package = $this->transactions->run(function () use ($slug, $settings, $keepSecrets): Package {
+        [$fields, $running] = $this->settingFields($package)
+            ?? throw new PackageRuleViolation('The extension does not compile, so nobody can tell what its settings are. Correct its files first.', 'orillacart_extension_does_not_compile');
+        $given = [];
+        foreach ($sent as $key => $value) {
+            $given[(string) $key] = \is_bool($value) ? $value : (\is_scalar($value) ? (string) $value : '');
+        }
+        $values = $this->accepted($package, $fields, $given, false);
+        $missing = $values->missing($running);
+        if ($missing !== null) {
+            throw new PackageRuleViolation('"%s" is required.', 'orillacart_extension_setting_required', values: [$missing->label]);
+        }
+
+        return [$fields, $values->all()];
+    }
+
+    /**
+     * @throws PackageRuleViolation as settingsAfter() does
+     */
+    public function saveSettings(string $slug, SavePackageSettings $command): PackageView
+    {
+        $settings = $command->settings;
+        $package = $this->transactions->run(function () use ($slug, $settings): Package {
             $package = $this->get($slug);
-            [$fields, $running] = $this->settingFields($package) ?? [[], []];
-            $values = $this->accepted($package, $fields, $settings, $keepSecrets);
-            $missing = $values->missing($running);
-            if ($missing !== null) {
-                throw new PackageRuleViolation('"%s" is required.', 'orillacart_extension_setting_required', values: [$missing->label]);
-            }
-            $package->changeSettings($values->all(), $this->clock->now());
+            [$fields, $values] = $this->settingsAfter($package, $settings);
+            // What the files do not declare now stays: an edit under way may leave a setting out and bring it back.
+            $package->changeSettings($values + $package->settings(), Debugging::declaredSecret($fields), $this->clock->now());
             $this->packages->save($package);
 
             return $package;
@@ -796,9 +813,12 @@ final readonly class PackageService
     }
 
     /**
-     * What saving settings would change, from what each is to what it becomes; of a secret only that it changes.
+     * What saving settings would change, from what each is to what it becomes; of a secret only that it changes, or
+     * is forgotten since what it goes with does.
      *
      * @param array<array-key, mixed> $settings
+     *
+     * @throws PackageRuleViolation when saving them would be refused whatever the owner said
      */
     public function settingsSummary(string $slug, array $settings): ?string
     {
@@ -806,22 +826,27 @@ final readonly class PackageService
         if ($package === null) {
             return null;
         }
+        [$fields, $after] = $this->settingsAfter($package, $settings);
+        $before = $package->settings();
         $lines = [\sprintf('Changes the settings of the extension "%s" (%s):', $package->name(), $slug)];
-        $declared = array_column($this->view($package, $this->compile($package), false)->settings ?? [], null, 'key');
         $said = static fn(mixed $value): string => match (true) {
             \is_bool($value) => $value ? 'yes' : 'no',
             \is_scalar($value) && (string) $value !== '' => (string) $value,
             default => 'none',
         };
-        foreach ($settings as $key => $value) {
-            $setting = $declared[$key] ?? null;
-            $label = $setting === null ? (string) $key : \sprintf('%s (%s)', \is_string($setting['label'] ?? null) ? $setting['label'] : $key, $key);
-            $lines[] = '- ' . $label . ': ' . match (true) {
-                $setting === null => 'not a setting it has',
-                $setting['type'] !== Setting::SECRET => $said($setting['value'] ?? null) . ' → ' . $said($value),
-                $value === false => 'cleared',
-                $value === '' || $value === null => 'as it is',
-                default => 'a new value, not shown',
+        foreach ($fields as $setting) {
+            $key = $setting->key;
+            $asked = \array_key_exists($key, $settings);
+            [$was, $is] = [$before[$key] ?? ($setting->type === Setting::BOOLEAN ? false : ''), $after[$key] ?? ''];
+            if (!$asked && $was === $is) {
+                continue;
+            }
+            $lines[] = \sprintf('- %s (%s): ', $setting->label, $key) . match (true) {
+                $setting->type !== Setting::SECRET => $said($was) . ' → ' . $said($is),
+                $is === $was => 'as it is',
+                $is !== '' => 'a new value, not shown',
+                $asked && $settings[$key] === false => 'cleared',
+                default => 'forgotten, since a setting it goes with changes: it is to be typed again',
             };
         }
 
@@ -918,7 +943,7 @@ final readonly class PackageService
         $running = $package->runningSource();
         $manifest = $this->scripts->compile($running, $package->slug())->ok() ? PackageManifest::of($this->scripts->load($running, $package->slug())->program()) : null;
 
-        return new Grant($package->slug(), $package->granted(), $manifest?->hosts() ?? [], $package->settings(), Debugging::secrets($package, $manifest), Debugging::secretKeys($manifest));
+        return new Grant($package->slug(), $package->granted(), $manifest?->hosts() ?? [], $package->settings(), Debugging::secrets($package, $manifest), Debugging::secretKeys($package, $manifest));
     }
 
     private function get(string $slug): Package
@@ -969,8 +994,8 @@ final readonly class PackageService
     }
 
     /**
-     * Keeps of the saved settings only those that every declaration names as plain, not secret: a value no file
-     * declares, or one declared a secret by the old files or the new, goes. What the extension cached goes too:
+     * Keeps of the saved settings only those that every declaration names as plain, not secret, and that were not
+     * saved as one: a value no file declares, or one declared a secret by the old files or the new, goes. What the extension cached goes too:
      * a provider's token it kept there was got with those secrets, and the new code would read it with cache.get.
      *
      * @param list<Setting> $fields what the old files and the new declare
@@ -986,9 +1011,9 @@ final readonly class PackageService
                 $plain[$field->key] = true;
             }
         }
-        $kept = array_filter($package->settings(), static fn(string $key): bool => isset($plain[$key]) && !isset($secret[$key]), \ARRAY_FILTER_USE_KEY);
+        $kept = array_filter($package->settings(), static fn(string $key): bool => isset($plain[$key]) && !isset($secret[$key]) && !\in_array($key, $package->secretSettings(), true), \ARRAY_FILTER_USE_KEY);
         if ($kept !== $package->settings()) {
-            $package->changeSettings($kept, $now);
+            $package->changeSettings($kept, [], $now);
         }
         $this->cache?->forgetExtension($package->slug());
         // And what the shop keeps for the payment methods and couriers it brings.
@@ -1016,7 +1041,7 @@ final readonly class PackageService
         $live = ($compiled ?? $this->compile($package))->ok() ? $this->manifest($package)->settings() : null;
         $source = $package->runningSource();
         if (!$package->state()->runs() || $source === $package->source() || !$this->scripts->compile($source, $package->slug())->ok()) {
-            return $live === null ? null : [$live, $live];
+            return $live === null ? null : [self::heldSecret($package, $live), self::heldSecret($package, $live)];
         }
         $running = PackageManifest::of($this->scripts->load($source, $package->slug())->program())->settings();
         $all = $running;
@@ -1027,7 +1052,21 @@ final readonly class PackageService
             }
         }
 
-        return [$all, $running];
+        return [self::heldSecret($package, $all), self::heldSecret($package, $running)];
+    }
+
+    /**
+     * The settings as declared, but one whose value was saved as a secret is one still, until it is cleared.
+     *
+     * @param list<Setting> $settings
+     *
+     * @return list<Setting>
+     */
+    private static function heldSecret(Package $package, array $settings): array
+    {
+        return array_map(static fn(Setting $setting): Setting => $setting->type !== Setting::SECRET && \in_array($setting->key, $package->secretSettings(), true)
+            ? new Setting($setting->key, $setting->label, Setting::SECRET, $setting->required, $setting->help)
+            : $setting, $settings);
     }
 
     /**
