@@ -1397,8 +1397,11 @@ admin screen); past them the render fails.
   - **Data attributes**: only the extension's own, `data-x-<id>` and `data-x-<id>-…`. Others are not data to
     every script: `data-wp-…` are WordPress's Interactivity directives, which can set a frame's contents, and
     another library on the theme may read its own.
+  - **Buttons** press nothing of the shop's: each is written with `type="button"`, and an `<input>` is any kind but
+    `submit`, `image` and `reset`. A slot in the checkout stands in the shop's form, where a button of another kind
+    would place the order.
   - **Ids and field names** are the extension's own too: `x-<id>` or `x-<id>-…` (`id="x-loyalty-total"`,
-    `name="x-loyalty-note"`). WordPress and the shop find things by id, and a field inside the shop's checkout
+    `name="x-loyalty-note"`), and so is what a label is `for`. WordPress and the shop find things by id, and a field inside the shop's checkout
     form is sent with it.
   - **Data scripts** are written anew: their JSON re-encoded (what is not JSON goes), so no shortcode the page's
     content would run hides in them.
@@ -1407,7 +1410,8 @@ admin screen); past them the render fails.
     grid, custom properties (`--accent`), with values of plain words, numbers and the colour, size and gradient
     functions. Not `position`, offsets, `z-index`, `transform`, `url()` or anything else that places a box over
     the page or loads from elsewhere: on the checkout, a selector on a field's value with a `url()` reads what the
-    shopper types, and a box over the page is a fake form.
+    shopper types, and a box over the page is a fake form. Inside an `<svg>` it may also say how a part is painted
+    (`stop-color`, `clip-path`, `filter`…), with `url(#id)` for another part of the picture.
   - **Its own space**: a slot, an extension page and a block print inside a box of the shop's,
     `<div class="orillacart-extension" data-orillacart-extension="<id>">`, which paints nothing outside itself
     (`contain: paint`). Size the content to the space it takes.
@@ -1443,7 +1447,7 @@ admin screen); past them the render fails.
   use (a 304 while the file is there) and a file taken down is not kept in use.
 
   The folder (`uploads/orillacart/extensions/`) carries an `.htaccess` that lets Apache serve only the files the
-  shop writes, with `X-Content-Type-Options: nosniff` and, for an SVG, a policy that runs no script, and runs no
+  shop writes, with `X-Content-Type-Options: nosniff` and, for an SVG, a policy that runs no script and loads nothing, and runs no
   PHP there. nginx reads no `.htaccess`, nor does Apache with `AllowOverride None`: Tools → Site Health
   ("Extension files on the web") probes the folder over HTTP and, when the server serves any file there or sends
   the files without their headers (Apache without `mod_headers`), shows the nginx rule that does the same:
@@ -1459,7 +1463,7 @@ admin screen); past them the render fails.
           allow all;
           add_header X-Content-Type-Options "nosniff" always;
           add_header Cache-Control "no-cache" always;
-          add_header Content-Security-Policy "script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" always;
+          add_header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'" always;
       }
       deny all;
   }

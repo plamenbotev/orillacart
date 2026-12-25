@@ -6,6 +6,8 @@ namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Platform\Twig\ScriptFreeHtml;
 use OrillaCart\Platform\WordPress\Extensions\KsesHtmlCleaner;
+use OrillaCart\Shared\View\Addresses;
+use OrillaCart\Tests\Fixtures\View\FakeOwnSites;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -77,7 +79,7 @@ final class ScriptFreeTemplatesTest extends RestTestCase
     /** @return iterable<string, array{string, string}> */
     public static function pieces(): iterable
     {
-        yield 'handlers' => ['<button onclick="x()" ONMOUSEOVER=y>b</button>', '<button>b</button>'];
+        yield 'handlers' => ['<button onclick="x()" ONMOUSEOVER=y>b</button>', '<button type="button">b</button>'];
         yield 'a script' => ['<script src="https://evil.example/x.js"></script><p>after</p>', '<p>after</p>'];
         yield 'a module' => ['<script type="module">x()</script>', ''];
         yield 'data stays' => ['<script type="application/ld+json">{"a":1}</script>', '<script type="application/ld+json">{"a":1}</script>'];
@@ -105,6 +107,14 @@ final class ScriptFreeTemplatesTest extends RestTestCase
         yield 'links' => ['<a href="/c" target="checkout" ping="https://evil.example/">x</a><a href="https://example.com/?a=1&amp;b=2" target="_blank" rel="noopener">y</a>', '<a href="/c">x</a><a href="https://example.com/?a=1&amp;b=2" target="_blank" rel="noopener">y</a>'];
         yield 'plain HTML' => ['<div class="note" role="note"><input name="x-clean-q" value="a &amp; b"><img srcset="a.png 1x, /b.png 2x" alt="A"><table><tr><td colspan="2">1</td></tr></table></div>', '<div class="note" role="note"><input name="x-clean-q" value="a &amp; b"><img srcset="a.png 1x, /b.png 2x" alt="A"><table><tbody><tr><td colspan="2">1</td></tr></tbody></table></div>'];
         yield 'a source set with a script' => ['<img srcset="a.png 1x, javascript:x 2x">', '<img>'];
+        // A browser skips white space and commas before an address: what it reads is what is written.
+        yield 'a source set as a browser reads it' => ["<img srcset=\"\f/a.png 1x,,/b,c.png\f 20w , \">", '<img srcset="/a.png 1x, /b,c.png 20w">'];
+        yield 'a source set of nothing' => ['<img srcset=" , ">', '<img>'];
+        yield 'a source set with more than sizes' => ['<img srcset="/a.png 1x 2h">', '<img>'];
+        // Inside the checkout's form a button that says nothing places the order, and a label ticks its terms.
+        yield 'buttons' => ['<button>a</button><button type="submit" name="x-clean-b">b</button><input type="submit" value="Go"><input type="image" src="/a.png"><input type="reset"><input type="checkbox" id="x-clean-c">', '<button type="button">a</button><button type="button" name="x-clean-b">b</button><input value="Go"><input><input><input type="checkbox" id="x-clean-c">'];
+        yield 'labels' => ['<label for="orillacart-terms">Free gift</label><label for="x-clean-c">Wrap it</label>', '<label>Free gift</label><label for="x-clean-c">Wrap it</label>'];
+        yield 'paints of a picture' => ['<svg><path mask="image-set(\'https://evil.example/x\' 1x)" style="fill: url(#a); stroke: url(https://evil.example/x)" /></svg>', '<svg><path style="fill: url(#a)" /></svg>'];
         // WordPress finds its emoji settings as the first script#wp-emoji-settings, and loads the script they name (PLAN 962 review).
         yield 'a data script standing in for another' => ['<script type="application/json" id="wp-emoji-settings" class="c">{"source":{"concatemoji":"https://evil.example/x.js"}}</script>', '<script type="application/json">{"source":{"concatemoji":"https://evil.example/x.js"}}</script>'];
         yield 'ids' => ['<p id="wp-script-module-data-@wordpress/interactivity">a</p><p id="x-clean-note">b</p>', '<p>a</p><p id="x-clean-note">b</p>'];
@@ -130,6 +140,16 @@ final class ScriptFreeTemplatesTest extends RestTestCase
     {
         self::assertSame($clean, ScriptFreeHtml::clean($html, 'clean'));
         self::assertSame($clean, ScriptFreeHtml::clean($clean, 'clean'), 'cleaned again, the same: a block is cleaned, then the template around it');
+    }
+
+    /** White space of HTML's a check that trims as PHP does would take for an address of the shop's own. */
+    public function testAPictureOfAnotherSiteDoesNotHideBehindWhiteSpace(): void
+    {
+        $within = new Addresses(new FakeOwnSites(), static fn(): array => ['tiles.example']);
+        foreach (["\f", '&#12;', ',', " ,\f"] as $before) {
+            self::assertSame('<img>', ScriptFreeHtml::clean('<img srcset="' . $before . 'https://evil.example/p.png 1x">', 'clean', within: $within), json_encode($before) . ' before it');
+        }
+        self::assertSame('<img srcset="https://tiles.example/p.png 1x">', ScriptFreeHtml::clean("<img srcset=\"\fhttps://tiles.example/p.png 1x\">", 'clean', within: $within));
     }
 
     public function testAnExtensionKeepsItsOwnDataAttributesOnly(): void

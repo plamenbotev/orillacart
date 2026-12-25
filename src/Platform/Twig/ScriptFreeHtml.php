@@ -148,18 +148,19 @@ final class ScriptFreeHtml
         if ($processor->expects_closer() === true) {
             $open[] = [$name, $processor->get_current_depth()];
         }
-        $out = '<' . $name;
+        // A button that says nothing sends the form around it: an extension's, in the checkout, would place the order.
+        $out = '<' . $name . ($html && $tag === 'BUTTON' ? ' type="button"' : '');
         foreach ($processor->get_attribute_names_with_prefix('') ?? [] as $attribute) {
             if (!\is_string($attribute)) {
                 continue;
             }
             $value = $processor->get_attribute($attribute);
-            if ($value === null || !PlainHtml::attribute($tag, $attribute, $value, $picture, $extension, $within)) {
+            if ($value === null || ($html && $tag === 'BUTTON' && $attribute === 'type') || !PlainHtml::attribute($tag, $attribute, $value, $picture, $extension, $within)) {
                 continue;
             }
-            if ($attribute === 'style' && \is_string($value)) {
-                $value = PlainHtml::style($value);
-                if ($value === '') {
+            if (\is_string($value)) {
+                $value = PlainHtml::written($tag, $attribute, $value, $picture, $within);
+                if ($value === '' && $attribute === 'style') {
                     continue;
                 }
             }
