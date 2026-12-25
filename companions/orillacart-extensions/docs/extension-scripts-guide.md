@@ -731,7 +731,8 @@ order_filter "needs_invoice" {
   its customer's email and addresses), and so do `on order_note_added` (every note, those for the staff only
   included), `on order_needs_attention` and an `order_filter` with `find` (what the staff type to search the
   orders, often a customer's email, name or phone); `order_adjuster`, a `checkout_field` with `check`, and the `account_after`
-  slot need `customers: read` (they get the customer's id and email). Without it the check says which to ask
+  slot need `customers: read` (they get the customer's id and email); a `cart_rule` and `on cart_item_added`,
+  `cart_item_changed` and `cart_item_removed` need `cart: read` (or `cart: change`): they see every shopper's cart. Without it the check says which to ask
   for. A carrier, a payment gateway and a mailing list get an address or an email as what they are for.
 - `order_filter` and `product_filter`: a filter of the admin lists. An extension puts records under it with
   `shop.orders.mark(number, "needs_invoice")` (needs `orders: write`) and takes them out with `unmark`; `find(text)`

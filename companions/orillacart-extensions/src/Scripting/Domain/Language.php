@@ -46,6 +46,8 @@ final class Language
      *     `browser: keep`, for `orillacart.keep()` and `kept()` in a frame.
      * 14: no limit any more on how often an extension may fail: nothing but its owner switches one off. The limit
      *     errors_in_a_row_before_stopped is out of version 1's list too, frozen anew before any shop ran an extension.
+     * 15: a cart_rule and the events of the cart (cart_item_added, cart_item_changed, cart_item_removed) need `cart: read` or
+     *     `cart: change`, since they are given every shopper's cart.
      */
-    public const int VERSION = 14;
+    public const int VERSION = 15;
 }

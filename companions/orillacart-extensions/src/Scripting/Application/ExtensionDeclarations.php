@@ -158,7 +158,8 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         // enables the extension is told, by the permission it asks for.
         foreach ($program->declarations as $declaration) {
             $need = ScriptReference::handlerNeeds($declaration->kind, $declaration->kind === 'on' ? ($declaration->words[0] ?? null) : $declaration->name, array_keys($declaration->functions));
-            if ($need !== null && !\in_array($need[0], $needs, true)) {
+            // Who may change a cart reads it.
+            if ($need !== null && !\in_array($need[0], $needs, true) && !($need[0] === 'cart:read' && \in_array('cart:change', $needs, true))) {
                 $findings[] = self::finding($declaration, \sprintf('%s is given %s: ask for it with needs: { %s } in the extension', Compiler::label($declaration->kind, $declaration->words, $declaration->name), $need[1], str_replace(':', ': ', $need[0])));
             }
             $money = ScriptReference::moneyNeeds($declaration->kind);

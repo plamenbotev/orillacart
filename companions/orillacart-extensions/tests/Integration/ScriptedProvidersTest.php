@@ -39,7 +39,7 @@ final class ScriptedProvidersTest extends RestTestCase
         extension "scripted" {
           name: "Scripted providers"
           version: "1.0"
-          needs: { http: ["pay.example", "track.example"], orders: read, customers: read, prices: change, payments: take }
+          needs: { http: ["pay.example", "track.example"], cart: read, orders: read, customers: read, prices: change, payments: take }
         }
 
         payment_gateway "scriptpay" {
@@ -109,7 +109,7 @@ final class ScriptedProvidersTest extends RestTestCase
             $this->packages->uninstall($existing->id);
         }
         $this->request('POST', '/addons/extensions', ['id' => 'scripted', 'name' => 'Scripted', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true);
-        $enabled = $this->enableExtension('scripted', ['http', 'orders:read', 'customers:read', 'prices:change', 'payments:take']);
+        $enabled = $this->enableExtension('scripted', ['http', 'cart:read', 'orders:read', 'customers:read', 'prices:change', 'payments:take']);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
     }
 
@@ -202,7 +202,7 @@ final class ScriptedProvidersTest extends RestTestCase
         self::assertSame(['enabled', ['payment_gateway brokenpay: start']], [$package->state, array_column($package->failures, 'what')]);
         self::assertNotSame([], $this->packages->loaded(), 'its providers are still there');
 
-        $enabled = $this->data($this->enableExtension('scripted', ['http', 'orders:read', 'customers:read', 'prices:change', 'payments:take']));
+        $enabled = $this->data($this->enableExtension('scripted', ['http', 'cart:read', 'orders:read', 'customers:read', 'prices:change', 'payments:take']));
         self::assertSame(['enabled', []], [$enabled['state'], $enabled['failures']], 'a manager enables it again after mending it');
     }
 
@@ -210,7 +210,7 @@ final class ScriptedProvidersTest extends RestTestCase
     public function testWhereARuleCannotStartNoCartIsOrderedWithoutIt(): void
     {
         $this->expectOutputRegex('/WARNING: The extension "scripted" failed \(start\)/');
-        $source = 'extension "scripted" { name: "Scripted" }' . "\n" . 'cart_rule "age" { fn check(cart) { return shop.gone.by() } }';
+        $source = 'extension "scripted" { name: "Scripted", needs: { cart: read } }' . "\n" . 'cart_rule "age" { fn check(cart) { return shop.gone.by() } }';
         $tables = $this->tables();
         $this->inTransaction(static fn() => $tables->database()->execute('UPDATE {packages} SET enabled_files = ?, revision = revision + 1 WHERE slug = ?', [json_encode([['main.ocs', $source]]), 'scripted']));
         update_option(OptionRunningExtensions::MARK, 'changed', true);
@@ -303,7 +303,7 @@ final class ScriptedProvidersTest extends RestTestCase
               fn forget(email) { return null }
             }
             OCS], nonce: true);
-        $enabled = $this->enableExtension('scripted', ['http', 'orders:read', 'customers:read', 'prices:change', 'payments:take']);
+        $enabled = $this->enableExtension('scripted', ['http', 'cart:read', 'orders:read', 'customers:read', 'prices:change', 'payments:take']);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
 
         $rule = $this->provider('no_thirteen');

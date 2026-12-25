@@ -107,6 +107,8 @@ final readonly class ScriptReference
             $kind === 'on' && $name === 'order_note_added' => ['orders:read', 'every note written on an order, those for the staff only included'],
             $kind === 'on' && $name === 'order_needs_attention' => ['orders:read', 'the order and why it needs attention'],
             $kind === 'order_filter' && \in_array('find', $functions, true) => ['orders:read', 'what the staff type to search the orders (often a customer\'s email, name or phone)'],
+            $kind === 'cart_rule' => ['cart:read', 'every shopper\'s cart, with the customer\'s id'],
+            $kind === 'on' && \in_array($name, ['cart_item_added', 'cart_item_changed', 'cart_item_removed'], true) => ['cart:read', 'what every shopper puts in the cart and takes out, with the customer\'s id'],
             $kind === 'personal_data' => ['customers:read', 'the email and id of the person who asks for their data'],
             default => null,
         };
@@ -218,7 +220,7 @@ final readonly class ScriptReference
         'customers: read' => 'shop.customers.find, search; the customer in handlers (order_adjuster, a checkout_field\'s check, the account_after slot)',
         'customers: create' => 'shop.customers.create: real customer accounts, made as the shop makes one by hand (no email sent); its own permission, granted on purpose',
         'prices: change' => 'price_adjuster, order_adjuster and order_fee: the extension sets what customers pay, down to nothing',
-        'cart: read' => 'orillacart.cart.show() in the extension\'s frames: what the shopper has in the cart',
+        'cart: read' => 'cart_rule and on cart_item_added, cart_item_changed and cart_item_removed: every shopper\'s cart; orillacart.cart.show() in the extension\'s frames: what the shopper has in the cart',
         'cart: change' => 'shop.cart: reads the cart of the shopper whose page calls a route of the extension\'s, and adds, changes and removes its items at the shop\'s prices; orillacart.cart.add in a frame on the checkout',
         'checkout: show' => 'the extension\'s frames on the checkout: a slot or a block there that names assets; never beside the payment or the order button',
         'payments: take' => 'payment_gateway: the extension takes customers\' payments, and says which orders are paid',

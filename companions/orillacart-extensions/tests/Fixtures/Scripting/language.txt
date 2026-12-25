@@ -1,4 +1,4 @@
-version 14
+version 15
 beside cart-actions
 beside cart-coupons
 beside cart-cross-sells

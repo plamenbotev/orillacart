@@ -44,7 +44,7 @@ use Symfony\Component\Clock\MockClock;
 final class PackageChangesInTransactionsTest extends TestCase
 {
     private const string SCRIPT = <<<'OCS'
-        extension "notes" { name: "Notes", needs: { customers: read } }
+        extension "notes" { name: "Notes", needs: { cart: read, customers: read } }
         settings { colour: text { label: "Colour" } }
         fn hello() { return "hello" }
         fn boom() { return 1 / 0 }
@@ -79,7 +79,7 @@ final class PackageChangesInTransactionsTest extends TestCase
         $service->deleteFile('notes', 'more.ocs');
         $service->saveSettings('notes', new SavePackageSettings(['colour' => 'red']));
         $service->setSetting('notes', 'colour', 'blue');
-        $service->enable('notes', new EnablePackage($service->package('notes')->filesDigest ?? '', ['customers:read']));
+        $service->enable('notes', new EnablePackage($service->package('notes')->filesDigest ?? '', ['cart:read', 'customers:read']));
         $service->failed('notes', 'fn boom', 'it broke');
         self::assertTrue($service->scheduleDue('notes', 'hourly', 3600, new \DateTimeImmutable('2026-12-19 12:00:00')));
         $service->disable('notes');
@@ -96,7 +96,7 @@ final class PackageChangesInTransactionsTest extends TestCase
         $service = $this->service();
         $service->install(new InstallPackage('notes', 'Notes', ['main.ocs' => self::SCRIPT]));
         $shown = $service->package('notes')->filesDigest ?? '';
-        $yes = new EnablePackage($shown, ['customers:read']);
+        $yes = new EnablePackage($shown, ['cart:read', 'customers:read']);
         self::assertStringContainsString($shown, $service->enableSummary('notes', $yes, false) ?? '');
         $service->writeFile('notes', 'more.ocs', "fn more() { return 1 }\n");
 
@@ -128,7 +128,7 @@ final class PackageChangesInTransactionsTest extends TestCase
         $service = new PackageService($packages, new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), new MockClock($at), new NullLogger(), $this->transactions);
 
         $this->expectExceptionMessage('changed since they were shown');
-        $service->enable('notes', new EnablePackage($shown->filesDigest(), ['customers:read']));
+        $service->enable('notes', new EnablePackage($shown->filesDigest(), ['cart:read', 'customers:read']));
     }
 
     /** What the shop saved for an extension's payment methods and couriers goes with it, and is not another's files' to read. */
@@ -166,7 +166,7 @@ final class PackageChangesInTransactionsTest extends TestCase
     {
         $service = $this->service();
         $service->install(new InstallPackage('notes', 'Notes', ['main.ocs' => self::SCRIPT]));
-        $service->enable('notes', new EnablePackage($service->package('notes')->filesDigest ?? '', ['customers:read']));
+        $service->enable('notes', new EnablePackage($service->package('notes')->filesDigest ?? '', ['cart:read', 'customers:read']));
         $loaded = array_values($service->loaded())[0] ?? null;
         self::assertNotNull($loaded);
         $runner = new ScriptRunner($this->scripts, $service, new NullLogger(), $this->transactions, new \Symfony\Component\Clock\NativeClock(), $this->runs);
@@ -197,7 +197,7 @@ final class PackageChangesInTransactionsTest extends TestCase
     {
         $service = $this->service();
         $service->install(new InstallPackage('notes', 'Notes', ['main.ocs' => self::SCRIPT]));
-        $service->enable('notes', new EnablePackage($service->package('notes')->filesDigest ?? '', ['customers:read']));
+        $service->enable('notes', new EnablePackage($service->package('notes')->filesDigest ?? '', ['cart:read', 'customers:read']));
         $loaded = array_values($service->loaded())[0] ?? null;
         self::assertNotNull($loaded);
         $runner = new ScriptRunner($this->scripts, $service, new NullLogger(), $this->transactions, new \Symfony\Component\Clock\NativeClock(), $this->runs);
@@ -260,7 +260,7 @@ final class PackageChangesInTransactionsTest extends TestCase
     {
         $service = $this->service();
         $service->install(new InstallPackage('notes', 'Notes', ['main.ocs' => self::SCRIPT . "\nfn size() { return json.text([1]) }\n" . $declares]));
-        $service->enable('notes', new EnablePackage($service->package('notes')->filesDigest ?? '', ['customers:read']));
+        $service->enable('notes', new EnablePackage($service->package('notes')->filesDigest ?? '', ['cart:read', 'customers:read']));
         // The shop's next version, whose scripts have no json.text(), with none of the programs made before it.
         $none = HostCatalog::of([]);
         $programs = new class implements ScriptStore {

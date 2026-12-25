@@ -15,9 +15,9 @@ the stockrooms the row names. Attributes and attribute sets are saved as the pro
 commands checked by the same constraints the editor's requests are. One way in, so an extension cannot make a
 product the shop could not.
 
-**A draft until published, and publishing its own permission.** `products: write` makes and changes drafts and
-changes products; what shoppers see changes only with `products: publish` (publish, unpublish, trash), which a
-manager grants on purpose, as `orders: create`.
+**A draft until published, and publishing its own permission.** `products: write` makes drafts and
+changes any product, those on sale included: their prices, stock and texts, which its words say to the manager who
+grants it. What is on sale at all changes only with `products: publish` (publish, unpublish, trash), granted apart.
 
 **Names keep ids.** Attributes and options are given by name; saved over ones named alike they keep their ids, so
 variations and placed orders that name an option stay right. A variation is added by option names.

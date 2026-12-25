@@ -64,6 +64,8 @@ final class ExtensionDeclarationsTest extends TestCase
         yield 'a part of an email about what the shop has not' => ['email_part "x" { about: ["order", "cart"]; fn pieces(email) { return [] } }', 'says which emails it is for'];
         yield 'a part of an email given the customer without asking' => ['email_part "x" { about: ["order", "customer"]; fn pieces(email) { return [] } }', 'ask for it with needs: { customers: read }'];
         yield 'a part of an email that says nothing' => ['email_part "x" { about: "order" }', 'needs "fn pieces(…)"'];
+        yield 'a rule given the cart without asking' => ['cart_rule "x" { fn check(basket) { return [] } }', 'ask for it with needs: { cart: read }'];
+        yield 'an event of the cart heard without asking' => ['on cart_item_removed fn(event) { }', 'ask for it with needs: { cart: read }'];
         yield 'HTML in an email' => ['slot "email_after_order" { template: "x.html" }', 'through an email_part'];
         yield 'a frame on a receipt' => ['slot "receipt_after" { template: "x.html", assets: ["x.js"] }', 'on a receipt'];
         yield 'a frame with nothing to begin as' => ['site_block "x" { title: "X", assets: ["x.js"]; fn render(settings) { return {} } }', 'add template: "….html"'];
@@ -87,6 +89,13 @@ final class ExtensionDeclarationsTest extends TestCase
         $findings = array_map(strval(...), new ExtensionDeclarations()->check(Parser::parse($source . "\n")));
 
         self::assertStringContainsString($message, implode("\n", $findings));
+    }
+
+    public function testWhoMayChangeACartReadsIt(): void
+    {
+        $source = "extension \"x\" { needs: { cart: change } }\non cart_item_added fn(event) { }\n";
+
+        self::assertSame([], array_map(strval(...), new ExtensionDeclarations()->check(Parser::parse($source))));
     }
 
     public function testAPackageWrittenAsTheShopReadsItHasNone(): void
