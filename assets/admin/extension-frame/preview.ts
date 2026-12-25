@@ -20,6 +20,8 @@ function notDone( message: FrameMessage ): string {
 			return __( 'call one of its own routes', 'orillacart' );
 		case 'cart.add':
 			return __( 'put a product in the cart', 'orillacart' );
+		case 'cart.show':
+			return __( 'read the cart', 'orillacart' );
 		case 'cart.open':
 			return __( 'open the cart', 'orillacart' );
 		case 'navigate':

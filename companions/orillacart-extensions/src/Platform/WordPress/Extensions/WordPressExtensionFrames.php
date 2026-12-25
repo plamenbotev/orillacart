@@ -7,6 +7,7 @@ namespace OrillaCartExtensions\Platform\WordPress\Extensions;
 use OrillaCart\Extension\Storefront\Page;
 use OrillaCartExtensions\Packages\Application\ExtensionAssets;
 use OrillaCartExtensions\Packages\Application\ExtensionFrames;
+use OrillaCartExtensions\Packages\Application\FrameSettings;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\CartFunctions;
 use OrillaCartExtensions\Platform\OwnPlugin;
 
@@ -47,7 +48,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
     private const string BASE = 'html,body{height:auto;margin:0;padding:0;background:transparent}html{overflow:hidden}body{padding:1px 0;position:relative}'
         . ':where(dialog:modal){top:max(0px,var(--oc-screen-top,0px));bottom:auto;margin-block:1rem;max-height:calc(var(--oc-screen-height,100vh) - 2rem);overflow:auto}';
 
-    public function __construct(private OwnPlugin $plugin, private ExtensionAssets $assets, private Page $page) {}
+    public function __construct(private OwnPlugin $plugin, private ExtensionAssets $assets, private Page $page, private FrameSettings $settings) {}
 
     public function enqueue(): void
     {
@@ -78,19 +79,23 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         if (wp_scripts()->get_data(self::SHOP, 'before') === false) {
             wp_add_inline_script(self::SHOP, 'window.orillacartShopFrames = ' . wp_json_encode(['home' => home_url('/'), 'closed' => [admin_url(), wp_login_url()], 'sheets' => $this->themeSheets()]) . ';', 'before');
         }
-        $page = ['product' => $this->page->product(), 'category' => $this->page->category()];
+        $product = $this->page->product();
+        $page = ['product' => $product, 'category' => $this->page->category()];
 
         // What the shop's blocks and classes look like, then the theme over it, whose styles the page's script puts in.
         $styles = $themed ? self::link('wp-block-library') . self::THEME_PLACE . '<style>' . self::THEMED . '</style>' : '';
 
         // The page names the scripts and its script fetches them, so the browser keeps them for the next page.
         $fetched = $this->fetched($extension, $files);
-        $given = ['page' => $page] + ($fetched === [] ? ['scripts' => array_values($this->scripts($extension, $files))] : ['missing' => __('This part of the page could not be loaded.', 'orillacart-extensions')]);
+        $given = ['page' => $page, 'shop' => $this->shop($extension, $files)] + ($fetched === [] ? ['scripts' => array_values($this->scripts($extension, $files))] : ['missing' => __('This part of the page could not be loaded.', 'orillacart-extensions')]);
 
         // Other sites' pages and pictures show in no frame on the checkout.
         $embeds = $checkout ? [] : $this->assets->embeds($extension);
         $document = $this->page($extension, $html, $this->sheets($extension, $files), ($fetched === [] ? '' : self::SCRIPTS_PLACE) . $styles, '', $given, $embeds);
         $more = ($themed ? ' data-orillacart-theme' : '') . ($checkout ? ' data-place="checkout"' . ($this->assets->allows($extension, CartFunctions::PERMISSION) ? '' : ' data-cart="closed"') : '');
+        // What the page's script tells it of: what the shopper chose of the product, and the cart where that was granted.
+        $more .= ($product === null ? '' : ' data-product="' . $product . '"')
+            . ($this->assets->allows($extension, CartFunctions::READING) || $this->assets->allows($extension, CartFunctions::PERMISSION) ? ' data-reads-cart' : '');
         $frame = $this->frame($extension, $document, $title, $name, '', $fetched, $embeds, $more);
 
         // The page's script leaves it, the shopper's work in it and all, where a page drawn anew has the same one.
@@ -146,6 +151,16 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         }
 
         return $scripts;
+    }
+
+    /**
+     * @param list<string> $files
+     *
+     * @return array<string, mixed>
+     */
+    private function shop(string $extension, array $files): array
+    {
+        return $this->settings->of($extension, array_values(array_column($this->scripts($extension, $files), 'code')));
     }
 
     /**
@@ -210,7 +225,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
     {
         $styles = implode('', array_map(self::link(...), self::STYLES));
 
-        return $this->page($extension, $html, $this->sheets($extension, $files), $styles, 'wp-core-ui', ['scripts' => array_values($this->scripts($extension, $files))], $this->assets->embeds($extension));
+        return $this->page($extension, $html, $this->sheets($extension, $files), $styles, 'wp-core-ui', ['shop' => $this->shop($extension, $files), 'scripts' => array_values($this->scripts($extension, $files))], $this->assets->embeds($extension));
     }
 
     public function previewed(string $extension, string $html, array $files, string $place, bool $themed, array $embeds): string
@@ -225,7 +240,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
             $css = str_ends_with($file, '.css') ? $this->assets->content($extension, $file) : null;
             $sheets .= $css === null ? '' : self::style($this->withPictures($extension, $file, $css));
         }
-        $given = ['scripts' => array_values($this->scripts($extension, $files))]
+        $given = ['shop' => $this->shop($extension, $files), 'scripts' => array_values($this->scripts($extension, $files))]
             + ($place === self::ON_THE_SHOP ? ['page' => ['product' => null, 'category' => null]] : []);
 
         return $this->page($extension, $html, $sheets, $styles, $place === self::IN_THE_ADMIN ? 'wp-core-ui' : '', $given, $embeds);

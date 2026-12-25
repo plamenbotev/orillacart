@@ -12,7 +12,13 @@ import {
 	tell,
 	type Framed,
 } from './channel';
-import { CART_CHANGED, type CartAnswer, type FrameMessage } from './protocol';
+import {
+	CART_CHANGED,
+	CHOICE_CHANGED,
+	type CartAnswer,
+	type FrameMessage,
+	type ShownCart,
+} from './protocol';
 import { onSchemeChange, themeFonts, themeValues, wearing } from './theme';
 
 /** Sent on the document for a theme with a cart drawer, which opens it and stops the event. */
@@ -37,6 +43,10 @@ export type ShopFrame = {
 	themed: boolean;
 	/** Whether it may fill the cart: on the checkout, only an extension granted `cart: change`. */
 	fillsCart: boolean;
+	/** Whether it may read the cart: an extension granted `cart: read` or `cart: change`. */
+	readsCart: boolean;
+	/** The product whose page it is on. */
+	product: number | null;
 };
 
 /**
@@ -102,6 +112,37 @@ async function add( shop: Shop, item: unknown ): Promise< CartAnswer > {
 			};
 }
 
+async function show( shop: Shop ): Promise< ShownCart > {
+	const result = await shop.api< ShownCart >( 'GET', '/cart' );
+	if ( ! result.ok ) {
+		throw new Error( result.message );
+	}
+	const { items, subtotal, currency, orderable, lines } = result.data;
+	return {
+		items,
+		subtotal,
+		currency,
+		orderable,
+		// By name: the shop's own answer also has what the shopper wrote on an item, which is not the extension's to see.
+		lines: lines.map( ( line ) => ( {
+			id: line.id,
+			type: line.type,
+			product_id: line.product_id,
+			variation_id: line.variation_id,
+			sku: line.sku,
+			name: line.name,
+			quantity: line.quantity,
+			unit_price: line.unit_price,
+			total: line.total,
+			changeable:
+				( line as { quantity_changeable?: boolean } )
+					.quantity_changeable ?? false,
+			removable: line.removable,
+			problem: line.problem,
+		} ) ),
+	};
+}
+
 function notice( frame: ShopFrame, text: string, tone: string ): void {
 	const last = frame.element.previousElementSibling;
 	const box =
@@ -152,6 +193,13 @@ async function answer(
 				);
 			}
 			return add( shop, message.payload );
+		case 'cart.show':
+			if ( ! frame.readsCart ) {
+				throw new Error(
+					'A frame reads the cart only with needs: { cart: read }.'
+				);
+			}
+			return show( shop );
 		case 'cart.open':
 			return ! document.dispatchEvent(
 				new CustomEvent( OPEN_MINI_CART, { cancelable: true } )
@@ -195,8 +243,15 @@ export function attachToShop(
 		failed: ( failed ) =>
 			void shop.api( 'POST', failuresOf( frame.extension ), failed ),
 	};
+	const { product } = frame;
+	const chosen = () =>
+		product === null ? {} : { choice: shop.choiceOf( product ) };
+	framed.greet = () => ( {
+		...( frame.themed ? { theme: themeValues( frame.element ) } : {} ),
+		...chosen(),
+	} );
+	const choosing = (): void => tell( framed, chosen() );
 	if ( frame.themed ) {
-		framed.greet = () => ( { theme: themeValues( frame.element ) } );
 		// After the frame shows: a font comes when it comes, as in any page.
 		framed.greeted = () =>
 			void document.fonts.ready
@@ -208,9 +263,13 @@ export function attachToShop(
 	}
 	const heard = (): void => tell( framed, { cartChanged: true } );
 	document.addEventListener( CART_CHANGED, heard );
+	if ( product !== null ) {
+		document.addEventListener( CHOICE_CHANGED, choosing );
+	}
 	const release = attach( framed );
 	return () => {
 		document.removeEventListener( CART_CHANGED, heard );
+		document.removeEventListener( CHOICE_CHANGED, choosing );
 		release();
 	};
 }

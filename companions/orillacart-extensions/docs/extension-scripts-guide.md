@@ -1051,6 +1051,9 @@ and no network (`fetch` is refused). `orillacart` is their way out, each call a 
 | `orillacart.navigate(url)`                  | opens a screen of the admin; any other address is refused                       |
 | `orillacart.media({ type, multiple })`      | the media library's picker: `[{ id, url, alt, title, mime, width, height }]`, none when closed |
 | `orillacart.measure(element)`               | where an element is and how large: `{ x, y, width, height, scrollWidth, scrollHeight, scrollLeft, scrollTop, clientWidth, clientHeight }` |
+| `orillacart.shop`                           | `{ language, currency }`: what the page is shown in, as a browser names it (`'de-DE'`), and what the visitor sees prices in (`'EUR'`) |
+| `orillacart.price(amount, currency)`        | an amount (`'12.50'`) as the shop writes prices, in the visitor's currency or in the shop's own when named; it is not converted |
+| `orillacart.__(text, …values)`              | the extension's words in the language shown (§15), `%s` and `%d` filled with the values in their order, `%1$s` by number; `_x(text, context, …values)` and `_n(one, many, count)` as in a script |
 | `orillacart.canvas(element)`                | a `<canvas>` to draw on, an `OffscreenCanvas` with its `getContext()`; the same one each time |
 
 What a screen may show, in its template and from its scripts:
@@ -1303,6 +1306,13 @@ admin screen); past them the render fails.
     small cart are drawn anew, what the shopper typed stays, and your frame is not started again. In a `test` it is a
     cart of the test's own.
   - `window.addEventListener('orillacart:cart-changed', …)` in the frame hears that the cart changed, whoever did it.
+  - **Reading the cart**: `await orillacart.cart.show()` answers what `shop.cart.show()` does, without a route, with
+    `needs: { cart: read }` (or `cart: change`): `{ items, subtotal, currency, orderable, lines }`. What the shopper wrote on
+    an item is not in it.
+  - **What the shopper chose** on a product's page is `orillacart.page.choice`: `{ product_id, variation_id, option_ids,
+    bundle_choices, quantity }`, as `cart.add` takes them. `variation_id` is null until every choice is made, and `choice` is null
+    where the page has no form for the product. It is known once the frame started: read it when
+    `window.addEventListener('orillacart:choice-changed', …)` calls, which it does first of all and at each change.
   - **No other frame shows where a shopper pays or signs in**: the account, a receipt, the page that pays an order later,
     a page the owner put one of those blocks on, or an email. The check refuses `assets` on their slots; a block or a
     page placed there shows nothing.
@@ -1869,6 +1879,8 @@ fn posted() {
   something else elsewhere), `_n("one", "many", count)` and `_nx("one", "many", count, "context")`. The words
   must be written in the call: `__(name)` is refused by the check, since nothing could list such words for a
   translator. Put values in after translating, with `|replace`, so the translator sees the whole sentence.
+- A frame's scripts write theirs as `orillacart.__('Hello %s', name)`, `orillacart._x('Post', 'a verb')` and
+  `orillacart._n('%d day', '%d days', days)`: the whole call, with the words in it, or no translator sees them.
 - Templates write theirs in double quotes: `{{ "Thanks" }}`, read from the extension's translations first. A
   plural or a sentence with a value in it is the script's: `_n("%d day", "%d days", days)|replace({"%d": days})`,
   handed to the template as a value.

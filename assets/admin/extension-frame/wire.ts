@@ -4,6 +4,7 @@
  * forget a part taken out and not put back by the end of the same batch.
  */
 import type { Request, ShopPage } from './protocol';
+import type { ShopSettings } from './words';
 
 /** The worker's document's parts that stand for the frame's own. */
 export const BODY = 1;
@@ -89,6 +90,7 @@ export type Read =
 export type Start = {
 	/** The shop's page the frame is on; none in the admin. */
 	page: ShopPage | null;
+	shop: ShopSettings;
 	screen: Read[];
 	/** What the page says of itself: its language and which way it is written. */
 	root: Array< [ string, string ] >;

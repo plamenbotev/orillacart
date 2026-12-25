@@ -1,6 +1,6 @@
 import { api, forgetNonce } from '../api';
 import { formBody } from '../dom';
-import { bindAddToCart, setCartCount } from '../product';
+import { bindAddToCart, choiceOf, setCartCount } from '../product';
 import { NO_HEADERS } from './support/no-headers';
 
 type Call = { url: string; init: RequestInit };
@@ -284,6 +284,34 @@ describe( 'add to cart', () => {
 		} );
 		form.dispatchEvent( new Event( 'change' ) );
 	}
+
+	it( 'says what is chosen, and when it changes', () => {
+		const form = page();
+		const heard: unknown[] = [];
+		const hear = () => heard.push( choiceOf( 9 ) );
+		document.addEventListener( 'orillacart:choice-changed', hear );
+		expect( choiceOf( 10 ) ).toBeNull();
+		const none = {
+			product_id: 9,
+			variation_id: null,
+			option_ids: [],
+			bundle_choices: [],
+			quantity: 1,
+		};
+		expect( choiceOf( 9 ) ).toEqual( none );
+
+		choose( form, [ '5', '' ] );
+		choose( form, [ '5', '8' ] );
+		const quantity = form.querySelector( 'input[name="quantity"]' );
+		( quantity as HTMLInputElement ).value = '3';
+		quantity?.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+		document.removeEventListener( 'orillacart:choice-changed', hear );
+		expect( heard ).toEqual( [
+			{ ...none, option_ids: [ 5 ] },
+			{ ...none, option_ids: [ 5, 8 ], variation_id: 1 },
+			{ ...none, option_ids: [ 5, 8 ], variation_id: 1, quantity: 3 },
+		] );
+	} );
 
 	it( 'shows the chosen variation and refuses one that is not for sale', () => {
 		const form = page();

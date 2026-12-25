@@ -9,7 +9,7 @@ import { framed, remove, setUpShop, tearDownShop, type Shop } from './shop';
 const SCRIPT = `
 extension "gifts" {
   name: "Gifts"
-  needs: { assets: serve, embed: ["player.example"] }
+  needs: { assets: serve, cart: read, embed: ["player.example"] }
 }
 route POST "/wrap" { who: public } fn(request) { return { paper: request.body.paper ~ " paper" } }
 slot "product_after_details" { template: "gift.html", assets: ["gift.js", "gift.css"] } fn(context) { return { id: context.arguments[0] } }
@@ -47,6 +47,14 @@ document.getElementById('add').addEventListener('click', async () => {
   const answer = await orillacart.cart.add({ product_id: orillacart.page.product, quantity: 2 });
   orillacart.notice(answer.ok ? 'Wrapped, ' + answer.items + ' in the cart' : answer.message);
 });
+const known = document.getElementById('known');
+const tell = async () => {
+  const cart = await orillacart.cart.show();
+  const { choice } = orillacart.page;
+  known.textContent = [choice.product_id, choice.quantity, orillacart.shop.currency, orillacart.price('1234.5'), orillacart._n('%d thing', '%d things', cart.items), cart.lines.map((line) => line.name).join()].join(' | ');
+};
+window.addEventListener('orillacart:choice-changed', tell);
+window.addEventListener('orillacart:cart-changed', tell);
 document.getElementById('admin').addEventListener('click', () => orillacart.navigate('/wp-admin/').catch((error) => say(error.message)));
 `;
 
@@ -104,7 +112,7 @@ test.beforeAll( async ( { requestUtils } ) => {
 			files: {
 				'main.ocs': SCRIPT,
 				'templates/gift.html':
-					'<p id="out">Gift for {{ id }}</p><form id="wrap"><input name="paper" aria-label="Paper" required><button>Wrap</button></form><button id="add">Add two</button><button id="admin">Admin</button><a href="{{ cart }}">Cart</a><div style="height:400px"></div>',
+					'<p id="out">Gift for {{ id }}</p><p id="known"></p><form id="wrap"><input name="paper" aria-label="Paper" required><button>Wrap</button></form><button id="add">Add two</button><button id="admin">Admin</button><a href="{{ cart }}">Cart</a><div style="height:400px"></div>',
 				'templates/film.html': FILM,
 				'assets/film.js': FILM_CODE,
 				'assets/gift.js': CODE,
@@ -115,7 +123,7 @@ test.beforeAll( async ( { requestUtils } ) => {
 	await requestUtils.rest( {
 		path: '/orillacart/v1/addons/extensions/gifts/enable',
 		method: 'POST',
-		data: { grant: [ 'assets', 'embed:player.example' ] },
+		data: { grant: [ 'assets', 'cart:read', 'embed:player.example' ] },
 	} );
 	const page = await requestUtils.rest< { id: number } >( {
 		path: '/wp/v2/pages',
@@ -209,6 +217,19 @@ test( 'a visitor uses an extension in its frame on a product page', async ( {
 		.poll( () => frame.locator( 'body' ).evaluate( fonts ) )
 		.toContain( worn );
 
+	// What the shopper chose, and how the shop writes a price.
+	const known = frame.locator( '#known' );
+	await expect( known ).toHaveText(
+		new RegExp(
+			`^${ shop.lamp } \\| 1 \\| [A-Z]{3} \\| .*1.?234.* \\| 0 things \\| $`
+		)
+	);
+	const quantity = page
+		.locator( 'form[data-orillacart-add-to-cart] input[name="quantity"]' )
+		.first();
+	await quantity.fill( '3' );
+	await expect( known ).toHaveText( new RegExp( `^${ shop.lamp } \\| 3 ` ) );
+
 	await frame.getByLabel( 'Paper' ).fill( 'Blue' );
 	await frame.getByRole( 'button', { name: 'Wrap' } ).click();
 	await expect( out ).toHaveText( 'Blue paper' );
@@ -220,6 +241,7 @@ test( 'a visitor uses an extension in its frame on a product page', async ( {
 	await expect(
 		page.getByText( 'Gifts: Wrapped, 2 in the cart' )
 	).toBeVisible();
+	await expect( known ).toHaveText( /\| 2 things \| E2E Lamp$/ );
 	await page.goto( shop.urls.cart );
 	await expect( page.getByText( 'E2E Lamp' ).first() ).toBeVisible();
 } );

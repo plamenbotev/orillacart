@@ -513,6 +513,7 @@ options url.query = key
 options views.show = name, settings, query, arguments, product
 permission assets: serve
 permission cart: change
+permission cart: read
 permission checkout: show
 permission customers: create
 permission customers: read

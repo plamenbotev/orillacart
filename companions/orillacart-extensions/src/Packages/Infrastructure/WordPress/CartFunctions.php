@@ -24,6 +24,8 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 final readonly class CartFunctions implements HostNamespace
 {
     public const string PERMISSION = 'cart:change';
+    /** For the extension's frames alone: they read the cart, and change nothing of it. */
+    public const string READING = 'cart:read';
 
     /** @var \WeakMap<Context, ShopperCart> the carts of the tests running, a run's each */
     private \WeakMap $tried;

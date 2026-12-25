@@ -44,6 +44,36 @@ const CALLS: [ call: string, template: string, detail: string ][] = [
 		'on the storefront: the id of the product or category shown',
 	],
 	[
+		'orillacart.page.choice',
+		'orillacart.page.choice',
+		'on a product page: the variation, options and quantity chosen',
+	],
+	[
+		'orillacart.shop',
+		'orillacart.shop.language',
+		"the language and currency shown: 'de-DE', 'EUR'",
+	],
+	[
+		'orillacart.price',
+		"orillacart.price('${12.50}')",
+		'an amount as the shop writes prices',
+	],
+	[
+		'orillacart.__',
+		"orillacart.__('${words}')",
+		"the extension's words, translated",
+	],
+	[
+		'orillacart._n',
+		"orillacart._n('${%d item}', '${%d items}', ${count})",
+		'words that follow a count, translated',
+	],
+	[
+		'orillacart.cart.show',
+		'orillacart.cart.show()',
+		'with needs: { cart: read }: what the shopper has in the cart',
+	],
+	[
 		'orillacart.cart.add',
 		'orillacart.cart.add({ product_id: ${id}, quantity: ${1} })',
 		'on the storefront, after a click: puts a product in the cart',

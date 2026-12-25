@@ -87,7 +87,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'customers' => ['read', 'create'],
         'prices' => ['change'],
         'payments' => ['take'],
-        'cart' => ['change'],
+        'cart' => ['read', 'change'],
         'checkout' => ['show'],
         'email' => ['send'],
         'assets' => ['serve'],

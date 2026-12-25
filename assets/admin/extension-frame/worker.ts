@@ -9,12 +9,16 @@
 import { Window } from '@remote-dom/polyfill';
 
 import { mirror } from './dom';
-import type {
-	ApiResult,
-	CartAnswer,
-	CartItem,
-	MediaItem,
-	Request,
+import { writing } from './words';
+import {
+	CHOICE_CHANGED,
+	type ApiResult,
+	type CartAnswer,
+	type CartItem,
+	type Choice,
+	type MediaItem,
+	type Request,
+	type ShownCart,
 } from './protocol';
 import type { FromWorker, LocalRequest, Start, ToWorker } from './wire';
 
@@ -66,6 +70,11 @@ const hear = scope.addEventListener.bind( scope );
 function start( begin: Start ): void {
 	delete scope.orillacartStart;
 	const waiting = new Map< number, Waiting >();
+	const page = begin.page && {
+		...begin.page,
+		// Known when the window hears of it first, right after the scripts ran.
+		choice: null as Choice | null,
+	};
 	let next = 1;
 	const own = mirror( begin, ( steps ) => send( { steps } ) );
 
@@ -84,6 +93,9 @@ function start( begin: Start ): void {
 	hear( 'message', ( event ) => {
 		const message = event.data as ToWorker;
 		if ( 'happened' in message ) {
+			if ( page && message.happened.type === CHOICE_CHANGED ) {
+				page.choice = message.happened.fields.choice as Choice | null;
+			}
 			own.happen( message.happened );
 			return;
 		}
@@ -141,9 +153,19 @@ function start( begin: Start ): void {
 			body?: unknown
 		): Promise< ApiResult > =>
 			ask( { kind: 'api', payload: { method, path, body } } ),
-		// On the storefront: the product or the category the page shows, { product, category }; null in the admin.
-		page: begin.page,
+		// On the storefront: the product or the category the page shows and what is chosen of the product,
+		// { product, category, choice }; null in the admin.
+		page,
+		// The shop's language and the visitor's currency: { language: 'de-DE', currency: 'EUR' }.
+		shop: {
+			language: begin.shop.language,
+			currency: begin.shop.currency,
+		},
+		...writing( begin.shop ),
 		cart: {
+			// What the shopper has in it, with needs: { cart: read }.
+			show: (): Promise< ShownCart > =>
+				ask( { kind: 'cart.show', payload: null } ),
 			// Puts a product in the shopper's cart, after something they did in the frame.
 			add: ( item: CartItem ): Promise< CartAnswer > =>
 				ask( { kind: 'cart.add', payload: item } ),
@@ -191,15 +213,15 @@ function start( begin: Start ): void {
 
 	// After the extension's scripts, which run right after this one: what waits for the page to be ready runs.
 	setTimeout( () => {
-		const page = own.window.document as unknown as {
+		const drawnIn = own.window.document as unknown as {
 			readyState: string;
 			dispatchEvent: ( event: unknown ) => void;
 		};
-		page.readyState = 'interactive';
-		page.dispatchEvent(
+		drawnIn.readyState = 'interactive';
+		drawnIn.dispatchEvent(
 			new own.window.Event( 'DOMContentLoaded', { bubbles: true } )
 		);
-		page.readyState = 'complete';
+		drawnIn.readyState = 'complete';
 		own.window.dispatchEvent( new own.window.Event( 'load' ) );
 	} );
 }

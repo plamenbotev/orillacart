@@ -47,7 +47,14 @@ describe( "an extension's document", () => {
 		);
 		own = mirror(
 			{
-				page: null,
+				page: { product: 7, category: null },
+				shop: {
+					language: 'de-DE',
+					currency: 'EUR',
+					prices: {},
+					words: {},
+					plurals: {},
+				},
 				screen,
 				root: [ [ 'dir', 'rtl' ] ],
 				body: [],

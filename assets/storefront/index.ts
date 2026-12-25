@@ -24,7 +24,12 @@ import { bindCheckout } from './checkout';
 import { bindDeliveryEstimate } from './delivery';
 import { bindGallery, partsOf } from './gallery';
 import { bindPayNow, bindReceiptLink, bindReorder, bindReturn } from './paynow';
-import { addToCart, refreshCartCount, startAddToCart } from './product';
+import {
+	addToCart,
+	choiceOf,
+	refreshCartCount,
+	startAddToCart,
+} from './product';
 import { startRecentlyViewed } from './recent';
 import { bindReviewForm } from './reviews';
 import { bindShare } from './share';
@@ -41,13 +46,17 @@ import { bindWithdrawal, bindWithdrawalAsk } from './withdrawal';
 declare global {
 	interface Window {
 		/** For what else runs in the shop's pages: the extensions' frames (design 83) and add-ons' scripts. */
-		orillacart?: { api: typeof api; addToCart: typeof addToCart };
+		orillacart?: {
+			api: typeof api;
+			addToCart: typeof addToCart;
+			choiceOf: typeof choiceOf;
+		};
 	}
 }
 
 function start(): void {
 	// The shop's own client, which carries the nonce and asks for a fresh one when the page's has expired.
-	window.orillacart = { api, addToCart };
+	window.orillacart = { api, addToCart, choiceOf };
 	// Products that cannot be bought here still have pictures to look through.
 	new Set(
 		Array.from( document.querySelectorAll( '[data-orillacart-for]' ) ).map(

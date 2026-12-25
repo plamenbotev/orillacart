@@ -10,6 +10,7 @@ import { fitting } from './fit';
 import { preventing } from './prevent';
 import {
 	CART_CHANGED,
+	CHOICE_CHANGED,
 	FROM_FRAME,
 	FROM_HOST,
 	KEY_META,
@@ -22,6 +23,7 @@ import {
 	type ShopPage,
 } from './protocol';
 import { broughtScripts, inOne, lineIn, placeOf, type Script } from './scripts';
+import type { ShopSettings } from './words';
 import type {
 	FromWorker,
 	Happened,
@@ -42,6 +44,7 @@ type Given = {
 	missing?: string;
 	/** The shop's page it is on; none in the admin. */
 	page?: ShopPage;
+	shop: ShopSettings;
 	/** Said when the extension's script does not start. */
 	broken: string;
 	/** Said when it asked for more than a frame may hold, and was stopped. */
@@ -56,6 +59,7 @@ const PASSED = [
 	'media',
 	'cart.add',
 	'cart.open',
+	'cart.show',
 	'block.get',
 	'block.set',
 ];
@@ -126,6 +130,13 @@ port.onmessage = ( event: MessageEvent ) => {
 		wear( told );
 		if ( told.cartChanged ) {
 			tell( { happened: windowEvent( CART_CHANGED ) } );
+		}
+		if ( told.choice !== undefined ) {
+			tell( {
+				happened: windowEvent( CHOICE_CHANGED, {
+					choice: told.choice,
+				} ),
+			} );
 		}
 		ready = true;
 		queued.splice( 0 ).forEach( post );
@@ -240,6 +251,7 @@ function start(): Worker {
 	);
 	const begin: Start = {
 		page: given.page ?? null,
+		shop: given.shop,
 		screen: [
 			...Array.from( screen.head.childNodes ),
 			...Array.from( screen.body.childNodes ),

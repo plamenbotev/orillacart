@@ -43,6 +43,8 @@ async function start( element: HTMLIFrameElement ): Promise< void > {
 				page,
 				themed: element.dataset.orillacartTheme !== undefined,
 				fillsCart: element.dataset.cart !== 'closed',
+				readsCart: element.dataset.readsCart !== undefined,
+				product: Number( element.dataset.product ) || null,
 			},
 			shop,
 			site

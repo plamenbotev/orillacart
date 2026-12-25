@@ -57,12 +57,16 @@ describe( 'a page a frame opens', () => {
 } );
 
 describe( 'a frame of the shop', () => {
-	let shop: { api: jest.Mock; addToCart: jest.Mock };
+	let shop: { api: jest.Mock; addToCart: jest.Mock; choiceOf: jest.Mock };
 	let ask: ( kind: string, payload?: unknown ) => Promise< any >;
 	let element: HTMLIFrameElement;
 
 	beforeEach( () => {
-		shop = { api: jest.fn(), addToCart: jest.fn() };
+		shop = {
+			api: jest.fn(),
+			addToCart: jest.fn(),
+			choiceOf: jest.fn( () => null ),
+		};
 		element = document.createElement( 'iframe' );
 		document.body.replaceChildren( element );
 		attachToShop(
@@ -73,6 +77,8 @@ describe( 'a frame of the shop', () => {
 				page: '',
 				themed: false,
 				fillsCart: true,
+				readsCart: true,
+				product: 7,
 			},
 			shop,
 			SITE
@@ -91,6 +97,8 @@ describe( 'a frame of the shop', () => {
 				page: '',
 				themed: false,
 				fillsCart: false,
+				readsCart: false,
+				product: null,
 			},
 			shop,
 			SITE
@@ -102,6 +110,13 @@ describe( 'a frame of the shop', () => {
 				payload: { product_id: 7 },
 			} as unknown as FrameMessage )
 		).rejects.toThrow( 'needs: { cart: change }' );
+		await expect(
+			framed.answer( {
+				kind: 'cart.show',
+				payload: null,
+			} as unknown as FrameMessage )
+		).rejects.toThrow( 'needs: { cart: read }' );
+		expect( shop.api ).not.toHaveBeenCalled();
 		expect( shop.addToCart ).not.toHaveBeenCalled();
 
 		jest.mocked( tell ).mockClear();
@@ -115,6 +130,60 @@ describe( 'a frame of the shop', () => {
 		release();
 		change();
 		expect( tell ).not.toHaveBeenCalledWith( framed, expect.anything() );
+	} );
+
+	it( 'reads of the cart only what its permission says', async () => {
+		const line = {
+			id: 3,
+			type: 'product',
+			product_id: 7,
+			variation_id: null,
+			sku: null,
+			name: 'Lamp',
+			quantity: 2,
+			unit_price: '5.00',
+			total: '10.00',
+			removable: true,
+			problem: null,
+		};
+		const cart = {
+			items: 2,
+			subtotal: '10.00',
+			currency: 'EUR',
+			orderable: true,
+		};
+		shop.api.mockResolvedValue( {
+			ok: true,
+			data: {
+				...cart,
+				coupons: [ 'SECRET' ],
+				lines: [
+					{
+						...line,
+						quantity_changeable: true,
+						answers: [ { value: 'For Ana, with love' } ],
+					},
+				],
+			},
+		} );
+		expect( await ask( 'cart.show' ) ).toEqual( {
+			...cart,
+			lines: [ { ...line, changeable: true } ],
+		} );
+		expect( shop.api ).toHaveBeenCalledWith( 'GET', '/cart' );
+	} );
+
+	it( 'hears what the shopper chose, first and each time it changes', () => {
+		const framed = jest.mocked( attach ).mock.lastCall![ 0 ];
+		const choice = { product_id: 7, quantity: 3 };
+		shop.choiceOf.mockReturnValue( choice );
+		expect( framed.greet?.() ).toEqual( { choice } );
+		expect( shop.choiceOf ).toHaveBeenCalledWith( 7 );
+		jest.mocked( tell ).mockClear();
+		document.dispatchEvent(
+			new CustomEvent( 'orillacart:choice-changed' )
+		);
+		expect( tell ).toHaveBeenCalledWith( framed, { choice } );
 	} );
 
 	it( 'calls its own routes through the shop and no others', async () => {

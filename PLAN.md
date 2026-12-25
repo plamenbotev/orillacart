@@ -1994,9 +1994,9 @@ sent from a frame stay put off (1290).
 | ✅ | 1414 | P2 | A mistake in a frame's script after its start shows on the extension's debug screen | |
 | ✅ | 1415 | P2 | Menus and date pickers open at the bottom of a frame are no longer cut off | |
 | ✅ | 1416 | P2 | The frame tests run in Firefox as well, and Escape closes an extension's preview when pressed in its frame | |
-| ⬜ | 1417 | P1 | A frame on a product page knows the variation, the options and the quantity chosen, and hears when they change | |
-| ⬜ | 1418 | P1 | A frame knows the shop's language and currency, writes prices as the shop does, and has its own words translated | |
-| ⬜ | 1419 | P1 | A frame reads the cart without a route of its own, with a permission the manager grants | |
+| ✅ | 1417 | P1 | A frame on a product page knows the variation, the options and the quantity chosen, and hears when they change | |
+| ✅ | 1418 | P1 | A frame knows the shop's language and currency, writes prices as the shop does, and has its own words translated | |
+| ✅ | 1419 | P1 | A frame reads the cart without a route of its own, with a permission the manager grants | |
 | ⬜ | 1420 | P1 | The styles, sizes, screen and visibility functions popular libraries ask for work in a frame | |
 | ⬜ | 1421 | P2 | A frame's form shows error messages of the extension's own on its fields | |
 | ⬜ | 1422 | P2 | A frame copies text and saves a file, only after the shopper clicks | |

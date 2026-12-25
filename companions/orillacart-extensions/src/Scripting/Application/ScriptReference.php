@@ -218,6 +218,7 @@ final readonly class ScriptReference
         'customers: read' => 'shop.customers.find, search; the customer in handlers (order_adjuster, a checkout_field\'s check, the account_after slot)',
         'customers: create' => 'shop.customers.create: real customer accounts, made as the shop makes one by hand (no email sent); its own permission, granted on purpose',
         'prices: change' => 'price_adjuster, order_adjuster and order_fee: the extension sets what customers pay, down to nothing',
+        'cart: read' => 'orillacart.cart.show() in the extension\'s frames: what the shopper has in the cart',
         'cart: change' => 'shop.cart: reads the cart of the shopper whose page calls a route of the extension\'s, and adds, changes and removes its items at the shop\'s prices; orillacart.cart.add in a frame on the checkout',
         'checkout: show' => 'the extension\'s frames on the checkout: a slot or a block there that names assets; never beside the payment or the order button',
         'payments: take' => 'payment_gateway: the extension takes customers\' payments, and says which orders are paid',
