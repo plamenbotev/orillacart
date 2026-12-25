@@ -103,6 +103,8 @@ export type State = {
 	id: number;
 	value?: string;
 	checked?: boolean;
+	/** What the browser finds wrong with it, beside what the extension said (setCustomValidity). */
+	flaw?: string;
 	/** What of a text field is selected, or where its cursor stands. */
 	cursor?: [ number, number ];
 	/** The places of a list's chosen options. */

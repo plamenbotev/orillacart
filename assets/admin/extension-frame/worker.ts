@@ -192,9 +192,23 @@ function start( begin: Start ): void {
 		// A notice above the screen: tone success, error, warning or info.
 		notice: ( text: string, tone = 'success' ): Promise< void > =>
 			ask( { kind: 'notice', payload: { text, tone } } ),
-		// Opens a screen of the admin, or on the storefront a page of the site: anywhere else is refused.
+		// Opens a screen of the admin, or on the storefront a page of the site. For an address elsewhere, a mail or a
+		// telephone number the visitor is shown it and asked.
 		navigate: ( url: string ): Promise< void > =>
 			ask( { kind: 'navigate', payload: { url } } ),
+		// After a click: puts a text on the visitor's clipboard.
+		copy: ( text: string ): Promise< void > =>
+			ask( { kind: 'copy', payload: { text } } ),
+		// After a click: saves a file on the visitor's device, a text or a Blob by a name like 'dates.ics'.
+		save: async ( name: string, content: BlobPart ): Promise< void > => {
+			const data = await new Blob( [ content ] ).arrayBuffer();
+			await ask( { kind: 'save', payload: { name, data } } );
+		},
+		frames: {
+			// Tells the extension's other frames on the page, as 'orillacart:told'; answers how many there are.
+			tell: ( data: unknown ): Promise< number > =>
+				ask( { kind: 'frames.tell', payload: { data } } ),
+		},
 		// The media library's picker: what was chosen, none when it was closed.
 		media: (
 			options: { type?: string; multiple?: boolean } = {}

@@ -21,6 +21,8 @@
 		"releasePointerCapture": null,
 		"select": ["input", "textarea"],
 		"setSelectionRange": ["input", "textarea"],
+		"setCustomValidity": ["input", "textarea", "select"],
+		"reportValidity": ["input", "textarea", "select", "form"],
 		"reset": ["form"],
 		"show": ["dialog"],
 		"showModal": ["dialog"],

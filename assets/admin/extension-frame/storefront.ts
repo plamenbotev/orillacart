@@ -45,6 +45,7 @@ async function start( element: HTMLIFrameElement ): Promise< void > {
 				fillsCart: element.dataset.cart !== 'closed',
 				readsCart: element.dataset.readsCart !== undefined,
 				product: Number( element.dataset.product ) || null,
+				onCheckout: element.dataset.place === 'checkout',
 			},
 			shop,
 			site

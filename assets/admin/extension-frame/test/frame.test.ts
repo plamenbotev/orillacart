@@ -282,6 +282,50 @@ describe( "an extension's document", () => {
 		] );
 	} );
 
+	it( 'keeps a form with a word of the extension’s against a field from being sent', async () => {
+		theirs.body.innerHTML =
+			'<form><input name="code" type="email" required><input type="radio" name="size" value="s" required checked><input type="radio" name="size" value="l" required><button>Send</button></form>';
+		const form = theirs.querySelector( 'form' );
+		const [ code, , other ] = theirs.querySelectorAll( 'input' );
+		let sent = 0;
+		form.onsubmit = () => ( sent += 1 );
+		code.addEventListener( 'input', () => undefined );
+		await settled();
+		expect( [ code.checkValidity(), other.checkValidity() ] ).toEqual( [
+			false,
+			true,
+		] );
+		const field = document.querySelector( 'input' )!;
+		const type = async ( value: string ) => {
+			field.value = value;
+			field.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+			await settled();
+		};
+		await type( 'ada@shop.test' );
+		expect( form.checkValidity() ).toBe( true );
+
+		code.setCustomValidity( 'It is used.' );
+		expect( [ code.validationMessage, code.validity.valid ] ).toEqual( [
+			'It is used.',
+			false,
+		] );
+		await settled();
+		expect( field.validationMessage ).toBe( 'It is used.' );
+		document.querySelector( 'button' )!.click();
+		await settled();
+		expect( sent ).toBe( 0 );
+
+		// The browser's own check goes on under it.
+		await type( 'ada' );
+		code.setCustomValidity( '' );
+		expect( code.checkValidity() ).toBe( false );
+		await type( 'bo@shop.test' );
+		await settled();
+		document.querySelector( 'button' )!.click();
+		await settled();
+		expect( [ form.checkValidity(), sent ] ).toEqual( [ true, 1 ] );
+	} );
+
 	it( 'opens a link through the bridge, unless a listener stops it', async () => {
 		const navigate = jest.fn( () => Promise.resolve() );
 		( globalThis as any ).orillacart = { navigate };

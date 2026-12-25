@@ -14,6 +14,7 @@ extension "gifts" {
 route POST "/wrap" { who: public } fn(request) { return { paper: request.body.paper ~ " paper" } }
 slot "product_after_details" { template: "gift.html", assets: ["gift.js", "gift.css"] } fn(context) { return { id: context.arguments[0] } }
 site_block "gift" { title: "E2E Gift", template: "gift.html", assets: ["gift.js"], theme: false; fn render(settings) { return { id: 0 } } }
+site_block "pair" { title: "E2E Pair", template: "pair.html", assets: ["pair.js"]; fn render(settings) { return {} } }
 site_block "film" { title: "E2E Film", template: "film.html", assets: ["film.js"]; fn render(settings) { return {} } }
 `;
 
@@ -29,6 +30,24 @@ const FILM = `
 <button id="end">End</button>`;
 const FILM_CODE = `
 document.getElementById('end').addEventListener('click', () => document.getElementById('film').remove());
+`;
+
+const PAIR = `
+<p id="heard">Nothing</p>
+<form><input name="name" aria-label="Name" required><button>Keep</button></form>
+<p id="kept"></p>
+<button id="tell">Tell</button><button id="save">Save</button><button id="copy">Copy</button>
+<a href="https://maps.example/way?to=shop">Find us</a>`;
+const PAIR_CODE = `
+const find = (id) => document.getElementById(id);
+const name = document.querySelector('input');
+name.addEventListener('input', () => name.setCustomValidity(name.value === 'Ada' ? 'That name is taken.' : ''));
+document.querySelector('form').addEventListener('submit', (event) => { event.preventDefault(); find('kept').textContent = 'kept ' + name.value; });
+window.addEventListener('orillacart:told', (event) => { find('heard').textContent = 'heard ' + event.data.size; });
+find('tell').addEventListener('click', async () => { find('kept').textContent = 'told ' + await orillacart.frames.tell({ size: 'L' }); });
+find('save').addEventListener('click', () => orillacart.save('dates/1.csv', 'day,open'));
+find('copy').addEventListener('click', () => orillacart.copy('GIFT10').then(() => { find('kept').textContent = 'copied'; }, (error) => { find('kept').textContent = error.message; }));
+orillacart.save('early.csv', 'x').catch(() => { find('kept').textContent = 'too early'; });
 `;
 
 const CODE = `
@@ -96,6 +115,7 @@ let shop: Shop;
 let paying: number;
 let plain: number;
 let film: number;
+let pair: number;
 
 test.beforeAll( async ( { requestUtils } ) => {
 	shop = await setUpShop( requestUtils );
@@ -113,6 +133,8 @@ test.beforeAll( async ( { requestUtils } ) => {
 				'main.ocs': SCRIPT,
 				'templates/gift.html':
 					'<p id="out">Gift for {{ id }}</p><p id="known"></p><form id="wrap"><input name="paper" aria-label="Paper" required><button>Wrap</button></form><button id="add">Add two</button><button id="admin">Admin</button><a href="{{ cart }}">Cart</a><div style="height:400px"></div>',
+				'templates/pair.html': PAIR,
+				'assets/pair.js': PAIR_CODE,
 				'templates/film.html': FILM,
 				'assets/film.js': FILM_CODE,
 				'assets/gift.js': CODE,
@@ -156,12 +178,24 @@ test.beforeAll( async ( { requestUtils } ) => {
 		},
 	} );
 	film = showing.id;
+	const two = await requestUtils.rest< { id: number } >( {
+		path: '/wp/v2/pages',
+		method: 'POST',
+		data: {
+			title: 'E2E Pair',
+			status: 'publish',
+			content:
+				'<!-- wp:orillacart-addon/pair /--><!-- wp:orillacart-addon/pair /-->',
+		},
+	} );
+	pair = two.id;
 } );
 
 test.afterAll( async ( { requestUtils } ) => {
 	await remove( requestUtils, `/wp/v2/pages/${ paying }?force=true` );
 	await remove( requestUtils, `/wp/v2/pages/${ plain }?force=true` );
 	await remove( requestUtils, `/wp/v2/pages/${ film }?force=true` );
+	await remove( requestUtils, `/wp/v2/pages/${ pair }?force=true` );
 	await remove( requestUtils, '/orillacart/v1/addons/extensions/gifts' );
 	await tearDownShop( requestUtils );
 } );
@@ -244,6 +278,81 @@ test( 'a visitor uses an extension in its frame on a product page', async ( {
 	await expect( known ).toHaveText( /\| 2 things \| E2E Lamp$/ );
 	await page.goto( shop.urls.cart );
 	await expect( page.getByText( 'E2E Lamp' ).first() ).toBeVisible();
+} );
+
+test( 'a frame says what is wrong with a field, saves a file, asks before it leads elsewhere, and talks to its other', async ( {
+	page,
+	context,
+} ) => {
+	await context.route( 'https://maps.example/**', ( route ) =>
+		route.fulfill( { contentType: 'text/html', body: '<p>The way</p>' } )
+	);
+	await page.goto( `/?page_id=${ pair }` );
+	const first = framed( page, 0 );
+	const second = framed( page, 1 );
+	const kept = first.locator( '#kept' );
+	await expect( kept ).toHaveText( 'too early' );
+	await page.locator( FRAME ).nth( 1 ).scrollIntoViewIfNeeded();
+	await expect( second.locator( '#kept' ) ).toHaveText( 'too early' );
+
+	const name = first.getByLabel( 'Name' );
+	await name.fill( 'Ada' );
+	await expect
+		.poll( () =>
+			name.evaluate(
+				( field ) => ( field as HTMLInputElement ).validationMessage
+			)
+		)
+		.toBe( 'That name is taken.' );
+	await first.getByRole( 'button', { name: 'Keep' } ).click();
+	await expect( kept ).toHaveText( 'too early' );
+	await name.fill( 'Bo' );
+	await first.getByRole( 'button', { name: 'Keep' } ).click();
+	await expect( kept ).toHaveText( 'kept Bo' );
+
+	await first.getByRole( 'button', { name: 'Tell' } ).click();
+	await expect( kept ).toHaveText( 'told 1' );
+	await expect( second.locator( '#heard' ) ).toHaveText( 'heard L' );
+	await expect( first.locator( '#heard' ) ).toHaveText( 'Nothing' );
+
+	const saving = page.waitForEvent( 'download' );
+	await first.getByRole( 'button', { name: 'Save' } ).click();
+	expect( ( await saving ).suggestedFilename() ).toBe( 'dates-1.csv' );
+
+	const link = first.getByRole( 'link', { name: 'Find us' } );
+	const question = page.getByRole( 'dialog' );
+	await link.click();
+	await expect( question ).toContainText(
+		'https://maps.example/way?to=shop'
+	);
+	await question.getByRole( 'button', { name: 'Stay here' } ).click();
+	await expect( question ).toHaveCount( 0 );
+	await link.click();
+	// A yes counts only once the visitor has had time to read.
+	await page.waitForTimeout( 600 );
+	const opening = context.waitForEvent( 'page' );
+	await question.getByRole( 'link', { name: 'Open' } ).click();
+	await expect( ( await opening ).getByText( 'The way' ) ).toBeVisible();
+	await expect( question ).toHaveCount( 0 );
+	await expect( page ).toHaveURL( /e2e-pair/ );
+} );
+
+test( 'a frame copies a text after a click', async ( {
+	page,
+	context,
+	browserName,
+} ) => {
+	if ( browserName === 'chromium' ) {
+		await context.grantPermissions( [
+			'clipboard-read',
+			'clipboard-write',
+		] );
+	}
+	await page.goto( `/?page_id=${ pair }` );
+	const first = framed( page, 0 );
+	await expect( first.locator( '#kept' ) ).toHaveText( 'too early' );
+	await first.getByRole( 'button', { name: 'Copy' } ).click();
+	await expect( first.locator( '#kept' ) ).toHaveText( 'copied' );
 } );
 
 test( 'no frame shows beside a checkout', async ( { page } ) => {

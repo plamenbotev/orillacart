@@ -8,6 +8,7 @@ import { __, sprintf } from '@wordpress/i18n';
 
 import { attach as answered, failuresOf, notOwn, ownCall } from './channel';
 import type { ApiResult, FrameMessage, MediaItem, Violation } from './protocol';
+import { copy, leave, outside, save } from './reach';
 
 const TONES = [ 'success', 'error', 'warning', 'info' ];
 
@@ -213,13 +214,27 @@ async function answer(
 				`${ window.location.origin }/wp-admin/`;
 			const url = String( message.payload?.url ?? '' );
 			if ( ! isAdminUrl( url, admin ) ) {
-				throw new Error( "A screen opens only the admin's screens." );
+				const elsewhere = outside( url );
+				if ( elsewhere === null ) {
+					throw new Error(
+						"A screen opens only the admin's screens."
+					);
+				}
+				leave( elsewhere, frame.name || frame.extension );
+				return null;
 			}
 			window.location.assign( new URL( url, admin ).toString() );
 			return null;
 		}
 		case 'media':
 			return media( message.payload ?? {} );
+		case 'copy':
+			return copy( message.payload?.text );
+		case 'save':
+			return save( message.payload );
+		// A screen has one frame.
+		case 'frames.tell':
+			return 0;
 		case 'hello':
 		case 'height':
 		case 'embeds':

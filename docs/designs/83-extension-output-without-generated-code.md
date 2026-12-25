@@ -119,7 +119,9 @@ Extensions no longer replace the shop's templates. They add to pages only throug
 
 **Links and forms**
 - A link is drawn as usual, but the browser never follows it on its own. The shop's script catches the click, and
-  the bridge opens a page of the shop in the shop's own window; it refuses any other address.
+  the bridge opens a page of the shop in the shop's own window. An address elsewhere (`https:`, one `mailto:`, a `tel:`
+  number) the page writes anew, shows and asks about before it opens, never from the checkout to another site (PLAN
+  1423); it refuses any other.
 - A form is drawn without an address. On submit, the shop's script passes its fields to the worker. The worker's
   handler sends them through `orillacart.api()`, which reaches only the extension's own routes. Those routes check
   rights, validate and are rate-limited as usual.
@@ -132,7 +134,9 @@ Extensions no longer replace the shop's templates. They add to pages only throug
   - the extension's own public routes, with the shopper's nonce added by the parent;
   - add to cart, through the shop's cart and its checks;
   - navigate to a page of the site;
-  - grow or shrink the frame to fit its content.
+  - grow or shrink the frame to fit its content;
+  - after a click, copy a text or save a file of a listed kind under a name the page writes anew (PLAN 1422);
+  - tell the same extension's other frames on the page something, as JSON (PLAN 1428).
 - Each message is checked by the shop's script in the parent page.
 
 **On the storefront**

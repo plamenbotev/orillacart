@@ -85,6 +85,25 @@ function cursorOf(
 	return from === null || to === null ? {} : { cursor: [ from, to ] };
 }
 
+/**
+ * What the browser itself finds wrong with a field.
+ *
+ * @param field The field.
+ */
+function flawOf(
+	field: HTMLInputElement | HTMLTextAreaElement
+): Pick< State, 'flaw' > {
+	if ( ! field.validity.customError ) {
+		return { flaw: field.validationMessage };
+	}
+	// What the extension said of it hides the browser's own words.
+	const said = field.validationMessage;
+	field.setCustomValidity( '' );
+	const flaw = field.validationMessage;
+	field.setCustomValidity( said );
+	return { flaw };
+}
+
 function stateOf( node: EventTarget, drawing: Drawing ): State | null {
 	const id = drawing.idOf( node );
 	if ( ! id || drawing.node( id ) !== node ) {
@@ -105,11 +124,17 @@ function stateOf( node: EventTarget, drawing: Drawing ): State | null {
 					id,
 					value: node.value,
 					checked: node.checked,
+					...flawOf( node ),
 					...cursorOf( node ),
 				};
 	}
 	if ( node instanceof HTMLTextAreaElement ) {
-		return { id, value: node.value, ...cursorOf( node ) };
+		return {
+			id,
+			value: node.value,
+			...flawOf( node ),
+			...cursorOf( node ),
+		};
 	}
 	if (
 		node instanceof HTMLDialogElement ||

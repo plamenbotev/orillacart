@@ -215,9 +215,11 @@ document.getElementById('add').addEventListener('click', async (event) => {
 - The words come from the template, where the translator finds them. A text written in the script stays in one
   language.
 
-**A frame does nothing to a shopper who only looks at the page.** Adding to the cart and opening another page
-(`orillacart.navigate(url)`) work only in the few seconds after the shopper clicks or types *in the frame*. Call
-`cart.add` as the script starts, and it fails.
+**A frame does nothing to a shopper who only looks at the page.** Adding to the cart, opening another page
+(`orillacart.navigate(url)`), copying a text (`orillacart.copy(text)`) and saving a file
+(`orillacart.save('dates.csv', text)`) work only in the few seconds after the shopper clicks or types *in the frame*. Call
+`cart.add` as the script starts, and it fails. For a link to another site the shop shows the shopper the address and asks
+first.
 
 ## On the checkout
 

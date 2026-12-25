@@ -19,6 +19,7 @@ import {
 	type FrameMessage,
 	type ShownCart,
 } from './protocol';
+import { copy, leave, outside, save } from './reach';
 import { onSchemeChange, themeFonts, themeValues, wearing } from './theme';
 
 /** Sent on the document for a theme with a cart drawer, which opens it and stops the event. */
@@ -47,6 +48,8 @@ export type ShopFrame = {
 	readsCart: boolean;
 	/** The product whose page it is on. */
 	product: number | null;
+	/** On the checkout it leads to no other site. */
+	onCheckout: boolean;
 };
 
 /**
@@ -164,7 +167,51 @@ function notice( frame: ShopFrame, text: string, tone: string ): void {
 	box.textContent = line;
 }
 
+/** The frames answered on this page, each with whose it is and how much it told lately. */
+const attached = new Map<
+	Framed,
+	{ extension: string; since: number; told: number }
+>();
+const LONGEST_TOLD = 20000;
+const MOST_TOLD = 50;
+const TOLD_WITHIN = 1000;
+
+/**
+ * Tells the extension's other frames on the page what one of them says.
+ *
+ * @param from      The frame.
+ * @param extension Whose it is.
+ * @param data      What it says, as JSON has it.
+ */
+function passOn( from: Framed, extension: string, data: unknown ): number {
+	const text = JSON.stringify( data ?? null );
+	const own = attached.get( from );
+	if ( ! own || text.length > LONGEST_TOLD ) {
+		throw new Error(
+			`A frame tells the others at most ${ LONGEST_TOLD } characters at once.`
+		);
+	}
+	if ( Date.now() - own.since > TOLD_WITHIN ) {
+		own.since = Date.now();
+		own.told = 0;
+	}
+	if ( ++own.told > MOST_TOLD ) {
+		throw new Error(
+			`A frame tells the others at most ${ MOST_TOLD } things a second.`
+		);
+	}
+	const others = Array.from( attached ).filter(
+		( [ framed, other ] ) =>
+			framed !== from && other.extension === extension
+	);
+	others.forEach( ( [ framed ] ) =>
+		tell( framed, { said: { data: JSON.parse( text ) as unknown } } )
+	);
+	return others.length;
+}
+
 async function answer(
+	framed: Framed,
 	frame: ShopFrame,
 	message: FrameMessage,
 	shop: Shop,
@@ -212,13 +259,28 @@ async function answer(
 			);
 			return null;
 		case 'navigate': {
-			const url = siteUrl( String( message.payload?.url ?? '' ), site );
+			const asked = String( message.payload?.url ?? '' );
+			const url = siteUrl( asked, site );
 			if ( url === null ) {
-				throw new Error( 'A frame opens only pages of this site.' );
+				const elsewhere = outside( asked );
+				if (
+					elsewhere === null ||
+					( frame.onCheckout && elsewhere.startsWith( 'https:' ) )
+				) {
+					throw new Error( 'A frame opens only pages of this site.' );
+				}
+				leave( elsewhere, frame.name || frame.extension );
+				return null;
 			}
 			window.location.assign( url );
 			return null;
 		}
+		case 'copy':
+			return copy( message.payload?.text );
+		case 'save':
+			return save( message.payload );
+		case 'frames.tell':
+			return passOn( framed, frame.extension, message.payload?.data );
 		default:
 			throw new Error( 'Unknown call.' );
 	}
@@ -239,7 +301,7 @@ export function attachToShop(
 	const framed: Framed = {
 		element: frame.element,
 		page: frame.themed ? wearing( frame.page, site.sheets ) : frame.page,
-		answer: ( message ) => answer( frame, message, shop, site ),
+		answer: ( message ) => answer( framed, frame, message, shop, site ),
 		failed: ( failed ) =>
 			void shop.api( 'POST', failuresOf( frame.extension ), failed ),
 	};
@@ -266,8 +328,10 @@ export function attachToShop(
 	if ( product !== null ) {
 		document.addEventListener( CHOICE_CHANGED, choosing );
 	}
+	attached.set( framed, { extension: frame.extension, since: 0, told: 0 } );
 	const release = attach( framed );
 	return () => {
+		attached.delete( framed );
 		document.removeEventListener( CART_CHANGED, heard );
 		document.removeEventListener( CHOICE_CHANGED, choosing );
 		release();

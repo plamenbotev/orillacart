@@ -1998,14 +1998,14 @@ sent from a frame stay put off (1290).
 | ✅ | 1418 | P1 | A frame knows the shop's language and currency, writes prices as the shop does, and has its own words translated | |
 | ✅ | 1419 | P1 | A frame reads the cart without a route of its own, with a permission the manager grants | |
 | ✅ | 1420 | P1 | The styles, sizes, screen and visibility functions popular libraries ask for work in a frame | |
-| ⬜ | 1421 | P2 | A frame's form shows error messages of the extension's own on its fields | |
-| ⬜ | 1422 | P2 | A frame copies text and saves a file, only after the shopper clicks | |
-| ⬜ | 1423 | P2 | A link in a frame to another site, an email or a phone number works: the shop shows the address and asks first | |
+| ✅ | 1421 | P2 | A frame's form shows error messages of the extension's own on its fields | |
+| ✅ | 1422 | P2 | A frame copies text and saves a file, only after the shopper clicks | |
+| ✅ | 1423 | P2 | A link in a frame to another site, an email or a phone number works: the shop shows the address and asks first | |
 | ⬜ | 1424 | P2 | A frame keeps its place on the page and can show plain HTML before its script starts | |
 | ⬜ | 1425 | P2 | The block editor shows an extension's frame live, as a preview that can do nothing | |
 | ✅ | 1426 | P3 | A frame hears of a moving pointer and a scroll once per picture drawn, not hundreds of times a second | |
 | ⬜ | 1427 | P3 | An extension keeps a few small values in the shopper's browser, never on the checkout, under a consent setting of the owner's | |
-| ⬜ | 1428 | P3 | The frames of one extension on a page can send each other messages | |
+| ✅ | 1428 | P3 | The frames of one extension on a page can send each other messages | |
 
 ## Deliberately not carried over
 

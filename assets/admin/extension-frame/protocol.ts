@@ -79,6 +79,8 @@ export type FromPage = {
 	cartChanged?: true;
 	/** What the shopper chose of the page's product; null where it has no form. */
 	choice?: Choice | null;
+	/** What another frame of the same extension on the page told. */
+	said?: { data: unknown };
 };
 
 /** Sent on the shop's page after a call changed the cart (assets/storefront/api.ts), and on a frame's window. */
@@ -95,6 +97,9 @@ export type Choice = {
 
 /** Sent on the shop's page when the shopper chose otherwise (assets/storefront/product.ts), and on a frame's window. */
 export const CHOICE_CHANGED = 'orillacart:choice-changed';
+
+/** Sent on a frame's window when another of the extension's frames told it something. */
+export const TOLD = 'orillacart:told';
 
 /** The cart as a frame granted it reads it: as shop.cart.show() answers it to the extension's own scripts. */
 export type ShownCart = {
@@ -140,6 +145,9 @@ export type Request =
 	| { kind: 'cart.add'; payload: CartItem }
 	| { kind: 'cart.open'; payload: null }
 	| { kind: 'cart.show'; payload: null }
+	| { kind: 'copy'; payload: { text: string } }
+	| { kind: 'save'; payload: { name: string; data: ArrayBuffer } }
+	| { kind: 'frames.tell'; payload: { data: unknown } }
 	| { kind: 'height'; payload: number }
 	| { kind: 'embeds'; payload: Embed[] }
 	| { kind: 'escape'; payload: null }

@@ -79,6 +79,7 @@ describe( 'a frame of the shop', () => {
 				fillsCart: true,
 				readsCart: true,
 				product: 7,
+				onCheckout: false,
 			},
 			shop,
 			SITE
@@ -99,6 +100,7 @@ describe( 'a frame of the shop', () => {
 				fillsCart: false,
 				readsCart: false,
 				product: null,
+				onCheckout: true,
 			},
 			shop,
 			SITE
@@ -280,8 +282,68 @@ describe( 'a frame of the shop', () => {
 			await expect( ask( kind ) ).rejects.toThrow( 'Unknown call.' );
 		}
 		await expect(
-			ask( 'navigate', { url: 'https://elsewhere.example/' } )
+			ask( 'navigate', { url: 'http://elsewhere.example/' } )
 		).rejects.toThrow( 'only pages of this site' );
+	} );
+
+	const another = ( extension: string, onCheckout = false ) => {
+		attachToShop(
+			{
+				element: document.createElement( 'iframe' ),
+				extension,
+				name: extension,
+				page: '',
+				themed: false,
+				fillsCart: false,
+				readsCart: false,
+				product: null,
+				onCheckout,
+			},
+			shop,
+			SITE
+		);
+		return jest.mocked( attach ).mock.lastCall![ 0 ];
+	};
+
+	it( 'leads from the checkout to no other site, only to an address to write to or call', async () => {
+		const { answer } = another( 'gifts', true );
+		const go = ( url: string ) =>
+			answer( {
+				kind: 'navigate',
+				payload: { url },
+			} as unknown as FrameMessage );
+		await expect( go( 'https://elsewhere.example/' ) ).rejects.toThrow(
+			'only pages of this site'
+		);
+		HTMLDialogElement.prototype.showModal = jest.fn();
+		await go( 'tel:+359888123456' );
+		expect( document.querySelector( 'dialog' )?.textContent ).toContain(
+			'tel:+359888123456'
+		);
+	} );
+
+	it( "tells the extension's other frames, and no one else's, a few at a time", async () => {
+		const own = another( 'sized' );
+		const other = another( 'sized' );
+		const stranger = another( 'stranger' );
+		const say = ( data: unknown ) =>
+			own.answer( {
+				kind: 'frames.tell',
+				payload: { data },
+			} as unknown as FrameMessage );
+		jest.mocked( tell ).mockClear();
+		expect( await say( { size: 'L' } ) ).toBe( 1 );
+		expect( tell ).toHaveBeenCalledTimes( 1 );
+		expect( tell ).toHaveBeenCalledWith( other, {
+			said: { data: { size: 'L' } },
+		} );
+		expect( tell ).not.toHaveBeenCalledWith( stranger, expect.anything() );
+		await expect( say( 'x'.repeat( 20001 ) ) ).rejects.toThrow(
+			'characters at once'
+		);
+		await expect(
+			Promise.all( Array.from( { length: 60 }, () => say( 1 ) ) )
+		).rejects.toThrow( 'things a second' );
 	} );
 } );
 

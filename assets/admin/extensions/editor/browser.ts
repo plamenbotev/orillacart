@@ -84,6 +84,21 @@ const CALLS: [ call: string, template: string, detail: string ][] = [
 		"on the storefront, after a click: the theme's cart drawer",
 	],
 	[
+		'orillacart.copy',
+		"orillacart.copy('${text}')",
+		'after a click: puts a text on the clipboard',
+	],
+	[
+		'orillacart.save',
+		"orillacart.save('${dates.csv}', ${content})",
+		'after a click: saves a file on the device',
+	],
+	[
+		'orillacart.frames.tell',
+		'orillacart.frames.tell(${data})',
+		"on the storefront: tells the extension's other frames on the page",
+	],
+	[
 		'orillacart.media',
 		"orillacart.media({ type: '${image}', multiple: ${false} })",
 		"in the admin: the media library's picker",

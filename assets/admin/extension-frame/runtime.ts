@@ -16,6 +16,7 @@ import {
 	FROM_HOST,
 	KEY_META,
 	THEME_NAMES,
+	TOLD,
 	type FrameMessage,
 	type FromPage,
 	type HostMessage,
@@ -65,12 +66,22 @@ const PASSED = [
 	'cart.add',
 	'cart.open',
 	'cart.show',
+	'copy',
+	'save',
+	'frames.tell',
 	'block.get',
 	'block.set',
 ];
 
 /** Those of them that move the visitor, open something over the page or fill their cart: only after they did something here. */
-const AFTER_ACT = [ 'navigate', 'media', 'cart.add', 'cart.open' ];
+const AFTER_ACT = [
+	'navigate',
+	'media',
+	'cart.add',
+	'cart.open',
+	'copy',
+	'save',
+];
 
 /** Calls on their way at once: past them a call is refused, not kept. */
 const MOST_WAITING = 100;
@@ -135,6 +146,9 @@ port.onmessage = ( event: MessageEvent ) => {
 		wear( told );
 		if ( told.cartChanged ) {
 			tell( { happened: windowEvent( CART_CHANGED ) } );
+		}
+		if ( told.said ) {
+			tell( { happened: windowEvent( TOLD, told.said ) } );
 		}
 		if ( told.choice !== undefined ) {
 			tell( {

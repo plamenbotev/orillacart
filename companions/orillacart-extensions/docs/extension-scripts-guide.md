@@ -1048,7 +1048,9 @@ and no network (`fetch` is refused). `orillacart` is their way out, each call a 
 | ------------------------------------------- | ----------------------------------------------------------------------------- |
 | `orillacart.api(method, path, body)`        | one of the extension's own routes, `/addons/x/<extension>/…`, with a query of plain names (`?page=2&filter[status]=open`); any other path, and a query name that is not letters, digits, `-` and `_` after a letter, is a 403, as the storefront's client answers: `{ ok, status, data }` or `{ ok, status, code, message, violations, retryAfter }`; a 429 (a site's own limit, as a manager's calls are not counted) also shows the manager a notice, and `retryAfter` is the seconds to wait |
 | `orillacart.notice(text, tone)`             | a notice above the screen, after whose it is (`Extension “Tickets” (tickets): Closed.`); tone `success`, `error`, `warning` or `info` |
-| `orillacart.navigate(url)`                  | opens a screen of the admin; any other address is refused                       |
+| `orillacart.navigate(url)`                  | opens a screen of the admin; for an address elsewhere (`https:`, `mailto:`, `tel:`) the shop shows it and asks first; any other is refused |
+| `orillacart.copy(text)`                     | puts a text on the visitor's clipboard, on a site with https                     |
+| `orillacart.save(name, content)`            | saves a file on the visitor's device: a text or a `Blob` of at most 10 MB, named `.csv`, `.txt`, `.json`, `.ics`, `.vcf`, `.pdf`, `.xlsx`, `.png`, `.jpg`, `.webp` or `.gif` |
 | `orillacart.media({ type, multiple })`      | the media library's picker: `[{ id, url, alt, title, mime, width, height }]`, none when closed |
 | `orillacart.measure(element)`               | where an element is and how large: `{ x, y, width, height, scrollWidth, scrollHeight, scrollLeft, scrollTop, clientWidth, clientHeight }` |
 | `orillacart.shop`                           | `{ language, currency }`: what the page is shown in, as a browser names it (`'de-DE'`), and what the visitor sees prices in (`'EUR'`) |
@@ -1065,10 +1067,13 @@ What a screen may show, in its template and from its scripts:
   `download`, `srcdoc` and `contenteditable`. What is left out is named in the browser's console. A page's rule that
   ids and field names begin with `x-<extension>-` is not a screen's.
 - **A `<script type="application/json">`** in the template is not drawn, and the scripts read it.
-- **A link** opens in the admin when it points into it, and nowhere otherwise. A listener stops it with
-  `event.preventDefault()`.
+- **A link** opens in the admin when it points into it. One to another site, an email address or a telephone number
+  opens after the shop has shown the address and the visitor says so. A listener stops it with `event.preventDefault()`.
 - **A form** is sent nowhere by itself. Its `submit` event comes after the browser has checked its fields, and the
   script sends them to a route of its own: `orillacart.api('POST', path, Object.fromEntries(new FormData(form)))`.
+- **A field's own message**: `field.setCustomValidity('That name is taken.')` keeps the form from being sent and shows your
+  words at the field, as `field.reportValidity()` does at once; `setCustomValidity('')` takes it back, best in the field's
+  `input` event. `checkValidity()`, `validationMessage` and `validity.valid` say how a field stood at the last event.
 - **The scripts are plain ones**: they run in the order they are named, in one worker, and share their top-level names.
   They do not `import`, so what is written in modules or comes from npm is bundled into one file first, in a format
   that is a plain script (`esbuild app.jsx --bundle --minify --format=iife --outfile=assets/app.js`). The package
@@ -1100,7 +1105,7 @@ What a screen may show, in its template and from its scripts:
 - **What a script may ask of an element** is a list: `scrollTo({ left, top })` and `scrollIntoView()` are on it and
   `scrollBy()` is not. All the methods, properties and events are in the
   [reference](../../../docs/extension-scripts.md#in-a-frame), taken from the list the frame itself goes by.
-- **`navigate()` and `media()`** work within five seconds of a click or a key in the screen, not as it opens.
+- **`navigate()`, `media()`, `copy()` and `save()`** work within five seconds of a click or a key in the screen, not as it opens.
 - **There is an end to it**: 50,000 parts on the screen at once, 500 deep, and 100 calls waiting for their answers. A script
   that draws more is stopped, and its place says so. `notice()` shows the last thing said, one at a time.
 - **No other address**: `eval`, `import()`, `importScripts()` and a script the screen does not name are refused.
@@ -1254,7 +1259,9 @@ admin screen); past them the render fails.
   | `api(method, path, body?)` | calls the extension's own routes as the shopper, visitor or customer |
   | `cart.add({ product_id, quantity, option_ids, bundle_choices })` | puts a product in the cart as the shop's button does, at the shop's price: `{ ok: true, items }`, or `{ ok: false, message, violations }` |
   | `cart.open()` | asks the theme to open its cart drawer; `false` when it has none |
-  | `navigate(url)` | opens a page of the site; the admin, the login page and other sites are refused |
+  | `navigate(url)` | opens a page of the site; for another site, an email address or a telephone number the shop shows the address and asks first; the admin and the login page are refused |
+  | `copy(text)`, `save(name, content)` | as in an admin screen |
+  | `frames.tell(data)` | tells the extension's other frames on the page; answers how many heard |
   | `notice(text, tone)` | a line above the frame that begins with the extension's name |
   | `page` | `{ product, category }`: the id of the product or the category the page shows, else null |
   | `measure(element)`, `canvas(element)` | as in an admin screen |
@@ -1290,7 +1297,7 @@ admin screen); past them the render fails.
   - **The keyboard stays with the shopper.** While they are not in the frame, `focus()`, `select()`, a submit and the
     like focus nothing, and `showModal()` shows the dialog as `show()` does: what they type elsewhere goes on where they
     type it. After a click in the frame they work as on any page.
-  - `cart.add`, `cart.open` and `navigate` work only within five seconds of a click or a key **in the frame**. A route of
+  - `cart.add`, `cart.open`, `navigate`, `copy` and `save` work only within five seconds of a click or a key **in the frame**. A route of
     your own that changes the cart (`needs: { cart: change }`, below) needs none: a gift added when the cart reaches an
     amount is put there by itself, and the owner is told so when they enable the extension.
   - **It asks for no password and no card**: a field with `type="password"`, or an `autocomplete` that names a password, a
@@ -1298,7 +1305,7 @@ admin screen); past them the render fails.
   - **On the checkout** a frame shows with `needs: { checkout: show }`, which the manager grants: in the slots
     `checkout_before_details`, `checkout_after_details`, `checkout_after_billing` and `checkout_after_shipping`, or in a
     block (`beside: { "checkout-items": "after" }`). The shop writes the extension's name above it. It shows no other
-    site there, `cart.add` needs `cart: change` too, and it never stands next to the payment or the order button: the
+    site there and leads to none, `cart.add` needs `cart: change` too, and it never stands next to the payment or the order button: the
     check refuses it, and one the owner moved there is taken out, with a line in the console.
   - **Changing the cart.** A route the frame calls with `api()` changes the shopper's cart with `needs: { cart: change }`:
 
@@ -1315,6 +1322,10 @@ admin screen); past them the render fails.
     small cart are drawn anew, what the shopper typed stays, and your frame is not started again. In a `test` it is a
     cart of the test's own.
   - `window.addEventListener('orillacart:cart-changed', …)` in the frame hears that the cart changed, whoever did it.
+  - **Two frames of one extension** on a page talk to each other: `orillacart.frames.tell({ size: 'L' })` in one is
+    `window.addEventListener('orillacart:told', (event) => use(event.data))` in the others. The data is what JSON holds, at
+    most 20,000 characters, 50 times a second. A frame starts when the shopper comes near it, so it misses what was told
+    before: let it ask, and the others answer. No other extension's frame hears it.
   - **Reading the cart**: `await orillacart.cart.show()` answers what `shop.cart.show()` does, without a route, with
     `needs: { cart: read }` (or `cart: change`): `{ items, subtotal, currency, orderable, lines }`. What the shopper wrote on
     an item is not in it.
@@ -2244,7 +2255,7 @@ draws one of the extension's views as the shop would, from its saved files, enab
 **Seeing it in a browser.** **Preview**, beside **Enable** on the extension's page, shows the same view in its sandboxed
 frame, with its scripts and stylesheets from the saved files, at a phone's and a computer's width: once for each view an
 example `shows`, and once without one. The frame may draw, measure and show a notice. `orillacart.api`, `cart.add`,
-`cart.open`, `navigate` and `media` do nothing there and are answered as refused, so a script that handles a refusal is
+`cart.open`, `navigate`, `copy`, `save`, `frames.tell` and `media` do nothing there and are answered as refused, so a script that handles a refusal is
 seen handling it. `orillacart.page` names no product and no category. The SVGs its stylesheets name show too.
 
 ```json

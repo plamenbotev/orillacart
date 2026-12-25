@@ -24,6 +24,12 @@ function notDone( message: FrameMessage ): string {
 			return __( 'read the cart', 'orillacart' );
 		case 'cart.open':
 			return __( 'open the cart', 'orillacart' );
+		case 'copy':
+			return __( 'copy a text', 'orillacart' );
+		case 'save':
+			return __( 'save a file', 'orillacart' );
+		case 'frames.tell':
+			return __( 'tell its other frames', 'orillacart' );
 		case 'navigate':
 			return __( 'open another page', 'orillacart' );
 		case 'media':

@@ -57,13 +57,18 @@ describe( "a preview's frame", () => {
 		] );
 	} );
 
-	it.each( [ 'navigate', 'media', 'block.set', 'unheard.of' ] )(
-		'refuses %s and says so',
-		async ( kind ) => {
-			await expect( ask( kind, { url: '/' } ) ).rejects.toThrow(
-				'Nothing is done in a preview.'
-			);
-			expect( said ).toHaveLength( 1 );
-		}
-	);
+	it.each( [
+		'navigate',
+		'copy',
+		'save',
+		'frames.tell',
+		'media',
+		'block.set',
+		'unheard.of',
+	] )( 'refuses %s and says so', async ( kind ) => {
+		await expect( ask( kind, { url: '/' } ) ).rejects.toThrow(
+			'Nothing is done in a preview.'
+		);
+		expect( said ).toHaveLength( 1 );
+	} );
 } );

@@ -268,7 +268,9 @@ export function mirror(
 			),
 			values: Object.entries( live.get( node ) ?? {} ).filter(
 				( [ name ] ) =>
-					! [ 'files', 'cursor', 'scroll' ].includes( name )
+					! [ 'files', 'cursor', 'scroll', 'flaw', 'said' ].includes(
+						name
+					)
 			),
 			children: Array.from( node.childNodes as Iterable< Any > ).map(
 				drawn
@@ -315,7 +317,8 @@ export function mirror(
 
 	// What a field holds beside its attributes: kept here, and set on the real one.
 	const hold = ( node: Any, name: string, value: unknown ): void => {
-		live.set( node, { ...live.get( node ), [ name ]: value } );
+		// What was wrong with it was wrong with what it held.
+		live.set( node, { ...live.get( node ), flaw: '', [ name ]: value } );
 		change( node, ( id ) => ( { do: 'set', id, name, value } ) );
 	};
 	const held = ( node: Any, name: string ): Any => live.get( node )?.[ name ];
@@ -710,6 +713,79 @@ export function mirror(
 	};
 	Object.assign( Form.prototype, { requestSubmit, submit: requestSubmit } );
 
+	// What is wrong with a field: what the extension says of it, else what the browser last did.
+	const { setCustomValidity, reportValidity } = html;
+	const checks = ( node: Any ): boolean =>
+		! node.disabled &&
+		! node.hasAttribute( 'readonly' ) &&
+		! [ 'hidden', 'button', 'reset' ].includes( node.type );
+	const missing = ( node: Any ): boolean => {
+		if ( ! node.required ) {
+			return false;
+		}
+		if ( node.type === 'radio' ) {
+			// One of those with its name is enough.
+			return ! Array.from(
+				page.querySelectorAll( 'input' ) as Iterable< Any >
+			).some(
+				( other ) =>
+					other.checked &&
+					other.type === 'radio' &&
+					other.name === node.name &&
+					other.form === node.form
+			);
+		}
+		return ticks( node ) ? ! node.checked : node.value === '';
+	};
+	const wrong = ( node: Any ): string =>
+		checks( node )
+			? held( node, 'said' ) ||
+				held( node, 'flaw' ) ||
+				( missing( node ) ? 'Please fill in this field.' : '' )
+			: '';
+	for ( const on of [
+		Input.prototype,
+		TextArea.prototype,
+		Select.prototype,
+	] ) {
+		property( on, 'validationMessage', wrong );
+		property( on, 'willValidate', checks );
+		property( on, 'validity', ( node ) => ( {
+			valid: wrong( node ) === '',
+			customError: Boolean( held( node, 'said' ) ),
+			valueMissing: missing( node ),
+		} ) );
+		Object.assign( on, {
+			setCustomValidity( this: Any, text: unknown ) {
+				live.set( this, {
+					...live.get( this ),
+					said: String( text ?? '' ),
+				} );
+				setCustomValidity.call( this, String( text ?? '' ) );
+			},
+			checkValidity( this: Any ) {
+				return wrong( this ) === '';
+			},
+			reportValidity( this: Any ) {
+				reportValidity.call( this );
+				return wrong( this ) === '';
+			},
+		} );
+	}
+	const holds = ( form: Any ): boolean =>
+		form.elements.every(
+			( field: Any ) => field.checkValidity?.() ?? true
+		);
+	Object.assign( Form.prototype, {
+		checkValidity( this: Any ) {
+			return holds( this );
+		},
+		reportValidity( this: Any ) {
+			reportValidity.call( this );
+			return holds( this );
+		},
+	} );
+
 	const tags: Record< string, typeof Base > = {
 		input: Input,
 		textarea: TextArea,
@@ -901,6 +977,9 @@ export function mirror(
 				);
 			}
 			mine.checked = state.checked;
+		}
+		if ( state.flaw !== undefined ) {
+			mine.flaw = state.flaw;
 		}
 		if ( state.cursor ) {
 			mine.cursor = state.cursor;
