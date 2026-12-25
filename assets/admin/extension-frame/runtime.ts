@@ -7,6 +7,7 @@ import { drawing, TooMuch, type Drawing } from './draw';
 import { watching } from './embeds';
 import { acts, hearing } from './events';
 import { fitting } from './fit';
+import { layout } from './layout';
 import { preventing } from './prevent';
 import {
 	CART_CHANGED,
@@ -24,14 +25,18 @@ import {
 } from './protocol';
 import { broughtScripts, inOne, lineIn, placeOf, type Script } from './scripts';
 import type { ShopSettings } from './words';
-import type {
-	FromWorker,
-	Happened,
-	LocalRequest,
-	Read,
-	Size,
-	Start,
-	ToWorker,
+import {
+	BODY,
+	ROOT,
+	type Drawn,
+	type FromWorker,
+	type Happened,
+	type LocalRequest,
+	type Sight,
+	type Size,
+	type Start,
+	type Step,
+	type ToWorker,
 } from './wire';
 
 /** What the shop's page puts in the frame's document. */
@@ -208,28 +213,38 @@ function windowEvent(
 	return { type, target: 0, bubbles: false, fields, states: [] };
 }
 
+let numbered = ROOT;
+
 /**
  * The screen's HTML as the browser reads it, in a document that runs and loads nothing.
  *
  * @param node A part of it.
  */
-function read( node: Node ): Read[] {
+function read( node: Node ): Drawn[] {
 	if ( node instanceof Text ) {
-		return [ node.data ];
+		return [ { id: ++numbered, text: node.data } ];
 	}
 	if ( ! ( node instanceof Element ) ) {
 		return [];
 	}
-	const inside = node instanceof HTMLTemplateElement ? node.content : node;
 	return [
 		{
+			id: ++numbered,
 			name: node.localName,
 			...( node instanceof SVGElement ? { svg: true } : {} ),
 			attributes: Array.from( node.attributes, ( { name, value } ) => [
 				name,
 				value,
 			] ),
-			children: Array.from( inside.childNodes ).flatMap( read ),
+			values: [],
+			children: Array.from( node.childNodes ).flatMap( read ),
+			...( node instanceof HTMLTemplateElement
+				? {
+						within: Array.from( node.content.childNodes ).flatMap(
+							read
+						),
+					}
+				: {} ),
 		},
 	];
 }
@@ -244,21 +259,52 @@ function absent(): string {
 const written = ( { attributes }: Element ): Array< [ string, string ] > =>
 	Array.from( attributes, ( { name, value } ) => [ name, value ] );
 
-function start(): Worker {
+/**
+ * Draws a batch, and what follows from it.
+ *
+ * @param steps The batch.
+ */
+function take( steps: Step[] ): void {
+	drawn.take( steps );
+	embeds();
+	prevented();
+	placeDialog();
+	fit.changed();
+	lies.changed();
+}
+
+/**
+ * Draws the screen's HTML, before the extension's scripts are there.
+ */
+function first(): Drawn[] {
 	const screen = new DOMParser().parseFromString(
 		brought ? given.screen : absent(),
 		'text/html'
 	);
+	const parts = [
+		...Array.from( screen.head.childNodes ),
+		...Array.from( screen.body.childNodes ),
+	].flatMap( read );
+	take(
+		parts.map( ( node, at ) => ( { do: 'insert', into: BODY, at, node } ) )
+	);
+	return parts;
+}
+
+/**
+ * Starts the extension's scripts.
+ *
+ * @param screen What is drawn.
+ */
+function start( screen: Drawn[] ): Worker {
 	const begin: Start = {
 		page: given.page ?? null,
 		shop: given.shop,
-		screen: [
-			...Array.from( screen.head.childNodes ),
-			...Array.from( screen.body.childNodes ),
-		].flatMap( read ),
+		screen,
+		measured: lies.told( true ),
 		root: written( document.documentElement ),
 		body: written( document.body ),
-		size: size(),
+		size: { ...size(), features: lies.features() },
 	};
 	// One worker of the shop's document and then the extension's scripts. The frame's policy lets a page's script
 	// come only from the shop's two files, so nothing of an extension's can run in this window.
@@ -275,24 +321,64 @@ const embeds = watching( ( payload ) =>
 );
 const prevented = preventing( document );
 const acted = acts( window );
-const worker = start();
 let begun = false;
 /** Whether the worker tells of its mistakes itself: not when the script could not be read at all. */
 let tells = false;
 
-const tell = ( message: ToWorker, transfer: Transferable[] = [] ): void =>
-	worker.postMessage( message, transfer );
+let worker: Worker | null = null;
+/** What happened before the worker was there to hear it. */
+const early: ToWorker[] = [];
+
+function tell( message: ToWorker, transfer: Transferable[] = [] ): void {
+	if ( worker ) {
+		worker.postMessage( message, transfer );
+	} else {
+		early.push( message );
+	}
+}
+/** How the parts lie now, before what the worker is told next. */
+const tellLayout = (): void => {
+	// What it starts with has the first of it.
+	const measured = worker && lies.told();
+	if ( measured ) {
+		tell( { told: { measured } } );
+	}
+};
 
 const drawn: Drawing = drawing(
 	document,
 	( type ) => heard.listen( type ),
 	( form, by ) => heard.submit( form, by ),
-	Boolean( given.page )
+	Boolean( given.page ),
+	( asked ) => {
+		if ( asked.do === 'look' ) {
+			lies.look( asked.id, asked.what, asked.name );
+		} else if ( asked.do === 'watch' ) {
+			lies.watch( asked );
+		} else {
+			lies.unwatch( asked.by, asked.id );
+		}
+	}
+);
+const lies = layout(
+	document,
+	( id ) => drawn.node( id ),
+	( node ) => drawn.idOf( node as Node ),
+	( brought ?? [] ).map( ( { code } ) => code ).join( '\n' ),
+	( measured ) => tell( { told: { measured } } ),
+	( by: number, entries: Sight[] ) => {
+		tellLayout();
+		tell( { told: { observed: { by, entries } } } );
+	},
+	( features ) => tell( { told: { features } } )
 );
 const heard = hearing(
 	document,
 	() => drawn,
-	( happened ) => tell( { happened } )
+	( happened ) => {
+		tellLayout();
+		tell( { happened } );
+	}
 );
 
 // The page around hears no key pressed here: a dialog of its own around the frame would stay open.
@@ -314,6 +400,7 @@ window.addEventListener( 'keydown', ( event ) => {
 
 window.addEventListener( 'resize', () => {
 	fit.resized();
+	tellLayout();
 	tell( { happened: windowEvent( 'resize', size() ) } );
 } );
 
@@ -372,18 +459,14 @@ function pass( id: number, request: Request ): void {
 }
 
 /**
- * A line of the shop's in the frame.
+ * A line of the shop's in the frame, in place of what the extension drew.
  *
- * @param text  What it says.
- * @param alone Whether what the extension drew goes.
+ * @param text What it says.
  */
-function say( text: string, alone = true ): void {
+function say( text: string ): void {
 	const line = document.createElement( 'p' );
 	line.textContent = text;
-	if ( alone ) {
-		document.body.replaceChildren();
-	}
-	document.body.appendChild( line );
+	document.body.replaceChildren( line );
 }
 
 /**
@@ -404,27 +487,34 @@ function failed( text: string, line: number ): void {
 	} );
 }
 
-worker.onmessage = ( event: MessageEvent ) => {
+function hearWorker( event: MessageEvent ): void {
 	const message = event.data as Partial<
 		Extract< FromWorker, { ask: number } > &
 			Extract< FromWorker, { steps: unknown } > &
+			Extract< FromWorker, { show: number } > &
 			Extract< FromWorker, { failed: unknown } >
 	> | null;
 	if ( Array.isArray( message?.steps ) ) {
 		begun = true;
 		try {
-			drawn.take( message.steps );
+			take( message.steps );
 		} catch ( error ) {
 			if ( ! ( error instanceof TooMuch ) ) {
 				throw error;
 			}
-			worker.terminate();
+			worker?.terminate();
 			say( given.stopped );
+			fit.changed();
 		}
-		embeds();
-		prevented();
-		placeDialog();
-		fit.changed();
+		return;
+	}
+	if ( message?.picture instanceof ImageBitmap ) {
+		const canvas = drawn.node( Number( message.show ) );
+		if ( canvas instanceof HTMLCanvasElement ) {
+			canvas
+				.getContext( 'bitmaprenderer' )
+				?.transferFromImageBitmap( message.picture );
+		}
 		return;
 	}
 	if ( message?.failed ) {
@@ -465,14 +555,30 @@ worker.onmessage = ( event: MessageEvent ) => {
 			error: error instanceof Error ? error.message : 'Refused.',
 		} );
 	}
-};
+}
 
 // A script with a mistake in its writing runs nothing at all, the screen's HTML included: say so in its place.
-worker.onerror = ( event ) => {
+function hearMistake( event: ErrorEvent ): void {
 	if ( ! begun ) {
-		say( `${ given.broken } ${ event.message ?? '' }`, false );
+		say( `${ given.broken } ${ event.message ?? '' }` );
 		if ( ! tells ) {
 			failed( event.message ?? '', event.lineno );
 		}
 	}
+}
+
+const screen = first();
+/** The browser may start a frame before the page around it has given it its size: by the next time it paints, it has. */
+const IN_A_MOMENT = 100;
+const begin = (): void => {
+	if ( worker ) {
+		return;
+	}
+	worker = start( screen );
+	worker.onmessage = hearWorker;
+	worker.onerror = hearMistake;
+	early.splice( 0 ).forEach( ( message ) => tell( message ) );
 };
+requestAnimationFrame( () => setTimeout( begin ) );
+// One out of sight is not painted.
+setTimeout( begin, IN_A_MOMENT );

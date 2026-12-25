@@ -50,7 +50,7 @@ type Heard = {
 
 // Taken before the document takes their names.
 const scope = globalThis as unknown as {
-	postMessage: ( message: FromWorker ) => void;
+	postMessage: ( message: FromWorker, transfer?: Transferable[] ) => void;
 	addEventListener: < T extends keyof Heard >(
 		type: T,
 		listener: ( event: Heard[ T ] ) => void
@@ -76,7 +76,13 @@ function start( begin: Start ): void {
 		choice: null as Choice | null,
 	};
 	let next = 1;
-	const own = mirror( begin, ( steps ) => send( { steps } ) );
+	const own = mirror(
+		begin,
+		( steps ) => send( { steps } ),
+		( id, picture ) => send( { show: id, picture }, [ picture ] )
+	);
+	// The scripts can be read, whatever they do: said before they run.
+	send( { steps: [] } );
 
 	const ask = < T >( request: Request | LocalRequest ): Promise< T > =>
 		new Promise< T >( ( resolve, reject ) => {
@@ -97,6 +103,10 @@ function start( begin: Start ): void {
 				page.choice = message.happened.fields.choice as Choice | null;
 			}
 			own.happen( message.happened );
+			return;
+		}
+		if ( 'told' in message ) {
+			own.told( message.told );
 			return;
 		}
 		const call = waiting.get( message.answer );
@@ -143,6 +153,12 @@ function start( begin: Start ): void {
 
 	Window.setGlobalThis( own.window );
 	Object.assign( scope, own.listeners );
+	// What a library asks to know whether it is in a page.
+	Object.defineProperty( scope, Symbol.toStringTag, { value: 'Window' } );
+	// An element's own window has all a worker has: the timers, too.
+	Object.defineProperty( own.window.document, 'defaultView', {
+		value: globalThis,
+	} );
 	scope.requestAnimationFrame ??= ( callback: ( at: number ) => void ) =>
 		setTimeout( () => callback( performance.now() ), 16 );
 	scope.orillacart = {

@@ -1086,8 +1086,17 @@ What a screen may show, in its template and from its scripts:
 - **Moves and scrolls** (`pointermove`, `mousemove`, `touchmove`, `wheel`, `scroll`) are told once for each picture drawn,
   with the latest place and the whole of the wheel's turn.
 - **Right to left**: in a shop written so, the frame's page has `dir="rtl"`, and `document.documentElement.dir` says it.
-- **What the page alone knows** is asked for, not read: `getBoundingClientRect()` and `canvas.getContext()` are errors
-  that name `orillacart.measure()` and `orillacart.canvas()`.
+- **Sizes, places and styles** are read as in a page: `getBoundingClientRect()`, `offsetWidth` and the like,
+  `getComputedStyle()`, `document.elementFromPoint()`, `matchMedia()`, `ResizeObserver` and `IntersectionObserver`. They
+  answer what the page last told: right for what stands there as the script starts and in every event, one step behind for
+  what the script drew a moment ago. Measure that in a `ResizeObserver`, or with `await orillacart.measure(element)`, which
+  asks the page itself. A frame is as wide as its place, and `matchMedia('(min-width: 600px)')` means that width.
+- **A canvas** has its `getContext('2d')` at once, and each drawing is copied to the screen. For `webgl`, and for what draws
+  many times a second, `await orillacart.canvas(element)` hands over the canvas itself. `toDataURL()` cannot answer;
+  `toBlob()` does.
+- **Libraries** that work as they come: React, Preact, Vue, jQuery, Chart.js, uPlot, Konva, Leaflet (its own pictures as
+  tiles), Swiper, Embla, SortableJS, Choices, Tom Select, Flatpickr, Floating UI and Signature Pad among them. One that
+  makes code from text (Alpine's usual build) or needs a shadow root (`attachShadow()`) does not.
 - **What a script may ask of an element** is a list: `scrollTo({ left, top })` and `scrollIntoView()` are on it and
   `scrollBy()` is not. All the methods, properties and events are in the
   [reference](../../../docs/extension-scripts.md#in-a-frame), taken from the list the frame itself goes by.
@@ -1272,8 +1281,8 @@ admin screen); past them the render fails.
     cannot reach into it. The browser keeps it on those hosts: a page that sends the frame on to another site shows nothing
     there, so name that host too where a player needs it. It sends no form and opens no window; for a site that must, as a
     booking or a sign-in, name it under `embed_forms: ["book.example"]` as well. The other site learns the visitor's network address when it loads: to ask first, show a
-    button and add the `<iframe>` when it is clicked. A library that measures the page as it draws (Leaflet, Google's
-    map script) does not run in a worker: use the map's `<iframe>`, or draw on a `<canvas>`. In an admin screen it
+    button and add the `<iframe>` when it is clicked. A map script that loads more scripts as it
+    runs (Google's) does not work: use the map's `<iframe>`, or Leaflet with tiles of a site under `embed`. In an admin screen it
     works the same; in a block's settings (`editor`) only pictures and films do.
   - **When plain HTML is enough**, use it: it is there with the page, search engines read it, and it shows in
     the account and on a receipt. A frame is for what must answer at once, be drawn, or look its own way. Lesson 19 of

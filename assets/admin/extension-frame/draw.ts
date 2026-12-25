@@ -12,7 +12,7 @@ import {
 	SVG,
 	writtenAs,
 } from './allowed';
-import { BODY, HEAD, ROOT, type Drawn, type Step } from './wire';
+import { BODY, HEAD, ROOT, type Asked, type Drawn, type Step } from './wire';
 
 /** Data a screen's template carries for its script, and parts to copy: the worker's, and nothing to draw. */
 const NOT_DRAWN = [ 'script', 'template', 'noscript' ];
@@ -59,7 +59,8 @@ export function drawing(
 	page: Document,
 	onListen: ( type: string ) => void,
 	onSubmit: ( form: HTMLFormElement, by: number | null ) => void,
-	onShop = false
+	onShop = false,
+	onAsk: ( asked: Asked ) => void = () => undefined
 ): Drawing {
 	const nodes = new Map< number, Node >();
 	const ids = new WeakMap< Node, number >();
@@ -215,6 +216,11 @@ export function drawing(
 			}
 			case 'listen':
 				onListen( String( asked.to ) );
+				return;
+			case 'look':
+			case 'watch':
+			case 'unwatch':
+				onAsk( asked );
 				return;
 			case 'attribute':
 			case 'set':

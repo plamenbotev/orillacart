@@ -109,9 +109,13 @@ Extensions no longer replace the shop's templates. They add to pages only throug
   contains it, and the page policy stops it loading anything from elsewhere.
 - **Images, video and audio** may come from the package, the media library, product images, `data:` and `blob:`.
 - **Canvas:** the worker gets an `OffscreenCanvas`, so chart and drawing libraries render in the worker.
-- **Reading layout** (sizes, scroll position) answers asynchronously. Libraries that measure while drawing need
-  an async version.
-- Preact, React and Vue's runtime render through this DOM. Libraries that need the real DOM synchronously do not.
+- **Reading layout** (2026-12-25, PLAN 1420): a worker cannot wait for its window, and libraries read sizes and styles in the
+  same breath they use them. So the window draws the screen's HTML before the worker starts and sends its boxes and styles
+  with it, then what changed after each batch and before each event (`layout.ts`); the worker answers from that (`seen.ts`).
+  What was drawn a moment ago is one step behind, and the observers, which are the window's real ones, call when it is
+  known. Nothing is measured for scripts that ask for nothing, the parts told of have a limit, and only the extension's own
+  parts are told. `orillacart.measure()` still asks the window itself.
+- Preact, React and Vue's runtime render through this DOM, and most libraries that measure do too.
 
 **Links and forms**
 - A link is drawn as usual, but the browser never follows it on its own. The shop's script catches the click, and
@@ -282,8 +286,8 @@ and no other.
 - **Each host is a permission of its own** (`embed:www.youtube-nocookie.com`), so the manager reads it by name, and one
   added later waits for the extension to be enabled again.
 - None of it shows on the checkout, in a frame that may show there (design 87), nor on the account or a receipt.
-- A map library that measures the page as it draws (Leaflet, Google's script) does not run in the worker as it is,
-  since a worker has no layout to measure. Its map goes in as an `<iframe>`, or is drawn on a `<canvas>` or from tiles.
+- Leaflet runs in the worker, with tiles of a granted host. Google's script loads others as it runs, which a worker
+  refuses: its map goes in as an `<iframe>`.
 
 **The same list for an extension's HTML in the shop's pages and emails** (PLAN 1381, 2026-12-24): links, pictures and films
 there are of the shop's site or of an `embed` host too, so one list says where an extension leads and loads from. It stops

@@ -114,6 +114,35 @@ const attempt = async (name, make) => { try { await make(); } catch (e) { consol
   document.body.insertAdjacentHTML('beforeend', '<p id="done">Tried</p>');
 })();`,
 	},
+	laid: {
+		ocs: `admin_page "/" { title: "laid", template: "screen.html", assets: ["screen.js"] } fn(request) { return {} }`,
+		html: '<style>:root { --x-accent: rgb(1, 2, 3); } #x-laid-box { box-sizing: border-box; width: 50%; padding: 5px; }</style><div id="x-laid-room" style="width: 400px"><div id="x-laid-box">Box</div></div><ul id="x-laid-list" style="margin: 0; padding: 0"><li style="height: 30px; margin: 0">a</li><li style="height: 30px; margin: 0">b</li><li style="height: 30px; margin: 0">c</li></ul><canvas id="x-laid-canvas" width="20" height="20"></canvas><p id="x-laid-said"></p><p id="x-laid-seen"></p>',
+		js: `
+const find = (id) => document.getElementById('x-laid-' + id);
+const box = find('box');
+// Read as the script starts, and used at once.
+const accent = getComputedStyle(document.documentElement).getPropertyValue('--x-accent');
+find('said').textContent = [box.offsetWidth, getComputedStyle(box).paddingLeft, accent, matchMedia('(min-width: 1px)').matches, document.elementFromPoint(box.getBoundingClientRect().x + 1, box.getBoundingClientRect().y + 1).id].join(' ');
+const seen = { size: 0, sight: false };
+const show = () => { find('seen').textContent = seen.size + ' ' + seen.sight; };
+new ResizeObserver(([entry]) => { seen.size = entry.target.offsetWidth; show(); }).observe(box);
+new IntersectionObserver((entries) => { seen.sight = entries.at(-1).isIntersecting; show(); }).observe(box);
+find('seen').addEventListener('click', () => { find('room').style.width = '300px'; });
+const pen = find('canvas').getContext('2d');
+pen.fillStyle = '#ff0000';
+pen.fillRect(0, 0, 20, 20);
+// A list sorted by dragging.
+let held = null;
+find('list').addEventListener('pointerdown', (event) => { held = event.target; held.setPointerCapture(event.pointerId); });
+find('list').addEventListener('pointermove', (event) => {
+  const over = held && document.elementFromPoint(event.clientX, event.clientY)?.closest('li');
+  if (over && over !== held) {
+    const { y, height } = over.getBoundingClientRect();
+    over.insertAdjacentElement(event.clientY > y + height / 2 ? 'afterend' : 'beforebegin', held);
+  }
+});
+find('list').addEventListener('pointerup', () => { held = null; });`,
+	},
 	drawn: {
 		ocs: `
 route POST "/save" { who: manager } fn(request) { return { got: request.body } }
@@ -334,6 +363,50 @@ test( 'a dialog, a menu and a drag work in a frame taller than the screen', asyn
 	await expect( frame.locator( '#moves' ) ).toHaveText( /^-1\d$/ );
 	await page.mouse.up();
 	await expect( frame.locator( '#drag' ) ).toHaveText( 'Drag dropped' );
+} );
+
+test( 'a script reads sizes and styles at once, hears them change, and sorts a list by dragging', async ( {
+	admin,
+	page,
+} ) => {
+	await admin.visitAdminPage(
+		'admin.php',
+		'page=orillacart-x-laid&view=screen'
+	);
+	const frame = framed( page );
+	await expect( frame.locator( '#x-laid-said' ) ).toHaveText(
+		'200 5px rgb(1, 2, 3) true x-laid-box'
+	);
+	const seen = frame.locator( '#x-laid-seen' );
+	await expect( seen ).toHaveText( '200 true' );
+	await seen.click();
+	await expect( seen ).toHaveText( '150 true' );
+	await expect
+		.poll( () =>
+			frame
+				.locator( '#x-laid-canvas' )
+				.evaluate( ( canvas: HTMLCanvasElement ) => {
+					const copy = document.createElement( 'canvas' );
+					const pen = copy.getContext( '2d' );
+					pen?.drawImage( canvas, 0, 0 );
+					return Array.from(
+						pen?.getImageData( 5, 5, 1, 1 ).data ?? []
+					);
+				} )
+		)
+		.toEqual( [ 255, 0, 0, 255 ] );
+
+	const list = frame.locator( '#x-laid-list' );
+	const first = await list.locator( 'li' ).first().boundingBox();
+	const x = ( first?.x ?? 0 ) + 20;
+	const y = ( first?.y ?? 0 ) + 5;
+	await page.mouse.move( x, y );
+	await page.mouse.down();
+	await page.mouse.move( x, y + 50, { steps: 5 } );
+	await expect( list ).toHaveText( /b\s*a\s*c/ );
+	await page.mouse.move( x, y + 80, { steps: 5 } );
+	await expect( list ).toHaveText( /b\s*c\s*a/ );
+	await page.mouse.up();
 } );
 
 test( 'a worker finds no way out of its frame', async ( { admin, page } ) => {

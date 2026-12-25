@@ -1989,7 +1989,7 @@ sent from a frame stay put off (1290).
 | ✅ | 1409 | P2 | A dialog in an extension's frame opens where the shopper is looking, not in the middle of a frame taller than the screen or cut off by a short one | |
 | ✅ | 1410 | P2 | `100vh` in an extension's styles no longer makes its frame grow without end | |
 | ✅ | 1411 | P2 | A frame's script says beforehand which keys, typing, drags and wheel turns the browser is not to act on; until now `preventDefault()` came too late and only looked as if it worked | |
-| ⬜ | 1412 | P2 | Dragging goes on past the frame's edge, and lists can be sorted by dragging | |
+| ✅ | 1412 | P2 | Dragging goes on past the frame's edge, and lists can be sorted by dragging | |
 | ✅ | 1413 | P2 | A shop written from right to left has its frames so too | |
 | ✅ | 1414 | P2 | A mistake in a frame's script after its start shows on the extension's debug screen | |
 | ✅ | 1415 | P2 | Menus and date pickers open at the bottom of a frame are no longer cut off | |
@@ -1997,7 +1997,7 @@ sent from a frame stay put off (1290).
 | ✅ | 1417 | P1 | A frame on a product page knows the variation, the options and the quantity chosen, and hears when they change | |
 | ✅ | 1418 | P1 | A frame knows the shop's language and currency, writes prices as the shop does, and has its own words translated | |
 | ✅ | 1419 | P1 | A frame reads the cart without a route of its own, with a permission the manager grants | |
-| ⬜ | 1420 | P1 | The styles, sizes, screen and visibility functions popular libraries ask for work in a frame | |
+| ✅ | 1420 | P1 | The styles, sizes, screen and visibility functions popular libraries ask for work in a frame | |
 | ⬜ | 1421 | P2 | A frame's form shows error messages of the extension's own on its fields | |
 | ⬜ | 1422 | P2 | A frame copies text and saves a file, only after the shopper clicks | |
 | ⬜ | 1423 | P2 | A link in a frame to another site, an email or a phone number works: the shop shows the address and asks first | |

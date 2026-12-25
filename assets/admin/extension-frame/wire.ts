@@ -23,9 +23,60 @@ export type Drawn =
 			attributes: Array< [ string, string ] >;
 			values: Array< [ string, unknown ] >;
 			children: Drawn[];
+			/** What a <template> of the screen's HTML holds, for the worker alone: it is not drawn. */
+			within?: Drawn[];
 	  };
 
+/** What the browser says of the visitor's screen, by the names media queries have for it. */
+export type Features = Record< string, string >;
+
+export type Screen = {
+	width: number;
+	height: number;
+	ratio: number;
+	features: Features;
+};
+
+/** A part's measures, in the order of BOX (layout.ts). */
+export type Box = number[];
+export type Measured = {
+	boxes: Array< [ id: number, box: Box ] >;
+	/** What differs from a part nothing was said of (STYLES), and what was asked for by name. */
+	styles: Array< [ id: number, style: Record< string, string > ] >;
+};
+
+/** One entry of a ResizeObserver or an IntersectionObserver, as the worker makes it anew. */
+export type Sight = {
+	id: number;
+	/** For a size: the inside, the outside and the inside in the screen's own points, each along the line and across. */
+	sizes?: Array< [ number, number ] >;
+	/** For what is in sight: the part, what of it is seen, and what it is seen in. */
+	boxes?: Array< [ number, number, number, number ] | null >;
+	ratio?: number;
+	seen?: boolean;
+	time?: number;
+};
+
+/** What an observer of the worker's asks the window to watch for it. */
+export type Watch = {
+	by: number;
+	id: number;
+	as: 'size' | 'sight';
+	options?: {
+		root?: number | null;
+		rootMargin?: string;
+		threshold?: number[];
+	};
+};
+
+/** What the worker asks of the layout (layout.ts). */
+export type Asked =
+	| { do: 'look'; id: number; what: 'box' | 'style'; name?: string }
+	| ( { do: 'watch' } & Watch )
+	| { do: 'unwatch'; by: number; id: number | null };
+
 export type Step =
+	| Asked
 	| { do: 'insert'; into: number; at: number; node: Drawn }
 	| { do: 'remove'; id: number }
 	| { do: 'text'; id: number; text: string }
@@ -42,6 +93,8 @@ export type LocalRequest =
 export type FromWorker =
 	| { steps: Step[] }
 	| { ask: number; request: Request | LocalRequest }
+	/** What a canvas shows: a copy of the worker's own (canvas.ts). */
+	| { show: number; picture: ImageBitmap }
 	/** A mistake in the extension's script, a promise that failed with nobody to hear included. */
 	| { failed: { text: string; stack: string } };
 
@@ -74,28 +127,29 @@ export type Happened = {
 
 export type ToWorker =
 	| { happened: Happened }
+	| { told: Told }
 	| { answer: number; ok: true; value: unknown }
 	| { answer: number; ok: false; error: string };
 
-/** The screen's HTML, read by the browser: the worker's own document begins as this. */
-export type Read =
-	| string
-	| {
-			name: string;
-			svg?: boolean;
-			attributes: Array< [ string, string ] >;
-			children: Read[];
-	  };
+/** What the window knows of the layout and the visitor's screen. */
+export type Told = {
+	measured?: Measured;
+	observed?: { by: number; entries: Sight[] };
+	features?: Screen[ 'features' ];
+};
 
 export type Start = {
 	/** The shop's page the frame is on; none in the admin. */
 	page: ShopPage | null;
 	shop: ShopSettings;
-	screen: Read[];
+	/** The screen's HTML, read by the browser and drawn already: the worker's own document begins as this. */
+	screen: Drawn[];
+	/** How it lies, when the scripts ask for that. */
+	measured: Measured | null;
 	/** What the page says of itself: its language and which way it is written. */
 	root: Array< [ string, string ] >;
 	body: Array< [ string, string ] >;
-	size: Size;
+	size: Screen;
 };
 
-export type Size = { width: number; height: number; ratio: number };
+export type Size = Omit< Screen, 'features' >;
