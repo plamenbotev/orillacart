@@ -45,6 +45,10 @@ final class HttpAnswersTest extends TestCase
         yield 'JSON, a number that is text' => ['"json": { "weight": 2 }', $url, [], '{"weight":"2"}', 'json.weight is "2" and not 2'];
         yield 'JSON, a list whole' => ['"json": { "ids": [1, 2] }', $url, [], '{"ids":[1,2,3]}', 'json.ids is [1,2,3] and not [1,2]'];
         yield 'JSON, a list for a map' => ['"json": { "ids": {} }', $url, [], '{"ids":[1]}', 'json.ids is not a map'];
+        yield 'JSON null' => ['"json": null', $url, [], 'null', null];
+        yield 'no body for JSON null' => ['"json": null', $url, [], null, 'the body could not be read as JSON'];
+        yield 'an empty body for JSON null' => ['"json": null', $url, [], '', 'the body could not be read as JSON'];
+        yield 'broken JSON for JSON null' => ['"json": null', $url, [], '{"id":', 'the body could not be read as JSON'];
         yield 'nothing written of the query' => ['"headers": {}', $url . '?order=8', [], null, null];
     }
 
@@ -58,6 +62,34 @@ final class HttpAnswersTest extends TestCase
         self::assertSame([['state' => 'pending'], ['state' => 'delivered'], ['state' => 'delivered']], [$asked(), $asked(), $asked()], 'never the answer to anything else');
         self::assertSame(['GET https://a.example/*'], $answers->unused());
         self::assertSame(404, $answers->answer('GET', 'https://a.example/y?z=1', [], null)['status']);
+        self::assertSame([], $answers->unused());
+    }
+
+    public function testTheOrderOfFieldsDoesNotStartAnotherSequenceOfAnswers(): void
+    {
+        $answers = self::of(<<<'JSON'
+            { "request": { "method": "POST", "url": "https://a.example/x", "json": { "parcel": { "id": 7, "weight": 2 } } }, "response": { "body": "pending" } },
+            { "request": { "url": "https://a.example/x", "method": "POST", "json": { "parcel": { "weight": 2.0, "id": 7 } } }, "response": { "body": "delivered" } }
+            JSON);
+        $ask = static fn(): string => $answers->answer('POST', 'https://a.example/x', [], '{"parcel":{"id":7,"weight":2,"note":"fragile"}}')['body'];
+
+        self::assertSame(['POST https://a.example/x (2 of its 2 answers)'], $answers->unused());
+        self::assertSame(['pending', 'delivered', 'delivered'], [$ask(), $ask(), $ask()]);
+        self::assertSame([], $answers->unused());
+    }
+
+    public function testDifferentRequestsKeepTheirOwnAnswers(): void
+    {
+        $answers = self::of(<<<'JSON'
+            { "request": { "method": "POST", "url": "https://a.example/x", "json": { "ids": [1, 2] } }, "response": { "status": 201 } },
+            { "request": { "method": "POST", "url": "https://a.example/x", "json": { "ids": [2, 1] } }, "response": { "status": 202 } },
+            { "request": { "method": "POST", "url": "https://a.example/x", "json": {} }, "response": { "status": 400 } }
+            JSON);
+        $ask = static fn(string $body): int => $answers->answer('POST', 'https://a.example/x', [], $body)['status'];
+
+        self::assertSame(201, $ask('{"ids":[1,2]}'));
+        self::assertSame(202, $ask('{"ids":[2,1]}'));
+        self::assertSame(400, $ask('{"other":true}'));
         self::assertSame([], $answers->unused());
     }
 

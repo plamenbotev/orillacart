@@ -83,7 +83,7 @@ final class HttpAnswers
     private function add(array $request, mixed $answer): void
     {
         foreach ($this->entries as $at => $entry) {
-            if ($entry['request'] === $request) {
+            if (self::same($entry['request'], $request)) {
                 $this->entries[$at]['answers'][] = $answer;
 
                 return;
@@ -134,7 +134,9 @@ final class HttpAnswers
             try {
                 $sent = Ops::fromJson($body ?? '');
             } catch (ScriptError) {
-                $sent = null;
+                $differs['json'] = 'the body could not be read as JSON';
+
+                return $differs;
             }
             $why = self::differs($entry['json'], $sent, 'json');
             if ($why !== null) {
