@@ -1077,6 +1077,9 @@ What a screen may show, in its template and from its scripts:
 - **What a script may ask of an element** is a list: `scrollTo({ left, top })` and `scrollIntoView()` are on it and
   `scrollBy()` is not. All the methods, properties and events are in the
   [reference](../../../docs/extension-scripts.md#in-a-frame), taken from the list the frame itself goes by.
+- **`navigate()` and `media()`** work within five seconds of a click or a key in the screen, not as it opens.
+- **There is an end to it**: 50,000 parts on the screen at once, 500 deep, and 100 calls waiting for their answers. A script
+  that draws more is stopped, and its place says so. `notice()` shows the last thing said, one at a time.
 - **No other address**: `eval`, `import()`, `importScripts()` and a script the screen does not name are refused.
   Pictures, styles and fonts load from the site and its uploads.
 
@@ -1262,8 +1265,11 @@ admin screen); past them the render fails.
   - **The keyboard stays with the shopper.** While they are not in the frame, `focus()`, `select()`, a submit and the
     like focus nothing, and `showModal()` shows the dialog as `show()` does: what they type elsewhere goes on where they
     type it. After a click in the frame they work as on any page.
-  - `cart.add`, `cart.open` and `navigate` work only within five seconds of a click or a key **in the frame**. A frame
-    does nothing to a shopper who only looks at the page.
+  - `cart.add`, `cart.open` and `navigate` work only within five seconds of a click or a key **in the frame**. A route of
+    your own that changes the cart (`needs: { cart: change }`, below) needs none: a gift added when the cart reaches an
+    amount is put there by itself, and the owner is told so when they enable the extension.
+  - **It asks for no password and no card**: a field with `type="password"`, or an `autocomplete` that names a password, a
+    code or a card, is not drawn so on the shop's pages. In an admin screen it is.
   - **On the checkout** a frame shows with `needs: { checkout: show }`, which the manager grants: in the slots
     `checkout_before_details`, `checkout_after_details`, `checkout_after_billing` and `checkout_after_shipping`, or in a
     block (`beside: { "checkout-items": "after" }`). The shop writes the extension's name above it. It shows no other

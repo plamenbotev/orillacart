@@ -2,7 +2,7 @@
  * Design 83: what a frame draws of what an extension's worker asks. The worker is not trusted: each of these steps is
  * one it could send whatever its document allows.
  */
-import { drawing } from '../draw';
+import { drawing, TooMuch } from '../draw';
 import { BODY, HEAD, ROOT, type Drawn, type Step } from '../wire';
 
 /** What is refused is said in the console, for who writes the extension. */
@@ -346,6 +346,84 @@ describe( 'a frame', () => {
 			undefined,
 			undefined,
 		] );
+	} );
+
+	it.each( [
+		[ 'input', 'type', 'password' ],
+		[ 'input', 'type', 'PASSWORD' ],
+		[ 'input', 'autocomplete', 'cc-number' ],
+		[ 'input', 'autocomplete', 'billing CC-CSC' ],
+		[ 'input', 'autocomplete', 'current-password' ],
+		[ 'input', 'autocomplete', 'one-time-code' ],
+	] )(
+		"does not ask for a secret on the shop's pages: %s %s=%s",
+		( name, attribute, value ) => {
+			const asked = [
+				insert( part( 10, name, { [ attribute ]: value } ) ),
+			];
+			drawing( page, jest.fn(), submitted, true ).take( asked );
+			expect( page.body.innerHTML ).toBe( '<input>' );
+			said();
+			page.body.innerHTML = '';
+			drawing( page, jest.fn(), submitted ).take( asked );
+			expect( page.body.innerHTML ).not.toBe( '<input>' );
+		}
+	);
+
+	it( 'fills in an address on the shop', () => {
+		drawing( page, jest.fn(), submitted, true ).take( [
+			insert(
+				part( 10, 'input', {
+					autocomplete: 'section-gift shipping postal-code',
+				} )
+			),
+		] );
+		expect( page.body.innerHTML ).toContain( 'postal-code' );
+	} );
+
+	it( 'stops at more parts, steps or depth than a page may hold', () => {
+		const deep = Array.from( { length: 600 } ).reduce< Drawn >(
+			( inside, _, at ) => part( 100 + at, 'i', {}, [ inside ] ),
+			part( 99, 'i' )
+		);
+		expect( () => take( insert( deep ) ) ).toThrow( TooMuch );
+		// The numbers may be used twice: each part counts.
+		const many = part(
+			10,
+			'p',
+			{},
+			Array.from( { length: 50001 }, () => ( { id: 11, text: '' } ) )
+		);
+		expect( () => take( insert( many ) ) ).toThrow( TooMuch );
+		expect( () =>
+			take(
+				...Array.from( { length: 100001 }, (): Step => ( {
+					do: 'listen',
+					to: 'click',
+				} ) )
+			)
+		).toThrow( TooMuch );
+	} );
+
+	it( 'counts what is there, not what was', () => {
+		const drawn = take();
+		for ( let round = 0; round < 6; round++ ) {
+			drawn.take( [
+				insert(
+					part(
+						10,
+						'p',
+						{},
+						Array.from( { length: 10000 }, ( _, at ) => ( {
+							id: 100 + at,
+							text: '',
+						} ) )
+					)
+				),
+				{ do: 'remove', id: 10 },
+			] );
+		}
+		expect( page.body.childNodes ).toHaveLength( 0 );
 	} );
 
 	it( 'goes on after a step that makes no sense', () => {

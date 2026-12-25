@@ -97,6 +97,36 @@ const INPUT_TYPE = oneOf(
 	)
 );
 
+/**
+ * What a field on the shop's pages may ask the browser to fill in: whatever is not named, a password and a card's
+ * number among it, is the shop's and the payment's to ask for, and is not drawn there.
+ */
+const FILLED_IN = words(
+	'on off name honorific-prefix given-name additional-name family-name honorific-suffix nickname organization organization-title email tel tel-national tel-country-code tel-area-code tel-local url photo bday bday-day bday-month bday-year sex language street-address address-line1 address-line2 address-line3 address-level1 address-level2 address-level3 address-level4 country country-name postal-code home work mobile fax pager shipping billing'
+);
+
+/**
+ * Whether an attribute asks for what an extension's part of the shop's pages may not.
+ *
+ * @param name  The attribute.
+ * @param value Its value.
+ */
+const asksASecret = ( name: string, value: string ): boolean => {
+	const asked = value.toLowerCase().trim();
+	return (
+		( name === 'type' && asked === 'password' ) ||
+		( name === 'autocomplete' &&
+			asked
+				.split( /\s+/ )
+				.some(
+					( token ) =>
+						token !== '' &&
+						! FILLED_IN.includes( token ) &&
+						! token.startsWith( 'section-' )
+				) )
+	);
+};
+
 const PLAYER: Attributes = {
 	...plain( 'controls autoplay loop muted preload playsinline width height' ),
 	src: media,
@@ -254,12 +284,17 @@ export function mayDraw( namespace: string, name: string ): boolean {
  * @param element The element drawn.
  * @param name    The attribute's name.
  * @param value   Its value.
+ * @param onShop  Whether the frame is on a page of the shop, not the admin's.
  */
 export function attributeOf(
 	element: Element,
 	name: string,
-	value: string
+	value: string,
+	onShop = false
 ): [ string, string ] | null {
+	if ( onShop && asksASecret( name.toLowerCase(), value ) ) {
+		return null;
+	}
 	const known = name === 'xlink:href' ? 'href' : name;
 	if ( GLOBAL.has( known ) || NAMED.test( known ) ) {
 		return [ known, value ];

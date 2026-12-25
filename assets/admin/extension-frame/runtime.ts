@@ -3,7 +3,7 @@
  * which has no window, no document and no address to move, draws what the worker asks and the list allows, tells it
  * what the visitor does, and passes its calls to the shop's page, which checks and answers them.
  */
-import { drawing, type Drawing } from './draw';
+import { drawing, TooMuch, type Drawing } from './draw';
 import { watching } from './embeds';
 import { acts, hearing } from './events';
 import {
@@ -41,6 +41,8 @@ type Given = {
 	page?: ShopPage;
 	/** Said when the extension's script does not start. */
 	broken: string;
+	/** Said when it asked for more than a frame may hold, and was stopped. */
+	stopped: string;
 };
 
 /** The calls the worker may pass to the shop's page. */
@@ -55,13 +57,19 @@ const PASSED = [
 	'block.set',
 ];
 
-/** On the shop's pages, those of them that move the shopper or fill their cart: only after they did something here. */
-const AFTER_ACT = [ 'navigate', 'cart.add', 'cart.open' ];
+/** Those of them that move the visitor, open something over the page or fill their cart: only after they did something here. */
+const AFTER_ACT = [ 'navigate', 'media', 'cart.add', 'cart.open' ];
+
+/** Calls on their way at once: past them a call is refused, not kept. */
+const MOST_WAITING = 100;
 
 // The frame's key, taken out of the page first, and a channel of this page's own: the shop's page answers only
 // through it (PLAN 968, 974). The worker is given neither.
 const keyHolder = document.querySelector( `meta[name="${ KEY_META }"]` );
-const key = keyHolder?.getAttribute( 'content' ) ?? '';
+// Beside it, the address of the page the frame is in: its messages go to no other.
+const [ key = '', page = '' ] = (
+	keyHolder?.getAttribute( 'content' ) ?? ''
+).split( ' ' );
 keyHolder?.remove();
 const given = JSON.parse(
 	document.getElementById( 'orillacart-frame' )?.textContent ?? '{}'
@@ -127,7 +135,7 @@ port.onmessage = ( event: MessageEvent ) => {
 // Past the frame around this one, which has no script (enclosed(), channel.ts), to the shop's page.
 window.parent.parent.postMessage(
 	{ source: FROM_FRAME, id: 0, kind: 'hello', payload: null, key },
-	'*',
+	page,
 	[ port2 ]
 );
 
@@ -247,7 +255,8 @@ const tell = ( message: ToWorker, transfer: Transferable[] = [] ): void =>
 const drawn: Drawing = drawing(
 	document,
 	( type ) => heard.listen( type ),
-	( form, by ) => heard.submit( form, by )
+	( form, by ) => heard.submit( form, by ),
+	Boolean( given.page )
 );
 const heard = hearing(
 	document,
@@ -330,6 +339,21 @@ function pass( id: number, request: Request ): void {
 	post( { ...request, source: FROM_FRAME, id: mine } );
 }
 
+/**
+ * A line of the shop's in the frame.
+ *
+ * @param text  What it says.
+ * @param alone Whether what the extension drew goes.
+ */
+function say( text: string, alone = true ): void {
+	const line = document.createElement( 'p' );
+	line.textContent = text;
+	if ( alone ) {
+		document.body.replaceChildren();
+	}
+	document.body.appendChild( line );
+}
+
 worker.onmessage = ( event: MessageEvent ) => {
 	begun = true;
 	const message = event.data as Partial<
@@ -337,7 +361,15 @@ worker.onmessage = ( event: MessageEvent ) => {
 			Extract< FromWorker, { steps: unknown } >
 	> | null;
 	if ( Array.isArray( message?.steps ) ) {
-		drawn.take( message.steps );
+		try {
+			drawn.take( message.steps );
+		} catch ( error ) {
+			if ( ! ( error instanceof TooMuch ) ) {
+				throw error;
+			}
+			worker.terminate();
+			say( given.stopped );
+		}
 		embeds();
 		return;
 	}
@@ -350,13 +382,14 @@ worker.onmessage = ( event: MessageEvent ) => {
 			if ( ! PASSED.includes( request.kind ) ) {
 				throw new Error( 'Unknown call.' );
 			}
-			if (
-				given.page &&
-				AFTER_ACT.includes( request.kind ) &&
-				! acted()
-			) {
+			if ( waiting.size >= MOST_WAITING ) {
 				throw new Error(
-					'A frame does this only right after the shopper clicks or types in it.'
+					'Too many calls are waiting for their answers.'
+				);
+			}
+			if ( AFTER_ACT.includes( request.kind ) && ! acted() ) {
+				throw new Error(
+					'A frame does this only right after a click or a key in it.'
 				);
 			}
 			pass( ask, {
@@ -376,8 +409,6 @@ worker.onmessage = ( event: MessageEvent ) => {
 // A script with a mistake in its writing runs nothing at all, the screen's HTML included: say so in its place.
 worker.onerror = ( event ) => {
 	if ( ! begun ) {
-		const line = document.createElement( 'p' );
-		line.textContent = `${ given.broken } ${ event.message ?? '' }`;
-		document.body.appendChild( line );
+		say( `${ given.broken } ${ event.message ?? '' }`, false );
 	}
 };

@@ -99,8 +99,8 @@ function choicesOf( data: PreviewableViews ): Choice[] {
  * A view in its sandboxed frame, with what the frame says under it.
  *
  * @param props
- * @param props.page  The frame's document.
- * @param props.width How wide it is shown.
+ * @param props.page     The frame's document.
+ * @param props.width    How wide it is shown.
  * @param props.onEscape Closes the dialog around it.
  */
 function Shown( {

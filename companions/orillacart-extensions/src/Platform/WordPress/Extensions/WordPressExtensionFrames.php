@@ -325,6 +325,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
             'screen' => $html,
             'worker' => $worker,
             'broken' => __('The extension’s script has a mistake and did not start:', 'orillacart-extensions'),
+            'stopped' => __('This part of the page asked for more than it may hold and was stopped.', 'orillacart-extensions'),
         ];
 
         return '<!doctype html><html lang="' . esc_attr(get_bloginfo('language')) . '"><head><meta charset="utf-8">'

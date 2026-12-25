@@ -64,11 +64,11 @@ const OPENING = new RegExp(
  * own <html> and <head>, or leaves out (PLAN 976).
  *
  * @param html The page.
- * @param key  Its key.
+ * @param key  Its key, which the address its messages go to stands beside: this page's.
  */
 export function withKey( html: string, key: string ): string {
 	const opening = OPENING.exec( html )?.[ 0 ] ?? '';
-	return `${ opening }<meta name="${ KEY_META }" content="${ key }">${ html.slice(
+	return `${ opening }<meta name="${ KEY_META }" content="${ key } ${ window.location.origin }">${ html.slice(
 		opening.length
 	) }`;
 }

@@ -44,7 +44,7 @@ final readonly class PermissionWords
             $permission === 'customers:create' => $this->words->text('it makes customer accounts'),
             $permission === 'prices:change' => $this->words->text('it changes what customers pay: prices, discounts or fees, down to nothing'),
             $permission === 'payments:take' => $this->words->text('it takes customers’ payments, and says which orders are paid'),
-            $permission === 'cart:change' => $this->words->text('it reads a shopper’s cart, and adds, changes and removes items in it at the shop’s prices'),
+            $permission === 'cart:change' => $this->words->text('it reads a shopper’s cart, and adds, changes and removes items in it at the shop’s prices, by itself too, without a click'),
             $permission === 'checkout:show' => $this->words->text('it shows parts of its own on the checkout, under its name; they cannot read what customers type into the shop’s form'),
             $permission === 'email:send' => $this->words->text('it sends emails from the shop’s address'),
             $permission === 'assets:serve' => $this->words->text('it runs scripts of its own in visitors’ browsers, in frames apart from the shop’s pages'),

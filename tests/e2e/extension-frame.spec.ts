@@ -36,6 +36,12 @@ admin_page "/" { title: "framed", template: "screen.html", assets: ["screen.js"]
 		html: '<p>Shown</p>',
 		js: 'let x = ;',
 	},
+	endless: {
+		ocs: 'admin_page "/" { title: "endless", template: "screen.html", assets: ["screen.js"] } fn(request) { return {} }',
+		html: '<p>Shown</p>',
+		// More and more, past the stand-in's own page: what the window must stop by itself.
+		js: 'let at = 9000; const more = () => { postMessage({ steps: [{ do: "insert", into: 1, at: 0, node: { id: at++, name: "p", attributes: [], values: [], children: Array.from({ length: 9000 }, () => ({ id: at++, text: "" })) } }] }); setTimeout(more, 20); }; orillacart.media({}).catch((e) => orillacart.notice(e.message)).then(more);',
+	},
 	leaving: {
 		ocs: 'admin_page "/" { title: "leaving", template: "screen.html", assets: ["screen.js"] } fn(request) { return {} }',
 		html: '<p id="x-leaving-in">In place</p>',
@@ -206,6 +212,20 @@ test( 'a script with a mistake in it says so', async ( { admin, page } ) => {
 	await expect( framed( page ).locator( 'body' ) ).toContainText(
 		'did not start: '
 	);
+} );
+
+test( 'a script that draws without end is stopped, and none opens the media library by itself', async ( {
+	admin,
+	page,
+} ) => {
+	await admin.visitAdminPage( 'admin.php', 'page=orillacart-x-endless' );
+	await expect( framed( page ).locator( 'body' ) ).toHaveText(
+		'This part of the page asked for more than it may hold and was stopped.'
+	);
+	await expect(
+		page.locator( '.notice' ).filter( { hasText: 'only right after' } )
+	).toBeVisible();
+	await expect( page.locator( '.media-modal' ) ).toHaveCount( 0 );
 } );
 
 test( 'a worker finds no way out of its frame', async ( { admin, page } ) => {

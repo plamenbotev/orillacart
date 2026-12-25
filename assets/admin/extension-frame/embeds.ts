@@ -90,7 +90,7 @@ export function placing(
 	hosts: string[],
 	forms: string[] = []
 ) {
-	/** The page each frame was given: set again it would load again. */
+	/** What each frame shows, its address and its title: set again it would load again. */
 	const given = new WeakMap< HTMLIFrameElement, string >();
 	const shown = new Map< number, HTMLIFrameElement >();
 	let area: HTMLElement | null = null;
@@ -129,9 +129,9 @@ export function placing(
 			shown.set( embed.id, frame );
 		}
 		const title = String( embed.title );
-		const page = around( src, title, hosts );
-		if ( given.get( frame ) !== page ) {
-			given.set( frame, page );
+		const shows = `${ src } ${ title }`;
+		if ( given.get( frame ) !== shows ) {
+			given.set( frame, shows );
 			frame.title = title;
 			frame.setAttribute(
 				'sandbox',
@@ -142,7 +142,7 @@ export function placing(
 						: ''
 				}`
 			);
-			frame.srcdoc = page;
+			frame.srcdoc = around( src, title, hosts );
 		}
 		for ( const [ side, value ] of [
 			[ 'left', embed.x ],

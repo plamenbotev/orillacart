@@ -113,7 +113,13 @@ function notice( frame: Frame, text: string, tone: string ): void {
 	close.className = 'notice-dismiss';
 	close.addEventListener( 'click', () => box.remove() );
 	box.appendChild( close );
-	frame.element.parentElement?.insertBefore( box, frame.element );
+	// One for a frame, the last it said: they would push the screen out of sight.
+	const last = frame.element.previousElementSibling;
+	if ( last instanceof HTMLElement && last.dataset.orillacartFrameNotice ) {
+		last.remove();
+	}
+	box.dataset.orillacartFrameNotice = '1';
+	frame.element.before( box );
 }
 
 type MediaFrame = {
