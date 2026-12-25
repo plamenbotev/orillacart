@@ -2032,7 +2032,11 @@ test "both parcels are listed" { example: "two-parcels" } fn() {
   `url` ending in `*` is any that starts so, and one without a `?` is of any query. `query`, `headers`, `json`,
   `form` and `body` are compared when written: of a map the fields written, with others beside them; a list whole. So an
   example checks what the extension sends, not only what it does with the answer.
-- Entries of the same request answer in their order, and the last one repeats: "pending", then "delivered".
+- Entries for the same request answer in order, and the last answer repeats. Changing the order of object fields or
+  writing `2.0` for `2` in JSON keeps the same sequence. Integer IDs in a query or JSON body are compared exactly.
+  Changing the order of items in a list gives a different request.
+- To require the JSON value `null`, write `"json": null`. A missing, empty or malformed body fails that check.
+  Leave out `json` to skip the JSON check.
 - A request nothing answers fails the test, with the nearest entry and what differs. An answer nobody asked for is
   listed in the result's `unused` and fails nothing.
 - `shows` lists views to draw: `{ "kind": "site_block", "name": "tracking", "settings": { "count": 3 } }`. A block takes
