@@ -4,6 +4,7 @@
  * through which alone it is answered. A page the frame moves itself to has no key, and the channel closes with the
  * page that opened it. What a call may do is each side's to say (host.ts, shop.ts).
  */
+import { LARGEST_CALL, within } from './bounds';
 import { placing } from './embeds';
 import {
 	FROM_FRAME,
@@ -301,6 +302,17 @@ function handle(
 	if ( message.kind === 'hello' ) {
 		return;
 	}
+	const reply = ( body: Omit< HostMessage, 'source' | 'id' > ): void => {
+		port.postMessage( { ...body, source: FROM_HOST, id: message.id } );
+	};
+	// Before anything reads it: every call after this may write what it was sent as text.
+	if ( ! within( message.payload, LARGEST_CALL ) ) {
+		reply( {
+			ok: false,
+			error: `A frame sends lists, plain objects, texts and numbers, at most ${ LARGEST_CALL } characters and parts at once.`,
+		} );
+		return;
+	}
 	if ( message.kind === 'height' ) {
 		const height = Number( message.payload );
 		if ( Number.isFinite( height ) && height > 0 ) {
@@ -318,9 +330,6 @@ function handle(
 		placed.get( frame )?.take( message.payload );
 		return;
 	}
-	const reply = ( body: Omit< HostMessage, 'source' | 'id' > ): void => {
-		port.postMessage( { ...body, source: FROM_HOST, id: message.id } );
-	};
 	if ( message.kind === 'failed' ) {
 		fail( frame, message.payload );
 		return;

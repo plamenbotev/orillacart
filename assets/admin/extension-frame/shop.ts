@@ -4,6 +4,7 @@
  * adds to the cart as the shop's own buttons do, opens only pages of the site, and its notices are text. What moves
  * the shopper or fills their cart waits for something they did in the frame, which its window tells (runtime.ts).
  */
+import { within } from './bounds';
 import {
 	attach,
 	failuresOf,
@@ -192,12 +193,9 @@ const TOLD_WITHIN = 1000;
  * @param data      What it says, as JSON has it.
  */
 function passOn( from: Framed, extension: string, data: unknown ): number {
-	const text = JSON.stringify( data ?? null );
 	const own = attached.get( from );
-	if ( ! own || text.length > LONGEST_TOLD ) {
-		throw new Error(
-			`A frame tells the others at most ${ LONGEST_TOLD } characters at once.`
-		);
+	if ( ! own ) {
+		return 0;
 	}
 	if ( Date.now() - own.since > TOLD_WITHIN ) {
 		own.since = Date.now();
@@ -206,6 +204,14 @@ function passOn( from: Framed, extension: string, data: unknown ): number {
 	if ( ++own.told > MOST_TOLD ) {
 		throw new Error(
 			`A frame tells the others at most ${ MOST_TOLD } things a second.`
+		);
+	}
+	const text = within( data, LONGEST_TOLD )
+		? JSON.stringify( data ?? null )
+		: '';
+	if ( text === '' || text.length > LONGEST_TOLD ) {
+		throw new Error(
+			`A frame tells the others at most ${ LONGEST_TOLD } characters at once.`
 		);
 	}
 	const others = Array.from( attached ).filter(

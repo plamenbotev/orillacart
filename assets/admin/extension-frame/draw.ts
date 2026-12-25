@@ -60,12 +60,100 @@ export function withoutKeyboard< T >( page: Document, work: () => T ): T {
 	}
 }
 
+const called = ( on: Element, name: string, given: unknown[] ): unknown =>
+	( on as unknown as Record< string, ( ...args: unknown[] ) => unknown > )[
+		name
+	]?.( ...given );
+
+/** How far a box has to turn to show a part of it: `before` and `after` are how far the part's ends are from its own. */
+const TURNS: Record<
+	'start' | 'center' | 'end' | 'nearest',
+	( before: number, after: number ) => number
+> = {
+	start: ( before ) => before,
+	center: ( before, after ) => ( before + after ) / 2,
+	end: ( _, after ) => after,
+	// The least that shows it; none where it is seen, or fills the box.
+	nearest: ( before, after ) => {
+		if ( before < 0 && after < 0 ) {
+			return Math.max( before, after );
+		}
+		return before > 0 && after > 0 ? Math.min( before, after ) : 0;
+	},
+};
+
+const turnTo = ( where: unknown, otherwise: keyof typeof TURNS ) =>
+	TURNS[
+		Object.hasOwn( TURNS, String( where ) )
+			? ( where as keyof typeof TURNS )
+			: otherwise
+	];
+
+/**
+ * scrollIntoView() that turns the boxes of the frame and never the page around it.
+ *
+ * @param on    The element to show.
+ * @param given What was passed to scrollIntoView().
+ */
+function showInFrame( on: Element, given: unknown ): void {
+	const asked = ( given && typeof given === 'object' ? given : {} ) as {
+		block?: unknown;
+		inline?: unknown;
+		behavior?: unknown;
+	};
+	const block = given === false ? 'end' : asked.block;
+	const behavior = asked.behavior === 'smooth' ? 'smooth' : 'auto';
+	for ( let box = on.parentElement; box; box = box.parentElement ) {
+		const part = on.getBoundingClientRect();
+		const { left, top } =
+			box === box.ownerDocument.documentElement
+				? { left: 0, top: 0 }
+				: box.getBoundingClientRect();
+		const above = part.top - top - box.clientTop;
+		const aside = part.left - left - box.clientLeft;
+		box.scrollBy( {
+			top: turnTo( block, 'start' )(
+				above,
+				above + part.height - box.clientHeight
+			),
+			left: turnTo( asked.inline, 'nearest' )(
+				aside,
+				aside + part.width - box.clientWidth
+			),
+			behavior,
+		} );
+	}
+}
+
+/**
+ * A call the visitor did not just ask for: it does what it does in the frame, and the page around the frame, on the
+ * checkout too, stays where they are reading.
+ *
+ * @param on    The element.
+ * @param name  The method, one of the list.
+ * @param given What it is passed.
+ */
+function inPlace( on: Element, name: string, given: unknown[] ): unknown {
+	switch ( name ) {
+		case 'scrollIntoView':
+			return showInFrame( on, given[ 0 ] );
+		case 'focus':
+			return called( on, name, [ { preventScroll: true } ] );
+		// The browser takes the visitor to the field with a mistake: without them it is only checked.
+		case 'reportValidity':
+			return called( on, 'checkValidity', [] );
+		default:
+			return called( on, name, given );
+	}
+}
+
 export function drawing(
 	page: Document,
 	onListen: ( type: string ) => void,
 	onSubmit: ( form: HTMLFormElement, by: number | null ) => void,
 	onShop = false,
-	onAsk: ( asked: Asked ) => void = () => undefined
+	onAsk: ( asked: Asked ) => void = () => undefined,
+	acted: () => boolean = () => true
 ): Drawing {
 	const nodes = new Map< number, Node >();
 	const ids = new WeakMap< Node, number >();
@@ -266,12 +354,9 @@ export function drawing(
 						return;
 					}
 					const answer = withoutKeyboard( page, () =>
-						(
-							on as unknown as Record<
-								string,
-								( ...args: unknown[] ) => unknown
-							>
-						 )[ asked.name ]?.( ...asked.with )
+						acted()
+							? called( on, asked.name, asked.with )
+							: inPlace( on, asked.name, asked.with )
 					);
 					// play() answers later, and is refused before the visitor's first click.
 					if ( answer instanceof Promise ) {

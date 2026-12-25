@@ -108,6 +108,7 @@ window.addEventListener('orillacart:cart-changed', () => { heard += 1; said.text
 const reaching = setInterval(() => {
   const note = document.querySelector('input');
   note.focus();
+  note.scrollIntoView();
   note.select();
   document.querySelector('label').click();
   document.querySelector('form').requestSubmit();
@@ -502,6 +503,10 @@ test( 'a frame let on the checkout changes the cart, never takes the keyboard, a
 		await expect( framed( page ).locator( '#said' ) ).toHaveText(
 			/Quiet|heard/
 		);
+		// Nor does it bring the page to itself, however often it asks to be seen.
+		await page.evaluate( () => window.scrollTo( 0, 0 ) );
+		await page.waitForTimeout( 500 );
+		expect( await page.evaluate( () => window.scrollY ) ).toBe( 0 );
 		await email.click();
 		await page.keyboard.type( 'ada@example.com', { delay: 60 } );
 		await expect( email ).toHaveValue( 'ada@example.com' );

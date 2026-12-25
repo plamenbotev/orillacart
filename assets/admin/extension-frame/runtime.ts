@@ -385,7 +385,8 @@ const drawn: Drawing = drawing(
 		} else {
 			lies.unwatch( asked.by, asked.id );
 		}
-	}
+	},
+	acted
 );
 const lies = layout(
 	document,

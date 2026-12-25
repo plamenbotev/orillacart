@@ -445,4 +445,58 @@ describe( 'a frame', () => {
 		expect( page.body.innerHTML ).toBe( '<p></p>' );
 		said();
 	} );
+
+	it( 'moves the page around it only after an act of the visitor', () => {
+		const field = part( 11, 'input', { required: '' } );
+		const box = part( 10, 'form', {}, [ field ] );
+		const ask = ( name: string, given: unknown[] = [] ): Step => ( {
+			do: 'call',
+			id: 11,
+			name,
+			with: given,
+		} );
+		const moves = jest.fn();
+		const turned = jest.fn();
+		const reports = jest.fn();
+		Object.assign( Element.prototype, {
+			scrollIntoView: moves,
+			scrollBy: turned,
+		} );
+		jest.spyOn(
+			HTMLInputElement.prototype,
+			'reportValidity'
+		).mockImplementation( reports );
+		const focus = jest.spyOn( HTMLElement.prototype, 'focus' );
+		let acted = false;
+		const drawn = drawing(
+			page,
+			jest.fn(),
+			submitted,
+			true,
+			undefined,
+			() => acted
+		);
+		const steps = [
+			ask( 'scrollIntoView', [ { inline: 'center' } ] ),
+			ask( 'focus' ),
+			ask( 'reportValidity' ),
+		];
+		drawn.take( [ insert( box ), ...steps ] );
+		expect( moves ).not.toHaveBeenCalled();
+		expect( reports ).not.toHaveBeenCalled();
+		// The form, the body and the frame's page.
+		expect( turned ).toHaveBeenCalledTimes( 3 );
+		expect( focus ).toHaveBeenLastCalledWith( { preventScroll: true } );
+
+		acted = true;
+		drawn.take( steps );
+		expect( moves ).toHaveBeenCalledWith( { inline: 'center' } );
+		expect( reports ).toHaveBeenCalledTimes( 1 );
+		expect( focus ).toHaveBeenLastCalledWith();
+		for ( const name of [ 'scrollIntoView', 'scrollBy' ] ) {
+			delete (
+				Element.prototype as unknown as Record< string, unknown >
+			 )[ name ];
+		}
+	} );
 } );

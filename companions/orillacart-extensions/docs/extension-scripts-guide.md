@@ -1135,7 +1135,8 @@ What a screen may show, in its template and from its scripts:
   [reference](../../../docs/extension-scripts.md#in-a-frame), taken from the list the frame itself goes by.
 - **`navigate()`, `media()`, `copy()` and `save()`** work within five seconds of a click or a key in the screen, not as it opens.
 - **There is an end to it**: 50,000 parts on the screen at once, 500 deep, and 100 calls waiting for their answers. A script
-  that draws more is stopped, and its place says so. `notice()` shows the last thing said, one at a time.
+  that draws more is stopped, and its place says so. One call sends lists, plain objects, texts, numbers and dates,
+  two million parts and characters at most. `notice()` shows the last thing said, one at a time.
 - **No other address**: `eval`, `import()`, `importScripts()` and a script the screen does not name are refused.
   Pictures, styles and fonts load from the site and its uploads.
 
@@ -1326,6 +1327,9 @@ admin screen); past them the render fails.
   - **The keyboard stays with the shopper.** While they are not in the frame, `focus()`, `select()`, a submit and the
     like focus nothing, and `showModal()` shows the dialog as `show()` does: what they type elsewhere goes on where they
     type it. After a click in the frame they work as on any page.
+  - **The page stays where the shopper reads.** Without a click or a key in the frame in the last five seconds,
+    `scrollIntoView()` turns only the boxes in the frame (a carousel goes on by itself), `focus()` scrolls nothing, and
+    `reportValidity()` only checks. A finger that scrolls past the frame is no click.
   - `cart.add`, `cart.open`, `navigate`, `copy` and `save` work only within five seconds of a click or a key **in the frame**. A route of
     your own that changes the cart (`needs: { cart: change }`, below) needs none: a gift added when the cart reaches an
     amount is put there by itself, and the owner is told so when they enable the extension.

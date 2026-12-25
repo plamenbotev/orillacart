@@ -237,6 +237,12 @@ the examples, the guide and the book's script course.
 - **The frame's window says whether the shopper acted.** Adding to the cart, opening it and leaving the page need a
   click or a key in the frame within five seconds. The page's own measure (`navigator.userActivation`) counts a click
   anywhere on it, so the frame's window, which runs only the shop's script, keeps the time of the browser's own events.
+  They are the ones a browser takes for an act: a finger that comes down to scroll the page is none, nor is Escape.
+  Without one, `scrollIntoView()` turns only the boxes in the frame, `focus()` scrolls nothing and `reportValidity()`
+  only checks: the page around the frame stays where the shopper reads.
+- **What a frame sends is walked first** (`bounds.ts`), each part counted every time it is named, and refused past two
+  million parts and characters. A list that names another twice is small on the way and without end as text, which the
+  page would write on the thread the shopper's clicks wait for.
 - **The storefront's bridge calls the extension's routes as whoever is looking**, staff included, as the admin's
   does: each route declares and checks who may call it. The answer to `cart.add` is how many items the cart holds, not
   what they are.

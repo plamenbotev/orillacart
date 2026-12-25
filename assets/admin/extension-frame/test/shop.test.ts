@@ -393,3 +393,19 @@ it( "takes no script's event for something the shopper did", () => {
 	);
 	expect( acted() ).toBe( false );
 } );
+
+it( 'takes a tap and a key for an act, not a finger that comes down to scroll', () => {
+	const heard: Record< string, ( event: unknown ) => void > = {};
+	const acted = acts( {
+		addEventListener: ( type: string, hears: () => void ) => {
+			heard[ type ] = hears;
+		},
+	} as unknown as Window );
+	const happens = ( type: string, more: object ) =>
+		heard[ type ]?.( { type, isTrusted: true, ...more } );
+	happens( 'pointerdown', { pointerType: 'touch' } );
+	happens( 'keydown', { key: 'Escape' } );
+	expect( acted() ).toBe( false );
+	happens( 'pointerup', { pointerType: 'touch' } );
+	expect( acted() ).toBe( true );
+} );
