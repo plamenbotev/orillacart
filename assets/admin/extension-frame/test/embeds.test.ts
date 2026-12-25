@@ -2,7 +2,7 @@
  * Design 83: the other sites an extension's frame shows, placed by the page around it. That a player runs there, and
  * stays over its place, is the browser test's.
  */
-import { embedUrl, placing, type Embed } from '../embeds';
+import { around, embedUrl, placing, type Embed } from '../embeds';
 
 const HOSTS = [ 'player.example' ];
 
@@ -60,7 +60,7 @@ it( "never shows the shop's own site", () => {
 it( 'places the film where the frame says, and cuts off what reaches past it', () => {
 	placing( element, HOSTS ).take( [ FILM ] );
 	const [ film ] = others();
-	expect( film?.src ).toBe( FILM.src );
+	expect( film?.srcdoc ).toBe( around( FILM.src, 'Film', HOSTS ) );
 	expect( film?.title ).toBe( 'Film' );
 	expect( film?.style ).toMatchObject( {
 		left: '10px',
@@ -69,7 +69,40 @@ it( 'places the film where the frame says, and cuts off what reaches past it', (
 		height: '200px',
 	} );
 	expect( film?.parentElement?.style.overflow ).toBe( 'hidden' );
-	expect( film?.getAttribute( 'sandbox' ) ).not.toContain( 'top-navigation' );
+	expect( film?.getAttribute( 'sandbox' ) ).toBe(
+		'allow-scripts allow-same-origin allow-presentation'
+	);
+} );
+
+it( 'keeps a site where it was granted, wherever its own page goes, and takes nothing of its address for markup', () => {
+	const src = 'https://player.example/film?a="><script>x</script>';
+	const page = new DOMParser().parseFromString(
+		around( src, '"><b>', [ 'player.example', 'cdn.example' ] ),
+		'text/html'
+	);
+	expect(
+		page.querySelector( 'meta[http-equiv]' )?.getAttribute( 'content' )
+	).toBe(
+		"default-src 'none'; style-src 'unsafe-inline'; frame-src https://player.example https://cdn.example"
+	);
+	expect( page.body.children ).toHaveLength( 1 );
+	expect( page.querySelector( 'iframe' )?.getAttribute( 'src' ) ).toBe( src );
+	expect( page.querySelectorAll( 'script, b' ) ).toHaveLength( 0 );
+} );
+
+it( 'lets only a site granted so send forms and open windows', () => {
+	placing(
+		element,
+		[ 'player.example', 'book.example' ],
+		[ 'book.example' ]
+	).take( [ FILM, { ...FILM, id: 2, src: 'https://book.example/' } ] );
+	expect(
+		others().map( ( one ) =>
+			/allow-forms allow-popups/.test(
+				one.getAttribute( 'sandbox' ) ?? ''
+			)
+		)
+	).toEqual( [ false, true ] );
 } );
 
 it( 'moves a film without loading it again, hides it, and takes it away', () => {

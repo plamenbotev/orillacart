@@ -50,6 +50,7 @@ final readonly class PermissionWords
             $permission === 'assets:serve' => $this->words->text('it runs scripts of its own in visitors’ browsers, in frames apart from the shop’s pages'),
             $permission === 'http' && $hosts !== [] => $this->words->text('it may send data to these sites, and no other: %s', [implode(', ', $hosts)]),
             $permission === 'http' => $this->words->text('it sends requests to other sites'),
+            str_starts_with($permission, 'embed_forms:') => $this->words->text('the pages it shows of this site may also send forms and open windows, as a sign-in or a booking does'),
             str_starts_with($permission, 'embed:') => $this->words->text('it shows pages, pictures and videos of this site and links to it, in your shop and its emails; the site learns your visitors’ network addresses'),
             default => null,
         };

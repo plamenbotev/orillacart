@@ -30,6 +30,8 @@ export type Framed = {
 	greet?: () => FromPage;
 	/** Called once the frame said hello. */
 	greeted?: () => void;
+	/** Called when Escape is pressed in the frame, where the page hears no key. */
+	escaped?: () => void;
 };
 
 /** The frames answered, each with the key its page was given. */
@@ -278,6 +280,10 @@ function handle(
 		}
 		return;
 	}
+	if ( message.kind === 'escape' ) {
+		frame.escaped?.();
+		return;
+	}
 	if ( message.kind === 'embeds' ) {
 		placed.get( frame )?.take( message.payload );
 		return;
@@ -294,6 +300,9 @@ function handle(
 			} )
 	);
 }
+
+const hosts = ( written = '' ): string[] =>
+	written.split( ' ' ).filter( Boolean );
 
 let listening = false;
 
@@ -316,9 +325,8 @@ export function attach( frame: Framed ): () => void {
 		frame,
 		placing(
 			frame.element,
-			( frame.element.dataset.embeds ?? '' )
-				.split( ' ' )
-				.filter( Boolean )
+			hosts( frame.element.dataset.embeds ),
+			hosts( frame.element.dataset.embedForms )
 		)
 	);
 	frames.set( frame, key );

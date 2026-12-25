@@ -21,6 +21,7 @@ const FILM = `
 <div id="list" style="height:300px;overflow:auto">
   <p style="height:40px;margin:0">A film</p>
   <iframe id="film" title="The film" src="https://player.example/film" width="320" height="180"></iframe>
+  <iframe id="leaving" title="Leaving" src="https://player.example/leaving" width="320" height="20"></iframe>
   <iframe title="Another" src="https://other.example/film" width="320" height="180"></iframe>
   <div style="height:900px"></div>
 </div>
@@ -68,6 +69,17 @@ document.getElementById('wrap').addEventListener('click', async (event) => {
   document.getElementById('items').textContent = answer.ok ? 'items ' + answer.data.items : answer.message;
 });
 window.addEventListener('orillacart:cart-changed', () => { heard += 1; said.textContent = 'heard ' + heard; });
+// It reaches for the keyboard every way it has, until the shopper comes to it.
+const reaching = setInterval(() => {
+  const note = document.querySelector('input');
+  note.focus();
+  note.select();
+  document.querySelector('label').click();
+  document.querySelector('form').requestSubmit();
+  document.querySelector('dialog').showModal();
+  document.querySelector('dialog').close();
+}, 50);
+said.addEventListener('click', () => clearInterval(reaching));
 `;
 
 const FRAME = 'iframe[data-orillacart-frame]';
@@ -228,7 +240,7 @@ test( 'no frame shows beside a checkout', async ( { page } ) => {
 	await expect( page.locator( FRAME ) ).toHaveCount( 0 );
 } );
 
-test( 'a frame let on the checkout changes the cart, and the summary follows without a word typed lost', async ( {
+test( 'a frame let on the checkout changes the cart, never takes the keyboard, and the summary follows without a word typed lost', async ( {
 	page,
 	requestUtils,
 } ) => {
@@ -241,7 +253,7 @@ test( 'a frame let on the checkout changes the cart, and the summary follows wit
 			files: {
 				'main.ocs': WRAPS.replace( 'LAMP', String( shop.lamp ) ),
 				'templates/wrap.html':
-					'<p id="said">Quiet</p><p id="items">None</p><button id="wrap" data-id="{{ id }}">One more</button><input aria-label="Note">',
+					'<p id="said">Quiet</p><p id="items">None</p><button id="wrap" data-id="{{ id }}">One more</button><label for="note">Note</label><input id="note"><form><input aria-label="Needed" required></form><dialog>Look</dialog>',
 				'assets/wrap.js': WRAPS_CODE,
 			},
 		},
@@ -263,10 +275,16 @@ test( 'a frame let on the checkout changes the cart, and the summary follows wit
 		const total = page.locator( '.orillacart-total' ).last();
 		const before = await total.innerText();
 		const email = page.locator( '[name="email"]' );
-		await email.fill( 'ada@example.com' );
-
 		await page.locator( FRAME ).scrollIntoViewIfNeeded();
+		await expect( framed( page ).locator( '#said' ) ).toHaveText(
+			/Quiet|heard/
+		);
+		await email.click();
+		await page.keyboard.type( 'ada@example.com', { delay: 60 } );
+		await expect( email ).toHaveValue( 'ada@example.com' );
+
 		const frame = framed( page );
+		await frame.locator( '#said' ).click();
 		await frame.getByLabel( 'Note' ).fill( 'To Bo' );
 		await frame.getByRole( 'button', { name: 'One more' } ).click();
 		await expect( frame.locator( '#items' ) ).toHaveText( 'items 2' );
@@ -314,9 +332,20 @@ test( 'an extension shows a player and a picture of a site it was granted, and o
 	page,
 } ) => {
 	const asked: string[] = [];
+	const referred: Array< string | undefined > = [];
 	// No outside site is asked: these stand for them.
 	await page.route( /^https:\/\/(player|other)\.example\//, ( route ) => {
 		asked.push( route.request().url() );
+		if ( route.request().url().endsWith( '/leaving' ) ) {
+			// A site granted sends its frame on to one that was not, and opens a window.
+			return route.fulfill( {
+				contentType: 'text/html',
+				body: '<body><script>window.open("https://other.example/window"); location.href = "https://other.example/away";</script>',
+			} );
+		}
+		if ( route.request().url().endsWith( '/film' ) ) {
+			referred.push( route.request().headers().referer );
+		}
 		return route.request().url().endsWith( '.svg' )
 			? route.fulfill( {
 					contentType: 'image/svg+xml',
@@ -334,7 +363,10 @@ test( 'an extension shows a player and a picture of a site it was granted, and o
 	const place = frame.locator( '#film' );
 	const player = page.locator( 'iframe[title="The film"]' );
 	await expect(
-		page.frameLocator( 'iframe[title="The film"]' ).locator( 'body' )
+		page
+			.frameLocator( 'iframe[title="The film"]' )
+			.frameLocator( 'iframe' )
+			.locator( 'body' )
 	).toContainText( 'kept held' );
 
 	const apart = async () => {
@@ -368,8 +400,11 @@ test( 'an extension shows a player and a picture of a site it was granted, and o
 	await frame.getByRole( 'button', { name: 'End' } ).click();
 	await expect( player ).toHaveCount( 0 );
 	expect( page.url() ).toBe( address );
+	// A player that starts only for a page that says which site it is on is told.
+	expect( referred ).toEqual( [ `${ new URL( address ).origin }/` ] );
 	expect( asked.sort() ).toEqual( [
 		'https://player.example/film',
+		'https://player.example/leaving',
 		'https://player.example/tile.svg',
 	] );
 } );

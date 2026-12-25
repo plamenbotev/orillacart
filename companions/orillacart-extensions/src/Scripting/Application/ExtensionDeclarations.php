@@ -80,7 +80,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
      */
     public const string HOST = '(?=.{1,253}\z)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}\z';
 
-    /** What `needs` may ask for: each area with its levels; http and embed a list of hosts. */
+    /** What `needs` may ask for: each area with its levels; http, embed and embed_forms a list of hosts. */
     private const array NEEDS = [
         'orders' => ['read', 'write', 'create'],
         'products' => ['read', 'write', 'publish'],
@@ -93,6 +93,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'assets' => ['serve'],
         'http' => null,
         'embed' => null,
+        'embed_forms' => null,
     ];
 
     private const array SIDES = ['before', 'after'];

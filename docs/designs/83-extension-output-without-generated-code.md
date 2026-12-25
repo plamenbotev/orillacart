@@ -273,6 +273,9 @@ and no other.
   of OpenStreetMap and Google show there, but YouTube's player stays black and Vimeo's does not start; placed by the
   page, YouTube's plays. The developer writes a plain `<iframe>` and does not see this.
 - It never holds the shop's own site, runs as its own site, and cannot move the shop's page.
+- **It stays on the granted hosts** (2026-12-25). Each stands in a page of the shop's own with no script, whose
+  `frame-src` names those hosts, so the browser refuses another site at a redirect or when the page moves itself, not only
+  at the first address. It opens no window and sends no form without `embed_forms`, a permission of its own per host.
 - The other site learns the visitor's address, as on any page that shows it; the manager is told so where the host is
   granted. The shop puts no button of its own before it: that would make maps and videos a feature of the shop's
   again. An extension that asks first adds its `<iframe>` after a click.

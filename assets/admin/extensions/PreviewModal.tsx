@@ -101,14 +101,25 @@ function choicesOf( data: PreviewableViews ): Choice[] {
  * @param props
  * @param props.page  The frame's document.
  * @param props.width How wide it is shown.
+ * @param props.onEscape Closes the dialog around it.
  */
-function Shown( { page, width }: { page: string; width: string } ) {
+function Shown( {
+	page,
+	width,
+	onEscape,
+}: {
+	page: string;
+	width: string;
+	onEscape: () => void;
+} ) {
+	const escape = useRef( onEscape );
+	escape.current = onEscape;
 	const frame = useRef< HTMLIFrameElement >( null );
 	const [ said, setSaid ] = useState< Said | null >( null );
 	useEffect( () => {
 		setSaid( null );
 		return frame.current
-			? preview( frame.current, page, setSaid )
+			? preview( frame.current, page, setSaid, () => escape.current() )
 			: undefined;
 	}, [ page ] );
 	return (
@@ -247,7 +258,11 @@ export function PreviewModal( {
 			) }
 			{ ( listed.loading || shown.loading ) && <Spinner /> }
 			{ shown.data !== undefined && view?.html !== '' && (
-				<Shown page={ shown.data.document } width={ width } />
+				<Shown
+					page={ shown.data.document }
+					width={ width }
+					onEscape={ onClose }
+				/>
 			) }
 			{ view?.html === '' && (
 				<>

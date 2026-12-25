@@ -217,6 +217,7 @@ async function answer(
 		case 'hello':
 		case 'height':
 		case 'embeds':
+		case 'escape':
 			return null;
 		case 'block.get':
 			if ( ! frame.block ) {

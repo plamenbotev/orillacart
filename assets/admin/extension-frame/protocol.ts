@@ -99,6 +99,7 @@ export type Request =
 	| { kind: 'cart.open'; payload: null }
 	| { kind: 'height'; payload: number }
 	| { kind: 'embeds'; payload: Embed[] }
+	| { kind: 'escape'; payload: null }
 	| { kind: 'hello'; payload: null };
 
 /**

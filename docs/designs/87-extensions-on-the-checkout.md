@@ -43,7 +43,9 @@ its page.
 ## A frame on the checkout
 
 - **It is the frame of design 83**, no weaker: an origin of its own, no network, no reach into the page. It cannot read
-  the address, the email or the payment fields, and cannot take the keyboard from them.
+  the address, the email or the payment fields, and cannot take the keyboard from them: while the shopper is not in the
+  frame, whatever its worker asks is done with the frame's page `inert`, where the browser can focus nothing, and a modal
+  dialog shows as any other.
 - **`needs: { checkout: show }`**, granted by the manager. Without it the server prints no frame there.
 - **It says whose it is.** The shop writes the extension's name above every frame on the checkout, outside the frame, so
   a form in it is not taken for the shop's.

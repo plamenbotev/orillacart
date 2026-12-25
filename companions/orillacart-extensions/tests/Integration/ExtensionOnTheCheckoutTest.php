@@ -123,6 +123,7 @@ final class ExtensionOnTheCheckoutTest extends RestTestCase
             self::assertMatchesRegularExpression('/<div data-orillacart-stays="[0-9a-f]{16}">/', $html);
             self::assertStringContainsString('data-place="checkout"', $html);
             self::assertStringContainsString('data-embeds=""', $html);
+            self::assertStringNotContainsString('data-embed-forms', $html);
             self::assertStringNotContainsString('maps.example', $html);
             self::assertSame(!$fills, str_contains($html, 'data-cart="closed"'));
             self::assertSame($html, self::frame(), 'the same, so it stays where the page is drawn anew');
@@ -134,6 +135,7 @@ final class ExtensionOnTheCheckoutTest extends RestTestCase
         $html = self::frame();
         self::assertStringContainsString('<iframe', $html);
         self::assertStringContainsString('data-embeds="maps.example"', $html);
+        self::assertSame(\in_array('embed_forms:maps.example', $grant, true), str_contains($html, 'data-embed-forms="maps.example"'));
         self::assertStringNotContainsString('Added by', $html);
         self::assertStringNotContainsString('data-cart', $html, 'there the shopper\'s click is enough');
         wp_delete_post($elsewhere, true);
@@ -144,6 +146,7 @@ final class ExtensionOnTheCheckoutTest extends RestTestCase
     {
         yield 'not granted' => ['assets: serve, embed: ["maps.example"], cart: change', ['assets', 'embed:maps.example', 'cart:change'], false, false];
         yield 'granted' => ['assets: serve, embed: ["maps.example"], checkout: show', ['assets', 'embed:maps.example', 'checkout:show'], true, false];
+        yield 'granted with forms of the site shown' => ['assets: serve, embed: ["maps.example"], embed_forms: ["maps.example"], checkout: show', ['assets', 'embed:maps.example', 'embed_forms:maps.example', 'checkout:show'], true, false];
         yield 'granted with the cart' => ['assets: serve, embed: ["maps.example"], checkout: show, cart: change', ['assets', 'embed:maps.example', 'checkout:show', 'cart:change'], true, true];
     }
 

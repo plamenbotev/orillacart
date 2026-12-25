@@ -41,6 +41,7 @@ final class Language
      * links and pictures of any site: those of the shop's own and of `needs.embed` show, others are left out.
      * 11: `example` on a test, which then runs in the situation of a file of the extension's, examples/<name>.json (design 93).
      * 12: `views.show` in a test: one of the extension's views drawn as the shop draws it, { html, data } (design 93).
+     * 13: `needs: { embed_forms: ["host"] }`, the sites of `embed` whose pages may send forms and open windows (design 83).
      */
-    public const int VERSION = 12;
+    public const int VERSION = 13;
 }

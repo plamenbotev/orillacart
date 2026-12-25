@@ -100,7 +100,11 @@ final class PackageRoutesTest extends TestCase
     {
         $permissions = [];
         foreach (array_keys(ScriptReference::PERMISSIONS) as $permission) {
-            $permissions[] = str_starts_with($permission, 'embed') ? 'embed:video.example' : (str_starts_with($permission, 'http') ? 'http' : str_replace(' ', '', $permission));
+            $permissions[] = match (true) {
+                str_starts_with($permission, 'embed') => strstr($permission, ':', true) . ':video.example',
+                str_starts_with($permission, 'http') => 'http',
+                default => str_replace(' ', '', $permission),
+            };
         }
 
         self::assertSame($permissions, array_keys(new PermissionWords(new FakeSiteWords())->of($permissions, ['api.example'])));

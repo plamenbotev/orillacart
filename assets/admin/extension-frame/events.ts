@@ -2,7 +2,7 @@
  * What happens in the frame, told to the extension's worker (design 83). The frame never follows a link, sends a
  * form or opens a dropped file: the worker is told, and does what its bridge allows.
  */
-import type { Drawing } from './draw';
+import { withoutKeyboard, type Drawing } from './draw';
 import { EVENTS } from './allowed';
 import type { Happened, State } from './wire';
 
@@ -221,7 +221,7 @@ export function hearing(
 					submitter instanceof HTMLButtonElement &&
 					submitter.formNoValidate
 				) &&
-				! form.reportValidity() )
+				! withoutKeyboard( page, () => form.reportValidity() ) )
 		) {
 			return;
 		}

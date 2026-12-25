@@ -1,4 +1,4 @@
-version 12
+version 13
 beside cart-actions
 beside cart-coupons
 beside cart-cross-sells
@@ -518,6 +518,7 @@ permission customers: create
 permission customers: read
 permission email: send
 permission embed: hosts
+permission embed_forms: hosts
 permission http: hosts
 permission orders: create
 permission orders: read

@@ -26,6 +26,27 @@ export type Drawing = {
 	idOf: ( node: EventTarget | null ) => number;
 };
 
+/**
+ * Does something an extension's worker asked for, leaving the keyboard where the visitor has it: a part that takes the
+ * focus would take what is typed next in the page around the frame, too. While they are not in the frame, nothing in
+ * it can be focused for as long as the call takes, whichever way the browser would do it.
+ *
+ * @param page The frame's page.
+ * @param work What is asked.
+ */
+export function withoutKeyboard< T >( page: Document, work: () => T ): T {
+	const root = page.documentElement;
+	if ( page.hasFocus() || root.inert ) {
+		return work();
+	}
+	root.inert = true;
+	try {
+		return work();
+	} finally {
+		root.inert = false;
+	}
+}
+
 export function drawing(
 	page: Document,
 	onListen: ( type: string ) => void,
@@ -203,12 +224,23 @@ export function drawing(
 					return;
 				}
 				if ( mayCall( on, asked.name ) ) {
-					const answer = (
-						on as unknown as Record<
-							string,
-							( ...args: unknown[] ) => unknown
-						>
-					 )[ asked.name ]?.( ...asked.with );
+					// A modal dialog takes the keyboard whatever is around it: it shows as any other.
+					if (
+						asked.name === 'showModal' &&
+						on instanceof HTMLDialogElement &&
+						! page.hasFocus()
+					) {
+						on.open = true;
+						return;
+					}
+					const answer = withoutKeyboard( page, () =>
+						(
+							on as unknown as Record<
+								string,
+								( ...args: unknown[] ) => unknown
+							>
+						 )[ asked.name ]?.( ...asked.with )
+					);
 					// play() answers later, and is refused before the visitor's first click.
 					if ( answer instanceof Promise ) {
 						answer.catch( () => undefined );

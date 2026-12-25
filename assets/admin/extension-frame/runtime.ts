@@ -255,6 +255,23 @@ const heard = hearing(
 	( happened ) => tell( { happened } )
 );
 
+// The page around hears no key pressed here: a dialog of its own around the frame would stay open.
+window.addEventListener( 'keydown', ( event ) => {
+	if (
+		event.isTrusted &&
+		event.key === 'Escape' &&
+		! event.isComposing &&
+		! document.querySelector( 'dialog:modal, :popover-open' )
+	) {
+		post( {
+			source: FROM_FRAME,
+			id: 0,
+			kind: 'escape',
+			payload: null,
+		} );
+	}
+} );
+
 window.addEventListener( 'resize', () =>
 	tell( { happened: windowEvent( 'resize', size() ) } )
 );

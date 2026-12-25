@@ -72,15 +72,18 @@ export type Said = { kind: 'notice' | 'not-done'; text: string };
  * @param element The frame, empty.
  * @param page    Its document.
  * @param said    Hears what the frame says and asks for.
+ * @param escaped Called when Escape is pressed in the frame.
  */
 export function preview(
 	element: HTMLIFrameElement,
 	page: string,
-	said: ( line: Said ) => void
+	said: ( line: Said ) => void,
+	escaped?: () => void
 ): () => void {
 	return attach( {
 		element,
 		page,
 		answer: ( message ) => answer( message, said ),
+		...( escaped ? { escaped } : {} ),
 	} );
 }

@@ -3,6 +3,7 @@
  * `<iframe src="https://…">`. A frame inside the sandboxed one would be held to its sandbox, where a player does not
  * start, so the frame keeps the place empty and tells the page where it is, and the page puts the other site's frame
  * over it. Only the hosts the manager granted are shown, and nothing is placed outside the extension's own frame.
+ * Each stands in a page of its own that holds nothing else, whose policy keeps it on those hosts wherever it goes.
  */
 
 /** An `<iframe>` as the frame tells of it: its place inside the frame; no width while it is not to be seen. */
@@ -44,13 +45,53 @@ export function embedUrl( src: string, hosts: string[] ): string | null {
 	}
 }
 
+/** What a player may use: the frame around it is asked as well. */
+const ALLOW = 'fullscreen; encrypted-media; picture-in-picture; autoplay';
+
+/**
+ * The page around another site's, with no script and nothing else in it. The address is checked once, but a site may
+ * send its frame on: this page's policy is asked each time, redirects too, and names only the hosts granted.
+ *
+ * @param src   The address, checked.
+ * @param title What it is called.
+ * @param hosts The hosts granted.
+ */
+export function around( src: string, title: string, hosts: string[] ): string {
+	const inner = document.createElement( 'iframe' );
+	inner.setAttribute( 'title', title );
+	inner.setAttribute( 'allow', ALLOW );
+	// Some players start only for a page that says which site it is.
+	inner.setAttribute( 'referrerpolicy', 'strict-origin-when-cross-origin' );
+	inner.setAttribute(
+		'style',
+		'display:block;width:100%;height:100vh;border:0'
+	);
+	const policy = document.createElement( 'meta' );
+	policy.setAttribute( 'http-equiv', 'Content-Security-Policy' );
+	policy.setAttribute(
+		'content',
+		`default-src 'none'; style-src 'unsafe-inline'; frame-src ${ hosts
+			.map( ( host ) => `https://${ host }` )
+			.join( ' ' ) }`
+	);
+	inner.setAttribute( 'src', src );
+	return `<!doctype html><html><head><meta charset="utf-8">${ policy.outerHTML }<style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}</style></head><body>${ inner.outerHTML }</body></html>`;
+}
+
 /**
  * Places the other sites' frames over an extension's.
  *
  * @param element The extension's frame.
  * @param hosts   The hosts the manager granted it.
+ * @param forms   Those of them whose pages may send forms and open windows.
  */
-export function placing( element: HTMLIFrameElement, hosts: string[] ) {
+export function placing(
+	element: HTMLIFrameElement,
+	hosts: string[],
+	forms: string[] = []
+) {
+	/** The page each frame was given: set again it would load again. */
+	const given = new WeakMap< HTMLIFrameElement, string >();
 	const shown = new Map< number, HTMLIFrameElement >();
 	let area: HTMLElement | null = null;
 
@@ -82,23 +123,27 @@ export function placing( element: HTMLIFrameElement, hosts: string[] ) {
 		let frame = shown.get( embed.id );
 		if ( ! frame ) {
 			frame = document.createElement( 'iframe' );
-			frame.setAttribute(
-				'sandbox',
-				// Its own site's origin, so it runs as it does anywhere; never the page's to move.
-				'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation'
-			);
-			frame.allow =
-				'fullscreen; encrypted-media; picture-in-picture; autoplay';
-			// Some players start only for a page that says which site it is.
-			frame.referrerPolicy = 'strict-origin-when-cross-origin';
+			frame.allow = ALLOW;
 			frame.style.cssText =
 				'position:absolute;border:0;margin:0;max-width:none;pointer-events:auto';
 			shown.set( embed.id, frame );
 		}
-		if ( frame.getAttribute( 'src' ) !== src ) {
-			frame.setAttribute( 'src', src );
+		const title = String( embed.title );
+		const page = around( src, title, hosts );
+		if ( given.get( frame ) !== page ) {
+			given.set( frame, page );
+			frame.title = title;
+			frame.setAttribute(
+				'sandbox',
+				// Its own site's origin, so it runs as it does anywhere; never the page's to move.
+				`allow-scripts allow-same-origin allow-presentation${
+					forms.includes( new URL( src ).host )
+						? ' allow-forms allow-popups allow-popups-to-escape-sandbox'
+						: ''
+				}`
+			);
+			frame.srcdoc = page;
 		}
-		frame.title = String( embed.title );
 		for ( const [ side, value ] of [
 			[ 'left', embed.x ],
 			[ 'top', embed.y ],

@@ -75,7 +75,9 @@ test( 'an extension is looked at before it is enabled', async ( {
 		.selectOption( 'Tiles (block): without an example' );
 	await expect( frame.locator( '.tile' ) ).toHaveCount( 2 );
 
-	await page.keyboard.press( 'Escape' );
+	// Pressed in the frame, where the page around hears no key.
+	await frame.getByRole( 'button', { name: 'Buy' } ).press( 'Escape' );
+	await expect( dialog ).toHaveCount( 0 );
 	await page.getByRole( 'button', { name: 'Enable', exact: true } ).click();
 	await expect( dialog ).toContainText( '1 of its 2 tests fail.' );
 } );

@@ -52,7 +52,11 @@ describe( 'a frame', () => {
 		document.body.innerHTML = '';
 		page = document;
 		submitted = jest.fn();
+		// The shopper is in the frame, unless a test says otherwise.
+		jest.spyOn( page, 'hasFocus' ).mockReturnValue( true );
 	} );
+
+	afterEach( () => jest.restoreAllMocks() );
 
 	it( 'draws what the list names, its places kept', () => {
 		const drawn = take(
@@ -268,6 +272,43 @@ describe( 'a frame', () => {
 		expect( page.activeElement ).toBe( field );
 		expect( page.body.innerHTML ).toBe( '<input><p></p>' );
 		said();
+	} );
+
+	it.each( [
+		[ 'elsewhere', true ],
+		[ 'in the frame', false ],
+	] )(
+		'lets a call focus nothing while the shopper is %s: %s',
+		( _where, inert ) => {
+			jest.spyOn( page, 'hasFocus' ).mockReturnValue( ! inert );
+			const during: boolean[] = [];
+			jest.spyOn( HTMLElement.prototype, 'focus' ).mockImplementation(
+				() => {
+					during.push( Boolean( page.documentElement.inert ) );
+					throw new Error( 'as a browser may' );
+				}
+			);
+			take( insert( part( 10, 'input' ) ), {
+				do: 'call',
+				id: 10,
+				name: 'focus',
+				with: [],
+			} );
+			expect( during ).toEqual( [ inert ] );
+			expect( Boolean( page.documentElement.inert ) ).toBe( false );
+			said();
+		}
+	);
+
+	it( 'shows a modal dialog as any other while the shopper is elsewhere', () => {
+		jest.spyOn( page, 'hasFocus' ).mockReturnValue( false );
+		take( insert( part( 10, 'dialog' ) ), {
+			do: 'call',
+			id: 10,
+			name: 'showModal',
+			with: [],
+		} );
+		expect( page.querySelector( 'dialog' )?.open ).toBe( true );
 	} );
 
 	it( "keeps the page's own parts, and puts the head's after the shop's", () => {

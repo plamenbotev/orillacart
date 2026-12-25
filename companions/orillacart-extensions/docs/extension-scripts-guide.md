@@ -1250,13 +1250,18 @@ admin screen); past them the render fails.
     Only `https:` and only those hosts load, each exactly as named (`example.org` is not `www.example.org`). The shop's
     page draws the `<iframe>` over the place yours takes, so size and place it with CSS as usual; it takes `src`,
     `title`, `width` and `height`, at most 20 show at once, your own dialog or menu shows under it, and your script
-    cannot reach into it. The other site learns the visitor's network address when it loads: to ask first, show a
+    cannot reach into it. The browser keeps it on those hosts: a page that sends the frame on to another site shows nothing
+    there, so name that host too where a player needs it. It sends no form and opens no window; for a site that must, as a
+    booking or a sign-in, name it under `embed_forms: ["book.example"]` as well. The other site learns the visitor's network address when it loads: to ask first, show a
     button and add the `<iframe>` when it is clicked. A library that measures the page as it draws (Leaflet, Google's
     map script) does not run in a worker: use the map's `<iframe>`, or draw on a `<canvas>`. In an admin screen it
     works the same; in a block's settings (`editor`) only pictures and films do.
   - **When plain HTML is enough**, use it: it is there with the page, search engines read it, and it shows in
     the account and on a receipt. A frame is for what must answer at once, be drawn, or look its own way. Lesson 19 of
     [the book](../../../docs/book/learn/19-a-frame-of-its-own.md) builds one from start to end.
+  - **The keyboard stays with the shopper.** While they are not in the frame, `focus()`, `select()`, a submit and the
+    like focus nothing, and `showModal()` shows the dialog as `show()` does: what they type elsewhere goes on where they
+    type it. After a click in the frame they work as on any page.
   - `cart.add`, `cart.open` and `navigate` work only within five seconds of a click or a key **in the frame**. A frame
     does nothing to a shopper who only looks at the page.
   - **On the checkout** a frame shows with `needs: { checkout: show }`, which the manager grants: in the slots

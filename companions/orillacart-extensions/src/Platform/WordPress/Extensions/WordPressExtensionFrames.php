@@ -179,6 +179,10 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
      */
     private function frame(string $extension, string $document, string $title, string $name, string $style, array $fetched, array $embeds, string $more = ''): string
     {
+        // Of the sites it shows, those granted forms and windows of their own.
+        $forms = $embeds === [] ? [] : $this->assets->embedForms($extension);
+        $more .= $forms === [] ? '' : ' data-embed-forms="' . esc_attr(implode(' ', $forms)) . '"';
+
         // Printed empty, its document beside it: the admin's side gives the frame its document with the key its
         // messages must carry (PLAN 968), so the screen's code runs once, never before that (PLAN 972).
         return \sprintf(

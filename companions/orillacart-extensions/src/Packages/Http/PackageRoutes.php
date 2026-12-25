@@ -171,7 +171,7 @@ final readonly class PackageRoutes
     {
         $grant = array_values(array_filter($this->answers->input($request, self::ENABLE)->list('grant'), \is_string(...)));
         foreach ($grant as $at => $permission) {
-            if (preg_match('/^(?:[a-z_]+(?::[a-z_]+)?\z|embed:' . ExtensionDeclarations::HOST . ')/', $permission) !== 1) {
+            if (preg_match('/^(?:[a-z_]+(?::[a-z_]+)?\z|embed(?:_forms)?:' . ExtensionDeclarations::HOST . ')/', $permission) !== 1) {
                 $this->answers->refuse("grant[{$at}]", 'This value is not valid.');
             }
         }

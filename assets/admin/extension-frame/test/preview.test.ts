@@ -26,6 +26,18 @@ describe( "a preview's frame", () => {
 		);
 	} );
 
+	it( 'passes Escape on to the dialog around it', () => {
+		const closed = jest.fn();
+		preview(
+			document.createElement( 'iframe' ),
+			'',
+			() => undefined,
+			closed
+		);
+		( attach as jest.Mock ).mock.lastCall[ 0 ].escaped();
+		expect( closed ).toHaveBeenCalledTimes( 1 );
+	} );
+
 	it( 'shows a notice', async () => {
 		await ask( 'notice', { text: 'Saved.' } );
 		expect( said ).toEqual( [ { kind: 'notice', text: 'Saved.' } ] );

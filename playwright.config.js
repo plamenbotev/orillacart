@@ -12,11 +12,16 @@ module.exports = {
 	outputDir: path.join( process.env.WP_ARTIFACTS_PATH, 'test-results' ),
 	projects: [
 		...base.projects,
-		// Extensions' frames keep code apart by what each browser enforces, so Safari's engine tries them too.
+		// Extensions' frames keep code apart by what each browser enforces, so Safari's and Firefox's engines try them too.
 		{
 			name: 'webkit',
 			testMatch: 'extension-{frame,storefront}.spec.ts',
 			use: { ...devices[ 'Desktop Safari' ] },
+		},
+		{
+			name: 'firefox',
+			testMatch: 'extension-{frame,preview,storefront}.spec.ts',
+			use: { ...devices[ 'Desktop Firefox' ] },
 		},
 	],
 	webServer: { ...base.webServer, command: 'npm run env:start' },
