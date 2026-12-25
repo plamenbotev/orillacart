@@ -216,12 +216,20 @@ call as a request of its own:
 | A page of orders, also of one status, of a month, by total, or found by an email | 2–20 ms |
 | Orders found by a word | 60 ms |
 | The last page of them all (read from the end), or the next or previous page from any page (read from the order shown, PLAN 1179) | 15–20 ms |
-| A page picked by its number in the middle of the 5 000 | 80–130 ms |
+| A page picked by its number in the middle of the 5 000, before PLAN 1186 | 80–130 ms |
 | An order, the customers, the stock sheet, Home | 1–60 ms |
 | The sales report of 30 days; of the year | 90 ms; 460 ms |
 | The products and the categories reports of the year | 230–250 ms |
 | The customers report of the year | 790 ms |
 | The taxes and coupons reports of the year | 2 ms |
+
+When a numbered page skips at least 100 orders from the nearer end, the shop now finds the numbers on the
+page first. It reads the full orders only for those numbers, with the same filters and sort. Near either end
+and for next and previous it still reads the page directly.
+
+On a separate local MariaDB run with 100 000 orders, page 2500 took 41 ms before and 22 ms after this change
+by order number, and 70 ms before and 14 ms after by total (median of five calls after warming up). The work
+still grows with the number of rows skipped. `bin/load-measure.php` includes both requests.
 
 ## Sharded networks
 

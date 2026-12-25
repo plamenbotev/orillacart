@@ -25,6 +25,9 @@ use OrillaCart\Shared\Persistence\FullTextQuery;
 
 final readonly class DoctrineOrderRepository implements OrderRepository
 {
+    /** Near either end, reading a few extra rows costs less than asking for the page's numbers separately. */
+    private const int READ_IDS_FIRST_AFTER = 100;
+
     /** The way an order ships as the shop names it: its own words where the customer read another language's. */
     private const string SHOP_SHIPPING = "COALESCE(JSON_VALUE(o.shopWords, '$.shipping_name'), o.shippingName)";
 
@@ -239,13 +242,21 @@ final readonly class DoctrineOrderRepository implements OrderRepository
         if ($plan['limit'] === 0) {
             return [[], $total];
         }
+        $query = self::seeking($query, $search, $plan['anchor'], $plan['backwards'])->setMaxResults($plan['limit']);
+        if ($plan['skip'] >= self::READ_IDS_FIRST_AFTER) {
+            // Count past just the numbers, then read the whole orders for this page (PLAN 1186). Keep the
+            // filters on the second read too: an order may have changed between the two. IN gives no order
+            // of its own, so both reads use the same ordering, including the number that breaks a tie.
+            $ids = (clone $query)->select('o.id')->setFirstResult($plan['skip'])->getQuery()->getSingleColumnResult();
+            if ($ids === []) {
+                return [[], $total];
+            }
+            $query->andWhere('o.id IN (:pageIds)')->setParameter('pageIds', $ids);
+        } else {
+            $query->setFirstResult($plan['skip']);
+        }
         /** @var list<Order> $orders */
-        $orders = self::seeking($query, $search, $plan['anchor'], $plan['backwards'])
-            ->select('o')
-            ->setFirstResult($plan['skip'])
-            ->setMaxResults($plan['limit'])
-            ->getQuery()
-            ->getResult();
+        $orders = $query->select('o')->getQuery()->getResult();
         $orders = $plan['backwards'] ? array_reverse($orders) : $orders;
         $this->load($orders, ['lines']);
 
