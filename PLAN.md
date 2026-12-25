@@ -1973,7 +1973,7 @@ an extension is checked with given data, and looked at, before anyone enables it
 
 | Status | # | Priority | Item | Commit |
 |---|---|---|---|---|
-| 🔄 | 1408 | P3 | [How to contribute](CONTRIBUTING.md), four issue forms and a pull request template so the next person can see the scope, decision and checks | |
+| ✅ | 1408 | P3 | [How to contribute](CONTRIBUTING.md), four issue forms and a pull request template so the next person can see the scope, decision and checks | dfcc2f06 |
 
 ## Deliberately not carried over
 
