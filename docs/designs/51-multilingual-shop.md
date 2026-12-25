@@ -48,8 +48,10 @@ shipping and payment titles, forms, filters and email templates in each language
   `wpml-config.xml`. Variations are not translated as posts.
 - **Which post is the product** (`Catalog\Application\ProductTranslations`): the one with the shop's details;
   with none yet, the default language's, so a save from any translation goes there; with several (two products
-  linked as translations later), the oldest. Polylang has no original of its own and WPML's is not used, so both
-  plugins behave alike.
+  linked as translations later), the saved product with the lowest post id. The first page requested cannot
+  change whose price and stock the cart uses. Only that product takes the other pages with it when trashed,
+  restored or deleted (PLAN 1407). Linking pages does not combine stock levels or rewrite past orders.
+  Polylang and WPML both follow this rule.
 - Taken back to the original: offers, quotes and the cart line, product saves, variations and downloads, bulk edits
   (once per product), the search index, reviews and stars, wishlists, back-in-stock requests, add-on marks, and
   the products coupons, price rules, forms and gift card settings name.

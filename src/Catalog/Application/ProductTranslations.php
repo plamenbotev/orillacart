@@ -51,25 +51,17 @@ final class ProductTranslations implements ProductLanguages
             return $this->originals[$postId];
         }
         $translations = $this->languages->postTranslations($postId);
-        $original = $postId;
-        if (\count($translations) > 1) {
-            $products = $this->products->existing(array_values($translations));
-            if (\in_array($postId, $products, true)) {
-                $original = $postId;
-            } elseif ($products !== []) {
-                // Several only when translations were linked after each was a product: the oldest stays the product.
-                $original = min($products);
-            } else {
-                $default = $this->languages->default();
-                $original = $default !== null ? ($translations[$default->code] ?? $postId) : $postId;
-            }
+        // A post alone is not remembered: it can be linked after the save, in the same request.
+        if (\count($translations) < 2) {
+            return $postId;
         }
-        // The same for every post of the group. A post alone is not remembered: a translation saved a moment ago
-        // is linked to its product by Polylang or WPML after the save, in the same request.
-        if (\count($translations) > 1) {
-            foreach ([...$translations, $postId] as $id) {
-                $this->originals[$id] = $original;
-            }
+        $original = $this->savedProduct($translations);
+        if ($original === null) {
+            $default = $this->languages->default();
+            $original = $default !== null ? ($translations[$default->code] ?? $postId) : $postId;
+        }
+        foreach ([...$translations, $postId] as $id) {
+            $this->originals[$id] = $original;
         }
 
         return $original;
@@ -93,11 +85,27 @@ final class ProductTranslations implements ProductLanguages
      */
     public function translationsOf(int $productId): array
     {
-        if (!$this->languages->multilingual() || $this->products->existing([$productId]) === []) {
+        if (!$this->languages->multilingual()) {
+            return [];
+        }
+        $translations = $this->languages->postTranslations($productId);
+        if (\count($translations) < 2 || $this->savedProduct($translations) !== $productId) {
             return [];
         }
 
-        return array_values(array_filter($this->languages->postTranslations($productId), static fn(int $id): bool => $id !== $productId));
+        return array_values(array_filter($translations, static fn(int $id): bool => $id !== $productId));
+    }
+
+    /**
+     * If products were linked after each was saved, the oldest stays the product, whichever post was read first.
+     *
+     * @param array<string, int> $translations
+     */
+    private function savedProduct(array $translations): ?int
+    {
+        $products = $this->products->existing(array_values($translations));
+
+        return $products === [] ? null : min($products);
     }
 
     /** Whether the post is a translation of another one, which is the product. */
