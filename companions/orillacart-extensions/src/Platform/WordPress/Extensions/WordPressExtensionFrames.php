@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Platform\WordPress\Extensions;
 
+use OrillaCart\Extension\Markup\PageText;
 use OrillaCart\Extension\Storefront\Page;
 use OrillaCartExtensions\Packages\Application\Dto\ShownFrame;
 use OrillaCartExtensions\Packages\Application\ExtensionAssets;
@@ -105,7 +106,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
     {
         if (\defined('REST_REQUEST') && REST_REQUEST) {
             /* translators: %s: the name of an extension's block */
-            return self::isEdited() ? $this->edited($extension, $shown) : '<p>' . esc_html(\sprintf(__('%s shows here on the shop’s pages.', 'orillacart-extensions'), $shown->title)) . '</p>';
+            return self::isEdited() ? $this->edited($extension, $shown) : '<p>' . PageText::closed(esc_html(\sprintf(__('%s shows here on the shop’s pages.', 'orillacart-extensions'), $shown->title))) . '</p>';
         }
         $files = $shown->files;
         $themed = $shown->themed;
@@ -151,7 +152,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
     private static function whose(string $name): string
     {
         /* translators: %s: the name of an extension */
-        return '<p class="orillacart-extension-name"><small>' . esc_html(\sprintf(__('Added by %s', 'orillacart-extensions'), $name)) . '</small></p>';
+        return '<p class="orillacart-extension-name"><small>' . PageText::closed(esc_html(\sprintf(__('Added by %s', 'orillacart-extensions'), $name))) . '</small></p>';
     }
 
     /**
@@ -249,7 +250,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
     {
         $forms = $embeds === [] ? [] : $this->assets->embedForms($extension);
 
-        return $forms === [] ? '' : ' data-embed-forms="' . esc_attr(implode(' ', $forms)) . '"';
+        return $forms === [] ? '' : ' data-embed-forms="' . PageText::closed(esc_attr(implode(' ', $forms))) . '"';
     }
 
     /**
@@ -264,13 +265,13 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         return \sprintf(
             '<iframe class="orillacart-extension-frame" data-orillacart-frame%s data-extension="%s" data-embeds="%s" data-extension-name="%s" sandbox="allow-scripts" referrerpolicy="no-referrer" title="%s" style="display:block;width:100%%;border:0;%s"%s data-document="%s"></iframe>',
             $more,
-            esc_attr($extension),
-            esc_attr(implode(' ', $embeds)),
-            esc_attr($name),
-            esc_attr($title),
-            esc_attr($style),
-            $fetched === [] ? '' : ' data-scripts="' . htmlspecialchars(json_encode($fetched, \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR), \ENT_QUOTES | \ENT_SUBSTITUTE | \ENT_HTML5, 'UTF-8') . '"',
-            htmlspecialchars($document, \ENT_QUOTES | \ENT_SUBSTITUTE | \ENT_HTML5, 'UTF-8'),
+            PageText::closed(esc_attr($extension)),
+            PageText::closed(esc_attr(implode(' ', $embeds))),
+            PageText::closed(esc_attr($name)),
+            PageText::closed(esc_attr($title)),
+            PageText::closed(esc_attr($style)),
+            $fetched === [] ? '' : ' data-scripts="' . PageText::escaped(json_encode($fetched, \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR)) . '"',
+            PageText::escaped($document),
         );
     }
 

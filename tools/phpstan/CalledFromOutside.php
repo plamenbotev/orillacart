@@ -21,6 +21,7 @@ final class CalledFromOutside extends ReflectionBasedMemberUsageProvider
         'OrillaCartExtensions\\Scripting\\Domain\\Ops',
         'OrillaCartExtensions\\Scripting\\Application\\Context',
         'OrillaCart\\Platform\\Twig\\TemplateBudgetExtension',
+        'OrillaCart\\Platform\\Twig\\ShortcodeFreeVisitor',
     ];
 
     /** The methods HookRegistrar::hear() is given by their names, for actions named only at run time. */

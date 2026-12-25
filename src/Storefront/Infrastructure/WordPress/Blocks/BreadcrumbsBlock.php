@@ -9,6 +9,7 @@ use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductTagTaxonomy;
+use OrillaCart\Extension\Markup\PageText;
 use OrillaCart\Shared\I18n\ContentLanguages;
 use OrillaCart\Shared\WordPress\BlockContext;
 use OrillaCart\Shared\WordPress\BlockDefinition;
@@ -49,8 +50,8 @@ final readonly class BreadcrumbsBlock implements BlockDefinition
             $items[] = \sprintf(
                 '<li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">%s<meta itemprop="position" content="%d"></li>',
                 $last
-                    ? \sprintf('<span itemprop="name" aria-current="page">%s</span><meta itemprop="item" content="%s">', esc_html($name), esc_url($url))
-                    : \sprintf('<a itemprop="item" href="%s"><span itemprop="name">%s</span></a>', esc_url($url), esc_html($name)),
+                    ? \sprintf('<span itemprop="name" aria-current="page">%s</span><meta itemprop="item" content="%s">', PageText::closed(esc_html($name)), esc_url($url))
+                    : \sprintf('<a itemprop="item" href="%s"><span itemprop="name">%s</span></a>', esc_url($url), PageText::closed(esc_html($name))),
                 $position + 1,
             );
         }

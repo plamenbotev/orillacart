@@ -9,6 +9,7 @@ use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Checkout\Application\Dto\CheckoutLineView;
 use OrillaCart\Checkout\Application\Dto\CheckoutView;
+use OrillaCart\Extension\Markup\PageText;
 use OrillaCart\Ordering\Application\Dto\OrderDiscountView;
 use OrillaCart\Ordering\Application\Dto\OrderLineView;
 use OrillaCart\Ordering\Application\Dto\OrderView;
@@ -77,6 +78,6 @@ final readonly class AnalyticsEvents
      */
     private static function script(string $event, array $data): string
     {
-        return '<script type="application/json" data-orillacart-event="' . esc_attr($event) . '">' . wp_json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>';
+        return '<script type="application/json" data-orillacart-event="' . esc_attr($event) . '">' . PageText::json($data) . '</script>';
     }
 }

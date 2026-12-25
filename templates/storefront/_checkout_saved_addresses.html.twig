@@ -15,6 +15,6 @@
     {% if prefix == 'billing' %}
         {% set fields = {} %}
         {% for entry in saved %}{% set fields = fields|merge({(entry.id): entry.address}) %}{% endfor %}
-        <script type="application/json" data-orillacart-saved-addresses>{{ fields|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP'))|raw }}</script>
+        <script type="application/json" data-orillacart-saved-addresses>{{ fields|page_json }}</script>
     {% endif %}
 {% endif %}

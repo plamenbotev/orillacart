@@ -85,6 +85,25 @@ final class ProductsInBlocksTest extends RestTestCase
         self::assertStringContainsString('Ask us, we may have it.', do_blocks(self::ARRANGED));
     }
 
+    public function testWhatAVisitorPutsInTheAddressRunsNoShortcode(): void
+    {
+        $ran = 0;
+        add_shortcode('oc_probe', static function () use (&$ran): string {
+            ++$ran;
+
+            return 'PROBE RAN';
+        });
+        try {
+            $_GET = ['q' => 'lamp [oc_probe x=1]', 'category' => '[oc_probe]', 'tag' => '[oc_probe]', 'brand' => ['[oc_probe]'], 'min_price' => '1', 'view' => 'list'];
+            $html = do_shortcode(do_blocks('<!-- wp:orillacart/products /-->'));
+            self::assertStringContainsString('value="lamp [oc_probe x=1]"', html_entity_decode($html), 'the search shows what was typed');
+            self::assertSame(0, $ran, 'in no field, link or list of what was chosen');
+            self::assertStringNotContainsString('PROBE RAN', $html);
+        } finally {
+            remove_shortcode('oc_probe');
+        }
+    }
+
     public function testTheBlocksInsideFollowTheirOwnProductsBlock(): void
     {
         $html = do_blocks('<!-- wp:orillacart/products {"perPage":1} --><!-- wp:orillacart/products-count /--><!-- /wp:orillacart/products --><!-- wp:orillacart/products {"featured":true} --><!-- wp:orillacart/products-count /--><!-- wp:orillacart/products-none /--><!-- /wp:orillacart/products -->');

@@ -1157,6 +1157,22 @@ if ($registry->version() >= 24) {
 - **A template filter** reaches every storefront template, the sandboxed ones too. Its answer is escaped unless
   `isHtml()`. One named as a filter the shop has is left out, and logged.
 
+### Words in HTML you print yourself (version 49)
+
+WordPress looks for shortcodes in a page after its blocks have printed, in attributes as well. A search field that shows
+`[gallery ids=1]` as a visitor typed it runs that shortcode, though it went through `esc_attr()`. The storefront's Twig
+templates write a `[` as `&#91;` by themselves. A block that prints HTML of its own uses `Markup\PageText`:
+
+```php
+use OrillaCart\Extension\Markup\PageText;
+
+echo '<p>' . PageText::escaped($words) . '</p>';
+echo '<script type="application/json" data-mine>' . PageText::json($data) . '</script>';
+```
+
+`PageText::closed()` does the same to text WordPress has escaped (`PageText::closed(esc_html($title))`). In a template,
+data for a script is `{{ data|page_json }}`.
+
 ## Products in several languages
 
 With Polylang or WPML, a product's translation is a WordPress post of its own that holds the product's text in

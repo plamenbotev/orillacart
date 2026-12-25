@@ -112,6 +112,7 @@ final class Version
      * 47: HTML cleaned to lead to and load from the sites somebody agreed to alone (Markup\Markup::within); a tool's
      *     describe refuses a call before the owner is asked (Assistant\Tool, DescribesCalls).
      * 48: what a part of an email says, drawn for a preview (Notifications\Emails::drawn).
+     * 49: somebody's words and data as HTML a page may hold, with nothing WordPress reads as a shortcode (Markup\PageText).
      */
-    public const int CURRENT = 48;
+    public const int CURRENT = 49;
 }

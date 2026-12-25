@@ -11,6 +11,7 @@ use OrillaCart\Catalog\Application\ShopCatalog;
 use OrillaCart\Catalog\Domain\ProductNotFound;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Checkout\Application\ShownPrices;
+use OrillaCart\Extension\Markup\PageText;
 use OrillaCart\Reviews\Application\Dto\ReviewInvitationView;
 use OrillaCart\Reviews\Application\Reviews;
 use OrillaCart\Reviews\Application\ReviewTokens;
@@ -241,7 +242,7 @@ final class ProductParts
     {
         $text = $this->offer($id) === null ? '' : ProductCards::excerpt($this->translations->shown($id), $words);
 
-        return $text === '' ? '' : \sprintf('<p class="orillacart-product-excerpt__summary">%s</p>', esc_html($text));
+        return $text === '' ? '' : \sprintf('<p class="orillacart-product-excerpt__summary">%s</p>', PageText::closed(esc_html($text)));
     }
 
     /**

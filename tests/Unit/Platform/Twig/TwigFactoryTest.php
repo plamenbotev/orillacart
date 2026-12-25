@@ -31,8 +31,8 @@ final class TwigFactoryTest extends TestCase
 
     protected function tearDown(): void
     {
-        foreach (['plugin/templates/product.twig', 'plugin/templates/cart.twig', 'plugin/orillacart.php', 'theme/orillacart/product.twig'] as $file) {
-            unlink($this->dir . '/' . $file);
+        foreach (['plugin/templates/product.twig', 'plugin/templates/cart.twig', 'plugin/templates/words.twig', 'plugin/orillacart.php', 'theme/orillacart/product.twig'] as $file) {
+            @unlink($this->dir . '/' . $file);
         }
         foreach (['plugin/templates', 'plugin', 'theme/orillacart', 'theme', ''] as $folder) {
             rmdir($this->dir . '/' . $folder);
@@ -73,5 +73,19 @@ final class TwigFactoryTest extends TestCase
 
         $this->expectException(RuntimeError::class);
         new TwigRenderer(new Environment($loader, ['strict_variables' => true, 'debug' => true]))->render('note.twig', ['name' => 'Ada']);
+    }
+
+    public function testNoWordAPersonWroteReadsAsAShortcodeInAPage(): void
+    {
+        file_put_contents($this->dir . '/plugin/templates/words.twig', <<<'TWIG'
+            {% macro bold(text) %}<b>{{ text }}</b>{% endmacro %}{% import _self as m %}
+            <input value="{{ q }}"><p title="{{ q|e('html_attr') }}">{{ q }}{{ m.bold(q) }}{{ q|e|raw }}{{ q ? q : 'x' }}{{ 'Of %s'|e|format(q|e)|raw }}</p>{{ 7 }}{{ list|json_encode }}
+            TWIG);
+        $html = new TwigFactory(new PluginContext($this->dir . '/plugin/orillacart.php', '1.0.0'))->create()->render('words.twig', ['q' => '[x a=<1>]', 'list' => ['[y]']]);
+
+        self::assertStringNotContainsString('[', $html);
+        self::assertStringContainsString('<input value="&#91;x a=&lt;1&gt;]">', $html);
+        self::assertStringContainsString('<b>&#91;x a=&lt;1&gt;]</b>', $html, 'a macro\'s HTML is escaped once');
+        self::assertStringContainsString('7&#91;&quot;&#91;y]&quot;]', $html);
     }
 }

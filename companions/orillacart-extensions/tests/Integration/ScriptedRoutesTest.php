@@ -50,6 +50,8 @@ final class ScriptedRoutesTest extends RestTestCase
         page "/support" { template: "support.html" } fn(request) {
           return { tickets: ["one", "two"], from: request.query.from ?? "nowhere" }
         }
+        page "/framed" { template: "support.html", assets: ["admin.js"] } fn(request) { return { tickets: [], from: request.query.country } }
+        page "/refuses" { template: "support.html" } fn(request) { fail refused("We do not deliver to " ~ request.query.country) }
         slot "product_after_details" { template: "note.html" } fn(context) { return { label: "Shelf A" } }
         slot "cart_after" { template: "plain.html" }
         slot "cart_before" { template: "pictures.html" } fn(context) { return { from: ["https://tiles.example/1.png", "https://evil.example/1.png?e=ada", "/2.png"] } }
@@ -260,6 +262,32 @@ final class ScriptedRoutesTest extends RestTestCase
         self::assertStringContainsString('<li>one</li><li>two</li>', $html);
         self::assertStringContainsString('<em>the block</em>', $html);
         self::assertSame('', trim(wp_strip_all_tags(do_blocks('<!-- wp:orillacart/extension-page {"extension":"pages","path":"/missing"} /-->'))), 'no such page: nothing');
+    }
+
+    public function testWhatAVisitorPutsInAPagesAddressRunsNoShortcode(): void
+    {
+        $ran = 0;
+        add_shortcode('oc_probe', static function () use (&$ran): string {
+            ++$ran;
+
+            return '';
+        });
+        $post = wp_insert_post(['post_type' => 'page', 'post_title' => 'Shelf', 'post_status' => 'publish']);
+        self::assertIsInt($post);
+        $GLOBALS['wp_query'] = new \WP_Query(['page_id' => $post]);
+        $_GET['country'] = '[oc_probe x=1]';
+        try {
+            foreach (['/refuses' => 'We do not deliver to [oc_probe x=1]', '/framed' => '[oc_probe x=1]'] as $path => $shown) {
+                $html = do_shortcode(do_blocks('<!-- wp:orillacart/extension-page {"extension":"pages","path":"' . $path . '"} /-->'));
+                self::assertStringContainsString($shown, html_entity_decode(html_entity_decode($html)), $path);
+                self::assertSame(0, $ran, $path);
+            }
+        } finally {
+            unset($_GET['country']);
+            $GLOBALS['wp_query'] = new \WP_Query();
+            wp_delete_post($post, true);
+            remove_shortcode('oc_probe');
+        }
     }
 
     /** Design 60: an extension's screens in the Shop menu, before System, rendered from its template. */

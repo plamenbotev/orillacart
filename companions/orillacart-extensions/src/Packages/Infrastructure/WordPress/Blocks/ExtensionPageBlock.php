@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCartExtensions\Packages\Infrastructure\WordPress\Blocks;
 
 use OrillaCart\Extension\Limit\Limits;
+use OrillaCart\Extension\Markup\PageText;
 use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Application\ScriptedRoutes;
 use OrillaCartExtensions\Packages\Application\ScriptRunner;
@@ -56,7 +57,7 @@ final readonly class ExtensionPageBlock
                         };
                         $answer = $this->runner->run($loaded, (string) $declaration['handler'], [self::request($path)], $spending);
                     } catch (HandlerFailed $e) {
-                        return $e->kind === HandlerFailed::REFUSED ? '<p>' . esc_html($e->getMessage()) . '</p>' : '';
+                        return $e->kind === HandlerFailed::REFUSED ? '<p>' . PageText::closed(esc_html($e->getMessage())) . '</p>' : '';
                     }
                     $data = ShownViews::data($answer);
                 }
