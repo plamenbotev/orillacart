@@ -1955,6 +1955,19 @@ extension has to say in an email, placed by the owner.
 | ✅ | 1394 | P1 | Two copies of the shop in two folders: deleting the one that is off ended in a critical error, and with "remove all data" on would have deleted the running shop's data. It now deletes the copy's files alone | |
 | ✅ | 1395 | P1 | Replacing the shop's files while it is on ended in a critical error, the new files in place: the old version still answered WordPress' hooks in that request, with classes that were gone. It leaves every hook just before its files go, and the release's smoke test replaces a running shop and looks for its product in the list | |
 
+**Examples and previews for extensions ([design 93](docs/designs/93-examples-and-previews-for-extensions.md)), agreed 2026-12-25:**
+an extension is checked with given data, and looked at, before anyone enables it. Row 1386 goes with it.
+
+| | No. | Priority | What | Commit |
+|---|---|---|---|---|
+| ⬜ | 1396 | P3 | The assistant can set the width and spacing of an extension's block, which it is refused today although the block has them | |
+| ⬜ | 1397 | P2 | Example files: a situation as JSON (other services' answers, settings, shop data, the time), its requests checked too, used by an extension's tests | |
+| ⬜ | 1398 | P2 | A test can draw a view of the extension and check it, and every view an example names is drawn on each test run | |
+| ⬜ | 1399 | P2 | Tests and previews share one set of rules: made-up data alone, sample products of the shop's included, nothing kept, nothing counted against the extension customers use | |
+| ⬜ | 1400 | P2 | The assistant previews anything an extension shows, blocks and email parts included, before it is enabled | |
+| ⬜ | 1401 | P3 | The script guide says what a frame's script may do on the page, how prices and product types are written, and builds a carousel | |
+| ⬜ | 1402 | P2 | The owner sees a Preview beside Enable, at phone and computer width, and is told which tests fail | |
+
 ## Deliberately not carried over
 
 Per-file prices and choosing which files to buy; download limits multiplied by quantity; editing the country list (ISO
