@@ -2020,10 +2020,10 @@ sent from a frame stay put off (1290).
 | ✅ | 1435 | P2 | Nothing looks for an email in texts any more: a job says whom it is about, and what the extensions' runs left (log words, recordings, caches) is emptied at every erasure | 92852b40 |
 | ✅ | 1436 | P3 | What a script of the page is told is written by one method: a PHPStan rule, where a test searched the files | b7378d1f |
 | ⬜ | 1437 | P3 | The shop's change log and problems log still look for the exact address of a person erased in what they hold. Say in each entry whom it is about, or empty it, as 1435 does for the extensions | |
-| ✅ | 1438 | P1 | Deleting an account from a network asks a shop that no request reached since an update too, after updating it; one that cannot be updated stops the deletion | |
-| ✅ | 1439 | P1 | An extension enabled before each had to say what it keeps of people does not start until it says so, and holds erasures up | |
-| ✅ | 1440 | P1 | A plugin that is on for one site of a network alone, and so is not loaded where an account is deleted from, holds the deletion up; it was passed over | |
-| ✅ | 1441 | P1 | An erasure is a job that is done only once every extension has said that it forgot the person, and the shop erases its own part last. One that fails is named to whoever asked, and the shop tries again by itself; deleting an account waits for them too | |
+| ✅ | 1438 | P1 | Deleting an account from a network asks a shop that no request reached since an update too, after updating it; one that cannot be updated stops the deletion | 50b06f07 |
+| ✅ | 1439 | P1 | An extension enabled before each had to say what it keeps of people does not start until it says so, and holds erasures up | 50b06f07 |
+| ✅ | 1440 | P1 | A plugin that is on for one site of a network alone, and so is not loaded where an account is deleted from, holds the deletion up; it was passed over | 50b06f07 |
+| ✅ | 1441 | P1 | An erasure is a job that is done only once every extension has said that it forgot the person, and the shop erases its own part last. One that fails is named to whoever asked, and the shop tries again by itself; deleting an account waits for them too | 42987799 |
 | ⬜ | 1442 | P2 | A script extension that fails when asked what it keeps of a person is left out of their export, and the export looks complete. Refuse the export and name the extension, as is done for a plugin | |
 
 ## Deliberately not carried over
