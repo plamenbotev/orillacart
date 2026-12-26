@@ -15,9 +15,12 @@ final class InMemoryScriptStore implements ScriptStore
     /** @var array<string, array<mixed>> key → program */
     public array $kept = [];
 
+    /** @param string $site another has none of the programs this process keeps for the first */
+    public function __construct(private readonly string $site = '1') {}
+
     public function site(): string
     {
-        return '1';
+        return $this->site;
     }
 
     public function load(string $key): ?array

@@ -28,8 +28,8 @@ interface Recordings
 
     public function forgetBefore(\DateTimeImmutable $before): void;
 
-    /** Forgets the recordings that hold the email of a person erased: the address whole, in any case and form. */
-    public function forgetMentioning(string $text): void;
+    /** Every extension's: a person was erased, and a recording holds whatever its run saw. */
+    public function forgetAll(): void;
 
     public function forgetExtension(string $extension): void;
 }

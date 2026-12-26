@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Packages\Infrastructure\Database;
 
-use OrillaCart\Extension\Privacy\HeldEmail;
 use Psr\Clock\ClockInterface;
 
 /**
  * What extensions keep for a while, as text in a table of the companion's: the values of `cache.*` and the answers of
- * routes that declare `cache`. A row for each key, so two requests at once each keep theirs, and an erasure finds them
- * all. What visitors send may be in a key, so an extension's area holds a fixed number of values and of bytes: a new one
+ * routes that declare `cache`. A row for each key, so two requests at once each keep theirs. What visitors send may be in a key, so an extension's area holds a fixed number of values and of bytes: a new one
  * takes the place of those that end soonest, and none is ever refused.
  *
  * A script keeps a value wherever it runs, also while an order is placed: a row written there would stay locked until
@@ -88,19 +86,10 @@ final class KeptValues
         });
     }
 
-    /** What the extension keeps that holds the email, in a value or in the key it is kept by. */
-    public function forgetMentioning(string $extension, string $email): void
+    public function forgetAll(): void
     {
-        // The keys first and then each value alone: together they may be more than a request holds.
-        foreach ($this->tables->database()->rows('SELECT area, hash FROM {extension_kept} WHERE extension = ?', [$extension]) as $key) {
-            $key = new Row($key);
-            foreach ($this->tables->database()->rows('SELECT name, value FROM {extension_kept} WHERE extension = ? AND area = ? AND hash = ?', [$extension, $key->text('area'), $key->text('hash')]) as $kept) {
-                $kept = new Row($kept);
-                if (HeldEmail::in($kept->text('name'), $email) || HeldEmail::in($kept->text('value'), $email)) {
-                    $this->drop($extension, $key->text('area'), [$key->text('hash')]);
-                }
-            }
-        }
+        $this->waiting = [];
+        $this->tables->database()->execute('DELETE FROM {extension_kept}');
     }
 
     public function forgetExtension(string $extension): void

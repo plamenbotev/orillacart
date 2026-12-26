@@ -39,9 +39,11 @@ interface FailedJobs
     public function prune(\DateTimeImmutable $before, array $keep = []): void;
 
     /**
-     * Forgets failed jobs whose payload or error mentions the text, such as an email a privacy request erases.
+     * Forgets the failed jobs of the type whose payload is one of those.
+     *
+     * @param \Closure(array<string, mixed>): bool $which given a job's payload
      *
      * @return int how many
      */
-    public function forgetMentioning(string $text): int;
+    public function forgetWhere(string $type, \Closure $which): int;
 }

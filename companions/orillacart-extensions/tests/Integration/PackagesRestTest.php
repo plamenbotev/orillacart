@@ -26,6 +26,7 @@ final class PackagesRestTest extends RestTestCase
           version: "1.0.0"
           needs: { }
         }
+        on person_erased fn() { return "nothing" }
 
         settings {
           greeting: text { label: "Greeting", required: true }
@@ -49,9 +50,9 @@ final class PackagesRestTest extends RestTestCase
 
     public function testVersionsAreKeptOnEverySaveAndRestoredRunsAreLogged(): void
     {
-        $this->request('POST', '/addons/extensions', ['id' => 'kept', 'name' => 'Kept', 'files' => ['main.ocs' => "extension \"kept\" { name: \"Kept\" }\nfn one() { return 1 }\n"]], nonce: true);
-        $this->request('PUT', '/addons/extensions/kept/files/main.ocs', ['content' => "extension \"kept\" { name: \"Kept\" }\nfn one() { return 2 }\n"], nonce: true);
-        $this->request('PUT', '/addons/extensions/kept/files/main.ocs', ['content' => "extension \"kept\" { name: \"Kept\" }\nfn one() { return 2 }\n"], nonce: true);
+        $this->request('POST', '/addons/extensions', ['id' => 'kept', 'name' => 'Kept', 'files' => ['main.ocs' => "extension \"kept\" { name: \"Kept\" }\non person_erased fn() { return \"nothing\" }\nfn one() { return 1 }\n"]], nonce: true);
+        $this->request('PUT', '/addons/extensions/kept/files/main.ocs', ['content' => "extension \"kept\" { name: \"Kept\" }\non person_erased fn() { return \"nothing\" }\nfn one() { return 2 }\n"], nonce: true);
+        $this->request('PUT', '/addons/extensions/kept/files/main.ocs', ['content' => "extension \"kept\" { name: \"Kept\" }\non person_erased fn() { return \"nothing\" }\nfn one() { return 2 }\n"], nonce: true);
         $this->request('PUT', '/addons/extensions/kept/files/' . rawurlencode('templates/note.html'), ['content' => '<b>mine</b>'], nonce: true);
 
         $versions = $this->rows($this->data($this->request('GET', '/addons/extensions/kept/versions'))['versions']);
@@ -78,7 +79,7 @@ final class PackagesRestTest extends RestTestCase
 
     public function testWhoMayCallARouteIsShownAsItIs(): void
     {
-        $shown = $this->data($this->request('POST', '/addons/extensions', ['id' => 'asked', 'name' => 'Asked', 'files' => ['main.ocs' => "extension \"asked\" { name: \"Asked\" }\nroute GET \"/a\" { who: public } fn(request) { return {} }\nroute GET \"/b\" { who: account } fn(request) { return {} }\nroute GET \"/c\" { who: manager } fn(request) { return {} }\n"]], nonce: true));
+        $shown = $this->data($this->request('POST', '/addons/extensions', ['id' => 'asked', 'name' => 'Asked', 'files' => ['main.ocs' => "extension \"asked\" { name: \"Asked\" }\non person_erased fn() { return \"nothing\" }\nroute GET \"/a\" { who: public } fn(request) { return {} }\nroute GET \"/b\" { who: account } fn(request) { return {} }\nroute GET \"/c\" { who: manager } fn(request) { return {} }\n"]], nonce: true));
         self::assertSame(['public', 'account', 'manager'], array_column($this->rows($shown['routes']), 'who'));
         $this->request('DELETE', '/addons/extensions/asked', nonce: true);
     }
@@ -87,6 +88,7 @@ final class PackagesRestTest extends RestTestCase
     {
         $script = <<<'OCS'
             extension "tested" { name: "Tested", needs: { http: ["api.example"] } }
+            on person_erased fn() { return "nothing" }
             object "note" { fields: { text: text }, index: [text] }
 
             fn keep(text) { return objects.note.create({ text: text }) }
@@ -117,7 +119,7 @@ final class PackagesRestTest extends RestTestCase
         // Files sent with the request stand in for the saved ones: an editor tests what is on screen.
         $edited = str_replace('assert quote() == 5', 'assert quote() == 6, "price " ~ quote()', $script);
         $tests = $this->rows($this->data($this->request('POST', '/addons/extensions/tested/test', ['files' => ['main.ocs' => $edited]], nonce: true))['tests']);
-        self::assertSame([false, 'price 5', 'main.ocs', 12], [$tests[1]['ok'], $tests[1]['message'], $tests[1]['file'], $tests[1]['line']]);
+        self::assertSame([false, 'price 5', 'main.ocs', 13], [$tests[1]['ok'], $tests[1]['message'], $tests[1]['file'], $tests[1]['line']]);
 
         $broken = $this->request('POST', '/addons/extensions/tested/test', ['files' => ['main.ocs' => "fn f() { return nothing() }\n"]], nonce: true);
         self::assertSame(422, $broken->get_status(), 'what does not compile is not run');
@@ -128,6 +130,7 @@ final class PackagesRestTest extends RestTestCase
     {
         $script = <<<'OCS'
             extension "priced" { name: "Priced" }
+            on person_erased fn() { return "nothing" }
             object "price" { fields: { product: product, note: text } }
 
             test "prices a product of another shop" fn() {
@@ -218,13 +221,13 @@ final class PackagesRestTest extends RestTestCase
 
     public function testAnExtensionsWordsAreListedAndItsTemplatesChecked(): void
     {
-        $script = "extension \"worded\" { name: \"Worded\" }\nsettings { greeting: text { label: \"Greeting\" } }\nfn hello() { return __(\"Free shipping\") ~ \" \" ~ language() }\n";
+        $script = "extension \"worded\" { name: \"Worded\" }\non person_erased fn() { return \"nothing\" }\nsettings { greeting: text { label: \"Greeting\" } }\nfn hello() { return __(\"Free shipping\") ~ \" \" ~ language() }\n";
         $this->request('POST', '/addons/extensions', ['id' => 'worded', 'name' => 'Worded', 'files' => ['main.ocs' => $script, 'templates/note.html' => '<p>{{ "Thanks for waiting" }}</p>']], nonce: true);
 
         $words = $this->data($this->request('GET', '/addons/extensions/worded/translations'));
         self::assertSame([], $words['languages'], 'one language: nothing to translate into');
         self::assertSame([['Worded', null], ['Greeting', null], ['Free shipping', null], ['Thanks for waiting', null]], array_map(static fn(array $w): array => [$w['text'], $w['plural']], $this->rows($words['words'])));
-        self::assertSame(['main.ocs, line 3'], $this->rows($words['words'])[2]['where']);
+        self::assertSame(['main.ocs, line 4'], $this->rows($words['words'])[2]['where']);
         self::assertSame(422, $this->request('PUT', '/addons/extensions/worded/translations', ['translations' => ['0123456789abcdef' => ['de_DE' => 'x']]], nonce: true)->get_status(), 'a word the extension does not have');
 
         // In the site's language the words stand as written, or as the plugin translates them.
@@ -251,7 +254,7 @@ final class PackagesRestTest extends RestTestCase
         }
         $zip = new \ZipArchive();
         self::assertTrue($zip->open($path, \ZipArchive::OVERWRITE));
-        $zip->addFromString('zipped-main/main.ocs', "extension \"zipped\" { name: \"Zipped\", version: \"0.3.0\" }\nfn one() { return 1 }\n");
+        $zip->addFromString('zipped-main/main.ocs', "extension \"zipped\" { name: \"Zipped\", version: \"0.3.0\" }\non person_erased fn() { return \"nothing\" }\nfn one() { return 1 }\n");
         $zip->addFromString('zipped-main/templates/note.html', '<p>{{ "Thanks" }}</p>');
         $zip->addFromString('zipped-main/LICENSE', 'MIT');
         $zip->addFromString('__MACOSX/zipped-main/._main.ocs', "\0");
@@ -358,7 +361,7 @@ final class PackagesRestTest extends RestTestCase
      */
     public function testPublishedFilesFollowWhatRuns(): void
     {
-        $script = "extension \"shelf\" { name: \"Shelf\", needs: { assets: serve } }\n";
+        $script = "extension \"shelf\" { name: \"Shelf\", needs: { assets: serve } }\non person_erased fn() { return \"nothing\" }\n";
         $this->request('POST', '/addons/extensions', ['id' => 'shelf', 'name' => 'Shelf', 'files' => ['main.ocs' => $script, 'assets/a.css' => '.a{}', 'assets/b.css' => '.b{}']], nonce: true);
         self::assertSame(200, $this->enableExtension('shelf', ['assets'])->get_status());
         // A fresh container each time, as each request has: one kept would remember the extension as it was.
@@ -590,7 +593,7 @@ final class PackagesRestTest extends RestTestCase
 
     public function testAnEnableThatCannotWriteEveryFileShowsNoneAndSaysSo(): void
     {
-        $script = "extension \"part\" { name: \"Part\", needs: { assets: serve } }\n";
+        $script = "extension \"part\" { name: \"Part\", needs: { assets: serve } }\non person_erased fn() { return \"nothing\" }\n";
         $this->request('POST', '/addons/extensions', ['id' => 'part', 'name' => 'Part', 'files' => ['main.ocs' => $script, 'assets/a.css' => '.a{}', 'assets/sub/b.css' => '.b{}']], nonce: true);
         $folder = wp_upload_dir(null, false)['basedir'] . '/orillacart/extensions/part';
         wp_mkdir_p($folder . '/sub');
@@ -673,7 +676,7 @@ final class PackagesRestTest extends RestTestCase
 
     public function testALinkOnTheWayIsNotFollowed(): void
     {
-        $script = "extension \"linked\" { name: \"Linked\", needs: { assets: serve } }\n";
+        $script = "extension \"linked\" { name: \"Linked\", needs: { assets: serve } }\non person_erased fn() { return \"nothing\" }\n";
         $this->request('POST', '/addons/extensions', ['id' => 'linked', 'name' => 'Linked', 'files' => ['main.ocs' => $script, 'assets/css/a.css' => '.a{}']], nonce: true);
         $uploads = wp_upload_dir(null, false)['basedir'];
         $outside = $uploads . '/orillacart-outside';
@@ -721,7 +724,7 @@ final class PackagesRestTest extends RestTestCase
     /** @param array<string, string> $more other files */
     private function servingExtension(string $id, string $asset = 'assets/a.css', array $more = []): \OrillaCartExtensions\Packages\Application\ExtensionAssets
     {
-        $script = 'extension "' . $id . '" { name: "' . ucfirst($id) . "\", needs: { assets: serve } }\n";
+        $script = 'extension "' . $id . '" { name: "' . ucfirst($id) . "\", needs: { assets: serve } }\non person_erased fn() { return \"nothing\" }\n";
         $this->request('POST', '/addons/extensions', ['id' => $id, 'name' => ucfirst($id), 'files' => ['main.ocs' => $script, $asset => '.a{}', ...$more]], nonce: true);
         self::assertSame(200, $this->enableExtension($id, ['assets'])->get_status());
 
@@ -825,7 +828,7 @@ final class PackagesRestTest extends RestTestCase
 
     public function testAnExtensionMustDeclareWhatItNeedsAndTheManagerMustGrantIt(): void
     {
-        $this->request('POST', '/addons/extensions', ['id' => 'reader', 'name' => 'Reader', 'files' => ['main.ocs' => "extension \"reader\" { needs: { orders: read } }\nfn count() { return 1 }\n"]], nonce: true);
+        $this->request('POST', '/addons/extensions', ['id' => 'reader', 'name' => 'Reader', 'files' => ['main.ocs' => "extension \"reader\" { needs: { orders: read } }\non person_erased fn() { return \"nothing\" }\nfn count() { return 1 }\n"]], nonce: true);
 
         $refused = $this->enableExtension('reader', []);
         self::assertSame(422, $refused->get_status());
@@ -866,14 +869,14 @@ final class PackagesRestTest extends RestTestCase
 
     public function testAnExtensionThatPrintsHtmlIsEnabledOnlyByWhoMayPublishIt(): void
     {
-        $files = ['main.ocs' => "extension \"boxed\" { name: \"Boxed\" }\nfn one() { return 1 }\n", 'templates/box.html' => '<p>{{ "Boxed" }}</p>'];
+        $files = ['main.ocs' => "extension \"boxed\" { name: \"Boxed\" }\non person_erased fn() { return \"nothing\" }\nfn one() { return 1 }\n", 'templates/box.html' => '<p>{{ "Boxed" }}</p>'];
         $this->request('POST', '/addons/extensions', ['id' => 'boxed', 'name' => 'Boxed', 'files' => $files], nonce: true);
 
         $this->actAs('orillacart_shop_manager');
         $refused = $this->enableExtension('boxed', []);
         self::assertSame(422, $refused->get_status());
         self::assertSame('orillacart_extension_needs_unfiltered_html', $this->data($refused)['code'], 'a manager may not publish raw HTML, so may not enable what prints it');
-        $this->request('POST', '/addons/extensions', ['id' => 'plain', 'name' => 'Plain', 'files' => ['main.ocs' => "extension \"plain\" { name: \"Plain\" }\nfn one() { return 1 }\n"]], nonce: true);
+        $this->request('POST', '/addons/extensions', ['id' => 'plain', 'name' => 'Plain', 'files' => ['main.ocs' => "extension \"plain\" { name: \"Plain\" }\non person_erased fn() { return \"nothing\" }\nfn one() { return 1 }\n"]], nonce: true);
         self::assertSame(200, $this->enableExtension('plain', [])->get_status(), 'one with scripts only, a manager enables');
 
         $this->actAs('administrator');
@@ -889,7 +892,7 @@ final class PackagesRestTest extends RestTestCase
             return $short;
         };
         add_filter('pre_wp_mail', $count);
-        $source = "extension \"mailer\" { name: \"Mailer\", needs: { email: send } }\n\ntest \"mails\" fn() {\n  assert shop.email.send(\"someone@gmail.com\", \"Hi\", \"<p>Hi</p>\")\n}\n";
+        $source = "extension \"mailer\" { name: \"Mailer\", needs: { email: send } }\non person_erased fn() { return \"nothing\" }\n\ntest \"mails\" fn() {\n  assert shop.email.send(\"someone@gmail.com\", \"Hi\", \"<p>Hi</p>\")\n}\n";
         try {
             $this->request('POST', '/addons/extensions', ['id' => 'mailer', 'name' => 'Mailer', 'files' => ['main.ocs' => $source]], nonce: true);
             $tests = $this->rows($this->data($this->request('POST', '/addons/extensions/mailer/test', [], nonce: true))['tests']);

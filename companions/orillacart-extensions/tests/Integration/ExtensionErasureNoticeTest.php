@@ -7,20 +7,21 @@ namespace OrillaCartExtensions\Tests\Integration;
 use OrillaCart\Jobs\Application\JobRunner;
 use OrillaCart\Jobs\Application\Jobs;
 use OrillaCart\Platform\WordPress\Extensions\RunAddOnWork;
+use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Records\Application\ObjectStore;
 use OrillaCart\Records\Domain\RecordOwner;
 use OrillaCart\Tests\Integration\RestTestCase;
+use OrillaCartExtensions\Packages\Application\ExtensionWork;
 
 /**
- * What an extension keeps of a person that the shop cannot find, by a reference or by their email, is the
- * extension's to give for the export (`personal_data`) and to forget when they are erased (`on person_erased`,
- * PLAN 899).
+ * What an extension keeps of a person besides what names the customer or an order of theirs is the extension's to give
+ * for the export (`personal_data`) and to forget when they are erased (`on person_erased`, PLAN 899, 1432).
  */
 final class ExtensionErasureNoticeTest extends RestTestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "callers" { name: "Callers", language: 1, needs: { customers: read } }
-        # Who called, by a key made of their email: no reference, and no email the shop could look for.
+        # Who called, by a key made of their email: only the extension knows whose it is.
         object "caller" { fields: { key: text, phone: text }, index: [key] }
 
         fn key_of(email) { return email|lower|replace({ "@": " at " }) }
@@ -32,7 +33,11 @@ final class ExtensionErasureNoticeTest extends RestTestCase
         on person_erased fn(event) {
           if event.person == "down@example.com" { fail unavailable("the service is down") }
           for c in objects.caller.query({ where: { key: key_of(event.person) } }) { objects.caller.delete(c.id) }
+          jobs.forget("ring", { who: event.person })
+          return "erased"
         }
+
+        job "ring" fn(payload) { return payload }
         OCS;
 
     protected function setUp(): void
@@ -70,13 +75,58 @@ final class ExtensionErasureNoticeTest extends RestTestCase
         self::assertInstanceOf(Jobs::class, $jobs);
         $before = $jobs->pending(RunAddOnWork::TYPE);
         self::tool('wp_privacy_personal_data_erasers')('Ann@Example.com', 1);
-        self::assertNotNull($store->find(RecordOwner::plugin('extensions', 'callers'), 'caller', $theirs->id), 'the shop cannot find it: no reference, no email');
+        self::assertNotNull($store->find(RecordOwner::plugin('extensions', 'callers'), 'caller', $theirs->id), 'the shop does not look for it');
         self::assertSame($before + 1, $jobs->pending(RunAddOnWork::TYPE), 'the extension is told, in a job');
 
         $this->work();
         self::assertNull($store->find(RecordOwner::plugin('extensions', 'callers'), 'caller', $theirs->id), 'and forgets what it knows of them');
         self::assertNotNull($store->find(RecordOwner::plugin('extensions', 'callers'), 'caller', $others->id));
         self::assertSame(0, $jobs->pending(RunAddOnWork::TYPE));
+    }
+
+    /** Code switched off never runs, so what it keeps could not be forgotten: the shop says so and erases nobody. */
+    public function testWhileTheExtensionIsOffNobodyIsErasedAndNoAccountGoes(): void
+    {
+        self::assertSame(200, $this->request('POST', '/addons/extensions/callers/disable', nonce: true)->get_status());
+        foreach (['wp_privacy_personal_data_erasers', 'wp_privacy_personal_data_exporters'] as $filter) {
+            $answer = self::tool($filter)('ann@example.com', 1);
+            self::assertInstanceOf(\WP_Error::class, $answer);
+            self::assertStringContainsString('"Callers" keeps data of people and is not running', $answer->get_error_message());
+        }
+
+        // Its files say it keeps nothing any more, but it ran with those that kept something.
+        self::assertSame(200, $this->request('PUT', '/addons/extensions/callers/files/main.ocs', ['content' => "extension \"callers\" { name: \"Callers\" }\non person_erased fn() { return \"nothing\" }\n"], nonce: true)->get_status());
+        self::assertInstanceOf(\WP_Error::class, self::tool('wp_privacy_personal_data_erasers')('ann@example.com', 1));
+
+        self::assertLessThan(300, $this->request('DELETE', '/addons/extensions/callers', nonce: true)->get_status());
+        self::assertIsArray(self::tool('wp_privacy_personal_data_erasers')('ann@example.com', 1), 'gone with what it kept');
+    }
+
+    public function testAnAnswerThatSaysNothingOfThePersonIsTheExtensionsFailure(): void
+    {
+        $this->expectOutputRegex('/The extension "callers" failed \(on person_erased\): on person_erased says what it did/');
+        self::assertSame(200, $this->request('PUT', '/addons/extensions/callers/files/main.ocs', ['content' => str_replace('return "erased"', 'return true', self::SCRIPT)], nonce: true)->get_status());
+        self::assertSame(200, $this->enableExtension('callers', ['customers:read'])->get_status());
+        self::tool('wp_privacy_personal_data_erasers')('ann@example.com', 1);
+        $this->work();
+
+        $runs = (string) wp_json_encode($this->data($this->request('GET', '/addons/extensions/callers/runs')));
+        self::assertStringContainsString('on person_erased says what it did', $runs);
+        self::assertStringNotContainsString('ann@example.com', $runs);
+    }
+
+    public function testTheHandlerTakesBackTheJobsThatNameThePerson(): void
+    {
+        $shop = self::kernel()->container()->get(WordPressExtensions::class);
+        self::assertInstanceOf(WordPressExtensions::class, $shop);
+        foreach (['ann@example.com', 'bo@example.com'] as $who) {
+            $shop->jobs()->push(ExtensionWork::RUN, ['callers', 'job ring', ['job', 'ring', 0], [['who' => $who, 'note' => 'call back']]], new \DateTimeImmutable('+1 day'), 'ring-' . $who);
+        }
+        self::tool('wp_privacy_personal_data_erasers')('ann@example.com', 1);
+        $this->work();
+
+        self::assertFalse($shop->jobs()->cancel(ExtensionWork::RUN, 'ring-ann@example.com'), 'taken back');
+        self::assertTrue($shop->jobs()->cancel(ExtensionWork::RUN, 'ring-bo@example.com'), 'another person\'s waits');
     }
 
     public function testANoticeThatFailsForGoodIsNotKeptWithTheErasedEmail(): void
@@ -102,6 +152,7 @@ final class ExtensionErasureNoticeTest extends RestTestCase
 
     public function testANoticeWhoseWorkerStoppedIsNotKeptEither(): void
     {
+        $this->expectOutputRegex('/on person_erased\) failed and is not kept/');
         self::tool('wp_privacy_personal_data_erasers')('ann@example.com', 1);
         global $wpdb;
         self::assertInstanceOf(\wpdb::class, $wpdb);

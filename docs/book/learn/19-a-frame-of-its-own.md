@@ -232,6 +232,8 @@ extension "wrap" {
   needs: { assets: serve, checkout: show, cart: change }
 }
 
+on person_erased fn() { return "nothing" }
+
 route POST "/wrap" { who: public } fn(request) {
   return { items: shop.cart.add({ product_id: PAPER, quantity: 1 }).items }
 }

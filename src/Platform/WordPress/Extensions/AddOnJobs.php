@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Platform\WordPress\Extensions;
 
 use OrillaCart\Extension\Background\Jobs;
+use OrillaCart\Jobs\Application\FailedJobs;
 use OrillaCart\Jobs\Application\Jobs as ShopJobs;
 
 /** The add-ons' work in the shop's queue: their jobs, their events' handlers in the background, their schedules. */
@@ -16,6 +17,7 @@ final readonly class AddOnJobs implements Jobs
     public function __construct(
         private ShopJobs $jobs,
         private WordPressExtensions $extensions,
+        private FailedJobs $failed,
     ) {}
 
     public static function callOf(string $job): string
@@ -38,13 +40,25 @@ final readonly class AddOnJobs implements Jobs
 
     public function forget(string $job, string $parameter, int|string $value): int
     {
-        $call = self::callOf($job);
-        $at = array_search($parameter, $this->extensions->call($call)?->parameters() ?? throw new \LogicException(\sprintf('No add-on has the job "%s".', $job)), true);
-        if ($at === false) {
-            throw new \LogicException(\sprintf('The job "%s" takes no "%s".', $job, $parameter));
-        }
+        return $this->forgetWith($job, [$parameter => $value]);
+    }
 
-        return $this->jobs->forgetWith(RunAddOnWork::TYPE, ['call' => $call, 'arguments' => [$at => $value]]);
+    public function forgetWith(string $job, array $given): int
+    {
+        $call = self::callOf($job);
+        $parameters = $this->extensions->call($call)?->parameters() ?? throw new \LogicException(\sprintf('No add-on has the job "%s".', $job));
+        $arguments = [];
+        foreach ($given as $parameter => $value) {
+            $at = array_search($parameter, $parameters, true);
+            if ($at === false) {
+                throw new \LogicException(\sprintf('The job "%s" takes no "%s".', $job, $parameter));
+            }
+            $arguments[$at] = $value;
+        }
+        $having = ['call' => $call, 'arguments' => $arguments];
+
+        return $this->jobs->forgetWith(RunAddOnWork::TYPE, $having)
+            + $this->failed->forgetWhere(RunAddOnWork::TYPE, static fn(array $payload): bool => array_replace_recursive($payload, $having) === $payload);
     }
 
     /**

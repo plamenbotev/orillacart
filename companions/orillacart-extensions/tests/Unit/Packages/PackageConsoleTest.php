@@ -32,12 +32,14 @@ final class PackageConsoleTest extends TestCase
 {
     private const string APPROVED = <<<'OCS'
         extension "peek" { name: "Peek", needs: { orders: [read] } }
+        on person_erased fn() { return "nothing" }
         fn look() { return shop.orders.find(5) }
         fn secret() { return settings.get("api_secret") }
         OCS;
 
     private const string EDITED = <<<'OCS'
         extension "peek" { name: "Peek", needs: { orders: [read], customers: [read] } }
+        on person_erased fn() { return "nothing" }
         fn look() { return shop.customers.find(5) }
         fn secret() { return settings.get("api_secret") }
         OCS;
@@ -167,7 +169,7 @@ final class PackageConsoleTest extends TestCase
         $findings = $service->writeFile('peek', 'main.ocs', self::APPROVED . $settings)->findings ?? [];
         self::assertCount(1, $findings, implode('; ', $findings));
         self::assertStringStartsWith('main.ocs: The secret "api_secret" names no goes_with', $findings[0]);
-        self::assertStringContainsString('(line 5, column 1)', $findings[0]);
+        self::assertStringContainsString('(line 6, column 1)', $findings[0]);
 
         $named = str_replace('label: "Secret" }', 'label: "Secret", goes_with: [] }', $settings);
         self::assertSame([], $service->writeFile('peek', 'main.ocs', self::APPROVED . $named)->findings);

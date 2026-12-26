@@ -29,9 +29,9 @@ final readonly class DatabaseExtensionCache implements ExtensionCache
         $this->kept->forget($extension, $this->area, $key);
     }
 
-    public function forgetMentioning(string $extension, string $email): void
+    public function forgetAll(): void
     {
-        $this->kept->forgetMentioning($extension, $email);
+        $this->kept->forgetAll();
     }
 
     public function forgetExtension(string $extension): void

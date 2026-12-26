@@ -148,7 +148,7 @@ page's filters then cost the shop once per choice, not once per visitor.
 - `object "type" { fields: { name: kind { options } }, index: [field, …] }`: a kind of record of the extension's: objects.<type>.create/find/update/delete/query/page/count/upsert/increment/update_where/delete_where; a query filters on indexed fields, reference fields, id, created_at and updated_at with = != < <= > >= in, not in, and null
 - `fields on product|order|customer { name: kind { label, help, required, default, of, readonly, filter, column } }`: fields the extension adds to the shop's records: fields.get/set/of; edited in the "Extensions" section of the record's screen and shown in its REST view under extensions.<id>, in templates under ext.<id>.product|order|customer; a column of the export unless column: false; a product field with filter: true a facet of the search index, named by its label
 - `on order_placed fn(event)`: a handler run in the background after one of the shop's events
-- `personal_data fn(person)`: what the extension keeps of a person that the shop cannot find by a reference or their email, for the export of their data under a privacy request; `on person_erased` is its counterpart for erasing
+- `personal_data fn(person)`: what the extension keeps of a person besides the records and fields that name the customer or an order of theirs, for the export of their data under a privacy request; `on person_erased` is its counterpart for erasing
 - `job "name" fn(payload)`: a handler run in the background by jobs.push(name, payload, { at, key }), which answers an id jobs.cancel(id) takes back
 - `every "hourly|twicedaily|daily|weekly" fn()`: a handler run on a schedule
 - `fn name(args) { … }`: a function of the extension's own, callable from its other functions and the console
@@ -248,6 +248,7 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 ### jobs
 
 - jobs.cancel(id): takes back the job jobs.push gave this id, unless it runs now; whether it was waiting
+- jobs.forget(name, { key: value }): takes back every job of that name whose payload has these values, waiting or failed, as when the person in them is erased; how many
 - jobs.push(name, payload?, { at?, key? }): runs the extension's job of that name later, in the background, with the payload (at most 64 KB as JSON; money stays money); not before `at` (a moment within 90 days, in the shop's timezone unless it names one; a text alone is `at`); one job per `key` while it waits, pushed again it takes the newer payload. Gives the job's id, for jobs.cancel
 
 ### json

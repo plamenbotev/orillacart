@@ -44,7 +44,7 @@ final readonly class ScriptReference
         'object "type" { fields: { name: kind { options } }, index: [field, …] }' => 'a kind of record of the extension\'s: objects.<type>.create/find/update/delete/query/page/count/upsert/increment/update_where/delete_where; a query filters on indexed fields, reference fields, id, created_at and updated_at with = != < <= > >= in, not in, and null',
         'fields on product|order|customer { name: kind { label, help, required, default, of, readonly, filter, column } }' => 'fields the extension adds to the shop\'s records: fields.get/set/of; edited in the "Extensions" section of the record\'s screen and shown in its REST view under extensions.<id>, in templates under ext.<id>.product|order|customer; a column of the export unless column: false; a product field with filter: true a facet of the search index, named by its label',
         'on order_placed fn(event)' => 'a handler run in the background after one of the shop\'s events',
-        'personal_data fn(person)' => 'what the extension keeps of a person that the shop cannot find by a reference or their email, for the export of their data under a privacy request; `on person_erased` is its counterpart for erasing',
+        'personal_data fn(person)' => 'what the extension keeps of a person besides the records and fields that name the customer or an order of theirs, for the export of their data under a privacy request; `on person_erased` is its counterpart for erasing',
         'job "name" fn(payload)' => 'a handler run in the background by jobs.push(name, payload, { at, key }), which answers an id jobs.cancel(id) takes back',
         'every "hourly|twicedaily|daily|weekly" fn()' => 'a handler run on a schedule',
         'fn name(args) { … }' => 'a function of the extension\'s own, callable from its other functions and the console',
@@ -82,7 +82,7 @@ final readonly class ScriptReference
         'price_rules_changed' => 'arguments: [the scopes before and after the change: list of {groups, products, categories, brands}, each a list of ids, empty for all].',
         'tax_rates_changed' => 'arguments: [tax group id].',
         'settings_changed' => 'arguments: [the settings now, the settings before] (maps of the shop\'s settings).',
-        'person_erased' => 'arguments: [email, customer id or null]; event.person is the email. A privacy request erased the person, and the shop has forgotten what it could find of them (see the guide): the handler forgets what only the extension knows of, here and at a service it sent them to. Needs customers: read. Runs once or more for one person: forgetting twice is forgetting.',
+        'person_erased' => 'arguments: [email, customer id or null]; event.person is the email. The shop erased the person, or their account is deleted, with the records and fields that name the customer or an order of theirs. Whatever else the extension keeps of them is its own to forget here: records found by an email or a phone number, waiting jobs (jobs.forget), a service it sent them to. Every extension declares it, or is not enabled. Answers "erased", or "nothing" when it keeps nothing; fail unavailable(…) has it asked again. One that keeps nothing of anybody takes no event and needs no permission: on person_erased fn() { return "nothing" }. With an event it needs customers: read, and personal_data beside it. Runs once or more for one person. While an extension that takes the event is switched off, the shop erases nobody.',
     ];
 
     /**

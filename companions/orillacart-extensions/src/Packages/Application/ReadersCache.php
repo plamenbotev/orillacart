@@ -29,10 +29,10 @@ final readonly class ReadersCache implements ExtensionCache
         $this->notes->forget($extension, $key);
     }
 
-    public function forgetMentioning(string $extension, string $email): void
+    public function forgetAll(): void
     {
-        $this->notes->forgetMentioning($extension, $email);
-        $this->shared->forgetMentioning($extension, $email);
+        $this->notes->forgetAll();
+        $this->shared->forgetAll();
     }
 
     public function forgetExtension(string $extension): void

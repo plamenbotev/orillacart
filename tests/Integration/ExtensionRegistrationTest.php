@@ -43,6 +43,7 @@ final class ExtensionRegistrationTest extends TestCase
             });
             add_action(WordPressExtensions::ACTION, static function (Registry $registry): void {
                 $registry->shippingMethod(new TestShipMethod());
+                $registry->keepsNoPersonalData();
             }, 20);
 
             $methods = $registry->shippingMethods();
@@ -65,6 +66,15 @@ final class ExtensionRegistrationTest extends TestCase
         self::assertStringContainsString('a closure in ' . __FILE__, $callback);
     }
 
+    public function testAnAddOnThatDoesNotSayWhatItKeepsOfPeopleIsLeftOut(): void
+    {
+        $logger = new MemoryLogger();
+        $registry = LoneRegistry::silent($logger, static fn(Registry $registry) => $registry->shippingMethod(new TestShipMethod()));
+
+        self::assertNotContains(TestShipMethod::ID, array_map(static fn(ShippingMethod $method): string => $method->id(), $registry->shippingMethods()));
+        self::assertStringContainsString('keepsNoPersonalData()', print_r($logger->records[0]['context']['message'] ?? null, true));
+    }
+
     public function testAnAddOnHookedAfterTheActionRanIsWarnedOfOnce(): void
     {
         global $wp_filter;
@@ -80,6 +90,7 @@ final class ExtensionRegistrationTest extends TestCase
             $inTime = self::warnings($logger);
             add_action(WordPressExtensions::ACTION, static function (Registry $registry): void {
                 $registry->shippingMethod(new TestShipMethod());
+                $registry->keepsNoPersonalData();
             });
 
             $methods = $registry->shippingMethods();

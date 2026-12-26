@@ -11,8 +11,10 @@ use OrillaCart\Extension\Background\Job;
 use OrillaCart\Extension\Background\Jobs;
 use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
 use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
+use OrillaCartExtensions\Packages\Application\Dto\RunTerms;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
 use OrillaCartExtensions\Scripting\Domain\Ops;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -59,26 +61,42 @@ final readonly class ExtensionWork
     #[Job(self::RUN, shows: ['extension', 'what'])]
     public function run(string $extension, string $what, array $declared, array $arguments): void
     {
-        $loaded = array_find($this->packages->loaded(), static fn(LoadedPackage $loaded): bool => $loaded->slug === $extension)
-            ?? throw new GiveUp(\sprintf('The extension "%s" is gone.', $extension));
+        $loaded = $this->loaded($extension) ?? throw new GiveUp(\sprintf('The extension "%s" is gone.', $extension));
         // By its row: a worker reads the list of what runs once, and goes on for a while.
         if (!$loaded->package->state()->runs()) {
             throw new GiveUp(\sprintf('The extension "%s" is switched off.', $extension));
         }
         $method = self::handlerOf($loaded->manifest, $declared)
             ?? throw new GiveUp(\sprintf('The extension "%s" no longer has the handler this job was for (%s): it was changed since the job was queued.', $extension, $what));
+        $this->ran($loaded, $method, $what, $arguments, static fn(mixed $answer): null => null);
+    }
+
+    /**
+     * @param array<mixed>           $arguments
+     * @param \Closure(mixed): mixed $read      as ScriptRunner::run() takes it
+     */
+    private function ran(LoadedPackage $loaded, string $method, string $what, array $arguments, \Closure $read, RunTerms $terms = new RunTerms()): void
+    {
         try {
             // Money a script packed for its job is money again, in its currency.
-            $this->runner->run($loaded, $method, array_map(Ops::unpack(...), array_values($arguments)), static fn(mixed $answer): null => null);
+            $this->runner->run($loaded, $method, array_map(Ops::unpack(...), array_values($arguments)), $read, $terms);
         } catch (HandlerFailed $e) {
             // Who sees the shop's jobs may not see the extensions' runs, where the script's own words are.
-            $said = \sprintf('The extension "%s" failed (%s): its runs on the Extensions screen say why.', $extension, $what);
+            $said = \sprintf('The extension "%s" failed (%s): its runs on the Extensions screen say why.', $loaded->slug, $what);
             throw $e->kind === HandlerFailed::UNAVAILABLE ? new HandlerFailed(HandlerFailed::UNAVAILABLE, $said) : new GiveUp($said);
         }
     }
 
+    private function loaded(string $extension): ?LoadedPackage
+    {
+        return array_find($this->packages->loaded(), static fn(LoadedPackage $loaded): bool => $loaded->slug === $extension);
+    }
+
     /**
-     * However it fails, it is not kept: the shop's log says which extension was not told, without the email.
+     * The handler says what it did: "erased" for what it kept of the person, or "nothing" when it keeps nothing; any other
+     * answer is its failure, as nobody would know what became of the person. One switched off since is asked again later.
+     * However it fails, it is not kept: the shop's log says which extension was not told, without the email, which the
+     * run's own log does not say either.
      *
      * @param array<mixed> $declared
      * @param array<mixed> $arguments
@@ -86,7 +104,16 @@ final readonly class ExtensionWork
     #[Job(self::ERASED, shows: ['extension', 'what'], keepFailed: false)]
     public function tellErased(string $extension, string $what, array $declared, array $arguments): void
     {
-        $this->run($extension, $what, $declared, $arguments);
+        $loaded = $this->loaded($extension);
+        if ($loaded === null || !$loaded->package->state()->runs()) {
+            throw new HandlerFailed(HandlerFailed::UNAVAILABLE, \sprintf('The extension "%s" was switched off before it forgot the person.', $extension));
+        }
+        $method = self::handlerOf($loaded->manifest, $declared) ?? throw new GiveUp(\sprintf('The extension "%s" no longer says what it forgets of people.', $extension));
+        $person = \is_array($arguments[0] ?? null) ? ($arguments[0]['person'] ?? null) : null;
+        $this->ran($loaded, $method, $what, $arguments, static fn(mixed $answer): string => match ($answer) {
+            'erased', 'nothing' => $answer,
+            default => throw new ScriptError('on person_erased says what it did: return "erased" once it forgot what it keeps of the person, or "nothing" when it keeps nothing'),
+        }, new RunTerms(secrets: \is_string($person) ? [$person] : []));
     }
 
     /** `every "daily" fn()`: the extensions' schedules that are due. When each last ran is kept on the extension. */

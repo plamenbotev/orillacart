@@ -1,4 +1,4 @@
-version 15
+version 16
 beside cart-actions
 beside cart-coupons
 beside cart-cross-sells
@@ -342,6 +342,7 @@ function http.patch = 1 to 2 arguments, needs http
 function http.post = 1 to 2 arguments, needs http
 function http.put = 1 to 2 arguments, needs http
 function jobs.cancel = 1 to 1 arguments, needs nothing
+function jobs.forget = 2 to 2 arguments, needs nothing
 function jobs.push = 1 to 3 arguments, needs nothing
 function json.parse = 1 to 1 arguments, needs nothing
 function json.text = 1 to 1 arguments, needs nothing
@@ -503,6 +504,7 @@ options http.get = query, json, body, form, headers, timeout
 options http.patch = query, json, body, form, headers, timeout
 options http.post = query, json, body, form, headers, timeout
 options http.put = query, json, body, form, headers, timeout
+options jobs.forget = key
 options jobs.push = payload, at, key
 options shop.attributes.save_set = id, name, attributes, options, required, active
 options shop.attributes.sets = limit, page

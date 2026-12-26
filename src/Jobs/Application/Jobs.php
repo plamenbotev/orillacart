@@ -109,16 +109,6 @@ final readonly class Jobs
     }
 
     /**
-     * Takes back the jobs of the type that hold the email of a person erased, whole and in any form; how many.
-     *
-     * @param string|null $unless a job whose payload has `true` under this key stays: it is about the erasure itself
-     */
-    public function forgetMentioning(string $type, string $email, ?string $unless = null): int
-    {
-        return $this->queue->forgetMentioning($type, $email, $unless);
-    }
-
-    /**
      * Takes back the jobs of the type whose payload has these values where they are here, however deep; how many.
      *
      * @param non-empty-array<array-key, mixed> $having

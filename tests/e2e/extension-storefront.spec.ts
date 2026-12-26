@@ -18,6 +18,7 @@ extension "gifts" {
   name: "Gifts"
   needs: { assets: serve, cart: read, browser: keep, embed: ["player.example"] }
 }
+on person_erased fn() { return "nothing" }
 route POST "/wrap" { who: public } fn(request) { return { paper: request.body.paper ~ " paper" } }
 slot "product_after_details" { template: "gift.html", assets: ["gift.js", "gift.css"] } fn(context) { return { id: context.arguments[0] } }
 site_block "gift" { title: "E2E Gift", template: "gift.html", assets: ["gift.js"], theme: false; fn render(settings) { return { id: 0 } } }
@@ -91,6 +92,7 @@ extension "wraps" {
   name: "Wraps"
   needs: { assets: serve, cart: change, checkout: show }
 }
+on person_erased fn() { return "nothing" }
 route POST "/wrap" { who: public } fn(request) {
   return shop.cart.add({ product_id: request.body.id, quantity: 1 })
 }

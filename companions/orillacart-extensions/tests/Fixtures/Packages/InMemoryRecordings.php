@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Tests\Fixtures\Packages;
 
-use OrillaCart\Extension\Privacy\HeldEmail;
 use OrillaCartExtensions\Packages\Application\Recordings;
 use OrillaCartExtensions\Packages\Domain\ExtensionRecording;
 
@@ -46,9 +45,9 @@ final class InMemoryRecordings implements Recordings
         $this->forget(static fn(ExtensionRecording $one): bool => $one->recordedAt() < $before);
     }
 
-    public function forgetMentioning(string $text): void
+    public function forgetAll(): void
     {
-        $this->forget(static fn(ExtensionRecording $one): bool => HeldEmail::in($one->what() . "\n" . $one->message() . "\n" . json_encode($one->data()), $text));
+        $this->recordings = [];
     }
 
     public function forgetExtension(string $extension): void

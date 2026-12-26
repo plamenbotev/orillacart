@@ -86,20 +86,19 @@ final class KeptValuesTest extends TestCase
         self::assertSame([1, 0], [$this->holding('"last"'), $this->holding('"old"')]);
     }
 
-    public function testAnErasureFindsTheEmailInAValueInAKeyAndInARoutesAnswer(): void
+    public function testAnErasureEmptiesEveryExtensionsAndTheRoutesAnswers(): void
     {
         $cache = $this->cache();
         $cache->put(self::ONE, 'lead', ['to' => 'Ada@Example.com'], 600);
-        $cache->put(self::ONE, 'points:ada@example.com', 420, 600);
-        $cache->put(self::ONE, 'other', ['to' => 'xada@example.com'], 600);
         $answers = $this->answers();
         $answers->set(self::ONE, 'build', '/who', ['of' => '1'], ['status' => 200, 'body' => ['email' => 'ada@example.com']], 600);
 
-        $cache->forgetMentioning(self::ONE, 'ada@example.com');
+        $cache->forgetAll();
 
         self::assertNull($answers->get(self::ONE, 'build', '/who', ['of' => '1']));
-        self::assertSame(1, $this->rows(self::ONE));
-        self::assertSame(['to' => 'xada@example.com'], $cache->get(self::ONE, 'other'));
+        self::assertNull($cache->get(self::ONE, 'lead'));
+        self::assertSame(0, $this->rows(self::ONE));
+        $cache->put(self::ONE, 'lead', 1, 600);
         $cache->forgetExtension(self::ONE);
         self::assertSame(0, $this->rows(self::ONE));
     }

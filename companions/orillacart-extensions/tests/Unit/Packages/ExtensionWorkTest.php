@@ -35,6 +35,7 @@ final class ExtensionWorkTest extends TestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "notes" { name: "Notes", needs: { } }
+        on person_erased fn() { return "nothing" }
         job "down" fn(payload) { fail unavailable("the service is down") }
         job "wrong" fn(payload) { return 1 / 0 }
         job "fine" fn(payload) { return payload }

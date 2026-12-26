@@ -30,6 +30,7 @@ final class ScriptSettingTest extends TestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "sync" { name: "Sync", needs: { } }
+        on person_erased fn() { return "nothing" }
         settings {
           api_key: secret { label: "API key", required: true }
           shop_name: text { label: "Shop name", required: true }

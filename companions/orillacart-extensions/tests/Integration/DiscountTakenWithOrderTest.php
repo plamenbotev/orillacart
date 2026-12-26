@@ -21,6 +21,7 @@ final class DiscountTakenWithOrderTest extends RestTestCase
           name: "Gifts"
           needs: { customers: read, prices: change }
         }
+        on person_erased fn() { return "nothing" }
         fields on product { gifts: number { label: "Gifts left" } }
         order_adjuster "gifts" {
           fn adjust(query) {

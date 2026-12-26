@@ -233,6 +233,7 @@ final class StaffRightsTest extends RestTestCase
     {
         $script = <<<'OCS'
             extension "desk" { name: "Desk" }
+            on person_erased fn() { return "nothing" }
             route GET "/slips" { right: view_orders } fn(request) { return { rights: request.user.rights, manager: request.user.manager } }
             route POST "/slips" { right: orders } fn(request) { return { made: true } }
             route POST "/prices" { right: catalog } fn(request) { return { made: true } }

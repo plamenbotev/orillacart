@@ -178,7 +178,7 @@ final class ScriptTestsTest extends TestCase
                 throw new \LogicException('the shop\'s cache');
             }
 
-            public function forgetMentioning(string $extension, string $email): void {}
+            public function forgetAll(): void {}
 
             public function forgetEnded(): void {}
 

@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-26T01:07:16+00:00\n"
+"POT-Creation-Date: 2026-12-26T02:54:34+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: orillacart-extensions\n"
@@ -491,188 +491,184 @@ msgid "This value should be of type %s."
 msgstr ""
 
 #: var/i18n/messages.php:108
-msgid "area"
-msgstr ""
-
-#: var/i18n/messages.php:109
 msgid "checksum"
 msgstr ""
 
-#: var/i18n/messages.php:110
+#: var/i18n/messages.php:109
 msgid "content"
 msgstr ""
 
-#: var/i18n/messages.php:111
+#: var/i18n/messages.php:110
 msgid "created_at"
 msgstr ""
 
-#: var/i18n/messages.php:112
+#: var/i18n/messages.php:111
 msgid "enabled_checksum"
 msgstr ""
 
-#: var/i18n/messages.php:113
+#: var/i18n/messages.php:112
 msgid "extension"
 msgstr ""
 
-#: var/i18n/messages.php:114
+#: var/i18n/messages.php:113
 msgid "files_digest"
 msgstr ""
 
-#: var/i18n/messages.php:115
+#: var/i18n/messages.php:114
 msgid "format"
 msgstr ""
 
-#: var/i18n/messages.php:116
+#: var/i18n/messages.php:115
 msgid "function"
 msgstr ""
 
-#: var/i18n/messages.php:117
+#: var/i18n/messages.php:116
 msgid "hash"
 msgstr ""
 
-#: var/i18n/messages.php:118
+#: var/i18n/messages.php:117
 msgid "id"
 msgstr ""
 
-#: var/i18n/messages.php:119
+#: var/i18n/messages.php:118
 msgid "it changes what customers pay: prices, discounts or fees, down to nothing"
 msgstr ""
 
-#: var/i18n/messages.php:120
+#: var/i18n/messages.php:119
 msgid "it keeps a few small values in a visitor’s browser, such as a choice they made, where your setting under the list of extensions allows it"
 msgstr ""
 
-#: var/i18n/messages.php:121
+#: var/i18n/messages.php:120
 msgid "it makes customer accounts"
 msgstr ""
 
-#: var/i18n/messages.php:122
+#: var/i18n/messages.php:121
 msgid "it makes products and changes any you have, those on sale included: their prices, stock and texts"
 msgstr ""
 
-#: var/i18n/messages.php:123
+#: var/i18n/messages.php:122
 msgid "it marks orders with labels of its own"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:125
+#: var/i18n/messages.php:124
 #, php-format
 msgid "it may send data to these sites, and no other: %s"
 msgstr ""
 
-#: var/i18n/messages.php:126
+#: var/i18n/messages.php:125
 msgid "it places real orders, which take stock, at any price it says, down to nothing, and may call them paid though no payment came: the goods and downloads then go out"
 msgstr ""
 
-#: var/i18n/messages.php:127
+#: var/i18n/messages.php:126
 msgid "it puts products on sale, takes them off sale and moves them to the trash"
 msgstr ""
 
-#: var/i18n/messages.php:128
+#: var/i18n/messages.php:127
 msgid "it reads your products, drafts included"
 msgstr ""
 
-#: var/i18n/messages.php:129
+#: var/i18n/messages.php:128
 msgid "it runs scripts of its own in visitors’ browsers, in frames apart from the shop’s pages"
 msgstr ""
 
-#: var/i18n/messages.php:130
+#: var/i18n/messages.php:129
 msgid "it sees customers’ names, emails and addresses; no check can stop an extension that sees them from passing them on, so grant this only to one you trust"
 msgstr ""
 
-#: var/i18n/messages.php:131
+#: var/i18n/messages.php:130
 msgid "it sees what shoppers have in their carts and hears of every change, and adds, changes and removes items in it at the shop’s prices, by itself too, without a click"
 msgstr ""
 
-#: var/i18n/messages.php:132
+#: var/i18n/messages.php:131
 msgid "it sees what shoppers have in their carts and hears of every change, with the customer’s number"
 msgstr ""
 
-#: var/i18n/messages.php:133
+#: var/i18n/messages.php:132
 msgid "it sends emails from the shop’s address"
 msgstr ""
 
-#: var/i18n/messages.php:134
+#: var/i18n/messages.php:133
 msgid "it sends requests to other sites"
 msgstr ""
 
-#: var/i18n/messages.php:135
+#: var/i18n/messages.php:134
 msgid "it shows pages, pictures and videos of this site and links to it, in your shop and its emails; the site learns your visitors’ network addresses"
 msgstr ""
 
-#: var/i18n/messages.php:136
+#: var/i18n/messages.php:135
 msgid "it shows parts of its own on the checkout, under its name; they cannot read what customers type into the shop’s form"
 msgstr ""
 
-#: var/i18n/messages.php:137
+#: var/i18n/messages.php:136
 msgid "it takes customers’ payments, and says which orders are paid"
 msgstr ""
 
-#: var/i18n/messages.php:138
+#: var/i18n/messages.php:137
 msgid "keep"
 msgstr ""
 
-#: var/i18n/messages.php:139
+#: var/i18n/messages.php:138
 msgid "kind"
 msgstr ""
 
-#: var/i18n/messages.php:140
+#: var/i18n/messages.php:139
 msgid "message"
 msgstr ""
 
-#: var/i18n/messages.php:141
+#: var/i18n/messages.php:140
 msgid "name"
 msgstr ""
 
-#: var/i18n/messages.php:142
+#: var/i18n/messages.php:141
 msgid "note"
 msgstr ""
 
-#: var/i18n/messages.php:143
+#: var/i18n/messages.php:142
 msgid "outcome"
 msgstr ""
 
-#: var/i18n/messages.php:144
+#: var/i18n/messages.php:143
 msgid "path"
 msgstr ""
 
-#: var/i18n/messages.php:145
+#: var/i18n/messages.php:144
 msgid "place"
 msgstr ""
 
-#: var/i18n/messages.php:146
+#: var/i18n/messages.php:145
 msgid "settings"
 msgstr ""
 
-#: var/i18n/messages.php:147
+#: var/i18n/messages.php:146
 msgid "slug"
 msgstr ""
 
-#: var/i18n/messages.php:148
+#: var/i18n/messages.php:147
 msgid "source"
 msgstr ""
 
-#: var/i18n/messages.php:149
+#: var/i18n/messages.php:148
 msgid "state"
 msgstr ""
 
-#: var/i18n/messages.php:150
+#: var/i18n/messages.php:149
 msgid "the pages it shows of this site may also send forms and open windows, as a sign-in or a booking does"
 msgstr ""
 
-#: var/i18n/messages.php:151
+#: var/i18n/messages.php:150
 msgid "updated_at"
 msgstr ""
 
-#: var/i18n/messages.php:152
+#: var/i18n/messages.php:151
 msgid "value"
 msgstr ""
 
-#: var/i18n/messages.php:153
+#: var/i18n/messages.php:152
 msgid "version"
 msgstr ""
 
-#: var/i18n/messages.php:154
+#: var/i18n/messages.php:153
 msgid "what"
 msgstr ""
 

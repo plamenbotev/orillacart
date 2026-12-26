@@ -7,6 +7,7 @@ namespace OrillaCart\Notifications\Application;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
+use OrillaCart\Jobs\Application\NamesPeople;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Newsletter\Application\ConfirmLinks;
 use OrillaCart\Newsletter\Application\Newsletter;
@@ -17,7 +18,7 @@ use OrillaCart\Notifications\Application\Dto\Email;
  * templates/emails/newsletter-confirm.html.twig, in the language they signed up in, with the signed link that
  * confirms it. One confirmed or withdrawn since is not asked; one the mail system refused is tried again.
  */
-final readonly class SendNewsletterConfirmation implements JobHandler, ShowsPayload
+final readonly class SendNewsletterConfirmation implements JobHandler, NamesPeople, ShowsPayload
 {
     public function __construct(
         private Newsletter $newsletter,
@@ -34,6 +35,11 @@ final readonly class SendNewsletterConfirmation implements JobHandler, ShowsPayl
     public static function queue(): string
     {
         return 'mail';
+    }
+
+    public static function emailsIn(array $payload): array
+    {
+        return [$payload['email'] ?? null];
     }
 
     public function maxAttempts(): int

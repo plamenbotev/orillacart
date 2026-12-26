@@ -28,6 +28,7 @@ final class ScriptedRoutesTest extends RestTestCase
           name: "Pages"
           needs: { assets: serve, embed: ["tiles.example"] }
         }
+        on person_erased fn() { return "nothing" }
         route GET "/hello/{name}" { who: public } fn(request) {
           if request.query.maps ?? null { return { none: {}, by_row: { 0: "a", 1: "b" }, list: ["a"], empty: [] } }
           return { hello: request.params.name, q: request.query.x ?? null, path: request.path }
@@ -165,7 +166,7 @@ final class ScriptedRoutesTest extends RestTestCase
         $address = $_SERVER['REMOTE_ADDR'] ?? null;
         try {
             $this->request('POST', '/addons/extensions', ['id' => 'second', 'name' => 'Second', 'files' => [
-                'main.ocs' => "extension \"second\" { name: \"Second\" }\nroute POST \"/vote\" { who: public } fn(request) { return { ok: true } }\n",
+                'main.ocs' => "extension \"second\" { name: \"Second\" }\non person_erased fn() { return \"nothing\" }\nroute POST \"/vote\" { who: public } fn(request) { return { ok: true } }\n",
             ]], nonce: true);
             self::assertSame(200, $this->enableExtension('second', [])->get_status());
             self::readScriptedRoutes();

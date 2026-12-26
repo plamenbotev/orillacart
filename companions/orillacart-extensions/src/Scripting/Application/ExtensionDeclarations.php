@@ -176,7 +176,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         foreach ($program->declarations as $declaration) {
             $need = ScriptReference::handlerNeeds($declaration->kind, $declaration->kind === 'on' ? ($declaration->words[0] ?? null) : $declaration->name, array_keys($declaration->functions));
             // Who may change a cart reads it.
-            if ($need !== null && !\in_array($need[0], $needs, true) && !($need[0] === 'cart:read' && \in_array('cart:change', $needs, true))) {
+            if ($need !== null && !self::isToldOfNobody($declaration) && !\in_array($need[0], $needs, true) && !($need[0] === 'cart:read' && \in_array('cart:change', $needs, true))) {
                 $findings[] = self::finding($declaration, \sprintf('%s is given %s: ask for it with needs: { %s } in the extension', Compiler::label($declaration->kind, $declaration->words, $declaration->name), $need[1], str_replace(':', ': ', $need[0])));
             }
             $money = ScriptReference::moneyNeeds($declaration->kind);
@@ -196,6 +196,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
                 }
             }
         }
+        array_push($findings, ...self::people($program));
         foreach (self::calls($program) as $call) {
             $finding = self::named($call, $jobs, $objects);
             if ($finding !== null) {
@@ -204,6 +205,28 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         }
 
         return $findings;
+    }
+
+    /** `on person_erased fn()`: it keeps nothing of people, so it is not told who was erased and needs no permission. */
+    private static function isToldOfNobody(Declaration $declaration): bool
+    {
+        return $declaration->kind === 'on' && ($declaration->words[0] ?? null) === 'person_erased' && $declaration->handler?->params === [];
+    }
+
+    /**
+     * What an extension forgets of a person it also gives them when they ask for it, and the other way round.
+     *
+     * @return list<Finding>
+     */
+    private static function people(Program $program): array
+    {
+        $erases = array_find($program->declarations, static fn(Declaration $one): bool => $one->kind === 'on' && ($one->words[0] ?? null) === 'person_erased' && $one->handler !== null);
+        $gives = array_find($program->declarations, static fn(Declaration $one): bool => $one->kind === 'personal_data');
+        if ($erases !== null && self::isToldOfNobody($erases)) {
+            return $gives === null ? [] : [self::finding($erases, 'on person_erased takes no event, which says the extension keeps nothing of people, and personal_data gives what it keeps: take the event and forget it')];
+        }
+
+        return $erases === null || $gives !== null ? [] : [self::finding($erases, 'on person_erased forgets what the extension keeps of a person, and a person may ask what that is: add personal_data fn(person) { return […] }')];
     }
 
     /**

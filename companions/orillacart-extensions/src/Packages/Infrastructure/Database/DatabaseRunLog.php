@@ -54,9 +54,9 @@ final readonly class DatabaseRunLog implements RunLog
         $this->tables->database()->execute('DELETE FROM {extension_runs} WHERE ran_at < ?', [$before]);
     }
 
-    public function forgetMentioning(string $text): void
+    public function forgetWords(): void
     {
-        RowsHoldingEmail::forget($this->tables->database(), 'extension_runs', ['what', 'message', 'used'], $text);
+        $this->tables->database()->execute("UPDATE {extension_runs} SET message = NULL, used = JSON_REMOVE(used, '$.log') WHERE message IS NOT NULL OR JSON_EXTRACT(used, '$.log') IS NOT NULL");
     }
 
     public function forgetExtension(string $extension): void

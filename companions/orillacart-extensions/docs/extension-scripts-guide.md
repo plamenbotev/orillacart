@@ -40,6 +40,8 @@ extension "greeter" {
   needs: { orders: read }
 }
 
+on person_erased fn() { return "nothing" }
+
 settings {
   greeting: text { label: "Greeting", required: true, help: "Shown before the name" }
 }
@@ -49,9 +51,11 @@ fn greet(name) {
 }
 ```
 
-Four kinds of thing stand at the top level:
+Five kinds of thing stand at the top level:
 
 - **The `extension` block**, once per package: its id, name, version and `needs`.
+- **`on person_erased`**, once per package too: what the extension keeps of people, or that it keeps nothing. Without it the
+  extension is not enabled (§11).
 - **Declarations** such as `settings`, `payment_gateway "id" { … }`, `route GET "/x" { … } fn(request) { … }`,
   `object "ticket" { … }`, `on order_placed fn(event) { … }`. Each says what the extension adds. The catalogue
   lists them all with their functions.
@@ -1562,19 +1566,13 @@ every record, `{ "id >": 0 }`), and each 25 records changed count as a query of 
 A reference field holds the id. A record whose reference field names a customer is erased with them under a
 personal data request, whichever field it is, and a record goes with an order deleted for good.
 
-**What an erasure reaches.** When a person is erased, the shop forgets the extension's records that refer to
-the customer or to their orders, its fields on them, and whatever else of the extension's holds the person's
-email: a record or a field with it in a text, a value kept by a key (`cache.set`) or under a key that holds it, the lines of the run log, the
-debugger's recordings and the jobs waiting or failed. The email is looked for whole (erasing `ann@x.com` leaves
-what holds `joann@x.com` or `o'ann@x.com`), in any case, as written, as JSON writes it (after a line break too),
-as a URL or a form's body does, as HTML and base64 do, and any of these inside another (JSON in a form's field
-in JSON); base64 of the address in another case than the person gave it is not found. A record that holds it
-is in the person's data export too. What names a person by neither a reference nor their email (a phone number
-in a text, a name) it cannot find, so keep a person's data in a record with a `customer` or `order` reference,
-and not in a setting; what it cannot find, and what the extension sent to a service outside, is the extension's
-to forget (below). Elsewhere pass the id, not the email: a job's payload
-holds `{ customer: 12 }` and the job looks the customer up, and finds none once they are erased. What is kept
-by a key (`cache.set`) lives at most 30 days, a recording a day, a failed job 30 days. A `money` field
+**What an erasure reaches.** When a person is erased, the shop forgets the extension's records that refer to the
+customer or to their orders, and its fields on them. It looks for nobody in texts: whatever else the extension keeps of
+the person, in a record without such a reference, in a waiting job or at a service outside, is the extension's own to
+forget, in `on person_erased` (below). So keep a person's data in a record with a `customer` or `order` reference, and
+not in a setting, and pass the id, not the email: a job's payload holds `{ customer: 12 }` and the job looks the customer
+up, and finds none once they are erased. What the shop writes down of runs in the extensions' own words, the run log's
+messages, the debugger's recordings and what `cache.set` keeps, is emptied at every erasure, for every extension. A `money` field
 keeps its currency; a `list` or `map` is at most 64 KB as JSON, and a `map` may be empty (`{}`). A `boolean`
 takes true or false, a number (0 is false) or what a form sends as text: `"1"`, `"true"`, `"yes"`, `"on"` are
 true, `"0"`, `"false"`, `"no"`, `"off"` and an empty text false, and any other text is an error. A text indexed
@@ -1615,19 +1613,26 @@ The records and field values are the extension's: uninstalling asks for an expor
 A field's value goes with the order or product it is on when that is deleted for good.
 `GET /addons/extensions/<id>/data` exports them at any time.
 
-**What only the extension knows of a person.** Two declarations, both with `customers: read`, cover what the
-shop cannot find and what left the shop:
+**What the extension keeps of people.** Every extension says it, with `on person_erased`, and is not enabled without it. One
+that keeps nothing beyond its references and fields takes no event, and needs no permission for it:
+`on person_erased fn() { return "nothing" }`. One that keeps more takes the event, forgets the person and answers
+`"erased"`, or `"nothing"` when it had nothing of theirs. It also gives what it keeps when the person asks for it, with
+`personal_data`. Both need `customers: read`:
 
 ```
-# Who called, under a key made of their email: no reference, and no email the shop could look for.
+# Who called, under a key made of their email: only this extension knows whose it is.
 object "caller" { fields: { key: text, phone: text }, index: [key] }
 fn key_of(email) { return email|lower|replace({ "@": " at " }) }
 
-# After the shop erased a person: forget what is kept of them here, and tell the service they were sent to.
+job "ring" fn(payload) { log.info("Time to call " ~ payload.who) }
+
+# The shop erased a person: forget what is kept of them here, and tell the service they were sent to.
 on person_erased fn(event) {
   let gone = http.delete("https://crm.example.com/contacts", { query: { email: event.person } })
   if gone.status >= 500 { fail unavailable("The CRM did not answer") }
   for c in objects.caller.query({ where: { key: key_of(event.person) } }) { objects.caller.delete(c.id) }
+  jobs.forget("ring", { who: event.person })
+  return "erased"
 }
 
 # For the export of a person's data: what is kept of them, a map a record.
@@ -1636,13 +1641,19 @@ personal_data fn(person) {
 }
 ```
 
-`on person_erased` runs in the background after the shop's own erasure, with `event.person` the email and
-`event.arguments` `[email, customer id or null]`. It is told of the person a request names, not of the email on each of
-their orders, which may be somebody else's. It may run more than once for one person, so it forgets what is there and passes over what is gone. `fail unavailable(…)` has
-it tried again, five times over about an hour and a half; after the last, or after any other failure (a worker
-that stopped too), the job is let go and not kept as failed (it holds the erased email), and the shop's log names the extension that was
-not told. `personal_data` answers a list of maps, at most 200, each shown in the export under the extension's
-name.
+`on person_erased` runs in the background after the shop's own erasure, a privacy request's or a deleted account's, with
+`event.person` the email and `event.arguments` `[email, customer id or null]`. It is told of the person a request names, not
+of the email on each of their orders, which may be somebody else's. It may run more than once for one person, so it forgets
+what is there and passes over what is gone. `jobs.forget(name, values)` takes back the jobs of that name whose payload has
+these values, waiting and failed ones. An answer that is neither `"erased"` nor `"nothing"` is a failure, since nobody would
+know what became of the person. `fail unavailable(…)` has it tried again, five times over about an hour and a half; after the
+last, or after any other failure (a worker that stopped too), the job is let go and not kept as failed (it holds the erased
+email), and the shop's log names the extension that did not forget. The email shows as dots in the run's own log.
+`personal_data` answers a list of maps, at most 200, each shown in the export under the extension's name.
+
+**Switched off, it holds erasures up.** Code that is off never runs, so while an extension that takes the event is disabled,
+the shop refuses to erase anybody, to export anybody's data and to delete an account, and names the extension. Enable it, or
+uninstall it with its records. What counts is the files it last ran with, so an edit of a disabled extension changes nothing.
 
 ## 12. Background work
 
@@ -1764,6 +1775,7 @@ those:
 
 ```
 extension "ratings" { name: "Ratings", needs: { http: ["api.ratings.example"] } }
+on person_erased fn() { return "nothing" }
 object "rating" { fields: { product: number, stars: text }, index: [product] }
 
 every "hourly" fn() {
@@ -2132,6 +2144,7 @@ An **example** is one situation, written once as JSON in `examples/<name>.json` 
 
 ```
 extension "tracking" { name: "Tracking", needs: { http: ["api.carrier.example"], orders: read } }
+on person_erased fn() { return "nothing" }
 settings { api_key: secret { label: "API key" } }
 
 fn parcels(id) {
@@ -2174,6 +2187,7 @@ HTML, and what the handler answered.
 
 ```
 extension "greeting" { name: "Greeting", needs: { products: read } }
+on person_erased fn() { return "nothing" }
 
 site_block "hello" { title: "Hello", settings: { name: text { label: "Name" } }, fn render(settings, context) {
   return "<p>Hello, " ~ (settings.name ?? "you") ~ "</p>"
@@ -2206,6 +2220,7 @@ A test that runs on any shop, an empty one too, makes its customers, products an
 
 ```
 extension "trade" { name: "Trade accounts", needs: { customers: read } }
+on person_erased fn() { return "nothing" }
 
 test "a trade customer orders" fn() {
   let address = { first_name: "Ada", last_name: "Lovelace", street: "1 Navy Way", city: "Arlington", postcode: "22201", country: "US", state: "VA", phone: "555" }
@@ -2244,6 +2259,7 @@ test checks the extension's own logic, a test answers reads itself with a `shop`
 
 ```
 extension "tiers" { name: "Tiers", needs: { customers: read, products: read } }
+on person_erased fn() { return "nothing" }
 
 fn tier(customer_id) {
   let customer = shop.customers.find(customer_id)
@@ -2348,6 +2364,8 @@ extension "dpd" {
   version: "0.1.0"
   needs: { http: ["api.dpd.example"] }
 }
+
+on person_erased fn() { return "nothing" }
 
 settings {
   username:  text   { label: "DPD user name", required: true }
@@ -2460,6 +2478,8 @@ extension "carousel" {
   version: "1.0.0"
   needs: { assets: serve }
 }
+
+on person_erased fn() { return "nothing" }
 
 fn card(product) {
   let on_sale = product.price != null and product.regular_price != null and money(product.price) < money(product.regular_price)

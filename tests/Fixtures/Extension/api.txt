@@ -1,4 +1,4 @@
-version 53
+version 54
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -81,6 +81,7 @@ OrillaCart\Extension\Background\Job::__construct(string $name, array $shows = op
 OrillaCart\Extension\Background\Jobs is interface
 OrillaCart\Extension\Background\Jobs::cancel(string $job, string $key): bool
 OrillaCart\Extension\Background\Jobs::forget(string $job, string $parameter, string|int $value): int
+OrillaCart\Extension\Background\Jobs::forgetWith(string $job, array $given): int
 OrillaCart\Extension\Background\Jobs::push(string $job, array $arguments = optional, ?DateTimeImmutable $at = optional, ?string $key = optional): void
 OrillaCart\Extension\Cart\CartLineType is interface
 OrillaCart\Extension\Cart\CartLineType::id(): string
@@ -1020,9 +1021,6 @@ OrillaCart\Extension\Pricing\PriceQuery::$quantity: int readonly
 OrillaCart\Extension\Pricing\PriceQuery::$regularPrice: string readonly
 OrillaCart\Extension\Pricing\PriceQuery::$variationId: ?int readonly
 OrillaCart\Extension\Pricing\PriceQuery::__construct(int $productId, ?int $variationId, int $quantity, ?int $customerId, string $price, string $regularPrice, string $currency): mixed
-OrillaCart\Extension\Privacy\HeldEmail is final class
-OrillaCart\Extension\Privacy\HeldEmail::in(string $text, string $email): bool static
-OrillaCart\Extension\Privacy\HeldEmail::where(string $text, string $email): array static
 OrillaCart\Extension\Privacy\HoldsPersonalData is interface
 OrillaCart\Extension\Privacy\HoldsPersonalData::eraseOrder(int $order, string $email): void
 OrillaCart\Extension\Privacy\HoldsPersonalData::erasePerson(string $email, ?int $customerId): void
@@ -1034,6 +1032,9 @@ OrillaCart\Extension\Privacy\PersonalRecord::$values: array readonly
 OrillaCart\Extension\Privacy\PersonalRecord::__construct(string $group, array $values): mixed
 OrillaCart\Extension\Privacy\ReservedAddress is final class
 OrillaCart\Extension\Privacy\ReservedAddress::is(string $address): bool static
+OrillaCart\Extension\Privacy\SwitchedOff is final class extends RuntimeException implements Stringable, Throwable
+OrillaCart\Extension\Privacy\SwitchedOff::$name: string readonly
+OrillaCart\Extension\Privacy\SwitchedOff::__construct(string $name): mixed
 OrillaCart\Extension\ProviderUnavailable is final class extends RuntimeException implements Stringable, Throwable
 OrillaCart\Extension\ProviderUnavailable::$detail: string readonly
 OrillaCart\Extension\ProviderUnavailable::$provider: string readonly
@@ -1061,6 +1062,7 @@ OrillaCart\Extension\Registry::holdsSecrets(OrillaCart\Extension\Security\HoldsS
 OrillaCart\Extension\Registry::homeContributor(OrillaCart\Extension\Home\HomeContributor $contributor): void
 OrillaCart\Extension\Registry::isTaken(string $part, string $id): bool
 OrillaCart\Extension\Registry::jobs(): OrillaCart\Extension\Background\Jobs
+OrillaCart\Extension\Registry::keepsNoPersonalData(): void
 OrillaCart\Extension\Registry::limits(): OrillaCart\Extension\Limit\Limits
 OrillaCart\Extension\Registry::log(): OrillaCart\Extension\Log
 OrillaCart\Extension\Registry::mailingList(OrillaCart\Extension\Marketing\MailingList $list): void

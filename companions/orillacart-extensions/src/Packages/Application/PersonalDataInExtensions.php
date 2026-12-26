@@ -6,17 +6,19 @@ namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Privacy\HoldsPersonalData;
 use OrillaCart\Extension\Privacy\PersonalRecord;
+use OrillaCart\Extension\Privacy\SwitchedOff;
+use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Scripting\Domain\Ops;
 
 /**
- * What the extensions keep of a person apart from their records and fields, which the shop's store finds, gives out and
- * forgets itself, as the shop does their jobs.
+ * What the extensions keep of a person apart from the records and fields that name them or an order of theirs, which the
+ * shop's store gives out and forgets itself. Each extension forgets its own (ErasureNotices), and while one that keeps
+ * something is switched off or cannot start nobody is erased.
  *
- * Forgotten: the runs whose message or logged lines hold their email, the recordings that do, and what was kept by a key
- * with it. The address is matched whole (HeldEmail). A run, a recording or a job that names them only by an id stays: the
- * runs for as long as the shop keeps its history, a recording a day, a job until it ran.
+ * What this plugin writes down of the extensions' runs is in their words, and nobody can tell whom those name: so it all
+ * goes, whoever is erased. The words of the run log, the recordings (kept a day), and what was kept for a while.
  */
 final class PersonalDataInExtensions implements HoldsPersonalData
 {
@@ -39,11 +41,12 @@ final class PersonalDataInExtensions implements HoldsPersonalData
     }
 
     /**
-     * `personal_data fn(person)`: what an extension says it keeps of the person, which the shop cannot find by a
-     * reference or their email. One that fails adds nothing; the failure counts against the extension.
+     * `personal_data fn(person)`: what an extension says it keeps of the person besides what the shop finds by a
+     * reference. One that fails adds nothing; the failure counts against the extension.
      */
     public function export(string $email, ?int $customerId, array $orders): array
     {
+        $this->mustAllRun();
         $told = [];
         foreach ($this->packages->loaded() as $loaded) {
             if (!\in_array(ErasureNotices::NEEDS, $loaded->package->granted(), true)) {
@@ -74,20 +77,31 @@ final class PersonalDataInExtensions implements HoldsPersonalData
         if (trim($email) === '') {
             return;
         }
-        $this->runs->forgetMentioning($email);
-        $this->recordings->forgetMentioning($email);
-        foreach ($this->kept->all() as $package) {
-            $this->cache->forgetMentioning($package->slug(), $email);
-        }
-        // What only an extension knows of the person, and what it sent to a service outside, is its to forget (`on person_erased`).
+        $this->mustAllRun();
+        $this->runs->forgetWords();
+        $this->recordings->forgetAll();
+        $this->cache->forgetAll();
         $this->notices->tell($email, $customerId);
     }
 
-    /**
-     * What is kept here is found by an email alone, and an order's may be somebody else's: nothing is forgotten for
-     * it. The records that refer to the order are the shop's to forget.
-     */
+    /** The records that refer to the order are the shop's to forget, and an extension is told of the person. */
     public function eraseOrder(int $order, string $email): void {}
+
+    /** @throws SwitchedOff for an extension that ran, keeps something of people by the files it ran with, and is off or cannot start */
+    private function mustAllRun(): void
+    {
+        $running = array_map(static fn(LoadedPackage $loaded): string => $loaded->slug, $this->packages->loaded());
+        $off = [];
+        foreach ($this->kept->all() as $package) {
+            $ran = \in_array($package->slug(), $running, true) ? null : $package->approvedSource();
+            if ($ran !== null && KeptOfPeople::in($ran) !== KeptOfPeople::Nothing) {
+                $off[] = $package->name();
+            }
+        }
+        if ($off !== []) {
+            throw new SwitchedOff(implode('", "', $off));
+        }
+    }
 
     /**
      * @param array<array-key, mixed> $record values by name; a script's map may have numbers for names

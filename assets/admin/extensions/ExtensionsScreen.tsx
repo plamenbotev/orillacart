@@ -108,6 +108,10 @@ const STARTER = `extension "my_extension" {
   needs: { }
 }
 
+# What it keeps of people beyond records and fields that name a customer or an order: nothing.
+# When it does keep more, take the event and forget event.person here.
+on person_erased fn() { return "nothing" }
+
 fn hello(name) {
   return "Hello, " ~ name ~ "!"
 }

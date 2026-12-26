@@ -53,6 +53,7 @@ use OrillaCartExtensions\Scripting\Application\HostCatalog;
 use OrillaCartExtensions\Scripting\Application\KeptForARun;
 use OrillaCartExtensions\Scripting\Application\Recorder;
 use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Scripting\Domain\Ast\Declaration;
 use OrillaCartExtensions\Scripting\Domain\Ast\Str;
 use OrillaCartExtensions\Scripting\Domain\BudgetExceeded;
 use OrillaCartExtensions\Scripting\Domain\Catchable;
@@ -72,6 +73,8 @@ use Psr\Log\LoggerInterface;
  */
 final readonly class PackageService
 {
+    private const string NOT_SAID = 'The extension does not say what it keeps of people, which the shop asks when one is erased. Add on person_erased fn(event) { … return "erased" }, which forgets what it keeps of event.person; or, when it keeps nothing of anybody, on person_erased fn() { return "nothing" }.';
+
     public function __construct(
         private PackageRepository $packages,
         private Scripts $scripts,
@@ -272,6 +275,9 @@ final readonly class PackageService
         $manifest = $this->manifest($package);
         $package->mustBeGranted($manifest->needs(), $command->grant);
         $this->names?->mustBeFree($package->slug(), $manifest, $this->loaded());
+        if (KeptOfPeople::in($package->source()) === KeptOfPeople::NotSaid) {
+            throw new PackageRuleViolation(self::NOT_SAID, 'orillacart_extension_does_not_say_what_it_keeps');
+        }
 
         return $compiled;
     }
@@ -942,6 +948,9 @@ final readonly class PackageService
         $lines = [\sprintf('Switches off the extension "%s" (%s). Its files, settings and data stay, but nothing of it runs until it is enabled again.', $package->name(), $slug)];
         if ($package->state() === PackageState::Enabled) {
             $lines[] = 'What it does now stops at once.';
+            if (KeptOfPeople::in($package->runningSource()) !== KeptOfPeople::Nothing) {
+                $lines[] = 'It keeps something of your customers, which only it can erase: until it is on again or uninstalled, the shop erases nobody and lets no account be deleted.';
+            }
             if (\in_array('payments:take', $package->granted(), true)) {
                 $lines[] = 'Its ways to pay go from the checkout.';
             }
@@ -1267,7 +1276,7 @@ final readonly class PackageService
         }
         $compiled = $this->scripts->compile(implode("\n", $scripts), 'check/' . $scope);
 
-        return [...self::locate($scripts, $compiled->findings), ...$this->templateFindings($files, $scope, $compiled)];
+        return [...self::locate($scripts, $compiled->findings), ...$this->templateFindings($files, $scope, $compiled), ...($compiled->ok() ? self::peopleFindings($scripts) : [])];
     }
 
     /**
@@ -1360,8 +1369,30 @@ final readonly class PackageService
 
         return array_map(
             static fn(array $finding): string => \sprintf('%s%s (line %d, column %d)', $finding['file'] === '' ? '' : $finding['file'] . ': ', $finding['message'], $finding['line'], $finding['column']),
-            [...self::locate($scripts, $compiled->findings), ...$this->templateFindings($templates, $package->slug(), $compiled), ...($compiled->ok() ? self::secretFindings($scripts, $this->manifest($package)->settings()) : []), ...($compiled->ok() ? self::routeFindings($scripts, $this->manifest($package)->ofKind('route')) : []), ...($compiled->ok() ? self::fileFindings($scripts, $this->manifest($package), $templates) : [])],
+            [...self::locate($scripts, $compiled->findings), ...$this->templateFindings($templates, $package->slug(), $compiled), ...($compiled->ok() ? self::peopleFindings($scripts) : []), ...($compiled->ok() ? self::secretFindings($scripts, $this->manifest($package)->settings()) : []), ...($compiled->ok() ? self::routeFindings($scripts, $this->manifest($package)->ofKind('route')) : []), ...($compiled->ok() ? self::fileFindings($scripts, $this->manifest($package), $templates) : [])],
         );
+    }
+
+    /**
+     * An extension that does not say what it keeps of people is not enabled: said while it is written.
+     *
+     * @param array<string, string> $scripts path → content
+     *
+     * @return list<array{file: string, line: int, column: int, message: string}>
+     */
+    private static function peopleFindings(array $scripts): array
+    {
+        if (KeptOfPeople::in(implode("\n", $scripts)) !== KeptOfPeople::NotSaid) {
+            return [];
+        }
+        foreach ($scripts as $path => $content) {
+            $extension = array_find(Parser::parse($content)->declarations, static fn(Declaration $declaration): bool => $declaration->kind === 'extension');
+            if ($extension !== null) {
+                return [['file' => $path, 'line' => $extension->line, 'column' => $extension->column, 'message' => self::NOT_SAID]];
+            }
+        }
+
+        return [];
     }
 
     /**

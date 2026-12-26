@@ -180,28 +180,24 @@ abstract class ObjectStoreContract extends TestCase
         $customer = 987_651_308;
         $naming = $this->create(['order' => ['$ref' => 'order', 'id' => $this->order(1)], 'moved' => ['$ref' => 'order', 'id' => $order]], [...self::INDEXED, 'moved'])->id;
         $theirs = $this->create(['who' => ['$ref' => 'customer', 'id' => $customer]], ['who'])->id;
-        $holding = $this->create(['email' => 'Contract.1308@Example.com'])->id;
-        $others = $this->create(['email' => 'x.contract.1308@example.com'])->id;
+        $others = $this->create(['email' => 'contract.1308@example.com'])->id;
         $this->inTransaction(function () use ($order, $customer): void {
             $this->store()->setField(self::plugin(), 'order', $order, 'gate', 'A1');
             $this->store()->setField(self::plugin(), 'customer', $customer, 'tier', 'gold');
-            $this->store()->setField(self::plugin(), 'order', $this->order(1), 'told', 'contract.1308@example.com');
         });
 
         self::assertSame([$naming], array_column($this->store()->ofOrders(self::plugin(), [$order]), 'id'), 'by any field that names the order');
         self::assertSame([$theirs], array_column($this->store()->ofCustomer(self::plugin(), $customer), 'id'));
-        self::assertSame([$holding], array_column($this->store()->holdingEmail(self::plugin(), 'contract.1308@example.com'), 'id'), 'the address whole');
         self::assertContains(self::plugin()->key(), array_map(static fn(RecordOwner $owner): string => $owner->key(), $this->store()->owners()));
 
         $this->inTransaction(function () use ($order, $customer): void {
             $this->store()->forgetOrder($order);
             $this->store()->forgetCustomer($customer);
-            $this->store()->forgetHoldingEmail('contract.1308@example.com');
         });
         $this->forget();
 
-        self::assertSame([$others], array_column($this->store()->all(self::plugin()), 'id'));
-        self::assertSame([[], [], []], [$this->store()->fieldsOf(self::plugin(), 'order', $order), $this->store()->fieldsOf(self::plugin(), 'customer', $customer), $this->store()->fieldsOf(self::plugin(), 'order', $this->order(1))]);
+        self::assertSame([$others], array_column($this->store()->all(self::plugin()), 'id'), 'one that names nobody by a reference is its owner\'s to forget');
+        self::assertSame([[], []], [$this->store()->fieldsOf(self::plugin(), 'order', $order), $this->store()->fieldsOf(self::plugin(), 'customer', $customer)]);
     }
 
     public function testARecordIsHeldOnlyInATransaction(): void

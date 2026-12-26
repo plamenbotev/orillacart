@@ -131,7 +131,7 @@ final class HostStrictnessTest extends TestCase
 
             public function forget(string $extension, string $key): void {}
 
-            public function forgetMentioning(string $extension, string $email): void {}
+            public function forgetAll(): void {}
 
             public function forgetEnded(): void {}
 

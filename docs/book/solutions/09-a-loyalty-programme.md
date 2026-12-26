@@ -48,6 +48,9 @@ extension "points" {
   needs: { orders: read, customers: read, prices: change }
 }
 
+# The points are on the customer and on their orders, which the shop erases by itself.
+on person_erased fn() { return "nothing" }
+
 settings {
   per_unit: number { label: "Points for each whole unit spent on products", help: "Empty: 1." }
   point_worth: text { label: "What one point takes off", help: "Such as 0.01. Empty: 0.01." }

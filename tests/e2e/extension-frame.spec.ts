@@ -180,7 +180,7 @@ test.beforeAll( async ( { requestUtils } ) => {
 				id,
 				name: id,
 				files: {
-					'main.ocs': `extension "${ id }" {\n  name: "${ id }"\n  needs: { assets: serve }\n}\n${ ocs }\n`,
+					'main.ocs': `extension "${ id }" {\n  name: "${ id }"\n  needs: { assets: serve }\n}\non person_erased fn() { return "nothing" }\n${ ocs }\n`,
 					'templates/screen.html': html,
 					'assets/screen.js': js,
 					...( ocs.includes( 'screen.css' )

@@ -14,8 +14,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * What every keeper of the jobs given up does, MySQL's and the tests' alike (PLAN 1160): the latest to fail first,
  * of a type or of all, in pages; a retry puts them back due now with fresh attempts, a unique one into the same job
- * pending again; the old pruned but for the types kept; and those mentioning an address forgotten, the address
- * whole, whatever its letter case, and none for no address.
+ * pending again; the old pruned but for the types kept; and those of a type forgotten by what they were given.
  *
  * Only the test's own jobs are named: the real side's table is the site's ("every failed job" is not tried here).
  */
@@ -77,19 +76,17 @@ abstract class FailedJobsContract extends TestCase
         self::assertSame([], self::keys($failed->list(self::OTHER, 10)));
     }
 
-    public function testThoseMentioningAnAddressAreForgottenTheAddressWhole(): void
+    public function testThoseOfATypeWithSuchAPayloadAreForgotten(): void
     {
         $failed = $this->failedJobs();
-        $this->fails(self::TYPE, 'payload', ['email' => 'Ann@Example.com', 'path' => 'a/b'], '1990-01-01 10:00:00');
-        $this->fails(self::TYPE, 'error', [], '1990-01-01 10:00:00', 'Could not mail ann@example.com: refused');
+        $this->fails(self::TYPE, 'theirs', ['email' => 'zoë@müller.example', 'path' => 'a/b'], '1990-01-01 10:00:00');
         $this->fails(self::TYPE, 'longer', ['email' => 'joann@example.com'], '1990-01-01 10:00:00');
-        $this->fails(self::TYPE, 'accented', ['email' => 'zoë@müller.example'], '1990-01-01 10:00:00');
         $this->fails(self::TYPE, 'other', ['email' => 'bob@example.com'], '1990-01-01 10:00:00');
+        $this->fails(self::OTHER, 'another type', ['email' => 'zoë@müller.example'], '1990-01-01 10:00:00');
 
-        self::assertSame(0, $failed->forgetMentioning('  '), 'no address, none forgotten');
-        self::assertSame(2, $failed->forgetMentioning('ann@example.com'));
-        self::assertSame(1, $failed->forgetMentioning('Zoë@Müller.example'), 'in its own letters, whatever their case');
+        self::assertSame(1, $failed->forgetWhere(self::TYPE, static fn(array $payload): bool => $payload === ['email' => 'zoë@müller.example', 'path' => 'a/b']));
         self::assertSame(['other', 'longer'], self::keys($failed->list(self::TYPE, 10)));
+        self::assertSame(1, $failed->count(self::OTHER));
         self::assertSame(1, $failed->forget([$failed->list(self::TYPE, 10)[0]->id]));
         self::assertSame(0, $failed->forget([]), 'none named, none forgotten');
         self::assertSame(['longer'], self::keys($failed->list(self::TYPE, 10)));

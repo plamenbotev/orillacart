@@ -32,14 +32,11 @@ $configuration = new Configuration()
         [ErrorType::UNUSED_DEPENDENCY],
     );
 
-// Stand-ins for PHP's intl, which a shop's PHP may lack: HeldEmail calls \Normalizer and idn_to_ascii(). Where intl
-// is loaded those calls are intl's, and the analyser takes the stand-ins for unused (CI); where it is not, they are
-// used. So only where intl is loaded, or the analyser would report an ignore that never applied.
+// A stand-in for PHP's intl in a fake of the tests (MappedKeys calls \Normalizer). Where intl is loaded the call is
+// intl's, and the analyser takes the stand-in for unused (CI); where it is not, it is used. So only where intl is
+// loaded, or the analyser would report an ignore that never applied.
 if (extension_loaded('intl')) {
-    $configuration->ignoreErrorsOnPackages(
-        ['symfony/polyfill-intl-idn', 'symfony/polyfill-intl-normalizer'],
-        [ErrorType::UNUSED_DEPENDENCY],
-    );
+    $configuration->ignoreErrorsOnPackages(['symfony/polyfill-intl-normalizer'], [ErrorType::UNUSED_DEPENDENCY]);
 }
 
 return $configuration;

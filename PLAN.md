@@ -2009,6 +2009,18 @@ sent from a frame stay put off (1290).
 | ✅ | 1429 | P2 | From the review of these: a frame's `price()` rounds a number as the same amount in text (10000.005 lost a cent) and writes one in a currency the shop has not without twelve decimals; what a frame is told of the shopper's choice comes from the product's own form, not from a card of the same product before it | |
 | ⬜ | 1430 | P3 | A plugin's price adjuster, order fee, order adjuster or tax service that says orders wait while it fails (`FailsClosed`) refuses them without telling the owner: only cart rules and checkout fields say so on Home. Report these through `ClosedFailures` too | |
 
+## Erasing a person is exact (design 94, 2026-12-26)
+
+| | # | P | What | Commit |
+|---|---|---|---|---|
+| ✅ | 1431 | P1 | Every plugin says when it registers what it keeps of people, or that it keeps nothing; one that says neither is left out | |
+| ✅ | 1432 | P1 | Every script extension says it too (`on person_erased`), or is not enabled; its handler answers "erased" or "nothing", and takes back its own jobs (`jobs.forget`) | |
+| ✅ | 1433 | P1 | While a plugin or an extension that keeps something of people is switched off, nobody is erased and no data is given out: the message says what to switch on | |
+| ✅ | 1434 | P1 | Deleting an account asks the plugins and extensions first; one that cannot forget the person stops it | |
+| ✅ | 1435 | P2 | Nothing looks for an email in texts any more: a job says whom it is about, and what the extensions' runs left (log words, recordings, caches) is emptied at every erasure | |
+| ✅ | 1436 | P3 | What a script of the page is told is written by one method: a PHPStan rule, where a test searched the files | |
+| ⬜ | 1437 | P3 | The shop's change log and problems log still look for the exact address of a person erased in what they hold. Say in each entry whom it is about, or empty it, as 1435 does for the extensions | |
+
 ## Deliberately not carried over
 
 Per-file prices and choosing which files to buy; download limits multiplied by quantity; editing the country list (ISO

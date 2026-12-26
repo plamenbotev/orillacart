@@ -43,7 +43,7 @@ final class RouteLimitsAndFailuresTest extends TestCase
     {
         $at = new \DateTimeImmutable('2026-11-13');
         $this->package = new Package('shopx', 'Shop X', $at);
-        $this->package->write('main.ocs', "extension \"shopx\" { name: \"Shop X\" }\n", $at);
+        $this->package->write('main.ocs', "extension \"shopx\" { name: \"Shop X\" }\non person_erased fn() { return \"nothing\" }\n", $at);
         $this->package->enable([], [], $at);
         $this->failures = new InMemoryFailures();
         $this->clock = new MockClock('2026-11-13 12:00:00');
@@ -100,6 +100,7 @@ final class RouteLimitsAndFailuresTest extends TestCase
     {
         $script = <<<'OCS'
             extension "shopx" { name: "Shop X" }
+            on person_erased fn() { return "nothing" }
             route GET "/list" { who: public, cache: 300 } fn(request) { return {} }
             route POST "/code" { who: public, limit: 20 } fn(request) { return {} }
             route POST "/hook" { who: public, limit: none } fn(request) { return {} }
@@ -111,7 +112,7 @@ final class RouteLimitsAndFailuresTest extends TestCase
 
         self::assertCount(3, $findings, implode("\n", $findings));
         self::assertStringContainsString('cache: seconds (1 to 3600) keeps a visitor\'s answer from a public GET route; POST /save', $findings[0]);
-        self::assertStringContainsString('(line 5, column 1)', $findings[0]);
+        self::assertStringContainsString('(line 6, column 1)', $findings[0]);
         self::assertStringContainsString('limit: n (1 to 100000 in 10 minutes) or limit: none counts each caller of a public route that changes something; GET /read', $findings[1]);
         self::assertStringContainsString('GET /long', $findings[2]);
     }
@@ -123,6 +124,7 @@ final class RouteLimitsAndFailuresTest extends TestCase
         $this->package->write('assets/screen.js', 'void 0', $at);
         $script = <<<'OCS'
             extension "shopx" { name: "Shop X", needs: { assets: serve } }
+            on person_erased fn() { return "nothing" }
             admin_page "/fine" { title: "Fine", template: "screen.html", assets: ["screen.js"] } fn(request) { return {} }
             admin_page "/gone" { title: "Gone", template: "screen.html", assets: ["missing.css"] } fn(request) { return {} }
             admin_page "/odd" { title: "Odd", template: "screen.html", assets: ["picture.svg"] } fn(request) { return {} }
@@ -131,7 +133,7 @@ final class RouteLimitsAndFailuresTest extends TestCase
 
         self::assertCount(2, $findings, implode("\n", $findings));
         self::assertStringContainsString('admin_page "/gone" names assets "missing.css", a file the extension does not have: add assets/missing.css', $findings[0]);
-        self::assertStringContainsString('(line 3, column 1)', $findings[0]);
+        self::assertStringContainsString('(line 4, column 1)', $findings[0]);
         self::assertStringContainsString('admin_page "/odd": assets names a file under assets/ ending in .js or .css, not "picture.svg"', $findings[1]);
     }
 

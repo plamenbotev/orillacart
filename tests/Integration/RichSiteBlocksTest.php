@@ -30,6 +30,7 @@ final class RichSiteBlocksTest extends RestTestCase
           name: "Blocks"
           needs: { assets: serve }
         }
+        on person_erased fn() { return "nothing" }
         site_block "tabs" {
           title: "Tabs", description: "Tabs of blocks", inner: true
           editor: "tabs-editor.js"
@@ -308,7 +309,7 @@ final class RichSiteBlocksTest extends RestTestCase
         self::assertIsInt($start);
         $end = strpos($guide, '```', $start);
         self::assertIsInt($end);
-        $script = "extension \"guide\" { name: \"Guide\", needs: { assets: serve } }\n" . substr($guide, $start, $end - $start);
+        $script = "extension \"guide\" { name: \"Guide\", needs: { assets: serve } }\non person_erased fn() { return \"nothing\" }\n" . substr($guide, $start, $end - $start);
 
         $checked = $this->data($this->request('POST', '/addons/extensions/script-check', ['files' => ['main.ocs' => $script], 'id' => 'draft'], nonce: true));
         self::assertSame([], $checked['findings'] ?? null);

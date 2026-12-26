@@ -22,8 +22,11 @@ interface RunLog
 
     public function forgetBefore(\DateTimeImmutable $before): void;
 
-    /** Forgets the runs that hold the email of a person erased: the address whole, in any case and form. */
-    public function forgetMentioning(string $text): void;
+    /**
+     * Forgets the words of every run, its message and the lines it logged; that it ran, and how it ended, stays. A person
+     * was erased, and whom an extension's words name nobody can tell.
+     */
+    public function forgetWords(): void;
 
     public function forgetExtension(string $extension): void;
 }

@@ -39,6 +39,7 @@ use OrillaCartExtensions\Tests\Fixtures\Packages\ShopInTests;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\MarkupInMemory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\Clock\MockClock;
@@ -164,7 +165,7 @@ final class HostEdgesTest extends TestCase
         yield 'a gateway' => ['payment_gateway "pay" { fn start(session, settings) { return null } }', 'payment_gateway pay takes customers\' payments: ask for it with needs: { payments: take }'];
         yield 'a checkout field that checks' => ['checkout_field "vat" { label: "VAT", kind: text, section: billing fn check(answer, context) { return null } }', 'needs: { customers: read }'];
         yield 'the account slot' => ['slot "account_after" fn(arguments) { return "" }', 'needs: { customers: read }'];
-        yield 'a person erased' => ['on person_erased fn(event) { return null }', 'on person_erased is given the email of the person erased: ask for it with needs: { customers: read }'];
+        yield 'a person erased' => ["on person_erased fn(event) { return \"erased\" }\npersonal_data fn(person) { return [] }", 'on person_erased is given the email of the person erased: ask for it with needs: { customers: read }'];
         yield 'a person\'s data' => ['personal_data fn(person) { return [] }', 'personal_data is given the email and id of the person who asks for their data: ask for it with needs: { customers: read }'];
     }
 
@@ -178,6 +179,19 @@ final class HostEdgesTest extends TestCase
         ));
         self::assertStringContainsString($finding, $findings(''));
         self::assertSame('', $findings(', needs: { orders: read, customers: read, prices: change, payments: take }'));
+    }
+
+    /** What is forgotten of a person is also given to them; and one that keeps nothing has nothing to give. */
+    #[TestWith(['on person_erased fn(event) { return "erased" }', 'add personal_data fn(person)'])]
+    #[TestWith(["on person_erased fn() { return \"nothing\" }\npersonal_data fn(person) { return [] }", 'take the event and forget it'])]
+    #[TestWith(['on person_erased fn() { return "nothing" }', ''])]
+    public function testForgettingAPersonAndGivingTheirDataGoTogether(string $declarations, string $finding): void
+    {
+        $catalog = HostCatalog::of(new Builtins()->functions());
+        $needs = str_contains($declarations, 'event') || str_contains($declarations, 'person)') ? ', needs: { customers: read }' : '';
+        $findings = implode("\n", array_map(static fn(Finding $found): string => $found->message, new Scripts(new Compiler($catalog, new ExtensionDeclarations()), $catalog, new InMemoryScriptStore())->compile("extension \"x\" { name: \"X\"{$needs} }\n{$declarations}\n", 'people_' . md5($declarations))->findings));
+
+        $finding === '' ? self::assertSame('', $findings) : self::assertStringContainsString($finding, $findings);
     }
 
     public function testAHandlerGivenNoOneAsksForNothing(): void

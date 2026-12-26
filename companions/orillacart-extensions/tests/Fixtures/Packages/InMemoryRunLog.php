@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Tests\Fixtures\Packages;
 
-use OrillaCart\Extension\Privacy\HeldEmail;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 use OrillaCartExtensions\Packages\Application\RunLog;
@@ -45,9 +44,10 @@ final class InMemoryRunLog implements RunLog
         $this->forget(static fn(string $extension, ExtensionRun $run): bool => $run->ranAt() < $before);
     }
 
-    public function forgetMentioning(string $text): void
+    public function forgetWords(): void
     {
-        $this->forget(static fn(string $extension, ExtensionRun $run): bool => HeldEmail::in($run->what() . "\n" . $run->message() . "\n" . json_encode($run->used()), $text));
+        $this->written('Runs');
+        $this->runs = array_map(static fn(array $run): array => [$run[0], new ExtensionRun($run[1]->what(), $run[1]->outcome(), null, array_diff_key($run[1]->used(), ['log' => true]), $run[1]->ranAt())], $this->runs);
     }
 
     public function forgetExtension(string $extension): void

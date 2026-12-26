@@ -96,31 +96,28 @@ abstract class JobQueueContract extends TestCase
         self::assertSame([2, 2], array_map(static fn(QueuedJob $job): int => $job->attempts, $taken), 'its worker died: each used an attempt');
     }
 
-    public function testAPendingJobIsCancelledByItsKeyAndAPersonErasedTakesTheirsAlong(): void
+    public function testAPendingJobIsCancelledByItsKey(): void
     {
         $queue = $this->queue();
-        $queue->push([$this->job('1'), $this->job('2', ['to' => 'Ada@Example.com']), $this->job('3', ['to' => 'grace@example.com'])], $this->now);
+        $queue->push([$this->job('1'), $this->job('3')], $this->now);
 
         self::assertTrue($queue->cancel('test.job', '1', $this->now));
         self::assertFalse($queue->cancel('test.job', '1', $this->now), 'gone');
-        self::assertSame(1, $queue->forgetMentioning('test.job', 'ada@example.com'), 'the address whole, in any case');
         self::assertSame(['3'], self::keys($queue->claim(['test'], 10, 'one', $this->now, $this->lockedUntil)));
     }
 
-    public function testJobsAreTakenBackByWhatTheyWereGivenAndOneAboutTheErasureItselfStays(): void
+    public function testJobsAreTakenBackByWhatTheyWereGiven(): void
     {
         $queue = $this->queue();
         $queue->push([
             $this->job('1', ['call' => 'run', 'given' => ['loyalty', 'on order_paid']]),
             $this->job('2', ['call' => 'run', 'given' => ['other', '"loyalty"', 'loyalty']]),
-            $this->job('3', ['call' => 'tell', 'given' => ['loyalty', 'ada@example.com'], 'about_erasure' => true]),
-            $this->job('4', ['call' => 'tell', 'given' => [7, 'ada@example.com'], 'about_erasure' => false]),
+            $this->job('3', ['call' => 'tell', 'given' => [7, 'ada@example.com']]),
         ], $this->now);
 
         self::assertSame(0, $queue->forgetWith('test.job', ['call' => 'run', 'given' => ['loy']]), 'the value whole');
         self::assertSame(0, $queue->forgetWith('test.job', ['given' => [0 => '7']]), 'a number is no text');
         self::assertSame(1, $queue->forgetWith('test.job', ['call' => 'run', 'given' => ['loyalty']]), 'where it is, not elsewhere');
-        self::assertSame(1, $queue->forgetMentioning('test.job', 'ada@example.com', 'about_erasure'));
         self::assertSame(['2', '3'], self::keys($queue->claim(['test'], 10, 'one', $this->now, $this->lockedUntil)));
     }
 

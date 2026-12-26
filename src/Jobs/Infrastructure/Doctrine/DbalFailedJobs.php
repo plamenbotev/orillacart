@@ -6,7 +6,6 @@ namespace OrillaCart\Jobs\Infrastructure\Doctrine;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
-use OrillaCart\Extension\Privacy\HeldEmail;
 use OrillaCart\Jobs\Application\Dto\FailedJobView;
 use OrillaCart\Jobs\Application\FailedJobs;
 use OrillaCart\Shared\Persistence\Doctrine\UtcDateTimeType;
@@ -30,18 +29,12 @@ final readonly class DbalFailedJobs implements FailedJobs
         );
 
         return array_map(static function (array $row): FailedJobView {
-            $payload = \is_string($row['payload']) ? json_decode($row['payload'], true) : null;
-            $named = [];
-            foreach (\is_array($payload) ? $payload : [] as $key => $value) {
-                $named[(string) $key] = $value;
-            }
-
             return new FailedJobView(
                 (string) (is_numeric($row['id']) ? (int) $row['id'] : 0),
                 \is_string($row['queue']) ? $row['queue'] : '',
                 \is_string($row['type']) ? $row['type'] : '',
                 \is_string($row['unique_key']) ? $row['unique_key'] : null,
-                $named,
+                self::payload($row['payload']),
                 \is_string($row['error']) ? $row['error'] : '',
                 is_numeric($row['attempts']) ? (int) $row['attempts'] : 0,
                 DbalJobQueue::moment($row['failed_at']) ?? '',
@@ -91,25 +84,16 @@ final readonly class DbalFailedJobs implements FailedJobs
         return $this->transactions->run(fn(): int => (int) $this->tables->connection()->executeStatement("DELETE FROM {$this->tables->failed()}{$where}", $params));
     }
 
-    public function forgetMentioning(string $text): int
+    public function forgetWhere(string $type, \Closure $which): int
     {
-        if (trim($text) === '') {
-            return 0;
-        }
-        $connection = $this->tables->connection();
-        [$where, $values] = HeldEmail::where("LOWER(CONCAT(payload, ' ', error))", $text);
         $ids = [];
-        $rows = $connection->iterateAssociative(
-            "SELECT id, payload, error FROM {$this->tables->failed()}" . ($where === '' ? '' : ' WHERE ' . $where),
-            $values,
-        );
-        foreach ($rows as $row) {
-            // The address whole: `ann@x.com` is inside `joann@x.com`, whose failed job is not this person's.
-            if (HeldEmail::in((\is_string($row['payload']) ? $row['payload'] : '') . "\n" . (\is_string($row['error']) ? $row['error'] : ''), $text)) {
-                $ids[] = is_numeric($row['id']) ? (int) $row['id'] : 0;
+        foreach ($this->tables->connection()->iterateAssociative("SELECT id, payload FROM {$this->tables->failed()} WHERE type = ?", [$type]) as $row) {
+            if (is_numeric($row['id']) && $which(self::payload($row['payload']))) {
+                $ids[] = (int) $row['id'];
             }
         }
         $failed = $this->tables->failed();
+        $connection = $this->tables->connection();
         $this->transactions->run(static function () use ($connection, $ids, $failed): void {
             foreach (array_chunk($ids, 500) as $chunk) {
                 $connection->executeStatement("DELETE FROM {$failed} WHERE id IN (?)", [$chunk], [ArrayParameterType::INTEGER]);
@@ -117,6 +101,18 @@ final readonly class DbalFailedJobs implements FailedJobs
         });
 
         return \count($ids);
+    }
+
+    /** @return array<string, mixed> */
+    private static function payload(mixed $stored): array
+    {
+        $payload = \is_string($stored) ? json_decode($stored, true) : null;
+        $named = [];
+        foreach (\is_array($payload) ? $payload : [] as $key => $value) {
+            $named[(string) $key] = $value;
+        }
+
+        return $named;
     }
 
     public function prune(\DateTimeImmutable $before, array $keep = []): void

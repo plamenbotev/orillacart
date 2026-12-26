@@ -57,6 +57,7 @@ final class ExtensionTranslationsTest extends TestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "greeter" { name: "Greeter", needs: { orders: read } }
+        on person_erased fn() { return "nothing" }
 
         settings {
           greeting: text { label: "Greeting", help: "What it says" }
@@ -157,11 +158,11 @@ final class ExtensionTranslationsTest extends TestCase
             '"_x" takes the words themselves, written as a string, so they can be listed for translators: put the values in after, as __("%s left")|replace({"%s": count})',
         ], array_map(static fn($finding): string => $finding->message, $compiled->findings));
         self::assertSame([
-            ['text' => 'Hello %s', 'plural' => null, 'context' => '', 'line' => 13],
-            ['text' => '%d item', 'plural' => '%d items', 'context' => '', 'line' => 17],
-            ['text' => 'Post', 'plural' => null, 'context' => 'a verb', 'line' => 21],
-            ['text' => 'Free shipping', 'plural' => null, 'context' => '', 'line' => 21],
-            ['text' => 'Greeting', 'plural' => null, 'context' => '', 'line' => 21],
+            ['text' => 'Hello %s', 'plural' => null, 'context' => '', 'line' => 14],
+            ['text' => '%d item', 'plural' => '%d items', 'context' => '', 'line' => 18],
+            ['text' => 'Post', 'plural' => null, 'context' => 'a verb', 'line' => 22],
+            ['text' => 'Free shipping', 'plural' => null, 'context' => '', 'line' => 22],
+            ['text' => 'Greeting', 'plural' => null, 'context' => '', 'line' => 22],
         ], $this->scripts->compile(self::SCRIPT . "\n", 'words')->words);
     }
 
@@ -171,7 +172,7 @@ final class ExtensionTranslationsTest extends TestCase
 
         self::assertSame([
             ['Greeter', null, '', ['extension: name']],
-            ['Greeting', null, '', ['settings: greeting, label', 'main.ocs, line 21']],
+            ['Greeting', null, '', ['settings: greeting, label', 'main.ocs, line 22']],
             ['What it says', null, '', ['settings: greeting, help']],
             ['Tone', null, '', ['settings: tone, label']],
             ['Warm', null, '', ['settings: tone, choices']],
@@ -179,10 +180,10 @@ final class ExtensionTranslationsTest extends TestCase
             ['Tickets', null, '', ['order_column tickets: label']],
             ['Lead time', null, '', ['fields on product: lead_time, label']],
             ['Days', null, '', ['fields on product: lead_time, help']],
-            ['Hello %s', null, '', ['main.ocs, line 13']],
-            ['%d item', '%d items', '', ['main.ocs, line 17']],
-            ['Post', null, 'a verb', ['main.ocs, line 21']],
-            ['Free shipping', null, '', ['main.ocs, line 21']],
+            ['Hello %s', null, '', ['main.ocs, line 14']],
+            ['%d item', '%d items', '', ['main.ocs, line 18']],
+            ['Post', null, 'a verb', ['main.ocs, line 22']],
+            ['Free shipping', null, '', ['main.ocs, line 22']],
             ['Thanks', null, '', ['templates/note.html, line 1']],
         ], array_map(static fn(ExtensionWord $word): array => [$word->text, $word->plural, $word->context, $word->where], $words));
         self::assertNotSame(ExtensionWord::keyOf('Post'), ExtensionWord::keyOf('Post', null, 'a verb'), 'a context is another word');
@@ -224,7 +225,7 @@ final class ExtensionTranslationsTest extends TestCase
         );
         $this->package->write('assets/hello.js', $code, new \DateTimeImmutable('2026-11-10'));
         $listed = array_column(array_map(static fn(ExtensionWord $word): array => [$word->text, $word->where], new ExtensionWords($this->scripts)->of($this->package)), 1, 0);
-        self::assertSame(['main.ocs, line 13', 'assets/hello.js, line 2'], $listed['Hello %s'], 'the same words are one word');
+        self::assertSame(['main.ocs, line 14', 'assets/hello.js, line 2'], $listed['Hello %s'], 'the same words are one word');
 
         $this->holder->kept()->save(7, [
             ExtensionWord::keyOf('Hello %s') => ['pl_PL' => 'Cześć %s'],

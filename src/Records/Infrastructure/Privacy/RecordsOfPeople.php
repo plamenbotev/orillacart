@@ -13,8 +13,8 @@ use OrillaCart\Shared\Privacy\PersonalRows;
 
 /**
  * What the add-ons' records keep about a person, without a line by an add-on's author: the records that refer to the
- * customer or to one of the person's orders or hold their email (the address matched whole, HeldEmail), and the fields
- * on the customer and on those orders, a guest's too. In the personal data export, whether the add-on is on or not;
+ * customer or to one of the person's orders, and the fields on the customer and on those orders, a guest's too. What
+ * else a record says of a person is the add-on's to give (HoldsPersonalData). In the personal data export, whether the add-on is on or not;
  * ForgetRecordsOfErased erases the same.
  */
 final readonly class RecordsOfPeople implements PersonalDataSource
@@ -38,7 +38,7 @@ final readonly class RecordsOfPeople implements PersonalDataSource
         $names = $this->stores->names();
         $items = [];
         foreach ($owners as $owner) {
-            foreach ($this->kept($owner, $email, $customerId, $orderIds) as $what => $record) {
+            foreach ($this->kept($owner, $customerId, $orderIds) as $what => $record) {
                 $group = 'orillacart-addon-' . $owner->plugin . ($owner->part === null ? '' : '-' . $owner->part);
                 $items[] = ['group' => $group, 'label' => $names[$owner->key()] ?? $owner->name, 'id' => $group . '-' . $what, 'data' => PersonalRows::of($record)];
             }
@@ -52,10 +52,10 @@ final readonly class RecordsOfPeople implements PersonalDataSource
      *
      * @return array<string, array<string, mixed>> each record once, by its kind and id
      */
-    private function kept(RecordOwner $owner, string $email, ?int $customerId, array $orderIds): array
+    private function kept(RecordOwner $owner, ?int $customerId, array $orderIds): array
     {
         $kept = [];
-        foreach ([...($customerId === null ? [] : $this->store->ofCustomer($owner, $customerId)), ...$this->store->ofOrders($owner, $orderIds), ...$this->store->holdingEmail($owner, $email)] as $record) {
+        foreach ([...($customerId === null ? [] : $this->store->ofCustomer($owner, $customerId)), ...$this->store->ofOrders($owner, $orderIds)] as $record) {
             $kept[(\is_string($record['type'] ?? null) ? $record['type'] : 'record') . '-' . (is_numeric($record['id'] ?? null) ? (string) $record['id'] : '')] = $record;
         }
         $fields = $customerId === null ? [] : $this->store->fieldsOf($owner, 'customer', $customerId);

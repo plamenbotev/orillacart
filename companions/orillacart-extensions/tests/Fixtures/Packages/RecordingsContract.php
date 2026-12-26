@@ -47,16 +47,15 @@ abstract class RecordingsContract extends TestCase
         self::assertSame(array_map(static fn(int $run): string => 'run ' . $run, range(Recordings::KEPT + 1, 2)), $this->whats(self::ONE), 'newest first');
     }
 
-    public function testRecordingsAreForgottenByTheirExtensionAndAnEmailInThem(): void
+    public function testRecordingsAreForgottenByTheirExtensionOrAllOfThem(): void
     {
-        $this->save(self::ONE, 'data', ['steps' => [['vars' => ['to' => 'contract.1314@example.com']]]]);
-        $this->save(self::ONE, 'another', ['steps' => [['vars' => ['to' => 'xcontract.1314@example.com']]]]);
+        $this->save(self::ONE, 'one');
         $this->save(self::OTHER, 'theirs');
 
-        $this->inTransaction(fn() => $this->recordings()->forgetMentioning('contract.1314@example.com'));
-        self::assertSame(['another'], $this->whats(self::ONE));
         $this->inTransaction(fn() => $this->recordings()->forgetExtension(self::ONE));
         self::assertSame([[], ['theirs']], [$this->whats(self::ONE), $this->whats(self::OTHER)]);
+        $this->inTransaction(fn() => $this->recordings()->forgetAll());
+        self::assertSame([], $this->whats(self::OTHER));
     }
 
     /**

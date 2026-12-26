@@ -34,6 +34,7 @@ final class ScriptedObjectsTest extends RestTestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "tickets" { name: "Tickets", needs: { } }
+        on person_erased fn() { return "nothing" }
 
         object "ticket" {
           fields: { subject: text { longest: 50, required: true }, body: text, priority: number, state: choice { of: ["open", "closed"] }, due: date, tags: list, code: text, order: text }

@@ -25,8 +25,8 @@ interface Jobs
     public function cancel(string $job, string $key): bool;
 
     /**
-     * Takes back every waiting job of this name that was given this value for this parameter of its method, as when
-     * what they are about is deleted; how many. One that runs now is not tried again.
+     * Takes back every job of this name that was given this value for this parameter of its method, waiting or failed,
+     * as when what they are about is deleted; how many. One that runs now is not tried again.
      * Since version 42.
      *
      *     $registry->jobs()->forget('bookings_remind', 'booking', 12);
@@ -34,4 +34,16 @@ interface Jobs
      * @throws \LogicException for a job no add-on has, or a parameter its method does not take
      */
     public function forget(string $job, string $parameter, int|string $value): int;
+
+    /**
+     * As forget(), for the jobs that were given all of these: each by the name of its parameter, a list or a map by the
+     * parts of it that are here. Since version 54.
+     *
+     *     $registry->jobs()->forgetWith('crm_tell', ['service' => 'mail', 'contact' => ['email' => $email]]);
+     *
+     * @param non-empty-array<string, mixed> $given
+     *
+     * @throws \LogicException for a job no add-on has, or a parameter its method does not take
+     */
+    public function forgetWith(string $job, array $given): int;
 }

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Fixtures\Records;
 
-use OrillaCart\Extension\Privacy\HeldEmail;
 use OrillaCart\Records\Application\Dto\ObjectQuery;
 use OrillaCart\Records\Application\Dto\StoredRecord;
 use OrillaCart\Records\Application\ObjectStore;
@@ -204,18 +203,6 @@ final class InMemoryObjectStore implements ObjectStore
         $this->written('An add-on\'s record');
         $this->records = array_filter($this->records, static fn(AddOnRecord $record): bool => $record->owner()->key() !== $owner->key());
         $this->fields = array_values(array_filter($this->fields, static fn(AddOnField $field): bool => self::read($field, 'owner') !== $owner->key()));
-    }
-
-    public function holdingEmail(RecordOwner $owner, string $email): array
-    {
-        return array_map(self::exported(...), $this->holding($email, $owner));
-    }
-
-    public function forgetHoldingEmail(string $email): void
-    {
-        $this->written('An add-on\'s record');
-        $this->remove($this->holding($email, null));
-        $this->fields = array_values(array_filter($this->fields, static fn(AddOnField $field): bool => self::read($field, 'kind') === AddOnField::OBJECT || !HeldEmail::in((string) json_encode($field->value()), $email)));
     }
 
     public function owners(): array
@@ -437,12 +424,6 @@ final class InMemoryObjectStore implements ObjectStore
     private static function compareKeys(array $one, array $other): int
     {
         return $one <=> $other;
-    }
-
-    /** @return list<AddOnRecord> */
-    private function holding(string $email, ?RecordOwner $owner): array
-    {
-        return trim($email) === '' ? [] : array_values(array_filter($this->records, static fn(AddOnRecord $record): bool => ($owner === null || $record->owner()->key() === $owner->key()) && HeldEmail::in((string) json_encode($record->data()), $email)));
     }
 
     /**

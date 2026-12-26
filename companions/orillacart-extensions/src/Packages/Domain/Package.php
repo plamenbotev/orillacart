@@ -420,6 +420,12 @@ final class Package
         return implode("\n", array_values(array_filter($this->running(), static fn(string $path): bool => str_ends_with($path, '.ocs'), \ARRAY_FILTER_USE_KEY)));
     }
 
+    /** The scripts a manager last enabled it with, on or off since; null for one never enabled. */
+    public function approvedSource(): ?string
+    {
+        return $this->enabledFiles === null ? null : implode("\n", array_column(array_filter($this->enabledFiles, static fn(array $file): bool => str_ends_with($file[0], '.ocs')), 1));
+    }
+
     /** One file as it runs: a template or an asset. */
     /**
      * What its published files stand for: its state, what it was granted and the files it was enabled with. Any of

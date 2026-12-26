@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace OrillaCart\Records\Infrastructure\Doctrine;
 
-use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
-use OrillaCart\Extension\Privacy\HeldEmail;
 use OrillaCart\Records\Application\Dto\ObjectQuery;
 use OrillaCart\Records\Application\Dto\StoredRecord;
 use OrillaCart\Records\Application\ObjectStore;
@@ -422,65 +420,6 @@ final readonly class DoctrineObjectStore implements ObjectStore
         }
         $this->entityManager->createQuery('DELETE FROM ' . AddOnField::class . ' v WHERE v.kind = :k AND v.recordId = :id')->setParameter('k', $kind)->setParameter('id', $id)->execute();
         $this->loaded->reread(AddOnField::class);
-    }
-
-    public function holdingEmail(RecordOwner $owner, string $email): array
-    {
-        return array_map(static fn(AddOnRecord $object): array => self::stored($object)->toArray(), $this->holding($owner, $email));
-    }
-
-    public function forgetHoldingEmail(string $email): void
-    {
-        $this->forgetObjects($this->holding(null, $email));
-        // The add-ons' fields on the shop's records: a text or a list that holds the address.
-        $values = $this->entityManager->getClassMetadata(AddOnField::class);
-        $ids = $this->idsHolding($values->getTableName(), [$values->getColumnName('valueText'), $values->getColumnName('value')], $email, $values->getColumnName('kind') . ' <> ?', [AddOnField::OBJECT]);
-        foreach (array_chunk($ids, 500) as $chunk) {
-            $this->entityManager->getConnection()->executeStatement('DELETE FROM ' . $values->getTableName() . ' WHERE id IN (?)', [$chunk], [ArrayParameterType::INTEGER]);
-        }
-        $this->loaded->reread(AddOnField::class);
-    }
-
-    /**
-     * The records whose fields hold the email: the database chooses the rows worth reading, the text read decides.
-     *
-     * @return list<AddOnRecord>
-     */
-    private function holding(?RecordOwner $owner, string $email): array
-    {
-        $objects = $this->entityManager->getClassMetadata(AddOnRecord::class);
-        $ids = $this->idsHolding($objects->getTableName(), [$objects->getColumnName('data')], $email, $owner === null ? null : $objects->getColumnName('owner') . ' = ?', $owner === null ? [] : [$owner->key()]);
-        /** @var list<AddOnRecord> $found */
-        $found = $ids === [] ? [] : $this->entityManager->getRepository(AddOnRecord::class)->findBy(['id' => $ids], ['id' => 'ASC']);
-
-        return $found;
-    }
-
-    /**
-     * @param list<string> $columns
-     * @param list<string> $values  what the condition's `?` stand for
-     *
-     * @return list<int>
-     */
-    private function idsHolding(string $table, array $columns, string $email, ?string $condition, array $values): array
-    {
-        if (trim($email) === '') {
-            return [];
-        }
-        $all = "LOWER(CONCAT_WS(' ', " . implode(', ', array_map(static fn(string $column): string => 'CAST(' . $column . ' AS CHAR)', $columns)) . '))';
-        [$holding, $likes] = HeldEmail::where($all, $email);
-        $where = [...($condition === null ? [] : [$condition]), ...($holding === '' ? [] : [$holding])];
-        $ids = [];
-        $rows = $this->entityManager->getConnection()->iterateAssociative('SELECT id, ' . implode(', ', $columns) . ' FROM ' . $table . ($where === [] ? '' : ' WHERE ' . implode(' AND ', $where)), [...$values, ...$likes]);
-        foreach ($rows as $row) {
-            $id = $row['id'];
-            unset($row['id']);
-            if (is_numeric($id) && HeldEmail::in(implode("\n", array_filter($row, \is_string(...))), $email)) {
-                $ids[] = (int) $id;
-            }
-        }
-
-        return $ids;
     }
 
     /** The records, of every owner, that name the customer or order in any of their fields, with their values. */

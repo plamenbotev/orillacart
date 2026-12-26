@@ -272,16 +272,48 @@ Declaring what you keep, instead of hiding it in a table of your own, is what le
 ## A person's data
 
 A shop must be able to give a person everything it holds about them, and to erase it when they ask. Your
-records are part of that, and the shop does it for you **if it can tell whose a record is**:
+records are part of that, and the shop does it for you **if the record says whose it is**:
 
 - A record with a `customer` reference, or an `order` reference, belongs to that person. When the customer is
   erased, or the order deleted for good, the record goes too. On our test shop, deleting an order removed the
   parcel that named it.
-- A record that holds the person's email in a text is found by that email.
-- What names a person in neither way, a phone number or a name in a note, the shop cannot find.
+- The fields on a customer and on their orders go the same way.
+- Everything else, an email, a phone number or a name in a text, is **yours to erase**. The shop does not look for it.
 
-So the rule is simple: **when a record is about a person, give it a `customer` or an `order` field.** Do not keep
-personal data in a setting, and do not pass emails around where an id would do.
+So the rule is simple: **when a record is about a person, give it a `customer` or an `order` field.** Then all your
+extension has to say is the line you know from Lesson 1:
+
+```
+on person_erased fn() { return "nothing" }
+```
+
+It means *nothing beyond what names the customer or an order*. When you do keep more, such as the callers of a shop that
+sells by phone, take the event and forget them. `event.person` is the person's email. A person may also ask what you keep, so
+`personal_data` goes with it, and both need `needs: { customers: read }`:
+
+```
+extension "callers" {
+  name: "Callers"
+  needs: { customers: read }
+}
+
+object "caller" { fields: { email: text, phone: text }, index: [email] }
+
+on person_erased fn(event) {
+  for one in objects.caller.query({ where: { email: event.person } }) { objects.caller.delete(one.id) }
+  return "erased"
+}
+
+personal_data fn(person) {
+  return objects.caller.query({ where: { email: person.email } })|map(fn(one) { return { phone: one.phone } })
+}
+```
+
+The handler answers `"erased"` when it is done; an answer that is neither that nor `"nothing"` is a failure you will read
+about. The shop refuses to enable an extension with no `on person_erased` at all. And while an extension that takes the
+event is disabled, the shop erases nobody, because only that extension could forget its part.
+
+Do not keep personal data in a setting, and do not pass emails around where an id would do.
 
 ## What you have learned
 
@@ -292,7 +324,8 @@ personal data in a setting, and do not pass emails around where an id would do.
 - `increment` and `upsert` are safe when two runs act at once.
 - A Console run is real; a test's records are undone. `now:` fixes the clock.
 - `fields on product|order|customer` adds a field that the screens, exports and templates show by themselves.
-- Tie a person's data to a `customer` or `order` reference, so that it can be erased with them.
+- Tie a person's data to a `customer` or `order` reference, so that it is erased with them; what you keep in another way,
+  forget in `on person_erased`.
 
 ## Exercises
 

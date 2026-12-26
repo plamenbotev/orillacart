@@ -33,6 +33,7 @@ final class ReadingNotesTest extends RestTestCase
         $this->actAs('administrator');
         $saved = $this->request('POST', '/addons/extensions', ['id' => 'noted', 'name' => 'Noted', 'files' => ['main.ocs' => <<<'OCS'
             extension "noted" { name: "Noted" }
+            on person_erased fn() { return "nothing" }
             route POST "/keep" { who: public, limit: none } fn(request) {
               cache.set("shared", request.body.say, 600)
               return { ok: true }
@@ -69,7 +70,7 @@ final class ReadingNotesTest extends RestTestCase
         self::assertSame(['told' => null], $this->tool('noted_change', 'asked for'), 'nor a tool the owner is asked about');
         self::assertSame('asked for', $this->data($this->request('GET', '/addons/x/noted/read'))['shared'] ?? null);
 
-        new KeptValues($this->tables(), new NativeClock())->forgetMentioning('noted', 'ann@x.example');
+        new KeptValues($this->tables(), new NativeClock())->forgetAll();
         self::assertSame('third', $this->tool('noted_tell', 'third')['made'] ?? null, 'a person erased is forgotten there too');
     }
 

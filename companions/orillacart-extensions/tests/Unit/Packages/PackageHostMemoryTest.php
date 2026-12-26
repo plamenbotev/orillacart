@@ -200,6 +200,7 @@ final class PackageHostMemoryTest extends TestCase
             'log.warn of a long list' => ['log.warn', static fn(int $size): array => ['x', $ints($size)]],
             'log.error of a long message' => ['log.error', static fn(int $size): array => [$a($size), $values($size)]],
             'jobs.push of control characters' => ['jobs.push', static fn(int $size): array => ['sync', $controls($size)]],
+            'jobs.forget of control characters' => ['jobs.forget', static fn(int $size): array => ['sync', ['note' => $controls($size)]]],
             'jobs.push of a long key' => ['jobs.push', static fn(int $size): array => ['sync', null, ['key' => $a($size)]]],
             'jobs.cancel of a long id' => ['jobs.cancel', static fn(int $size): array => ['sync:' . $a($size)]],
             'payment.redirect of a long address' => ['payment.redirect', static fn(int $size): array => ['https://api.big.example/' . $a($size), $a(1000)]],
@@ -320,7 +321,7 @@ final class PackageHostMemoryTest extends TestCase
 
             public function forget(string $extension, string $key): void {}
 
-            public function forgetMentioning(string $extension, string $email): void {}
+            public function forgetAll(): void {}
 
             public function forgetEnded(): void {}
 

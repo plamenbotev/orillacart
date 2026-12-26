@@ -64,6 +64,21 @@ final class HookCallbacks
         }
     }
 
+    /** The file a callback is in; empty where it has none. */
+    public static function file(mixed $callback): string
+    {
+        try {
+            return (string) match (true) {
+                \is_array($callback) && \count($callback) === 2 && (\is_object($callback[0]) || \is_string($callback[0])) && \is_string($callback[1]) => new \ReflectionMethod($callback[0], $callback[1])->getFileName(),
+                $callback instanceof \Closure, \is_string($callback) && \function_exists($callback) => new \ReflectionFunction($callback)->getFileName(),
+                \is_object($callback) => new \ReflectionObject($callback)->getFileName(),
+                default => '',
+            };
+        } catch (\ReflectionException) {
+            return '';
+        }
+    }
+
     private static function closureAt(\ReflectionFunction $function): string
     {
         return \sprintf('a closure in %s:%d', (string) $function->getFileName(), (int) $function->getStartLine());

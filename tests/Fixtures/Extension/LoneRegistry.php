@@ -15,14 +15,32 @@ use Symfony\Component\DependencyInjection\ServiceLocator;
 /** The add-ons' registry with no shop behind it: only the parts of the shop a test names, by the constructor's names for them. */
 final class LoneRegistry
 {
+    /** One whose add-on says what it registers and nothing more. */
+    public static function silent(LoggerInterface $logger, \Closure $registers): WordPressExtensions
+    {
+        return self::made(['builtInGateways' => [], 'logger' => $logger, 'besides' => [$registers]]);
+    }
+
     /**
+     * What the registrants keep of people is their own to say; for one that says nothing the test says it keeps nothing.
+     *
      * @param iterable<Registrant|\Closure(Registry): void> $registrants
      * @param iterable<PaymentGateway> $gateways
      * @param \Closure(): mixed ...$parts
      */
     public static function with(LoggerInterface $logger, iterable $registrants = [], iterable $gateways = [], \Closure ...$parts): WordPressExtensions
     {
-        $given = ['builtInGateways' => $gateways, 'logger' => $logger, 'besides' => array_map(static fn(Registrant|\Closure $registrant): \Closure => $registrant instanceof Registrant ? $registrant->register(...) : $registrant, [...$registrants])] + $parts;
+        $given = ['builtInGateways' => $gateways, 'logger' => $logger, 'besides' => array_map(static fn(Registrant|\Closure $registrant): \Closure => static function (Registry $registry) use ($registrant): void {
+            $registrant instanceof Registrant ? $registrant->register($registry) : $registrant($registry);
+            $registry->keepsNoPersonalData();
+        }, [...$registrants])] + $parts;
+
+        return self::made($given);
+    }
+
+    /** @param array<array-key, mixed> $given by the constructor's names */
+    private static function made(array $given): WordPressExtensions
+    {
         /** @var list<WordPressExtensions> $made */
         $made = [];
         $given['hooks'] ??= static function () use (&$made): HookRegistrar {

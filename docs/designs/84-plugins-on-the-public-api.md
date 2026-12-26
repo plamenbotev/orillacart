@@ -221,8 +221,7 @@ then the container of its own.
    the shop's parts (`Parts::all()`) in it. Its release has its own copies of its few libraries, renamed, and its
    container compiled. For it the API got a screen among the tabs of Settings that draws its own heading
    (`AdminScreen`), the name of a right (`Access::capability()`), whether a request may only read
-   (`Shop::isReadOnly()`), whether an email would be taken (`Emails::check()`) and whether a text holds a person's email
-   (`Privacy\HeldEmail`). `deptrac.extensions.yaml` holds it to the public API, and so does the check of the release.
+   (`Shop::isReadOnly()`) and whether an email would be taken (`Emails::check()`). `deptrac.extensions.yaml` holds it to the public API, and so does the check of the release.
 
 Settled with it:
 

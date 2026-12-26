@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Fixtures\Jobs;
 
-use OrillaCart\Extension\Privacy\HeldEmail;
 use OrillaCart\Jobs\Application\Dto\FailedJobView;
 use OrillaCart\Jobs\Application\Dto\JobCounts;
 use OrillaCart\Jobs\Application\Dto\NewJob;
@@ -69,11 +68,6 @@ final class MemoryJobQueue implements JobQueue
         unset($this->jobs[$id]);
 
         return true;
-    }
-
-    public function forgetMentioning(string $type, string $email, ?string $unless = null): int
-    {
-        return $this->forgetWhich($type, static fn(array $payload): bool => HeldEmail::in((string) json_encode($payload), $email) && ($unless === null || ($payload[$unless] ?? null) !== true));
     }
 
     public function forgetWith(string $type, array $having): int

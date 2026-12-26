@@ -98,8 +98,8 @@ final class Version
      * (Data\Kind::Day, Kind::Money), objects held while they are changed (Objects::locked), and what an add-on says of a
      * field on the shop's records: help, a default, a check of its own (Data\RecordField).
      * 42: a screen among the tabs of Settings, or one that draws its own heading (Admin\AdminScreen), WordPress's name of
-     * a right (Rest\Access::capability), whether a request may only read (Shop::isReadOnly), an email checked and not
-     * sent (Notifications\Emails::check), and finding a person's email in what the add-on keeps (Privacy\HeldEmail).
+     * a right (Rest\Access::capability), whether a request may only read (Shop::isReadOnly), and an email checked and
+     * not sent (Notifications\Emails::check).
      * 43: a say when an order is placed, to take what an adjuster promised with it (Event\Question::PlaceOrder), adding
      * to a number field of a record at once for everyone (Data\Store::increment), and gateways and couriers an add-on
      * brings for others: whose their settings are (SettingsHolder), and forgetting those (Registry::savedSettings).
@@ -120,6 +120,11 @@ final class Version
      *     the network a request comes from, for a limit (Limits::network);
      *     whether a call out may carry a header (Web\SentHeader);
      *     an email address that is nobody's, for a customer made in a test (Privacy\ReservedAddress).
+     * 54: every add-on says what it keeps of people (Registry::personalData) or that it keeps nothing
+     *     (Registry::keepsNoPersonalData), and one that says neither is left out; a holder that cannot erase now says who
+     *     is switched off (Privacy\SwitchedOff), and the person is kept until it is on;
+     *     taking back jobs, failed ones too, by several of the values they were given (Background\Jobs::forgetWith).
+     *     Gone: Privacy\HeldEmail (42). Nobody is looked for in free text any more: each forgets what it knows it kept.
      */
-    public const int CURRENT = 53;
+    public const int CURRENT = 54;
 }

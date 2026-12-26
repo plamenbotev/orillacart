@@ -45,6 +45,7 @@ final class PackageChangesInTransactionsTest extends TestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "notes" { name: "Notes", needs: { cart: read, customers: read } }
+        on person_erased fn() { return "nothing" }
         settings { colour: text { label: "Colour" } }
         fn hello() { return "hello" }
         fn boom() { return 1 / 0 }
@@ -320,7 +321,7 @@ final class PackageChangesInTransactionsTest extends TestCase
 
             public function forgetBefore(\DateTimeImmutable $before): void {}
 
-            public function forgetMentioning(string $text): void {}
+            public function forgetWords(): void {}
 
             public function forgetExtension(string $extension): void
             {
