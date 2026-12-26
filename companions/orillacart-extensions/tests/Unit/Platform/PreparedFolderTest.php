@@ -39,13 +39,35 @@ final class PreparedFolderTest extends TestCase
         self::assertStringContainsString('denied', (string) file_get_contents($this->cache . '/orillacart-extensions/.htaccess'));
     }
 
+    /** The programs are an extension's code: other accounts of the server read none, nor does a browser list them. */
+    public function testTheFoldersAreTheWebServersUsersAlone(): void
+    {
+        $folder = (string) $this->folder()->path();
+        self::assertSame([0o755, 0o700, 0o700], [self::mode($this->cache), self::mode(\dirname($folder)), self::mode($folder)], 'the cache folder is every plugin\'s, and stays as it is');
+        self::assertSame("<?php\n", file_get_contents($folder . '/index.php'));
+
+        // As a version before kept them.
+        file_put_contents($folder . '/old.json', '{}');
+        chmod($folder . '/old.json', 0o644);
+        chmod($folder, 0o755);
+        chmod(\dirname($folder), 0o755);
+        self::assertSame($folder, $this->folder()->path());
+        self::assertSame([0o700, 0o700, 0o600], [self::mode(\dirname($folder)), self::mode($folder), self::mode($folder . '/old.json')]);
+    }
+
+    public function testACacheFolderItMakesIsLeftOpenToTheSitesOtherPlugins(): void
+    {
+        $folder = (string) new PreparedFolder(new OwnPlugin(), $this->cache . '/wp/cache')->path();
+        self::assertSame([0o755, 0o700], [self::mode($this->cache . '/wp/cache'), self::mode($folder)]);
+    }
+
     public function testAFolderEveryUserMayWriteToIsNotUsed(): void
     {
         $folder = (string) $this->folder()->path();
         foreach ([$folder, \dirname($folder), $this->cache] as $open) {
             chmod($open, 0o777);
             $trusted = [$this->folder()->path()];
-            chmod($open, 0o755);
+            chmod($open, $open === $this->cache ? 0o755 : 0o700);
             self::assertSame([null, $folder], [...$trusted, $this->folder()->path()], $open);
         }
         // Where others can change only their own files, as in /tmp, the plugin's folder is its own: but not in the folder itself.
@@ -79,6 +101,13 @@ final class PreparedFolderTest extends TestCase
     private function folder(): PreparedFolder
     {
         return new PreparedFolder(new OwnPlugin(), $this->cache);
+    }
+
+    private static function mode(string $path): int
+    {
+        clearstatcache(true, $path);
+
+        return (int) fileperms($path) & 0o777;
     }
 
     /** @return list<string> */

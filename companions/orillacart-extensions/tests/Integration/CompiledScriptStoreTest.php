@@ -36,6 +36,7 @@ final class CompiledScriptStoreTest extends RestTestCase
         self::assertNotNull($folder, 'the cache folder is writable here');
         $path = $folder . '/' . $key . '.json';
         self::assertFileDoesNotExist($folder . '/' . $key . '.php', 'no PHP is written');
+        self::assertSame(0o600, (int) fileperms($path) & 0o777, 'nobody else on the server reads it');
         $file = (string) file_get_contents($path);
         self::assertMatchesRegularExpression('/\n\/\/ signed [0-9a-f]{64}\n$/', $file);
         self::assertStringStartsWith('{"manifest":', $file, 'plain data');
