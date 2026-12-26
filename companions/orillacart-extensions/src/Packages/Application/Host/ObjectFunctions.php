@@ -90,16 +90,15 @@ final readonly class ObjectFunctions implements HostNamespace
                 if (!\array_key_exists($field, $map) || $map[$field] === null) {
                     throw new ScriptError(\sprintf('upsert finds the record by "%s": the data gives it.', $field));
                 }
-                $found = $this->ids($c, $type, ['where' => [$field => $map[$field]], 'limit' => 2]);
-                if (\count($found) > 1) {
-                    throw new ScriptError(\sprintf('More than one record has this "%s": upsert changes one.', $field));
-                }
-                if ($found !== []) {
-                    return $this->records->update($c->grant->keeps, $type, $found[0], $this->checked($c, $type, $map, false)) ?? [];
-                }
 
-                return $this->records->create($c->grant->keeps, $type, $this->checked($c, $type, $map, true));
-            }, 2, 2, 'objects.<type>.upsert(field, data): changes the record whose indexed field has the data\'s value, or makes one; answers it', null, HostFunction::QUERY, writes: true),
+                return $this->records->upsert(
+                    $c->grant->keeps,
+                    $type,
+                    $this->query($c, $type, ['where' => [$field => $map[$field]], 'order_by' => 'id', 'limit' => 1]),
+                    $this->checked($c, $type, $map, false),
+                    fn(): array => $this->checked($c, $type, $map, true),
+                );
+            }, 2, 2, 'objects.<type>.upsert(field, data): changes the record whose indexed field has the data\'s value, the oldest of several, or makes one; two runs at once make one; answers it', null, HostFunction::QUERY, writes: true),
             new HostFunction('objects.*.increment', function (Context $c, string $type, mixed $id, mixed $field, mixed $by = 1): ?array {
                 $name = Ops::text($field);
                 $declared = $this->definitions->object($c->grant->keeps, $type);

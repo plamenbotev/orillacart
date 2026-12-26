@@ -96,6 +96,12 @@ interface ObjectStore
 
     public function setField(RecordOwner $owner, string $kind, int $recordId, string $field, mixed $value): void;
 
+    /**
+     * Waits for the turn at the owner's records of the type, and holds it until the transaction ends: of two that look
+     * for a record and make it when there is none, the second finds the first's. Taken before the look.
+     */
+    public function takeTurn(RecordOwner $owner, string $type): void;
+
     /** Whether the shop has the product or order (kind "product" or "order") of the id. */
     public function exists(string $kind, int $id): bool;
 

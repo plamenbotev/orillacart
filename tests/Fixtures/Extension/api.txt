@@ -1,4 +1,4 @@
-version 50
+version 51
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -487,6 +487,7 @@ OrillaCart\Extension\Data\Objects::count(array $where = optional): int
 OrillaCart\Extension\Data\Objects::create(object|array $data): OrillaCart\Extension\Data\KeptObject
 OrillaCart\Extension\Data\Objects::delete(int $id): bool
 OrillaCart\Extension\Data\Objects::find(int $id): ?OrillaCart\Extension\Data\KeptObject
+OrillaCart\Extension\Data\Objects::inTurn(Closure $work): mixed
 OrillaCart\Extension\Data\Objects::increment(int $id, string $field, int|float $by = optional): ?OrillaCart\Extension\Data\KeptObject
 OrillaCart\Extension\Data\Objects::locked(int $id): ?OrillaCart\Extension\Data\KeptObject
 OrillaCart\Extension\Data\Objects::query(OrillaCart\Extension\Data\ObjectQuery $query = optional): OrillaCart\Extension\Data\ObjectPage

@@ -52,6 +52,19 @@ interface Objects
      */
     public function update(KeptObject $kept, object|array $data): KeptObject;
 
+    /**
+     * Runs the work in a transaction of the shop's, nobody else at such work on the objects of this kind until it is
+     * kept: of two that look for an object and make it when there is none, the second finds the first's. A look made
+     * earlier in a transaction already open is of then: read inside the work. Since version 51.
+     *
+     * @template R
+     *
+     * @param \Closure(): R $work
+     *
+     * @return R what the work answers
+     */
+    public function inTurn(\Closure $work): mixed;
+
     /** Whether there was one. */
     public function delete(int $id): bool;
 

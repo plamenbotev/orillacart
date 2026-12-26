@@ -18,6 +18,7 @@ use OrillaCart\Records\Application\RecordFieldsContext;
 use OrillaCart\Search\Application\DocumentBuilder;
 use OrillaCart\Search\Application\Dto\DocumentOption;
 use OrillaCart\Shared\Files\CsvFile;
+use OrillaCart\Tests\Integration\AtOnce;
 use OrillaCart\Tests\Integration\RestTestCase;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedFieldColumn;
 use OrillaCartExtensions\Packages\Application\ExtensionWork;
@@ -77,6 +78,7 @@ final class ScriptedObjectsTest extends RestTestCase
         fn since(moment) { return objects.ticket.count({ where: { "created_at >=": moment } }) }
         fn bump(id, by) { return objects.ticket.increment(id, "priority", by).priority }
         fn upsert_code(code, subject) { return objects.ticket.upsert("code", { code: code, subject: subject, state: "open" }) }
+        route POST "/scan" { who: manager } fn(request) { return { id: objects.ticket.upsert("code", { code: request.body.code, subject: "Scanned", state: "open" }).id } }
         fn close_low() { return objects.ticket.update_where({ "priority <": 3 }, { state: "closed" }) }
         fn drop_closed() { return objects.ticket.delete_where({ state: "closed" }) }
 
@@ -177,6 +179,22 @@ final class ScriptedObjectsTest extends RestTestCase
         self::assertSame(['Mid', 'High', 'Also mid', 'Coded x-1', 'Renamed'], $this->call('not_closed'));
         self::assertSame(1, $this->call('drop_closed'));
         self::assertSame(5, $this->call('count_open'));
+    }
+
+    public function testUpsertsAtTheSameMomentMakeOneRecord(): void
+    {
+        $scan = AtOnce::request('POST', '/addons/x/tickets/scan', ['code' => 'z-1'], user: get_current_user_id());
+        $answers = AtOnce::together($scan, $scan, $scan, $scan);
+
+        self::assertSame([200, 200, 200, 200], array_column($answers, 'status'), (string) wp_json_encode($answers));
+        self::assertCount(1, array_unique(array_map(static fn(array $answer): string => (string) wp_json_encode($answer['data']), $answers)), 'each answered the same record');
+        self::assertSame(['Scanned'], $this->call('by_code', ['z-1']));
+
+        // Two of one key, however they came to be, stop nothing: the older one is kept up.
+        $this->call('coded', ['z-1', '']);
+        $kept = $this->record($this->call('upsert_code', ['z-1', 'Renamed']));
+        self::assertSame(['Renamed', 'Coded z-1'], $this->call('by_code', ['z-1']));
+        self::assertSame($this->assoc($answers[0]['data'])['id'] ?? null, $kept['id']);
     }
 
     public function testAChangeDoesNotUndoAnIncrementMadeMeanwhile(): void

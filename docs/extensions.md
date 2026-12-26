@@ -55,7 +55,7 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   (`Orders::search` with an `OrderQuery`); 39 since classes with attributes (`add()`);
   40 since work in the background (`jobs()`);
   46 since parts of the shop's emails (`emailPart()`);
-  50 since whether an id is registered already (`isTaken()`);
+  50 since whether an id is registered already (`isTaken()`); 51 since objects made one at a time (`inTurn()`);
   41 since routes (`Rest\Route`) and staff rights (`staffRight()`);
   42 since being asked before a change (`Event\Asked`), the events of shipments, returns, invoices and customers,
   `CustomerSummary::$test`, screens in the Shop menu (`adminScreen()`), tables of the add-on's own (`tables()`),
@@ -1894,6 +1894,9 @@ $appointments->delete($kept->id);
   time however many ask at once, and says what it is now: below 0, there was not enough, so throw and nothing is saved.
 - **`locked()`** reads an object and holds it until the transaction ends, so nobody changes it in between:
   `$transactions->run(fn() => $appointments->update($appointments->locked($id), ['seats' => 3]))`.
+- **`inTurn()`** is for one object per thing (since version 51): look for it and make it when there is none, and of two
+  that ask at once the second finds the first's. The look belongs inside:
+  `$appointments->inTurn(fn() => $appointments->query(new ObjectQuery(['code' => $code]))->objects[0] ?? $appointments->create($new))`.
 - **A query** goes by the `indexed` fields, the orders, products and customers named, and `id`, `created_at` and
   `updated_at`, with `=`, `!=`, `<`, `<=`, `>`, `>=`, `in` and `not in` (up to 100 values), all of which must hold; `null`
   is what is empty. Texts compare as the database does, letter case aside. A page holds up to 200; give its `next` as the
@@ -2049,7 +2052,8 @@ $registry->personalData(new BookedPeople($db));
 - **`export()`** is asked once, for everything: by the email, the account if there is one, and the numbers of all the
   person's orders. Records of one group stand together in the file.
 - **`erasePerson()`** is called once for a request, and **`eraseOrder()`** for each of the person's orders, with the email
-  that order had. When the shop takes the customer out of a single order, only `eraseOrder()` is called.
+  that order had. When the shop takes the customer out of a single order, only `eraseOrder()` is called. Find what to
+  forget there by the order: its email is what the buyer typed, and may be somebody else's who asked for nothing.
 - Both run in the shop's transaction with its own erasure, all of it or nothing. So write through `$db`, and send
   nothing: for a service elsewhere, push a job, or use `transactions()->onceSaved()`. Give the job the service's own id for
   the person, not the email: waiting jobs that hold the email of someone erased are removed.

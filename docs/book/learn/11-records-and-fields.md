@@ -182,7 +182,8 @@ Two shoppers may do something in the same second. Two functions are made for tha
 - `objects.parcel.increment(id, "weight", 2)` adds to a number under a lock. Two runs adding at once both count.
   Reading the number, adding, and writing it back with `update` loses one of them.
 - `objects.parcel.upsert("number", { number: "BG1", state: "delivered" })` updates the record whose indexed field
-  has that value, or creates it. This is how you keep one record per thing you learned from outside.
+  has that value, or creates it. Two runs at once make one record, not two. This is how you keep one record per thing
+  you learned from outside.
 
 ## Test with records
 

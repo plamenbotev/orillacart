@@ -56,6 +56,28 @@ final readonly class ExtensionRecords
         }));
     }
 
+    /**
+     * Changes the record a query finds, the oldest when it finds several, or makes one: two that ask at once make one.
+     *
+     * @param array<string, mixed>            $change the fields to change; the rest stay
+     * @param \Closure(): array<string, mixed> $new    the whole of a new one, checked
+     *
+     * @return array<string, mixed>
+     */
+    public function upsert(string $extension, string $type, ObjectQuery $query, array $change, \Closure $new): array
+    {
+        return self::said(fn(): array => $this->objects($extension, $type)->inTurn(function () use ($extension, $type, $query, $change, $new): array {
+            foreach ($this->ids($extension, $type, $query) as $id) {
+                $changed = $this->update($extension, $type, $id, $change);
+                if ($changed !== null) {
+                    return $changed;
+                }
+            }
+
+            return $this->create($extension, $type, $new());
+        }));
+    }
+
     public function delete(string $extension, string $type, int $id): bool
     {
         return self::said(fn(): bool => $this->objects($extension, $type)->delete($id));

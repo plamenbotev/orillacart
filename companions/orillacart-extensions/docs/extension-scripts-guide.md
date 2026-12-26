@@ -1547,7 +1547,7 @@ for descending; records with no value come first, or last when descending. `limi
 the last id seen does as well.
 
 `upsert(field, data)` updates the record whose indexed `field` has `data`'s value, or creates one: for a record
-kept per outside id (`objects.sync.upsert("remote_id", { remote_id: 7, … })`); two runs at once may both create.
+kept per outside id (`objects.sync.upsert("remote_id", { remote_id: 7, … })`); two runs at once make one.
 `increment(id, field, by?)` adds to a number field under a lock, so two runs counting at once both count; it
 answers the record. `update_where(where, data)` and `delete_where(where)`, with `where` as a query has it, change or delete up to 200
 records a query finds and answer how many; more is done a page at a time. The `where` names something (for
@@ -1631,8 +1631,8 @@ personal_data fn(person) {
 ```
 
 `on person_erased` runs in the background after the shop's own erasure, with `event.person` the email and
-`event.arguments` `[email, customer id or null]`. It may run more than once for one person (a person with many
-orders is erased in parts), so it forgets what is there and passes over what is gone. `fail unavailable(…)` has
+`event.arguments` `[email, customer id or null]`. It is told of the person a request names, not of the email on each of
+their orders, which may be somebody else's. It may run more than once for one person, so it forgets what is there and passes over what is gone. `fail unavailable(…)` has
 it tried again, five times over about an hour and a half; after the last, or after any other failure (a worker
 that stopped too), the job is let go and not kept as failed (it holds the erased email), and the shop's log names the extension that was
 not told. `personal_data` answers a list of maps, at most 200, each shown in the export under the extension's

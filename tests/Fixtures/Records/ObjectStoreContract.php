@@ -220,6 +220,20 @@ abstract class ObjectStoreContract extends TestCase
         self::assertNull($this->inTransaction(fn(): ?StoredRecord => $this->store()->find(self::plugin(), 'other', $id, true)));
     }
 
+    public function testATurnIsTakenOnlyInATransactionAndAsOftenAsAsked(): void
+    {
+        $id = $this->inTransaction(function (): int {
+            $this->store()->takeTurn(self::plugin(), 'ticket');
+            $this->store()->takeTurn(self::plugin(), 'ticket');
+
+            return $this->store()->create(self::plugin(), 'ticket', ['state' => 'open'], self::INDEXED)->id;
+        });
+        self::assertNotNull($this->store()->find(self::plugin(), 'ticket', $id));
+
+        $this->expectException(\LogicException::class);
+        $this->store()->takeTurn(self::plugin(), 'ticket');
+    }
+
     public function testAWriteOutsideATransactionIsRefused(): void
     {
         $id = $this->create(['state' => 'open', 'points' => 1])->id;

@@ -17,6 +17,7 @@ use OrillaCart\Records\Domain\AddOnRecord;
 use OrillaCart\Records\Domain\RecordChanged;
 use OrillaCart\Records\Domain\RecordOwner;
 use OrillaCart\Records\Domain\RecordRefused;
+use OrillaCart\Records\Domain\RecordTurn;
 use OrillaCart\Shared\Domain\Contract;
 use OrillaCart\Shared\Domain\ShopTime;
 use OrillaCart\Shared\Persistence\Doctrine\LockedReads;
@@ -363,8 +364,21 @@ final readonly class DoctrineObjectStore implements ObjectStore
         return $this->entityManager->getConnection()->fetchOne('SELECT 1 FROM ' . $prefix . $table . ' WHERE id = ?', [$id]) !== false;
     }
 
+    public function takeTurn(RecordOwner $owner, string $type): void
+    {
+        Contract::holds($this->transactions->isOpen(), 'A turn at an add-on\'s records is held until the shop\'s transaction ends: take it in Transactions::run().');
+        // The row's lock is the turn: inserted, or found and updated, it is held until the transaction ends.
+        $this->entityManager->getConnection()->executeStatement("INSERT INTO {$this->turns()} (owner, type) VALUES (?, ?) ON DUPLICATE KEY UPDATE type = type", [$owner->key(), $type]);
+    }
+
+    private function turns(): string
+    {
+        return $this->entityManager->getClassMetadata(RecordTurn::class)->getTableName();
+    }
+
     public function forgetOwner(RecordOwner $owner): void
     {
+        $this->entityManager->getConnection()->executeStatement("DELETE FROM {$this->turns()} WHERE owner = ?", [$owner->key()]);
         $this->entityManager->createQuery('DELETE FROM ' . AddOnField::class . ' v WHERE v.owner = :e')->setParameter('e', $owner->key())->execute();
         $this->entityManager->createQuery('DELETE FROM ' . AddOnRecord::class . ' o WHERE o.owner = :e')->setParameter('e', $owner->key())->execute();
         $this->loaded->reread(AddOnField::class, AddOnRecord::class);

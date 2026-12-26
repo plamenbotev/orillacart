@@ -193,6 +193,12 @@ final class InMemoryObjectStore implements ObjectStore
         return \in_array($id, $this->shop[$kind] ?? throw new \InvalidArgumentException(\sprintf('No table keeps the shop\'s %ss.', $kind)), true);
     }
 
+    public function takeTurn(RecordOwner $owner, string $type): void
+    {
+        // One request at a time here: only the transaction is asked for, as the database's asks.
+        $this->written('A turn at an add-on\'s records');
+    }
+
     public function forgetOwner(RecordOwner $owner): void
     {
         $this->written('An add-on\'s record');

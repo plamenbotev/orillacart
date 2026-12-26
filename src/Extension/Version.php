@@ -114,6 +114,7 @@ final class Version
      * 48: what a part of an email says, drawn for a preview (Notifications\Emails::drawn).
      * 49: somebody's words and data as HTML a page may hold, with nothing WordPress reads as a shortcode (Markup\PageText).
      * 50: whether an id is registered already (Registry::isTaken); a mailing list may say whose it is (SettingsHolder).
+     * 51: an object looked for and made when there is none, one at a time (Data\Objects::inTurn).
      */
-    public const int CURRENT = 50;
+    public const int CURRENT = 51;
 }

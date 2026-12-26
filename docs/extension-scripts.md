@@ -273,7 +273,7 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 - objects.<type>.query({ where, order_by, limit, after }): the records that match (at most 200). where filters on indexed fields, references, id, created_at and updated_at: { state: "open", "priority >": 2, "state in": ["open", "new"], closed_at: null }; order_by a field, "-" before it for the other way
 - objects.<type>.update(id, data): changes the fields given; answers the record, or null
 - objects.<type>.update_where(where, data): changes the fields given on the records that match, at most 200 at a time; how many it changed
-- objects.<type>.upsert(field, data): changes the record whose indexed field has the data's value, or makes one; answers it
+- objects.<type>.upsert(field, data): changes the record whose indexed field has the data's value, the oldest of several, or makes one; two runs at once make one; answers it
 
 ### payment
 
