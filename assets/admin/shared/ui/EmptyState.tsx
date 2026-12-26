@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
  * Why there is nothing here, and what to do about it.
  *
  * @param props
- * @param props.icon        An icon from @wordpress/icons.
+ * @param props.icon        An icon from `@wordpress/icons`.
  * @param props.title       One short line: "No coupons yet."
  * @param props.description One sentence more, when it helps.
  * @param props.action      The button that makes the first one.

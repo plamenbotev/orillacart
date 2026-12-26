@@ -6,10 +6,7 @@ import { drawing, TooMuch } from '../draw';
 import { BODY, HEAD, ROOT, type Drawn, type Step } from '../wire';
 
 /** What is refused is said in the console, for who writes the extension. */
-const said = () =>
-	(
-		expect( console ) as unknown as { toHaveWarned: () => void }
-	 ).toHaveWarned();
+const said = () => expect( console ).toHaveWarned();
 
 const part = (
 	id: number,

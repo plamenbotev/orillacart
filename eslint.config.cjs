@@ -3,7 +3,12 @@
  * `wp-scripts lint-js` runs by default), and on TypeScript the rules that need the types, which `tsc` does not
  * check: a promise nobody waits for, a switch that misses a case.
  */
-const wordpress = require( '@wordpress/scripts/config/eslint.config.cjs' );
+const jest = require( 'eslint-plugin-jest' );
+const defaults = require( '@wordpress/scripts/config/eslint.config.cjs' );
+// WordPress's rules for tests are Vitest's; the tests here run on Jest and have its own below.
+const wordpress = defaults.filter(
+	( part ) => ! part.files?.some( ( glob ) => glob.includes( '__tests__' ) )
+);
 // The plugin WordPress's config already loaded: ESLint takes one copy of a plugin per name.
 const typescript = require(
 	require.resolve( '@typescript-eslint/eslint-plugin', {
@@ -13,6 +18,10 @@ const typescript = require(
 
 module.exports = [
 	...wordpress,
+	{
+		...jest.configs[ 'flat/recommended' ],
+		files: [ '**/test/**/*.{js,ts,tsx}' ],
+	},
 	{
 		files: [ '**/*.ts', '**/*.tsx' ],
 		languageOptions: {

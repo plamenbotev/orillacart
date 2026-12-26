@@ -154,7 +154,7 @@ site_group() {
 files_of() {
     case "$1" in
         php) echo 'src companions examples tests docs config migrations templates tools/phpstan bin orillacart.php uninstall.php network.php composer.json composer.lock phpstan.neon.dist deptrac.yaml deptrac.modules.yaml deptrac.extensions.yaml phpunit.xml.dist .php-cs-fixer.dist.php .twig-cs-fixer.dist.php composer-dependency-analyser.php' ;;
-        js) echo 'assets blocks tests/e2e src companions examples tools/eslint tools/webpack tools/jest tools/code-graph .jscpd.json package.json package-lock.json tsconfig.json eslint.config.cjs jest.config.js webpack.config.js webpack.extensions.config.js playwright.config.js knip.json .dependency-cruiser.cjs .stylelintrc.json .nvmrc' ;;
+        js) echo 'assets blocks tests/e2e src companions examples tools/eslint tools/webpack tools/jest tools/code-graph .jscpd.json package.json package-lock.json tsconfig.json eslint.config.cjs jest.config.js webpack.config.js webpack.extensions.config.js playwright.config.js knip.json .dependency-cruiser.cjs stylelint.config.cjs .nvmrc' ;;
         repo) echo '.github bin' ;;
     esac
 }

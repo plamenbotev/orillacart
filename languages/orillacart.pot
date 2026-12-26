@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-26T10:54:40+00:00\n"
+"POT-Creation-Date: 2026-12-26T11:50:30+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: orillacart\n"
@@ -17291,14 +17291,8 @@ msgid "Items sold"
 msgstr ""
 
 #: build/admin/home.js:11
-msgid "Through AI agents"
+msgid "Orders through AI agents"
 msgstr ""
-
-#: build/admin/home.js:11
-msgid "order, last 7 days"
-msgid_plural "orders, last 7 days"
-msgstr[0] ""
-msgstr[1] ""
 
 #: build/admin/home.js:11
 msgid "Latest orders"

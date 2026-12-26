@@ -4,7 +4,7 @@
 	"description": "OrillaCart admin screens and development environment.",
 	"license": "GPL-3.0-or-later",
 	"engines": {
-		"node": ">=22"
+		"node": "^22.22.2 || ^24.15.0 || >=26.0.0"
 	},
 	"scripts": {
 		"build": "wp-scripts build home=./assets/admin/home/index.tsx settings=./assets/admin/settings/index.tsx settings-nav=./assets/admin/settings-nav/index.tsx tax=./assets/admin/tax/index.tsx attribute-sets=./assets/admin/attribute-sets/index.tsx forms=./assets/admin/forms/index.tsx stockrooms=./assets/admin/stockrooms/index.tsx stock=./assets/admin/stock/index.tsx product-editor=./assets/admin/product-editor/index.tsx shipping=./assets/admin/shipping/index.tsx payments=./assets/admin/payments/index.tsx orders=./assets/admin/orders/index.tsx customers=./assets/admin/customers/index.tsx emails=./assets/admin/emails/index.tsx exchange=./assets/admin/exchange/index.tsx coupons=./assets/admin/coupons/index.tsx price-rules=./assets/admin/price-rules/index.tsx jobs=./assets/admin/jobs/index.tsx reports=./assets/admin/reports/index.tsx status=./assets/admin/status/index.tsx integrations=./assets/admin/integrations/index.tsx gift-cards=./assets/admin/gift-cards/index.tsx setup=./assets/admin/setup/index.tsx blocks=./assets/admin/blocks/index.tsx dataviews=./assets/admin/dataviews/index.ts --output-path=build/admin && wp-scripts build storefront=./assets/storefront/index.ts --output-path=build/storefront && npm run build:extensions",
@@ -17,7 +17,7 @@
 		"lint:copies": "jscpd",
 		"lint:css": "wp-scripts lint-style 'assets/**/*.css' 'blocks/**/*.css'",
 		"typecheck": "tsc --noEmit",
-		"test:js": "wp-scripts test-unit-js assets tools/eslint tools/webpack",
+		"test:js": "jest assets tools/eslint tools/webpack",
 		"env:start": "wp-env start",
 		"env:stop": "wp-env stop",
 		"test:integration": "wp-env run tests-cli --env-cwd=wp-content/plugins/orillacart env ORILLACART_WP_LOAD=/var/www/html/wp-load.php vendor/bin/phpunit --testsuite integration",
@@ -42,29 +42,36 @@
 		"@types/react": "^19.3.0",
 		"@types/react-dom": "^19.3.0",
 		"@wordpress/api-fetch": "^7.57.0",
+		"@wordpress/babel-preset-default": "^10.4.1",
 		"@wordpress/block-editor": "^18.1.0",
 		"@wordpress/blocks": "^16.2.0",
 		"@wordpress/components": "^42.0.0",
 		"@wordpress/compose": "^8.10.0",
 		"@wordpress/data": "^10.57.0",
 		"@wordpress/dataviews": "^20.0.0",
-		"@wordpress/dependency-extraction-webpack-plugin": "^6.57.0",
-		"@wordpress/e2e-test-utils-playwright": "^1.54.0",
+		"@wordpress/dependency-extraction-webpack-plugin": "^8.0.1",
+		"@wordpress/e2e-test-utils-playwright": "^3.5.1",
 		"@wordpress/editor": "^15.2.0",
 		"@wordpress/element": "^9.0.0",
-		"@wordpress/env": "^11.17.0",
+		"@wordpress/env": "^12.4.1",
 		"@wordpress/format-library": "^5.57.0",
 		"@wordpress/hooks": "^4.57.0",
 		"@wordpress/i18n": "^6.30.0",
 		"@wordpress/icons": "^18.0.0",
+		"@wordpress/jest-console": "^9.3.0",
+		"@wordpress/jest-preset-default": "^14.2.0",
 		"@wordpress/media-utils": "^5.57.0",
 		"@wordpress/notices": "^5.57.0",
 		"@wordpress/plugins": "^7.57.0",
 		"@wordpress/rich-text": "^7.57.0",
-		"@wordpress/scripts": "^34.2.0",
+		"@wordpress/scripts": "^38.0.1",
 		"@wordpress/server-side-render": "^6.33.0",
 		"@wordpress/url": "^4.57.0",
+		"babel-jest": "^30.5.2",
 		"dependency-cruiser": "^18.9.1",
+		"eslint-plugin-jest": "^29.18.3",
+		"jest": "^30.5.2",
+		"jest-environment-jsdom": "^30.5.2",
 		"jscpd": "^4.3.0",
 		"knip": "^6.55.0",
 		"react-is": "19.3.1",
@@ -83,5 +90,44 @@
 		"@codemirror/view": "^6.43.15",
 		"@remote-dom/polyfill": "1.7.0",
 		"@tanstack/react-query": "^5.108.9"
+	},
+	"overrides": {
+		"@jest/reporters": {
+			"glob": "^15.0.15"
+		},
+		"@types/jsdom": {
+			"parse5": "^8.1.1"
+		},
+		"@wordpress/env": {
+			"rimraf": {
+				".": "^6.1.6",
+				"glob": "^15.0.15"
+			}
+		},
+		"jest-config": {
+			"glob": "^15.0.15"
+		},
+		"jest-runtime": {
+			"glob": "^15.0.15"
+		},
+		"jsdom": {
+			"parse5": "^8.1.1"
+		},
+		"markdownlint-cli": {
+			"js-yaml": "^5.6.1",
+			"katex": "^0.19.2",
+			"minimatch": "^11.0.27",
+			"smol-toml": "^1.9.1"
+		},
+		"qs": "^6.17.2",
+		"svgo": {
+			"css-select": "^7.0.0",
+			"css-what": "^8.1.0"
+		},
+		"test-exclude": {
+			".": "^8.0.0",
+			"glob": "^15.0.15",
+			"minimatch": "^11.0.27"
+		}
 	}
 }

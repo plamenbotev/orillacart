@@ -42,9 +42,7 @@ describe( 'Pay now', () => {
 		window.dispatchEvent( back );
 
 		expect( button.disabled ).toBe( false );
-		// jsdom cannot reload the page, and says so (@wordpress/jest-console's matcher, not in Jest's types).
-		(
-			expect( console ) as unknown as { toHaveErrored: () => void }
-		 ).toHaveErrored();
+		// jsdom cannot reload the page, and says so.
+		expect( console ).toHaveErrored();
 	} );
 } );

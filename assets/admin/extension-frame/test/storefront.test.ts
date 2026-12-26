@@ -64,9 +64,7 @@ describe( 'the frames of a page that takes orders', () => {
 
 		expect( await started() ).toEqual( [ 'inside', 'between', 'items' ] );
 		expect( document.querySelectorAll( 'iframe' ) ).toHaveLength( 4 );
-		(
-			expect( console ) as unknown as { toHaveWarned: () => void }
-		 ).toHaveWarned();
+		expect( console ).toHaveWarned();
 	} );
 
 	it( 'start nowhere where an order is paid later', async () => {

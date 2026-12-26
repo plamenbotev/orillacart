@@ -3,26 +3,26 @@
  * .wp-element-button style). Themes adjust the shop through these custom properties.
  */
 :where(
-.orillacart-products,
-.orillacart-product,
-.orillacart-product-gallery,
-.orillacart-product-price,
-.orillacart-product-rating,
-.orillacart-product-image,
-.orillacart-product-back-in-stock,
-.orillacart-wishlist,
-.orillacart-breadcrumbs,
-.orillacart-product-row,
-.orillacart-wishlist-list,
-.orillacart-reviews,
-.orillacart-cart,
-.orillacart-checkout,
-.orillacart-receipt,
-.orillacart-account,
-.orillacart-mini-cart,
-.orillacart-product-filters,
-.orillacart-product-search,
-.orillacart-category-tiles
+	.orillacart-products,
+	.orillacart-product,
+	.orillacart-product-gallery,
+	.orillacart-product-price,
+	.orillacart-product-rating,
+	.orillacart-product-image,
+	.orillacart-product-back-in-stock,
+	.orillacart-wishlist,
+	.orillacart-breadcrumbs,
+	.orillacart-product-row,
+	.orillacart-wishlist-list,
+	.orillacart-reviews,
+	.orillacart-cart,
+	.orillacart-checkout,
+	.orillacart-receipt,
+	.orillacart-account,
+	.orillacart-mini-cart,
+	.orillacart-product-filters,
+	.orillacart-product-search,
+	.orillacart-category-tiles
 ) {
 	--orillacart-gap: 1.5rem;
 	--orillacart-star: #d99a00;
@@ -889,9 +889,9 @@ fieldset[aria-invalid="true"] {
 
 /* The amounts are read down one column; a line stands only over what they come to. */
 .orillacart-slip :is(
-.orillacart-cart__totals,
-.orillacart-checkout__totals,
-.orillacart-receipt__totals
+	.orillacart-cart__totals,
+	.orillacart-checkout__totals,
+	.orillacart-receipt__totals
 ) :is(th, td) {
 	padding-block: 0.25rem;
 	border: 0;
@@ -899,9 +899,9 @@ fieldset[aria-invalid="true"] {
 }
 
 .orillacart-slip :is(
-.orillacart-cart__totals,
-.orillacart-checkout__totals,
-.orillacart-receipt__totals
+	.orillacart-cart__totals,
+	.orillacart-checkout__totals,
+	.orillacart-receipt__totals
 ) .orillacart-total :is(th, td) {
 	padding-block: 0.75rem 0.25rem;
 	border-top: 1px solid var(--orillacart-border);

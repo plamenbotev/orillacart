@@ -1,9 +1,9 @@
 /**
- * The @wordpress/scripts build, with DataViews shared between admin screens.
+ * The `@wordpress/scripts` build, with DataViews shared between admin screens.
  *
  * WordPress does not ship DataViews as a script, so each screen that used it carried its own copy (about
  * 800 KB). The "dataviews" entry now bundles it once as window.orillacartDataViews (script handle
- * orillacart-dataviews); other entries import @wordpress/dataviews as usual and get that copy.
+ * orillacart-dataviews); other entries import `@wordpress/dataviews` as usual and get that copy.
  *
  * Each build also writes the licences of the libraries in its scripts beside them (tools/webpack/notices.js).
  */

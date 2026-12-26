@@ -37,14 +37,14 @@ body.wp-admin {
  * the windows a screen opens, which are outside its element.
  */
 body.wp-admin.wp-core-ui :is(
-.components-base-control__label,
-.components-input-control__label,
-.components-custom-select-control__label,
-.components-form-token-field__label,
-.components-radio-control legend,
-.dataviews-view-table th,
-.dataviews-view-table-header-button,
-.dataviews-pagination
+	.components-base-control__label,
+	.components-input-control__label,
+	.components-custom-select-control__label,
+	.components-form-token-field__label,
+	.components-radio-control legend,
+	.dataviews-view-table th,
+	.dataviews-view-table-header-button,
+	.dataviews-pagination
 ) {
 	font-size: 13px;
 	font-weight: 500;
@@ -1057,7 +1057,7 @@ body.folded .oc-toasts {
 	margin: -1px;
 	padding: 0;
 	overflow: hidden;
-	clip: rect(0 0 0 0);
+	clip-path: inset(50%);
 	border: 0;
 }
 
