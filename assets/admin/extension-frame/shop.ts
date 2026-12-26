@@ -10,6 +10,7 @@ import {
 	failuresOf,
 	notOwn,
 	ownCall,
+	pageAddress,
 	tell,
 	type Framed,
 } from './channel';
@@ -31,12 +32,14 @@ export const OPEN_MINI_CART = 'orillacart:open-mini-cart';
 export type Shop = NonNullable< Window[ 'orillacart' ] >;
 
 /**
- * The site's address, the parts of it a frame does not open (the admin and the login page), and the theme's
- * stylesheets for content outside its own pages.
+ * The site's address, the parts of it a frame does not open (the admin and the login page, and the REST API, by the
+ * folder it answers at), and the theme's stylesheets for content outside its own pages.
  */
 export type Site = {
 	home: string;
 	closed: string[];
+	/** "wp-json". */
+	rest: string;
 	sheets: string[];
 	keeps: Keeps;
 };
@@ -89,18 +92,17 @@ export function siteUrl( url: string, site: Site ): string | null {
 		return null;
 	}
 	if (
-		// A slash written as an escape is one to some servers: "/x/..%2fwp-admin/".
-		/%(?:2f|5c)/i.test( target.pathname ) ||
-		! [ 'https:', 'http:' ].includes( target.protocol ) ||
 		target.origin !== home.origin ||
 		! under( path, home.pathname.toLowerCase() ) ||
 		site.closed.some( ( closed ) =>
 			under( path, new URL( closed ).pathname.toLowerCase() )
-		)
+		) ||
+		// Wherever it stands: "/wp-json/", "/index.php/wp-json/", "/de/wp-json/".
+		`${ path }/`.includes( `/${ site.rest.toLowerCase() }/` )
 	) {
 		return null;
 	}
-	return target.origin + target.pathname + target.search + target.hash;
+	return pageAddress( target );
 }
 
 const ids = ( list: unknown ): number[] =>

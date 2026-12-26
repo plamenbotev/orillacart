@@ -119,7 +119,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         $this->side(self::SHOP, 'extension-storefront', [Page::SCRIPT]);
         // Printed once for the page, however many frames it has.
         if (wp_scripts()->get_data(self::SHOP, 'before') === false) {
-            wp_add_inline_script(self::SHOP, 'window.orillacartShopFrames = ' . wp_json_encode(['home' => home_url('/'), 'closed' => [admin_url(), wp_login_url()], 'sheets' => $this->themeSheets(), 'keeps' => $this->shopperValues->get()]) . ';', 'before');
+            wp_add_inline_script(self::SHOP, 'window.orillacartShopFrames = ' . wp_json_encode(['home' => home_url('/'), 'closed' => [admin_url(), wp_login_url()], 'rest' => rest_get_url_prefix(), 'sheets' => $this->themeSheets(), 'keeps' => $this->shopperValues->get()]) . ';', 'before');
         }
         $product = $this->page->product();
         $page = ['product' => $product, 'category' => $this->page->category()];

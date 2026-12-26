@@ -20,6 +20,7 @@ const SITE: Site = {
 		'http://localhost/shop/wp-admin/',
 		'http://localhost/shop/wp-login.php',
 	],
+	rest: 'wp-json',
 };
 
 describe( 'a page a frame opens', () => {
@@ -51,6 +52,17 @@ describe( 'a page a frame opens', () => {
 		'/shop/x/..%5Cwp-admin/',
 		'/shop/wp-login.php?action=logout',
 		'/shop/%zz',
+		// The extension's own route may send whoever opens it to another site.
+		'/shop/wp-json/orillacart/v1/addons/x/gifts/go',
+		'/shop/index.php/WP-JSON/orillacart/v1/addons/x/gifts/go',
+		'/shop/de/wp%2Djson/x',
+		'/shop/?rest_route=/orillacart/v1/addons/x/gifts/go',
+		'/shop/cart/?a=1&REST%5Froute=/x',
+		'/shop/?rest.route=/x',
+		'/shop/?rest%20route=/x',
+		'/shop/?rest[route=/x',
+		'/shop/?%20rest_route=/x',
+		'/shop/?rest_route%00a=/x',
 		'http://',
 	] )( 'is not %s', ( url ) => {
 		expect( siteUrl( url, SITE ) ).toBeNull();
