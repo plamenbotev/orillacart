@@ -75,6 +75,9 @@ final readonly class PackageService
 {
     private const string NOT_SAID = 'The extension does not say what it keeps of people, which the shop asks when one is erased. When it keeps nothing of anybody, add on person_erased nothing. When it does, add on person_erased fn(event) { … return true }, which forgets what it keeps of event.person.';
 
+    /** Of one kept as enabled that is not what a manager enabled (PackageState::Unapproved). */
+    public const string NOT_APPROVED = 'What the database holds of the extension is not what a manager enabled, so it does not run. That is so after an update from a version that did not check it, after the site was moved or copied or its security keys (salts) changed, and when somebody changed the database past the shop. Look through its files and what it asks for, then enable it again.';
+
     public function __construct(
         private PackageRepository $packages,
         private Scripts $scripts,
@@ -685,10 +688,17 @@ final readonly class PackageService
         $loaded = [];
         $missed = [];
         foreach ($this->listed() as $entry) {
+            $slug = $entry->slug;
+            if ($entry->state === PackageState::Unapproved) {
+                $this->couldNotStart($slug, self::NOT_APPROVED);
+                if (OrderGuards::in($this->packages->find($slug)?->approvedSource() ?? '')) {
+                    $missed[] = $slug;
+                }
+                continue;
+            }
             if ($entry->state !== PackageState::Enabled) {
                 continue;
             }
-            $slug = $entry->slug;
             $find = fn(): Package => $this->get($slug);
             // The program the list names, from the store; where the store has none (a new server, a cache emptied),
             // compiled from the row as ever.
@@ -696,6 +706,16 @@ final readonly class PackageService
             if ($program === null) {
                 $package = $this->packages->find($slug);
                 if ($package === null) {
+                    continue;
+                }
+                if (!$package->state()->runs()) {
+                    // Not what the list said of it: switched off since, or changed past the shop.
+                    if ($package->state() === PackageState::Unapproved) {
+                        $this->couldNotStart($slug, self::NOT_APPROVED);
+                    }
+                    if (OrderGuards::in($package->approvedSource() ?? '')) {
+                        $missed[] = $slug;
+                    }
                     continue;
                 }
                 try {

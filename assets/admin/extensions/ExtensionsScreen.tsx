@@ -91,6 +91,10 @@ const STATES: Record< Extension[ 'state' ], { label: string; tone: Tone } > = {
 	draft: { label: __( 'Draft', 'orillacart' ), tone: 'neutral' },
 	enabled: { label: __( 'Enabled', 'orillacart' ), tone: 'success' },
 	disabled: { label: __( 'Disabled', 'orillacart' ), tone: 'neutral' },
+	unapproved: {
+		label: __( 'Needs enabling again', 'orillacart' ),
+		tone: 'danger',
+	},
 };
 
 /**
@@ -717,7 +721,8 @@ function ExtensionEditor( {
 								busy || ( extension.findings ?? [] ).length > 0
 							}
 						>
-							{ extension.stale
+							{ extension.stale ||
+							extension.state === 'unapproved'
 								? __( 'Enable again', 'orillacart' )
 								: __( 'Enable', 'orillacart' ) }
 						</Button>
@@ -762,33 +767,47 @@ function ExtensionEditor( {
 					) }
 				</Notice>
 			) }
-			{ extension.failures.length > 0 && (
-				<Notice status="warning" isDismissible={ false }>
-					<p>
-						{ may( 'orillacart_extensions' )
-							? __(
-									'These functions failed in the last week. The extension stays enabled; its recent runs below say why they failed. Enabling it again clears this list.',
-									'orillacart'
-								)
-							: __(
-									'These functions failed in the last week. The extension stays enabled. Someone who may change extensions can see why.',
-									'orillacart'
-								) }
-					</p>
-					<ul>
-						{ extension.failures.map( ( failure ) => (
-							<li key={ failure.what }>
-								{ sprintf(
-									/* translators: 1: a function of the extension, such as "on order_paid"; 2: a date and time */
-									__( '%1$s, last on %2$s', 'orillacart' ),
-									failureName( failure ),
-									new Date( failure.last_at ).toLocaleString()
-								) }
-							</li>
-						) ) }
-					</ul>
+			{ extension.state === 'unapproved' && (
+				<Notice status="error" isDismissible={ false }>
+					{ __(
+						'This extension does not run: what the database holds of it is not what a manager enabled. That is so after some updates, after the site was moved or copied, or when its security keys changed. If none of these happened, somebody may have changed the database. Look through its files and what it asks for, then enable it again.',
+						'orillacart'
+					) }
 				</Notice>
 			) }
+			{ extension.state !== 'unapproved' &&
+				extension.failures.length > 0 && (
+					<Notice status="warning" isDismissible={ false }>
+						<p>
+							{ may( 'orillacart_extensions' )
+								? __(
+										'These functions failed in the last week. The extension stays enabled; its recent runs below say why they failed. Enabling it again clears this list.',
+										'orillacart'
+									)
+								: __(
+										'These functions failed in the last week. The extension stays enabled. Someone who may change extensions can see why.',
+										'orillacart'
+									) }
+						</p>
+						<ul>
+							{ extension.failures.map( ( failure ) => (
+								<li key={ failure.what }>
+									{ sprintf(
+										/* translators: 1: a function of the extension, such as "on order_paid"; 2: a date and time */
+										__(
+											'%1$s, last on %2$s',
+											'orillacart'
+										),
+										failureName( failure ),
+										new Date(
+											failure.last_at
+										).toLocaleString()
+									) }
+								</li>
+							) ) }
+						</ul>
+					</Notice>
+				) }
 
 			<Section
 				title={ __( 'Files', 'orillacart' ) }

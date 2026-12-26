@@ -13,6 +13,7 @@ use OrillaCartExtensions\Packages\Domain\ExtensionRecording;
 use OrillaCartExtensions\Packages\Domain\ExtensionRun;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
 use OrillaCartExtensions\Packages\Domain\PackageNotFound;
+use OrillaCartExtensions\Packages\Domain\PackageState;
 use OrillaCartExtensions\Scripting\Application\Dto\Budget;
 use OrillaCartExtensions\Scripting\Application\Dto\Grant;
 use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
@@ -116,7 +117,10 @@ final readonly class ScriptRunner
             throw new HandlerFailed(HandlerFailed::UNAVAILABLE, $e->getMessage());
         }
         if (!$package->state()->runs()) {
-            // Switched off since: what it has now is files nobody approved.
+            // Switched off since, or changed past the shop: what it has now is files nobody approved.
+            if ($package->state() === PackageState::Unapproved) {
+                $this->packages->couldNotStart($package->slug(), PackageService::NOT_APPROVED);
+            }
             throw new HandlerFailed(HandlerFailed::UNAVAILABLE, \sprintf('The extension "%s" is switched off.', $package->slug()));
         }
         // A run a reading one set off only reads too.

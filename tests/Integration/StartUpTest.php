@@ -11,6 +11,7 @@ use OrillaCartExtensions\Packages\Application\Dto\ListedExtension;
 use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Application\ScriptedRegistrant;
 use OrillaCartExtensions\Packages\Domain\PackageState;
+use OrillaCartExtensions\Packages\Infrastructure\SiteKeys;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionRunningExtensions;
 use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
 use Psr\Container\ContainerInterface;
@@ -47,7 +48,7 @@ final class StartUpTest extends RestTestCase
         $this->administrator = $this->actAs('administrator');
         $packages = OnTheSite::get(PackageService::class);
         $this->packages = $packages;
-        $this->running = new OptionRunningExtensions();
+        $this->running = new OptionRunningExtensions(new SiteKeys());
         foreach ($this->packages->all() as $existing) {
             $this->packages->uninstall($existing->id);
         }
@@ -125,11 +126,65 @@ final class StartUpTest extends RestTestCase
         $mark = $this->running->mark();
         $entry = ['slug' => 'start_up', 'name' => 'Start up', 'state' => 'enabled', 'checksum' => str_repeat('a', 64)];
         foreach ([['slug' => '../start_up'], ['slug' => 'Start\\Up'], ['checksum' => 'abc'], ['checksum' => str_repeat('g', 64)], ['state' => 'running'], ['name' => ['x']]] as $wrong) {
-            update_option(OptionRunningExtensions::OPTION, ['mark' => $mark, 'extensions' => [$wrong + $entry]]);
+            update_option(OptionRunningExtensions::OPTION, self::signed($mark, [$wrong + $entry]));
             self::assertNull($this->listed(), (string) wp_json_encode($wrong));
         }
-        update_option(OptionRunningExtensions::OPTION, ['mark' => $mark, 'extensions' => [$entry]]);
+        update_option(OptionRunningExtensions::OPTION, self::signed($mark, [$entry]));
         self::assertNotNull($this->listed());
+    }
+
+    public function testAListWrittenPastTheShopIsNoList(): void
+    {
+        $mark = $this->running->mark();
+        $this->running->keep($mark, [new ListedExtension('start_up', 'Start up', PackageState::Disabled, str_repeat('a', 64))]);
+        self::assertNotNull($this->listed());
+        $kept = get_option(OptionRunningExtensions::OPTION);
+        self::assertIsArray($kept);
+
+        $changed = ['extensions' => [['slug' => 'start_up', 'name' => 'Start up', 'state' => 'enabled', 'checksum' => str_repeat('b', 64)]]] + $kept;
+        update_option(OptionRunningExtensions::OPTION, $changed);
+        self::assertNull($this->listed(), 'changed after it was signed');
+        unset($kept['signature']);
+        update_option(OptionRunningExtensions::OPTION, $kept);
+        self::assertNull($this->listed(), 'not signed');
+    }
+
+    public function testAnExtensionChangedPastTheShopDoesNotRunUntilItIsEnabledAgain(): void
+    {
+        $this->enable();
+        $this->start(1);
+        $ping = AtOnce::request('GET', '/addons/x/start_up/ping', nonce: false);
+        self::assertSame([200], array_column(AtOnce::together($ping), 'status'));
+        $wpdb = $GLOBALS['wpdb'] ?? null;
+        self::assertInstanceOf(\wpdb::class, $wpdb);
+        self::assertSame(1, $wpdb->update($wpdb->prefix . 'orillacart_addon_extensions_packages', ['granted' => '["prices:change","customers:read"]'], ['slug' => 'start_up']));
+
+        // The list still says it runs, and what it registered is there: nothing of it is run.
+        self::assertNotSame([200], array_column(AtOnce::together($ping), 'status'));
+        $container = $this->start(1);
+        $package = OnTheSite::get(PackageService::class, $container)->loaded()[0]->package;
+        self::assertSame(PackageState::Unapproved, $package->state());
+
+        $this->running->changed();
+        $this->start(0);
+        self::assertSame([PackageState::Unapproved], array_map(static fn(ListedExtension $entry): PackageState => $entry->state, $this->listed() ?? []));
+        $shown = $this->data($this->request('GET', '/addons/extensions/start_up'));
+        self::assertSame('unapproved', $shown['state']);
+        self::assertStringContainsString('"what":"start"', (string) wp_json_encode($shown['failures']), 'the owner is told');
+
+        self::assertSame(200, $this->enableExtension('start_up', ['prices:change'])->get_status());
+        $this->start(1);
+        self::assertSame('enabled', $this->data($this->request('GET', '/addons/extensions/start_up'))['state']);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $extensions
+     *
+     * @return array<string, mixed>
+     */
+    private static function signed(string $mark, array $extensions): array
+    {
+        return ['mark' => $mark, 'extensions' => $extensions, 'signature' => new SiteKeys()->sign('list of extensions', $mark . "\n" . json_encode($extensions, \JSON_THROW_ON_ERROR))];
     }
 
     public function testAnExtensionWhoseCompiledClassTheStoreLacksIsCompiledFromItsRow(): void
@@ -170,7 +225,7 @@ final class StartUpTest extends RestTestCase
      */
     private function listed(): ?array
     {
-        return new OptionRunningExtensions()->listed();
+        return new OptionRunningExtensions(new SiteKeys())->listed();
     }
 
     private function enable(): void

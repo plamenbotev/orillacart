@@ -715,6 +715,34 @@ describe( 'ExtensionsScreen', () => {
 		).toBeInTheDocument();
 	} );
 
+	it( 'says that one changed past the shop does not run, and offers to enable it again', async () => {
+		const changed = { ...greeter, state: 'unapproved' };
+		serve( ( { path, method } ) => {
+			if ( method !== undefined ) {
+				return undefined;
+			}
+			if ( path === '/orillacart/v1/addons/extensions' ) {
+				return Promise.resolve( { extensions: [ changed ] } );
+			}
+			return path === '/orillacart/v1/addons/extensions/greeter'
+				? Promise.resolve( changed )
+				: undefined;
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render( <ExtensionsScreen /> );
+		expect(
+			await screen.findByText( 'Needs enabling again' )
+		).toBeVisible();
+		await user.click( screen.getByRole( 'button', { name: 'Greeter' } ) );
+
+		expect(
+			await screen.findByText( /This extension does not run/, NOTICE )
+		).toBeVisible();
+		expect(
+			screen.getByRole( 'button', { name: 'Enable again' } )
+		).toBeEnabled();
+	} );
+
 	it( 'shows staff who may only look at extensions neither their runs nor their recordings', async () => {
 		const asked: string[] = [];
 		serve( ( { path } ) => {

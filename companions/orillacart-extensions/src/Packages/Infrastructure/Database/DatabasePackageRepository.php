@@ -13,21 +13,33 @@ use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Packages\Domain\PackageChangedMeanwhile;
 use OrillaCartExtensions\Packages\Domain\PackageFile;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
+use OrillaCartExtensions\Packages\Domain\PackageState;
 use OrillaCartExtensions\Packages\Domain\PackageStates;
+use OrillaCartExtensions\Packages\Infrastructure\SiteKeys;
 use OrillaCartExtensions\Scripting\Application\Scripts;
 use Psr\Log\LoggerInterface;
 
-/** @phpstan-import-type PackageValues from Package */
+/**
+ * What a manager enabled, the files and the permissions, is signed with the site's key as it is saved. A row that says
+ * it is enabled without that signature was changed past the shop, and is read as one nobody approved: it never runs.
+ *
+ * @phpstan-import-type PackageValues from Package
+ */
 final readonly class DatabasePackageRepository implements PackageRepository, PackageStates, ListedExtensions
 {
     /** The columns that hold a list or a map, as JSON; `settings` is sealed besides. */
     private const array JSON = ['granted', 'enabled_files', 'secret_settings', 'schedule_runs', 'waiting_translations'];
+
+    private const string APPROVAL = 'approval';
+    /** What the signature is of, besides the extension's id. */
+    private const array APPROVED = ['state', 'granted', 'enabled_files'];
 
     private HeldPackages $held;
 
     public function __construct(
         private ExtensionTables $tables,
         private LoggerInterface $logger,
+        private SiteKeys $keys,
         private ?RunningExtensions $running = null,
     ) {
         $this->held = new HeldPackages();
@@ -70,13 +82,13 @@ final readonly class DatabasePackageRepository implements PackageRepository, Pac
     /** Read with a query of its own, not from the extension this request holds, which may be older (PLAN 978). */
     public function servedStamp(string $slug): ?string
     {
-        $row = $this->tables->database()->rows('SELECT state, granted, enabled_checksum, enabled_files FROM {packages} WHERE slug = ?', [$slug])[0] ?? null;
+        $row = $this->tables->database()->rows('SELECT slug, state, granted, enabled_checksum, enabled_files, approval FROM {packages} WHERE slug = ?', [$slug])[0] ?? null;
         if ($row === null) {
             return null;
         }
         $row = new Row($row);
 
-        return Package::stamp($row->text('state'), self::granted($row), $row->text('enabled_checksum'), self::enabledFiles($row));
+        return Package::stamp($this->state($row), self::granted($row), $row->text('enabled_checksum'), self::enabledFiles($row));
     }
 
     public function save(Package $package): void
@@ -86,7 +98,13 @@ final readonly class DatabasePackageRepository implements PackageRepository, Pac
                 return;
             }
             $database = $this->tables->database();
-            $columns = $this->columns($package->changes());
+            $changes = $package->changes();
+            $columns = $this->columns($changes);
+            // Only with a change of what is approved: a row changed past the shop is not signed by another save.
+            if (array_intersect_key($changes, array_flip(self::APPROVED)) !== []) {
+                $values = $package->values();
+                $columns[self::APPROVAL] = $package->state()->runs() ? $this->keys->sign(self::APPROVAL, self::approved($package->slug(), $values['granted'], $values['enabled_files'])) : '';
+            }
             $revision = $package->revision() + 1;
             if ($revision === 1) {
                 $id = $database->insert('packages', ['slug' => $package->slug(), 'revision' => $revision] + $columns);
@@ -171,7 +189,7 @@ final readonly class DatabasePackageRepository implements PackageRepository, Pac
         return [
             'name' => $row->text('name'),
             'version' => $row->text('version'),
-            'state' => $row->text('state'),
+            'state' => $this->state($row),
             'granted' => self::granted($row),
             'enabled_checksum' => $row->text('enabled_checksum'),
             'enabled_files' => self::enabledFiles($row),
@@ -182,6 +200,26 @@ final readonly class DatabasePackageRepository implements PackageRepository, Pac
             'created_at' => $row->text('created_at'),
             'updated_at' => $row->text('updated_at'),
         ];
+    }
+
+    /** The state kept, or that nobody approved what it would run. */
+    private function state(Row $row): string
+    {
+        $state = $row->text('state');
+        if ($state !== PackageState::Enabled->value) {
+            return $state;
+        }
+
+        return $this->keys->verify(self::APPROVAL, self::approved($row->text('slug'), self::granted($row), self::enabledFiles($row)), $row->text('approval')) ? $state : PackageState::Unapproved->value;
+    }
+
+    /**
+     * @param list<string>                       $granted
+     * @param list<array{string, string}>|null $files
+     */
+    private static function approved(string $slug, array $granted, ?array $files): string
+    {
+        return json_encode([$slug, $granted, $files], \JSON_THROW_ON_ERROR);
     }
 
     /** @return list<string> */
