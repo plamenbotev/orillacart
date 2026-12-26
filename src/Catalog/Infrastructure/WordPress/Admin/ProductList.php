@@ -243,7 +243,7 @@ final class ProductList
             $amount('sale_by'),
             $text('stock') === '' ? null : $text('stock'),
             ctype_digit($text('stockroom')) ? (int) $text('stockroom') : null,
-            preg_match('/^-?\d{1,9}$/', $text('stock_by')) === 1 ? (int) $text('stock_by') : 0,
+            preg_match('/^-?\d{1,9}$/D', $text('stock_by')) === 1 ? (int) $text('stock_by') : 0,
         );
         $products = array_values(array_filter(array_map(intval(...), $updated), static fn(int $id): bool => get_post_type($id) === ProductPostType::NAME));
         // WordPress's own fields, which it changed already: what it left as it was it took out.

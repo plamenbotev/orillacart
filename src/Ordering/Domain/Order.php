@@ -329,7 +329,7 @@ class Order
         $reference = $draft->buyerReference === null ? '' : trim((string) preg_replace('/[\x00-\x1F<>]/u', '', $draft->buyerReference));
         $this->buyerReference = $reference === '' ? null : mb_substr($reference, 0, 100);
         if ($draft->shopCurrency !== null && $draft->exchangeRate !== null && $draft->shopCurrency !== $draft->currency) {
-            if (!Currency::isCode($draft->shopCurrency) || preg_match('/^\d{1,10}(\.\d{1,8})?$/', $draft->exchangeRate) !== 1 || (float) $draft->exchangeRate <= 0) {
+            if (!Currency::isCode($draft->shopCurrency) || preg_match('/^\d{1,10}(\.\d{1,8})?$/D', $draft->exchangeRate) !== 1 || (float) $draft->exchangeRate <= 0) {
                 throw new OrderRuleViolation('An exchange rate is a positive number with up to eight decimals.', 'orillacart_invalid_exchange_rate');
             }
             $this->shopCurrency = $draft->shopCurrency;
@@ -346,7 +346,7 @@ class Order
         $this->vatNumber = $draft->vatNumber === null ? null : mb_substr($draft->vatNumber, 0, 20);
         $this->reverseCharge = $draft->reverseCharge;
         $this->index();
-        $this->locale = $draft->locale === null || preg_match('/^[A-Za-z]{2,3}(_[A-Za-z0-9]{2,8}){0,2}$/', $draft->locale) !== 1 ? null : $draft->locale;
+        $this->locale = $draft->locale === null || preg_match('/^[A-Za-z]{2,3}(_[A-Za-z0-9]{2,8}){0,2}$/D', $draft->locale) !== 1 ? null : $draft->locale;
         $this->fields = self::fieldRows($draft->fields);
         $this->shipsInShopWords($draft->shipping);
         $this->shopWord('payment_name', $draft->shopPaymentName === null || $draft->shopPaymentName === $this->paymentName ? null : mb_substr($draft->shopPaymentName, 0, 100));

@@ -22,7 +22,7 @@ final readonly class OfferedCurrency
         public string $rate,
         public PriceRounding $rounding = PriceRounding::Decimals,
     ) {
-        if (preg_match('/^\d{1,8}(\.\d{1,8})?$/', $rate) !== 1 || Money::of('1')->at($rate)->isZero()) {
+        if (preg_match('/^\d{1,8}(\.\d{1,8})?$/D', $rate) !== 1 || Money::of('1')->at($rate)->isZero()) {
             throw new RuleViolation('%s needs a rate above nothing, with up to eight decimals, such as 1.95583.', 'orillacart_invalid_exchange_rate', values: [$currency->code]);
         }
     }

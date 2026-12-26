@@ -55,7 +55,7 @@ final readonly class InvoiceSettings
             }
         }
         foreach ([$invoicePrefix, $creditNotePrefix] as $prefix) {
-            if (preg_match('/^[A-Za-z0-9\/._-]{0,20}$/', $prefix) !== 1) {
+            if (preg_match('/^[A-Za-z0-9\/._-]{0,20}$/D', $prefix) !== 1) {
                 throw new RuleViolation('A number prefix has up to 20 letters, digits, dots, dashes, slashes or underscores.', 'orillacart_invalid_invoice_settings');
             }
         }
@@ -68,8 +68,8 @@ final readonly class InvoiceSettings
     public const string UBL = 'ubl';
     public const string CII = 'cii';
     public const array EINVOICE_FORMATS = [self::NO_EINVOICES, self::UBL, self::CII];
-    public const string PHONE = '/^\+?[0-9 ().\/-]{3,30}$/';
-    public const string PEPPOL_ID = '/^\d{4}:[A-Za-z0-9._-]{1,50}$/';
+    public const string PHONE = '/^\+?[0-9 ().\/-]{3,30}$/D';
+    public const string PEPPOL_ID = '/^\d{4}:[A-Za-z0-9._-]{1,50}$/D';
 
     public function prefix(InvoiceKind $kind): string
     {

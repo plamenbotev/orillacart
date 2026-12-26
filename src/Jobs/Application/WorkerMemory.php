@@ -41,7 +41,7 @@ final class WorkerMemory
     /** PHP's limit in bytes; null for none ("-1"), or one written in a way not known here. */
     private static function allowed(string $phpLimit): ?int
     {
-        if (preg_match('/^\s*([1-9][0-9]*)\s*([KMG]?)\s*$/i', $phpLimit, $found) !== 1) {
+        if (preg_match('/^\s*([1-9][0-9]*)\s*([KMG]?)\s*$/iD', $phpLimit, $found) !== 1) {
             return null;
         }
 

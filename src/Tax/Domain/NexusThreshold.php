@@ -21,7 +21,7 @@ final readonly class NexusThreshold
         public ?string $sales,
         public ?int $orders,
     ) {
-        if ($sales !== null && (preg_match('/^\d{1,11}(\.\d{1,2})?$/', $sales) !== 1 || Money::of($sales)->isZero())) {
+        if ($sales !== null && (preg_match('/^\d{1,11}(\.\d{1,2})?$/D', $sales) !== 1 || Money::of($sales)->isZero())) {
             throw new RuleViolation('A sales threshold is an amount above zero, such as 100000.', 'orillacart_invalid_nexus_threshold');
         }
         if ($orders !== null && $orders < 1) {

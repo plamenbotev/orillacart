@@ -35,7 +35,7 @@ class Country
         #[ORM\Column]
         public readonly bool $inEu,
     ) {
-        if (preg_match('/^[A-Z]{2}$/', $code) !== 1) {
+        if (preg_match('/^[A-Z]{2}$/D', $code) !== 1) {
             throw new RuleViolation('"%s" is not a country code; use two capital letters such as DE.', 'orillacart_invalid_country', values: [$code]);
         }
         $this->states = new ArrayCollection();

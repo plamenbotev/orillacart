@@ -145,7 +145,7 @@ final readonly class TaxRatesCsv
                     continue;
                 }
                 $cells = array_map(static fn(?string $cell): string => CsvFile::read($cell ?? ''), $cells);
-                if ($row === 1 && preg_match('/^[A-Z]{2}$/', strtoupper($cells[0])) !== 1) {
+                if ($row === 1 && preg_match('/^[A-Z]{2}$/D', strtoupper($cells[0])) !== 1) {
                     continue;
                 }
                 if (\count($rates) >= self::MAX_ROWS) {
@@ -180,11 +180,11 @@ final readonly class TaxRatesCsv
         }
         $state = strtoupper($state);
         $location = $this->geography->require($country, $state === '' || $state === '*' ? null : $state);
-        if (preg_match('/^\d{1,3}(\.\d{1,4})?$/', $percent) !== 1) {
+        if (preg_match('/^\d{1,3}(\.\d{1,4})?$/D', $percent) !== 1) {
             throw new RuleViolation('"%s" is not a rate: use a number such as 7.25.', 'orillacart_invalid_percent', values: [$percent]);
         }
         $priority = $priority === '' ? '0' : $priority;
-        if (preg_match('/^\d{1,4}$/', $priority) !== 1 || (int) $priority > 1000) {
+        if (preg_match('/^\d{1,4}$/D', $priority) !== 1 || (int) $priority > 1000) {
             throw new RuleViolation('"%s" is not a priority from 0 to 1000.', 'orillacart_invalid_priority', values: [$priority]);
         }
 

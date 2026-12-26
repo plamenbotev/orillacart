@@ -58,7 +58,7 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 final readonly class AgentCheckouts
 {
     /** A simple product's id, or a variation's with its product's. */
-    public const string ITEM = '/^prod_([1-9][0-9]{0,9})(?:_var_([1-9][0-9]{0,9}))?$/';
+    public const string ITEM = '/^prod_([1-9][0-9]{0,9})(?:_var_([1-9][0-9]{0,9}))?$/D';
     /** The totals of nothing: UCP wants a subtotal and a total in every answer. */
     private const array NOTHING = [['type' => 'subtotal', 'amount' => 0], ['type' => 'total', 'amount' => 0]];
     /** What a session keeps of what the agent was shown, for once its cart is no longer the agent's to read. */
@@ -774,7 +774,7 @@ final readonly class AgentCheckouts
                 $address = \is_array($destination) ? self::address($destination) : null;
                 $groups = \is_array($method['groups'] ?? null) ? array_values($method['groups']) : [];
                 $selected = \is_array($groups[0] ?? null) ? ($groups[0]['selected_option_id'] ?? null) : null;
-                $option = \is_string($selected) && preg_match('/^[a-z0-9_:.\-]{1,120}$/i', $selected) === 1 ? $selected : null;
+                $option = \is_string($selected) && preg_match('/^[a-z0-9_:.\-]{1,120}$/iD', $selected) === 1 ? $selected : null;
             }
         }
         /** @var array{email?: string, first_name?: string, last_name?: string, phone_number?: string} $buyer */
@@ -796,7 +796,7 @@ final readonly class AgentCheckouts
             }
         }
         $country = strtoupper($address['address_country'] ?? '');
-        if (preg_match('/^[A-Z]{2}$/', $country) !== 1) {
+        if (preg_match('/^[A-Z]{2}$/D', $country) !== 1) {
             return null;
         }
         $address['address_country'] = $country;
@@ -1111,7 +1111,7 @@ final readonly class AgentCheckouts
     {
         $region = $address['address_region'] ?? null;
 
-        return $region !== null && preg_match('/^[A-Z0-9]{1,3}$/', $region) === 1 ? $region : null;
+        return $region !== null && preg_match('/^[A-Z0-9]{1,3}$/D', $region) === 1 ? $region : null;
     }
 
     /** @return array<string, mixed> */

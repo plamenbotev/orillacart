@@ -28,7 +28,7 @@ final readonly class StoreNotice
         if (mb_strlen($text) > self::MAX_TEXT_LENGTH || mb_strlen($linkLabel) > self::MAX_LABEL_LENGTH || \strlen($link) > self::MAX_LINK_LENGTH) {
             throw new StorefrontRuleViolation('The store notice is too long.', 'orillacart_store_notice_length');
         }
-        if ($link !== '' && preg_match('#^(https?://[^\s/]+|/(?!/))\S*$#i', $link) !== 1) {
+        if ($link !== '' && preg_match('#^(https?://[^\s/]+|/(?!/))\S*$#iD', $link) !== 1) {
             throw new StorefrontRuleViolation('Link the store notice to an address starting with https:// or with / for a page of the site.', 'orillacart_store_notice_link');
         }
         if ($link === '' && $linkLabel !== '') {

@@ -95,7 +95,7 @@ final readonly class TimeFunctions implements HostNamespace
     private static function add(\DateTimeImmutable $moment, mixed $amount): \DateTimeImmutable
     {
         $text = Ops::text($amount);
-        if (preg_match('/^([-+]?)\s*(\d+)\s+(second|minute|hour|day|week|month|year)s?$/', $text, $m) !== 1) {
+        if (preg_match('/^([-+]?)\s*(\d+)\s+(second|minute|hour|day|week|month|year)s?$/D', $text, $m) !== 1) {
             throw new ScriptError(\sprintf('"%s" is not an amount of time such as "30 days" or "-2 hours"', mb_strimwidth($text, 0, 60, '…')));
         }
         if (\strlen($m[2]) > 6) {

@@ -333,7 +333,7 @@ final class Compiler
      */
     public static function label(string $kind, array $words, ?string $name): string
     {
-        if ($name !== null && preg_match('#^[A-Za-z0-9_./{}:-]+$#', $name) !== 1) {
+        if ($name !== null && preg_match('#^[A-Za-z0-9_./{}:-]+$#D', $name) !== 1) {
             $name = '"' . $name . '"';
         }
 
@@ -385,7 +385,7 @@ final class Compiler
         if ($expr instanceof Call && $expr->callee instanceof Name && $expr->callee->name === 'money' && \count($expr->args) === 1) {
             $amount = $expr->args[0];
             $text = $amount instanceof Str ? $amount->value : ($amount instanceof Literal && is_numeric($amount->value) ? (string) $amount->value : null);
-            if ($text !== null && preg_match('/^-?\d+(\.\d+)?$/', $text) === 1) {
+            if ($text !== null && preg_match('/^-?\d+(\.\d+)?$/D', $text) === 1) {
                 return [self::MONEY => $text];
             }
             $this->finding($expr, 'money() in a declaration takes an amount written out: money("9.00")');

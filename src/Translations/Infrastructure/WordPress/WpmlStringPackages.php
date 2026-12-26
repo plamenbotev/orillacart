@@ -136,7 +136,7 @@ final readonly class WpmlStringPackages implements TranslationService
         }
         $name = $wpdb->get_var($wpdb->prepare('SELECT name FROM %i WHERE ID = %d', $wpdb->prefix . 'icl_string_packages', $wpmlId));
 
-        return \is_string($name) && preg_match('/^([a-z0-9_]+)-(\d+)$/', $name, $match) === 1 ? [$match[1], (int) $match[2]] : null;
+        return \is_string($name) && preg_match('/^([a-z0-9_]+)-(\d+)$/D', $name, $match) === 1 ? [$match[1], (int) $match[2]] : null;
     }
 
     private static function name(PackageString $string): string

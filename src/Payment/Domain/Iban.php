@@ -23,7 +23,7 @@ final class Iban
     public static function check(string $entered): ?string
     {
         $iban = strtoupper((string) preg_replace('/\s+/', '', $entered));
-        if (preg_match('/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/', $iban) !== 1) {
+        if (preg_match('/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/D', $iban) !== 1) {
             return null;
         }
         $digits = '';

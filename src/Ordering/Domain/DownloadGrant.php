@@ -77,7 +77,7 @@ class DownloadGrant
         #[ORM\Column(nullable: true)]
         private ?\DateTimeImmutable $expiresAt,
     ) {
-        if (preg_match('/^[a-f0-9]{64}$/', $token) !== 1) {
+        if (preg_match('/^[a-f0-9]{64}$/D', $token) !== 1) {
             throw new \InvalidArgumentException('A download token is 64 hexadecimal characters.');
         }
     }

@@ -90,7 +90,7 @@ final readonly class CartAdding
     {
         $files = 0;
         foreach ($cart?->lines() ?? [] as $line) {
-            $files += \count(array_filter($line->answers(), static fn(string $value): bool => preg_match('/^#[a-f0-9]{64}$/', $value) === 1));
+            $files += \count(array_filter($line->answers(), static fn(string $value): bool => preg_match('/^#[a-f0-9]{64}$/D', $value) === 1));
         }
 
         return $files;

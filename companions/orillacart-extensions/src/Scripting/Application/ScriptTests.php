@@ -315,7 +315,7 @@ final readonly class ScriptTests
         $answers = [];
         foreach ($map as $key => $answer) {
             $key = trim((string) $key);
-            if (preg_match('/^([a-z_][a-z0-9_.]*)(?:\((.*)\))?$/s', $key, $match) !== 1) {
+            if (preg_match('/^([a-z_][a-z0-9_.]*)(?:\((.*)\))?$/sD', $key, $match) !== 1) {
                 throw new ScriptError(\sprintf('The test\'s shop map has "%s": a key is a function, or a function and its arguments written as JSON: \'shop.customers.find(2)\'.', $key));
             }
             $function = $this->scripts->catalog()->resolve($match[1])[0] ?? null;

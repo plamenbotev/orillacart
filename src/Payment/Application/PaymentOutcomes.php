@@ -112,7 +112,7 @@ final readonly class PaymentOutcomes
     {
         $id = $query['payment'] ?? '';
         $day = $query['day'] ?? '';
-        if (preg_match('/^\d{1,18}$/', $id) !== 1 || preg_match('/^\d{1,6}$/', $day) !== 1 || !$this->signatures->verify(self::RETURN_SIGNATURE, "{$gatewayId}:{$id}:{$day}", $query['sig'] ?? '')) {
+        if (preg_match('/^\d{1,18}$/D', $id) !== 1 || preg_match('/^\d{1,6}$/D', $day) !== 1 || !$this->signatures->verify(self::RETURN_SIGNATURE, "{$gatewayId}:{$id}:{$day}", $query['sig'] ?? '')) {
             throw new PaymentNotFound();
         }
         $age = intdiv($this->clock->now()->getTimestamp(), 86400) - (int) $day;
@@ -446,7 +446,7 @@ final readonly class PaymentOutcomes
 
             return false;
         }
-        $paid = preg_match('/^\d{1,11}(\.\d{1,4})?$/', $outcome->amount) === 1 ? Money::of($outcome->amount) : Money::zero();
+        $paid = preg_match('/^\d{1,11}(\.\d{1,4})?$/D', $outcome->amount) === 1 ? Money::of($outcome->amount) : Money::zero();
         if (strtoupper($outcome->currency) === $payment->currency() && $paid->equals($payment->amount())) {
             return true;
         }

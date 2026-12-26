@@ -247,7 +247,7 @@ final readonly class WordPressPayPalApi implements PayPalApi
         // It links up to the capture it gave money back from.
         $captureId = '';
         foreach (\is_array($refund['links'] ?? null) ? $refund['links'] : [] as $link) {
-            if (\is_array($link) && ($link['rel'] ?? null) === 'up' && \is_string($link['href'] ?? null) && preg_match('#/captures/([A-Za-z0-9_-]+)(?:[?\#]|$)#', $link['href'], $match) === 1) {
+            if (\is_array($link) && ($link['rel'] ?? null) === 'up' && \is_string($link['href'] ?? null) && preg_match('#/captures/([A-Za-z0-9_-]+)(?:[?\#]|$)#D', $link['href'], $match) === 1) {
                 $captureId = $match[1];
             }
         }

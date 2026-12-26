@@ -212,7 +212,7 @@ final class PlainHtml
         }
         $prefix = self::dataPrefix($extension);
 
-        return $name === $prefix || (str_starts_with($name, $prefix . '-') && preg_match('/^[a-z0-9_-]+$/', $name) === 1);
+        return $name === $prefix || (str_starts_with($name, $prefix . '-') && preg_match('/^[a-z0-9_-]+$/D', $name) === 1);
     }
 
     /**

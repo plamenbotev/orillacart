@@ -208,7 +208,7 @@ final class ScriptFreeHtml
      */
     private static function blockComment(string $comment): string
     {
-        if (preg_match('~^\s*(/)?wp:([a-z][a-z0-9_-]*(?:/[a-z][a-z0-9_-]*)?)\s+(?:(\{.*\})\s+)?(/)?\s*$~s', $comment, $m) !== 1) {
+        if (preg_match('~^\s*(/)?wp:([a-z][a-z0-9_-]*(?:/[a-z][a-z0-9_-]*)?)\s+(?:(\{.*\})\s+)?(/)?\s*$~sD', $comment, $m) !== 1) {
             return '';
         }
         $attributes = '';

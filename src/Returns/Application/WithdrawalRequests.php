@@ -103,7 +103,7 @@ final readonly class WithdrawalRequests
     private function open(#[\SensitiveParameter] string $token): array
     {
         $parts = explode('.', $token, 3);
-        if (\count($parts) !== 3 || preg_match('/^\d{1,18}$/', $parts[0]) !== 1 || preg_match('/^\d{1,12}$/', $parts[1]) !== 1) {
+        if (\count($parts) !== 3 || preg_match('/^\d{1,18}$/D', $parts[0]) !== 1 || preg_match('/^\d{1,12}$/D', $parts[1]) !== 1) {
             throw self::badLink();
         }
         [$number, $askedAt] = [(int) $parts[0], (int) $parts[1]];

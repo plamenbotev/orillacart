@@ -191,7 +191,7 @@ final readonly class OAuthServer
             throw new OAuthError('unsupported_response_type', 'The shop answers response_type "code" only.', 400, true, $redirect, $state);
         }
         $challenge = $query['code_challenge'] ?? null;
-        if (!\is_string($challenge) || preg_match('/^[A-Za-z0-9_-]{43,128}$/', $challenge) !== 1 || ($query['code_challenge_method'] ?? null) !== 'S256') {
+        if (!\is_string($challenge) || preg_match('/^[A-Za-z0-9_-]{43,128}$/D', $challenge) !== 1 || ($query['code_challenge_method'] ?? null) !== 'S256') {
             throw new OAuthError('invalid_request', 'PKCE is required: a code_challenge with method S256.', 400, true, $redirect, $state);
         }
         $resource = $query['resource'] ?? null;
@@ -305,7 +305,7 @@ final readonly class OAuthServer
     /** Who an access token acts as; null for one the shop has not, or one that ran out. */
     public function authenticate(#[\SensitiveParameter] string $accessToken): ?AuthenticatedKey
     {
-        if (preg_match('/^oat_[a-f0-9]{48}$/', $accessToken) !== 1) {
+        if (preg_match('/^oat_[a-f0-9]{48}$/D', $accessToken) !== 1) {
             return null;
         }
         $token = $this->tokens->withAccessHash(IssuedTokens::digest($accessToken));
@@ -379,7 +379,7 @@ final readonly class OAuthServer
             throw new OAuthError('invalid_grant', 'The redirect_uri is not the one the code was given for.');
         }
         $verifier = $form['code_verifier'] ?? null;
-        if (!\is_string($verifier) || preg_match('/^[A-Za-z0-9._~-]{43,128}$/', $verifier) !== 1
+        if (!\is_string($verifier) || preg_match('/^[A-Za-z0-9._~-]{43,128}$/D', $verifier) !== 1
             || !\is_string($grant['challenge'] ?? null) || !hash_equals($grant['challenge'], self::base64url(hash('sha256', $verifier, true)))) {
             throw new OAuthError('invalid_grant', 'The code_verifier does not match the code_challenge.');
         }
@@ -404,7 +404,7 @@ final readonly class OAuthServer
     private function refresh(#[\SensitiveParameter] array $form, string $clientId): array
     {
         $given = \is_string($form['refresh_token'] ?? null) ? $form['refresh_token'] : '';
-        $hash = preg_match('/^ort_[a-f0-9]{48}$/', $given) === 1 ? IssuedTokens::digest($given) : null;
+        $hash = preg_match('/^ort_[a-f0-9]{48}$/D', $given) === 1 ? IssuedTokens::digest($given) : null;
         $unknown = new OAuthError('invalid_grant', 'The refresh token is not one the shop gave this app, or it ran out or was used.');
         if ($hash === null) {
             throw $unknown;
@@ -526,7 +526,7 @@ final readonly class OAuthServer
         return match (true) {
             $scheme === 'https' => isset($parts['host']),
             $scheme === 'http' => self::isLoopback($parts),
-            default => preg_match('/^[a-z][a-z0-9+-]*(\.[a-z0-9+-]+)+$/', $scheme) === 1,
+            default => preg_match('/^[a-z][a-z0-9+-]*(\.[a-z0-9+-]+)+$/D', $scheme) === 1,
         };
     }
 

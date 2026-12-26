@@ -118,7 +118,7 @@ final readonly class StoreSettings
             throw new RuleViolation('A currency sign has up to %d characters, without spaces at either end.', 'orillacart_invalid_currency_sign', values: [self::MAX_SIGN_LENGTH]);
         }
         foreach ($sellTo as $country) {
-            if (preg_match('/^[A-Z]{2}$/', $country) !== 1) {
+            if (preg_match('/^[A-Z]{2}$/D', $country) !== 1) {
                 throw new RuleViolation('"%s" is not a country code.', 'orillacart_invalid_country', values: [$country]);
             }
         }

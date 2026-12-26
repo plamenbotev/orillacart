@@ -286,7 +286,7 @@ final readonly class ShippingQuotes
      */
     public function pickupPoints(string $option, string $country, ?string $postcode, ?string $city): array
     {
-        if (preg_match('/^carrier:(\d+):([a-z0-9_]{1,40})$/', $option, $parts) !== 1) {
+        if (preg_match('/^carrier:(\d+):([a-z0-9_]{1,40})$/D', $option, $parts) !== 1) {
             return [];
         }
         $carrier = $this->carriers->find((int) $parts[1]);

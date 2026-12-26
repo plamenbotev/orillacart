@@ -439,7 +439,7 @@ final class Lexer
         if (\in_array($character, ['“', '”', '„', '‘', '’', '«', '»'], true)) {
             throw new SyntaxError(\sprintf('A string is written in straight quotes, "…" or \'…\', not %s', $character), $this->line, $this->column());
         }
-        if (preg_match('/^\pL$/u', $character) === 1) {
+        if (preg_match('/^\pL$/uD', $character) === 1) {
             throw new SyntaxError(\sprintf('A name is written in the letters a to z, digits and "_", not "%s"', $character), $this->line, $this->column());
         }
 

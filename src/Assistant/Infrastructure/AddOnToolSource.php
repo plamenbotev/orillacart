@@ -92,7 +92,7 @@ final class AddOnToolSource implements ToolSource
     {
         $name = $tool->name();
         $problem = match (true) {
-            preg_match('/^[a-z][a-z0-9_]{0,63}$/', $name) !== 1 => 'its name is not lowercase letters, digits and underscores, up to 64',
+            preg_match('/^[a-z][a-z0-9_]{0,63}$/D', $name) !== 1 => 'its name is not lowercase letters, digits and underscores, up to 64',
             !self::prefixed($name, $tool->addOn()) => 'its name does not start with its add-on\'s prefix (' . implode(' or ', self::prefixes($tool->addOn())) . ')',
             isset($this->taken()[$name]) => 'the shop has a tool of that name',
             ($tool->inputSchema()['type'] ?? null) !== 'object' => 'its input schema is not an object schema',

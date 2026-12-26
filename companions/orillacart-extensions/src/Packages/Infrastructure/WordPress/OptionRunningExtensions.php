@@ -19,7 +19,7 @@ final readonly class OptionRunningExtensions implements RunningExtensions
     public const string OPTION = 'orillacart_extensions_running';
     public const string MARK = 'orillacart_extensions_mark';
 
-    private const string CHECKSUM_PATTERN = '/^[0-9a-f]{64}$/';
+    private const string CHECKSUM_PATTERN = '/^[0-9a-f]{64}$/D';
 
     public function listed(): ?array
     {

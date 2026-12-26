@@ -93,7 +93,7 @@ final readonly class AddOnCatalog implements Catalog
 
     private static function amount(?string $value): ?string
     {
-        return $value !== null && preg_match('/^\d{1,9}(\.\d{1,4})?$/', $value) === 1 ? $value : null;
+        return $value !== null && preg_match('/^\d{1,9}(\.\d{1,4})?$/D', $value) === 1 ? $value : null;
     }
 
     private static function product(ProductOffer $offer, string $url): CatalogProduct
@@ -140,7 +140,7 @@ final readonly class AddOnCatalog implements Catalog
         $panel = $this->listing->panel($choices, $result);
         foreach ($panel['filters'] as $filter) {
             // The panel names a filter by its form field: brand[] or f[key][].
-            $key = $filter['name'] === 'brand[]' ? Facet::BRANDS : (preg_match('/^f\[([^\]]+)\]\[\]$/', $filter['name'], $match) === 1 ? $match[1] : $filter['name']);
+            $key = $filter['name'] === 'brand[]' ? Facet::BRANDS : (preg_match('/^f\[([^\]]+)\]\[\]$/D', $filter['name'], $match) === 1 ? $match[1] : $filter['name']);
             $facets[] = new CatalogFacet($key, $filter['label'], array_map(static fn(array $value): array => ['value' => $value['value'], 'label' => $value['label'], 'count' => $value['count'], 'chosen' => $value['checked']], $filter['values']));
         }
 

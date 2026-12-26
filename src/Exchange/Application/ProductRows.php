@@ -354,7 +354,7 @@ final readonly class ProductRows
         $changes = [];
         foreach ($row as $column => $value) {
             // A stockroom's column is stock_<id>; stock_mode and the like are columns of their own.
-            if (preg_match('/^' . ProductColumns::STOCK . '(\d+)$/', $column, $match) !== 1) {
+            if (preg_match('/^' . ProductColumns::STOCK . '(\d+)$/D', $column, $match) !== 1) {
                 continue;
             }
             $room = (int) $match[1];
@@ -474,7 +474,7 @@ final readonly class ProductRows
         if ($value === '') {
             return null;
         }
-        if (preg_match('/^-?\d{1,9}$/', $value) !== 1 || (int) $value < $least) {
+        if (preg_match('/^-?\d{1,9}$/D', $value) !== 1 || (int) $value < $least) {
             throw new \InvalidArgumentException($least === \PHP_INT_MIN ? \sprintf('%s: "%s" is not a whole number.', $column, $value) : \sprintf('%s: "%s" is not a whole number of %d or more.', $column, $value, $least));
         }
 

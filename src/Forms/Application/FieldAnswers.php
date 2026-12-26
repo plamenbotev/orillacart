@@ -24,9 +24,9 @@ final readonly class FieldAnswers
     /** The most the answers of one item or one order may come to, as sent. */
     public const int MAX_BYTES = 65536;
 
-    private const string NUMBER = '/^-?\d{1,11}(?:\.\d{1,4})?$/';
-    private const string TOKEN = '/^[A-Za-z0-9_-]{43}$/';
-    private const string KEPT_FILE = '/^#([a-f0-9]{64})$/';
+    private const string NUMBER = '/^-?\d{1,11}(?:\.\d{1,4})?$/D';
+    private const string TOKEN = '/^[A-Za-z0-9_-]{43}$/D';
+    private const string KEPT_FILE = '/^#([a-f0-9]{64})$/D';
 
     public function __construct(private FormUploadRepository $uploads) {}
 
@@ -213,7 +213,7 @@ final readonly class FieldAnswers
     /** @return array{string, string, ?int, ?Text} */
     private static function date(string $text): array
     {
-        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $text, $parts) !== 1 || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1]) || (int) $parts[1] < 1900 || (int) $parts[1] > 2200) {
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $text, $parts) !== 1 || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1]) || (int) $parts[1] < 1900 || (int) $parts[1] > 2200) {
             return ['', '', null, new Text('Enter a date.')];
         }
 

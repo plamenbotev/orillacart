@@ -816,7 +816,7 @@ Places the order. A guest ordering by transfer from an address where as many ord
   - `email` (string): required; not empty; an email; at most 200 characters
   - `billing` (AddressData): required
   - `shipping_address` (AddressData|null)
-  - `shipping_option` (string|null): matches `/^(rate:[1-9]\d{0,9}|carrier:[1-9]\d{0,9}:[a-z0-9_]{1,40}|pickup:[1-9]\d{0,9}:[a-z0-9][a-z0-9-]{0,39})$/`
+  - `shipping_option` (string|null): matches `/^(rate:[1-9]\d{0,9}|carrier:[1-9]\d{0,9}:[a-z0-9_]{1,40}|pickup:[1-9]\d{0,9}:[a-z0-9][a-z0-9-]{0,39})$/D`
   - `payment` (string|null): matches `/^[a-z][a-z0-9_]{0,39}$/`
   - `note` (string): at most 2000 characters
   - `create_account` (bool): default false
@@ -858,7 +858,7 @@ The totals for the addresses and shipping the customer has chosen so far. Change
   - `shipping_state` (string|null): matches `/^[A-Z0-9]{1,3}$/`
   - `billing_country` (string|null): matches `/^[A-Z]{2}$/`
   - `billing_state` (string|null): matches `/^[A-Z0-9]{1,3}$/`
-  - `shipping_option` (string|null): matches `/^(rate:[1-9]\d{0,9}|carrier:[1-9]\d{0,9}:[a-z0-9_]{1,40}|pickup:[1-9]\d{0,9}:[a-z0-9][a-z0-9-]{0,39})$/`
+  - `shipping_option` (string|null): matches `/^(rate:[1-9]\d{0,9}|carrier:[1-9]\d{0,9}:[a-z0-9_]{1,40}|pickup:[1-9]\d{0,9}:[a-z0-9][a-z0-9-]{0,39})$/D`
   - `shipping_postcode` (string|null): at most 20 characters
   - `pickup_point` (string|null): at most 64 characters
   - `vat_number` (string|null): at most 20 characters
@@ -911,14 +911,14 @@ The shop adds a coupon code, or an automatic discount that needs no code, with i
 - Body (JSON):
   - `code` (string): required; at most 40 characters
   - `kind` (string): required; one of percent, order_amount, item_amount, free_shipping, buy_get, free_gift
-  - `amount` (string): matches `/^\d{1,11}(\.\d{1,4})?$/`; default '0'
+  - `amount` (string): matches `/^\d{1,11}(\.\d{1,4})?$/D`; default '0'
   - `description` (string): at most 255 characters
-  - `cap` (string|null): matches `/^\d{1,11}(\.\d{1,4})?$/`
+  - `cap` (string|null): matches `/^\d{1,11}(\.\d{1,4})?$/D`
   - `active` (bool): default true
   - `starts_at` (string|null): a date and time, ISO 8601, such as 2026-10-26T09:30:00+02:00
   - `ends_at` (string|null): a date and time, ISO 8601, such as 2026-10-26T09:30:00+02:00
-  - `min_subtotal` (string|null): matches `/^\d{1,11}(\.\d{1,4})?$/`
-  - `max_subtotal` (string|null): matches `/^\d{1,11}(\.\d{1,4})?$/`
+  - `min_subtotal` (string|null): matches `/^\d{1,11}(\.\d{1,4})?$/D`
+  - `max_subtotal` (string|null): matches `/^\d{1,11}(\.\d{1,4})?$/D`
   - `min_quantity` (int): 0 or more; default 0
   - `countries` (list<string>): at most 300 items
   - `product_ids` (list<int>): at most 1000 items; each more than 0
@@ -957,14 +957,14 @@ Changes a coupon's code, amount and rules; placed orders keep the code and amoun
 - Body (JSON):
   - `code` (string): required; at most 40 characters
   - `kind` (string): required; one of percent, order_amount, item_amount, free_shipping, buy_get, free_gift
-  - `amount` (string): matches `/^\d{1,11}(\.\d{1,4})?$/`; default '0'
+  - `amount` (string): matches `/^\d{1,11}(\.\d{1,4})?$/D`; default '0'
   - `description` (string): at most 255 characters
-  - `cap` (string|null): matches `/^\d{1,11}(\.\d{1,4})?$/`
+  - `cap` (string|null): matches `/^\d{1,11}(\.\d{1,4})?$/D`
   - `active` (bool): default true
   - `starts_at` (string|null): a date and time, ISO 8601, such as 2026-10-26T09:30:00+02:00
   - `ends_at` (string|null): a date and time, ISO 8601, such as 2026-10-26T09:30:00+02:00
-  - `min_subtotal` (string|null): matches `/^\d{1,11}(\.\d{1,4})?$/`
-  - `max_subtotal` (string|null): matches `/^\d{1,11}(\.\d{1,4})?$/`
+  - `min_subtotal` (string|null): matches `/^\d{1,11}(\.\d{1,4})?$/D`
+  - `max_subtotal` (string|null): matches `/^\d{1,11}(\.\d{1,4})?$/D`
   - `min_quantity` (int): 0 or more; default 0
   - `countries` (list<string>): at most 300 items
   - `product_ids` (list<int>): at most 1000 items; each more than 0
@@ -1586,9 +1586,9 @@ Changes who issues the shop's invoices, how their numbers read, whether they als
   - `yearly` (bool): default true
   - `attach_to_emails` (bool): default true
   - `e_invoices` (string): one of none, ubl, cii; default 'none'
-  - `phone` (string): matches `/^\+?[0-9 ().\/-]{3,30}$/`
+  - `phone` (string): matches `/^\+?[0-9 ().\/-]{3,30}$/D`
   - `email` (string): at most 254 characters; an email
-  - `peppol_id` (string): matches `/^\d{4}:[A-Za-z0-9._-]{1,50}$/`
+  - `peppol_id` (string): matches `/^\d{4}:[A-Za-z0-9._-]{1,50}$/D`
 
 ## /jobs
 
@@ -1785,7 +1785,7 @@ The shop takes an order itself, as on the phone or in person: it is priced and t
   - `items` (list<EditedItem>): required; at least 1 items
   - `shipping_address` (AddressData|null)
   - `customer_id` (int|null): more than 0
-  - `shipping_option` (string|null): matches `/^(rate:[1-9]\d{0,9}|carrier:[1-9]\d{0,9}:[a-z0-9_]{1,40}|pickup:[1-9]\d{0,9}:[a-z0-9][a-z0-9-]{0,39})$/`
+  - `shipping_option` (string|null): matches `/^(rate:[1-9]\d{0,9}|carrier:[1-9]\d{0,9}:[a-z0-9_]{1,40}|pickup:[1-9]\d{0,9}:[a-z0-9][a-z0-9-]{0,39})$/D`
   - `payment` (string|null): matches `/^[a-z][a-z0-9_]{0,39}$/`
   - `paid` (bool): default false
   - `note` (string): at most 2000 characters
@@ -1814,7 +1814,7 @@ Prices an order the shop is taking, before it creates it. POST, since the items 
   - `shipping_state` (string|null): matches `/^[A-Z0-9]{1,3}$/`
   - `shipping_postcode` (string|null): at most 20 characters
   - `billing_postcode` (string|null): at most 20 characters
-  - `shipping_option` (string|null): matches `/^(rate:[1-9]\d{0,9}|carrier:[1-9]\d{0,9}:[a-z0-9_]{1,40}|pickup:[1-9]\d{0,9}:[a-z0-9][a-z0-9-]{0,39})$/`
+  - `shipping_option` (string|null): matches `/^(rate:[1-9]\d{0,9}|carrier:[1-9]\d{0,9}:[a-z0-9_]{1,40}|pickup:[1-9]\d{0,9}:[a-z0-9][a-z0-9-]{0,39})$/D`
   - `customer_id` (int|null): more than 0
   - `email` (string|null): at most 100 characters
   - `payment` (string|null): matches `/^[a-z][a-z0-9_]{0,39}$/`
@@ -1941,7 +1941,7 @@ Changes the items of an order on hold, and how it ships: the old items' stock is
 - Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 - Body (JSON):
   - `items` (list<EditedItem>): required; at least 1 items
-  - `shipping_option` (string|null): matches `/^(rate:[1-9]\d{0,9}|carrier:[1-9]\d{0,9}:[a-z0-9_]{1,40}|pickup:[1-9]\d{0,9}:[a-z0-9][a-z0-9-]{0,39})$/`
+  - `shipping_option` (string|null): matches `/^(rate:[1-9]\d{0,9}|carrier:[1-9]\d{0,9}:[a-z0-9_]{1,40}|pickup:[1-9]\d{0,9}:[a-z0-9][a-z0-9-]{0,39})$/D`
   - `pickup_point` (string|null): at most 64 characters; stays when left out
 
 ### `POST /orders/{id}/notes`
@@ -2231,7 +2231,7 @@ Saves a product's shop details all at once: price, sale, tax, stock, shipping, i
 
 - Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 - Body (JSON):
-  - `price` (string): required; matches `/^\d{1,11}(\.\d{1,4})?$/`
+  - `price` (string): required; matches `/^\d{1,11}(\.\d{1,4})?$/D`
   - `type` (string): one of physical, virtual; default 'physical'
   - `sale` (SaveSale|null)
   - `sku` (string|null): 1 to 64 characters
@@ -2240,10 +2240,10 @@ Saves a product's shop details all at once: price, sale, tax, stock, shipping, i
   - `stock_mode` (string): one of tracked, always_available, unavailable; default 'tracked'
   - `purchasable` (bool): default true
   - `featured` (bool): default false
-  - `weight` (string|null): matches `/^\d{1,8}(\.\d{1,4})?$/`
-  - `length` (string|null): matches `/^\d{1,8}(\.\d{1,4})?$/`
-  - `width` (string|null): matches `/^\d{1,8}(\.\d{1,4})?$/`
-  - `height` (string|null): matches `/^\d{1,8}(\.\d{1,4})?$/`
+  - `weight` (string|null): matches `/^\d{1,8}(\.\d{1,4})?$/D`
+  - `length` (string|null): matches `/^\d{1,8}(\.\d{1,4})?$/D`
+  - `width` (string|null): matches `/^\d{1,8}(\.\d{1,4})?$/D`
+  - `height` (string|null): matches `/^\d{1,8}(\.\d{1,4})?$/D`
   - `set_ids` (list<int>): each more than 0
   - `attributes` (list<SaveAttribute>)
   - `download_limit` (int|null): more than 0
@@ -2254,7 +2254,7 @@ Saves a product's shop details all at once: price, sale, tax, stock, shipping, i
   - `backorder_limit` (int|null): more than 0
   - `bundle` (SaveBundle|null)
   - `low_stock_threshold` (int|null): 0 or more
-  - `tax_code` (string|null): matches `/^[A-Za-z0-9][A-Za-z0-9._:-]{0,39}$/`
+  - `tax_code` (string|null): matches `/^[A-Za-z0-9][A-Za-z0-9._:-]{0,39}$/D`
   - `updated_at` (string|null): stays when left out
 
 ### `POST /products/{id}/bundle-quote`
@@ -2310,14 +2310,14 @@ Adds a variation to a product, one option of each attribute it differs in, with 
 - Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 - Body (JSON):
   - `option_ids` (list<int>): required; at least 1 items; each more than 0
-  - `price` (string): required; matches `/^\d{1,11}(\.\d{1,4})?$/`
+  - `price` (string): required; matches `/^\d{1,11}(\.\d{1,4})?$/D`
   - `sale` (SaveSale|null)
   - `sku` (string|null): 1 to 64 characters
   - `stock_mode` (string): one of tracked, always_available, unavailable; default 'tracked'
-  - `weight` (string|null): matches `/^\d{1,8}(\.\d{1,4})?$/`
-  - `length` (string|null): matches `/^\d{1,8}(\.\d{1,4})?$/`
-  - `width` (string|null): matches `/^\d{1,8}(\.\d{1,4})?$/`
-  - `height` (string|null): matches `/^\d{1,8}(\.\d{1,4})?$/`
+  - `weight` (string|null): matches `/^\d{1,8}(\.\d{1,4})?$/D`
+  - `length` (string|null): matches `/^\d{1,8}(\.\d{1,4})?$/D`
+  - `width` (string|null): matches `/^\d{1,8}(\.\d{1,4})?$/D`
+  - `height` (string|null): matches `/^\d{1,8}(\.\d{1,4})?$/D`
   - `backorders` (string|null): one of no, yes, notify
   - `backorder_limit` (int|null): more than 0
   - `low_stock_threshold` (int|null): 0 or more
@@ -2329,14 +2329,14 @@ Changes a product's variation: its options, price, sale, stock and measures.
 - Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
 - Body (JSON):
   - `option_ids` (list<int>): required; at least 1 items; each more than 0
-  - `price` (string): required; matches `/^\d{1,11}(\.\d{1,4})?$/`
+  - `price` (string): required; matches `/^\d{1,11}(\.\d{1,4})?$/D`
   - `sale` (SaveSale|null)
   - `sku` (string|null): 1 to 64 characters
   - `stock_mode` (string): one of tracked, always_available, unavailable; default 'tracked'
-  - `weight` (string|null): matches `/^\d{1,8}(\.\d{1,4})?$/`
-  - `length` (string|null): matches `/^\d{1,8}(\.\d{1,4})?$/`
-  - `width` (string|null): matches `/^\d{1,8}(\.\d{1,4})?$/`
-  - `height` (string|null): matches `/^\d{1,8}(\.\d{1,4})?$/`
+  - `weight` (string|null): matches `/^\d{1,8}(\.\d{1,4})?$/D`
+  - `length` (string|null): matches `/^\d{1,8}(\.\d{1,4})?$/D`
+  - `width` (string|null): matches `/^\d{1,8}(\.\d{1,4})?$/D`
+  - `height` (string|null): matches `/^\d{1,8}(\.\d{1,4})?$/D`
   - `backorders` (string|null): one of no, yes, notify
   - `backorder_limit` (int|null): more than 0
   - `low_stock_threshold` (int|null): 0 or more
@@ -3069,7 +3069,7 @@ Adds a tax group, which products and shipping are taxed by, with its tax service
 - Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `name` (string): required; not empty; at most 100 characters
-  - `tax_code` (string|null): matches `/^[A-Za-z0-9][A-Za-z0-9._:-]{0,39}$/`
+  - `tax_code` (string|null): matches `/^[A-Za-z0-9][A-Za-z0-9._:-]{0,39}$/D`
 
 ### `GET /tax/groups/{id}`
 
@@ -3084,7 +3084,7 @@ Renames a tax group, or changes its tax service code.
 - Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
   - `name` (string): required; not empty; at most 100 characters
-  - `tax_code` (string|null): matches `/^[A-Za-z0-9][A-Za-z0-9._:-]{0,39}$/`
+  - `tax_code` (string|null): matches `/^[A-Za-z0-9][A-Za-z0-9._:-]{0,39}$/D`
 
 ### `DELETE /tax/groups/{id}`
 
@@ -3498,7 +3498,7 @@ The objects fields above take.
 - `product_id` (int): required; more than 0
 - `quantity` (int): required; 1 to 9999
 - `option_ids` (list<int>): each more than 0
-- `unit_price` (string|null): matches `/^\d{1,11}(\.\d{1,4})?$/`
+- `unit_price` (string|null): matches `/^\d{1,11}(\.\d{1,4})?$/D`
 - `bundle_choices` (list<int>): at most 100 items; each more than 0
 - `line` (int|null): 0 or more
 
@@ -3518,7 +3518,7 @@ The objects fields above take.
 
 - `min_quantity` (int): required; 1 to 1000000
 - `kind` (string): required; one of percent, amount_off, fixed_price
-- `value` (string): required; matches `/^\d{1,11}(\.\d{1,4})?$/`
+- `value` (string): required; matches `/^\d{1,11}(\.\d{1,4})?$/D`
 
 ### RefundLine
 
@@ -3544,7 +3544,7 @@ The objects fields above take.
 
 - `items` (list<SaveBundleItem>): required; 1 to 50 items
 - `pricing` (string): one of fixed, sum; default 'fixed'
-- `discount` (string|null): matches `/^\d{1,11}(\.\d{1,4})?$/`
+- `discount` (string|null): matches `/^\d{1,11}(\.\d{1,4})?$/D`
 
 ### SaveBundleItem
 
@@ -3629,24 +3629,24 @@ The objects fields above take.
 - `name` (string): required; not empty; at most 100 characters
 - `address` (string): required; not empty; at most 255 characters
 - `hours` (string): at most 255 characters
-- `fee` (string): matches `/^\d{1,14}(\.\d{1,4})?$/`; default '0'
+- `fee` (string): matches `/^\d{1,14}(\.\d{1,4})?$/D`; default '0'
 - `translations` (array|null): collection; stays when left out
 
 ### SaveRange
 
-- `min` (string): matches `/^\d{1,14}(\.\d{1,4})?$/`; default '0'
-- `max` (string|null): matches `/^\d{1,14}(\.\d{1,4})?$/`
+- `min` (string): matches `/^\d{1,14}(\.\d{1,4})?$/D`; default '0'
+- `max` (string|null): matches `/^\d{1,14}(\.\d{1,4})?$/D`
 
 ### SaveSale
 
-- `price` (string): required; matches `/^\d{1,11}(\.\d{1,4})?$/`
+- `price` (string): required; matches `/^\d{1,11}(\.\d{1,4})?$/D`
 - `from` (DateTimeImmutable|null)
 - `until` (DateTimeImmutable|null)
 
 ### SaveShippingRate
 
 - `name` (string): required; not empty; at most 100 characters
-- `price` (string): required; matches `/^\d{1,14}(\.\d{1,4})?$/`
+- `price` (string): required; matches `/^\d{1,14}(\.\d{1,4})?$/D`
 - `id` (int|null): more than 0
 - `per_item` (bool): default false
 - `regions` (list<string>)

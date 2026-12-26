@@ -448,7 +448,7 @@ final class Values
 
     private static function whole(mixed $value, string $key): int
     {
-        if (\is_int($value) || (\is_float($value) && floor($value) === $value) || (\is_string($value) && preg_match('/^-?\d+$/', $value) === 1)) {
+        if (\is_int($value) || (\is_float($value) && floor($value) === $value) || (\is_string($value) && preg_match('/^-?\d+$/D', $value) === 1)) {
             return (int) $value;
         }
 

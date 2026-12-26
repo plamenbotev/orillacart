@@ -47,7 +47,7 @@ final readonly class PriceAdjustment
         public ?string $reason = null,
         public ?string $change = null,
     ) {
-        if ($change !== null && preg_match('/^[0-9a-f]{16}$/', $change) !== 1) {
+        if ($change !== null && preg_match('/^[0-9a-f]{16}$/D', $change) !== 1) {
             throw new \LogicException(\sprintf('"%s" is not a change\'s key.', $change));
         }
         if (!\in_array($kind, self::KINDS, true) || !\in_array($scope, [self::ORDER, self::LINE], true)) {

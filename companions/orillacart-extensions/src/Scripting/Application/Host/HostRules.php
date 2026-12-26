@@ -202,7 +202,7 @@ final class HostRules
             $name = (string) $name;
             $value = Ops::text($value);
             // A line break would start a header of its own, written by whoever gave the value.
-            if (preg_match('/^[A-Za-z0-9!#$%&\'*+.^_`|~-]+$/', $name) !== 1 || preg_match('/[\r\n\0]/', $value) === 1) {
+            if (preg_match('/^[A-Za-z0-9!#$%&\'*+.^_`|~-]+$/D', $name) !== 1 || preg_match('/[\r\n\0]/', $value) === 1) {
                 throw new ScriptError(\sprintf('"%s" is not a header a request can send: a name of letters, digits and -, a value of one line.', mb_strimwidth($name, 0, 40, '…')));
             }
             $headers[$name] = $value;

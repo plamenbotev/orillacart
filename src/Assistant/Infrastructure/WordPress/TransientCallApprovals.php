@@ -35,7 +35,7 @@ final readonly class TransientCallApprovals implements CallApprovals
 
     public function byToken(#[\SensitiveParameter] string $token): ?CallApproval
     {
-        if (preg_match('/^[a-f0-9]{32}$/', $token) !== 1) {
+        if (preg_match('/^[a-f0-9]{32}$/D', $token) !== 1) {
             return null;
         }
         $data = get_transient(self::BY_TOKEN . $token);

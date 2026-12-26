@@ -28,11 +28,12 @@ final readonly class Money implements \Stringable
     }
 
     /**
-     * @param string $value a decimal such as "20", "8.5", "-1.25" or "0.0001"
+     * @param string $value a decimal such as "20", "8.5", "-1.25" or "0.0001"; a line break after it is let go, as in the text of an answer from
+     *                      outside
      */
     public static function of(string $value): self
     {
-        if (preg_match('/^(-?)(\d{1,11})(?:\.(\d{1,' . self::DECIMALS . '}))?$/', $value, $parts) !== 1) {
+        if (preg_match('/^(-?)(\d{1,11})(?:\.(\d{1,' . self::DECIMALS . '}))?\n?\z/', $value, $parts) !== 1) {
             throw new RuleViolation(
                 '"%1$s" is not an amount; use a number up to %2$s with up to %3$d decimals.',
                 'orillacart_invalid_amount',
@@ -149,7 +150,7 @@ final readonly class Money implements \Stringable
     /** An exchange rate in hundred-millionths: "1.95583" is 195583000. */
     private static function rateUnits(string $rate): int
     {
-        $units = preg_match('/^(\d{1,8})(?:\.(\d{1,8}))?$/', $rate, $parts) === 1 ? (int) ($parts[1] . str_pad($parts[2] ?? '', 8, '0')) : 0;
+        $units = preg_match('/^(\d{1,8})(?:\.(\d{1,8}))?$/D', $rate, $parts) === 1 ? (int) ($parts[1] . str_pad($parts[2] ?? '', 8, '0')) : 0;
         if ($units === 0) {
             throw new RuleViolation('"%s" is not an exchange rate.', 'orillacart_invalid_rate', values: [$rate]);
         }
@@ -160,7 +161,7 @@ final readonly class Money implements \Stringable
     /** A percentage in ten-thousandths of a percent: "20" is 200000, "7.5" is 75000. */
     private static function percentShare(string $percent): int
     {
-        if (preg_match('/^(\d{1,3})(?:\.(\d{1,4}))?$/', $percent, $parts) !== 1) {
+        if (preg_match('/^(\d{1,3})(?:\.(\d{1,4}))?$/D', $percent, $parts) !== 1) {
             throw new RuleViolation('"%s" is not a percentage.', 'orillacart_invalid_percentage', values: [$percent]);
         }
 

@@ -327,7 +327,7 @@ final readonly class PayPalGateway implements PaymentGateway, NamesAccounts, Han
             };
             // PayPal's own words for why and how it stands (MERCHANDISE_OR_SERVICE_NOT_RECEIVED, OPEN), and nothing
             // else a notification may carry there; of a capture PayPal knows.
-            $word = static fn(string $text): string => preg_match('/^[A-Z][A-Z_]{0,63}$/', $text) === 1 ? $text : '';
+            $word = static fn(string $text): string => preg_match('/^[A-Z][A-Z_]{0,63}$/D', $text) === 1 ? $text : '';
             $reason = trim($word(self::text($resource, 'reason')) . ' ' . $word(self::text($resource, 'status')));
             if ($captureId === '' || !$this->isCaptureOf($account, $captureId, '')) {
                 return null;

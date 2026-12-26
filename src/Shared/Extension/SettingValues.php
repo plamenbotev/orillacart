@@ -153,7 +153,7 @@ final class SettingValues
         if (mb_strlen($value) > self::MAX_LENGTH) {
             throw new RuleViolation('"%1$s" has up to %2$d characters.', 'orillacart_invalid_setting', values: [$field->label, self::MAX_LENGTH]);
         }
-        if ($field->type === Setting::NUMBER && $value !== '' && preg_match('/^-?\d{1,12}(\.\d{1,6})?$/', $value) !== 1) {
+        if ($field->type === Setting::NUMBER && $value !== '' && preg_match('/^-?\d{1,12}(\.\d{1,6})?$/D', $value) !== 1) {
             throw new RuleViolation('"%s" is a number, such as 2.5.', 'orillacart_invalid_setting', values: [$field->label]);
         }
         if ($field->type === Setting::CHOICE && $value !== '' && !\array_key_exists($value, $field->choices)) {

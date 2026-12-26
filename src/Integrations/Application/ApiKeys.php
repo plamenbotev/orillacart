@@ -31,7 +31,7 @@ use Psr\Clock\ClockInterface;
 final readonly class ApiKeys
 {
     public const string PREFIX = 'oc_';
-    public const string PATTERN = '/^oc_[a-f0-9]{40}$/';
+    public const string PATTERN = '/^oc_[a-f0-9]{40}$/D';
 
     public function __construct(
         private ApiKeyRepository $keys,

@@ -49,7 +49,7 @@ final readonly class Downloads
      */
     public function open(#[\SensitiveParameter] string $token, string $range = '', string $client = '', bool $tracked = true): DownloadFile
     {
-        $grant = preg_match('/^[a-f0-9]{64}$/', $token) === 1 ? $this->grants->findByToken($token) : null;
+        $grant = preg_match('/^[a-f0-9]{64}$/D', $token) === 1 ? $this->grants->findByToken($token) : null;
         if ($grant === null) {
             throw new DownloadUnavailable('This download link does not work.');
         }
@@ -89,7 +89,7 @@ final readonly class Downloads
      */
     public function sentOnly(#[\SensitiveParameter] string $token, int $until, int $sentBefore = 0): void
     {
-        $grant = preg_match('/^[a-f0-9]{64}$/', $token) === 1 ? $this->grants->findByToken($token) : null;
+        $grant = preg_match('/^[a-f0-9]{64}$/D', $token) === 1 ? $this->grants->findByToken($token) : null;
         if ($grant !== null) {
             $this->transactions->run(fn() => $this->grants->sentOnly($grant, max($until, $sentBefore)));
         }

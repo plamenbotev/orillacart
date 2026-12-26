@@ -598,7 +598,7 @@ class Cart
     {
         $hashes = [];
         foreach ($answers as $value) {
-            if (preg_match('/^#([a-f0-9]{64})$/', $value, $match) === 1) {
+            if (preg_match('/^#([a-f0-9]{64})$/D', $value, $match) === 1) {
                 $hashes[] = $match[1];
             }
         }

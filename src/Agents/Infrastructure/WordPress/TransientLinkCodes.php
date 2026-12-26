@@ -17,7 +17,7 @@ final readonly class TransientLinkCodes implements LinkCodes
     private const string KEY = 'orillacart_ulc_';
     private const string SPENT = 'orillacart_ulcs_';
     private const int SPENT_SECONDS = 600;
-    private const string PATTERN = '/^ulc_[a-f0-9]{48}$/';
+    private const string PATTERN = '/^ulc_[a-f0-9]{48}$/D';
 
     public function issue(array $grant, int $seconds): string
     {

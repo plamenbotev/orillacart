@@ -374,7 +374,7 @@ final readonly class ShopListing
         }
         $chosen = [];
         foreach ($given as $key => $values) {
-            if (!\is_string($key) || preg_match('/^[a-z0-9][a-z0-9_-]{0,39}$/', $key) !== 1 || !\is_array($values)) {
+            if (!\is_string($key) || preg_match('/^[a-z0-9][a-z0-9_-]{0,39}$/D', $key) !== 1 || !\is_array($values)) {
                 continue;
             }
             $picked = array_values(array_unique(array_map(static fn(string $value): string => Facets::value(sanitize_text_field(wp_unslash($value))), array_filter($values, \is_string(...)))));
@@ -401,6 +401,6 @@ final readonly class ShopListing
     {
         $value = self::query($name);
 
-        return preg_match('/^\d{1,9}(\.\d{1,4})?$/', $value) === 1 ? $value : null;
+        return preg_match('/^\d{1,9}(\.\d{1,4})?$/D', $value) === 1 ? $value : null;
     }
 }

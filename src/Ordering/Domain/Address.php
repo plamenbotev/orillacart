@@ -52,7 +52,7 @@ final class Address
                 throw new OrderRuleViolation('An address needs a %1$s of up to %2$d characters.', 'orillacart_invalid_address', values: [$name, self::MAX_LENGTH]);
             }
         }
-        if (preg_match('/^[A-Z]{2}$/', $country) !== 1 || ($state !== null && preg_match('/^[A-Z0-9]{1,3}$/', $state) !== 1)) {
+        if (preg_match('/^[A-Z]{2}$/D', $country) !== 1 || ($state !== null && preg_match('/^[A-Z0-9]{1,3}$/D', $state) !== 1)) {
             throw new OrderRuleViolation('An address needs a known country and, where the country has them, a state.', 'orillacart_invalid_address');
         }
 

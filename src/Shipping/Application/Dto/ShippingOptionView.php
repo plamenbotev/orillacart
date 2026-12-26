@@ -14,7 +14,7 @@ use OrillaCart\Shared\Security\Shows;
 final readonly class ShippingOptionView
 {
     /** "rate:12" for a rate, "carrier:5:express" for a service carrier 5's method quoted, "pickup:7:sofia" for a place of carrier 7's pickup. */
-    public const string ID_PATTERN = '/^(rate:[1-9]\d{0,9}|carrier:[1-9]\d{0,9}:[a-z0-9_]{1,40}|pickup:[1-9]\d{0,9}:[a-z0-9][a-z0-9-]{0,39})$/';
+    public const string ID_PATTERN = '/^(rate:[1-9]\d{0,9}|carrier:[1-9]\d{0,9}:[a-z0-9_]{1,40}|pickup:[1-9]\d{0,9}:[a-z0-9][a-z0-9-]{0,39})$/D';
 
     public function __construct(
         public string $id,

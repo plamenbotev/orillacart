@@ -153,7 +153,7 @@ final readonly class DeliveryDays
         $carrier = match (true) {
             $option === null => null,
             preg_match('/^(?:carrier|pickup):(\d+):/', $option, $parts) === 1 => $this->carriers->find((int) $parts[1]),
-            preg_match('/^rate:(\d+)$/', $option, $parts) === 1 => $this->ofRate((int) $parts[1]),
+            preg_match('/^rate:(\d+)$/D', $option, $parts) === 1 => $this->ofRate((int) $parts[1]),
             default => null,
         };
 

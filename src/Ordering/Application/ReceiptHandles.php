@@ -40,7 +40,7 @@ final readonly class ReceiptHandles
      */
     public function token(string $presented, #[\SensitiveParameter] ?string $kept, ?int $customerId): ?string
     {
-        if (preg_match('/^kept-(\d{1,10})$/', $presented, $parts) !== 1) {
+        if (preg_match('/^kept-(\d{1,10})$/D', $presented, $parts) !== 1) {
             return $presented;
         }
         $number = (int) $parts[1];

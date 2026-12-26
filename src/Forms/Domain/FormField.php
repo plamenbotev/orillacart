@@ -59,7 +59,7 @@ final readonly class FormField
         public bool $pdfLinks = false,
     ) {
         $refuse = static fn(string $message, int $limit = 0): FormRuleViolation => new FormRuleViolation($message, 'orillacart_invalid_form_field', values: [$label, $limit]);
-        if (preg_match('/^[a-z][a-z0-9_]{0,29}$/', $key) !== 1) {
+        if (preg_match('/^[a-z][a-z0-9_]{0,29}$/D', $key) !== 1) {
             throw new FormRuleViolation('"%s" is not a field key: lowercase letters, digits and underscores, up to 30, starting with a letter.', 'orillacart_invalid_form_field', values: [$key]);
         }
         if (trim($label) === '' || mb_strlen($label) > self::MAX_LABEL_LENGTH) {

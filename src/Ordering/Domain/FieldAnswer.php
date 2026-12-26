@@ -22,7 +22,7 @@ final readonly class FieldAnswer
          */
         public ?string $value = null,
     ) {
-        if (preg_match('/^[a-z][a-z0-9_]{0,39}$/', $id) !== 1) {
+        if (preg_match('/^[a-z][a-z0-9_]{0,39}$/D', $id) !== 1) {
             throw new \InvalidArgumentException(\sprintf('"%s" is not a field id.', $id));
         }
         if (mb_strlen($answer) > self::LONGEST) {

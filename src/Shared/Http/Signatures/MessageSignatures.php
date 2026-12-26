@@ -37,7 +37,7 @@ final class MessageSignatures
         }
         $bytes = [];
         foreach (self::members($signature) as $label => $member) {
-            if (preg_match('/^:([A-Za-z0-9+\/]*={0,2}):$/', $member, $found) === 1 && ($decoded = base64_decode($found[1], true)) !== false && $decoded !== '') {
+            if (preg_match('/^:([A-Za-z0-9+\/]*={0,2}):$/D', $member, $found) === 1 && ($decoded = base64_decode($found[1], true)) !== false && $decoded !== '') {
                 $bytes[$label] = $decoded;
             }
         }
@@ -98,12 +98,12 @@ final class MessageSignatures
      */
     private static function member(string $component, SignedMessage $message): ?string
     {
-        if (preg_match('/^([a-z0-9_.-]+);key="([a-z*][a-z0-9_.*-]*)"$/', $component, $found) !== 1 || !isset($message->headers[$found[1]])) {
+        if (preg_match('/^([a-z0-9_.-]+);key="([a-z*][a-z0-9_.*-]*)"$/D', $component, $found) !== 1 || !isset($message->headers[$found[1]])) {
             return null;
         }
         $value = self::members($message->headers[$found[1]])[$found[2]] ?? null;
 
-        return $value !== null && preg_match('/^"(?:[\x20\x21\x23-\x5b\x5d-\x7e]|\\\\["\\\\])*"$/', $value) === 1 ? $value : null;
+        return $value !== null && preg_match('/^"(?:[\x20\x21\x23-\x5b\x5d-\x7e]|\\\\["\\\\])*"$/D', $value) === 1 ? $value : null;
     }
 
     /**
@@ -124,7 +124,7 @@ final class MessageSignatures
             if ($hash === null || !\in_array($algorithm, $algorithms, true)) {
                 continue;
             }
-            if (preg_match('/^:([A-Za-z0-9+\/]*={0,2}):$/', $member, $found) !== 1 || !hash_equals(hash($hash, $message->body, true), (string) base64_decode($found[1], true))) {
+            if (preg_match('/^:([A-Za-z0-9+\/]*={0,2}):$/D', $member, $found) !== 1 || !hash_equals(hash($hash, $message->body, true), (string) base64_decode($found[1], true))) {
                 return false;
             }
             ++$checked;
@@ -162,7 +162,7 @@ final class MessageSignatures
             } elseif ($char === ')') {
                 --$depth;
             } elseif ($char === ',' && $depth === 0) {
-                if (preg_match('/^\s*([a-z*][a-z0-9_.*-]*)=(.+?)\s*$/s', $member, $found) === 1) {
+                if (preg_match('/^\s*([a-z*][a-z0-9_.*-]*)=(.+?)\s*$/sD', $member, $found) === 1) {
                     $members[$found[1]] = $found[2];
                 }
                 $member = '';
@@ -182,7 +182,7 @@ final class MessageSignatures
      */
     private static function innerList(string $member): ?array
     {
-        if (preg_match('/^\(\s*((?:"[a-z0-9@_.-]+"(?:;key="[a-z*][a-z0-9_.*-]*")?\s*)*)\)((?:;[a-z*][a-z0-9_.*-]*=(?:-?\d{1,15}|"(?:[\x20\x21\x23-\x5b\x5d-\x7e]|\\\\["\\\\])*"|[A-Za-z*][A-Za-z0-9!#$%&\'*+.^_`|~:\/-]*))*)$/', $member, $found) !== 1) {
+        if (preg_match('/^\(\s*((?:"[a-z0-9@_.-]+"(?:;key="[a-z*][a-z0-9_.*-]*")?\s*)*)\)((?:;[a-z*][a-z0-9_.*-]*=(?:-?\d{1,15}|"(?:[\x20\x21\x23-\x5b\x5d-\x7e]|\\\\["\\\\])*"|[A-Za-z*][A-Za-z0-9!#$%&\'*+.^_`|~:\/-]*))*)$/D', $member, $found) !== 1) {
             return null;
         }
         preg_match_all('/"([a-z0-9@_.-]+)"(?:;key="([a-z*][a-z0-9_.*-]*)")?/', $found[1], $names, \PREG_SET_ORDER);
@@ -206,7 +206,7 @@ final class MessageSignatures
             }
             $parameters[$name] = match (true) {
                 $value[0] === '"' => stripslashes(substr($value, 1, -1)),
-                preg_match('/^-?\d+$/', $value) === 1 => (int) $value,
+                preg_match('/^-?\d+$/D', $value) === 1 => (int) $value,
                 default => $value,
             };
             $stated .= ';' . $name . '=' . $value;

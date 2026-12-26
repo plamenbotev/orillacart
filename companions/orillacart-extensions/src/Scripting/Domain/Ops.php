@@ -793,7 +793,7 @@ final class Ops
     public static function regex(\Closure $run, mixed $pattern, string $subject, bool $first = false): mixed
     {
         $written = self::text($pattern);
-        if (preg_match('~^/(.*)/([imsxu]*)$~s', $written, $parts) !== 1 || \strlen($written) > 1000) {
+        if (preg_match('~^/(.*)/([imsxu]*)$~sD', $written, $parts) !== 1 || \strlen($written) > 1000) {
             throw new ScriptError(\sprintf('A pattern is written "/…/" with the flags i, m, s, x, at most 1000 characters, not %s', mb_strimwidth($written, 0, 60, '…')));
         }
         $php = '/' . $parts[1] . '/' . str_replace('u', '', $parts[2]) . 'u';
@@ -2046,7 +2046,7 @@ final class Ops
         if (\is_float($value) && $value === floor($value) && abs($value) < PHP_INT_MAX) {
             return (int) $value;
         }
-        if (\is_string($value) && preg_match('/^\s*-?\d{1,18}\s*$/', $value) === 1) {
+        if (\is_string($value) && preg_match('/^\s*-?\d{1,18}\s*$/D', $value) === 1) {
             return (int) $value;
         }
 

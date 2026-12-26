@@ -308,7 +308,7 @@ final readonly class McpServer
     /** A header value, decoded when it uses the base64 sentinel: =?base64?…?=. */
     private static function decoded(string $value): ?string
     {
-        if (preg_match('/^=\?base64\?([A-Za-z0-9+\/=]*)\?=$/', $value, $match) === 1) {
+        if (preg_match('/^=\?base64\?([A-Za-z0-9+\/=]*)\?=$/D', $value, $match) === 1) {
             $decoded = base64_decode($match[1], true);
 
             return $decoded === false ? null : $decoded;

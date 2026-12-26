@@ -16,7 +16,7 @@ final readonly class ZoneShipping
     public const string FREE_ABOVE = 'free_above';
     public const string BY_WEIGHT = 'weight';
     public const string NONE = 'none';
-    private const string AMOUNT = '/^\d{1,11}(\.\d{1,4})?$/';
+    private const string AMOUNT = '/^\d{1,11}(\.\d{1,4})?$/D';
 
     /**
      * @param list<WeightPrice> $weights

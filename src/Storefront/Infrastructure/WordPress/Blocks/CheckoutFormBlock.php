@@ -129,7 +129,7 @@ final readonly class CheckoutFormBlock implements HoldsBlocks
         if (\is_string($confirming)) {
             $token = sanitize_text_field(wp_unslash($confirming));
 
-            return $this->templates->render('storefront/email-confirmation.html.twig', ['token' => preg_match('/^' . EmailConfirmations::PATTERN . '$/', $token) === 1 ? $token : '']);
+            return $this->templates->render('storefront/email-confirmation.html.twig', ['token' => preg_match('/^' . EmailConfirmations::PATTERN . '$/D', $token) === 1 ? $token : '']);
         }
 
         if ($this->settings->current()->catalogOnly) {
@@ -255,9 +255,9 @@ final readonly class CheckoutFormBlock implements HoldsBlocks
             self::postcode($shippingCountry === null ? 'billing_postcode' : 'shipping_postcode'),
             \is_string($_GET['pickup_point'] ?? null) ? mb_substr(sanitize_text_field(wp_unslash($_GET['pickup_point'])), 0, 64) : null,
             \is_string($_GET['vat_number'] ?? null) ? mb_substr(sanitize_text_field(wp_unslash($_GET['vat_number'])), 0, 20) : null,
-            \is_string($_GET['payment'] ?? null) && preg_match('/^[a-z][a-z0-9_]{0,39}$/', $_GET['payment']) === 1 ? $_GET['payment'] : null,
-            \is_string($_GET['delivery_date'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['delivery_date']) === 1 ? $_GET['delivery_date'] : null,
-            \is_string($_GET['delivery_slot'] ?? null) && preg_match('/^[a-z0-9][a-z0-9-]{0,39}$/', $_GET['delivery_slot']) === 1 ? $_GET['delivery_slot'] : null,
+            \is_string($_GET['payment'] ?? null) && preg_match('/^[a-z][a-z0-9_]{0,39}$/D', $_GET['payment']) === 1 ? $_GET['payment'] : null,
+            \is_string($_GET['delivery_date'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/D', $_GET['delivery_date']) === 1 ? $_GET['delivery_date'] : null,
+            \is_string($_GET['delivery_slot'] ?? null) && preg_match('/^[a-z0-9][a-z0-9-]{0,39}$/D', $_GET['delivery_slot']) === 1 ? $_GET['delivery_slot'] : null,
             self::postcode('billing_postcode'),
             self::city($shippingCountry === null ? 'billing_city' : 'shipping_city'),
             self::city('billing_city'),
@@ -275,7 +275,7 @@ final readonly class CheckoutFormBlock implements HoldsBlocks
     {
         $fields = [];
         foreach (\is_array($_GET['fields'] ?? null) ? $_GET['fields'] : [] as $id => $answer) {
-            if (!\is_string($id) || preg_match('/^[A-Za-z0-9_-]{1,64}$/', $id) !== 1 || !\is_string($answer) || $answer === '' || \count($fields) >= 100) {
+            if (!\is_string($id) || preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $id) !== 1 || !\is_string($answer) || $answer === '' || \count($fields) >= 100) {
                 continue;
             }
             $fields[$id] = mb_substr(sanitize_text_field(wp_unslash($answer)), 0, 2000);
@@ -295,13 +295,13 @@ final readonly class CheckoutFormBlock implements HoldsBlocks
     {
         $value = $_GET[$name] ?? null;
 
-        return \is_string($value) && preg_match('/^[A-Za-z0-9 -]{1,20}$/', $value) === 1 ? $value : null;
+        return \is_string($value) && preg_match('/^[A-Za-z0-9 -]{1,20}$/D', $value) === 1 ? $value : null;
     }
 
     private static function code(string $name, int $length): ?string
     {
         $value = $_GET[$name] ?? null;
 
-        return \is_string($value) && preg_match('/^[A-Z0-9]{1,' . $length . '}$/', $value) === 1 ? $value : null;
+        return \is_string($value) && preg_match('/^[A-Z0-9]{1,' . $length . '}$/D', $value) === 1 ? $value : null;
     }
 }

@@ -62,7 +62,7 @@ final readonly class ExtensionPriceChanges
             );
             $ask = fn(): ?array => $this->asked($adjuster, $query);
             foreach (($request->answers === null ? $ask() : $request->answers->addOn($adjuster->id(), $query, $ask)) ?? [] as $adjustment) {
-                if (!$adjustment instanceof Adjustment || preg_match('/^-?\d{1,11}(\.\d{1,4})?$/', $adjustment->amount) !== 1 || ($adjustment->line !== null && !isset($lines[$adjustment->line])) || trim($adjustment->label) === '') {
+                if (!$adjustment instanceof Adjustment || preg_match('/^-?\d{1,11}(\.\d{1,4})?$/D', $adjustment->amount) !== 1 || ($adjustment->line !== null && !isset($lines[$adjustment->line])) || trim($adjustment->label) === '') {
                     $this->logger->error('The order adjuster {adjuster} answered an adjustment that cannot be; it is left out.', ['adjuster' => $adjuster->id()]);
                     continue;
                 }

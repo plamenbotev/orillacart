@@ -78,7 +78,7 @@ class PaymentMethod
      */
     public function __construct(string $gateway, string $name, bool $active = false, int $position = 0, array $countries = [], string $instructions = '', string $receiptNote = '', array $settings = [])
     {
-        if (preg_match('/^[a-z][a-z0-9_]{0,39}$/', $gateway) !== 1) {
+        if (preg_match('/^[a-z][a-z0-9_]{0,39}$/D', $gateway) !== 1) {
             throw new \InvalidArgumentException(\sprintf('"%s" is not a gateway id.', $gateway));
         }
         $this->gateway = $gateway;
@@ -96,7 +96,7 @@ class PaymentMethod
             throw new PaymentRuleViolation('A payment method needs a name of up to %d characters.', 'orillacart_invalid_payment_method_name', values: [self::MAX_NAME_LENGTH]);
         }
         foreach ($countries as $country) {
-            if (preg_match('/^[A-Z]{2}$/', $country) !== 1) {
+            if (preg_match('/^[A-Z]{2}$/D', $country) !== 1) {
                 throw new PaymentRuleViolation('"%s" is not a country code.', 'orillacart_invalid_country', values: [$country]);
             }
         }
@@ -191,7 +191,7 @@ class PaymentMethod
         if ($fixed->isNegative()) {
             throw new PaymentRuleViolation('A fee cannot be less than nothing.', 'orillacart_invalid_payment_fee');
         }
-        if (preg_match('/^\d{1,3}(\.\d{1,4})?$/', $percent) !== 1 || (float) $percent > 100) {
+        if (preg_match('/^\d{1,3}(\.\d{1,4})?$/D', $percent) !== 1 || (float) $percent > 100) {
             throw new PaymentRuleViolation('A fee\'s percentage is from 0 to 100, with up to four decimals.', 'orillacart_invalid_payment_fee');
         }
         $label = trim($label);

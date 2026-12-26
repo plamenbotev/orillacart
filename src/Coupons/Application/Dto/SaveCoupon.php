@@ -15,7 +15,7 @@ use Symfony\Component\Validator\Constraints as Assert;
  */
 final readonly class SaveCoupon
 {
-    public const string AMOUNT = '/^\d{1,11}(\.\d{1,4})?$/';
+    public const string AMOUNT = '/^\d{1,11}(\.\d{1,4})?$/D';
     public const string AMOUNT_MESSAGE = 'Use an amount with up to four decimals, such as 19.90.';
 
     /**

@@ -111,7 +111,8 @@ Most bugs found in this code were a rule written out again, or a safeguard one p
   them optional (a PHPStan rule); more is a request object with named constructors. Some calls have one owner
   (`wp_mail`, `get_the_title`, `set_role`, the default zone, `set_transient` through `Transients::keep()`, which
   refuses 0 seconds): PHPStan refuses them elsewhere. A currency code is checked only by `Currency::isCode()`; a
-  pattern's `$` lets a trailing line break through, so anchor with `\z` or the `D` modifier.
+  pattern's `$` lets a trailing line break through, so anchor with `\z` or the `D` modifier (a PHPStan
+  rule).
 - **Nothing leaves inside a transaction.** Mail sent in one is queued with it; an outbound request in one is a
   broken contract. Ask a provider before the transaction that records its answer, or after it. A provider's
   failure is a refusal only when it says so (`RefundRefused`, `ShipmentRefused`); any other is an unknown outcome

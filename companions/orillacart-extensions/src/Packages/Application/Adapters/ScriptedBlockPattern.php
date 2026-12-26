@@ -39,7 +39,7 @@ final class ScriptedBlockPattern extends ScriptedProvider implements BlockPatter
     {
         $categories = $this->declaration['props']['categories'] ?? null;
 
-        return \is_array($categories) ? array_values(array_filter($categories, static fn(mixed $category): bool => \is_string($category) && preg_match('/^[a-z][a-z0-9-]{0,39}$/', $category) === 1)) : [];
+        return \is_array($categories) ? array_values(array_filter($categories, static fn(mixed $category): bool => \is_string($category) && preg_match('/^[a-z][a-z0-9-]{0,39}$/D', $category) === 1)) : [];
     }
 
     public function content(): string

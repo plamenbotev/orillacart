@@ -273,7 +273,7 @@ final class ProductParts
             return '';
         }
         $token = $_GET[ReviewLinks::QUERY] ?? null;
-        $token = \is_string($token) && preg_match('/^' . ReviewTokens::PATTERN . '$/', $token) === 1 ? $token : null;
+        $token = \is_string($token) && preg_match('/^' . ReviewTokens::PATTERN . '$/D', $token) === 1 ? $token : null;
         $invitation = $this->reviews->invitation($id, $this->shopper->customerId(), $token);
         $number = $_GET['review-page'] ?? '1';
         $page = $this->reviews->page($id, \is_string($number) && ctype_digit($number) ? (int) $number : 1);

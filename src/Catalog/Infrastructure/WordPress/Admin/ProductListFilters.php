@@ -46,7 +46,7 @@ final class ProductListFilters
     /** What the product's content misses, not its commerce details. */
     private const string NO_PICTURE = 'picture';
     private const string NO_CATEGORY = 'category';
-    private const string PRICE = '/^\d{1,11}(\.\d{1,4})?$/';
+    private const string PRICE = '/^\d{1,11}(\.\d{1,4})?$/D';
 
     public function __construct(
         private readonly ProductFinder $finder,

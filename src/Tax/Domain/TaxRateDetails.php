@@ -43,10 +43,10 @@ final readonly class TaxRateDetails
         /** Charged on shipping too; some US states leave shipping untaxed. */
         public bool $shipping = true,
     ) {
-        if (preg_match('/^[A-Z]{2}$/', $country) !== 1) {
+        if (preg_match('/^[A-Z]{2}$/D', $country) !== 1) {
             throw new RuleViolation('"%s" is not a country code.', 'orillacart_invalid_country', values: [$country]);
         }
-        if ($state !== null && preg_match('/^[A-Z0-9]{1,3}$/', $state) !== 1) {
+        if ($state !== null && preg_match('/^[A-Z0-9]{1,3}$/D', $state) !== 1) {
             throw new RuleViolation('"%s" is not a state code.', 'orillacart_invalid_state', values: [$state]);
         }
         if (mb_strlen($name) > self::MAX_NAME_LENGTH) {
@@ -55,7 +55,7 @@ final readonly class TaxRateDetails
         if ($priority < 0) {
             throw new RuleViolation('The priority cannot be negative.', 'orillacart_invalid_priority');
         }
-        if ($code !== null && preg_match('/^[A-Za-z0-9._-]{1,40}$/', $code) !== 1) {
+        if ($code !== null && preg_match('/^[A-Za-z0-9._-]{1,40}$/D', $code) !== 1) {
             throw new RuleViolation('A tax code has 1 to 40 letters, digits, dots, dashes or underscores.', 'orillacart_invalid_tax_code');
         }
         if (\count($postcodes) > self::MAX_POSTCODES) {

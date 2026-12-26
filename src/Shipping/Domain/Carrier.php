@@ -184,7 +184,7 @@ class Carrier
      */
     public function useMethod(?string $method, array $settings = [], bool $taxable = true, ?int $taxGroupId = null): void
     {
-        if ($method !== null && preg_match('/^[a-z][a-z0-9_]{0,39}$/', $method) !== 1) {
+        if ($method !== null && preg_match('/^[a-z][a-z0-9_]{0,39}$/D', $method) !== 1) {
             throw new ShippingRuleViolation('"%s" is not a shipping method.', 'orillacart_unknown_shipping_method', values: [$method]);
         }
         $this->method = $method;

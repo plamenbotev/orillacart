@@ -27,7 +27,7 @@ final readonly class NexusThresholds
             throw new RuleViolation('There are not that many states.', 'orillacart_invalid_nexus_threshold');
         }
         foreach (array_keys($states) as $state) {
-            if (preg_match('/^[A-Z]{2}$/', (string) $state) !== 1) {
+            if (preg_match('/^[A-Z]{2}$/D', (string) $state) !== 1) {
                 throw new RuleViolation('"%s" is not a state code, such as TX.', 'orillacart_invalid_region', values: [$state]);
             }
         }

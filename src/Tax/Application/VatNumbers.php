@@ -88,7 +88,7 @@ final readonly class VatNumbers
         }
         $prefix = $northernIreland ? NorthernIreland::VIES_PREFIX : (self::PREFIXES[$billingCountry] ?? $billingCountry);
         $number = self::withoutPrefix($entered, $prefix, $billingCountry);
-        if (preg_match('/^[0-9A-Z]{2,12}$/', $number) !== 1) {
+        if (preg_match('/^[0-9A-Z]{2,12}$/D', $number) !== 1) {
             return new ReverseCharge(false, $entered, 'This is not a VAT number of the billing country, so VAT is charged.');
         }
         $shopCountry = $this->shop->current()->shopCountry;
@@ -168,7 +168,7 @@ final readonly class VatNumbers
         }
         $prefix = $northernIreland ? NorthernIreland::VIES_PREFIX : (self::PREFIXES[$country] ?? $country);
         $number = self::withoutPrefix($typed, $prefix, $country);
-        if (preg_match('/^[0-9A-Z]{2,12}$/', $number) !== 1) {
+        if (preg_match('/^[0-9A-Z]{2,12}$/D', $number) !== 1) {
             return new VatCheck(VatCheck::INVALID, $typed);
         }
 

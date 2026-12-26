@@ -63,7 +63,7 @@ final readonly class EmailConfirmations
      */
     public function confirm(#[\SensitiveParameter] string $token): void
     {
-        $parts = preg_match('/^' . self::PATTERN . '$/', $token) === 1 ? explode('.', $token) : [];
+        $parts = preg_match('/^' . self::PATTERN . '$/D', $token) === 1 ? explode('.', $token) : [];
         $askedAt = (int) ($parts[0] ?? 0);
         $age = $this->clock->now()->getTimestamp() - $askedAt;
         if (\count($parts) !== 3 || $age < 0 || $age > self::VALID_HOURS * 3600 || !$this->signatures->verify(self::SIGNATURE, "{$parts[1]}|{$askedAt}", $parts[2])) {

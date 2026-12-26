@@ -20,10 +20,10 @@ final class AmountText
     public static function read(string $text): ?string
     {
         $text = trim($text);
-        if (preg_match('/^\d+(\.\d+)?$/', $text) === 1) {
+        if (preg_match('/^\d+(\.\d+)?$/D', $text) === 1) {
             return $text;
         }
-        if (preg_match('/^(\d+),(\d{1,2}|\d{4})$/', $text, $match) === 1) {
+        if (preg_match('/^(\d+),(\d{1,2}|\d{4})$/D', $text, $match) === 1) {
             return "{$match[1]}.{$match[2]}";
         }
 
@@ -35,6 +35,6 @@ final class AmountText
      */
     public static function ambiguous(string $text): bool
     {
-        return preg_match('/^\d{1,3}(,\d{3})+$/', trim($text)) === 1;
+        return preg_match('/^\d{1,3}(,\d{3})+$/D', trim($text)) === 1;
     }
 }

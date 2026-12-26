@@ -31,7 +31,7 @@ final readonly class WithdrawalHandles
      */
     public static function token(string $presented, #[\SensitiveParameter] ?string $kept): ?string
     {
-        if (preg_match('/^kept-\d{1,18}$/', $presented) !== 1) {
+        if (preg_match('/^kept-\d{1,18}$/D', $presented) !== 1) {
             return $presented;
         }
 

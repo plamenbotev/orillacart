@@ -64,7 +64,7 @@ final readonly class WebServerFileDelivery implements FileDelivery, LifecycleLis
      */
     public function probe(#[\SensitiveParameter] string $token): ?string
     {
-        $probe = preg_match('/^[a-f0-9]{32}$/', $token) === 1 ? get_transient(self::PROBE_TRANSIENT . $token) : false;
+        $probe = preg_match('/^[a-f0-9]{32}$/D', $token) === 1 ? get_transient(self::PROBE_TRANSIENT . $token) : false;
         if (!\is_array($probe) || !\is_string($probe['method'] ?? null) || !\is_string($probe['prefix'] ?? null) || !\is_string($probe['key'] ?? null)) {
             return null;
         }

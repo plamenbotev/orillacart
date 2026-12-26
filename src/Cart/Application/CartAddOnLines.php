@@ -67,7 +67,7 @@ final readonly class CartAddOnLines
             foreach ($items as $item) {
                 if ($item instanceof KeptCharge) {
                     $label = trim($item->label);
-                    if ($label !== '' && mb_strlen($label) <= 100 && $item->quantity >= 1 && $item->quantity <= Cart::MAX_QUANTITY && preg_match('/^\d{1,11}(\.\d{1,' . Money::DECIMALS . '})?$/', $item->amount) === 1 && !Money::of($item->amount)->isZero()) {
+                    if ($label !== '' && mb_strlen($label) <= 100 && $item->quantity >= 1 && $item->quantity <= Cart::MAX_QUANTITY && preg_match('/^\d{1,11}(\.\d{1,' . Money::DECIMALS . '})?$/D', $item->amount) === 1 && !Money::of($item->amount)->isZero()) {
                         $charges[] = ['label' => $label, 'amount' => Money::of($item->amount), 'quantity' => $item->quantity, 'taxable' => $item->taxable, 'taxGroupId' => $item->taxGroupId, 'forProductIds' => array_values(array_filter($item->forProductIds, \is_int(...)))];
                     } else {
                         $this->logger->error('The cart line type {type} kept a charge "{label}: {amount}" that is not a label of up to 100 characters, an amount and a quantity; it is left out.', ['type' => $type->id(), 'label' => $item->label, 'amount' => $item->amount]);

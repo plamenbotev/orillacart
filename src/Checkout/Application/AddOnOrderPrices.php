@@ -19,7 +19,7 @@ final readonly class AddOnOrderPrices implements OrderPrices
 
     public function adjust(int $number, string $source, string $label, string $amount, ?int $line = null, string $reason = ''): void
     {
-        if (preg_match('/^[a-z][a-z0-9_]{0,39}$/', $source) !== 1 || preg_match('/^-?\d{1,11}(\.\d{1,4})?$/', $amount) !== 1 || trim($label) === '') {
+        if (preg_match('/^[a-z][a-z0-9_]{0,39}$/D', $source) !== 1 || preg_match('/^-?\d{1,11}(\.\d{1,4})?$/D', $amount) !== 1 || trim($label) === '') {
             throw new \InvalidArgumentException('A change to an order\'s price needs the add-on\'s id, a label and an amount such as -5.00.');
         }
         try {

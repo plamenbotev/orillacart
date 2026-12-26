@@ -49,7 +49,7 @@ final readonly class Records
         if ($data !== null && !isset(self::SHOWN_AT[$path])) {
             return ['name' => str_contains($path, '{') ? self::named($data) : null, 'of' => null, 'data' => $data];
         }
-        if (preg_match('#^(.*)/([^/{}]+)/\{([^}]+)\}$#', $path, $found) !== 1) {
+        if (preg_match('#^(.*)/([^/{}]+)/\{([^}]+)\}$#D', $path, $found) !== 1) {
             if ($data !== null) {
                 return ['name' => null, 'of' => null, 'data' => $data];
             }

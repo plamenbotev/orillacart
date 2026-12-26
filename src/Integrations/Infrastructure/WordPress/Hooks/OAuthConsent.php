@@ -88,7 +88,7 @@ final class OAuthConsent
         $named = (string) wp_parse_url($request->redirectUri, \PHP_URL_HOST);
         $plain = \function_exists('idn_to_ascii') ? idn_to_ascii($named) : false;
         $host = \in_array($scheme, ['https', 'http'], true) && $named !== ''
-            ? (\is_string($plain) && $plain !== '' ? $plain : (preg_match('/^[\x21-\x7e]+$/', $named) === 1 ? $named : rawurlencode($named)))
+            ? (\is_string($plain) && $plain !== '' ? $plain : (preg_match('/^[\x21-\x7e]+$/D', $named) === 1 ? $named : rawurlencode($named)))
             : $scheme . '://';
         printf('<h1>%s</h1>', esc_html(\sprintf(/* translators: %s: an app's name */ __('Connect %s to your shop', 'orillacart'), $request->client->name)));
         // An app names itself: the name is its own word. One that registered here is unverified; one identified
