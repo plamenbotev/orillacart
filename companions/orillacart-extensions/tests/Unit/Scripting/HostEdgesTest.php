@@ -216,6 +216,19 @@ final class HostEdgesTest extends TestCase
         $finding === '' ? self::assertSame('', $findings) : self::assertStringContainsString($finding, $findings);
     }
 
+    /** One that names nobody is given nobody: a wrong word is said to be wrong, and no permission is asked for it. */
+    #[TestWith(['on person_erased never'])]
+    #[TestWith(['on person_erased'])]
+    #[TestWith(['on person_erased fn() { return true }'])]
+    public function testAWrongWordForNothingAsksForNoPermission(string $declaration): void
+    {
+        $catalog = HostCatalog::of(new Builtins()->functions());
+        $findings = array_map(static fn(Finding $found): string => $found->message, new Scripts(new Compiler($catalog, new ExtensionDeclarations()), $catalog, new InMemoryScriptStore())->compile("extension \"x\" { name: \"X\" }\n{$declaration}\n", 'word_' . md5($declaration))->findings);
+
+        self::assertCount(1, $findings, implode("\n", $findings));
+        self::assertStringContainsString('says on person_erased nothing', $findings[0]);
+    }
+
     public function testAHandlerGivenNoOneAsksForNothing(): void
     {
         $catalog = HostCatalog::of(new Builtins()->functions());
