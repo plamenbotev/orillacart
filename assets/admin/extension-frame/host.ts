@@ -6,7 +6,13 @@
 import apiFetch from '@wordpress/api-fetch';
 import { __, sprintf } from '@wordpress/i18n';
 
-import { attach as answered, failuresOf, notOwn, ownCall } from './channel';
+import {
+	attach as answered,
+	failuresOf,
+	notOwn,
+	ownCall,
+	pageAddress,
+} from './channel';
 import type { ApiResult, FrameMessage, MediaItem, Violation } from './protocol';
 import { copy, leave, outside, save } from './reach';
 
@@ -29,22 +35,21 @@ export type Frame = {
 };
 
 /**
- * Whether a URL is a screen of this site's admin.
+ * A screen of this site's admin as the shop opens it, written anew; null for any other address.
  *
  * @param url   The address the frame asked to open.
  * @param admin The admin's address.
  */
-export function isAdminUrl( url: string, admin: string ): boolean {
+export function adminUrl( url: string, admin: string ): string | null {
 	try {
 		const target = new URL( url, admin );
 		const root = new URL( admin );
-		return (
-			( target.protocol === 'https:' || target.protocol === 'http:' ) &&
-			target.origin === root.origin &&
+		return target.origin === root.origin &&
 			target.pathname.startsWith( root.pathname )
-		);
+			? pageAddress( target )
+			: null;
 	} catch {
-		return false;
+		return null;
 	}
 }
 
@@ -213,7 +218,8 @@ async function answer(
 				 ).orillacartFrames?.admin ??
 				`${ window.location.origin }/wp-admin/`;
 			const url = String( message.payload?.url ?? '' );
-			if ( ! isAdminUrl( url, admin ) ) {
+			const screen = adminUrl( url, admin );
+			if ( screen === null ) {
 				const elsewhere = outside( url );
 				if ( elsewhere === null ) {
 					throw new Error(
@@ -223,7 +229,7 @@ async function answer(
 				leave( elsewhere, frame.name || frame.extension );
 				return null;
 			}
-			window.location.assign( new URL( url, admin ).toString() );
+			window.location.assign( screen );
 			return null;
 		}
 		case 'media':

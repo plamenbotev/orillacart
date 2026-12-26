@@ -64,7 +64,15 @@ final readonly class ShippingFunctions implements HostNamespace
      */
     private function tracking(Context $c, ?string $url): ?string
     {
-        if ($url === null || $url === '' || $this->targets->sameSite($url) !== null || Grant::leadsTo($url, [...$c->grant->hosts, ...Grant::embedsIn($c->grant->permissions)])) {
+        if ($url === null || $url === '') {
+            return $url;
+        }
+        // The address as it was checked: a browser may read the one given another way.
+        $same = $this->targets->sameSite($url);
+        if ($same !== null) {
+            return $same;
+        }
+        if (Grant::leadsTo($url, [...$c->grant->hosts, ...Grant::embedsIn($c->grant->permissions)])) {
             return $url;
         }
         $c->logged('warn', \sprintf('The tracking link is left out: %s is of no host declared in needs.http or needs.embed', mb_substr($url, 0, 200)));

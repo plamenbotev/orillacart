@@ -57,7 +57,7 @@ final readonly class Setting
         public ?array $goesWith = null,
         public array $fields = [],
     ) {
-        if (preg_match('/^[a-z][a-z0-9_]{0,39}$/', $key) !== 1) {
+        if (preg_match('/^[a-z][a-z0-9_]{0,39}$/D', $key) !== 1) {
             throw new \InvalidArgumentException(\sprintf('"%s" is not a setting key: lowercase letters, digits and underscores.', $key));
         }
         if (!\in_array($type, [self::TEXT, self::SECRET, self::BOOLEAN, self::NUMBER, self::CHOICE, ...self::BLOCK_TYPES], true)) {
@@ -81,7 +81,7 @@ final readonly class Setting
             throw new \InvalidArgumentException(\sprintf('Only a secret says what it goes with, not the setting "%s".', $key));
         }
         foreach ($goesWith ?? [] as $other) {
-            if (!\is_string($other) || preg_match('/^[a-z][a-z0-9_]{0,39}$/', $other) !== 1 || $other === $key) {
+            if (!\is_string($other) || preg_match('/^[a-z][a-z0-9_]{0,39}$/D', $other) !== 1 || $other === $key) {
                 throw new \InvalidArgumentException(\sprintf('The secret "%s" goes with settings named by their keys.', $key));
             }
         }

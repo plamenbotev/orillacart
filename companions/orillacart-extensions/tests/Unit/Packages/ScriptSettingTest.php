@@ -30,6 +30,7 @@ final class ScriptSettingTest extends TestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "sync" { name: "Sync", needs: { } }
+        on person_erased fn() { return "nothing" }
         settings {
           api_key: secret { label: "API key", required: true }
           shop_name: text { label: "Shop name", required: true }
@@ -42,10 +43,10 @@ final class ScriptSettingTest extends TestCase
     {
         [$service, $packages] = $this->service();
         $service->install(new InstallPackage('sync', 'Sync', ['main.ocs' => self::SCRIPT]));
-        $service->enable('sync', new EnablePackage([]));
+        $service->enable('sync', new EnablePackage($service->package('sync')->filesDigest ?? '', []));
         $package = $packages->find('sync');
         self::assertNotNull($package);
-        $package->changeSettings(['api_key' => 'k-123', 'shop_name' => '', 'last_sync' => ''], new \DateTimeImmutable('2026-12-19'));
+        $package->changeSettings(['api_key' => 'k-123', 'shop_name' => '', 'last_sync' => ''], ['api_key'], new \DateTimeImmutable('2026-12-19'));
         $packages->save($package);
 
         $service->setSetting('sync', 'last_sync', '2026-12-19T12:00:00+02:00');
@@ -57,7 +58,7 @@ final class ScriptSettingTest extends TestCase
     {
         [$service] = $this->service();
         $service->install(new InstallPackage('sync', 'Sync', ['main.ocs' => self::SCRIPT]));
-        $service->enable('sync', new EnablePackage([]));
+        $service->enable('sync', new EnablePackage($service->package('sync')->filesDigest ?? '', []));
 
         $this->expectException(PackageRuleViolation::class);
         $this->expectExceptionMessage('"colour" is not a setting of Sync.');
@@ -68,7 +69,7 @@ final class ScriptSettingTest extends TestCase
     {
         [$service] = $this->service();
         $service->install(new InstallPackage('sync', 'Sync', ['main.ocs' => self::SCRIPT]));
-        $service->enable('sync', new EnablePackage([]));
+        $service->enable('sync', new EnablePackage($service->package('sync')->filesDigest ?? '', []));
 
         $this->expectException(PackageRuleViolation::class);
         $this->expectExceptionMessage('"Shop name" is required.');

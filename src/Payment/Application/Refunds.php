@@ -443,7 +443,7 @@ final readonly class Refunds
 
             return;
         }
-        $amount = preg_match('/^\d{1,11}(\.\d{1,4})?$/', $outcome->amount ?? '') === 1 ? Money::of($outcome->amount ?? '0') : Money::zero();
+        $amount = preg_match('/^\d{1,11}(\.\d{1,4})?$/D', $outcome->amount ?? '') === 1 ? Money::of($outcome->amount ?? '0') : Money::zero();
         if ($this->isSurplus($payment)) {
             $this->surplusGivenBack($payment, $amount, $refundId);
 

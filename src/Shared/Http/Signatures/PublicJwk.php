@@ -98,7 +98,7 @@ final class PublicJwk
         $pairs = [];
         foreach ($members as $member) {
             $value = $jwk[$member] ?? null;
-            if (!\is_string($value) || preg_match('/^[A-Za-z0-9_-]{1,200}$/', $value) !== 1) {
+            if (!\is_string($value) || preg_match('/^[A-Za-z0-9_-]{1,200}$/D', $value) !== 1) {
                 return null;
             }
             $pairs[] = '"' . $member . '":"' . $value . '"';
@@ -110,7 +110,7 @@ final class PublicJwk
     /** A JWK member's bytes (base64url, unpadded), or null. */
     private static function bytes(mixed $member): ?string
     {
-        if (!\is_string($member) || preg_match('/^[A-Za-z0-9_-]{1,200}$/', $member) !== 1) {
+        if (!\is_string($member) || preg_match('/^[A-Za-z0-9_-]{1,200}$/D', $member) !== 1) {
             return null;
         }
         $decoded = base64_decode(strtr($member, '-_', '+/'), true);

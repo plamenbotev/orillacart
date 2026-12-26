@@ -38,7 +38,7 @@ final class HeldPaymentSettingsTest extends TestCase
         $shop = new TestShop(gateways: [$this->gateway('acme:first')]);
         $shop->paymentMethods->update('payfast', new SavePaymentMethod('PayFast', true, settings: ['key' => 'sk_live_1']));
         $shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));
-        $forgets = new AddOnSavedSettings($shop->paymentMethods, $shop->carriers, $shop->transactions);
+        $forgets = new AddOnSavedSettings($shop->paymentMethods, $shop->carriers, $shop->newsletter, $shop->transactions);
 
         $forgets->forget('acme:second');
         self::assertTrue($shop->paymentMethods->show('payfast')->active);

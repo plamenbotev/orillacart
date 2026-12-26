@@ -80,7 +80,7 @@ final readonly class Tool
         public ?string $unasked = null,
         public ?string $area = null,
     ) {
-        if ($area !== null && preg_match('/^[A-Z][A-Za-z]{0,99}$/', $area) !== 1) {
+        if ($area !== null && preg_match('/^[A-Z][A-Za-z]{0,99}$/D', $area) !== 1) {
             throw new \InvalidArgumentException(\sprintf('Tool area "%s" must be one word, as a module is named.', $area));
         }
         if ($risk !== null && $risk !== self::CODE && !\in_array($risk, self::RISKS, true)) {
@@ -92,7 +92,7 @@ final readonly class Tool
         if ($unasked !== null && $risk !== null) {
             throw new \InvalidArgumentException(\sprintf('A tool either risks "%s" or runs unasked, not both.', $risk));
         }
-        if ($name !== null && preg_match('/^[a-z][a-z0-9_]{0,63}$/', $name) !== 1) {
+        if ($name !== null && preg_match('/^[a-z][a-z0-9_]{0,63}$/D', $name) !== 1) {
             throw new \InvalidArgumentException(\sprintf('Tool name "%s" must be lower-case letters, digits and underscores.', $name));
         }
     }

@@ -528,7 +528,7 @@ final readonly class OrderPricing
                 $needsShipping ? $shipping?->country : $billing?->country,
                 $customerId,
                 $settings->currency,
-            ), $taxAt, $billing, $needsShipping ? $goodsReverse : $reverseCharge, $currency, $import, $decimals, $exempt, $asked, $shopFees, $request->charges, $feeLines);
+            ), $taxAt, $billing, $needsShipping ? $goodsReverse : $reverseCharge, $currency, $import, $decimals, $exempt, $asked, $shopFees, $request->charges, $feeLines, $request->answers);
             if (!$inclusive && !$allReverse) {
                 $this->provideTaxes($bill, $asked, $taxAt ?? $billing, $currency, $customerId, $exemption, $request);
             }
@@ -545,10 +545,11 @@ final readonly class OrderPricing
      * @param list<string> $shopFees the fees' labels in the shop's own language, in the bill's order
      * @param list<Charge> $charges
      * @param list<FeeLine> $feeLines what each of the bill's fees is, in its order
+     * @param OutsideAnswers|null $answers what the add-ons' fees answered, for an order priced twice
      */
-    private function charge(Bill $bill, FeeQuery $query, ?TaxAddress $shipping, ?TaxAddress $billing, bool $reverseCharge, string $currency, ImportDecision $import, int $decimals, bool $exempt = false, array &$asked = [], array &$shopFees = [], array $charges = [], array &$feeLines = []): void
+    private function charge(Bill $bill, FeeQuery $query, ?TaxAddress $shipping, ?TaxAddress $billing, bool $reverseCharge, string $currency, ImportDecision $import, int $decimals, bool $exempt = false, array &$asked = [], array &$shopFees = [], array $charges = [], array &$feeLines = [], ?OutsideAnswers $answers = null): void
     {
-        foreach ($this->fees->of($query) as $fee) {
+        foreach ($this->fees->of($query, $answers) as $fee) {
             // Under an import scheme the fees go with the goods, as the shipping does: the destination's tax, or none.
             $taxed = $fee['taxable'] && !$reverseCharge && (!$import->applies() || $import->charges);
             $taxes = $taxed ? $this->taxes($fee['tax_group_id'], $shipping, $billing, $exempt, atShipping: $import->applies()) : [];

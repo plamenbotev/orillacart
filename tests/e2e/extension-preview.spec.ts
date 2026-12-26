@@ -9,6 +9,7 @@ import { remove } from './shop';
 const FILES = {
 	'main.ocs': `
 extension "looked" { name: "Looked at", version: "1.1", needs: { assets: serve } }
+on person_erased fn() { return "nothing" }
 site_block "tiles" {
   title: "Tiles", template: "tiles.html", assets: ["tiles.css", "tiles.js"]
   settings: { count: number { label: "Count" } }

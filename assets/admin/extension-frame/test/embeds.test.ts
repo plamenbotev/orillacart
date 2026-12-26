@@ -55,6 +55,8 @@ it( "never shows the shop's own site", () => {
 			window.location.hostname,
 		] )
 	).toBeNull();
+	placing( element, [ ...HOSTS, window.location.hostname ] ).take( [ FILM ] );
+	expect( others()[ 0 ]?.srcdoc ).toBe( around( FILM.src, 'Film', HOSTS ) );
 } );
 
 it( 'places the film where the frame says, and cuts off what reaches past it', () => {
@@ -103,6 +105,13 @@ it( 'lets only a site granted so send forms and open windows', () => {
 			)
 		)
 	).toEqual( [ false, true ] );
+	expect( others()[ 0 ]?.srcdoc ).toContain(
+		'frame-src https://player.example https://book.example"'
+	);
+	// Sent on to a site without the right, the frame would keep it.
+	expect( others()[ 1 ]?.srcdoc ).toContain(
+		'frame-src https://book.example"'
+	);
 } );
 
 it( 'moves a film without loading it again, hides it, and takes it away', () => {

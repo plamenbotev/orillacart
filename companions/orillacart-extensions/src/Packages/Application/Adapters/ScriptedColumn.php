@@ -24,7 +24,7 @@ final class ScriptedColumn extends ScriptedProvider implements OrderColumn, Prod
     public function value(OrderSummary|ProductItem $row): string
     {
         try {
-            return Values::text($this->call('value', [$row instanceof OrderSummary ? Values::order($row) : Values::record($row)]));
+            return $this->call('value', [$row instanceof OrderSummary ? Values::order($row) : Values::record($row)], Values::text(...));
         } catch (HandlerFailed) {
             return '';
         }

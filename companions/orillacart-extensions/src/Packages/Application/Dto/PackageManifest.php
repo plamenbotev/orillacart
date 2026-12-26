@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCartExtensions\Packages\Application\Dto;
 
 use OrillaCart\Extension\Setting;
+use OrillaCartExtensions\Packages\Application\KeptOfPeople;
 use OrillaCartExtensions\Scripting\Application\Program;
 use OrillaCartExtensions\Scripting\Application\RequestHeaders;
 
@@ -137,7 +138,7 @@ final readonly class PackageManifest
                 $choices[\is_int($value) ? (string) $label : $value] = (string) $label;
             }
             // A secret's `goes_with` names the settings that say where it goes; without one, every setting does.
-            $goesWith = $type === Setting::SECRET && \is_array($spec['goes_with'] ?? null) ? array_values(array_filter($spec['goes_with'], static fn(mixed $other): bool => \is_string($other) && $other !== (string) $key && preg_match('/^[a-z][a-z0-9_]{0,39}$/', $other) === 1)) : null;
+            $goesWith = $type === Setting::SECRET && \is_array($spec['goes_with'] ?? null) ? array_values(array_filter($spec['goes_with'], static fn(mixed $other): bool => \is_string($other) && $other !== (string) $key && preg_match('/^[a-z][a-z0-9_]{0,39}$/D', $other) === 1)) : null;
             $settings[] = new Setting(
                 (string) $key,
                 \is_string($spec['label'] ?? null) ? $spec['label'] : ucfirst(str_replace('_', ' ', (string) $key)),
@@ -159,6 +160,12 @@ final readonly class PackageManifest
     public function ofKind(string $kind): array
     {
         return array_values(array_filter($this->declarations, static fn(array $declaration): bool => $declaration['kind'] === $kind));
+    }
+
+    /** Whether it says what it keeps of people, or that it keeps nothing (KeptOfPeople). */
+    public function saysWhatItKeeps(): bool
+    {
+        return array_any($this->ofKind('on'), static fn(array $declaration): bool => ($declaration['words'][0] ?? null) === KeptOfPeople::EVENT && $declaration['handler'] !== null);
     }
 
     /**

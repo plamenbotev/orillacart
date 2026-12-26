@@ -26,6 +26,7 @@ add-ons' product blocks), and passes the registry. Hook it when your plugin load
 ```php
 add_action('orillacart_extensions', static function (OrillaCart\Extension\Registry $registry): void {
     $registry->paymentGateway(new Acme\Pay\AcmeGateway($registry->log()));
+    $registry->keepsNoPersonalData();
 });
 ```
 
@@ -36,6 +37,9 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   other add-ons'.
 - An add-on is taken whole or not at all: one that throws while registering is logged with where its callback is,
   and nothing its callback registered is kept; the other add-ons still register. So register everything in one callback.
+- **Every callback says what the add-on keeps of people** (version 54): `$registry->personalData(…)` with what gives it out and
+  erases it, or `$registry->keepsNoPersonalData()`. One that says neither is left out, and the log says so. See
+  [Personal data](#personal-data).
 - `$registry->shippingMethod(...)` registers a shipping method the same way; method ids are unique among
   methods. Price adjusters, cart rules, checkout fields and order actions follow (version 2).
 - `$registry->version()` is the API's version (`OrillaCart\Extension\Version`): 2 since price adjusters, cart
@@ -55,10 +59,13 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   (`Orders::search` with an `OrderQuery`); 39 since classes with attributes (`add()`);
   40 since work in the background (`jobs()`);
   46 since parts of the shop's emails (`emailPart()`);
+  50 since whether an id is registered already (`isTaken()`); 51 since objects made one at a time (`inTurn()`);
   41 since routes (`Rest\Route`) and staff rights (`staffRight()`);
   42 since being asked before a change (`Event\Asked`), the events of shipments, returns, invoices and customers,
   `CustomerSummary::$test`, screens in the Shop menu (`adminScreen()`), tables of the add-on's own (`tables()`),
-  saving together with the shop (`transactions()`) and personal data (`personalData()`).
+  saving together with the shop (`transactions()`) and personal data (`personalData()`);
+  54 since every add-on says what it keeps of people (`keepsNoPersonalData()`) and takes back jobs by all they were given
+  (`Jobs::forgetWith`).
   42 since routes with patterns, files, statuses and redirects (`Rest\Answer`), closed to API keys unless they say `keys: true`,
   made at run time (`route()`) or used by the assistant (`Assistant\Tool`, `assistantText()`).
   42 since a refusal with a code and details (`Rest\Refused`), a public route that counts its callers itself
@@ -101,6 +108,7 @@ add_action('orillacart_extensions', static function (Registry $registry): void {
     $container = new CompiledServices();              // written when the plugin is released
     $container->set(Registry::class, $registry);
     $registry->add(Appointments::class, static fn(): Appointments => $container->get(Appointments::class));
+    $registry->personalData($container->get(BookedPeople::class));
 });
 ```
 
@@ -182,6 +190,7 @@ add_action('orillacart_extensions', static function (Registry $registry): void {
     $registry->rateLimit(new RateLimit('bookings_code', times: 10, seconds: 600));
     $registry->holdsSecrets(new BookingSecrets());
     $registry->add(Bookings::class, static fn(): Bookings => new Bookings($registry->limits(), $registry->web(), $registry->secrets()));
+    $registry->keepsNoPersonalData();
 });
 
 // In Bookings: a code tried by a visitor, then the calendar's address the owner typed.
@@ -215,9 +224,12 @@ final class BookingSecrets implements OrillaCart\Extension\Security\HoldsSecrets
 }
 ```
 
-- **`savedSettings()`** forgets what the shop keeps for a gateway or courier. It is for an add-on that brings those of
-  others, as OrillaCart Extensions does: each says whose its settings are (`SettingsHolder`), the shop gives them to
-  that one alone, and `forget($holder)` removes them and switches the payment method or carrier off when that one goes.
+- **`isTaken('cartRule', $id)`** says whether an id is registered already (since version 50). The shop keeps the first part of
+  an id and leaves the next one out, with a line in the log; only a cart rule is asked all the same, as it is there to
+  refuse. It is for an add-on that registers parts others wrote.
+- **`savedSettings()`** forgets what the shop keeps for a gateway, a courier or a mailing list. It is for an add-on that brings those of
+  others, as OrillaCart Extensions does: each says whose its settings are (`SettingsHolder`), the shop gives them (a
+  mailing list its sign-ups) to that one alone, and `forget($holder)` removes them and switches the payment method, carrier or list off when that one goes.
 - **`settingRules()`** is what the shop does with a gateway's settings, for a screen of your own: `accept($fields, $saved,
   $sent, 'Acme Bookings')` gives the settings to keep, or throws `\InvalidArgumentException` with words for the person;
   a secret left empty stays, and is forgotten when where it goes changes (`goesWith`, above). `$settings->missing($fields)`
@@ -968,7 +980,8 @@ if ($registry->version() >= 15) {
 - **Check the arguments yourself**, as the schema says: the shop passes them as the model sent them. Throw
   `ToolRefused` with what to correct, and details (each field) if it helps; the model reads both. Anything else
   thrown is logged, and the model is told the tool failed.
-- **A tool that changes something** is written into the change log as the assistant's, with the key's name.
+- **A tool that changes something** is written into the change log as the assistant's, with the key's name,
+  whatever way the call ended: one that refused or failed may have changed a part before it did, and its line says so.
 - **`ToolCall`** says whom the assistant acts as (`userId`) and with which key (`keyName`).
 
 A route the add-on has already can be a tool too ([Routes](#routes)). A text the assistant should read first, such as a
@@ -1156,6 +1169,22 @@ if ($registry->version() >= 24) {
   override starts from.
 - **A template filter** reaches every storefront template, the sandboxed ones too. Its answer is escaped unless
   `isHtml()`. One named as a filter the shop has is left out, and logged.
+
+### Words in HTML you print yourself (version 49)
+
+WordPress looks for shortcodes in a page after its blocks have printed, in attributes as well. A search field that shows
+`[gallery ids=1]` as a visitor typed it runs that shortcode, though it went through `esc_attr()`. The storefront's Twig
+templates write a `[` as `&#91;` by themselves. A block that prints HTML of its own uses `Markup\PageText`:
+
+```php
+use OrillaCart\Extension\Markup\PageText;
+
+echo '<p>' . PageText::escaped($words) . '</p>';
+echo '<script type="application/json" data-mine>' . PageText::json($data) . '</script>';
+```
+
+`PageText::closed()` does the same to text WordPress has escaped (`PageText::closed(esc_html($title))`). In a template,
+data for a script is `{{ data|page_json }}`.
 
 ## Products in several languages
 
@@ -1468,6 +1497,7 @@ final class Appointments
 
 add_action('orillacart_extensions', static function (OrillaCart\Extension\Registry $registry): void {
     $registry->add(Appointments::class, static fn(): Appointments => new Appointments(new Calendar()));
+    $registry->keepsNoPersonalData();
 });
 ```
 
@@ -1524,6 +1554,7 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
         'order' => '?int',
     ]));
     $registry->add(Appointments::class, static fn(): Appointments => new Appointments($registry->events()));
+    $registry->keepsNoPersonalData();
 });
 
 // In Appointments, once the appointment is kept:
@@ -1694,7 +1725,9 @@ $registry->route(new Route('GET', '/bookings/feeds/' . $name, Access::Anyone), f
   add-on's name, the first part of the path in words ("parcel-co" is Parcel Co). It waits for their yes by its `risk:`:
   `DELETING` for a DELETE and `CHANGES` for any other change when it names none. One that needs no yes says why with
   `unasked:`. `describe:` tells the owner what one call would do; an `AssistantTool` does the same by implementing
-  `DescribesCalls`. Where the call would be refused whatever the owner says, it throws `ToolRefused` and nobody is
+  `DescribesCalls`. Words of somebody else in it, such as a name, go through `Told::line()`, which keeps them on one line,
+  so they cannot pass for a line of yours; a file sent with the call is read with `Told::file()`, as the call reads it.
+  Where the call would be refused whatever the owner says, it throws `ToolRefused` and nobody is
   asked. The tool works for the assistant's key though the route is closed to keys elsewhere. One
   that takes the form's field `file` says `file: true`; one that runs code somebody wrote has the risk `AssistantTool::CODE`,
   which asks whenever the owner is asked about any risk.
@@ -1826,6 +1859,7 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
         ], Appointment::class),
     ]));
     $registry->add(Appointments::class, static fn(): Appointments => new Appointments($store));
+    $registry->keepsNoPersonalData();
 });
 ```
 
@@ -1873,6 +1907,9 @@ $appointments->delete($kept->id);
   time however many ask at once, and says what it is now: below 0, there was not enough, so throw and nothing is saved.
 - **`locked()`** reads an object and holds it until the transaction ends, so nobody changes it in between:
   `$transactions->run(fn() => $appointments->update($appointments->locked($id), ['seats' => 3]))`.
+- **`inTurn()`** is for one object per thing (since version 51): look for it and make it when there is none, and of two
+  that ask at once the second finds the first's. The look belongs inside:
+  `$appointments->inTurn(fn() => $appointments->query(new ObjectQuery(['code' => $code]))->objects[0] ?? $appointments->create($new))`.
 - **A query** goes by the `indexed` fields, the orders, products and customers named, and `id`, `created_at` and
   `updated_at`, with `=`, `!=`, `<`, `<=`, `>`, `>=`, `in` and `not in` (up to 100 values), all of which must hold; `null`
   is what is empty. Texts compare as the database does, letter case aside. A page holds up to 200; give its `next` as the
@@ -1881,8 +1918,9 @@ $appointments->delete($kept->id);
   field you no longer declare stay in the store, unseen.
 - **Every change is saved with the shop's**: it joins the transaction open now, or runs in one of its own. To save several
   together, use `$registry->transactions()->run()` (below).
-- **Personal data**: what belongs to a customer or an order, the fields on them, and any object with the person's email in
-  it are in their export and go with their erasure. Only what you know people by in another way needs `personalData()`.
+- **Personal data**: an object that names a customer or an order (`Kind::Customer`, `Kind::Order`) and the fields on them are
+  in their export and go with their erasure. Nothing is looked for in texts: an object that holds an email, a name or a
+  phone number and names neither is yours to give and to erase, with `personalData()`.
 - **To try something and keep none of it**, throw an exception of your own inside `$registry->transactions()->run()` and
   catch it outside.
 - **When the plugin is deleted** in WordPress, its data goes if the owner chose "Remove all shop data when the plugin is
@@ -1924,6 +1962,7 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
         2 => 'ALTER TABLE {appointments} ADD note VARCHAR(200) NULL',
     ]));
     $registry->add(Appointments::class, static fn(): Appointments => new Appointments($db, $registry->transactions()));
+    $registry->personalData(new BookedPeople($db));
 });
 ```
 
@@ -1992,7 +2031,9 @@ $registry->transactions()->run(static function () use ($registry, $db, $order): 
 
 What an add-on keeps of people must be in the answer when someone asks the shop for their data, and go when they ask to
 be forgotten (Tools → Export and Erase Personal Data). The shop does it by itself for what is in its store (`store()`,
-above). An add-on that keeps any elsewhere, in tables of its own or with a service, registers who holds it (version 42):
+above) under a customer or an order. An add-on that keeps any elsewhere, in a text of a record, a table of its own, a waiting
+job or with a service, registers who holds it (version 42); one that keeps none says so with `keepsNoPersonalData()`
+(version 54):
 
 ```php
 use OrillaCart\Extension\Privacy\{HoldsPersonalData, PersonalRecord};
@@ -2028,18 +2069,29 @@ $registry->personalData(new BookedPeople($db));
 - **`export()`** is asked once, for everything: by the email, the account if there is one, and the numbers of all the
   person's orders. Records of one group stand together in the file.
 - **`erasePerson()`** is called once for a request, and **`eraseOrder()`** for each of the person's orders, with the email
-  that order had. When the shop takes the customer out of a single order, only `eraseOrder()` is called.
-- Both run in the shop's transaction with its own erasure, all of it or nothing. So write through `$db`, and send
-  nothing: for a service elsewhere, push a job, or use `transactions()->onceSaved()`. Give the job the service's own id for
-  the person, not the email: waiting jobs that hold the email of someone erased are removed.
+  that order had. When the shop takes the customer out of a single order, only `eraseOrder()` is called. Find what to
+  forget there by the order: its email is what the buyer typed, and may be somebody else's who asked for nothing.
+- Both run in the shop's transaction with its own erasure, all of it or nothing. So write through `$db`, and send nothing.
+- **A service elsewhere** that keeps something of the person is asked before that (version 55): implement `ErasesFirst`, call it in
+  `eraseFirst()`, which runs outside the transaction. The shop erases its own part only once every add-on's returned. Throw
+  when the service did not forget; `NotErased` names the part of yours that did not.
+- **For a privacy request the shop tries again by itself**, over several days, until everybody has forgotten the person, and
+  whoever asked for it reads who did not. So each of these methods may be called for a person already gone from your side.
+- **Jobs you gave something of the person** are yours to take back, waiting and failed ones:
+  `$registry->jobs()->forget('bookings_remind', 'email', $email)`, or `forgetWith()` for several values at once.
 - **One that throws** ends the request: the export is not made, or nothing of that step is erased. Whoever handles it is
   told which add-on it was, the log says why, and the request stays open to be tried again. An add-on left out because
   its tables are not ready holds a request up in the same way, since nobody could say what it holds. So both methods may
   be called again for the same person or order.
-- **To find a person in free text**, such as a log you keep, `Privacy\HeldEmail` says whether it holds their email, however JSON,
-  a URL, HTML or base64 wrote it, and gives the SQL condition that leaves few rows to read.
+- **Deleting an account** calls `erasePerson()` too, before WordPress deletes the user: one that throws stops the deletion.
+- **Do not search free text for people.** You would find some of them. Keep a text about a person where you know whose it is,
+  or empty it at every erasure.
 - There is no way to refuse an erasure. What the law makes you keep, keep without the person's details.
-- An add-on that is switched off is not asked: what it holds stays until it is on again and the request is made anew.
+- **While your plugin is switched off** the shop erases nobody, gives no export and lets no account be deleted: the message
+  names your plugin, and the owner switches it on or deletes it. The shop remembers this for as long as the plugin's folder
+  is there, and forgets it when the plugin runs and says `keepsNoPersonalData()`. When it is deleted, delete what it kept.
+- **On a network**, deleting an account asks every site's shop from one request, which loads only the plugins of the site it
+  began on. A plugin that is on for another site alone holds the deletion up; on for the whole network, it is asked for each.
 
 ### Events in the browser
 

@@ -28,6 +28,7 @@ final class PortableExtensionTestsTest extends RestTestCase
 
     private const string PROBE = <<<'OCS'
         extension "probe" { name: "Probe", needs: { customers: read, orders: read } }
+        on person_erased fn() { return "nothing" }
         object "note" { fields: { customer: customer, text: text } }
         fields on customer { tier: text }
 
@@ -93,6 +94,10 @@ final class PortableExtensionTestsTest extends RestTestCase
           assert "a product the test made" in m, m
           m = fails(fn() { shop.attributes.save_set({ id: 1, name: "Sizes", attributes: [] }) })
           assert "leave the id out" in m, m
+          m = fails(fn() { shop.products.create({ name: "Probe sets", price: "1.00", attribute_set_ids: [1] }) })
+          assert "sets the test made" in m, m
+          m = fails(fn() { shop.customers.create({ email: "somebody@orillacart.com", first_name: "A", last_name: "B" }) })
+          assert "a domain kept for tests" in m, m
         }
 
         test "a trade customer with forty orders" {
@@ -228,7 +233,7 @@ final class PortableExtensionTestsTest extends RestTestCase
         self::assertSame([true, true, true, true, true, true], array_column($tests, 'ok'), (string) wp_json_encode($tests));
 
         // Null removes a saved file; a path sent replaces its file.
-        $tests = $this->tests(['more.ocs' => null, 'main.ocs' => "extension \"probe\" { name: \"Probe\" }\ntest \"replaced\" fn() { assert true }\n"]);
+        $tests = $this->tests(['more.ocs' => null, 'main.ocs' => "extension \"probe\" { name: \"Probe\" }\non person_erased fn() { return \"nothing\" }\ntest \"replaced\" fn() { assert true }\n"]);
         self::assertSame(['replaced'], array_column($tests, 'name'));
 
         $debugged = $this->request('POST', '/addons/extensions/probe/debug', ['test' => 'sent', 'files' => ['extra.ocs' => "test \"sent\" fn() { assert true }\n"]], nonce: true);
@@ -248,6 +253,7 @@ final class PortableExtensionTestsTest extends RestTestCase
         wp_publish_post((int) $this->other);
         $script = strtr(<<<'OCS'
             extension "probe" { name: "Probe", needs: { customers: read, orders: read, products: [read, write], cart: change } }
+            on person_erased fn() { return "nothing" }
             object "note" { fields: { text: text, product: product } }
             fields on product { tag: text }
             route POST "/keep" { who: manager } fn(request) {
@@ -311,6 +317,7 @@ final class PortableExtensionTestsTest extends RestTestCase
     {
         $script = <<<'OCS'
             extension "probe" { name: "Probe", needs: { http: ["api.carrier.example"], orders: read } }
+            on person_erased fn() { return "nothing" }
             settings { api_key: secret { label: "Key" }, count: number { label: "Count" } }
             fn parcels(number) {
               let order = shop.orders.find(number)
@@ -344,6 +351,7 @@ final class PortableExtensionTestsTest extends RestTestCase
     {
         $script = <<<'OCS'
             extension "probe" { name: "Probe", needs: { http: ["api.carrier.example"], embed: ["pictures.example"], orders: read, customers: read } }
+            on person_erased fn() { return "nothing" }
             site_block "tracking" { title: "Tracking", template: "tracking.html", settings: { count: number { label: "Count" } }, fn render(settings, context) {
               return { parcels: http.get("https://api.carrier.example/parcels").json.parcels|slice(0, settings.count ?? 1) }
             } }
@@ -410,6 +418,7 @@ final class PortableExtensionTestsTest extends RestTestCase
     {
         $script = <<<'OCS'
             extension "probe" { name: "Probe", needs: { products: [read, write] } }
+            on person_erased fn() { return "nothing" }
             product_filter "late" { label: "Late" fn find(text) { return null } }
             test "shows and marks" fn() {
               let p = shop.products.create({ name: "Probe marked", price: "1.00" })
@@ -422,7 +431,7 @@ final class PortableExtensionTestsTest extends RestTestCase
         $said = $this->tests();
         self::assertSame([true], array_column($said, 'ok'), 'a draft: ' . wp_json_encode($said));
 
-        $enabled = $this->request('POST', '/addons/extensions/probe/enable', ['grant' => ['products:read', 'products:write']], nonce: true);
+        $enabled = $this->enableExtension('probe', ['products:read', 'products:write']);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
         $said = $this->tests(['main.ocs' => str_replace(['SAID', '"late"'], ['two', '"later"'], $script), 'templates/card.html' => '<p>two</p>']);
         self::assertSame([true], array_column($said, 'ok'), 'files sent over an enabled one: ' . wp_json_encode($said));
@@ -456,7 +465,7 @@ final class PortableExtensionTestsTest extends RestTestCase
         $installed = $this->request('POST', '/addons/extensions', ['id' => 'probe', 'name' => 'Probe', 'files' => $files], nonce: true);
         self::assertSame(201, $installed->get_status(), (string) wp_json_encode($installed->get_data()));
         // Granted only what it declares: nothing it makes in its tests asks for more.
-        $enabled = $this->request('POST', '/addons/extensions/probe/enable', ['grant' => $grant], nonce: true);
+        $enabled = $this->enableExtension('probe', $grant);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
     }
 

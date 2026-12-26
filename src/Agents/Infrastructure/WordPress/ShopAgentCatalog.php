@@ -49,7 +49,7 @@ final readonly class ShopAgentCatalog implements AgentCatalog
     {
         $cursor = $search->cursor;
         $limit = $search->limit;
-        $page = $cursor !== null && preg_match('/^p([1-9][0-9]{0,4})$/', $cursor, $match) === 1 ? (int) $match[1] : 1;
+        $page = $cursor !== null && preg_match('/^p([1-9][0-9]{0,4})$/D', $cursor, $match) === 1 ? (int) $match[1] : 1;
         $words = SearchQuery::words($search->query ?? '');
         $currency = $this->currencies->current();
         $category = self::category($search->categories);

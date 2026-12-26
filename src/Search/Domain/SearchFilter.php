@@ -89,7 +89,7 @@ class SearchFilter
         if ($label === '' || mb_strlen($label) > self::MAX_LABEL_LENGTH) {
             throw new SearchRuleViolation('A filter needs a label of up to %d characters.', 'orillacart_invalid_filter_label', values: [self::MAX_LABEL_LENGTH]);
         }
-        if (preg_match('/^[a-z0-9][a-z0-9_-]{0,39}$/', $key) !== 1) {
+        if (preg_match('/^[a-z0-9][a-z0-9_-]{0,39}$/D', $key) !== 1) {
             throw new SearchRuleViolation('A filter key is lowercase letters, digits, dashes and underscores, up to 40: "size".', 'orillacart_invalid_filter_key');
         }
         $names = [];

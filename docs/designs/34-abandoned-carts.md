@@ -27,7 +27,7 @@ language. Without the tick the email is not kept on the cart.
   turn off and edit) lists the cart as it is now, with a button back to it. A visitor's link carries a new token
   (`orillacart_cart_link`, only its hash is kept) that brings the cart to whichever browser opens it, under a new
   cookie; a customer's leads through the login. A coupon the shop can still offer (on, begun, not ended or used
-  up) is shown, and the link puts its code in the cart (`orillacart_coupon`). Nothing is sent for a cart ordered,
+  up) is shown, and the link puts its code in the cart (`orillacart_coupon`) once the shopper says so on the page it opens. Nothing is sent for a cart ordered,
   emptied or gone since, or whose customer unticked the box.
 - An order placed from the cart counts it recovered, with the order and its total; the cart starts afresh.
 

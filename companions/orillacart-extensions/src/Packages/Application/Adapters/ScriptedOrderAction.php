@@ -26,7 +26,7 @@ final class ScriptedOrderAction extends ScriptedProvider implements OrderAction
             return true;
         }
         try {
-            return Ops::truthy($this->call('available', [Values::order($order)]));
+            return $this->call('available', [Values::order($order)], Ops::truthy(...));
         } catch (HandlerFailed) {
             return false;
         }
@@ -35,7 +35,7 @@ final class ScriptedOrderAction extends ScriptedProvider implements OrderAction
     public function run(OrderSummary $order): string
     {
         try {
-            return Values::text($this->call('run', [Values::order($order)]));
+            return $this->call('run', [Values::order($order)], Values::text(...));
         } catch (HandlerFailed $e) {
             return $e->getMessage();
         }

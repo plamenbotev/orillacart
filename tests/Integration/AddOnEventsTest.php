@@ -18,6 +18,7 @@ use OrillaCart\Platform\WordPress\SiteKernels;
 use OrillaCart\Tests\Fixtures\Extension\BookingsListener;
 use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
+use OrillaCart\Tests\Fixtures\Jobs\MemoryFailedJobs;
 use OrillaCart\Tests\Fixtures\Jobs\TestJobs;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
@@ -150,10 +151,13 @@ final class AddOnEventsTest extends TestCase
             foreach ([1, 2] as $site) {
                 $listener = $listeners[$site] = new BookingsListener();
                 remove_all_actions(WordPressExtensions::ACTION);
-                add_action(WordPressExtensions::ACTION, static fn(Registry $registry) => $registry->add(BookingsListener::class, static fn(): BookingsListener => $listener));
+                add_action(WordPressExtensions::ACTION, static function (Registry $registry) use ($listener): void {
+                    $registry->add(BookingsListener::class, static fn(): BookingsListener => $listener);
+                    $registry->keepsNoPersonalData();
+                });
                 $at = $site;
                 $hooks = LoneRegistry::hooks(static fn(): WordPressExtensions => $of($at));
-                $registries[$at] = LoneRegistry::with($this->logger, hooks: static fn(): HookRegistrar => $hooks, jobs: fn(): AddOnJobs => new AddOnJobs($this->jobs->jobs, $of($at)));
+                $registries[$at] = LoneRegistry::with($this->logger, hooks: static fn(): HookRegistrar => $hooks, jobs: fn(): AddOnJobs => new AddOnJobs($this->jobs->jobs, $of($at), new MemoryFailedJobs($this->jobs->queue)));
                 $registries[$at]->collected();
                 $this->jobs->with(new RunAddOnWork($registries[$at]));
                 $containers[$at] = new ServiceLocator([HookRegistrar::class => static fn(): HookRegistrar => $hooks]);
@@ -184,12 +188,15 @@ final class AddOnEventsTest extends TestCase
     {
         remove_all_actions(WordPressExtensions::ACTION);
         foreach ($addOns as $addOn) {
-            add_action(WordPressExtensions::ACTION, $addOn);
+            add_action(WordPressExtensions::ACTION, static function (Registry $registry) use ($addOn): void {
+                $addOn($registry);
+                $registry->keepsNoPersonalData();
+            });
         }
         $made = fn(): WordPressExtensions => $this->extensions ?? throw new \LogicException('Asked before it is made.');
         $extensions = $this->extensions = LoneRegistry::with(
             $this->logger,
-            jobs: fn(): AddOnJobs => new AddOnJobs($this->jobs->jobs, $made()),
+            jobs: fn(): AddOnJobs => new AddOnJobs($this->jobs->jobs, $made(), new MemoryFailedJobs($this->jobs->queue)),
             events: fn(): AddOnEvents => new AddOnEvents(new WordPressActionBridge(new EventDispatcher(), $this->afterCommit, $this->logger), $made()),
         );
         $this->jobs->with(new RunAddOnWork($extensions));

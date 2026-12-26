@@ -23,10 +23,10 @@ final readonly class Rate
         public ?int $deliveryDays = null,
         public bool $toPickupPoint = false,
     ) {
-        if (preg_match('/^[a-z0-9_]{1,40}$/', $code) !== 1) {
+        if (preg_match('/^[a-z0-9_]{1,40}$/D', $code) !== 1) {
             throw new \InvalidArgumentException(\sprintf('"%s" is not a service code: lowercase letters, digits and underscores, up to 40.', $code));
         }
-        if (preg_match('/^\d{1,9}(\.\d{1,6})?$/', $price) !== 1) {
+        if (preg_match('/^\d{1,9}(\.\d{1,6})?$/D', $price) !== 1) {
             throw new \InvalidArgumentException(\sprintf('"%s" is not a price.', $price));
         }
     }

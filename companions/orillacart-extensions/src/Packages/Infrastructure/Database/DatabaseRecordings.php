@@ -52,9 +52,9 @@ final readonly class DatabaseRecordings implements Recordings
         $this->tables->database()->execute('DELETE FROM {extension_recordings} WHERE recorded_at < ?', [$before]);
     }
 
-    public function forgetMentioning(string $text): void
+    public function forgetAll(): void
     {
-        RowsHoldingEmail::forget($this->tables->database(), 'extension_recordings', ['what', 'message', 'data'], $text);
+        $this->tables->database()->execute('DELETE FROM {extension_recordings}');
     }
 
     public function forgetExtension(string $extension): void

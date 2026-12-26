@@ -15,6 +15,7 @@ final class ExtensionOnTheCheckoutTest extends RestTestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "wraps" { name: "Wraps & co", needs: { NEEDS } }
+        on person_erased fn() { return "nothing" }
         route GET "/cart" { who: public } fn(request) { return shop.cart.show() }
         route POST "/cart" { who: public } fn(request) { return shop.cart.show() }
         route POST "/add" { who: public } fn(request) { return shop.cart.add({ product_id: request.body.id, quantity: request.body.quantity }) }
@@ -110,7 +111,7 @@ final class ExtensionOnTheCheckoutTest extends RestTestCase
     #[DataProvider('grants')]
     public function testAFrameShowsOnTheCheckoutOnlyWhereTheManagerLetIt(string $needs, array $grant, bool $shows, bool $fills): void
     {
-        $this->install($needs, $grant, 'extension "wraps" { name: "Wraps & co", needs: { NEEDS } }' . "\n" . 'page "/wrap" { template: "wrap.html", assets: ["wrap.js"] } fn(request) { return {} }');
+        $this->install($needs, $grant, 'extension "wraps" { name: "Wraps & co", needs: { NEEDS } }' . "\non person_erased fn() { return \"nothing\" }\n" . 'page "/wrap" { template: "wrap.html", assets: ["wrap.js"] } fn(request) { return {} }');
         $page = $this->page('<!-- wp:orillacart/checkout /-->');
         $GLOBALS['wp_query'] = new \WP_Query(['page_id' => $page]);
         do_action('wp');
@@ -118,8 +119,6 @@ final class ExtensionOnTheCheckoutTest extends RestTestCase
         $html = self::frame();
         self::assertSame($shows, str_contains($html, '<iframe'), $html);
         if ($shows) {
-            self::assertStringContainsString('Added by Wraps &amp; co', $html);
-            self::assertLessThan(strpos($html, '<iframe'), strpos($html, 'Added by'), 'outside the frame, above it');
             self::assertMatchesRegularExpression('/<div data-orillacart-stays="[0-9a-f]{16}">/', $html);
             self::assertStringContainsString('data-place="checkout"', $html);
             self::assertStringContainsString('data-embeds=""', $html);
@@ -136,7 +135,6 @@ final class ExtensionOnTheCheckoutTest extends RestTestCase
         self::assertStringContainsString('<iframe', $html);
         self::assertStringContainsString('data-embeds="maps.example"', $html);
         self::assertSame(\in_array('embed_forms:maps.example', $grant, true), str_contains($html, 'data-embed-forms="maps.example"'));
-        self::assertStringNotContainsString('Added by', $html);
         self::assertStringNotContainsString('data-cart', $html, 'there the shopper\'s click is enough');
         wp_delete_post($elsewhere, true);
     }
@@ -205,7 +203,7 @@ final class ExtensionOnTheCheckoutTest extends RestTestCase
             'assets/wrap.js' => 'console.log(1)',
         ]], nonce: true);
         self::assertSame(201, $installed->get_status(), (string) wp_json_encode($installed->get_data()));
-        $enabled = $this->request('POST', '/addons/extensions/wraps/enable', ['grant' => $grant], nonce: true);
+        $enabled = $this->enableExtension('wraps', $grant);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
         self::readScriptedRoutes();
     }

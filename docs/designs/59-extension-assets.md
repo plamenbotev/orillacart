@@ -48,7 +48,7 @@ an `^~` location, so PHP's location never sees the folder, allowing only the wri
 **Published files follow what runs** (PLAN 967). They were written on first print and stayed: after a disable,
 a version that dropped the file, `assets: scripts` withdrawn, even with the plugin deleted, they were still
 served at their address. Now an extension's folder is emptied when it is enabled (the new files publish anew),
-disabled or stopped, and the whole folder goes when the plugin is switched off, updated or deleted. Everything
+or disabled, and the whole folder goes when the plugin is switched off, updated or deleted. Everything
 in it can be written again from the running files, so nothing is lost.
 
 **Only what changes what an extension serves writes its files; a page only reads them** (PLAN 978–993). At first
@@ -59,9 +59,9 @@ deleted what was written since; a lock not held; a request that updates the plug
 Each patch added coordination (locks, marks, start times, records of what failed), and each became the next finding.
 So the design changed instead of growing:
 
-- Enabling, switching off, stopping by failures and uninstalling an extension each, after it is saved, make its
+- Enabling, switching off and uninstalling an extension each, after it is saved, make its
   folder hold exactly what it serves: every file under `assets/` that may be served (scripts only with
-  `assets: scripts`, an SVG as it was checked), and nothing else. Switched off, stopped or gone, that is nothing,
+  `assets: scripts`, an SVG as it was checked), and nothing else. Switched off or gone, that is nothing,
   and the folder goes. The folder's `.htaccess` is written and read back first: without it nothing is published
   (PLAN 997). Every missing file is written aside, and only when all are, renamed into place, so a page sees the
   old set or the new (PLAN 996); no link is followed on the way into the folder, a link put there by other means

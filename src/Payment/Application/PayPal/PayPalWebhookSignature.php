@@ -53,11 +53,11 @@ final readonly class PayPalWebhookSignature
         $url = $headers['paypal-cert-url'] ?? '';
         $signature = $headers['paypal-transmission-sig'] ?? '';
         if (($headers['paypal-auth-algo'] ?? '') !== self::ALGORITHM
-            || preg_match('/^[A-Za-z0-9-]{1,64}$/', $id) !== 1
-            || preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/', $time) !== 1
-            || preg_match('#^https://([a-z.-]{1,64})/v1/notifications/certs/CERT-[A-Za-z0-9-]{1,100}$#', $url, $host) !== 1
+            || preg_match('/^[A-Za-z0-9-]{1,64}$/D', $id) !== 1
+            || preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/D', $time) !== 1
+            || preg_match('#^https://([a-z.-]{1,64})/v1/notifications/certs/CERT-[A-Za-z0-9-]{1,100}$#D', $url, $host) !== 1
             || !\in_array($host[1], self::HOSTS[$sandbox ? 'sandbox' : 'live'], true)
-            || preg_match('#^[A-Za-z0-9+/]{100,1400}={0,2}$#', $signature) !== 1) {
+            || preg_match('#^[A-Za-z0-9+/]{100,1400}={0,2}$#D', $signature) !== 1) {
             return null;
         }
         try {

@@ -13,6 +13,7 @@ final class PackagePreviewTest extends RestTestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "previewed" { name: "Previewed", version: "1.2", needs: { http: ["api.carrier.example"], products: read, customers: read } }
+        on person_erased fn() { return "nothing" }
         settings { key: secret { label: "Key" }, greeting: text { label: "Greeting" } }
         object "note" { fields: { text: text } }
         page "/writes" { template: "count.html" } fn(request) {
@@ -99,7 +100,7 @@ final class PackagePreviewTest extends RestTestCase
         self::assertStringContainsString('no answer for GET https://api.carrier.example/parcels', (string) wp_json_encode($answer->get_data(), JSON_UNESCAPED_SLASHES));
         self::assertStringContainsString('(main.ocs, line ', (string) wp_json_encode($answer->get_data()));
 
-        self::assertSame(0, $this->data($this->request('GET', '/addons/extensions/previewed'))['failures']);
+        self::assertSame([], $this->data($this->request('GET', '/addons/extensions/previewed'))['failures']);
         self::assertSame([], $this->data($this->request('GET', '/addons/extensions/previewed/runs'))['runs']);
     }
 
@@ -168,7 +169,7 @@ final class PackagePreviewTest extends RestTestCase
 
     private function enable(): void
     {
-        $enabled = $this->request('POST', '/addons/extensions/previewed/enable', ['grant' => ['http', 'products:read', 'customers:read']], nonce: true);
+        $enabled = $this->enableExtension('previewed', ['http', 'products:read', 'customers:read']);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
     }
 

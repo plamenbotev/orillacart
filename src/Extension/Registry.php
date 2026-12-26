@@ -75,6 +75,7 @@ use OrillaCart\Extension\Web\Requests;
  *
  *     add_action('orillacart_extensions', static function (OrillaCart\Extension\Registry $registry): void {
  *         $registry->paymentGateway(new MyGateway($registry->log()));
+ *         $registry->keepsNoPersonalData();
  *     });
  *
  * Only the OrillaCart\Extension namespace is for add-ons; the plugin's other classes change without notice.
@@ -272,8 +273,20 @@ interface Registry
      */
     public function words(HoldsWords $holder, bool $ownScreen = false): Words;
 
-    /** What the add-on keeps of people, for the shop's export and erasure of personal data. Since version 42. */
+    /**
+     * What the add-on keeps of people, for the shop's export and erasure of personal data. Every add-on says this or
+     * keepsNoPersonalData(): one that says neither is left out, all it adds with it. While a plugin that said it is
+     * switched off, nobody is erased and no account is deleted, as nobody could forget its part. Since version 42.
+     */
     public function personalData(HoldsPersonalData $holder): void;
+
+    /**
+     * The add-on keeps nothing of people that the shop does not find by itself: what its store declares as a
+     * customer's or an order's (store()) is the shop's to erase. An email, a name or a phone number in a table, an
+     * option, a file, a text of a record, a waiting job or at a service elsewhere is something: then
+     * personalData(). Since version 54.
+     */
+    public function keepsNoPersonalData(): void;
 
     /** The shop's currency, decimals and language, and amounts written as it writes prices. Since version 42. */
     public function shop(): Shop;
@@ -311,6 +324,16 @@ interface Registry
      * @throws \LogicException for a text that is no id
      */
     public function markup(string $id): Markup;
+
+    /**
+     * Whether a part of this id is registered already, by whichever add-on: the first of an id is kept, and any later one
+     * left out. For an add-on that registers parts others wrote, and asks before it takes them in. Since version 50.
+     *
+     * @param string $part the method that registers it: "cartRule", "checkoutField"; the two kinds of block share their ids
+     *
+     * @throws \LogicException for a method that registers nothing by an id
+     */
+    public function isTaken(string $part, string $id): bool;
 
     /** Writes to the shop's log, where the shop manager looks when something went wrong. */
     public function log(): Log;

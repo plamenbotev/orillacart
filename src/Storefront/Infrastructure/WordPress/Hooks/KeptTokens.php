@@ -59,7 +59,7 @@ final readonly class KeptTokens
         }
         foreach (self::COOKIES as $query => $cookie) {
             $token = $_GET[$query] ?? null;
-            if (!\is_string($token) || preg_match('/^' . self::PATTERNS[$query] . '$/', $token) !== 1) {
+            if (!\is_string($token) || preg_match('/^' . self::PATTERNS[$query] . '$/D', $token) !== 1) {
                 continue;
             }
             $path = parse_url(\is_string($_SERVER['REQUEST_URI'] ?? null) ? $_SERVER['REQUEST_URI'] : '/', \PHP_URL_PATH);

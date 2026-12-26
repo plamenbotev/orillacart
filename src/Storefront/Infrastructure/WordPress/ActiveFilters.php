@@ -92,7 +92,7 @@ final class ActiveFilters
                 continue;
             }
             // f[size] is the size list inside f.
-            $query = preg_match('/^([^\[]+)\[([^\]]+)\]$/', $argument, $parts) === 1 ? self::drop($query, $parts[1], [$parts[2]], $value) : self::drop($query, $argument, [], $value);
+            $query = preg_match('/^([^\[]+)\[([^\]]+)\]$/D', $argument, $parts) === 1 ? self::drop($query, $parts[1], [$parts[2]], $value) : self::drop($query, $argument, [], $value);
         }
         $string = http_build_query($query, '', '&', \PHP_QUERY_RFC3986);
         // A list's values as the forms send them: brand[]=3, not brand[0]=3.

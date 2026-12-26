@@ -58,7 +58,7 @@ listed with what it opens:
 - `customers: read`: shop.customers.find, search; the customer in handlers (order_adjuster, a checkout_field's check, the account_after slot)
 - `customers: create`: shop.customers.create: real customer accounts, made as the shop makes one by hand (no email sent); its own permission, granted on purpose
 - `prices: change`: price_adjuster, order_adjuster and order_fee: the extension sets what customers pay, down to nothing
-- `cart: read`: orillacart.cart.show() in the extension's frames: what the shopper has in the cart
+- `cart: read`: cart_rule and on cart_item_added, cart_item_changed and cart_item_removed: every shopper's cart; orillacart.cart.show() in the extension's frames: what the shopper has in the cart
 - `cart: change`: shop.cart: reads the cart of the shopper whose page calls a route of the extension's, and adds, changes and removes its items at the shop's prices; orillacart.cart.add in a frame on the checkout
 - `checkout: show`: the extension's frames on the checkout: a slot or a block there that names assets; never beside the payment or the order button
 - `payments: take`: payment_gateway: the extension takes customers' payments, and says which orders are paid
@@ -87,12 +87,12 @@ when it takes far more than its cap. A run that exceeds them is stopped; the scr
 reached (the shop tries later), `fail refused("…")` is an answer to show whoever asked (from a courier's
 `create_shipment`, the sure word that it did not book the shipment: the shop lets its items go; any other
 failure there leaves the shipment unanswered, its items held until staff checked with the courier), any other failure is
-a problem the shop logs. Ten failures in a row stop the extension (a failure inside the extension's own tests
-is in the tests' report and does not count); a manager enables it again after reading
-the problem on the Extensions screen. Over all its runs, an extension sends at most 50 emails, makes 500
+a problem the shop logs. The extension stays enabled: Home and the Extensions screen say which function failed,
+its runs there say why, and the shop writes to the owner, at most once a day for each extension (a failure
+inside the extension's own tests is in the tests' report alone). Over all its runs, an extension sends at most 50 emails, makes 500
 HTTP calls and pushes 10 000 jobs an hour; past that, or past a route's limit for its caller, the run
-stops as unavailable, the script cannot catch it either, and it is not a failure that counts towards
-stopping the extension. Amounts a run answers the shop with (a rate, a fee, an
+stops as unavailable, the script cannot catch it either, and it is not a failure of the
+extension. Amounts a run answers the shop with (a rate, a fee, an
 adjustment) are in the currency it was asked in: money in another is an error, never taken as this one.
 
 Routes are counted as the shop's own are (design 74). Signed-in callers are not counted, and a public read
@@ -119,9 +119,7 @@ earlier visitor got: kept by its path, parameters and query (in any order), the 
 shown, the extension's build and settings, and the shop's search index, so a product whose price, stock
 or text changes is answered anew. Only answers that went well (200) are kept, and a signed-in caller's
 are never, as they may be theirs alone; the header `X-Addon-Cache` says `hit` or `miss`. A landing
-page's filters then cost the shop once per choice, not once per visitor. A visitor's or customer's
-failures count towards stopping the extension once an hour each, so nobody switches an extension off by
-sending the input it breaks on ten times; a failure real traffic meets still stops it.
+page's filters then cost the shop once per choice, not once per visitor.
 
 ## Declarations
 - `extension "id" { name, version, language, description, needs: { orders: read, customers: [read, create], products: [read, write], email: send, http: ["host"], assets: serve } }`: what the extension is and what it asks for; language is the version of the script language it was written for (1): a shop that reads an older one refuses it
@@ -150,7 +148,7 @@ sending the input it breaks on ten times; a failure real traffic meets still sto
 - `object "type" { fields: { name: kind { options } }, index: [field, …] }`: a kind of record of the extension's: objects.<type>.create/find/update/delete/query/page/count/upsert/increment/update_where/delete_where; a query filters on indexed fields, reference fields, id, created_at and updated_at with = != < <= > >= in, not in, and null
 - `fields on product|order|customer { name: kind { label, help, required, default, of, readonly, filter, column } }`: fields the extension adds to the shop's records: fields.get/set/of; edited in the "Extensions" section of the record's screen and shown in its REST view under extensions.<id>, in templates under ext.<id>.product|order|customer; a column of the export unless column: false; a product field with filter: true a facet of the search index, named by its label
 - `on order_placed fn(event)`: a handler run in the background after one of the shop's events
-- `personal_data fn(person)`: what the extension keeps of a person that the shop cannot find by a reference or their email, for the export of their data under a privacy request; `on person_erased` is its counterpart for erasing
+- `personal_data fn(person)`: what the extension keeps of a person besides the records and fields that name the customer or an order of theirs, for the export of their data under a privacy request; `on person_erased` is its counterpart for erasing
 - `job "name" fn(payload)`: a handler run in the background by jobs.push(name, payload, { at, key }), which answers an id jobs.cancel(id) takes back
 - `every "hourly|twicedaily|daily|weekly" fn()`: a handler run on a schedule
 - `fn name(args) { … }`: a function of the extension's own, callable from its other functions and the console
@@ -203,7 +201,7 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 - cache.forget(key): drops the value kept under the key
 - cache.get(key): the value kept under the key, or null when nothing is or it expired
 - cache.remember(key, seconds, fn() { … }): the value kept under the key; when there is none, what the function gives, kept for so many seconds (null is not kept)
-- cache.set(key, value, seconds): keeps the value (64 KB at most as JSON; money stays money) for up to so many seconds (30 days at most); a value kept is the extension's own, every run reads it; an extension keeps at most 1000 values and 8 MB at a time
+- cache.set(key, value, seconds): keeps the value (64 KB at most as JSON; money stays money) for up to so many seconds (30 days at most); a value kept is the extension's own, every run reads it; what a run that only reads keeps, only such runs read; an extension keeps at most 1000 values and 8 MB at a time, and past that a new one takes the place of those that end soonest
 
 ### cart
 
@@ -250,6 +248,7 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 ### jobs
 
 - jobs.cancel(id): takes back the job jobs.push gave this id, unless it runs now; whether it was waiting
+- jobs.forget(name, { key: value }): takes back every job of that name whose payload has these values, waiting or failed, as when the person in them is erased; how many
 - jobs.push(name, payload?, { at?, key? }): runs the extension's job of that name later, in the background, with the payload (at most 64 KB as JSON; money stays money); not before `at` (a moment within 90 days, in the shop's timezone unless it names one; a text alone is `at`); one job per `key` while it waits, pushed again it takes the newer payload. Gives the job's id, for jobs.cancel
 
 ### json
@@ -275,7 +274,7 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 - objects.<type>.query({ where, order_by, limit, after }): the records that match (at most 200). where filters on indexed fields, references, id, created_at and updated_at: { state: "open", "priority >": 2, "state in": ["open", "new"], closed_at: null }; order_by a field, "-" before it for the other way
 - objects.<type>.update(id, data): changes the fields given; answers the record, or null
 - objects.<type>.update_where(where, data): changes the fields given on the records that match, at most 200 at a time; how many it changed
-- objects.<type>.upsert(field, data): changes the record whose indexed field has the data's value, or makes one; answers it
+- objects.<type>.upsert(field, data): changes the record whose indexed field has the data's value, the oldest of several, or makes one; two runs at once make one; answers it
 
 ### payment
 

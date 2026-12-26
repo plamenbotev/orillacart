@@ -18,6 +18,7 @@ use OrillaCart\Records\Application\RecordFieldsContext;
 use OrillaCart\Search\Application\DocumentBuilder;
 use OrillaCart\Search\Application\Dto\DocumentOption;
 use OrillaCart\Shared\Files\CsvFile;
+use OrillaCart\Tests\Integration\AtOnce;
 use OrillaCart\Tests\Integration\RestTestCase;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedFieldColumn;
 use OrillaCartExtensions\Packages\Application\ExtensionWork;
@@ -33,6 +34,7 @@ final class ScriptedObjectsTest extends RestTestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "tickets" { name: "Tickets", needs: { } }
+        on person_erased fn() { return "nothing" }
 
         object "ticket" {
           fields: { subject: text { longest: 50, required: true }, body: text, priority: number, state: choice { of: ["open", "closed"] }, due: date, tags: list, code: text, order: text }
@@ -77,6 +79,7 @@ final class ScriptedObjectsTest extends RestTestCase
         fn since(moment) { return objects.ticket.count({ where: { "created_at >=": moment } }) }
         fn bump(id, by) { return objects.ticket.increment(id, "priority", by).priority }
         fn upsert_code(code, subject) { return objects.ticket.upsert("code", { code: code, subject: subject, state: "open" }) }
+        route POST "/scan" { who: manager } fn(request) { return { id: objects.ticket.upsert("code", { code: request.body.code, subject: "Scanned", state: "open" }).id } }
         fn close_low() { return objects.ticket.update_where({ "priority <": 3 }, { state: "closed" }) }
         fn drop_closed() { return objects.ticket.delete_where({ state: "closed" }) }
 
@@ -94,7 +97,7 @@ final class ScriptedObjectsTest extends RestTestCase
             $this->request('DELETE', '/addons/extensions/' . (\is_string($existing['id'] ?? null) ? $existing['id'] : ''), nonce: true);
         }
         $this->request('POST', '/addons/extensions', ['id' => 'tickets', 'name' => 'Tickets', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true);
-        $enabled = $this->request('POST', '/addons/extensions/tickets/enable', ['grant' => []], nonce: true);
+        $enabled = $this->enableExtension('tickets', []);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
     }
 
@@ -179,6 +182,22 @@ final class ScriptedObjectsTest extends RestTestCase
         self::assertSame(5, $this->call('count_open'));
     }
 
+    public function testUpsertsAtTheSameMomentMakeOneRecord(): void
+    {
+        $scan = AtOnce::request('POST', '/addons/x/tickets/scan', ['code' => 'z-1'], user: get_current_user_id());
+        $answers = AtOnce::together($scan, $scan, $scan, $scan);
+
+        self::assertSame([200, 200, 200, 200], array_column($answers, 'status'), (string) wp_json_encode($answers));
+        self::assertCount(1, array_unique(array_map(static fn(array $answer): string => (string) wp_json_encode($answer['data']), $answers)), 'each answered the same record');
+        self::assertSame(['Scanned'], $this->call('by_code', ['z-1']));
+
+        // Two of one key, however they came to be, stop nothing: the older one is kept up.
+        $this->call('coded', ['z-1', '']);
+        $kept = $this->record($this->call('upsert_code', ['z-1', 'Renamed']));
+        self::assertSame(['Renamed', 'Coded z-1'], $this->call('by_code', ['z-1']));
+        self::assertSame($this->assoc($answers[0]['data'])['id'] ?? null, $kept['id']);
+    }
+
     public function testAChangeDoesNotUndoAnIncrementMadeMeanwhile(): void
     {
         // PLAN 1088: this request read the record when it made it; another adds to it before this one changes it.
@@ -255,7 +274,7 @@ final class ScriptedObjectsTest extends RestTestCase
         do_action('orillacart_order_placed', 4242);
         $updated = str_replace(['job "follow_up"', 'on order_placed fn(event) { objects.ticket.create({ subject: "Order " ~ event.order, state: "open" }) }'], ['on order_paid fn(event) { objects.ticket.create({ subject: "Paid", state: "open" }) }' . "\n" . 'job "follow_up"', ''], self::SCRIPT);
         self::assertSame(200, $this->request('PUT', '/addons/extensions/tickets/files/main.ocs', ['content' => $updated], nonce: true)->get_status());
-        $enabled = $this->request('POST', '/addons/extensions/tickets/enable', ['grant' => []], nonce: true);
+        $enabled = $this->enableExtension('tickets', []);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
 
         $runner = self::kernel()->container()->get(JobRunner::class);
@@ -334,10 +353,14 @@ final class ScriptedObjectsTest extends RestTestCase
             $fields = $container->get(RecordFields::class);
             self::assertInstanceOf(RecordFields::class, $fields);
             $column = null;
+            $score = null;
             foreach ($packages->loaded() as $loaded) {
                 foreach ($registrant->columns($loaded) as [$owner, $candidate]) {
                     if ($owner === 'product' && $candidate->id() === 'x_tickets_lead_time') {
                         $column = $candidate;
+                    }
+                    if ($owner === 'product' && $candidate->id() === 'x_tickets_score') {
+                        $score = $candidate;
                     }
                 }
             }
@@ -353,6 +376,17 @@ final class ScriptedObjectsTest extends RestTestCase
             } catch (\InvalidArgumentException $e) {
                 self::assertStringContainsString('not a number', $e->getMessage());
             }
+
+            // One only the scripts write: its own cell brought back changes nothing, another is refused.
+            self::assertInstanceOf(ScriptedFieldColumn::class, $score);
+            $score->import(new ProductItem($id, null, 'Scarf', null, '30'), '');
+            try {
+                $score->import(new ProductItem($id, null, 'Scarf', null, '30'), '5');
+                self::fail('a file wrote what only the extension writes');
+            } catch (\InvalidArgumentException $e) {
+                self::assertSame('The field "Score" is written by the extension only.', $e->getMessage());
+            }
+            self::assertNull($fields->of('product', $id)['tickets']['score'] ?? null);
 
             $builder = self::kernel()->container()->get(DocumentBuilder::class);
             self::assertInstanceOf(DocumentBuilder::class, $builder);

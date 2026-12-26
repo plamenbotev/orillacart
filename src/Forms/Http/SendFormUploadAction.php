@@ -33,7 +33,7 @@ final readonly class SendFormUploadAction implements RequestHandlerInterface
     {
         $body = $request->getParsedBody();
         $productId = \is_array($body) && \is_string($body['product_id'] ?? null) && ctype_digit($body['product_id']) ? (int) $body['product_id'] : 0;
-        $field = \is_array($body) && \is_string($body['field'] ?? null) && preg_match('/^[a-z][a-z0-9_]{0,39}$/', $body['field']) === 1 ? $body['field'] : null;
+        $field = \is_array($body) && \is_string($body['field'] ?? null) && preg_match('/^[a-z][a-z0-9_]{0,39}$/D', $body['field']) === 1 ? $body['field'] : null;
         $files = $request->getUploadedFiles();
         $file = $files['file'] ?? null;
         if ($productId < 1 || $field === null || \count($files) !== 1 || !$file instanceof UploadedFileInterface || $file->getError() !== \UPLOAD_ERR_OK) {

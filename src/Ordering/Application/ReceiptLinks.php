@@ -37,7 +37,7 @@ final readonly class ReceiptLinks
      */
     public function read(#[\SensitiveParameter] string $token): ?array
     {
-        if (preg_match('/^(\d{1,10})-(\d{1,6})-([a-f0-9]{32})$/', $token, $parts) !== 1 || !$this->signatures->verify(self::PURPOSE, "{$parts[1]}-{$parts[2]}", $parts[3])) {
+        if (preg_match('/^(\d{1,10})-(\d{1,6})-([a-f0-9]{32})$/D', $token, $parts) !== 1 || !$this->signatures->verify(self::PURPOSE, "{$parts[1]}-{$parts[2]}", $parts[3])) {
             return null;
         }
         $today = intdiv($this->clock->now()->getTimestamp(), 86400);

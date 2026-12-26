@@ -367,7 +367,19 @@ export function hearing(
 const RECENT = 5000;
 
 /**
- * Whether the shopper has just clicked, touched or typed in the frame: the browser's own events only, which no
+ * Whether an event is one a browser itself takes for an act: a finger that comes down may only scroll the page, and
+ * is one when it is lifted without having done so; Escape leaves.
+ *
+ * @param event The event.
+ */
+const asks = ( event: Event ): boolean =>
+	event.isTrusted &&
+	( event.type !== 'pointerdown' ||
+		( event as PointerEvent ).pointerType === 'mouse' ) &&
+	( event as KeyboardEvent ).key !== 'Escape';
+
+/**
+ * Whether the shopper has just clicked, tapped or typed in the frame: the browser's own events only, which no
  * script makes.
  *
  * @param window The frame's window.
@@ -378,7 +390,7 @@ export function acts( window: Window ): () => boolean {
 		window.addEventListener(
 			type,
 			( event ) => {
-				if ( event.isTrusted ) {
+				if ( asks( event ) ) {
 					last = Date.now();
 				}
 			},

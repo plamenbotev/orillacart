@@ -4,6 +4,7 @@
  * through which alone it is answered. A page the frame moves itself to has no key, and the channel closes with the
  * page that opened it. What a call may do is each side's to say (host.ts, shop.ts).
  */
+import { LARGEST_CALL, within } from './bounds';
 import { placing } from './embeds';
 import {
 	FROM_FRAME,
@@ -126,15 +127,40 @@ export function isOwnRoute( extension: string, path: string ): boolean {
 	if ( at === -1 ) {
 		return true;
 	}
-	for ( const name of new URLSearchParams( path.slice( at + 1 ) ).keys() ) {
-		if (
-			! QUERY_NAME.test( name ) ||
-			name.toLowerCase().startsWith( 'rest_route' )
-		) {
-			return false;
-		}
+	return hasPlainNames( new URLSearchParams( path.slice( at + 1 ) ) );
+}
+
+const hasPlainNames = ( query: URLSearchParams ): boolean =>
+	[ ...query.keys() ].every(
+		( name ) =>
+			QUERY_NAME.test( name ) &&
+			! name.toLowerCase().startsWith( 'rest_route' )
+	);
+
+/**
+ * An address of this site as a page the browser may be moved to, written anew; null for what the server could read as
+ * something other than the page its path names. A route of the site answers at any page's address with rest_route in
+ * its query, and an extension's own route may send whoever opens it to another site, unasked.
+ *
+ * @param target The address, whose place on the site the caller checks.
+ */
+export function pageAddress( target: URL ): string | null {
+	const query = new URLSearchParams( target.search );
+	if (
+		! [ 'https:', 'http:' ].includes( target.protocol ) ||
+		// A slash written as an escape is one to some servers: "/x/..%2fwp-admin/".
+		/%(?:2f|5c)/i.test( target.pathname ) ||
+		! hasPlainNames( query )
+	) {
+		return null;
 	}
-	return true;
+	const asked = query.toString();
+	return (
+		target.origin +
+		target.pathname +
+		( asked === '' ? '' : `?${ asked }` ) +
+		target.hash
+	);
 }
 
 /**
@@ -301,6 +327,17 @@ function handle(
 	if ( message.kind === 'hello' ) {
 		return;
 	}
+	const reply = ( body: Omit< HostMessage, 'source' | 'id' > ): void => {
+		port.postMessage( { ...body, source: FROM_HOST, id: message.id } );
+	};
+	// Before anything reads it: every call after this may write what it was sent as text.
+	if ( ! within( message.payload, LARGEST_CALL ) ) {
+		reply( {
+			ok: false,
+			error: `A frame sends lists, plain objects, texts and numbers, at most ${ LARGEST_CALL } characters and parts at once.`,
+		} );
+		return;
+	}
 	if ( message.kind === 'height' ) {
 		const height = Number( message.payload );
 		if ( Number.isFinite( height ) && height > 0 ) {
@@ -318,9 +355,6 @@ function handle(
 		placed.get( frame )?.take( message.payload );
 		return;
 	}
-	const reply = ( body: Omit< HostMessage, 'source' | 'id' > ): void => {
-		port.postMessage( { ...body, source: FROM_HOST, id: message.id } );
-	};
 	if ( message.kind === 'failed' ) {
 		fail( frame, message.payload );
 		return;

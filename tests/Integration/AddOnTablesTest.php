@@ -182,6 +182,7 @@ final class AddOnTablesTest extends TestCase
         add_filter('option_active_plugins', static fn(mixed $active): array => [...(\is_array($active) ? $active : []), 'other/other.php']);
         $other = static function (Registry $registry): void {
             $registry->tables(new Tables('rooms', WP_PLUGIN_DIR . '/other/other.php', [1 => 'CREATE TABLE {rooms} (id BIGINT)']));
+            $registry->keepsNoPersonalData();
             $registry->shippingMethod(new TestShipMethod());
         };
         $second = false;
@@ -262,6 +263,7 @@ final class AddOnTablesTest extends TestCase
     {
         remove_all_actions(WordPressExtensions::ACTION);
         add_action(WordPressExtensions::ACTION, function (Registry $registry) use ($steps, $also): void {
+            $registry->keepsNoPersonalData();
             $registry->shippingMethod(new TestShipMethod());
             $this->database = $registry->tables(new Tables('rooms', WP_PLUGIN_DIR . '/' . self::PLUGIN, $steps));
             if ($also !== null) {

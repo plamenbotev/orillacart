@@ -19,7 +19,8 @@ use OrillaCartExtensions\Scripting\Domain\ScriptError;
  * A field an extension declares on products or orders as a column of the export, `x_<extension>_<field>`, named
  * by the field's label: `fields on product { lead_time: number { label: "Lead time" } }` is the column "Lead
  * time" of the products file. A product's column imports too: a cell changes the field, an empty one clears
- * it, and a cell the field does not take is reported with the row. A field with `column: false` has none.
+ * it, and a cell the field does not take is reported with the row, as one that
+ * would change a field only the extension writes is. A field with `column: false` has none.
  */
 final readonly class ScriptedFieldColumn implements ImportsProductColumn, OrderColumn
 {
@@ -71,6 +72,14 @@ final readonly class ScriptedFieldColumn implements ImportsProductColumn, OrderC
     public function import(ProductItem $item, string $value): void
     {
         if ($item->variationId !== null) {
+            return;
+        }
+        if ($this->field->isReadonly()) {
+            // A file exported before and brought back says what stands there, which changes nothing.
+            if (trim($value) !== trim($this->value($item))) {
+                throw new \InvalidArgumentException(\sprintf('The field "%s" is written by the extension only.', $this->field->label()));
+            }
+
             return;
         }
         $parsed = $this->fields->parse($this->field, $value);

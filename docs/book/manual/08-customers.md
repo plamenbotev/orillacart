@@ -108,14 +108,28 @@ The shop takes part in the tools WordPress already has:
   holds about them.
 - **Tools › Erase Personal Data** anonymises their orders and forgets the rest.
 
-Both also ask the add-ons that keep something of people. When one of them fails, the request stays open and nothing is
-half erased: **Shop › Status › Problems** names the add-on. Try again, and tell its makers if it keeps failing. With the
-add-on switched off the shop erases its own part, but what the add-on holds stays.
+Both also ask the plugins and extensions that keep something of people. For an erasure they go first, and the shop erases
+its own part only once every one of them says that it is done. When one fails, the request stays open, and the message and
+**Shop › Status › Problems** name it. The shop then goes on trying an erasure by itself for several days; press **Erase
+Personal Data** again afterwards to close the request. Tell its makers if it keeps failing.
+
+**One that is switched off cannot forget anybody**, so the shop stops and says which: *"Callers" keeps data of people and is
+not running*. Switch it on and make the request again. If you no longer need it, delete it together with its data; then
+nothing holds the request up. The same happens when you delete a customer's account under **Users**: the account stays until
+whoever keeps something of the person can forget it. On a network of sites, a plugin that is on for one site only is asked
+once you switch it on for the whole network.
+
+An erasure also empties the extensions' run log, recordings and caches, whomever they were about: nobody can tell which of
+their words name the person.
 
 Orders are anonymised, not deleted. The shop must keep its books, so the order stays with its amounts and its
 invoice number, and the person disappears from it.
 
 For a single order, **More › Erase the customer's details** on the order's screen does the same for that one.
+
+What the shop holds under an email address (a sign-up, a gift card, an add-on's records) goes only when that address is
+the one asked for. An order may have another: its buyer typed it, and it may be somebody else's. When someone shows that
+a second address is theirs too, make a request for it as well.
 
 WordPress's privacy policy guide (under its **Settings › Privacy**) also receives a suggested section saying
 what the shop keeps, for you to put into your policy.

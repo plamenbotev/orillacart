@@ -19,7 +19,7 @@ class TaxExemption
     public const int MAX_CERTIFICATE_LENGTH = 64;
     public const int MAX_NOTE_LENGTH = 200;
     /** A country ("US") or one of its states ("US-TX"). */
-    public const string REGION = '/^[A-Z]{2}(-[A-Z0-9]{1,3})?$/';
+    public const string REGION = '/^[A-Z]{2}(-[A-Z0-9]{1,3})?$/D';
 
     /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
     #[ORM\Version]

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\WordPress\Extensions;
 
+use OrillaCart\Extension\Markup\PageText;
 use OrillaCart\Platform\WordPress\Admin\AdminPageRegistrar;
 use OrillaCart\Shared\WordPress\AsHook;
 use OrillaCart\Shared\WordPress\ShopMenu;
@@ -78,7 +79,7 @@ final class AddOnScreens
     {
         $screen = $added->screen;
         wp_enqueue_script($added->slug(), $screen->script, $screen->dependencies, $screen->version, ['in_footer' => true]);
-        wp_add_inline_script($added->slug(), AdminPageRegistrar::told($page), 'before');
+        wp_add_inline_script($added->slug(), AdminPageRegistrar::FACTS . PageText::json($page) . ';', 'before');
         wp_enqueue_style('wp-components');
         if ($screen->style !== null) {
             wp_enqueue_style($added->slug(), $screen->style, ['wp-components'], $screen->version);

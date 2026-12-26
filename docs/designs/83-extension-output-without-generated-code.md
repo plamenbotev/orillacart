@@ -237,6 +237,12 @@ the examples, the guide and the book's script course.
 - **The frame's window says whether the shopper acted.** Adding to the cart, opening it and leaving the page need a
   click or a key in the frame within five seconds. The page's own measure (`navigator.userActivation`) counts a click
   anywhere on it, so the frame's window, which runs only the shop's script, keeps the time of the browser's own events.
+  They are the ones a browser takes for an act: a finger that comes down to scroll the page is none, nor is Escape.
+  Without one, `scrollIntoView()` turns only the boxes in the frame, `focus()` scrolls nothing and `reportValidity()`
+  only checks: the page around the frame stays where the shopper reads.
+- **What a frame sends is walked first** (`bounds.ts`), each part counted every time it is named, and refused past two
+  million parts and characters. A list that names another twice is small on the way and without end as text, which the
+  page would write on the thread the shopper's clicks wait for.
 - **The storefront's bridge calls the extension's routes as whoever is looking**, staff included, as the admin's
   does: each route declares and checks who may call it. The answer to `cart.add` is how many items the cart holds, not
   what they are.
@@ -285,7 +291,8 @@ and no other.
   sandboxed one is held to the same sandbox, without an origin of its own. Tried on 2026-12-22 in Chromium: the maps
   of OpenStreetMap and Google show there, but YouTube's player stays black and Vimeo's does not start; placed by the
   page, YouTube's plays. The developer writes a plain `<iframe>` and does not see this.
-- It never holds the shop's own site, runs as its own site, and cannot move the shop's page.
+- It never holds the shop's own site, not even where the other site sends its frame on to it: the shop's hosts are
+  taken off those granted. One with `embed_forms` goes only to hosts that have it. It runs as its own site, and cannot move the shop's page.
 - **It stays on the granted hosts** (2026-12-25). Each stands in a page of the shop's own with no script, whose
   `frame-src` names those hosts, so the browser refuses another site at a redirect or when the page moves itself, not only
   at the first address. It opens no window and sends no form without `embed_forms`, a permission of its own per host.

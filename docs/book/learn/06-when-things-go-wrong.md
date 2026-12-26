@@ -117,12 +117,15 @@ message. This small pattern is worth remembering: it is how you test every "no".
 - A **refusal** or an **unavailable** is shown or retried, and forgotten.
 - An **error** is logged. You find it under the extension's **Recent runs**, with the function, the line, and how
   much of the budget the run used.
-- **Ten errors in a row stop the extension.** Its shipping methods and payment methods disappear from checkout,
-  its pages answer that they are unavailable, and **Home** tells the owner. One successful run resets the count.
-  A manager reads the problem on the Extensions screen and enables the extension again.
+- The owner is told: **Home** says that an extension failed, its page lists which functions did in the last week,
+  and an email goes to the site's address, once a day at most.
 
-This is deliberate. An extension that fails every time is costing the shop orders, and switching it off lets the
-rest of the shop work.
+The shop never switches the extension off by itself. A function that fails is left out where it fails, and the
+extension's other functions go on. If anyone could stop it by making it fail, a visitor who found the one input your
+script breaks on could take a payment method out of the whole shop.
+
+The exceptions are a `cart_rule` and the `check` of a checkout field. They are there to say no, so a cart they could
+not check is not ordered.
 
 ## What you have learned
 
@@ -131,7 +134,7 @@ rest of the shop work.
 - `try { … } catch e { … }`, with `e.kind`, `e.message` and `e.data`.
 - Catch to do something better, never to hide.
 - A test expects a failure with `try`, `assert false` after the call, and asserts in the `catch`.
-- Ten errors in a row stop an extension until a manager enables it again.
+- An extension that fails stays enabled, and the owner is told which functions failed.
 
 ## Exercises
 

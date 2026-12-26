@@ -71,6 +71,16 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'test' => ['name' => true, 'props' => ['example', 'http', 'now', 'settings', 'shop'], 'handler' => 0, 'handler_required' => true],
     ];
 
+    /** What the shop registers by a name every add-on shares: each kind, and the method of its registry that takes it. */
+    public const array REGISTERED = [
+        'payment_gateway' => 'paymentGateway', 'shipping_method' => 'shippingMethod', 'cart_rule' => 'cartRule',
+        'order_fee' => 'orderFee', 'price_adjuster' => 'priceAdjuster', 'order_adjuster' => 'orderAdjuster',
+        'checkout_field' => 'checkoutField', 'order_action' => 'orderAction', 'order_column' => 'orderColumn',
+        'product_column' => 'productColumn', 'order_filter' => 'orderFilter', 'product_filter' => 'productFilter',
+        'home' => 'homeContributor', 'assistant_tool' => 'assistantTool', 'product_block' => 'siteBlock',
+        'site_block' => 'siteBlock', 'pattern' => 'blockPattern', 'email_part' => 'emailPart', 'mailing_list' => 'mailingList',
+    ];
+
     /** The slots a frame may show in: not the one before the order button, the account's or the receipt's (design 83). */
     /** The tallest place a frame may keep (assets/admin/extension-frame/channel.ts lets one that shows grow further). */
     private const int TALLEST = 4000;
@@ -102,6 +112,12 @@ final readonly class ExtensionDeclarations implements DeclarationRules
     private const array SIDES = ['before', 'after'];
 
     public const array SCHEDULES = ['hourly', 'twicedaily', 'daily', 'weekly'];
+
+    /** The name a part is registered under: a pattern's and an email part's has the extension's id before it. */
+    public static function registeredName(string $extension, string $kind, string $name): string
+    {
+        return \in_array($kind, ['pattern', 'email_part'], true) ? $extension . '_' . $name : $name;
+    }
 
     /**
      * The declarations as the check reads them, for the record of the frozen language (Domain\Language).
@@ -153,12 +169,14 @@ final readonly class ExtensionDeclarations implements DeclarationRules
             $seen[$label] ??= $declaration->line;
             array_push($findings, ...$this->declaration($declaration, null));
         }
+        array_push($findings, ...self::names($program));
         $needs = self::needed($program);
         // A handler that is given an order or a customer reads them as shop.orders.find would: the manager who
         // enables the extension is told, by the permission it asks for.
         foreach ($program->declarations as $declaration) {
             $need = ScriptReference::handlerNeeds($declaration->kind, $declaration->kind === 'on' ? ($declaration->words[0] ?? null) : $declaration->name, array_keys($declaration->functions));
-            if ($need !== null && !\in_array($need[0], $needs, true)) {
+            // Who may change a cart reads it.
+            if ($need !== null && !self::isToldOfNobody($declaration) && !\in_array($need[0], $needs, true) && !($need[0] === 'cart:read' && \in_array('cart:change', $needs, true))) {
                 $findings[] = self::finding($declaration, \sprintf('%s is given %s: ask for it with needs: { %s } in the extension', Compiler::label($declaration->kind, $declaration->words, $declaration->name), $need[1], str_replace(':', ': ', $need[0])));
             }
             $money = ScriptReference::moneyNeeds($declaration->kind);
@@ -178,11 +196,66 @@ final readonly class ExtensionDeclarations implements DeclarationRules
                 }
             }
         }
+        array_push($findings, ...self::people($program));
         foreach (self::calls($program) as $call) {
             $finding = self::named($call, $jobs, $objects);
             if ($finding !== null) {
                 $findings[] = $finding;
             }
+        }
+
+        return $findings;
+    }
+
+    /** `on person_erased fn()`: it keeps nothing of people, so it is not told who was erased and needs no permission. */
+    private static function isToldOfNobody(Declaration $declaration): bool
+    {
+        return $declaration->kind === 'on' && ($declaration->words[0] ?? null) === 'person_erased' && $declaration->handler?->params === [];
+    }
+
+    /**
+     * What an extension forgets of a person it also gives them when they ask for it, and the other way round.
+     *
+     * @return list<Finding>
+     */
+    private static function people(Program $program): array
+    {
+        $erases = array_find($program->declarations, static fn(Declaration $one): bool => $one->kind === 'on' && ($one->words[0] ?? null) === 'person_erased' && $one->handler !== null);
+        $gives = array_find($program->declarations, static fn(Declaration $one): bool => $one->kind === 'personal_data');
+        if ($erases !== null && self::isToldOfNobody($erases)) {
+            return $gives === null ? [] : [self::finding($erases, 'on person_erased takes no event, which says the extension keeps nothing of people, and personal_data gives what it keeps: take the event and forget it')];
+        }
+
+        return $erases === null || $gives !== null ? [] : [self::finding($erases, 'on person_erased forgets what the extension keeps of a person, and a person may ask what that is: add personal_data fn(person) { return […] }')];
+    }
+
+    /**
+     * Names the shop would refuse, and leave the part out for: one that compiles is registered. `x_` begins the names the
+     * shop's own parts for extensions have (a route's tool, a field's column); a tool's begins with its extension's id.
+     *
+     * @return list<Finding>
+     */
+    private static function names(Program $program): array
+    {
+        $extension = array_find($program->declarations, static fn(Declaration $declaration): bool => $declaration->kind === 'extension')?->name;
+        $findings = [];
+        $seen = [];
+        foreach ($program->declarations as $declaration) {
+            $part = self::REGISTERED[$declaration->kind] ?? null;
+            if ($part === null || $extension === null || $declaration->name === null || $declaration->name === '') {
+                continue;
+            }
+            $label = Compiler::label($declaration->kind, $declaration->words, $declaration->name);
+            $name = self::registeredName($extension, $declaration->kind, $declaration->name);
+            $longest = $declaration->kind === 'assistant_tool' ? 64 : 40;
+            if (preg_match('/^(?!x_)[a-z][a-z0-9_]*\z/', $declaration->name) !== 1 || \strlen($name) > $longest) {
+                $findings[] = self::finding($declaration, \sprintf('%s: a name is lowercase letters, digits and _, from a letter, not x_ first, and up to %d long: the shop would leave this one out', $label, $longest - (\strlen($name) - \strlen($declaration->name))));
+            } elseif ($declaration->kind === 'assistant_tool' && !str_starts_with($name, $extension . '_')) {
+                $findings[] = self::finding($declaration, \sprintf('%s: a tool\'s name begins with its extension\'s id: "%s_%s"', $label, $extension, $name));
+            } elseif (isset($seen[$part . ' ' . $name]) && $seen[$part . ' ' . $name] !== $label) {
+                $findings[] = self::finding($declaration, \sprintf('%s has the name of %s: a product_block and a site_block share their names, so one of them would never show', $label, $seen[$part . ' ' . $name]));
+            }
+            $seen[$part . ' ' . $name] = $label;
         }
 
         return $findings;

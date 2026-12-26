@@ -15,4 +15,9 @@ final readonly class WordPressRedirectTargets implements RedirectTargets
 
         return $safe === '' ? null : $safe;
     }
+
+    public function isOwnHost(string $host): bool
+    {
+        return array_any([home_url(), site_url(), admin_url()], static fn(string $url): bool => strcasecmp((string) wp_parse_url($url, \PHP_URL_HOST), $host) === 0);
+    }
 }

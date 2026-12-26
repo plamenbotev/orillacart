@@ -7,6 +7,7 @@ namespace OrillaCart\Platform\Twig;
 use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shared\View\Addresses;
 use OrillaCart\Shared\View\LeftOut;
+use OrillaCart\Shared\View\PlainStyle;
 
 /**
  * What ScriptFreeHtml takes out of a piece of HTML and why, for whoever writes it (design 73). The rules are
@@ -99,13 +100,13 @@ final class HtmlFindings
             $attribute = strtolower($pair[1]);
             $value = html_entity_decode(($pair[2] ?? '') . ($pair[3] ?? '') . ($pair[4] ?? ''), \ENT_QUOTES | \ENT_HTML5, 'UTF-8');
             if ($attribute === 'style') {
-                foreach (array_filter(array_map('trim', explode(';', $value)), static fn(string $declaration): bool => $declaration !== '' && PlainHtml::style($declaration) === '') as $declaration) {
+                foreach (PlainStyle::leftOut($value, $picture) as $declaration) {
                     $found[] = Text::of('The style "%s" is taken out: a style attribute sets how its element looks, not where it stands on the page or what it loads.', self::short($declaration));
                 }
                 continue;
             }
             // Handlers and javascript: addresses are said by running().
-            if (str_starts_with($attribute, 'on') || preg_match('/^\s*javascript:/i', $value) === 1 || $value === '' && PlainHtml::named($name, $attribute, $owner)) {
+            if (str_starts_with($attribute, 'on') || preg_match('/^\s*javascript:/i', $value) === 1 || trim($value) === '' && PlainHtml::named($name, $attribute, $owner)) {
                 continue;
             }
             if (PlainHtml::attribute($name, $attribute, $value, $picture, $owner, $within)) {
@@ -120,7 +121,7 @@ final class HtmlFindings
                 continue;
             }
             $found[] = match (true) {
-                !$picture && ($attribute === 'id' || $attribute === 'name') && PlainHtml::named($name, $attribute, $owner) => Text::of('The %1$s "%2$s" is taken out: name it x-%3$s-…, which no other script or form reads.', $attribute, self::short($value), $owner ?? '<id>'),
+                !$picture && ($attribute === 'id' || $attribute === 'name' || $attribute === 'for' && $name === 'label') && PlainHtml::named($name, $attribute, $owner) => Text::of('The %1$s "%2$s" is taken out: name it x-%3$s-…, which no other script or form reads.', $attribute, self::short($value), $owner ?? '<id>'),
                 str_starts_with($attribute, 'data-') => Text::of('The "%1$s" attribute is taken out: name it %2$s-…, which no other script reads.', self::short($attribute), PlainHtml::dataPrefix($owner ?? '<id>')),
                 !$picture && PlainHtml::named($name, $attribute, $owner) => Text::of('The "%1$s" attribute is taken out: "%2$s" is not what it may say.', $attribute, self::short($value)),
                 default => Text::of('The "%1$s" attribute is taken out of a <%2$s>: only attributes known to show something stay.', self::short($attribute), $name),

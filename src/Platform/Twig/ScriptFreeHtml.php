@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\Twig;
 
+use OrillaCart\Extension\Markup\PageText;
 use OrillaCart\Shared\View\Addresses;
 
 /**
@@ -147,18 +148,19 @@ final class ScriptFreeHtml
         if ($processor->expects_closer() === true) {
             $open[] = [$name, $processor->get_current_depth()];
         }
-        $out = '<' . $name;
+        // A button that says nothing sends the form around it: an extension's, in the checkout, would place the order.
+        $out = '<' . $name . ($html && $tag === 'BUTTON' ? ' type="button"' : '');
         foreach ($processor->get_attribute_names_with_prefix('') ?? [] as $attribute) {
             if (!\is_string($attribute)) {
                 continue;
             }
             $value = $processor->get_attribute($attribute);
-            if ($value === null || !PlainHtml::attribute($tag, $attribute, $value, $picture, $extension, $within)) {
+            if ($value === null || ($html && $tag === 'BUTTON' && $attribute === 'type') || !PlainHtml::attribute($tag, $attribute, $value, $picture, $extension, $within)) {
                 continue;
             }
-            if ($attribute === 'style' && \is_string($value)) {
-                $value = PlainHtml::style($value);
-                if ($value === '') {
+            if (\is_string($value)) {
+                $value = PlainHtml::written($tag, $attribute, $value, $picture, $within);
+                if ($value === '' && $attribute === 'style') {
                     continue;
                 }
             }
@@ -196,7 +198,7 @@ final class ScriptFreeHtml
      */
     private static function text(string $text): string
     {
-        return str_replace('[', '&#91;', htmlspecialchars($text, \ENT_QUOTES | \ENT_SUBSTITUTE | \ENT_HTML5, 'UTF-8'));
+        return PageText::escaped($text);
     }
 
     /**
@@ -206,7 +208,7 @@ final class ScriptFreeHtml
      */
     private static function blockComment(string $comment): string
     {
-        if (preg_match('~^\s*(/)?wp:([a-z][a-z0-9_-]*(?:/[a-z][a-z0-9_-]*)?)\s+(?:(\{.*\})\s+)?(/)?\s*$~s', $comment, $m) !== 1) {
+        if (preg_match('~^\s*(/)?wp:([a-z][a-z0-9_-]*(?:/[a-z][a-z0-9_-]*)?)\s+(?:(\{.*\})\s+)?(/)?\s*$~sD', $comment, $m) !== 1) {
             return '';
         }
         $attributes = '';
@@ -218,35 +220,10 @@ final class ScriptFreeHtml
             if (!$decoded instanceof \stdClass) {
                 return '';
             }
-            $attributes = self::json((string) json_encode($decoded, \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_HEX_TAG | \JSON_HEX_AMP | \JSON_HEX_QUOT | \JSON_HEX_APOS)) . ' ';
+            $attributes = PageText::json($decoded) . ' ';
         }
 
         return '<!-- ' . $m[1] . 'wp:' . $m[2] . ' ' . $attributes . (($m[4] ?? '') !== '' ? '/' : '') . '-->';
-    }
-
-    /** JSON with "[" and "-" inside its strings as escapes, and a space after each "[" of an array: no shortcode, no "--". */
-    private static function json(string $json): string
-    {
-        $out = '';
-        $inString = false;
-        for ($i = 0, $n = \strlen($json); $i < $n; ++$i) {
-            $c = $json[$i];
-            if ($inString && $c === '\\') {
-                $out .= $c . $json[++$i];
-                continue;
-            }
-            if ($c === '"') {
-                $inString = !$inString;
-            }
-            $out .= match (true) {
-                $inString && $c === '[' => '\\u005b',
-                $inString && $c === '-' => '\\u002d',
-                !$inString && $c === '[' => '[ ',
-                default => $c,
-            };
-        }
-
-        return $out;
     }
 
     /** A data script's JSON written anew, with no "[" or "-" left to read as a shortcode or a comment's end; null when it is not JSON. */
@@ -258,7 +235,7 @@ final class ScriptFreeHtml
             return null;
         }
 
-        return self::json((string) json_encode($decoded, \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_HEX_TAG | \JSON_HEX_AMP | \JSON_HEX_QUOT | \JSON_HEX_APOS | \JSON_PRESERVE_ZERO_FRACTION));
+        return PageText::json($decoded);
     }
 
     /** Whether the script is data a browser never runs. */

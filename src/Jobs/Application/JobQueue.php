@@ -37,15 +37,6 @@ interface JobQueue
     public function cancel(string $type, string $uniqueKey, \DateTimeImmutable $now): bool;
 
     /**
-     * Removes the jobs of the type whose payload or last error holds the email of a person erased: the address
-     * whole, in any case and form (Extension\Privacy\HeldEmail); how many. One that runs now goes too: its run ends,
-     * and it is neither tried again nor kept as failed.
-     *
-     * @param string|null $unless a job whose payload has `true` under this key stays: it is about the erasure itself
-     */
-    public function forgetMentioning(string $type, string $email, ?string $unless = null): int;
-
-    /**
      * Removes the jobs of the type whose payload has these values where they are here, however deep; how many.
      *
      * @param non-empty-array<array-key, mixed> $having

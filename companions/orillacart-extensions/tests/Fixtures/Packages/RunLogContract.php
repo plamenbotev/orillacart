@@ -32,36 +32,45 @@ abstract class RunLogContract extends TestCase
         self::assertCount(1, $this->runs()->recent(self::ONE, 1));
     }
 
-    public function testRunsAreForgottenByTheirDayTheirExtensionAndAnEmailInThem(): void
+    /** A visitor calls a public route as often as they like, and may send what a browser reports. */
+    public function testWhatVisitorsCauseHidesNoFailure(): void
+    {
+        $this->record(self::ONE, 'on order', 'It broke', outcome: ExtensionRun::ERROR);
+        $this->record(self::ONE, 'job hourly');
+        for ($run = 0; $run < 12; ++$run) {
+            $this->record(self::ONE, 'route GET /list');
+            $this->record(self::ONE, 'route POST /code', 'No', outcome: ExtensionRun::REFUSED);
+            $this->record(self::ONE, 'script a.js:1', 'Any words', outcome: ExtensionRun::BROWSER);
+        }
+
+        $runs = $this->runs()->recent(self::ONE, 12);
+        self::assertCount(12, $runs);
+        self::assertSame('It broke', $runs[11]->message(), 'the oldest, in its place');
+        self::assertSame(['browser', 'refused', 'ok'], array_map(static fn(ExtensionRun $run): string => $run->outcome(), \array_slice($runs, 0, 3)), 'newest first');
+    }
+
+    public function testRunsAreForgottenByTheirDayAndTheirExtension(): void
     {
         $this->record(self::ONE, 'old', at: '2020-01-01 10:00');
-        $this->record(self::ONE, 'message', 'No mail to Contract.1314@example.com today');
-        $this->record(self::ONE, 'used', null, ['log' => [['level' => 'info', 'message' => 'contract.1314@example.com']]]);
-        // The address of another person, which holds the first inside it.
-        $this->record(self::ONE, 'another', 'xcontract.1314@example.com');
-        $this->record(self::OTHER, 'theirs', 'contract.1314@example.com');
+        $this->record(self::ONE, 'new');
+        $this->record(self::OTHER, 'theirs');
 
         $this->inTransaction(fn() => $this->runs()->forgetBefore(new \DateTimeImmutable('2020-01-02', new \DateTimeZone('UTC'))));
-        self::assertSame(['another', 'used', 'message'], $this->whats(self::ONE));
-        $this->inTransaction(fn() => $this->runs()->forgetMentioning(' '));
-        self::assertSame(['another', 'used', 'message'], $this->whats(self::ONE), 'no address, nobody');
-        $this->inTransaction(fn() => $this->runs()->forgetMentioning('contract.1314@example.com'));
-        self::assertSame([['another'], []], [$this->whats(self::ONE), $this->whats(self::OTHER)]);
-
-        $this->record(self::OTHER, 'theirs');
+        self::assertSame(['new'], $this->whats(self::ONE));
         $this->inTransaction(fn() => $this->runs()->forgetExtension(self::ONE));
         self::assertSame([[], ['theirs']], [$this->whats(self::ONE), $this->whats(self::OTHER)]);
     }
 
-    public function testMoreThanAreReadAtOnceAreAllForgotten(): void
+    public function testTheWordsOfEveryRunGoAndThatItRanStays(): void
     {
-        for ($run = 0; $run < 45; ++$run) {
-            $this->record(self::ONE, 'run ' . $run, $run % 9 === 0 ? 'stays' : 'contract.1314@example.com');
-        }
+        $this->record(self::ONE, 'said', 'No mail to contract.1314@example.com today', ['steps' => 12, 'log' => [['level' => 'info', 'message' => 'contract.1314@example.com']]]);
+        $this->record(self::ONE, 'quiet', null, ['steps' => 3]);
+        $this->record(self::OTHER, 'theirs', 'Hello');
 
-        $this->inTransaction(fn() => $this->runs()->forgetMentioning('contract.1314@example.com'));
+        $this->inTransaction(fn() => $this->runs()->forgetWords());
 
-        self::assertSame(['run 36', 'run 27', 'run 18', 'run 9', 'run 0'], $this->whats(self::ONE));
+        self::assertSame([['quiet', null, ['steps' => 3]], ['said', null, ['steps' => 12]]], array_map(static fn(ExtensionRun $run): array => [$run->what(), $run->message(), $run->used()], $this->runs()->recent(self::ONE)));
+        self::assertNull($this->runs()->recent(self::OTHER)[0]->message(), 'every extension\'s');
     }
 
     /**
@@ -75,8 +84,8 @@ abstract class RunLogContract extends TestCase
     }
 
     /** @param array<string, mixed> $used */
-    private function record(string $extension, string $what, ?string $message = null, array $used = [], string $at = '2026-12-22 10:00'): void
+    private function record(string $extension, string $what, ?string $message = null, array $used = [], string $at = '2026-12-22 10:00', string $outcome = ExtensionRun::OK): void
     {
-        $this->inTransaction(fn() => $this->runs()->record($extension, $what, ExtensionRun::OK, $message, $used, new \DateTimeImmutable($at, new \DateTimeZone('UTC'))));
+        $this->inTransaction(fn() => $this->runs()->record($extension, $what, $outcome, $message, $used, new \DateTimeImmutable($at, new \DateTimeZone('UTC'))));
     }
 }

@@ -37,7 +37,7 @@ final readonly class ReviewTokens
      */
     public function read(#[\SensitiveParameter] string $token): ?array
     {
-        if (preg_match('/^(\d{1,10})-(\d{1,20})-(\d{1,6})-([a-f0-9]{32})$/', $token, $parts) !== 1 || !$this->signatures->verify(self::PURPOSE, "{$parts[1]}-{$parts[2]}-{$parts[3]}", $parts[4])) {
+        if (preg_match('/^(\d{1,10})-(\d{1,20})-(\d{1,6})-([a-f0-9]{32})$/D', $token, $parts) !== 1 || !$this->signatures->verify(self::PURPOSE, "{$parts[1]}-{$parts[2]}-{$parts[3]}", $parts[4])) {
             return null;
         }
         $age = $this->today() - (int) $parts[3];

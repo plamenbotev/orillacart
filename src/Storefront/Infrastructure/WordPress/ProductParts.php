@@ -11,6 +11,7 @@ use OrillaCart\Catalog\Application\ShopCatalog;
 use OrillaCart\Catalog\Domain\ProductNotFound;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Checkout\Application\ShownPrices;
+use OrillaCart\Extension\Markup\PageText;
 use OrillaCart\Reviews\Application\Dto\ReviewInvitationView;
 use OrillaCart\Reviews\Application\Reviews;
 use OrillaCart\Reviews\Application\ReviewTokens;
@@ -241,7 +242,7 @@ final class ProductParts
     {
         $text = $this->offer($id) === null ? '' : ProductCards::excerpt($this->translations->shown($id), $words);
 
-        return $text === '' ? '' : \sprintf('<p class="orillacart-product-excerpt__summary">%s</p>', esc_html($text));
+        return $text === '' ? '' : \sprintf('<p class="orillacart-product-excerpt__summary">%s</p>', PageText::closed(esc_html($text)));
     }
 
     /**
@@ -272,7 +273,7 @@ final class ProductParts
             return '';
         }
         $token = $_GET[ReviewLinks::QUERY] ?? null;
-        $token = \is_string($token) && preg_match('/^' . ReviewTokens::PATTERN . '$/', $token) === 1 ? $token : null;
+        $token = \is_string($token) && preg_match('/^' . ReviewTokens::PATTERN . '$/D', $token) === 1 ? $token : null;
         $invitation = $this->reviews->invitation($id, $this->shopper->customerId(), $token);
         $number = $_GET['review-page'] ?? '1';
         $page = $this->reviews->page($id, \is_string($number) && ctype_digit($number) ? (int) $number : 1);

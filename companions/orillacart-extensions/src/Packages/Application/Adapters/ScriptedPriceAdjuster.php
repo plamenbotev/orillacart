@@ -17,13 +17,10 @@ final class ScriptedPriceAdjuster extends ScriptedProvider implements PriceAdjus
     public function adjust(PriceQuery $query): ?string
     {
         try {
-            $price = $this->call('adjust', [Values::priceQuery($query)]);
             // A price in another currency than the one asked about is no price of this one: the price stays.
-            if ($price instanceof Money && $query->currency !== '' && Ops::currencyOf($price) !== null && Ops::currencyOf($price) !== strtoupper($query->currency)) {
-                return null;
-            }
-
-            return Values::amount($price);
+            return $this->call('adjust', [Values::priceQuery($query)], static fn(mixed $price): ?string => $price instanceof Money && $query->currency !== '' && Ops::currencyOf($price) !== null && Ops::currencyOf($price) !== strtoupper($query->currency)
+                ? null
+                : Values::amount($price));
         } catch (HandlerFailed) {
             return null;
         }

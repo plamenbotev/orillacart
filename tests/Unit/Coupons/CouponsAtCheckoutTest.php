@@ -327,6 +327,21 @@ final class CouponsAtCheckoutTest extends TestCase
         }
     }
 
+    public function testALinkPutsOnlyACouponsCodeInTheCart(): void
+    {
+        $this->coupon('ПРОЛЕТ', 'order_amount', '10');
+        $this->shop->coupons->create(new SaveCoupon('', 'percent', '10', 'Always', automatic: true));
+        $automatic = $this->shop->couponRecords->automaticCodes()[0];
+        $cart = $this->cart([10, 1]);
+        foreach (['NOPE', str_repeat('A', 60), 'a/b', '', $automatic] as $not) {
+            $this->shop->checkoutCodes->offerCoupon($cart, $not);
+        }
+        self::assertSame([], $this->shop->cartReads->contents($cart)->coupons ?? null);
+
+        $this->shop->checkoutCodes->offerCoupon($cart, ' пролет ');
+        self::assertSame(['ПРОЛЕТ'], $this->shop->cartReads->contents($cart)->coupons ?? null);
+    }
+
     public function testTheOrderSizeACodeNeedsIsWhatTheItemsCostBeforeDiscounts(): void
     {
         $this->shop->coupons->create(new SaveCoupon('', 'percent', '10', '10 % off orders over 60', minSubtotal: '60', combines: true, automatic: true));

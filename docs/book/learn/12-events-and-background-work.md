@@ -104,7 +104,7 @@ So the habit is: an event decides *that* something must be done, and a job does 
 | `customer_registered`, `customer_deleted` | as named | `[customer_id]` |
 | `product_changed` | a product was saved | `[product_id]` |
 | `stock_changed` | pieces were sold, returned or counted | `[item, before, after]` |
-| `cart_item_added`, `cart_item_changed`, `cart_item_removed` | a shopper changed their cart | the product, the quantity, the customer |
+| `cart_item_added`, `cart_item_changed`, `cart_item_removed` | a shopper changed their cart (needs `cart: read`) | the product, the quantity, the customer |
 | `settings_changed` | the owner saved the extension's settings | `[settings_now, settings_before]` |
 
 The first argument also has a name of its own: `event.order` for the events of orders, parcels, returns and

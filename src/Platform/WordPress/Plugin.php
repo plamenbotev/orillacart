@@ -10,6 +10,7 @@ use OrillaCart\Platform\Lifecycle\PluginLifecycle;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\WordPress\Extensions\AddOnStores;
 use OrillaCart\Platform\WordPress\Extensions\AddOnTables;
+use OrillaCart\Platform\WordPress\Extensions\AskBeforeAccountsGo;
 use OrillaCart\Platform\WordPress\Upgrades\NetworkControl;
 use OrillaCart\Platform\WordPress\Upgrades\NetworkUpgrades;
 use OrillaCart\Platform\WordPress\Upgrades\ReplacedFiles;
@@ -213,14 +214,24 @@ final class Plugin
         self::followDeletedPlugins($context);
         // A user deleted from the network stops being a customer of every shop on it; deleted_user covers this site.
         add_action('wpmu_delete_user', static function (int $userId) use ($context): void {
-            foreach (get_sites(['fields' => 'ids', 'number' => 0, 'site__not_in' => [get_current_blog_id()]]) as $siteId) {
+            // Every shop is asked before any lets go of the customer: one whose add-on cannot forget them stops it.
+            foreach (get_sites(['fields' => 'ids', 'number' => 0]) as $siteId) {
                 self::onSite((int) $siteId, $context, static function (Kernel $kernel) use ($userId, $context): void {
                     $stored = get_option(PluginLifecycle::VERSION_OPTION);
                     if ($stored !== false) {
-                        // A site nobody visited since an update is brought up first: forgetting runs the new code.
-                        if ($stored !== $context->build) {
-                            new SiteUpgrades($context)->upgradeHere($kernel, wait: 30);
+                        // A shop nobody visited since an update is brought up first: asking and forgetting run the new code.
+                        if ($stored !== $context->build && !new SiteUpgrades($context)->upgradeHere($kernel, wait: 30)->isUpToDate()) {
+                            AskBeforeAccountsGo::couldNotAsk();
                         }
+                        $asked = $kernel->container()->get(AskBeforeAccountsGo::class);
+                        \assert($asked instanceof AskBeforeAccountsGo);
+                        $asked->forget($userId);
+                    }
+                });
+            }
+            foreach (get_sites(['fields' => 'ids', 'number' => 0, 'site__not_in' => [get_current_blog_id()]]) as $siteId) {
+                self::onSite((int) $siteId, $context, static function (Kernel $kernel) use ($userId): void {
+                    if (get_option(PluginLifecycle::VERSION_OPTION) !== false) {
                         $customers = $kernel->container()->get(CustomerService::class);
                         \assert($customers instanceof CustomerService);
                         $customers->forget($userId);

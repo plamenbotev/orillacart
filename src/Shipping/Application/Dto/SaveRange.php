@@ -11,7 +11,7 @@ use Symfony\Component\Validator\Constraints as Assert;
  */
 final readonly class SaveRange
 {
-    public const string MEASURE = '/^\d{1,14}(\.\d{1,4})?$/';
+    public const string MEASURE = '/^\d{1,14}(\.\d{1,4})?$/D';
 
     public function __construct(
         #[Assert\Regex(pattern: self::MEASURE, message: 'Use a number of zero or more with up to four decimals.')]

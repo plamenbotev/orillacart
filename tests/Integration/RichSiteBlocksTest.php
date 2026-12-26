@@ -30,6 +30,7 @@ final class RichSiteBlocksTest extends RestTestCase
           name: "Blocks"
           needs: { assets: serve }
         }
+        on person_erased fn() { return "nothing" }
         site_block "tabs" {
           title: "Tabs", description: "Tabs of blocks", inner: true
           editor: "tabs-editor.js"
@@ -97,7 +98,7 @@ final class RichSiteBlocksTest extends RestTestCase
             'patterns/called.html' => '<!-- wp:search {"label":"[audio src=https://e.example/a.mp3]"} /-->',
         ]], nonce: true);
         self::assertSame(201, $installed->get_status(), (string) wp_json_encode($installed->get_data()));
-        $enabled = $this->request('POST', '/addons/extensions/blocks/enable', ['grant' => ['assets']], nonce: true);
+        $enabled = $this->enableExtension('blocks', ['assets']);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
     }
 
@@ -308,7 +309,7 @@ final class RichSiteBlocksTest extends RestTestCase
         self::assertIsInt($start);
         $end = strpos($guide, '```', $start);
         self::assertIsInt($end);
-        $script = "extension \"guide\" { name: \"Guide\", needs: { assets: serve } }\n" . substr($guide, $start, $end - $start);
+        $script = "extension \"guide\" { name: \"Guide\", needs: { assets: serve } }\non person_erased fn() { return \"nothing\" }\n" . substr($guide, $start, $end - $start);
 
         $checked = $this->data($this->request('POST', '/addons/extensions/script-check', ['files' => ['main.ocs' => $script], 'id' => 'draft'], nonce: true));
         self::assertSame([], $checked['findings'] ?? null);

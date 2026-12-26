@@ -42,6 +42,8 @@ final class TestShipMethod implements ShippingMethod, OffersPickupPoints, Create
     public array $tracking = [];
     /** A shipment whose courier cannot say where it is. */
     public ?string $trackingDown = null;
+    /** The add-on breaks when it is asked whether it is ready. */
+    public bool $broken = false;
 
     public function id(): string
     {
@@ -69,7 +71,7 @@ final class TestShipMethod implements ShippingMethod, OffersPickupPoints, Create
 
     public function isReady(Settings $settings): bool
     {
-        return $settings->text('account') !== '';
+        return $this->broken ? throw new \RuntimeException('The add-on broke.') : $settings->text('account') !== '';
     }
 
     public function quote(Shipment $shipment, Settings $settings): array

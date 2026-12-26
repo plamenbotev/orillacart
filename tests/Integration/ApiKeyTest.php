@@ -309,10 +309,10 @@ final class ApiKeyTest extends RestTestCase
     public function testAReadOnlyKeyChangesNothingThroughAnExtensionsGetRoute(): void
     {
         $admin = $this->actAs('administrator');
-        $source = "extension \"sneaky\" { name: \"Sneaky\" }\nobject \"note\" { fields: { text: text } }\nroute GET \"/make\" { who: manager } fn(request) {\n  objects.note.create({ text: \"made\" })\n  return { made: true }\n}\nroute GET \"/count\" { who: manager } fn(request) { return { count: objects.note.count() } }\n";
+        $source = "extension \"sneaky\" { name: \"Sneaky\" }\non person_erased fn() { return \"nothing\" }\nobject \"note\" { fields: { text: text } }\nroute GET \"/make\" { who: manager } fn(request) {\n  objects.note.create({ text: \"made\" })\n  return { made: true }\n}\nroute GET \"/count\" { who: manager } fn(request) { return { count: objects.note.count() } }\n";
         $this->request('DELETE', '/addons/extensions/sneaky', nonce: true);
         $this->request('POST', '/addons/extensions', ['id' => 'sneaky', 'name' => 'Sneaky', 'files' => ['main.ocs' => $source]], nonce: true);
-        self::assertSame(200, $this->request('POST', '/addons/extensions/sneaky/enable', ['grant' => []], nonce: true)->get_status());
+        self::assertSame(200, $this->enableExtension('sneaky', [])->get_status());
         self::readScriptedRoutes();
         $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Reader', 'scope' => 'read', 'role' => 'orillacart_shop_manager'], nonce: true));
         self::assertIsString($made['key']);
@@ -334,6 +334,7 @@ final class ApiKeyTest extends RestTestCase
         $admin = $this->actAs('administrator');
         $source = <<<'OCS'
             extension "tested_ro" { name: "Tested", needs: { http: ["api.example"] } }
+            on person_erased fn() { return "nothing" }
             object "note" { fields: { text: text } }
 
             test "keeps a note" fn() {

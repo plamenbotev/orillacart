@@ -143,7 +143,7 @@ class AgentCheckout
         #[ORM\Column]
         private \DateTimeImmutable $createdAt,
     ) {
-        if (preg_match('/^' . self::ID_PATTERN . '$/', $id) !== 1) {
+        if (preg_match('/^' . self::ID_PATTERN . '$/D', $id) !== 1) {
             throw new \InvalidArgumentException('A checkout session id is chk_ and 32 hex digits.');
         }
         $this->handoverId = 'hnd_' . bin2hex(random_bytes(16));

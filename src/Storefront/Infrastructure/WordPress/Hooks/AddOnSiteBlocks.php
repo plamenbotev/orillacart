@@ -6,6 +6,7 @@ namespace OrillaCart\Storefront\Infrastructure\WordPress\Hooks;
 
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
+use OrillaCart\Extension\Markup\PageText;
 use OrillaCart\Extension\Setting;
 use OrillaCart\Extension\Storefront\BlockPlace;
 use OrillaCart\Extension\Storefront\PlacedSiteBlock;
@@ -89,7 +90,7 @@ final readonly class AddOnSiteBlocks
             ];
         }
         if ($blocks !== []) {
-            wp_add_inline_script('orillacart-blocks', 'window.orillacartSiteBlocks = ' . wp_json_encode($blocks) . ';', 'before');
+            wp_add_inline_script('orillacart-blocks', 'window.orillacartSiteBlocks = ' . PageText::json($blocks) . ';', 'before');
         }
     }
 
@@ -122,7 +123,7 @@ final readonly class AddOnSiteBlocks
      */
     private static function settingsOf(SiteBlock $block): array
     {
-        return array_values(array_filter($block->settings(), static fn(Setting $setting): bool => $setting->type !== Setting::SECRET && preg_match('/^[a-z][a-z0-9_]{0,39}$/', $setting->key) === 1));
+        return array_values(array_filter($block->settings(), static fn(Setting $setting): bool => $setting->type !== Setting::SECRET && preg_match('/^[a-z][a-z0-9_]{0,39}$/D', $setting->key) === 1));
     }
 
     /**
@@ -164,7 +165,7 @@ final readonly class AddOnSiteBlocks
             Setting::CHOICE => \is_string($value) && \array_key_exists($value, $setting->choices) ? $value : null,
             Setting::IMAGE => self::image($value),
             Setting::LINK => self::link($value),
-            Setting::COLOR => \is_string($value) && preg_match('/^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i', $value) === 1 ? strtolower($value) : null,
+            Setting::COLOR => \is_string($value) && preg_match('/^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/iD', $value) === 1 ? strtolower($value) : null,
             Setting::PRODUCT => self::product(self::id($value)),
             Setting::CATEGORY => self::category(self::id($value)),
             Setting::RICH_TEXT => \is_string($value) && $value !== '' ? wp_kses_post(mb_substr($value, 0, self::MOST_RICH_TEXT)) : null,

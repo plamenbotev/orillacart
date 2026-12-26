@@ -10,8 +10,9 @@ use OrillaCart\Ordering\Domain\Event\OrderAnonymised;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 
 /**
- * A privacy request erased an email, from an order or anywhere: the gift cards made out to it forget the
- * recipient's name, email and message. The cards, and what is left on them, stay.
+ * A privacy request erased an email: the gift cards made out to it forget the recipient's name, email and message. One
+ * order erased takes those bought with it for the buyer alone: its email may be somebody else's, whose other cards stay
+ * as they are. The cards, and what is left on them, stay.
  */
 final readonly class ForgetErasedRecipients
 {
@@ -26,6 +27,6 @@ final readonly class ForgetErasedRecipients
     #[AsEventListener]
     public function anonymised(OrderAnonymised $event): void
     {
-        $this->cards->forgetRecipient($event->email);
+        $this->cards->forgetRecipient($event->email, $event->orderId);
     }
 }

@@ -115,7 +115,7 @@ final readonly class ProductDetails
     public static function validMeasures(array $measures): void
     {
         foreach ($measures as $name => $value) {
-            if ($value !== null && preg_match('/^\d{1,8}(\.\d{1,4})?$/', $value) !== 1) {
+            if ($value !== null && preg_match('/^\d{1,8}(\.\d{1,4})?$/D', $value) !== 1) {
                 throw new CatalogRuleViolation('The %s has to be a number of zero or more with up to four decimals.', 'orillacart_invalid_measure', values: [$name]);
             }
         }

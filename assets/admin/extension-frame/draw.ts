@@ -21,6 +21,8 @@ const NOT_DRAWN = [ 'script', 'template', 'noscript' ];
 const MOST_PARTS = 50000;
 const MOST_STEPS = 100000;
 const DEEPEST = 500;
+/** Parts looked at in one batch for how deep they are, as they move: all of a full page, twenty times. */
+const MOST_LOOKED = 20 * MOST_PARTS;
 
 /** Said of a frame whose script asked for more than a page may hold. */
 export class TooMuch extends Error {}
@@ -47,11 +49,103 @@ export function withoutKeyboard< T >( page: Document, work: () => T ): T {
 	if ( page.hasFocus() || root.inert ) {
 		return work();
 	}
-	root.inert = true;
+	// A modal dialog the visitor left open stands outside what its page being inert reaches: each is made so itself.
+	const closed = [
+		root,
+		...page.querySelectorAll< HTMLElement >( 'dialog[open]' ),
+	].filter( ( element ) => ! element.inert );
+	closed.forEach( ( element ) => ( element.inert = true ) );
 	try {
 		return work();
 	} finally {
-		root.inert = false;
+		closed.forEach( ( element ) => ( element.inert = false ) );
+	}
+}
+
+const called = ( on: Element, name: string, given: unknown[] ): unknown =>
+	( on as unknown as Record< string, ( ...args: unknown[] ) => unknown > )[
+		name
+	]?.( ...given );
+
+/** How far a box has to turn to show a part of it: `before` and `after` are how far the part's ends are from its own. */
+const TURNS: Record<
+	'start' | 'center' | 'end' | 'nearest',
+	( before: number, after: number ) => number
+> = {
+	start: ( before ) => before,
+	center: ( before, after ) => ( before + after ) / 2,
+	end: ( _, after ) => after,
+	// The least that shows it; none where it is seen, or fills the box.
+	nearest: ( before, after ) => {
+		if ( before < 0 && after < 0 ) {
+			return Math.max( before, after );
+		}
+		return before > 0 && after > 0 ? Math.min( before, after ) : 0;
+	},
+};
+
+const turnTo = ( where: unknown, otherwise: keyof typeof TURNS ) =>
+	TURNS[
+		Object.hasOwn( TURNS, String( where ) )
+			? ( where as keyof typeof TURNS )
+			: otherwise
+	];
+
+/**
+ * scrollIntoView() that turns the boxes of the frame and never the page around it.
+ *
+ * @param on    The element to show.
+ * @param given What was passed to scrollIntoView().
+ */
+function showInFrame( on: Element, given: unknown ): void {
+	const asked = ( given && typeof given === 'object' ? given : {} ) as {
+		block?: unknown;
+		inline?: unknown;
+		behavior?: unknown;
+	};
+	const block = given === false ? 'end' : asked.block;
+	const behavior = asked.behavior === 'smooth' ? 'smooth' : 'auto';
+	for ( let box = on.parentElement; box; box = box.parentElement ) {
+		const part = on.getBoundingClientRect();
+		const { left, top } =
+			box === box.ownerDocument.documentElement
+				? { left: 0, top: 0 }
+				: box.getBoundingClientRect();
+		const above = part.top - top - box.clientTop;
+		const aside = part.left - left - box.clientLeft;
+		box.scrollBy( {
+			top: turnTo( block, 'start' )(
+				above,
+				above + part.height - box.clientHeight
+			),
+			left: turnTo( asked.inline, 'nearest' )(
+				aside,
+				aside + part.width - box.clientWidth
+			),
+			behavior,
+		} );
+	}
+}
+
+/**
+ * A call the visitor did not just ask for: it does what it does in the frame, and the page around the frame, on the
+ * checkout too, stays where they are reading.
+ *
+ * @param on    The element.
+ * @param name  The method, one of the list.
+ * @param given What it is passed.
+ */
+function inPlace( on: Element, name: string, given: unknown[] ): unknown {
+	switch ( name ) {
+		case 'scrollIntoView':
+			return showInFrame( on, given[ 0 ] );
+		case 'focus':
+			return called( on, name, [ { preventScroll: true } ] );
+		// The browser takes the visitor to the field with a mistake: without them it is only checked.
+		case 'reportValidity':
+			return called( on, 'checkValidity', [] );
+		default:
+			return called( on, name, given );
 	}
 }
 
@@ -60,13 +154,17 @@ export function drawing(
 	onListen: ( type: string ) => void,
 	onSubmit: ( form: HTMLFormElement, by: number | null ) => void,
 	onShop = false,
-	onAsk: ( asked: Asked ) => void = () => undefined
+	onAsk: ( asked: Asked ) => void = () => undefined,
+	acted: () => boolean = () => true
 ): Drawing {
 	const nodes = new Map< number, Node >();
 	const ids = new WeakMap< Node, number >();
 	const refused = new Set< string >();
-	/** How many parts it made that are still held. */
+	/** The parts it made that are still held, each once, and how many. */
+	const held = new WeakSet< Node >();
 	let parts = 0;
+	/** How many parts were looked at to know how deep what moves is, in the steps taken now. */
+	let looked = 0;
 	// The head holds the shop's own first: the extension's come after.
 	const before = page.head.childNodes.length;
 
@@ -126,15 +224,48 @@ export function drawing(
 	};
 
 	/**
+	 * How many levels a part that moves has of its own.
+	 *
+	 * @param node The part.
+	 */
+	const levels = ( node: Node ): number => {
+		if ( ++looked > MOST_LOOKED ) {
+			throw new TooMuch();
+		}
+		let most = 0;
+		node.childNodes.forEach( ( child ) => {
+			most = Math.max( most, 1 + levels( child ) );
+		} );
+		return most;
+	};
+
+	/**
+	 * How deep a part stands in what holds it, in the page or not yet.
+	 *
+	 * @param node The part.
+	 */
+	const depthOf = ( node: Node ): number => {
+		let depth = 0;
+		for ( let over = node.parentNode; over; over = over.parentNode ) {
+			depth++;
+		}
+		return depth;
+	};
+
+	/**
 	 * A node of the page for what was drawn. One that is refused leaves a comment, so the parts after it keep their
 	 * places.
 	 *
 	 * @param drawn What the worker drew.
-	 * @param depth How deep in it.
+	 * @param depth How deep it will stand.
 	 */
-	const make = ( drawn: Drawn, depth = 0 ): Node => {
+	const make = ( drawn: Drawn, depth: number ): Node => {
 		if ( typeof drawn === 'number' ) {
-			return nodes.get( drawn ) ?? page.createComment( '' );
+			const known = nodes.get( drawn );
+			if ( known && depth + levels( known ) > DEEPEST ) {
+				throw new TooMuch();
+			}
+			return known ?? page.createComment( '' );
 		}
 		if ( ++parts > MOST_PARTS || depth > DEEPEST ) {
 			throw new TooMuch();
@@ -171,11 +302,14 @@ export function drawing(
 		if ( drawn.id > ROOT ) {
 			know( drawn.id, node );
 		}
+		held.add( node );
 		return node;
 	};
 
 	const forget = ( node: Node ): void => {
-		parts--;
+		if ( held.delete( node ) ) {
+			parts--;
+		}
 		const id = ids.get( node );
 		if ( id !== undefined ) {
 			nodes.delete( id );
@@ -184,7 +318,7 @@ export function drawing(
 		node.childNodes.forEach( forget );
 	};
 
-	const step = ( asked: Step, removed: Node[] ): void => {
+	const step = ( asked: Step, removed: Set< Node > ): void => {
 		switch ( asked.do ) {
 			case 'insert': {
 				const into = element( asked.into );
@@ -193,7 +327,7 @@ export function drawing(
 						Number( asked.at ) +
 						( into === page.head ? before : 0 );
 					into.insertBefore(
-						make( asked.node ),
+						make( asked.node, depthOf( into ) + 1 ),
 						into.childNodes[ at ] ?? null
 					);
 				}
@@ -203,7 +337,7 @@ export function drawing(
 				const node = nodes.get( asked.id );
 				if ( node && asked.id > ROOT ) {
 					node.parentNode?.removeChild( node );
-					removed.push( node );
+					removed.add( node );
 				}
 				return;
 			}
@@ -261,12 +395,9 @@ export function drawing(
 						return;
 					}
 					const answer = withoutKeyboard( page, () =>
-						(
-							on as unknown as Record<
-								string,
-								( ...args: unknown[] ) => unknown
-							>
-						 )[ asked.name ]?.( ...asked.with )
+						acted()
+							? called( on, asked.name, asked.with )
+							: inPlace( on, asked.name, asked.with )
 					);
 					// play() answers later, and is refused before the visitor's first click.
 					if ( answer instanceof Promise ) {
@@ -288,7 +419,8 @@ export function drawing(
 			if ( steps.length > MOST_STEPS ) {
 				throw new TooMuch();
 			}
-			const removed: Node[] = [];
+			const removed = new Set< Node >();
+			looked = 0;
 			for ( const asked of steps ) {
 				try {
 					step( asked, removed );

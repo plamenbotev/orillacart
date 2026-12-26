@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\WordPress\Storefront;
 
+use OrillaCart\Extension\Markup\PageText;
 use OrillaCart\Platform\DependencyInjection\TaggedKeyPass;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\WordPress\Registrar;
@@ -53,7 +54,7 @@ final readonly class BlockRegistrar implements Registrar
 
     public function giveLayouts(): void
     {
-        wp_add_inline_script(StorefrontScripts::EDITOR, 'window.orillacartLayouts = ' . wp_json_encode($this->layouts->all(), \JSON_HEX_TAG) . ';', 'before');
+        wp_add_inline_script(StorefrontScripts::EDITOR, 'window.orillacartLayouts = ' . PageText::json($this->layouts->all()) . ';', 'before');
     }
 
     /**

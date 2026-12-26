@@ -124,7 +124,7 @@ final class OutboundRequests
         $scheme = \is_array($parts) && \is_string($parts['scheme'] ?? null) ? strtolower($parts['scheme']) : '';
         $host = \is_array($parts) && \is_string($parts['host'] ?? null) ? $parts['host'] : '';
 
-        return $host === '' || preg_match('/^[a-z][a-z0-9+.-]{0,15}$/', $scheme) !== 1 ? 'The address' : mb_substr("{$scheme}://{$host}", 0, 200);
+        return $host === '' || preg_match('/^[a-z][a-z0-9+.-]{0,15}$/D', $scheme) !== 1 ? 'The address' : mb_substr("{$scheme}://{$host}", 0, 200);
     }
 
     /**
@@ -148,7 +148,7 @@ final class OutboundRequests
             return null;
         }
         foreach ([$parts['user'] ?? '', $parts['pass'] ?? ''] as $credential) {
-            if (preg_match('/^[A-Za-z0-9._~%!$&\'()*+,;=-]*$/', $credential) !== 1) {
+            if (preg_match('/^[A-Za-z0-9._~%!$&\'()*+,;=-]*$/D', $credential) !== 1) {
                 return null;
             }
         }
@@ -170,12 +170,12 @@ final class OutboundRequests
         if (str_starts_with($host, '[')) {
             return str_ends_with($host, ']') && filter_var(substr($host, 1, -1), \FILTER_VALIDATE_IP, \FILTER_FLAG_IPV6) !== false ? $host : null;
         }
-        if (\strlen($host) > 253 || preg_match('/^' . self::LABEL . '(?:\.' . self::LABEL . ')*$/', $host) !== 1) {
+        if (\strlen($host) > 253 || preg_match('/^' . self::LABEL . '(?:\.' . self::LABEL . ')*$/D', $host) !== 1) {
             return null;
         }
         $last = substr($host, (int) strrpos('.' . $host, '.'));
         // A name that ends in a number is an address to whatever connects: only the four-number form is taken.
-        if (preg_match('/^(?:[0-9]+|0x[0-9a-f]*)$/', $last) === 1 && filter_var($host, \FILTER_VALIDATE_IP, \FILTER_FLAG_IPV4) === false) {
+        if (preg_match('/^(?:[0-9]+|0x[0-9a-f]*)\s*$/D', $last) === 1 && filter_var($host, \FILTER_VALIDATE_IP, \FILTER_FLAG_IPV4) === false) {
             return null;
         }
 

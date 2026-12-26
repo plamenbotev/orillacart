@@ -65,7 +65,7 @@ final class Scripts
             $program = self::$programs[$key] = Engine::program($compiled->program);
             $this->store->put($key, $compiled->program);
         }
-        $context = new Context($run->catalog ?? $this->catalog, $run->budget, $run->grant);
+        $context = new Context($run->catalog ?? $this->catalog, $run->budget, $run->grant, $run->takesPayment);
         if ($run->recorder !== null) {
             $context->record($run->recorder);
         }
@@ -83,7 +83,7 @@ final class Scripts
      */
     public function stored(string $scope, string $checksum): ?Program
     {
-        if (preg_match('/^[0-9a-f]{64}$/', $checksum) !== 1) {
+        if (preg_match('/^[0-9a-f]{64}$/D', $checksum) !== 1) {
             return null;
         }
         $key = 's' . preg_replace('/[^0-9]/', '', $this->store->site()) . '-' . self::named($scope) . '-' . $checksum;

@@ -12,6 +12,7 @@ use OrillaCart\Assistant\Application\Dto\McpReply;
 use OrillaCart\Assistant\Application\Dto\ToolDefinition;
 use OrillaCart\Assistant\Application\Dto\ToolOutcome;
 use OrillaCart\Extension\Assistant\AssistantText;
+use OrillaCart\Extension\Assistant\Told;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use OrillaCart\Shared\Security\SecretKeys;
 
@@ -307,7 +308,7 @@ final readonly class McpServer
     /** A header value, decoded when it uses the base64 sentinel: =?base64?…?=. */
     private static function decoded(string $value): ?string
     {
-        if (preg_match('/^=\?base64\?([A-Za-z0-9+\/=]*)\?=$/', $value, $match) === 1) {
+        if (preg_match('/^=\?base64\?([A-Za-z0-9+\/=]*)\?=$/D', $value, $match) === 1) {
             $decoded = base64_decode($match[1], true);
 
             return $decoded === false ? null : $decoded;
@@ -593,7 +594,7 @@ final readonly class McpServer
         $risk = self::risk($tool, $arguments);
         if (mb_strlen($what) > self::ASK_MOST) {
             // Too long for a client's question: its start there, the whole of it on the shop's page.
-            $page ??= $this->approvals->ask($caller, new ApprovalRequest($digest, $tool->title, $risk, $what, $tool->name, self::allowFor($tool, $arguments, $caller)), self::ASK_TTL);
+            $page ??= $this->approvals->ask($caller, new ApprovalRequest($digest, self::titleOf($tool), $risk, $what, $tool->name, self::allowFor($tool, $arguments, $caller)), self::ASK_TTL);
             $what = mb_substr($what, 0, self::ASK_MOST) . "…\n\nThis is the start of it. The whole of it (" . mb_strlen($what) . ' characters) is on the shop\'s page, to read before answering, here or there: ' . $this->approvals->url($page);
         }
 
@@ -605,7 +606,7 @@ final readonly class McpServer
                     'mode' => 'form',
                     // What the call would do is fenced: names and notes in it are the customers' words, and must not
                     // pass for the shop's question or its advice.
-                    'message' => "The assistant wants to: {$tool->title}. {$risk}\n\nWhat it would do (names and notes in it are as customers wrote them):\n────────\n" . self::fenced($what) . "\n────────\n\nAccept to let it; decline to stop it.",
+                    'message' => 'The assistant wants to: ' . self::titleOf($tool) . ". {$risk}\n\nWhat it would do (names and notes in it are as customers wrote them):\n────────\n" . self::fenced($what) . "\n────────\n\nAccept to let it; decline to stop it.",
                     'requestedSchema' => [
                         'type' => 'object',
                         'properties' => [self::CONFIRM => ['type' => 'boolean', 'title' => 'Yes, do it', 'description' => 'Accept to do it; decline, or untick this, to do nothing.', 'default' => true]],
@@ -675,7 +676,7 @@ final readonly class McpServer
         }
         $risk = self::risk($tool, $arguments);
         $what = $this->what($tool, $arguments, $caller);
-        $approval ??= $this->approvals->ask($caller, new ApprovalRequest($digest, $tool->title, $risk, $what, $tool->name, self::allowFor($tool, $arguments, $caller)), self::ASK_TTL);
+        $approval ??= $this->approvals->ask($caller, new ApprovalRequest($digest, self::titleOf($tool), $risk, $what, $tool->name, self::allowFor($tool, $arguments, $caller)), self::ASK_TTL);
         if ($openLink) {
             // The app opens the page; its own "accept" only says the owner went there, and the retry reads the page.
             return [
@@ -686,7 +687,7 @@ final readonly class McpServer
                         'mode' => 'url',
                         'elicitationId' => $digest,
                         'url' => $this->approvals->url($approval),
-                        'message' => "The assistant wants to: {$tool->title}. {$risk} Answer on the shop's page, then come back.",
+                        'message' => 'The assistant wants to: ' . self::titleOf($tool) . ". {$risk} Answer on the shop's page, then come back.",
                     ],
                 ]],
                 'requestState' => $this->states->issue(['user' => $caller->userId, 'key' => $caller->keyId, 'call' => $digest], self::ASK_TTL),
@@ -763,6 +764,12 @@ final readonly class McpServer
     private static function error(int $status, int|string|null $id, int $code, string $message): McpReply
     {
         return new McpReply($status, ['jsonrpc' => '2.0', 'id' => $id, 'error' => ['code' => $code, 'message' => $message]]);
+    }
+
+    /** What the tool does, in the question to the owner: an add-on's own words on one short line, with whose they are. */
+    private static function titleOf(ToolDefinition $tool): string
+    {
+        return $tool->addOn ? Told::line($tool->title, 100) . ' (a tool of the add-on "' . Told::line($tool->area, 60) . '")' : $tool->title;
     }
 
     /**

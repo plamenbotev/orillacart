@@ -9,7 +9,6 @@ use OrillaCart\Ordering\Domain\Event\OrderNoteAdded;
 use OrillaCart\Platform\Doctrine\AfterCommit;
 use OrillaCart\Platform\WordPress\Events\WordPressActionBridge;
 use OrillaCart\Platform\WordPress\Extensions\AddOnJobs;
-use OrillaCart\Platform\WordPress\Extensions\ForgetErasedInAddOnWork;
 use OrillaCart\Platform\WordPress\Extensions\RunAddOnSchedules;
 use OrillaCart\Platform\WordPress\Extensions\RunAddOnWork;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
@@ -18,6 +17,7 @@ use OrillaCart\Shared\Persistence\KeptClaims;
 use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
 use OrillaCart\Tests\Fixtures\Extension\WorkingAddOn;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
+use OrillaCart\Tests\Fixtures\Jobs\MemoryFailedJobs;
 use OrillaCart\Tests\Fixtures\Jobs\TestJobs;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\EventDispatcher\EventDispatcher;
@@ -144,26 +144,18 @@ final class AddOnWorkTest extends TestCase
         self::assertSame(['tidy', 'tidy'], $this->addOn->done, 'at first, and a day later');
     }
 
-    public function testWaitingJobsThatNameAPersonErasedGo(): void
-    {
-        $this->queue->push('acme_remind', [3, 'ada@example.com']);
-        $this->queue->push('acme_remind', [4, 'grace@example.com']);
-
-        new ForgetErasedInAddOnWork($this->jobs->jobs)->erasedPerson('ada@example.com');
-        $this->jobs->runAll();
-
-        self::assertSame(['remind 4 grace@example.com'], $this->addOn->done);
-    }
-
     /** @param \Closure(Registry): void ...$addOns the only add-ons there */
     private function registered(\Closure ...$addOns): void
     {
         remove_all_actions(WordPressExtensions::ACTION);
         foreach ($addOns as $addOn) {
-            add_action(WordPressExtensions::ACTION, $addOn);
+            add_action(WordPressExtensions::ACTION, static function (Registry $registry) use ($addOn): void {
+                $addOn($registry);
+                $registry->keepsNoPersonalData();
+            });
         }
         $this->extensions = LoneRegistry::with($this->logger, jobs: fn(): AddOnJobs => $this->queue);
-        $this->queue = new AddOnJobs($this->jobs->jobs, $this->extensions);
+        $this->queue = new AddOnJobs($this->jobs->jobs, $this->extensions, new MemoryFailedJobs($this->jobs->queue));
         $this->jobs->with(new RunAddOnWork($this->extensions));
         $this->extensions->schedules();
     }

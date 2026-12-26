@@ -33,7 +33,7 @@ final readonly class PickupLocation
         string $hours,
         public Money $fee,
     ) {
-        if (preg_match('/^[a-z0-9][a-z0-9-]{0,39}$/', $id) !== 1) {
+        if (preg_match('/^[a-z0-9][a-z0-9-]{0,39}$/D', $id) !== 1) {
             throw new ShippingRuleViolation('"%s" is not an id for a pickup place: lowercase letters, digits and dashes, up to 40.', 'orillacart_invalid_pickup_location', values: [$id]);
         }
         $this->name = trim($name);

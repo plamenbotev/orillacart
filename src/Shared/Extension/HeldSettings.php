@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Shared\Extension;
 
+use OrillaCart\Extension\Marketing\MailingList;
 use OrillaCart\Extension\Payment\PaymentGateway;
 use OrillaCart\Extension\Settings;
 use OrillaCart\Extension\SettingsHolder;
@@ -12,7 +13,7 @@ use OrillaCart\Extension\Shipping\ShippingMethod;
 /** Whose saved settings are: a provider is given those saved for it, never those another of the same id was given. */
 final class HeldSettings
 {
-    public static function holder(PaymentGateway|ShippingMethod $provider): string
+    public static function holder(PaymentGateway|ShippingMethod|MailingList $provider): string
     {
         return $provider instanceof SettingsHolder ? $provider->settingsHolder() : '';
     }

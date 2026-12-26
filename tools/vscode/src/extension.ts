@@ -16,7 +16,7 @@ import {
 	extensionId,
 	pulledPath,
 } from './folder';
-import { Site, SiteError } from './site';
+import { addressOf, Site, type SiteAccess, SiteError } from './site';
 
 /**
  * The client: starts the language server for `.ocs` files and templates and adds three commands. Pull writes an extension's
@@ -27,6 +27,8 @@ import { Site, SiteError } from './site';
  */
 
 let client: LanguageClient | undefined;
+/** The computer's own keychain, where the keys are: a folder's settings neither hold one nor reach another site's. */
+let secrets: vscode.SecretStorage | undefined;
 
 export function activate( context: vscode.ExtensionContext ): void {
 	const server = context.asAbsolutePath( join( 'dist', 'server.js' ) );
@@ -43,7 +45,6 @@ export function activate( context: vscode.ExtensionContext ): void {
 			{ scheme: 'file', language: 'ocs' },
 			{ scheme: 'file', pattern: '**/templates/**/*.html' },
 		],
-		synchronize: { configurationSection: 'orillacart' },
 	};
 	client = new LanguageClient(
 		'orillacart',
@@ -51,12 +52,23 @@ export function activate( context: vscode.ExtensionContext ): void {
 		serverOptions,
 		clientOptions
 	);
+	secrets = context.secrets;
+	client.onRequest( 'orillacart/site', access );
+	const changed = () =>
+		void client?.sendNotification( 'orillacart/siteChanged' );
 	void client.start();
 
 	context.subscriptions.push(
 		vscode.commands.registerCommand( 'orillacart.checkNow', () =>
 			client?.sendRequest( 'orillacart/checkNow' )
 		),
+		vscode.workspace.onDidChangeConfiguration( ( event ) => {
+			if ( event.affectsConfiguration( 'orillacart' ) ) {
+				changed();
+			}
+		} ),
+		context.secrets.onDidChange( changed ),
+		vscode.commands.registerCommand( 'orillacart.setKey', setKey ),
 		vscode.commands.registerCommand( 'orillacart.pullExtension', pull ),
 		vscode.commands.registerCommand( 'orillacart.pushExtension', push ),
 		vscode.commands.registerCommand( 'orillacart.runTests', runTests )
@@ -68,23 +80,64 @@ export function deactivate(): Thenable< void > | undefined {
 	return client?.stop();
 }
 
-function site(): Site | null {
-	const settings = vscode.workspace.getConfiguration( 'orillacart' );
-	const instance = new Site(
-		settings.get< string >( 'siteUrl', '' ),
-		settings.get< string >( 'apiKey', '' )
+const SET_KEY = "Set the site's API key";
+
+function address(): string | null {
+	return addressOf(
+		vscode.workspace
+			.getConfiguration( 'orillacart' )
+			.get< string >( 'siteUrl', '' )
 	);
-	if ( ! instance.configured ) {
+}
+
+/** The site of the settings with the key kept for that address alone; null while either is missing. */
+async function access(): Promise< SiteAccess > {
+	const of = address();
+	const key = of === null ? undefined : await secrets?.get( of );
+	return of !== null && key ? { address: of, key } : null;
+}
+
+async function setKey(): Promise< void > {
+	const of = address();
+	if ( of === null ) {
 		void vscode.window.showErrorMessage(
-			'Set orillacart.siteUrl and orillacart.apiKey in the settings first.'
+			'Set orillacart.siteUrl first: an https address, or http://localhost.'
 		);
-		return null;
+		return;
 	}
-	return instance;
+	const key = await vscode.window.showInputBox( {
+		title: `The API key of ${ of }`,
+		prompt: `From Shop › Integrations of ${ of }. It is sent to this address alone; leave it empty to forget the one kept.`,
+		password: true,
+		ignoreFocusOut: true,
+	} );
+	if ( key === undefined ) {
+		return;
+	}
+	await ( key.trim() === ''
+		? secrets?.delete( of )
+		: secrets?.store( of, key.trim() ) );
+}
+
+async function site(): Promise< Site | null > {
+	const known = await access();
+	if ( known ) {
+		return new Site( known );
+	}
+	const of = address();
+	void vscode.window
+		.showErrorMessage(
+			of === null
+				? 'Set orillacart.siteUrl in the settings first: an https address, or http://localhost.'
+				: `There is no API key kept for ${ of }.`,
+			...( of === null ? [] : [ SET_KEY ] )
+		)
+		.then( ( chosen ) => ( chosen === SET_KEY ? setKey() : undefined ) );
+	return null;
 }
 
 async function pull(): Promise< void > {
-	const shop = site();
+	const shop = await site();
 	if ( ! shop ) {
 		return;
 	}
@@ -171,7 +224,7 @@ async function current( purpose: string ): Promise< {
 let tests: vscode.OutputChannel | undefined;
 
 async function runTests(): Promise< void > {
-	const shop = site();
+	const shop = await site();
 	const here = shop ? await current( 'test' ) : null;
 	if ( ! shop || ! here ) {
 		return;
@@ -213,7 +266,7 @@ async function runTests(): Promise< void > {
 }
 
 async function push(): Promise< void > {
-	const shop = site();
+	const shop = await site();
 	const here = shop ? await current( 'push' ) : null;
 	if ( ! shop || ! here ) {
 		return;

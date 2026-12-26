@@ -209,26 +209,47 @@ abstract class RestTestCase extends TestCase
     }
 
     /**
+     * Enables an extension with the files it has now, as the admin screen does: it reads them, then says which it read.
+     *
+     * @param list<string> $grant
+     */
+    protected function enableExtension(string $id, array $grant): \WP_REST_Response
+    {
+        self::forgetScriptedRoutes();
+        $shown = $this->data($this->request('GET', '/addons/extensions/' . $id))['files_digest'] ?? '';
+
+        return $this->request('POST', '/addons/extensions/' . $id . '/enable', ['files_digest' => $shown, 'grant' => $grant], nonce: true);
+    }
+
+    /**
      * What scripts declare is registered when a request starts, and this process is one long request: after a test
      * switches an extension on or off, its routes and their tools are read again, as the next request reads them.
      */
     protected static function readScriptedRoutes(): void
     {
         $GLOBALS['wp_rest_server'] = null;
-        $extensions = Plugin::booted()?->container()->get(WordPressExtensions::class);
-        self::assertInstanceOf(WordPressExtensions::class, $extensions);
-        $extensions->collected();
+        $extensions = self::forgetScriptedRoutes();
         $held = static fn(string $name): \ReflectionProperty => new \ReflectionProperty(WordPressExtensions::class, $name);
-        $parts = $held('parts')->getValue($extensions);
-        self::assertInstanceOf(RegisteredParts::class, $parts);
-        $parts->routes = array_filter($parts->routes, static fn(AddedRoute $route): bool => !str_starts_with($route->definition->path, AddedRoute::PREFIX . ScriptedRoutes::PREFIX));
-        $parts->assistantTools = array_filter($parts->assistantTools, static fn(AssistantTool $tool): bool => !$tool instanceof ScriptedRouteTool);
         $held('collecting')->setValue($extensions, true);
         try {
             Services::on($extensions)->get(ScriptedRouteRegistrant::class)->register($extensions);
         } finally {
             $held('collecting')->setValue($extensions, false);
         }
+    }
+
+    /** The names an extension took when this process began are those of the request that enables it no more. */
+    private static function forgetScriptedRoutes(): WordPressExtensions
+    {
+        $extensions = Plugin::booted()?->container()->get(WordPressExtensions::class);
+        self::assertInstanceOf(WordPressExtensions::class, $extensions);
+        $extensions->collected();
+        $parts = new \ReflectionProperty(WordPressExtensions::class, 'parts')->getValue($extensions);
+        self::assertInstanceOf(RegisteredParts::class, $parts);
+        $parts->routes = array_filter($parts->routes, static fn(AddedRoute $route): bool => !str_starts_with($route->definition->path, AddedRoute::PREFIX . ScriptedRoutes::PREFIX));
+        $parts->assistantTools = array_filter($parts->assistantTools, static fn(AssistantTool $tool): bool => !$tool instanceof ScriptedRouteTool);
+
+        return $extensions;
     }
 
     /**

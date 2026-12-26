@@ -110,11 +110,11 @@ final class RouteInputs
     public static function classOf(string $type, string $dto): ?string
     {
         $type = ltrim($type, '?');
-        if (preg_match('/^(?:non-empty-)?list<\??([A-Za-z_\\\\]\w*(?:\\\\\w+)*)>(?:\|null)?$/', $type, $match) === 1) {
+        if (preg_match('/^(?:non-empty-)?list<\??([A-Za-z_\\\\]\w*(?:\\\\\w+)*)>(?:\|null)?$/D', $type, $match) === 1) {
             $type = $match[1];
         }
         $type = (string) preg_replace('/\|null$/', '', $type);
-        if (preg_match('/^\\\\?[A-Z][\w\\\\]*$/', $type) !== 1) {
+        if (preg_match('/^\\\\?[A-Z][\w\\\\]*$/D', $type) !== 1) {
             return null;
         }
         $type = ltrim($type, '\\');
@@ -172,7 +172,7 @@ final class RouteInputs
         $current = null;
         foreach (explode("\n", $doc) as $line) {
             $line = trim((string) preg_replace(['#^\s*(/\*\*|\*/|\*)\s?#', '#\s*\*/$#'], '', $line));
-            if (preg_match('/^@param\s+(\S+)\s+\$(\w+)\s*(.*)$/', $line, $match) === 1) {
+            if (preg_match('/^@param\s+(\S+)\s+\$(\w+)\s*(.*)$/D', $line, $match) === 1) {
                 $current = $match[2];
                 $params[$current] = ['type' => $match[1], 'description' => trim($match[3])];
                 continue;

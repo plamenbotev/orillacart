@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Platform\Twig;
 
 use OrillaCart\Shared\View\Addresses;
+use OrillaCart\Shared\View\PlainStyle;
 use OrillaCart\Shared\View\PlainSvg;
 
 /**
@@ -80,40 +81,14 @@ final class PlainHtml
     /** Those of them a browser loads, or goes to at a click. */
     private const array FOLLOWED = ['href', 'src', 'poster'];
 
+    /** What a field may be: not a button that sends or empties the form around it, which is the shop's. */
+    private const array FIELDS = [
+        'text', 'search', 'email', 'url', 'tel', 'password', 'number', 'range', 'color', 'date', 'datetime-local', 'month',
+        'week', 'time', 'checkbox', 'radio', 'file', 'hidden', 'button',
+    ];
+
     /** What `target` may say: never a frame or window of the shop's by name. */
     private const array TARGETS = ['_blank', '_self'];
-
-    /**
-     * CSS properties a `style` attribute may set: how its own element looks and lays out, never where it stands
-     * on the page (no `position`, offsets, `z-index`, `transform` or negative margin: a box over the checkout's
-     * fields is a fake form) and nothing that loads (no url()). Custom properties (`--accent`) too.
-     */
-    private const array PROPERTIES = [
-        'color', 'background', 'background-color', 'background-image', 'opacity', 'font', 'font-family', 'font-size',
-        'font-style', 'font-weight', 'font-variant', 'line-height', 'letter-spacing', 'word-spacing', 'text-align',
-        'text-decoration', 'text-decoration-color', 'text-transform', 'text-indent', 'text-shadow', 'text-overflow',
-        'white-space', 'word-break', 'overflow-wrap', 'hyphens', 'vertical-align', 'list-style', 'list-style-type',
-        'list-style-position', 'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
-        'padding-inline', 'padding-block', 'margin', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
-        'margin-inline', 'margin-block', 'border', 'border-top', 'border-right', 'border-bottom', 'border-left',
-        'border-width', 'border-style', 'border-color', 'border-radius', 'border-collapse', 'border-spacing',
-        'outline', 'box-shadow', 'box-sizing', 'width', 'height', 'min-width', 'min-height', 'max-width',
-        'max-height', 'aspect-ratio', 'display', 'visibility', 'overflow', 'overflow-x', 'overflow-y', 'flex',
-        'flex-direction', 'flex-wrap', 'flex-flow', 'flex-grow', 'flex-shrink', 'flex-basis', 'align-items',
-        'align-self', 'align-content', 'justify-content', 'justify-items', 'justify-self', 'place-items',
-        'place-content', 'gap', 'row-gap', 'column-gap', 'order', 'grid-template-columns', 'grid-template-rows',
-        'grid-column', 'grid-row', 'grid-auto-flow', 'grid-auto-columns', 'grid-auto-rows', 'columns',
-        'column-count', 'column-width', 'float', 'clear', 'cursor', 'table-layout', 'caption-side', 'object-fit',
-        'object-position', 'accent-color', 'fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity',
-        'stroke-linecap', 'stroke-linejoin', 'stroke-dasharray',
-    ];
-
-    /** CSS functions a value may call: colours, sizes, gradients. Not url(), image(), attr() or anything that loads. */
-    private const array FUNCTIONS = [
-        'rgb', 'rgba', 'hsl', 'hsla', 'hwb', 'lab', 'lch', 'oklab', 'oklch', 'color-mix', 'var', 'calc', 'min', 'max',
-        'clamp', 'minmax', 'repeat', 'fit-content', 'linear-gradient', 'radial-gradient', 'conic-gradient',
-        'repeating-linear-gradient', 'repeating-radial-gradient',
-    ];
 
     /** Script types a browser keeps as data and never runs. */
     public const array DATA = ['application/json', 'application/ld+json'];
@@ -135,16 +110,7 @@ final class PlainHtml
         $name = strtolower($name);
         $text = \is_string($value) ? $value : '';
         if ($picture) {
-            if (!PlainSvg::attribute($name)) {
-                return false;
-            }
-            // A reference is to a part of this picture (#id), in href or in a paint (url(#id)): never an address.
-            if ($name === 'href' || $name === 'xlink:href') {
-                return str_starts_with(trim($text), '#');
-            }
-
-            // A style is CSS, whose rules are PLAN 964's; a paint in an attribute is a colour or url(#id).
-            return $name === 'style' || PlainSvg::paintsLocally($text);
+            return PlainSvg::holds($name, $text);
         }
         if (!self::named($tag, $name, $extension)) {
             return false;
@@ -159,19 +125,24 @@ final class PlainHtml
             // A page's ids and a form's field names are read by the shop's and WordPress's scripts, and a field
             // inside the shop's form is sent with it (a slot's hidden `email` in the checkout): the extension's
             // are its own, `x-<id>-…`.
-            return $extension !== null && ($text === 'x-' . $extension || str_starts_with($text, 'x-' . $extension . '-'));
+            return self::ownName($text, $extension);
+        }
+        if ($tag === 'label' && $name === 'for') {
+            // Another's field would be ticked by a click on the extension's words: the shop's terms, in its checkout.
+            return self::ownName($text, $extension);
+        }
+        if ($name === 'type' && $tag === 'button') {
+            // The only kind there is: ScriptFreeHtml writes it on every button.
+            return strtolower(trim($text)) === 'button';
+        }
+        if ($name === 'type' && $tag === 'input') {
+            return \in_array(strtolower(trim($text)), self::FIELDS, true);
         }
         if ($name === 'target') {
             return \in_array(strtolower(trim($text)), self::TARGETS, true);
         }
         if ($name === 'srcset') {
-            foreach (explode(',', $text) as $candidate) {
-                if (!self::address(preg_split('/\s+/', trim($candidate))[0] ?? '', $tag, $within)) {
-                    return false;
-                }
-            }
-
-            return true;
+            return self::pictures($text, $tag, $within) !== null;
         }
         if (\in_array($name, self::ADDRESSES, true)) {
             // What is cited or named (`cite`, `itemtype`) is followed by no browser.
@@ -182,73 +153,41 @@ final class PlainHtml
     }
 
     /**
-     * A `style` attribute with only the declarations PROPERTIES and FUNCTIONS allow, written anew; '' when none
-     * stays. A value is letters, digits, spaces and `#%.,()+-/'"!*`: no escape, no semicolon or brace inside it.
+     * The value of an attribute that attribute() lets stay, as it is printed: a style and a srcset hold several things
+     * and are written anew from those that were checked; '' when nothing of a style stays.
      */
-    public static function style(string $css): string
+    public static function written(string $tag, string $name, string $value, bool $picture, ?Addresses $within = null): string
     {
-        $kept = [];
-        foreach (self::declarations($css) as $declaration) {
-            $colon = strpos($declaration, ':');
-            if ($colon === false) {
-                continue;
-            }
-            $property = strtolower(trim(substr($declaration, 0, $colon)));
-            $value = trim(substr($declaration, $colon + 1));
-            if ($value === '' || preg_match('~^[a-zA-Z0-9#%.,()\s+\-/\'"!*]+$~', $value) !== 1) {
-                continue;
-            }
-            $custom = preg_match('/^--[a-z0-9-]+$/', $property) === 1;
-            if (!$custom && !\in_array($property, self::PROPERTIES, true)) {
-                continue;
-            }
-            preg_match_all('/([a-zA-Z-]+)\s*\(/', $value, $calls);
-            foreach ($calls[1] as $function) {
-                if (!\in_array(strtolower($function), self::FUNCTIONS, true)) {
-                    continue 2;
-                }
-            }
-            // A margin moves the box only outward from where it stands: a negative one would lay it over what
-            // the page shows before it.
-            if (str_starts_with($property, 'margin') && preg_match('/^(?:auto|0|[0-9.]+(?:px|em|rem|%|ch|vw|vh)?)(?:\s+(?:auto|0|[0-9.]+(?:px|em|rem|%|ch|vw|vh)?))*(?:\s*!important)?$/i', $value) !== 1) {
-                continue;
-            }
-            $kept[] = $property . ': ' . $value;
-        }
-
-        return implode('; ', $kept);
+        return match (strtolower($name)) {
+            'style' => PlainStyle::of($value, $picture),
+            'srcset' => self::pictures($value, $tag, $within) ?? '',
+            default => $value,
+        };
     }
 
     /**
-     * The declarations of a style, split at the semicolons outside quotes and brackets.
-     *
-     * @return list<string>
+     * The pictures of a srcset, read as a browser reads them (an address without spaces, then its width or density) and
+     * written anew; null when one of them is not an address allowed, or there is none.
      */
-    private static function declarations(string $css): array
+    private static function pictures(string $srcset, string $tag, ?Addresses $within): ?string
     {
-        $out = [];
-        $current = '';
-        $quote = null;
-        $depth = 0;
-        foreach (mb_str_split($css) as $c) {
-            if ($quote !== null) {
-                $quote = $c === $quote ? null : $quote;
-            } elseif ($c === '"' || $c === "'") {
-                $quote = $c;
-            } elseif ($c === '(') {
-                ++$depth;
-            } elseif ($c === ')') {
-                $depth = max(0, $depth - 1);
-            } elseif ($c === ';' && $depth === 0) {
-                $out[] = $current;
-                $current = '';
-                continue;
+        $rest = trim($srcset, " \t\n\r\f,");
+        $written = [];
+        while ($rest !== '') {
+            if (preg_match('~^([^ \t\n\r\f]*[^ \t\n\r\f,])(?:[ \t\n\r\f]+(\d+w|\d*\.?\d+x))?[ \t\n\r\f]*(?:,|\z)~', $rest, $one) !== 1 || !self::address($one[1], $tag, $within)) {
+                return null;
             }
-            $current .= $c;
+            $written[] = $one[1] . (($one[2] ?? '') === '' ? '' : ' ' . $one[2]);
+            $rest = ltrim(substr($rest, \strlen($one[0])), " \t\n\r\f,");
         }
-        $out[] = $current;
 
-        return array_values(array_filter(array_map('trim', $out), static fn(string $d): bool => $d !== ''));
+        return $written === [] ? null : implode(', ', $written);
+    }
+
+    /** Whether a name is the extension's own: `x-<id>` or `x-<id>-…`. */
+    private static function ownName(string $name, ?string $extension): bool
+    {
+        return $extension !== null && ($name === 'x-' . $extension || str_starts_with($name, 'x-' . $extension . '-'));
     }
 
     /** Whether an attribute of this name may stand on the element at all, whatever its value (the template check). */
@@ -273,7 +212,7 @@ final class PlainHtml
         }
         $prefix = self::dataPrefix($extension);
 
-        return $name === $prefix || (str_starts_with($name, $prefix . '-') && preg_match('/^[a-z0-9_-]+$/', $name) === 1);
+        return $name === $prefix || (str_starts_with($name, $prefix . '-') && preg_match('/^[a-z0-9_-]+$/D', $name) === 1);
     }
 
     /**
@@ -293,5 +232,4 @@ final class PlainHtml
             || (\in_array($scheme[0], ['http:', 'https:'], true) && ($within === null || $within->allows($value)))
             || (\in_array($tag, ['img', 'source'], true) && preg_match('~^data:image/(?:png|gif|jpeg|webp|avif)[;,]~', $address) === 1);
     }
-
 }

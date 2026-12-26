@@ -65,7 +65,7 @@ final readonly class TaxSettings
          */
         public ?string $euThreshold = null,
     ) {
-        if ($euThreshold !== null && preg_match('/^\d{1,12}(\.\d{1,2})?$/', $euThreshold) !== 1) {
+        if ($euThreshold !== null && preg_match('/^\d{1,12}(\.\d{1,2})?$/D', $euThreshold) !== 1) {
             throw new RuleViolation('The EU threshold is an amount such as 10000.', 'orillacart_invalid_tax_settings');
         }
         foreach ([$shownInShop, $shownInCart] as $shown) {
@@ -100,7 +100,7 @@ final readonly class TaxSettings
     public const string EU_THRESHOLD = '10000';
 
     /** A country's code and one of its states': "US-TX". */
-    public const string REGION = '/^[A-Z]{2}-[A-Z0-9]{1,3}$/';
+    public const string REGION = '/^[A-Z]{2}-[A-Z0-9]{1,3}$/D';
 
     /**
      * The location tax is charged at: the basis's, unless the customer is in the shop's own region and it taxes

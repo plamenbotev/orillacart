@@ -57,11 +57,11 @@ final class TakenWithOrdersTest extends TestCase
         foreach (['return 1 / 0', 'return false'] as $body) {
             try {
                 $this->taken($body)->take(41);
-            } catch (HandlerFailed|\UnexpectedValueException $e) {
-                $failed[] = $e::class;
+            } catch (HandlerFailed $e) {
+                $failed[] = $e->getMessage();
             }
         }
-        self::assertSame([HandlerFailed::class, \UnexpectedValueException::class], $failed);
+        self::assertSame(['Division by zero', '"take" answers null, or text that says why the order cannot be placed.'], $failed);
     }
 
     /** The shop's transaction waits for it. */
@@ -78,7 +78,7 @@ final class TakenWithOrdersTest extends TestCase
             ...new Builtins()->functions(),
             new HostFunction('http.get', static fn(Context $c, mixed $url): string => 'called', 1, 1, 'x', null, HostFunction::HTTP, writes: true),
         ]);
-        $script = "extension \"points\" { name: \"Points\", needs: { customers: read, prices: change } }\norder_adjuster \"points\" {\n  fn adjust(query) { return [] }\n  fn take(order) {\n    " . str_replace([' for ', ' return ', ' }'], ["\n for ", "\n return ", "\n }"], $body) . "\n  }\n}\n";
+        $script = "extension \"points\" { name: \"Points\", needs: { customers: read, prices: change } }\non person_erased fn() { return \"nothing\" }\norder_adjuster \"points\" {\n  fn adjust(query) { return [] }\n  fn take(order) {\n    " . str_replace([' for ', ' return ', ' }'], ["\n for ", "\n return ", "\n }"], $body) . "\n  }\n}\n";
         $clock = new NativeClock();
         $transactions = new ImmediateTransactions();
         $packages = new InMemoryPackageRepository();

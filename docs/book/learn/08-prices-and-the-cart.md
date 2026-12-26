@@ -2,7 +2,7 @@
 
 **You will:** refuse a cart the shop should not accept, lower a price for a large quantity, add a fee for a way of
 paying, ask a question at checkout and change the total by the answer. You will also ask for your first
-permission, and write a test that places a real order.
+permissions, and write a test that places a real order.
 
 **You need:** Lesson 7. This lesson builds a second extension, *House rules*, with the id `house`.
 
@@ -25,8 +25,10 @@ Start the extension:
 extension "house" {
   name: "House rules"
   version: "0.1.0"
-  needs: { customers: read, prices: change }
+  needs: { cart: read, customers: read, prices: change }
 }
+
+on person_erased fn() { return "nothing" }
 
 settings {
   most_of_one: number { label: "Most pieces of one product in an order" }
@@ -198,6 +200,8 @@ order_adjuster "plain_pack" {
 This extension sets what customers pay, down to nothing. A manager must agree to that, so it asks for
 `prices: change`. Every `price_adjuster`, `order_adjuster` and `order_fee` needs it.
 
+The `cart_rule` is given every shopper's cart, so it asks for `cart: read`.
+
 The adjuster's `query` also carries who is ordering: `customer_id` and `email`. That is personal data, and an
 extension gets personal data only when a manager has agreed to it.
 
@@ -206,7 +210,7 @@ So the extension says what it needs, in its `extension` block:
 ```
 extension "house" {
   name: "House rules"
-  needs: { customers: read, prices: change }
+  needs: { cart: read, customers: read, prices: change }
 }
 ```
 
@@ -216,8 +220,8 @@ until you do:
 > order_adjuster plain_pack is given the customer's id and email: ask for it with needs: { customers: read } in
 > the extension
 
-Put it in, and the **Enable the extension** dialog shows the manager that this extension reads customers and
-changes what they pay.
+Put it in, and the **Enable the extension** dialog shows the manager that this extension sees carts, reads
+customers and changes what they pay.
 Only when they grant it does the extension run.
 
 You cannot get more than you declared, and the owner always sees what they are agreeing to. Ask for as little as

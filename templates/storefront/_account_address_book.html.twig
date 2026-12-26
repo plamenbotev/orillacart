@@ -25,7 +25,7 @@
         </details>
     {% endif %}
 </div>
-<script type="application/json" data-orillacart-states>{{ states|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP'))|raw }}</script>
+<script type="application/json" data-orillacart-states>{{ states|page_json }}</script>
 
 {# A form for one address of the address book: saved (saved.id) or new. #}
 {% macro address_form(prefix, saved, countries, states) %}

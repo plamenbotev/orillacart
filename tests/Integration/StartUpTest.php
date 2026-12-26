@@ -28,6 +28,7 @@ final class StartUpTest extends RestTestCase
           version: "1.0"
           needs: { prices: change }
         }
+        on person_erased fn() { return "nothing" }
         order_fee "start_up_fee" {
           fn fee(order) { return null }
         }
@@ -175,7 +176,7 @@ final class StartUpTest extends RestTestCase
     private function enable(): void
     {
         self::assertSame(201, $this->request('POST', '/addons/extensions', ['id' => 'start_up', 'name' => 'Start up', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true)->get_status());
-        $enabled = $this->request('POST', '/addons/extensions/start_up/enable', ['grant' => ['prices:change']], nonce: true);
+        $enabled = $this->enableExtension('start_up', ['prices:change']);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
     }
 

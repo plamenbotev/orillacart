@@ -86,14 +86,44 @@ export class SiteError extends Error {
 	}
 }
 
+const LOCAL = [ 'localhost', '127.0.0.1', '[::1]' ];
+
+/**
+ * A shop's address as its key is kept under and sent to, written anew: https, or http on this computer; null for any
+ * other. An opened folder may set the address, so a key belongs to one address and never goes to another.
+ *
+ * @param url The address as the settings have it.
+ */
+export function addressOf( url: string ): string | null {
+	let address: URL;
+	try {
+		address = new URL( url.trim() );
+	} catch {
+		return null;
+	}
+	if (
+		address.protocol !== 'https:' &&
+		! ( address.protocol === 'http:' && LOCAL.includes( address.hostname ) )
+	) {
+		return null;
+	}
+	return address.origin + address.pathname.replace( /\/+$/, '' );
+}
+
+/** The site to ask, with the key kept for it; null while either is not set. */
+export type SiteAccess = { address: string; key: string } | null;
+
 export class Site {
-	constructor(
-		private readonly url: string,
-		private readonly key: string
-	) {}
+	private readonly address: string;
+	private readonly key: string;
+
+	constructor( access: SiteAccess ) {
+		this.address = access?.address ?? '';
+		this.key = access?.key ?? '';
+	}
 
 	get configured(): boolean {
-		return this.url !== '' && this.key !== '';
+		return this.address !== '' && this.key !== '';
 	}
 
 	check(
@@ -178,11 +208,12 @@ export class Site {
 		path: string,
 		body?: unknown
 	): Promise< T > {
-		const base = this.url.replace( /\/+$/, '' );
 		const response = await fetch(
-			`${ base }/wp-json/orillacart/v1${ path }`,
+			`${ this.address }/wp-json/orillacart/v1${ path }`,
 			{
 				method,
+				// Followed, the key would go along to wherever the site sends it.
+				redirect: 'error',
 				headers: {
 					Authorization: `Bearer ${ this.key }`,
 					'X-OrillaCart-Key': this.key,

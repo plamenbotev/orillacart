@@ -58,8 +58,8 @@ final readonly class AgentLinks implements LinkedAssistants
     private const int PARALLEL_REFRESH_SECONDS = 60;
     /** How often a link's last use is written. */
     private const int USED_EVERY = 300;
-    private const string ACCESS = '/^ual_[a-f0-9]{48}$/';
-    private const string REFRESH = '/^url_[a-f0-9]{48}$/';
+    private const string ACCESS = '/^ual_[a-f0-9]{48}$/D';
+    private const string REFRESH = '/^url_[a-f0-9]{48}$/D';
 
     public function __construct(
         private AgentCommerceSwitch $switch,
@@ -155,7 +155,7 @@ final readonly class AgentLinks implements LinkedAssistants
             throw new OAuthError('unsupported_response_type', 'The shop answers response_type "code" only.', 400, true, $redirect, $state);
         }
         $challenge = $query['code_challenge'] ?? null;
-        if (!\is_string($challenge) || preg_match('/^[A-Za-z0-9_-]{43,128}$/', $challenge) !== 1 || ($query['code_challenge_method'] ?? null) !== 'S256') {
+        if (!\is_string($challenge) || preg_match('/^[A-Za-z0-9_-]{43,128}$/D', $challenge) !== 1 || ($query['code_challenge_method'] ?? null) !== 'S256') {
             throw new OAuthError('invalid_request', 'PKCE is required: a code_challenge with method S256.', 400, true, $redirect, $state);
         }
         $asked = \is_string($query['scope'] ?? null) && trim($query['scope']) !== '' ? preg_split('/ +/', trim($query['scope'])) : self::SCOPES;
@@ -364,7 +364,7 @@ final readonly class AgentLinks implements LinkedAssistants
             throw new OAuthError('invalid_grant', 'The redirect_uri is not the one the code was given for.');
         }
         $verifier = $form['code_verifier'] ?? null;
-        if (!\is_string($verifier) || preg_match('/^[A-Za-z0-9._~-]{43,128}$/', $verifier) !== 1
+        if (!\is_string($verifier) || preg_match('/^[A-Za-z0-9._~-]{43,128}$/D', $verifier) !== 1
             || !hash_equals($grant['challenge'], rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '='))) {
             throw new OAuthError('invalid_grant', 'The code_verifier does not match the code_challenge.');
         }

@@ -188,7 +188,7 @@ final readonly class ContentTranslations
     private static function longest(TranslatableType $type, string $field): ?int
     {
         foreach ($type->fields() as $name => $max) {
-            if ($name === $field || (str_contains($name, '{key}') && preg_match('/^' . str_replace('\\{key\\}', self::KEY, preg_quote($name, '/')) . '$/', $field) === 1)) {
+            if ($name === $field || (str_contains($name, '{key}') && preg_match('/^' . str_replace('\\{key\\}', self::KEY, preg_quote($name, '/')) . '$/D', $field) === 1)) {
                 return $max;
             }
         }

@@ -10,6 +10,7 @@ use OrillaCart\Extension\FailsClosed;
 use OrillaCart\Extension\Pricing\AdjustedLine;
 use OrillaCart\Extension\Pricing\Adjustment;
 use OrillaCart\Extension\Pricing\AdjustmentQuery;
+use OrillaCart\Extension\Pricing\OrderAdjuster;
 use OrillaCart\Ordering\Application\Dto\AdjustmentView;
 use OrillaCart\Ordering\Domain\PriceAdjustment;
 use OrillaCart\Shared\Domain\Money;
@@ -59,18 +60,9 @@ final readonly class ExtensionPriceChanges
                 $request->orderId,
                 $request->fields,
             );
-            try {
-                $made = $adjuster->adjust($query);
-            } catch (\Throwable $e) {
-                $this->logger->error('The order adjuster {adjuster} failed: {message}', ['adjuster' => $adjuster->id(), 'message' => $e->getMessage(), 'exception' => $e]);
-                if ($adjuster instanceof FailsClosed) {
-                    throw new CheckoutRuleViolation('The prices could not be worked out just now. Try again in a moment.', 'orillacart_adjuster_failed');
-                }
-                $this->failures->record(\sprintf('The order adjuster %s failed; the order was priced without it.', $adjuster->id()), false);
-                continue;
-            }
-            foreach ($made as $adjustment) {
-                if (!$adjustment instanceof Adjustment || preg_match('/^-?\d{1,11}(\.\d{1,4})?$/', $adjustment->amount) !== 1 || ($adjustment->line !== null && !isset($lines[$adjustment->line])) || trim($adjustment->label) === '') {
+            $ask = fn(): ?array => $this->asked($adjuster, $query);
+            foreach (($request->answers === null ? $ask() : $request->answers->addOn($adjuster->id(), $query, $ask)) ?? [] as $adjustment) {
+                if (!$adjustment instanceof Adjustment || preg_match('/^-?\d{1,11}(\.\d{1,4})?$/D', $adjustment->amount) !== 1 || ($adjustment->line !== null && !isset($lines[$adjustment->line])) || trim($adjustment->label) === '') {
                     $this->logger->error('The order adjuster {adjuster} answered an adjustment that cannot be; it is left out.', ['adjuster' => $adjuster->id()]);
                     continue;
                 }
@@ -96,5 +88,25 @@ final readonly class ExtensionPriceChanges
         }
 
         return $adjusted;
+    }
+
+    /**
+     * @return list<Adjustment>|null null when it failed, and the order is priced without it
+     *
+     * @throws CheckoutRuleViolation for one that failed closed
+     */
+    private function asked(OrderAdjuster $adjuster, AdjustmentQuery $query): ?array
+    {
+        try {
+            return $adjuster->adjust($query);
+        } catch (\Throwable $e) {
+            $this->logger->error('The order adjuster {adjuster} failed: {message}', ['adjuster' => $adjuster->id(), 'message' => $e->getMessage(), 'exception' => $e]);
+            if ($adjuster instanceof FailsClosed) {
+                throw new CheckoutRuleViolation('The prices could not be worked out just now. Try again in a moment.', 'orillacart_adjuster_failed');
+            }
+            $this->failures->record(\sprintf('The order adjuster %s failed; the order was priced without it.', $adjuster->id()), false);
+
+            return null;
+        }
     }
 }

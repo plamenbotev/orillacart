@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Storefront\Infrastructure\WordPress\Blocks;
 
 use OrillaCart\Catalog\Application\ProductTranslations;
+use OrillaCart\Extension\Markup\PageText;
 use OrillaCart\Shared\WordPress\BlockContext;
 use OrillaCart\Shared\WordPress\BlockDefinition;
 use OrillaCart\Storefront\Infrastructure\WordPress\ProductForBlock;
@@ -34,7 +35,7 @@ final readonly class ProductTitleBlock implements BlockDefinition
             return '';
         }
         $level = max(1, min(6, \is_int($attributes['level'] ?? null) ? $attributes['level'] : 1));
-        $name = esc_html($offer->name);
+        $name = PageText::closed(esc_html($offer->name));
 
         return \sprintf(
             '<h%1$d class="orillacart-product-title">%2$s</h%1$d>',

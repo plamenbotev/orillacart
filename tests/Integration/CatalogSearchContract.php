@@ -253,7 +253,7 @@ abstract class CatalogSearchContract extends RestTestCase
         $_GET = ['f' => ['size' => ['M']]];
         $page = do_blocks('<!-- wp:orillacart/products /-->');
         self::assertSame(['Shirt', 'Hoodie'], self::names($page));
-        self::assertMatchesRegularExpression('#name="f\[size\]\[\]" value="m" checked>\s*M <span class="orillacart-facet__count">\(2\)</span>#', $page, 'the chosen value, counting both');
+        self::assertMatchesRegularExpression('#name="f&\#91;size\]&\#91;\]" value="m" checked>\s*M <span class="orillacart-facet__count">\(2\)</span>#', $page, 'the chosen value, counting both');
         self::assertMatchesRegularExpression('#value="s">\s*S <span class="orillacart-facet__count">\(1\)</span>#', $page, 'S counts though M is chosen');
 
         $_GET = ['f' => ['size' => ['m']], 'in_stock' => '1'];
@@ -286,9 +286,9 @@ abstract class CatalogSearchContract extends RestTestCase
         $html = do_blocks((string) get_post_field('post_content', $page));
         self::assertSame(['Brass desk lamp'], self::names($html));
         self::assertStringContainsString('data-orillacart-region="filters"', $html);
-        self::assertMatchesRegularExpression('#name="brand\\[\\]" value="' . $this->acme . '" checked>\\s*Acme <span class="orillacart-facet__count">\\(1\\)</span>#', $html);
-        self::assertStringNotContainsString('name="f[size][]"', $html, 'no size within Lighting: the shirts and the hoodie are not there');
-        self::assertStringContainsString('<input type="hidden" name="brand[]" value="' . $this->acme . '">', $html, 'the products\' search keeps the brand');
+        self::assertMatchesRegularExpression('#name="brand&\#91;\]" value="' . $this->acme . '" checked>\\s*Acme <span class="orillacart-facet__count">\\(1\\)</span>#', $html);
+        self::assertStringNotContainsString('name="f&#91;size]&#91;]"', $html, 'no size within Lighting: the shirts and the hoodie are not there');
+        self::assertStringContainsString('<input type="hidden" name="brand&#91;]" value="' . $this->acme . '">', $html, 'the products\' search keeps the brand');
         self::assertStringNotContainsString('<input type="hidden" name="category"', $html, 'the block\'s own category is not the address\'s');
         unset($GLOBALS['post']);
     }
@@ -320,7 +320,7 @@ abstract class CatalogSearchContract extends RestTestCase
         wp_set_current_user(0);
 
         $shop = do_blocks('<!-- wp:orillacart/products /-->');
-        $at = static fn(string $html, string $key): int|false => strpos($html, "name=\"f[{$key}][]\"");
+        $at = static fn(string $html, string $key): int|false => strpos($html, "name=\"f&#91;{$key}]&#91;]\"");
         self::assertLessThan($at($shop, 'colour'), $at($shop, 'size'), 'the shop\'s order: size first');
         $_GET = ['category' => 'tops'];
         $topsPage = do_blocks('<!-- wp:orillacart/products /-->');
@@ -337,14 +337,14 @@ abstract class CatalogSearchContract extends RestTestCase
         $_GET = ['category' => 'tops'];
         $topsPage = do_blocks('<!-- wp:orillacart/products /-->');
         $_GET = [];
-        self::assertStringNotContainsString('name="f[colour][]"', $topsPage, 'Tops offers only size');
+        self::assertStringNotContainsString('name="f&#91;colour]&#91;]"', $topsPage, 'Tops offers only size');
 
         global $wp_query;
         $shown = $wp_query;
         $wp_query = new \WP_Query([ProductCategoryTaxonomy::NAME => 'clothing']);
         $sidebar = do_blocks('<!-- wp:orillacart/product-filters /-->');
         $wp_query = $shown;
-        self::assertStringContainsString('name="f[colour][]"', $sidebar, 'the filters block on Clothing\'s own page');
+        self::assertStringContainsString('name="f&#91;colour]&#91;]"', $sidebar, 'the filters block on Clothing\'s own page');
         $link = get_term_link($clothing, ProductCategoryTaxonomy::NAME);
         self::assertIsString($link);
         self::assertStringContainsString('action="' . esc_url($link) . '"', $sidebar);
@@ -355,15 +355,15 @@ abstract class CatalogSearchContract extends RestTestCase
         $stored = get_option('orillacart_storefront');
         $_GET = ['category' => 'lighting'];
         try {
-            self::assertStringNotContainsString('name="brand[]"', do_blocks('<!-- wp:orillacart/products /-->'), 'every lamp is Acme');
+            self::assertStringNotContainsString('name="brand&#91;]"', do_blocks('<!-- wp:orillacart/products /-->'), 'every lamp is Acme');
             $_GET = ['category' => 'lighting', 'brand' => [(string) $this->acme]];
-            self::assertStringContainsString('name="brand[]" value="' . $this->acme . '" checked', do_blocks('<!-- wp:orillacart/products /-->'), 'chosen, to be unchosen');
+            self::assertStringContainsString('name="brand&#91;]" value="' . $this->acme . '" checked', do_blocks('<!-- wp:orillacart/products /-->'), 'chosen, to be unchosen');
 
             $this->actAs('administrator');
             self::assertSame(200, $this->request('PUT', '/storefront-settings', ['hide_single_value_filters' => false], nonce: true)->get_status());
             wp_set_current_user(0);
             $_GET = ['category' => 'lighting'];
-            self::assertStringContainsString('name="brand[]"', do_blocks('<!-- wp:orillacart/products /-->'));
+            self::assertStringContainsString('name="brand&#91;]"', do_blocks('<!-- wp:orillacart/products /-->'));
         } finally {
             $_GET = [];
             $stored === false ? delete_option('orillacart_storefront') : update_option('orillacart_storefront', $stored);

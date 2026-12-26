@@ -39,7 +39,7 @@ final class ShopProblemsTest extends TestCase
         self::assertSame(0, $shop->forgetPerson(''));
     }
 
-    public function testAPrivacyRequestReachesTheProblemsFromAnOrderAndFromAPerson(): void
+    public function testAPrivacyRequestReachesTheProblemsOfThePersonItNamesOnly(): void
     {
         $signatures = new Signatures('the site key');
         $now = new \DateTimeImmutable('2026-11-10 12:00:00');
@@ -52,10 +52,10 @@ final class ShopProblemsTest extends TestCase
         $eraser = new ForgetErasedPeople(new ChangeLog($records, self::createStub(UserNames::class), new MockClock($now), new ImmediateTransactions()), new ShopProblems($problems, new MockClock($now), new ImmediateTransactions(), $signatures));
 
         $eraser->erasedFromOrder(12, 'jane@example.com');
-        self::assertSame(['b', 'c'], $problems->fingerprints());
+        self::assertSame(['a', 'b', 'c'], $problems->fingerprints(), 'whoever ordered typed that email: it may be somebody else\'s');
 
         $eraser->erasedPerson('joe@example.com');
-        self::assertSame(['c'], $problems->fingerprints());
+        self::assertSame(['a', 'c'], $problems->fingerprints());
     }
 
     /**

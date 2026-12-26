@@ -65,8 +65,13 @@ extension "swift" {
   needs: { http: ["api.swift.example"] }
 }
 
+on person_erased fn() { return "nothing" }
+
 let SERVICES = { door: "Swift to the door", locker: "Swift to a locker" }
 ```
+
+`on person_erased` says it keeps nothing of people (Lesson 11): what Swift needs to know goes out with the parcel, and the
+extension writes none of it down.
 
 ## Step 2. The call, and all the ways it can end
 

@@ -12,6 +12,7 @@ use OrillaCart\Audit\Application\Dto\RecordedChange;
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\WordPress\AsHook;
+use OrillaCart\Shared\WordPress\AskFirst;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -23,12 +24,15 @@ use Psr\Clock\ClockInterface;
  * settings list it to take back.
  */
 #[AsHook('admin_menu', method: 'register')]
+#[AsHook(self::LOAD, method: 'protect')]
 #[AsHook('admin_post_' . self::ACTION, method: 'answer')]
 #[AsHook('admin_title', method: 'title', filter: true)]
 final readonly class CallApprovalPage
 {
     public const string PAGE = 'orillacart-approve';
     public const string ACTION = 'orillacart_approve';
+    /** The screen's load hook: load-{hook name of a submenu page without a parent}. */
+    public const string LOAD = 'load-admin_page_' . self::PAGE;
 
     /** The decision that says yes and lets the key run the tool unasked for a while. */
     private const string ALLOW = 'approve_for_a_while';
@@ -38,6 +42,12 @@ final readonly class CallApprovalPage
     public function register(): void
     {
         add_submenu_page('', __('The assistant asks', 'orillacart'), '', Capability::STAFF, self::PAGE, $this->render(...));
+    }
+
+    /** Before the screen is drawn: in a frame its buttons could be laid under a click meant for something else. */
+    public function protect(): void
+    {
+        AskFirst::protect();
     }
 
     /** A screen outside the menu has no title of its own. */

@@ -234,7 +234,7 @@ final class InputSchemas
         }
         $type = $parts[0] ?? 'mixed';
 
-        if (preg_match('/^(non-empty-)?list<(.+)>$/', $type, $match) === 1) {
+        if (preg_match('/^(non-empty-)?list<(.+)>$/D', $type, $match) === 1) {
             // A list of anything says nothing of its items: an empty `items` would read as an invalid schema.
             $items = self::type($match[2], $dto, $defs)[0];
             $schema = $items === [] ? ['type' => 'array'] : ['type' => 'array', 'items' => $items];
@@ -244,12 +244,12 @@ final class InputSchemas
 
             return [$schema, $nullable];
         }
-        if (preg_match('/^array<(?:string|non-empty-string),\s*(.+)>$/', $type, $match) === 1) {
+        if (preg_match('/^array<(?:string|non-empty-string),\s*(.+)>$/D', $type, $match) === 1) {
             $values = self::type($match[1], $dto, $defs)[0];
 
             return [$values === [] ? ['type' => 'object'] : ['type' => 'object', 'additionalProperties' => $values], $nullable];
         }
-        if (preg_match('/^array<int,\s*(.+)>$/', $type, $match) === 1) {
+        if (preg_match('/^array<int,\s*(.+)>$/D', $type, $match) === 1) {
             $items = self::type($match[1], $dto, $defs)[0];
 
             return [$items === [] ? ['type' => 'array'] : ['type' => 'array', 'items' => $items], $nullable];
@@ -390,9 +390,10 @@ final class InputSchemas
         if (!$rule->match || !\is_string($rule->pattern)) {
             return null;
         }
-        if (preg_match('/^(.)(.*)\1([a-zA-Z]*)$/s', $rule->pattern, $parts) !== 1 || str_replace('u', '', $parts[3]) !== '') {
+        if (preg_match('/^(.)(.*)\1([a-zA-Z]*)$/sD', $rule->pattern, $parts) !== 1 || str_replace(['u', 'D'], '', $parts[3]) !== '') {
             return null;
         }
+        // Here `$` is the end of the text alone, as D has it.
         $body = $parts[2];
         // PCRE only: anchors \A \z \Z, possessive and atomic groups, inline flags, \h; ECMA reads them otherwise.
         if (preg_match('/\\\\[AzZhHKR]|\(\?[^:=!<]|[*+?}]\+/', $body) === 1) {
@@ -470,7 +471,7 @@ final class InputSchemas
     private static function resolve(string $type, string $dto): ?string
     {
         $type = ltrim($type, '\\');
-        if (preg_match('/^[A-Z][\w\\\\]*$/', $type) !== 1) {
+        if (preg_match('/^[A-Z][\w\\\\]*$/D', $type) !== 1) {
             return null;
         }
         if (!str_contains($type, '\\')) {

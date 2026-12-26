@@ -85,6 +85,38 @@ final readonly class ExtensionTables implements HoldsSecrets
             INDEX extension_recording_recent (extension, id),
             INDEX extension_recording_at (recorded_at)
         )',
+        // Which functions failed lately, without the message (Failures); nothing stops an extension but its owner.
+        6 => 'CREATE TABLE IF NOT EXISTS {extension_failures} (
+            extension VARCHAR(40) NOT NULL,
+            what VARCHAR(120) NOT NULL,
+            times INT NOT NULL,
+            first_at DATETIME NOT NULL,
+            last_at DATETIME NOT NULL,
+            told_at DATETIME NULL,
+            PRIMARY KEY (extension, what),
+            INDEX extension_failure_at (last_at)
+        )',
+        7 => 'UPDATE {packages} SET state = \'disabled\', granted = \'[]\', revision = revision + 1 WHERE state = \'stopped\'',
+        8 => 'ALTER TABLE {packages} DROP COLUMN failures, DROP COLUMN last_problem',
+        // What `cache.*` and routes with `cache` keep (KeptValues): a row for each key, a fixed number for each area.
+        9 => 'CREATE TABLE IF NOT EXISTS {extension_kept} (
+            extension VARCHAR(40) NOT NULL,
+            area VARCHAR(32) NOT NULL,
+            hash CHAR(64) NOT NULL,
+            name VARCHAR(200) NOT NULL,
+            value LONGTEXT NOT NULL,
+            bytes INT NOT NULL,
+            ends_at DATETIME NOT NULL,
+            PRIMARY KEY (extension, area, hash),
+            INDEX extension_kept_room (extension, area, ends_at, bytes),
+            INDEX extension_kept_end (ends_at)
+        )',
+        // Which settings were saved as secrets (Package::secretSettings()).
+        10 => 'ALTER TABLE {packages} ADD secret_settings TEXT NOT NULL AFTER settings',
+        // The translations of files that wait to be enabled (Package::waitingTranslations()).
+        11 => 'ALTER TABLE {packages} ADD waiting_translations LONGTEXT NULL AFTER schedule_runs',
+        // Which versions are not to be pushed out by later ones (PackageVersion::past()).
+        12 => 'ALTER TABLE {package_versions} ADD by_key TINYINT NOT NULL DEFAULT 0, ADD enabled TINYINT NOT NULL DEFAULT 0',
     ];
 
     public function __construct(private Database $database, private Registry $registry) {}

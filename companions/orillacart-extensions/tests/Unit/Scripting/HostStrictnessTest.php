@@ -11,9 +11,11 @@ use OrillaCart\Tests\Fixtures\Extension\ShopInMemory;
 use OrillaCartExtensions\Packages\Application\ExtensionCache;
 use OrillaCartExtensions\Packages\Application\ExtensionLimits;
 use OrillaCartExtensions\Packages\Application\FilesUnderTest;
+use OrillaCartExtensions\Packages\Application\Host\CacheFunctions;
 use OrillaCartExtensions\Packages\Application\Host\ExtensionFunctions;
 use OrillaCartExtensions\Packages\Application\Host\HourlyQuota;
 use OrillaCartExtensions\Packages\Application\Values;
+use OrillaCartExtensions\Packages\Application\WhoAsks;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\ShopFunctions;
 use OrillaCartExtensions\Scripting\Application\Compiler;
 use OrillaCartExtensions\Scripting\Application\Context;
@@ -74,7 +76,7 @@ final class HostStrictnessTest extends TestCase
         // The registry is asked its currency alone: the price is refused before anything is written.
         $registry = self::createStub(Registry::class);
         $registry->method('shop')->willReturn(ShopInMemory::with());
-        $functions = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter)), static fn(): never => throw new \LogicException('Not in this test.'), new MockClock(), MarkupInMemory::with(), new FilesUnderTest(), ShopInTests::with());
+        $functions = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter), self::createStub(WhoAsks::class)), static fn(): never => throw new \LogicException('Not in this test.'), new MockClock(), MarkupInMemory::with(), new FilesUnderTest(), ShopInTests::with());
         $context = new Context(HostCatalog::of($functions->functions()), new Budget(), new Grant('importer', ['products:write', 'orders:create', 'orders:read', 'products:read']));
         foreach ([
             ['shop.products.create', [['name' => 'Cup', 'price' => Ops::inCurrency(Money::of('5'), 'USD')]], 'The price is in USD, and the shop prices in EUR'],
@@ -129,12 +131,14 @@ final class HostStrictnessTest extends TestCase
 
             public function forget(string $extension, string $key): void {}
 
-            public function forgetMentioning(string $extension, string $email): void {}
+            public function forgetAll(): void {}
+
+            public function forgetEnded(): void {}
 
             public function forgetExtension(string $extension): void {}
         };
         $real = static fn(): never => throw new \LogicException('the real host');
-        $catalog = HostCatalog::of([...new Builtins()->functions(), ...new ExtensionFunctions($cache, new NullLogger(), $never)->functions(), new HostFunction('http.get', $real, 1, 2, '', 'http', HostFunction::HTTP)]);
+        $catalog = HostCatalog::of([...new Builtins()->functions(), ...new CacheFunctions($cache)->functions(), ...new ExtensionFunctions(new NullLogger(), $never)->functions(), new HostFunction('http.get', $real, 1, 2, '', 'http', HostFunction::HTTP)]);
         $scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
         $source = <<<'OCS'
             extension "strict" { name: "Strict", needs: { http: ["api.strict.example"] } }

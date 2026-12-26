@@ -33,7 +33,7 @@ class State
         #[ORM\Column(length: 100)]
         public readonly string $name,
     ) {
-        if (preg_match('/^[A-Z0-9]{1,3}$/', $code) !== 1) {
+        if (preg_match('/^[A-Z0-9]{1,3}$/D', $code) !== 1) {
             throw new RuleViolation('"%s" is not a state code; use one to three capital letters or digits.', 'orillacart_invalid_state', values: [$code]);
         }
     }

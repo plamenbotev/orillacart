@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace OrillaCart\Checkout\Application;
 
+use OrillaCart\Checkout\Application\Dto\OutsideAnswers;
+use OrillaCart\Extension\Checkout\Fee;
 use OrillaCart\Extension\Checkout\FeeQuery;
+use OrillaCart\Extension\Checkout\OrderFee;
 use OrillaCart\Extension\FailsClosed;
 use OrillaCart\Payment\Application\PaymentOptions;
 use OrillaCart\Shared\Domain\Money;
@@ -31,9 +34,11 @@ final readonly class OrderFees
     ) {}
 
     /**
+     * @param OutsideAnswers|null $answers keeps what the add-ons answer, for an order priced twice
+     *
      * @return list<PricedFee> each for more than nothing
      */
-    public function of(FeeQuery $query): array
+    public function of(FeeQuery $query, ?OutsideAnswers $answers = null): array
     {
         $fees = [];
         // Nothing to pay, nothing for paying.
@@ -46,7 +51,7 @@ final readonly class OrderFees
             $fees[] = ['label' => $payment->label, 'amount' => $amount, 'taxable' => true, 'tax_group_id' => null, 'shop_label' => $payment->shopLabel ?? $payment->label];
         }
 
-        return [...$fees, ...$this->addOnFees($query)];
+        return [...$fees, ...$this->addOnFees($query, $answers)];
     }
 
     /**
@@ -76,33 +81,44 @@ final readonly class OrderFees
     }
 
     /** @return list<PricedFee> */
-    private function addOnFees(FeeQuery $query): array
+    private function addOnFees(FeeQuery $query, ?OutsideAnswers $answers = null): array
     {
         $fees = [];
         foreach ($this->extensions->orderFees() as $orderFee) {
-            try {
-                $fee = $orderFee->fee($query);
-            } catch (\Throwable $e) {
-                $this->logger->error('The order fee {fee} failed: {message}', ['fee' => $orderFee->id(), 'message' => $e->getMessage(), 'exception' => $e]);
-                $this->failures->record(\sprintf('The order fee %s failed; the order was priced without it.', $orderFee->id()), $orderFee instanceof FailsClosed);
-                continue;
-            }
+            $ask = fn(): ?Fee => $this->asked($orderFee, $query);
+            $fee = $answers === null ? $ask() : $answers->addOn($orderFee->id(), $query, $ask);
             if ($fee === null) {
-                continue;
-            }
-            $label = trim($fee->label);
-            if (preg_match('/^-?\d{1,11}(\.\d{1,' . Money::DECIMALS . '})?$/', $fee->amount) !== 1 || $label === '' || mb_strlen($label) > self::MAX_LABEL_LENGTH) {
-                $this->logger->error('The order fee {fee} answered "{label}: {amount}", which is not a label of up to {longest} characters and an amount; it is left out.', ['fee' => $orderFee->id(), 'label' => $fee->label, 'amount' => $fee->amount, 'longest' => self::MAX_LABEL_LENGTH]);
-                $this->failures->record(\sprintf('The order fee %s gave no fee the shop can charge; the order was priced without it.', $orderFee->id()), $orderFee instanceof FailsClosed);
                 continue;
             }
             $amount = Money::of($fee->amount);
             if ($amount->compare(Money::zero()) > 0) {
-                $fees[] = ['label' => $label, 'amount' => $amount, 'taxable' => $fee->taxable, 'tax_group_id' => $fee->taxGroupId, 'as_line' => $fee->asLine];
+                $fees[] = ['label' => trim($fee->label), 'amount' => $amount, 'taxable' => $fee->taxable, 'tax_group_id' => $fee->taxGroupId, 'as_line' => $fee->asLine];
             }
         }
 
         return $fees;
+    }
+
+    /** Null for none, and for one that failed or cannot be charged, which the shop hears of. */
+    private function asked(OrderFee $orderFee, FeeQuery $query): ?Fee
+    {
+        try {
+            $fee = $orderFee->fee($query);
+        } catch (\Throwable $e) {
+            $this->logger->error('The order fee {fee} failed: {message}', ['fee' => $orderFee->id(), 'message' => $e->getMessage(), 'exception' => $e]);
+            $this->failures->record(\sprintf('The order fee %s failed; the order was priced without it.', $orderFee->id()), $orderFee instanceof FailsClosed);
+
+            return null;
+        }
+        $label = $fee === null ? '' : trim($fee->label);
+        if ($fee !== null && (preg_match('/^-?\d{1,11}(\.\d{1,' . Money::DECIMALS . '})?\z/', $fee->amount) !== 1 || $label === '' || mb_strlen($label) > self::MAX_LABEL_LENGTH)) {
+            $this->logger->error('The order fee {fee} answered "{label}: {amount}", which is not a label of up to {longest} characters and an amount; it is left out.', ['fee' => $orderFee->id(), 'label' => $fee->label, 'amount' => $fee->amount, 'longest' => self::MAX_LABEL_LENGTH]);
+            $this->failures->record(\sprintf('The order fee %s gave no fee the shop can charge; the order was priced without it.', $orderFee->id()), $orderFee instanceof FailsClosed);
+
+            return null;
+        }
+
+        return $fee;
     }
 
     /**

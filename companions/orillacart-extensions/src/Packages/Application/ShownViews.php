@@ -62,14 +62,27 @@ final readonly class ShownViews
     }
 
     /**
+     * What a block's render answered: the data of its template, or HTML of its own.
+     *
+     * @param array{props: array<string, mixed>} $declaration
+     *
+     * @return array<string, mixed>|string
+     */
+    public static function answered(array $declaration, mixed $answer): array|string
+    {
+        return isset($declaration['props']['template']) ? self::data($answer) : Values::text($answer);
+    }
+
+    /**
      * What a block's render answered, as HTML: the data of its template, or HTML of its own, which is cleaned.
      *
      * @param array{props: array<string, mixed>} $declaration
+     * @param array<string, mixed>|string        $answer      as answered() reads it
      */
-    public function block(string $extension, array $declaration, mixed $answer, Markup $markup): string
+    public function block(string $extension, array $declaration, array|string $answer, Markup $markup): string
     {
         if (self::files($declaration) !== []) {
-            return $this->html($extension, $declaration, self::data($answer));
+            return $this->html($extension, $declaration, \is_array($answer) ? $answer : []);
         }
 
         return $markup->html($this->written($extension, $declaration, $answer));
@@ -80,10 +93,11 @@ final readonly class ShownViews
      * the answer itself.
      *
      * @param array{props: array<string, mixed>} $declaration
+     * @param array<string, mixed>|string        $answer      as answered() reads it
      */
-    public function written(string $extension, array $declaration, mixed $answer): string
+    public function written(string $extension, array $declaration, array|string $answer): string
     {
-        return isset($declaration['props']['template']) ? $this->html($extension, $declaration, self::data($answer)) : Values::text($answer);
+        return \is_array($answer) ? $this->html($extension, $declaration, $answer) : $answer;
     }
 
     /**

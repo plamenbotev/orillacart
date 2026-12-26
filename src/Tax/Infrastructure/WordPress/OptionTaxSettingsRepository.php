@@ -48,7 +48,7 @@ final readonly class OptionTaxSettingsRepository implements TaxSettingsRepositor
             ($stored['reverse_charge'] ?? false) === true,
             ($stored['rounds_each_line'] ?? false) === true,
             $regions,
-            \is_string($provider) && preg_match('/^[a-z][a-z0-9_]{0,39}$/', $provider) === 1 ? $provider : null,
+            \is_string($provider) && preg_match('/^[a-z][a-z0-9_]{0,39}$/D', $provider) === 1 ? $provider : null,
             $fails === TaxSettings::REFUSE ? TaxSettings::REFUSE : TaxSettings::SHOP_RATES,
             ($stored['accepts_certificates'] ?? false) === true,
             self::shown($stored['shown_in_shop'] ?? null),
@@ -56,7 +56,7 @@ final readonly class OptionTaxSettingsRepository implements TaxSettingsRepositor
             \is_string($stored['price_suffix'] ?? null) && mb_strlen($stored['price_suffix']) <= TaxSettings::SUFFIX_LENGTH && preg_match('/[<>\x00-\x1F]/', $stored['price_suffix']) !== 1 ? $stored['price_suffix'] : '',
             ($stored['same_price_everywhere'] ?? true) !== false,
             ($stored['shipping_taxed_as_items'] ?? false) === true,
-            \is_string($stored['eu_threshold'] ?? null) && preg_match('/^\d{1,12}(\.\d{1,2})?$/', $stored['eu_threshold']) === 1 ? $stored['eu_threshold'] : null,
+            \is_string($stored['eu_threshold'] ?? null) && preg_match('/^\d{1,12}(\.\d{1,2})?$/D', $stored['eu_threshold']) === 1 ? $stored['eu_threshold'] : null,
         );
     }
 

@@ -188,6 +188,15 @@ final class CouponProgressTest extends TestCase
         }
     }
 
+    /** Counted by line: a million items cost no more to price than ten. */
+    public function testBuyGetCountsAnyNumberOfItems(): void
+    {
+        $same = self::coupon(new CouponTerms('THREE', CouponKind::BuyGet, Money::of('100'), productIds: [10], buyQuantity: 2, getQuantity: 1));
+        self::assertSame([0 => 1_000_000], $same->freeUnits(self::basket(self::lamp(3_000_002))));
+        $other = self::coupon(new CouponTerms('SHADE', CouponKind::BuyGet, Money::of('100'), productIds: [10], buyQuantity: 2, getQuantity: 1, getProductIds: [30]));
+        self::assertSame([1 => 500_000], $other->freeUnits(self::basket(self::lamp(1_000_001), self::shade(700_000))));
+    }
+
     public function testOnlyOneTheShopperCouldStillHaveIsObtainable(): void
     {
         $basket = self::basket(self::lamp(1));

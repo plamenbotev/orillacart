@@ -10,6 +10,7 @@ use OrillaCart\Extension\Order\Orders;
 use OrillaCart\Extension\Order\OrderSummary;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
 use OrillaCartExtensions\Scripting\Domain\Money;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
 
 /**
  * `order_adjuster "id" { fn take(order) }`: once an order it took something off is written, the adjuster takes what it
@@ -52,7 +53,9 @@ final readonly class TakenWithOrders
     private function ask(Dto\LoadedPackage $loaded, array $declaration, array $order): ?string
     {
         try {
-            $answer = $this->runner->runWithin($loaded, ScriptRunner::method($declaration, 'take'), [$order]);
+            return $this->runner->runWithin($loaded, ScriptRunner::method($declaration, 'take'), [$order], static fn(mixed $answer): ?string => $answer === null || \is_string($answer)
+                ? $answer
+                : throw new ScriptError('"take" answers null, or text that says why the order cannot be placed.'));
         } catch (HandlerFailed $e) {
             if ($e->kind === HandlerFailed::REFUSED) {
                 return $e->getMessage();
@@ -60,11 +63,6 @@ final readonly class TakenWithOrders
 
             throw $e;
         }
-        if ($answer !== null && !\is_string($answer)) {
-            throw new \UnexpectedValueException(\sprintf('"take" of the extension "%s" answers null, or text that says why the order cannot be placed.', $loaded->slug));
-        }
-
-        return $answer;
     }
 
     /**

@@ -33,7 +33,7 @@ final readonly class WordPressWebhookTopics implements WebhookTopics
         }
         $added = apply_filters('orillacart_webhook_topics', []);
         foreach (\is_array($added) ? $added : [] as $topic => $label) {
-            if (\is_string($topic) && preg_match('/^[a-z0-9_]+\.[a-z0-9_.]+$/', $topic) === 1 && !isset($topics[$topic]) && $topic !== self::PING && !str_starts_with($topic, self::ADD_ON) && \is_string($label)) {
+            if (\is_string($topic) && preg_match('/^[a-z0-9_]+\.[a-z0-9_.]+$/D', $topic) === 1 && !isset($topics[$topic]) && $topic !== self::PING && !str_starts_with($topic, self::ADD_ON) && \is_string($label)) {
                 $topics[$topic] = $label;
             }
         }

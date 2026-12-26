@@ -4,18 +4,20 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Packages\Application;
 
+use OrillaCart\Extension\Assistant\Told;
 use OrillaCart\Extension\Background\Jobs;
 use OrillaCart\Extension\Data\StorePart;
 use OrillaCart\Extension\Data\Transactions;
-use OrillaCart\Extension\Limit\Limits;
 use OrillaCart\Extension\SavedSettings;
 use OrillaCart\Extension\Setting;
 use OrillaCart\Extension\SettingRules;
 use OrillaCart\Extension\Settings;
+use OrillaCart\Extension\Shop;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedProvider;
 use OrillaCartExtensions\Packages\Application\Dto\ArchiveFile;
 use OrillaCartExtensions\Packages\Application\Dto\ArchiveInstalled;
 use OrillaCartExtensions\Packages\Application\Dto\EnablePackage;
+use OrillaCartExtensions\Packages\Application\Dto\FailureView;
 use OrillaCartExtensions\Packages\Application\Dto\InstallPackage;
 use OrillaCartExtensions\Packages\Application\Dto\ListedExtension;
 use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
@@ -25,10 +27,12 @@ use OrillaCartExtensions\Packages\Application\Dto\PackageExport;
 use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
 use OrillaCartExtensions\Packages\Application\Dto\PackageView;
 use OrillaCartExtensions\Packages\Application\Dto\RunFunction;
+use OrillaCartExtensions\Packages\Application\Dto\RunningPackages;
 use OrillaCartExtensions\Packages\Application\Dto\RunResult;
 use OrillaCartExtensions\Packages\Application\Dto\SavePackageSettings;
 use OrillaCartExtensions\Packages\Domain\ExtensionRecording;
 use OrillaCartExtensions\Packages\Domain\ExtensionRun;
+use OrillaCartExtensions\Packages\Domain\FailedFunction;
 use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Packages\Domain\PackageFile;
 use OrillaCartExtensions\Packages\Domain\PackageFileExists;
@@ -45,8 +49,11 @@ use OrillaCartExtensions\Scripting\Application\Dto\Finding;
 use OrillaCartExtensions\Scripting\Application\Dto\Grant;
 use OrillaCartExtensions\Scripting\Application\Dto\RunSetup;
 use OrillaCartExtensions\Scripting\Application\Engine;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\KeptForARun;
 use OrillaCartExtensions\Scripting\Application\Recorder;
 use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Scripting\Domain\Ast\Declaration;
 use OrillaCartExtensions\Scripting\Domain\Ast\Str;
 use OrillaCartExtensions\Scripting\Domain\BudgetExceeded;
 use OrillaCartExtensions\Scripting\Domain\Catchable;
@@ -60,12 +67,14 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Extensions written in the script language: installing, writing their files, checking, enabling with granted
- * permissions, disabling, uninstalling, their settings, the console, and what happens when one keeps failing.
+ * permissions, disabling, uninstalling, their settings, the console, and what is known of its failures.
  * Each change is saved in one transaction. What follows it outside the database (the files served on the web, the
  * translation plugin told) waits until it is saved, and a script's run is never inside one: it may call other sites.
  */
 final readonly class PackageService
 {
+    private const string NOT_SAID = 'The extension does not say what it keeps of people, which the shop asks when one is erased. Add on person_erased fn(event) { … return "erased" }, which forgets what it keeps of event.person; or, when it keeps nothing of anybody, on person_erased fn() { return "nothing" }.';
+
     public function __construct(
         private PackageRepository $packages,
         private Scripts $scripts,
@@ -81,23 +90,23 @@ final readonly class PackageService
         private ?PackageArchives $archives = null,
         private ?ExtensionAssets $assets = null,
         private ?Recordings $recordings = null,
-        private ?AnonymousCaller $callers = null,
-        private ?Limits $limits = null,
+        private ?Failures $failures = null,
         private ?ExtensionCache $cache = null,
         private ?Jobs $jobs = null,
         private ?ListedExtensions $listedExtensions = null,
         private ?SettingRules $settingRules = null,
         private ?SavedSettings $savedSettings = null,
         private ?PermissionWords $permissions = null,
+        private ?ClaimedNames $names = null,
+        private ?Shop $shop = null,
     ) {}
-
-    /** The guard that lets one anonymous caller's failures count once an hour (ExtensionLimits). */
-    public const string FAILURES_GUARD = 'extension_failures';
 
     /** @return list<PackageView> */
     public function all(): array
     {
-        return array_map(fn(Package $package): PackageView => PackageView::listed($package, $this->needsOf($package)), $this->packages->all());
+        $failures = $this->failuresByExtension();
+
+        return array_map(fn(Package $package): PackageView => PackageView::listed($package, $this->needsOf($package), $failures[$package->slug()] ?? []), $this->packages->all());
     }
 
     public function package(string $slug): PackageView
@@ -127,7 +136,7 @@ final readonly class PackageService
         }
         $this->describeFrom($package, $this->compile($package));
         $this->packages->save($package);
-        $this->versions?->keep($package, 'Installed', $this->clock->now());
+        $this->versions?->keep($package, 'Installed', $this->clock->now(), $this->shop?->isByKey() === true);
 
         return $package;
     }
@@ -162,7 +171,7 @@ final readonly class PackageService
             $this->describeFrom($package, $compiled);
             $this->packages->save($package);
             if ($before !== $content) {
-                $this->versions?->keep($package, ($before === null ? 'Added ' : 'Saved ') . $path, $this->clock->now());
+                $this->versions?->keep($package, ($before === null ? 'Added ' : 'Saved ') . $path, $this->clock->now(), $this->shop?->isByKey() === true);
             }
 
             return [$package, $compiled, $saved, $before !== $content];
@@ -184,7 +193,7 @@ final readonly class PackageService
             $compiled = $this->compile($package);
             $this->describeFrom($package, $compiled);
             $this->packages->save($package);
-            $this->versions?->keep($package, 'Deleted ' . $path, $this->clock->now());
+            $this->versions?->keep($package, 'Deleted ' . $path, $this->clock->now(), $this->shop?->isByKey() === true);
 
             return [$package, $compiled];
         });
@@ -214,15 +223,30 @@ final readonly class PackageService
     public function enable(string $slug, EnablePackage $command, bool $mayPublishHtml = false): PackageView
     {
         $package = $this->get($slug);
-        $compiled = $this->mustRun($package, $command->grant, $mayPublishHtml);
+        // Checked and compiled before anybody waits for it.
+        $compiled = $this->mustRun($package, $command, $mayPublishHtml);
         $manifest = $this->manifest($package);
-        $this->transactions->run(function () use ($package, $manifest, $command, $compiled, $slug): void {
+        $package = $this->transactions->run(function () use ($manifest, $command, $compiled, $slug): Package {
+            // The same files still: another request may have written one since they were read.
+            $package = $this->packages->locked($slug) ?? throw new PackageNotFound($slug);
+            $package->mustHaveFiles($command->filesDigest);
             $package->enable($manifest->needs(), $command->grant, $this->clock->now());
-            $this->describeFrom($package, $compiled);
+            // What failed was of the files it ran until now.
+            $this->failures?->forgetExtension($slug);
+            $this->describe($package, $compiled);
+            $this->versions?->enabled($package);
+            $waiting = $package->waitingTranslations();
+            $package->holdTranslations([]);
             $this->packages->save($package);
+            if ($waiting !== []) {
+                $this->translations?->import($package, $waiting);
+            }
             // An index the version adds covers the records made before it.
             $this->store?->of(ObjectDefinitions::declared($slug, $manifest))->index();
+
+            return $package;
         });
+        $this->translations?->changed($package);
         // What is served follows what runs: its files are written once it is saved, and a file the new files no
         // longer have, a script no longer granted, is taken down (PLAN 967, 978); what could not be is said in the
         // answer (PLAN 996).
@@ -235,12 +259,11 @@ final readonly class PackageService
     /**
      * Refuses what enabling would refuse, before anybody is asked or anything changes.
      *
-     * @param list<string> $grant
-     *
      * @throws PackageRuleViolation
      */
-    private function mustRun(Package $package, array $grant, bool $mayPublishHtml): Compiled
+    private function mustRun(Package $package, EnablePackage $command, bool $mayPublishHtml): Compiled
     {
+        $package->mustHaveFiles($command->filesDigest);
         $browser = $package->browserFiles();
         if ($browser !== [] && !$mayPublishHtml) {
             throw new PackageRuleViolation('The extension has templates or browser files (%s): they run as script for whoever views the page, so only a user who may publish raw HTML (an administrator; a super admin on a network) enables it.', 'orillacart_extension_needs_unfiltered_html', values: [implode(', ', \array_slice($browser, 0, 5))]);
@@ -249,7 +272,12 @@ final readonly class PackageService
         if (!$compiled->ok()) {
             throw new PackageRuleViolation('The extension does not compile: %s', 'orillacart_extension_does_not_compile', values: [implode('; ', $this->findings($package, $compiled))]);
         }
-        $package->mustBeGranted($this->manifest($package)->needs(), $grant);
+        $manifest = $this->manifest($package);
+        $package->mustBeGranted($manifest->needs(), $command->grant);
+        $this->names?->mustBeFree($package->slug(), $manifest, $this->loaded());
+        if (KeptOfPeople::in($package->source()) === KeptOfPeople::NotSaid) {
+            throw new PackageRuleViolation(self::NOT_SAID, 'orillacart_extension_does_not_say_what_it_keeps');
+        }
 
         return $compiled;
     }
@@ -287,28 +315,19 @@ final readonly class PackageService
             $package = $this->get($slug);
             $this->store?->of(new StorePart($slug, $slug))->forget();
             $this->runs?->forgetExtension($slug);
+            $this->failures?->forgetExtension($slug);
             $this->recordings?->forgetExtension($slug);
             $this->versions?->forget($package);
             $this->translations?->forget($package);
             $this->cache?->forgetExtension($slug);
             // Its jobs still waiting go with it: another extension installed under the id later is not handed them.
-            foreach ([ExtensionWork::RUN, ExtensionWork::ERASED] as $job) {
-                $this->jobs?->forget($job, 'extension', $slug);
-            }
+            $this->jobs?->forget(ExtensionWork::RUN, 'extension', $slug);
             $this->savedSettings?->forget(ScriptedProvider::holderOf($slug));
             $this->packages->remove($package);
         });
         // Gone from the database first: its files then go, whatever request publishes after.
         $this->assets?->publish($slug);
         $this->logger->info('The extension "{extension}" was uninstalled.', ['extension' => $slug]);
-    }
-
-    /**
-     * @throws PackageRuleViolation for a setting the extension does not declare, or a required one left empty
-     */
-    public function saveSettings(string $slug, SavePackageSettings $command): PackageView
-    {
-        return $this->savedSettings($slug, $command->settings, false);
     }
 
     /**
@@ -333,7 +352,7 @@ final readonly class PackageService
             if ($values->missing([$field]) !== null) {
                 throw new PackageRuleViolation('"%s" is required.', 'orillacart_extension_setting_required', values: [$field->label]);
             }
-            $package->changeSettings(array_replace($package->settings(), [$key => $values->all()[$key]]), $this->clock->now());
+            $package->changeSettings(array_replace($package->settings(), [$key => $values->all()[$key]]), Debugging::declaredSecret([$field]), $this->clock->now());
             $this->packages->save($package);
         });
     }
@@ -368,23 +387,48 @@ final readonly class PackageService
     {
         $program = $this->scripts->stored($package->slug(), Scripts::checksum($package->runningSource()));
 
-        return $program !== null ? PackageManifest::of($program)->settings() : ($this->settingFields($package)[1] ?? []);
+        return $program !== null ? self::heldSecret($package, PackageManifest::of($program)->settings()) : ($this->settingFields($package)[1] ?? []);
     }
 
     /**
-     * @param array<string, string|bool> $settings
+     * What a save of these settings leaves of all the files declare, as the shop's rules have it: what was not sent
+     * stays, and a secret goes when what it goes with changes. Both the save and the question before it are of this.
+     *
+     * @param array<array-key, mixed> $sent
+     *
+     * @return array{list<Setting>, array<string, string|bool>} the settings declared, and their values after it
+     *
+     * @throws PackageRuleViolation for a setting the extension does not declare, a required one left empty, or files
+     *                              that do not compile
      */
-    private function savedSettings(string $slug, array $settings, bool $keepSecrets): PackageView
+    private function settingsAfter(Package $package, array $sent): array
     {
-        $package = $this->transactions->run(function () use ($slug, $settings, $keepSecrets): Package {
+        [$fields, $running] = $this->settingFields($package)
+            ?? throw new PackageRuleViolation('The extension does not compile, so nobody can tell what its settings are. Correct its files first.', 'orillacart_extension_does_not_compile');
+        $given = [];
+        foreach ($sent as $key => $value) {
+            $given[(string) $key] = \is_bool($value) ? $value : (\is_scalar($value) ? (string) $value : '');
+        }
+        $values = $this->accepted($package, $fields, $given, false);
+        $missing = $values->missing($running);
+        if ($missing !== null) {
+            throw new PackageRuleViolation('"%s" is required.', 'orillacart_extension_setting_required', values: [$missing->label]);
+        }
+
+        return [$fields, $values->all()];
+    }
+
+    /**
+     * @throws PackageRuleViolation as settingsAfter() does
+     */
+    public function saveSettings(string $slug, SavePackageSettings $command): PackageView
+    {
+        $settings = $command->settings;
+        $package = $this->transactions->run(function () use ($slug, $settings): Package {
             $package = $this->get($slug);
-            [$fields, $running] = $this->settingFields($package) ?? [[], []];
-            $values = $this->accepted($package, $fields, $settings, $keepSecrets);
-            $missing = $values->missing($running);
-            if ($missing !== null) {
-                throw new PackageRuleViolation('"%s" is required.', 'orillacart_extension_setting_required', values: [$missing->label]);
-            }
-            $package->changeSettings($values->all(), $this->clock->now());
+            [$fields, $values] = $this->settingsAfter($package, $settings);
+            // What the files do not declare now stays: an edit under way may leave a setting out and bring it back.
+            $package->changeSettings($values + $package->settings(), Debugging::declaredSecret($fields), $this->clock->now());
             $this->packages->save($package);
 
             return $package;
@@ -394,10 +438,10 @@ final readonly class PackageService
     }
 
     /**
-     * The console: runs one top-level function with the default budget. An enabled (or stopped) extension runs the
+     * The console: runs one top-level function with the default budget. An enabled extension runs the
      * files a manager approved when enabling it, with what was granted then; a draft or a disabled one runs its
-     * files as saved with nothing granted (no permissions, no hosts, no settings), so an edit reaches nothing
-     * until a manager approves it by enabling. What it returns, or how it failed, and what the run used.
+     * files as saved with nothing granted (no permissions, no hosts, no settings) and what it caches or sets kept for
+     * the run alone, so an edit reaches nothing until a manager approves it by enabling. What it returns, or how it failed, and what the run used.
      */
     public function run(string $slug, RunFunction $command): RunResult
     {
@@ -415,7 +459,7 @@ final readonly class PackageService
             $grant->secrets->learn($secret);
         }
         $recorder = $command->debug ? new Recorder($grant->secrets) : null;
-        $script = $this->scripts->load($source, $package->slug(), RunSetup::granted($grant)->recordedBy($recorder));
+        $script = $this->scripts->load($source, $package->slug(), RunSetup::granted($grant)->calling(self::approved($package) ? null : $this->keptForTheRun($package))->recordedBy($recorder));
         $method = 'fn_' . $command->function;
         if ($script->program()->arity($method) === null) {
             throw new PackageRuleViolation('The extension has no top-level function "%s".', 'orillacart_extension_no_function', values: [$command->function]);
@@ -424,7 +468,7 @@ final readonly class PackageService
         // What it ended with: the outcome, the message, and the answer's value, failure or stop.
         try {
             $result = $script->run($method, ...array_values($command->arguments));
-            [$outcome, $message, $answer] = [ExtensionRun::OK, null, new RunResult(true, Ops::plain($result), null, null, [])];
+            [$outcome, $message, $answer] = [ExtensionRun::OK, null, new RunResult(true, $grant->hiddenIn(Ops::plain($result)), null, null, [])];
         } catch (Catchable $e) {
             $value = $e->value();
             // What the console shows of the failure hides the extension's secrets as its log does (PLAN 1006).
@@ -509,6 +553,7 @@ final readonly class PackageService
 
             return $package;
         }
+        Package::nameFrom($export->name);
         $now = $this->clock->now();
         $before = $this->settingFields($package) ?? [[], []];
         foreach ($package->files() as $file) {
@@ -523,13 +568,15 @@ final readonly class PackageService
         if (!$keepSecrets) {
             $this->forgetSecrets($package, [...$before[0], ...$before[1], ...($this->settingFields($package, $compiled) ?? [[], []])[0]], $now);
         }
-        // What runs is still the old files: the list shows the name they give until the new ones are enabled.
-        if ($package->state() !== PackageState::Enabled) {
-            $this->describeFrom($package, $compiled);
-        }
+        $this->describeFrom($package, $compiled);
+        // Shoppers read the words of the files that run: those that came with these wait with them.
+        $waits = $package->state()->runs();
+        $package->holdTranslations($waits ? $export->translations : []);
         $this->packages->save($package);
-        $this->versions?->keep($package, 'Imported', $now);
-        $this->translations?->import($package, $export->translations);
+        $this->versions?->keep($package, 'Imported', $now, $this->shop?->isByKey() === true);
+        if (!$waits) {
+            $this->translations?->import($package, $export->translations);
+        }
 
         return $package;
     }
@@ -620,18 +667,25 @@ final readonly class PackageService
     }
 
     /**
-     * The extensions that run, each with its compiled class, and those in the state asked for besides (the stopped
-     * ones, for the routes that answer 503); one that no longer compiles (a host function went) is counted as
-     * failed and left out.
+     * The extensions that run, each with its compiled class.
      *
      * @return list<LoadedPackage>
      */
-    public function loaded(?PackageState $also = null): array
+    public function loaded(): array
+    {
+        return $this->start()->loaded;
+    }
+
+    /**
+     * The enabled extensions as they start; one that no longer compiles (a host function went), or was enabled
+     * before each had to say what it keeps of people and does not, is counted as failed, and named where the shop must not sell without it.
+     */
+    public function start(): RunningPackages
     {
         $loaded = [];
-        $others = [];
+        $missed = [];
         foreach ($this->listed() as $entry) {
-            if ($entry->state !== PackageState::Enabled && $entry->state !== $also) {
+            if ($entry->state !== PackageState::Enabled) {
                 continue;
             }
             $slug = $entry->slug;
@@ -647,20 +701,26 @@ final readonly class PackageService
                 try {
                     $program = $this->scripts->load($package->runningSource(), $slug, RunSetup::granted($this->grantOf($package)))->program();
                 } catch (\InvalidArgumentException $e) {
-                    // One that is stopped does not run, so nothing of it fails: counted here, an answer still under way
-                    // when its fixed files are enabled would say of them what was wrong with the old ones.
-                    if ($entry->state === PackageState::Enabled) {
-                        $this->failed($slug, $e->getMessage());
+                    $this->couldNotStart($slug, $e->getMessage());
+                    if (OrderGuards::in($package->runningSource())) {
+                        $missed[] = $slug;
                     }
                     continue;
                 }
                 $find = static fn(): Package => $package;
             }
-            $one = new LoadedPackage($slug, $entry->name, $entry->state, $program, PackageManifest::of($program), $find, $this->words);
-            $entry->state === PackageState::Enabled ? $loaded[] = $one : $others[] = $one;
+            $manifest = PackageManifest::of($program);
+            if (!$manifest->saysWhatItKeeps()) {
+                $this->couldNotStart($slug, self::NOT_SAID);
+                if (OrderGuards::in($find()->runningSource())) {
+                    $missed[] = $slug;
+                }
+                continue;
+            }
+            $loaded[] = new LoadedPackage($slug, $entry->name, $entry->state, $program, $manifest, $find, $this->words);
         }
 
-        return [...$loaded, ...$others];
+        return new RunningPackages($loaded, $missed);
     }
 
     /**
@@ -681,75 +741,42 @@ final readonly class PackageService
     }
 
     /**
-     * A run of the extension failed in the shop: logged, counted, and after enough in a row the extension stops. A
-     * visitor's or customer's failures count once an hour each (AnonymousCaller). Counted once the transaction the
-     * run happened in ends, whatever its outcome (PLAN 1144): an order the failure made the shop refuse rolls back,
-     * and the count went with it, so a failing extension was never stopped. Not in the extension's own test run,
-     * whose failures are the test's report (ExtensionTestRun).
+     * A function of the extension failed in the shop: logged and kept for the owner to see, once a minute at most, as a
+     * visitor who found what breaks it may send that over and over. It switches nothing off. Kept once the transaction
+     * the run happened in ends, whatever its outcome (PLAN 1144): an order the failure made the shop refuse rolls back,
+     * and what failed would go with it. Not in the extension's own test run, whose failures are the test's report
+     * (ExtensionTestRun).
+     *
+     * @param string $what the function, in the script's words: "on order_paid"
      */
-    public function failed(string $slug, string $problem): void
+    public function failed(string $slug, string $what, string $problem): void
     {
-        if (ExtensionTestRun::underway()) {
-            // A handler failing in the extension's own test is in the test's report; the live extension did not fail.
-            return;
-        }
-        $caller = $this->callers?->who();
-        $this->transactions->afterwards(function () use ($slug, $problem, $caller): void {
-            $package = $this->packages->find($slug);
-            if ($package === null) {
-                return;
-            }
-            if ($caller !== null && $this->limits?->hit(self::FAILURES_GUARD, 'ext:' . $slug . '|' . $caller) !== null) {
-                $this->logger->warning('The extension "{extension}" failed again for the same caller, not counted towards stopping it: {problem}', ['extension' => $slug, 'problem' => $problem]);
-
-                return;
-            }
-            $stopped = $this->transactions->run(function () use ($slug, $problem): bool {
-                // Locked: pages opened together count one each, and none is refused for coming second (PLAN 1363).
-                $package = $this->packages->locked($slug);
-                if ($package === null) {
-                    return false;
-                }
-                $stopped = $package->failed($problem, $this->clock->now());
-                $this->packages->save($package);
-
-                return $stopped;
-            });
-            if ($stopped) {
-                $this->assets?->publish($slug);
-                $this->logger->error('The extension "{extension}" failed {count} times in a row and was stopped: {problem}', ['extension' => $slug, 'count' => Package::FAILURES_TO_STOP, 'problem' => $problem]);
-            } else {
-                $this->logger->warning('The extension "{extension}" failed: {problem}', ['extension' => $slug, 'problem' => $problem]);
-            }
-        });
+        $this->countFailure($slug, $what, $problem, false);
     }
 
-    /**
-     * Whether the extension is stopped now, as its row has it: not as an entity loaded earlier in this request,
-     * which a failure counted since (and a rollback that dropped the loaded entities) leaves behind.
-     */
-    public function isStopped(string $slug): bool
+    /** The extension, or a part of it, could not start: no run says why, so its log is given one that does. */
+    public function couldNotStart(string $slug, string $problem): void
     {
-        return $this->packages->find($slug)?->state() === PackageState::Stopped;
+        $this->countFailure($slug, FailedFunction::START, $problem, true);
     }
 
-    /** A run went well: the failures in a row start again, once the transaction it ran in ends, as failed() counts. */
-    public function succeeded(string $slug): void
+    private function countFailure(string $slug, string $what, string $problem, bool $logsRun): void
     {
         if (ExtensionTestRun::underway()) {
             return;
         }
-        $this->transactions->afterwards(function () use ($slug): void {
-            if (($this->packages->find($slug)?->failures() ?? 0) === 0) {
+        $this->transactions->afterwards(function () use ($slug, $what, $problem, $logsRun): void {
+            $now = $this->clock->now();
+            if ($this->failures?->knownSince($slug, $what, $now->modify('-1 minute')) === true) {
                 return;
             }
-            $this->transactions->run(function () use ($slug): void {
-                $package = $this->packages->locked($slug);
-                if ($package !== null && $package->failures() > 0) {
-                    $package->succeeded();
-                    $this->packages->save($package);
+            $this->transactions->run(function () use ($slug, $what, $problem, $logsRun, $now): void {
+                $this->failures?->record($slug, $what, $now);
+                if ($logsRun) {
+                    $this->runs?->record($slug, $what, ExtensionRun::ERROR, $problem, [], $now);
                 }
             });
+            $this->logger->warning('The extension "{extension}" failed ({what}): {problem}', ['extension' => $slug, 'what' => $what, 'problem' => $problem]);
         });
     }
 
@@ -769,7 +796,10 @@ final readonly class PackageService
 
     /**
      * What replacing an installed extension's files would change, for the owner who is asked: each file added, changed
-     * and removed, with a fingerprint of what it becomes. Null for an extension the shop does not have.
+     * and removed, with a fingerprint of what it becomes. What the file says of itself stands on lines of its own, after
+     * the shop's sentences, but its name. Null for an extension the shop does not have.
+     *
+     * @throws PackageRuleViolation for a name no extension may have: the replacing would be refused too
      */
     public function replaceSummary(string $slug, PackageExport $export): ?string
     {
@@ -782,11 +812,11 @@ final readonly class PackageService
             $was[$file->path()] = $file->content();
         }
         $lines = [
-            \sprintf('Replaces the files of the extension "%s" (%s) by those of "%s"%s. Its secrets are forgotten and are to be entered again. %s', $package->name(), $slug, $export->name, $export->version === '' ? '' : " {$export->version}", $package->state() === PackageState::Enabled ? 'It keeps running its old files until it is enabled again.' : 'It is not running.'),
+            \sprintf('Replaces the files of the extension "%s" (%s) by those of "%s"%s. Its secrets are forgotten and are to be entered again. %s', $package->name(), $slug, Package::nameFrom($export->name), $export->version === '' ? '' : ' ' . Told::line($export->version, 40), $package->state() === PackageState::Enabled ? 'It keeps running its old files until it is enabled again.' : 'It is not running.'),
         ];
         foreach ($export->files as $path => $content) {
             if (($was[$path] ?? null) !== $content) {
-                $lines[] = (isset($was[$path]) ? '- changed: ' : '- added: ') . $path . ' (' . substr(hash('sha256', $content), 0, 16) . ')';
+                $lines[] = (isset($was[$path]) ? '- changed: ' : '- added: ') . Told::line((string) $path) . ' (' . substr(hash('sha256', $content), 0, 16) . ')';
             }
         }
         foreach (array_keys(array_diff_key($was, $export->files)) as $path) {
@@ -795,13 +825,27 @@ final readonly class PackageService
         if (\count($lines) === 1) {
             $lines[] = 'Its files are the same as now.';
         }
-        foreach ($export->translations as $key => $byLocale) {
+        $lines[] = 'The fingerprint of all its files together: ' . Package::digestOf($export->files);
+        array_push($lines, ...self::wordLines($export->translations));
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * @param array<string, array<string, list<string>|string>> $translations
+     *
+     * @return list<string>
+     */
+    private static function wordLines(array $translations): array
+    {
+        $lines = [];
+        foreach ($translations as $key => $byLocale) {
             foreach ($byLocale as $locale => $forms) {
-                $lines[] = "- its word {$key} in {$locale}: " . implode(' | ', \is_array($forms) ? array_map(strval(...), array_filter($forms, is_scalar(...))) : [$forms]);
+                $lines[] = '- its word ' . Told::line($key, 80) . ' in ' . Told::line($locale, 20) . ': ' . Told::line(implode(' | ', \is_array($forms) ? $forms : [$forms]));
             }
         }
 
-        return implode("\n", $lines);
+        return $lines;
     }
 
     /**
@@ -815,9 +859,12 @@ final readonly class PackageService
     }
 
     /**
-     * What saving settings would change, from what each is to what it becomes; of a secret only that it changes.
+     * What saving settings would change, from what each is to what it becomes; of a secret only that it changes, or
+     * is forgotten since what it goes with does.
      *
      * @param array<array-key, mixed> $settings
+     *
+     * @throws PackageRuleViolation when saving them would be refused whatever the owner said
      */
     public function settingsSummary(string $slug, array $settings): ?string
     {
@@ -825,26 +872,34 @@ final readonly class PackageService
         if ($package === null) {
             return null;
         }
-        $lines = [\sprintf('Changes the settings of the extension "%s" (%s):', $package->name(), $slug)];
-        $declared = array_column($this->view($package, $this->compile($package), false)->settings ?? [], null, 'key');
+        [$fields, $after] = $this->settingsAfter($package, $settings);
+        $before = $package->settings();
+        $changed = [];
+        $lines = [];
         $said = static fn(mixed $value): string => match (true) {
             \is_bool($value) => $value ? 'yes' : 'no',
-            \is_scalar($value) && (string) $value !== '' => (string) $value,
+            \is_scalar($value) && Told::line((string) $value) !== '' => Told::line((string) $value),
             default => 'none',
         };
-        foreach ($settings as $key => $value) {
-            $setting = $declared[$key] ?? null;
-            $label = $setting === null ? (string) $key : \sprintf('%s (%s)', \is_string($setting['label'] ?? null) ? $setting['label'] : $key, $key);
-            $lines[] = '- ' . $label . ': ' . match (true) {
-                $setting === null => 'not a setting it has',
-                $setting['type'] !== Setting::SECRET => $said($setting['value'] ?? null) . ' → ' . $said($value),
-                $value === false => 'cleared',
-                $value === '' || $value === null => 'as it is',
-                default => 'a new value, not shown',
+        foreach ($fields as $setting) {
+            $key = $setting->key;
+            $asked = \array_key_exists($key, $settings);
+            [$was, $is] = [$before[$key] ?? ($setting->type === Setting::BOOLEAN ? false : ''), $after[$key] ?? ''];
+            if (!$asked && $was === $is) {
+                continue;
+            }
+            $changed[] = $key;
+            $lines[] = \sprintf('- %s (%s): ', Told::line($setting->label, 100), $key) . match (true) {
+                $setting->type !== Setting::SECRET => $said($was) . ' → ' . $said($is),
+                $is === $was => 'as it is',
+                $is !== '' => 'a new value, not shown',
+                $asked && $settings[$key] === false => 'cleared',
+                default => 'forgotten, since a setting it goes with changes: it is to be typed again',
             };
         }
 
-        return implode("\n", $lines);
+        // Which of them first: a long value cannot push another out of sight unnamed.
+        return implode("\n", [\sprintf('Changes the settings of the extension "%s" (%s): %s.', $package->name(), $slug, $changed === [] ? 'none of them' : implode(', ', $changed)), ...$lines]);
     }
 
     /**
@@ -853,18 +908,18 @@ final readonly class PackageService
      * a file changed, added or removed before the call runs, and the shop refuses it as changed since (PLAN 1003).
      * Null for an extension the shop does not have.
      *
-     * @param list<string> $grant
-     * @param bool         $mayPublishHtml as enable() takes it
+     * @param bool $mayPublishHtml as enable() takes it
      *
      * @throws PackageRuleViolation when enabling would be refused whatever the owner said
      */
-    public function enableSummary(string $slug, array $grant, bool $mayPublishHtml): ?string
+    public function enableSummary(string $slug, EnablePackage $command, bool $mayPublishHtml): ?string
     {
         $package = $this->packages->find($slug);
         if ($package === null) {
             return null;
         }
-        $this->mustRun($package, $grant, $mayPublishHtml);
+        $this->mustRun($package, $command, $mayPublishHtml);
+        $grant = $command->grant;
         $manifest = $this->manifest($package);
         $hosts = $manifest->hosts();
         $headers = $manifest->headers();
@@ -881,6 +936,10 @@ final readonly class PackageService
         foreach ($package->files() as $file) {
             $lines[] = '- ' . $file->path() . ' (' . substr(hash('sha256', $file->content()), 0, 16) . ')';
         }
+        $lines[] = 'The fingerprint of all of them together: ' . $command->filesDigest;
+        if ($package->waitingTranslations() !== []) {
+            array_push($lines, 'The translations that came with them take the place of the ones it has:', ...self::wordLines($package->waitingTranslations()));
+        }
 
         return implode("\n", $lines);
     }
@@ -895,6 +954,9 @@ final readonly class PackageService
         $lines = [\sprintf('Switches off the extension "%s" (%s). Its files, settings and data stay, but nothing of it runs until it is enabled again.', $package->name(), $slug)];
         if ($package->state() === PackageState::Enabled) {
             $lines[] = 'What it does now stops at once.';
+            if (KeptOfPeople::in($package->runningSource()) !== KeptOfPeople::Nothing) {
+                $lines[] = 'It keeps something of your customers, which only it can erase: until it is on again or uninstalled, the shop erases nobody and lets no account be deleted.';
+            }
             if (\in_array('payments:take', $package->granted(), true)) {
                 $lines[] = 'Its ways to pay go from the checkout.';
             }
@@ -906,10 +968,21 @@ final readonly class PackageService
         return implode("\n", $lines);
     }
 
-    /** How many extensions the shop stopped: for the Home screen. */
-    public function stopped(): int
+    /** The extension's name; null for one the shop does not have. */
+    public function nameOf(string $slug): ?string
     {
-        return \count(array_filter($this->listed(), static fn(ListedExtension $entry): bool => $entry->state === PackageState::Stopped));
+        return $this->packages->find($slug)?->name();
+    }
+
+    /** @return array<string, list<FailureView>> what of each extension failed lately, by its id */
+    private function failuresByExtension(): array
+    {
+        $by = [];
+        foreach ($this->failures?->since($this->clock->now()->modify('-' . Failures::KEPT_DAYS . ' days')) ?? [] as $failed) {
+            $by[$failed->extension][] = FailureView::of($failed);
+        }
+
+        return $by;
     }
 
     /**
@@ -925,7 +998,7 @@ final readonly class PackageService
         $running = $package->runningSource();
         $manifest = $this->scripts->compile($running, $package->slug())->ok() ? PackageManifest::of($this->scripts->load($running, $package->slug())->program()) : null;
 
-        return new Grant($package->slug(), $package->granted(), $manifest?->hosts() ?? [], $package->settings(), Debugging::secrets($package, $manifest), Debugging::secretKeys($manifest));
+        return new Grant($package->slug(), $package->granted(), $manifest?->hosts() ?? [], $package->settings(), Debugging::secrets($package, $manifest), Debugging::secretKeys($package, $manifest));
     }
 
     private function get(string $slug): Package
@@ -933,10 +1006,9 @@ final readonly class PackageService
         return $this->packages->find($slug) ?? throw new PackageNotFound($slug);
     }
 
-    /** Whether a manager approved the files it runs: enabled, or stopped after failing while enabled. */
     /**
      * What a console run of the extension runs, and with what: the files a manager approved and what was granted
-     * then for an enabled (or stopped) one; its files as saved with nothing granted for a draft or a disabled one.
+     * then for an enabled one; its files as saved with nothing granted for a draft or a disabled one.
      * The console and the shell (design 80) both run this way.
      *
      * @return array{string, Grant}
@@ -948,9 +1020,18 @@ final readonly class PackageService
         return [self::approved($package) ? $package->runningSource() : $package->source(), $this->grantOf($package)];
     }
 
+    /** The host for files nobody approved: what the extension cached and its settings are not theirs to read or change. */
+    private function keptForTheRun(Package $package): HostCatalog
+    {
+        [$settings] = $this->settingFields($package) ?? [[]];
+
+        return $this->scripts->catalog()->with(KeptForARun::functions(array_column($settings, 'key')));
+    }
+
+    /** Whether a manager approved the files it runs. */
     private static function approved(Package $package): bool
     {
-        return $package->state()->runs() || $package->state() === PackageState::Stopped;
+        return $package->state()->runs();
     }
 
     private function compile(Package $package): Compiled
@@ -965,8 +1046,16 @@ final readonly class PackageService
         return PackageManifest::of($script->program());
     }
 
-    /** The `extension` block names and versions the package, when it compiles. */
+    /** As describe(), of files that were saved: while others run, the shop shows the name of those, until these are enabled. */
     private function describeFrom(Package $package, Compiled $compiled): void
+    {
+        if (!$package->state()->runs()) {
+            $this->describe($package, $compiled);
+        }
+    }
+
+    /** The `extension` block names and versions the package, when it compiles. */
+    private function describe(Package $package, Compiled $compiled): void
     {
         if (!$compiled->ok()) {
             return;
@@ -976,8 +1065,8 @@ final readonly class PackageService
     }
 
     /**
-     * Keeps of the saved settings only those that every declaration names as plain, not secret: a value no file
-     * declares, or one declared a secret by the old files or the new, goes. What the extension cached goes too:
+     * Keeps of the saved settings only those that every declaration names as plain, not secret, and that were not
+     * saved as one: a value no file declares, or one declared a secret by the old files or the new, goes. What the extension cached goes too:
      * a provider's token it kept there was got with those secrets, and the new code would read it with cache.get.
      *
      * @param list<Setting> $fields what the old files and the new declare
@@ -993,9 +1082,9 @@ final readonly class PackageService
                 $plain[$field->key] = true;
             }
         }
-        $kept = array_filter($package->settings(), static fn(string $key): bool => isset($plain[$key]) && !isset($secret[$key]), \ARRAY_FILTER_USE_KEY);
+        $kept = array_filter($package->settings(), static fn(string $key): bool => isset($plain[$key]) && !isset($secret[$key]) && !\in_array($key, $package->secretSettings(), true), \ARRAY_FILTER_USE_KEY);
         if ($kept !== $package->settings()) {
-            $package->changeSettings($kept, $now);
+            $package->changeSettings($kept, [], $now);
         }
         $this->cache?->forgetExtension($package->slug());
         // And what the shop keeps for the payment methods and couriers it brings.
@@ -1023,7 +1112,7 @@ final readonly class PackageService
         $live = ($compiled ?? $this->compile($package))->ok() ? $this->manifest($package)->settings() : null;
         $source = $package->runningSource();
         if (!$package->state()->runs() || $source === $package->source() || !$this->scripts->compile($source, $package->slug())->ok()) {
-            return $live === null ? null : [$live, $live];
+            return $live === null ? null : [self::heldSecret($package, $live), self::heldSecret($package, $live)];
         }
         $running = PackageManifest::of($this->scripts->load($source, $package->slug())->program())->settings();
         $all = $running;
@@ -1034,7 +1123,21 @@ final readonly class PackageService
             }
         }
 
-        return [$all, $running];
+        return [self::heldSecret($package, $all), self::heldSecret($package, $running)];
+    }
+
+    /**
+     * The settings as declared, but one whose value was saved as a secret is one still, until it is cleared.
+     *
+     * @param list<Setting> $settings
+     *
+     * @return list<Setting>
+     */
+    private static function heldSecret(Package $package, array $settings): array
+    {
+        return array_map(static fn(Setting $setting): Setting => $setting->type !== Setting::SECRET && \in_array($setting->key, $package->secretSettings(), true)
+            ? new Setting($setting->key, $setting->label, Setting::SECRET, $setting->required, $setting->help)
+            : $setting, $settings);
     }
 
     /**
@@ -1075,7 +1178,7 @@ final readonly class PackageService
             ], $shown);
         }
 
-        return PackageView::shown($package, new PackageDetails($needs, $contents, $settings, $this->findings($package, $compiled), $routes, $filesNotRight, $hosts, $headers, $this->permissions?->of($needs, $hosts)));
+        return PackageView::shown($package, new PackageDetails($needs, $contents, $settings, $this->findings($package, $compiled), $routes, $filesNotRight, $hosts, $headers, $this->permissions?->of($needs, $hosts)), $this->failuresByExtension()[$package->slug()] ?? []);
     }
 
     /**
@@ -1103,6 +1206,7 @@ final readonly class PackageService
         [$package, $compiled] = $this->transactions->run(function () use ($slug, $number): array {
             $package = $this->get($slug);
             $version = $this->versions?->find($package, $number) ?? throw new PackageRuleViolation('The extension has no version %d.', 'orillacart_extension_version_not_found', values: [$number]);
+            $before = $package->checksum();
             $now = $this->clock->now();
             foreach ($package->files() as $file) {
                 if (!isset($version->files()[$file->path()])) {
@@ -1115,7 +1219,9 @@ final readonly class PackageService
             $compiled = $this->compile($package);
             $this->describeFrom($package, $compiled);
             $this->packages->save($package);
-            $this->versions->keep($package, \sprintf('Restored version %d', $number), $now);
+            if ($package->checksum() !== $before) {
+                $this->versions->keep($package, \sprintf('Restored version %d', $number), $now, $this->shop?->isByKey() === true);
+            }
 
             return [$package, $compiled];
         });
@@ -1176,11 +1282,12 @@ final readonly class PackageService
         }
         $compiled = $this->scripts->compile(implode("\n", $scripts), 'check/' . $scope);
 
-        return [...self::locate($scripts, $compiled->findings), ...$this->templateFindings($files, $scope, $compiled)];
+        return [...self::locate($scripts, $compiled->findings), ...$this->templateFindings($files, $scope, $compiled), ...($compiled->ok() ? self::peopleFindings($scripts) : [])];
     }
 
     /**
-     * What stops the templates among the files reading, as the shop renders them.
+     * What stops the templates among the files reading, as the shop renders them, and the browser scripts' words being
+     * looked up as it shows them.
      *
      * @param array<string, string> $files path → content
      *
@@ -1207,6 +1314,11 @@ final readonly class PackageService
             foreach ($this->templateWords?->code($path, $content, $extension, $screens === null || isset($screens[$path]), $sites) ?? [] as $code) {
                 $findings[] = ['file' => $path, 'line' => $code['line'], 'column' => 1, 'message' => $code['message']];
             }
+        }
+
+        $many = BrowserWords::tooMany(array_filter($files, static fn(string $path): bool => str_starts_with($path, ExtensionAssets::FOLDER) && str_ends_with($path, '.js'), \ARRAY_FILTER_USE_KEY));
+        if ($many !== null) {
+            $findings[] = ['column' => 1] + $many;
         }
 
         return $findings;
@@ -1263,8 +1375,30 @@ final readonly class PackageService
 
         return array_map(
             static fn(array $finding): string => \sprintf('%s%s (line %d, column %d)', $finding['file'] === '' ? '' : $finding['file'] . ': ', $finding['message'], $finding['line'], $finding['column']),
-            [...self::locate($scripts, $compiled->findings), ...$this->templateFindings($templates, $package->slug(), $compiled), ...($compiled->ok() ? self::secretFindings($scripts, $this->manifest($package)->settings()) : []), ...($compiled->ok() ? self::routeFindings($scripts, $this->manifest($package)->ofKind('route')) : []), ...($compiled->ok() ? self::fileFindings($scripts, $this->manifest($package), $templates) : [])],
+            [...self::locate($scripts, $compiled->findings), ...$this->templateFindings($templates, $package->slug(), $compiled), ...($compiled->ok() ? self::peopleFindings($scripts) : []), ...($compiled->ok() ? self::secretFindings($scripts, $this->manifest($package)->settings()) : []), ...($compiled->ok() ? self::routeFindings($scripts, $this->manifest($package)->ofKind('route')) : []), ...($compiled->ok() ? self::fileFindings($scripts, $this->manifest($package), $templates) : [])],
         );
+    }
+
+    /**
+     * An extension that does not say what it keeps of people is not enabled: said while it is written.
+     *
+     * @param array<string, string> $scripts path → content
+     *
+     * @return list<array{file: string, line: int, column: int, message: string}>
+     */
+    private static function peopleFindings(array $scripts): array
+    {
+        if (KeptOfPeople::in(implode("\n", $scripts)) !== KeptOfPeople::NotSaid) {
+            return [];
+        }
+        foreach ($scripts as $path => $content) {
+            $extension = array_find(Parser::parse($content)->declarations, static fn(Declaration $declaration): bool => $declaration->kind === 'extension');
+            if ($extension !== null) {
+                return [['file' => $path, 'line' => $extension->line, 'column' => $extension->column, 'message' => self::NOT_SAID]];
+            }
+        }
+
+        return [];
     }
 
     /**

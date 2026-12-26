@@ -267,6 +267,7 @@ use OrillaCart\Platform\WordPress\Extensions\AddOnSettingRules;
 use OrillaCart\Platform\WordPress\Extensions\AddOnShop;
 use OrillaCart\Platform\WordPress\Extensions\AddOnStores;
 use OrillaCart\Platform\WordPress\Extensions\AddOnTables;
+use OrillaCart\Platform\WordPress\Extensions\AskBeforeAccountsGo;
 use OrillaCart\Platform\WordPress\Extensions\CallAddOnRoute;
 use OrillaCart\Platform\WordPress\Extensions\OptionClosedFailures;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
@@ -796,6 +797,7 @@ return static function (ContainerConfigurator $container): void {
     $services->set(SealedValues::class)->public();
     $services->set(WordPressExtensions::class)->public();
     // The first told of an activation or an upgrade: the listeners after it may need an add-on's tables.
+    $services->set(AskBeforeAccountsGo::class)->public();
     $services->set(AddOnTables::class)->tag(LifecycleListener::TAG, ['priority' => 100])->public();
     $services->set(AddOnStores::class)->public();
 };

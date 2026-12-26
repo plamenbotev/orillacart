@@ -27,15 +27,12 @@ final class ScriptedCourier extends ScriptedShippingMethod implements CreatesShi
     public function createShipment(ShipmentRequest $request, Settings $settings): BookedShipment
     {
         try {
-            $booked = $this->expect($this->call('create_shipment', [Values::shipmentRequest($request), self::values($settings)]), BookedShipment::class, 'create_shipment');
+            return $this->call('create_shipment', [Values::shipmentRequest($request), $settings], self::one(BookedShipment::class, 'create_shipment'));
         } catch (HandlerFailed $e) {
             // `fail refused(…)`: the courier said no, nothing was booked (PLAN 1138). Anything else, `fail unavailable`
             // or an error, reaches here as ProviderUnavailable: the courier may have booked it.
             throw new ShipmentRefused($e->getMessage(), 0, $e);
         }
-        \assert($booked instanceof BookedShipment);
-
-        return $booked;
     }
 
     public function label(string $shipmentNumber, Settings $settings): Label
@@ -44,13 +41,10 @@ final class ScriptedCourier extends ScriptedShippingMethod implements CreatesShi
             throw new ProviderUnavailable($this->title(), 'This courier prints no labels.');
         }
         try {
-            $label = $this->expect($this->call('label', [$shipmentNumber, self::values($settings)]), Label::class, 'label');
+            return $this->call('label', [$shipmentNumber, $settings], self::one(Label::class, 'label'));
         } catch (HandlerFailed $e) {
             throw new ProviderUnavailable($this->title(), $e->getMessage(), $e);
         }
-        \assert($label instanceof Label);
-
-        return $label;
     }
 
     public function cancelShipment(string $shipmentNumber, Settings $settings): void
@@ -59,7 +53,7 @@ final class ScriptedCourier extends ScriptedShippingMethod implements CreatesShi
             throw new ProviderUnavailable($this->title(), 'This courier takes no cancellations.');
         }
         try {
-            $this->call('cancel_shipment', [$shipmentNumber, self::values($settings)]);
+            $this->call('cancel_shipment', [$shipmentNumber, $settings], self::nothing());
         } catch (HandlerFailed $e) {
             throw new ProviderUnavailable($this->title(), $e->getMessage(), $e);
         }
@@ -71,12 +65,9 @@ final class ScriptedCourier extends ScriptedShippingMethod implements CreatesShi
             return new Tracking('booked');
         }
         try {
-            $tracking = $this->expect($this->call('track', [$shipmentNumber, self::values($settings)]), Tracking::class, 'track');
+            return $this->call('track', [$shipmentNumber, $settings], self::one(Tracking::class, 'track'));
         } catch (HandlerFailed $e) {
             throw new ProviderUnavailable($this->title(), $e->getMessage(), $e);
         }
-        \assert($tracking instanceof Tracking);
-
-        return $tracking;
     }
 }

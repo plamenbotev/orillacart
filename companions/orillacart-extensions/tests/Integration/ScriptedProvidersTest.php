@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Tests\Integration;
 
+use OrillaCart\Extension\Cart\CartRule;
+use OrillaCart\Extension\Cart\CheckedCart;
+use OrillaCart\Extension\FailsClosed;
 use OrillaCart\Extension\Payment\Notification;
 use OrillaCart\Extension\Payment\PaymentReturn;
 use OrillaCart\Extension\Payment\PaymentSession;
 use OrillaCart\Extension\Payment\RefundRequest;
 use OrillaCart\Extension\ProviderUnavailable;
+use OrillaCart\Extension\Registry;
 use OrillaCart\Extension\Settings;
 use OrillaCart\Extension\Shipping\PickupQuery;
 use OrillaCart\Extension\Shipping\Shipment;
@@ -19,22 +23,25 @@ use OrillaCartExtensions\Packages\Application\Adapters\ScriptedPaymentGateway;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedRefundingGateway;
 use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Application\ScriptedRegistrant;
-use OrillaCartExtensions\Packages\Domain\Package;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionRunningExtensions;
 use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
 
 /**
  * Design 56: a payment gateway and a shipping method written as scripts answer the add-on API's contracts through
  * the adapters, with the scripts' failures turned into what the shop expects, and an extension that keeps failing
- * stopped.
+ * goes on.
  */
 final class ScriptedProvidersTest extends RestTestCase
 {
+    use ExtensionTablesInMySql;
+
     private const string SCRIPT = <<<'OCS'
         extension "scripted" {
           name: "Scripted providers"
           version: "1.0"
-          needs: { http: ["pay.example", "track.example"], orders: read, customers: read, prices: change, payments: take }
+          needs: { http: ["pay.example", "track.example"], cart: read, orders: read, customers: read, prices: change, payments: take }
         }
+        on person_erased fn() { return "nothing" }
 
         payment_gateway "scriptpay" {
           name: "ScriptPay"
@@ -103,7 +110,7 @@ final class ScriptedProvidersTest extends RestTestCase
             $this->packages->uninstall($existing->id);
         }
         $this->request('POST', '/addons/extensions', ['id' => 'scripted', 'name' => 'Scripted', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true);
-        $enabled = $this->request('POST', '/addons/extensions/scripted/enable', ['grant' => ['http', 'orders:read', 'customers:read', 'prices:change', 'payments:take']], nonce: true);
+        $enabled = $this->enableExtension('scripted', ['http', 'cart:read', 'orders:read', 'customers:read', 'prices:change', 'payments:take']);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
     }
 
@@ -149,7 +156,7 @@ final class ScriptedProvidersTest extends RestTestCase
         } catch (ProviderUnavailable $e) {
             self::assertStringContainsString('ScriptPay takes payments up to 1000.', $e->getMessage());
         }
-        self::assertSame(0, $this->packages->package('scripted')->failures, 'refusing is an answer, not a failure');
+        self::assertSame([], $this->packages->package('scripted')->failures, 'refusing is an answer, not a failure');
     }
 
     public function testAScriptedShippingMethodQuotesBooksAndTracks(): void
@@ -177,14 +184,14 @@ final class ScriptedProvidersTest extends RestTestCase
         self::assertSame(['on_the_way', 'Left the depot'], [$method->track('SS-100', $settings)->status, $method->track('SS-100', $settings)->description]);
     }
 
-    public function testAnExtensionThatKeepsBreakingIsStoppedAndItsProvidersGo(): void
+    public function testAnExtensionThatKeepsBreakingGoesOnAndSaysWhatFailed(): void
     {
         $broken = $this->provider('brokenpay');
         self::assertInstanceOf(ScriptedPaymentGateway::class, $broken);
-        // Each failure is logged, the stop as an error: the test site's logger prints them.
-        $this->expectOutputRegex('/WARNING: The extension "scripted" failed: Division by zero.*ERROR: The extension "scripted" failed 10 times in a row and was stopped/s');
+        // Logged once a minute at most: the test site's logger prints it.
+        $this->expectOutputRegex('/WARNING: The extension "scripted" failed \(payment_gateway brokenpay: start\): Division by zero(?!.*WARNING)/s');
         $session = new PaymentSession(9, 102, '1.00', 'EUR', 'https://shop/back', 'https://shop/cancel');
-        for ($attempt = 1; $attempt <= Package::FAILURES_TO_STOP; ++$attempt) {
+        for ($attempt = 1; $attempt <= 12; ++$attempt) {
             try {
                 $broken->start($session, new Settings([]));
                 self::fail('A broken script cannot start a payment');
@@ -193,12 +200,34 @@ final class ScriptedProvidersTest extends RestTestCase
             }
         }
         $package = $this->packages->package('scripted');
-        self::assertSame(['stopped', Package::FAILURES_TO_STOP], [$package->state, $package->failures]);
-        self::assertStringContainsString('Division by zero', (string) $package->lastProblem);
-        self::assertSame([], $this->packages->loaded(), 'a stopped extension registers nothing');
+        self::assertSame(['enabled', ['payment_gateway brokenpay: start']], [$package->state, array_column($package->failures, 'what')]);
+        self::assertNotSame([], $this->packages->loaded(), 'its providers are still there');
 
-        $enabled = $this->data($this->request('POST', '/addons/extensions/scripted/enable', ['grant' => ['http', 'orders:read', 'customers:read', 'prices:change', 'payments:take']], nonce: true));
-        self::assertSame(['enabled', 0], [$enabled['state'], $enabled['failures']], 'a manager enables it again after reading the problem');
+        $enabled = $this->data($this->enableExtension('scripted', ['http', 'cart:read', 'orders:read', 'customers:read', 'prices:change', 'payments:take']));
+        self::assertSame(['enabled', []], [$enabled['state'], $enabled['failures']], 'a manager enables it again after mending it');
+    }
+
+    /** Enabled by an older version of the shop, with a function this one does not have. */
+    public function testWhereARuleCannotStartNoCartIsOrderedWithoutIt(): void
+    {
+        $this->expectOutputRegex('/WARNING: The extension "scripted" failed \(start\)/');
+        $source = 'extension "scripted" { name: "Scripted", needs: { cart: read } }' . "\non person_erased fn() { return \"nothing\" }\n" . 'cart_rule "age" { fn check(cart) { return shop.gone.by() } }';
+        $tables = $this->tables();
+        $this->inTransaction(static fn() => $tables->database()->execute('UPDATE {packages} SET enabled_files = ?, revision = revision + 1 WHERE slug = ?', [json_encode([['main.ocs', $source]]), 'scripted']));
+        update_option(OptionRunningExtensions::MARK, 'changed', true);
+
+        $rules = [];
+        $registry = self::createStub(Registry::class);
+        $registry->method('cartRule')->willReturnCallback(static function (CartRule $rule) use (&$rules): void {
+            $rules[] = $rule;
+        });
+        $this->registrant->register($registry);
+
+        self::assertCount(1, $rules);
+        self::assertInstanceOf(FailsClosed::class, $rules[0]);
+        self::assertSame('missed_scripted', $rules[0]->id());
+        $this->expectException(ProviderUnavailable::class);
+        $rules[0]->check(new CheckedCart(null, [], 'EUR'));
     }
 
     public function testTheOtherContractsAnswerThroughTheirAdapters(): void
@@ -246,7 +275,7 @@ final class ScriptedProvidersTest extends RestTestCase
               fn tiles() { return [home.tile("Pallets", "12", "ready", "orders")] }
               fn needs_you() { return [home.line("A pallet waits", "orders", "info")] }
             }
-            assistant_tool "warehouse_lookup" {
+            assistant_tool "scripted_lookup" {
               title: "Look up a pallet", description: "Where a pallet is.", read_only: true
               input: { type: "object", properties: { pallet: { type: "string" } }, required: ["pallet"] }
               fn run(arguments, call) {
@@ -254,7 +283,7 @@ final class ScriptedProvidersTest extends RestTestCase
                 return { pallet: arguments.pallet, bay: 4, by: call.user_id }
               }
             }
-            assistant_tool "warehouse_count" {
+            assistant_tool "scripted_count" {
               title: "Count pallets", description: "How many pallets a bay holds.", read_only: true
               input: { bay: text { required: true, help: "The bay's letter" }, limit: number, kinds: choice { of: ["euro", "half"] } }
               fn run(arguments, call) { return { bay: arguments.bay } }
@@ -275,7 +304,7 @@ final class ScriptedProvidersTest extends RestTestCase
               fn forget(email) { return null }
             }
             OCS], nonce: true);
-        $enabled = $this->request('POST', '/addons/extensions/scripted/enable', ['grant' => ['http', 'orders:read', 'customers:read', 'prices:change', 'payments:take']], nonce: true);
+        $enabled = $this->enableExtension('scripted', ['http', 'cart:read', 'orders:read', 'customers:read', 'prices:change', 'payments:take']);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
 
         $rule = $this->provider('no_thirteen');
@@ -344,10 +373,10 @@ final class ScriptedProvidersTest extends RestTestCase
         // WordPress 7.2 drops a script's text with its tag; before it the text stayed.
         self::assertMatchesRegularExpression('~^<div class="orillacart-extension" data-orillacart-extension="scripted" style="contain: paint; isolation: isolate"><p class="banner big">Hi &amp; welcome(alert\(1\))?</p></div>$~', $banner->render(['heading' => 'Hi & welcome', 'size' => 'big']), 'cleaned as a post: the script tag goes');
 
-        $tool = $this->provider('warehouse_lookup');
+        $tool = $this->provider('scripted_lookup');
         self::assertInstanceOf(\OrillaCartExtensions\Packages\Application\Adapters\ScriptedAssistantTool::class, $tool);
-        self::assertSame(['warehouse_lookup', 'scripted', 'Look up a pallet', true, null, ['pallet']], [$tool->name(), $tool->addOn(), $tool->title(), $tool->readOnly(), $tool->risk(), $tool->inputSchema()['required'] ?? null]);
-        $short = $this->provider('warehouse_count');
+        self::assertSame(['scripted_lookup', 'scripted', 'Look up a pallet', true, null, ['pallet']], [$tool->name(), $tool->addOn(), $tool->title(), $tool->readOnly(), $tool->risk(), $tool->inputSchema()['required'] ?? null]);
+        $short = $this->provider('scripted_count');
         self::assertInstanceOf(\OrillaCartExtensions\Packages\Application\Adapters\ScriptedAssistantTool::class, $short);
         self::assertSame(['type' => 'object', 'properties' => ['bay' => ['type' => 'string', 'description' => 'The bay\'s letter'], 'limit' => ['type' => 'number'], 'kinds' => ['type' => 'string', 'enum' => ['euro', 'half']]], 'required' => ['bay']], $short->inputSchema(), 'the short form of the object fields is a JSON schema (PLAN 372)');
         self::assertSame(['pallet' => 'P1', 'bay' => 4, 'by' => 5], $tool->run(['pallet' => 'P1'], new \OrillaCart\Extension\Assistant\ToolCall(5, null)));
@@ -373,7 +402,7 @@ final class ScriptedProvidersTest extends RestTestCase
         } catch (ProviderUnavailable $e) {
             self::assertStringContainsString('CRM down', $e->getMessage());
         }
-        self::assertSame(0, $this->packages->package('scripted')->failures, 'none of these counted as a failure');
+        self::assertSame([], $this->packages->package('scripted')->failures, 'none of these counted as a failure');
     }
 
     private function provider(string $id): \OrillaCartExtensions\Packages\Application\Adapters\ScriptedProvider

@@ -28,7 +28,7 @@ final readonly class EngineSettings
     /** What an index may be called: it is part of every address the shop asks OpenSearch at. */
     public static function isIndexName(string $name): bool
     {
-        return preg_match('/^[a-z0-9][a-z0-9_-]{0,99}$/', $name) === 1;
+        return preg_match('/^[a-z0-9][a-z0-9_-]{0,99}$/D', $name) === 1;
     }
 
     public function searchesOpenSearch(): bool

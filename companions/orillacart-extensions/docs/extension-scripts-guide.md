@@ -40,6 +40,8 @@ extension "greeter" {
   needs: { orders: read }
 }
 
+on person_erased fn() { return "nothing" }
+
 settings {
   greeting: text { label: "Greeting", required: true, help: "Shown before the name" }
 }
@@ -49,9 +51,11 @@ fn greet(name) {
 }
 ```
 
-Four kinds of thing stand at the top level:
+Five kinds of thing stand at the top level:
 
 - **The `extension` block**, once per package: its id, name, version and `needs`.
+- **`on person_erased`**, once per package too: what the extension keeps of people, or that it keeps nothing. Without it the
+  extension is not enabled (§11).
 - **Declarations** such as `settings`, `payment_gateway "id" { … }`, `route GET "/x" { … } fn(request) { … }`,
   `object "ticket" { … }`, `on order_placed fn(event) { … }`. Each says what the extension adds. The catalogue
   lists them all with their functions.
@@ -353,7 +357,8 @@ Kinds: `text`, `secret`, `boolean`, `number`, `choice` (with `of`, a list or a m
 `label`, `required` and `help`. A secret takes `goes_with`, the settings that say where it goes or whose it is
 (an address, a user, live or test): when the manager changes one of them, the saved secret is forgotten unless
 typed again. `goes_with: []` keeps it whatever changes, for a secret that goes to the one host the `needs` name;
-a secret without `goes_with` goes with every other setting, so any change asks for it again (the static check points such a secret out). The manager fills them on the Extensions screen; a secret is sealed in the
+a secret without `goes_with` goes with every other setting, so any change asks for it again (the static check points such a secret out). A value saved as a
+secret stays one until it is cleared, also where the files call the setting something else since. The manager fills them on the Extensions screen; a secret is sealed in the
 database and shown as dots. A script reads them with `settings.get("api_key")`. Provider handlers also receive
 the whole map as their last parameter (`fn quote(shipment, settings)`), and a provider's own `settings { … }`
 block inside its declaration adds settings that only it sees. `settings.set("token", value)` saves one of the
@@ -379,9 +384,9 @@ fn checked(answer) {
 
 | Failure               | Meaning                                  | The shop                                                                   |
 | --------------------- | ---------------------------------------- | -------------------------------------------------------------------------- |
-| `unavailable(msg)`    | the provider cannot be reached right now | shows the method as unavailable or retries the job later; not counted      |
-| `refused(msg, data?)` | a plain answer to whoever asked          | shows the message: a 400 on a route, a refusal in the console; not counted |
-| `error(msg, data?)`   | a problem of the extension's             | logs it under the extension and counts it                                  |
+| `unavailable(msg)`    | the provider cannot be reached right now | shows the method as unavailable or retries the job later; no failure       |
+| `refused(msg, data?)` | a plain answer to whoever asked          | shows the message: a 400 on a route, a refusal in the console; no failure  |
+| `error(msg, data?)`   | a problem of the extension's             | logs it under the extension and lists the function among those that failed  |
 | `fail "text"`         | same as `error`                          |                                                                            |
 | `assert test, msg?`   | an `assertion`: the test did not hold    | a failed test in the editor; an error in a handler                          |
 
@@ -392,9 +397,15 @@ fn rate_of(zone) { return settings.get("rates")[zone] ?? fail refused("No rate f
 ```
 
 Anything else that goes wrong is also an error: dividing by zero, adding money to a list, calling an unknown
-member of `shop`, a budget used up. Ten errors in a row stop the extension: its providers disappear, its routes
-answer 503, Home says so, and a manager enables it again after reading the problem on the Extensions screen.
-One success resets the count.
+member of `shop`, a budget used up. The extension stays enabled and its other functions go on. Its page on the
+Extensions screen names the functions that failed in the last week, **Recent runs** there says why (to whoever may
+change extensions, as a message may quote a customer), Home says that it failed, and the shop writes to the site's
+address, at most once a day for each extension, unless the owner switches that off on the Extensions screen.
+Enabling it again clears the list.
+
+An enabled extension that cannot start at all, because the shop no longer has a function it calls, is out of the shop
+until its files are mended. Where it has a `cart_rule` or a `checkout_field` with a `check`, no order is taken
+meanwhile: the shop cannot tell which carts it would have refused. Disable it to sell without it.
 
 `try … catch e { … }` catches a failure or an error. `e` is a map `{ kind, message, data }`, with `kind` one of
 `unavailable`, `refused`, `error` or `assertion`. An error's message quotes what the script gave as far as a line
@@ -440,7 +451,18 @@ long text, `join` with a long separator) stops the run before it does; a value n
 for `unique`, `intersect` and `without`, and for the host. A function of the shop given something that is not
 the whole number it takes (an id, a limit, a count of days: `"12abc"`, `1.9`, `"soon"`) is an error, never 12, 1 or 0. Across runs an extension sends at most 50 emails, makes 500 HTTP calls and places 500 orders an hour; past that the
 run stops as `unavailable`, with `retry_after` in seconds, and no `catch` sees it. It is no failure of the
-extension's: it does not count towards stopping it.
+extension's.
+
+A route that ends as `unavailable` answers a visitor or a customer 503 with a sentence of the shop's, as the words
+may name the server that did not answer; they are in *Recent runs*, and in the answer of a route for managers. To say
+something of your own, answer it: `respond.error(503, "…")`.
+
+Visitors and customers have shares of these: one of them a fifth of the hour at most, and all of them together four
+fifths, so that no one uses it up for the others and jobs, shipments and staff always have some left. A payment
+gateway's calls are held to half the hour for one caller instead, as a payment provider tells of every payment from
+the same few addresses. A site changes each with the filter `orillacart_rate_limits`: `addon:extension_http` and
+`addon:extension_http_visitor`, `_visitors` and `_payer`, and the same for `extension_emails`, `extension_jobs` and
+`extension_orders`.
 
 ## 8. Providers
 
@@ -659,6 +681,20 @@ adjuster's id as `source`.
   the way past it. A rule that would rather let the cart through catches the failure and answers `[]`; keep what it
   needs of a service in `cache.set` and `objects`, for a run makes at most 5 HTTP calls. A price, a fee or an
   adjustment that fails is left out, and the order says so.
+- **An answer of another kind** than the function is asked for (a text from `check` of a `cart_rule`, a map with no
+  end from a page's handler) is a failure as well: it is in the extension's runs, with what was expected, and what the
+  shop does is what it does when the function breaks.
+- **A payment gateway or a carrier that cannot say whether it is ready** (`not_ready`, `is_ready`) is not offered; the
+  shop's others are, and the Payments screen says why.
+
+### Names
+
+What the shop registers by a name (a gateway, a carrier, a rule, a fee, an adjuster, a checkout field, an order action, a
+column, a filter, Home, a block, a pattern, a part of the emails, a mailing list, a tool) has a name of lowercase letters,
+digits and `_`, from a letter, up to 40 long and not beginning with `x_`; a tool's begins with the extension's id
+(`helpdesk_open_ticket`) and may have 64. All add-ons share these names, and the shop keeps one of each: an extension is not
+enabled while another add-on has a name of its, and the Extensions screen says which. Begin yours with the extension's id
+where another could think of the same.
 
 ### Checkout fields, order actions, columns and filters
 
@@ -712,7 +748,8 @@ order_filter "needs_invoice" {
   its customer's email and addresses), and so do `on order_note_added` (every note, those for the staff only
   included), `on order_needs_attention` and an `order_filter` with `find` (what the staff type to search the
   orders, often a customer's email, name or phone); `order_adjuster`, a `checkout_field` with `check`, and the `account_after`
-  slot need `customers: read` (they get the customer's id and email). Without it the check says which to ask
+  slot need `customers: read` (they get the customer's id and email); a `cart_rule` and `on cart_item_added`,
+  `cart_item_changed` and `cart_item_removed` need `cart: read` (or `cart: change`): they see every shopper's cart. Without it the check says which to ask
   for. A carrier, a payment gateway and a mailing list get an address or an email as what they are for.
 - `order_filter` and `product_filter`: a filter of the admin lists. An extension puts records under it with
   `shop.orders.mark(number, "needs_invoice")` (needs `orders: write`) and takes them out with `unmark`; `find(text)`
@@ -746,7 +783,7 @@ home "tickets" {
   }
 }
 
-assistant_tool "open_ticket" {
+assistant_tool "guide_open_ticket" {
   title: "Open a support ticket"
   description: "Records a ticket for the shop's team"
   input: { subject: text, priority: number }
@@ -961,8 +998,10 @@ reaches outside it refuses (`fail refused`), whatever the route's method or the 
 records, fields and marks, `jobs.push`, mail, and every `http.*` call, `http.get` included, since a URL can carry
 the shop's data to another host. The same holds for a tool the shop lists as only reading, whichever key calls
 it: a `GET` route run as a tool, and an `assistant_tool` with `read_only: true`. Nobody is asked before such a
-tool runs, so it is held to reading (it may still keep its own notes with `cache.*`), and so is whatever of the
-extension the shop runs for it meanwhile (its shipping method, asked by a quote); a tool that changes
+tool runs, so it is held to reading, and so is whatever of the
+extension the shop runs for it meanwhile (its shipping method, asked by a quote). It may keep notes with `cache.*`: it reads
+what the extension keeps, and what it keeps itself only such runs read, never a page's route, a job or an event, since
+nobody was asked whether what the assistant told it may go there. A tool that changes
 something is a `POST` route, or says `read_only: false`. Called as a route, by the extension's own screen, a
 `GET` handler runs as written. Path
 parameters are `{name}`.
@@ -1001,8 +1040,7 @@ address of the site, or over https to a host declared in `needs.http`; anywhere 
 301, 302, 303, 307 or 308, 302 when left out (304 to 306 send no one anywhere and are an error). A redirect is
 for a visitor's browser: a signed-in caller (a script calling with the user's nonce, such as an admin screen's
 `orillacart.api()`) gets 409 instead, since what it is sent to would answer as that user. Because WordPress's REST server
-answers JSON, `respond.html` travels as `{ "html": "…" }` for the caller to insert. A stopped extension's routes
-answer 503 with a plain message. The same routes become the assistant's tools when declared as such (PLAN 331).
+answers JSON, `respond.html` travels as `{ "html": "…" }` for the caller to insert. The same routes become the assistant's tools when declared as such (PLAN 331).
 
 A `page` is a storefront page of the extension's own, with a URL of the site's: the buyer portal, an application
 form, a tracking page. It is rendered by the shop's **Extension page** block, so it lives wherever that block is
@@ -1107,13 +1145,14 @@ What a screen may show, in its template and from its scripts:
   [reference](../../../docs/extension-scripts.md#in-a-frame), taken from the list the frame itself goes by.
 - **`navigate()`, `media()`, `copy()` and `save()`** work within five seconds of a click or a key in the screen, not as it opens.
 - **There is an end to it**: 50,000 parts on the screen at once, 500 deep, and 100 calls waiting for their answers. A script
-  that draws more is stopped, and its place says so. `notice()` shows the last thing said, one at a time.
+  that draws more is stopped, and its place says so. One call sends lists, plain objects, texts, numbers and dates,
+  two million parts and characters at most. `notice()` shows the last thing said, one at a time.
 - **No other address**: `eval`, `import()`, `importScripts()` and a script the screen does not name are refused.
   Pictures, styles and fonts load from the site and its uploads.
 
 A script with a mistake in its writing does not start, and the screen says so with the browser's message. One it makes later,
 a promise nobody caught included, is among the extension's recent runs as `script tickets/tickets.js:12`, also when it
-happens in a shopper's browser: a few an hour are kept, and they never stop the extension.
+happens in a shopper's browser: a few an hour are kept.
 
 ```js
 // assets/tickets.js
@@ -1288,7 +1327,7 @@ admin screen); past them the render fails.
     `title`, `width` and `height`, at most 20 show at once, your own dialog or menu shows under it, and your script
     cannot reach into it. The browser keeps it on those hosts: a page that sends the frame on to another site shows nothing
     there, so name that host too where a player needs it. It sends no form and opens no window; for a site that must, as a
-    booking or a sign-in, name it under `embed_forms: ["book.example"]` as well. The other site learns the visitor's network address when it loads: to ask first, show a
+    booking or a sign-in, name it under `embed_forms: ["book.example"]` as well, with every host it sends its visitor on to. The other site learns the visitor's network address when it loads: to ask first, show a
     button and add the `<iframe>` when it is clicked. A map script that loads more scripts as it
     runs (Google's) does not work: use the map's `<iframe>`, or Leaflet with tiles of a site under `embed`. In an admin screen it
     works the same; in a block's settings (`editor`) only pictures and films do.
@@ -1298,6 +1337,9 @@ admin screen); past them the render fails.
   - **The keyboard stays with the shopper.** While they are not in the frame, `focus()`, `select()`, a submit and the
     like focus nothing, and `showModal()` shows the dialog as `show()` does: what they type elsewhere goes on where they
     type it. After a click in the frame they work as on any page.
+  - **The page stays where the shopper reads.** Without a click or a key in the frame in the last five seconds,
+    `scrollIntoView()` turns only the boxes in the frame (a carousel goes on by itself), `focus()` scrolls nothing, and
+    `reportValidity()` only checks. A finger that scrolls past the frame is no click.
   - `cart.add`, `cart.open`, `navigate`, `copy` and `save` work only within five seconds of a click or a key **in the frame**. A route of
     your own that changes the cart (`needs: { cart: change }`, below) needs none: a gift added when the cart reaches an
     amount is put there by itself, and the owner is told so when they enable the extension.
@@ -1305,7 +1347,7 @@ admin screen); past them the render fails.
     code or a card, is not drawn so on the shop's pages. In an admin screen it is.
   - **On the checkout** a frame shows with `needs: { checkout: show }`, which the manager grants: in the slots
     `checkout_before_details`, `checkout_after_details`, `checkout_after_billing` and `checkout_after_shipping`, or in a
-    block (`beside: { "checkout-items": "after" }`). The shop writes the extension's name above it. It shows no other
+    block (`beside: { "checkout-items": "after" }`). It shows no other
     site there and leads to none, `cart.add` needs `cart: change` too, and it never stands next to the payment or the order button: the
     check refuses it, and one the owner moved there is taken out, with a line in the console.
   - **Changing the cart.** A route the frame calls with `api()` changes the shopper's cart with `needs: { cart: change }`:
@@ -1378,8 +1420,11 @@ admin screen); past them the render fails.
   - **Data attributes**: only the extension's own, `data-x-<id>` and `data-x-<id>-…`. Others are not data to
     every script: `data-wp-…` are WordPress's Interactivity directives, which can set a frame's contents, and
     another library on the theme may read its own.
+  - **Buttons** press nothing of the shop's: each is written with `type="button"`, and an `<input>` is any kind but
+    `submit`, `image` and `reset`. A slot in the checkout stands in the shop's form, where a button of another kind
+    would place the order.
   - **Ids and field names** are the extension's own too: `x-<id>` or `x-<id>-…` (`id="x-loyalty-total"`,
-    `name="x-loyalty-note"`). WordPress and the shop find things by id, and a field inside the shop's checkout
+    `name="x-loyalty-note"`), and so is what a label is `for`. WordPress and the shop find things by id, and a field inside the shop's checkout
     form is sent with it.
   - **Data scripts** are written anew: their JSON re-encoded (what is not JSON goes), so no shortcode the page's
     content would run hides in them.
@@ -1388,7 +1433,8 @@ admin screen); past them the render fails.
     grid, custom properties (`--accent`), with values of plain words, numbers and the colour, size and gradient
     functions. Not `position`, offsets, `z-index`, `transform`, `url()` or anything else that places a box over
     the page or loads from elsewhere: on the checkout, a selector on a field's value with a `url()` reads what the
-    shopper types, and a box over the page is a fake form.
+    shopper types, and a box over the page is a fake form. Inside an `<svg>` it may also say how a part is painted
+    (`stop-color`, `clip-path`, `filter`…), with `url(#id)` for another part of the picture.
   - **Its own space**: a slot, an extension page and a block print inside a box of the shop's,
     `<div class="orillacart-extension" data-orillacart-extension="<id>">`, which paints nothing outside itself
     (`contain: paint`). Size the content to the space it takes.
@@ -1424,7 +1470,7 @@ admin screen); past them the render fails.
   use (a 304 while the file is there) and a file taken down is not kept in use.
 
   The folder (`uploads/orillacart/extensions/`) carries an `.htaccess` that lets Apache serve only the files the
-  shop writes, with `X-Content-Type-Options: nosniff` and, for an SVG, a policy that runs no script, and runs no
+  shop writes, with `X-Content-Type-Options: nosniff` and, for an SVG, a policy that runs no script and loads nothing, and runs no
   PHP there. nginx reads no `.htaccess`, nor does Apache with `AllowOverride None`: Tools → Site Health
   ("Extension files on the web") probes the folder over HTTP and, when the server serves any file there or sends
   the files without their headers (Apache without `mod_headers`), shows the nginx rule that does the same:
@@ -1440,7 +1486,7 @@ admin screen); past them the render fails.
           allow all;
           add_header X-Content-Type-Options "nosniff" always;
           add_header Cache-Control "no-cache" always;
-          add_header Content-Security-Policy "script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" always;
+          add_header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'" always;
       }
       deny all;
   }
@@ -1449,8 +1495,8 @@ admin screen); past them the render fails.
   The paths follow the site's uploads folder; the one Site Health shows is the site's own.
 
   What is in the folder follows what runs: enabling an extension writes all the files it may serve and removes the
-  rest, so a file the new version dropped is not served from its old address; switching it off, its being stopped
-  or uninstalled takes its files down. Pages only read what is there. Switching the plugin on or updating it
+  rest, so a file the new version dropped is not served from its old address; switching it off or uninstalling it
+  takes its files down. Pages only read what is there. Switching the plugin on or updating it
   writes every extension's files again; switching it off removes them. What the shop could not change (PHP may not
   write to a file or folder there) is said when you enable or disable, and named in Site Health, which makes the
   folder right again each time it looks. A CDN or caching proxy in front of the site keeps its own copies: purge
@@ -1511,7 +1557,7 @@ for descending; records with no value come first, or last when descending. `limi
 the last id seen does as well.
 
 `upsert(field, data)` updates the record whose indexed `field` has `data`'s value, or creates one: for a record
-kept per outside id (`objects.sync.upsert("remote_id", { remote_id: 7, … })`); two runs at once may both create.
+kept per outside id (`objects.sync.upsert("remote_id", { remote_id: 7, … })`); two runs at once make one.
 `increment(id, field, by?)` adds to a number field under a lock, so two runs counting at once both count; it
 answers the record. `update_where(where, data)` and `delete_where(where)`, with `where` as a query has it, change or delete up to 200
 records a query finds and answer how many; more is done a page at a time. The `where` names something (for
@@ -1520,19 +1566,13 @@ every record, `{ "id >": 0 }`), and each 25 records changed count as a query of 
 A reference field holds the id. A record whose reference field names a customer is erased with them under a
 personal data request, whichever field it is, and a record goes with an order deleted for good.
 
-**What an erasure reaches.** When a person is erased, the shop forgets the extension's records that refer to
-the customer or to their orders, its fields on them, and whatever else of the extension's holds the person's
-email: a record or a field with it in a text, a value kept by a key (`cache.set`) or under a key that holds it, the lines of the run log, the
-debugger's recordings and the jobs waiting or failed. The email is looked for whole (erasing `ann@x.com` leaves
-what holds `joann@x.com` or `o'ann@x.com`), in any case, as written, as JSON writes it (after a line break too),
-as a URL or a form's body does, as HTML and base64 do, and any of these inside another (JSON in a form's field
-in JSON); base64 of the address in another case than the person gave it is not found. A record that holds it
-is in the person's data export too. What names a person by neither a reference nor their email (a phone number
-in a text, a name) it cannot find, so keep a person's data in a record with a `customer` or `order` reference,
-and not in a setting; what it cannot find, and what the extension sent to a service outside, is the extension's
-to forget (below). Elsewhere pass the id, not the email: a job's payload
-holds `{ customer: 12 }` and the job looks the customer up, and finds none once they are erased. What is kept
-by a key (`cache.set`) lives at most 30 days, a recording a day, a failed job 30 days. A `money` field
+**What an erasure reaches.** When a person is erased, the shop forgets the extension's records that refer to the
+customer or to their orders, and its fields on them. It looks for nobody in texts: whatever else the extension keeps of
+the person, in a record without such a reference, in a waiting job or at a service outside, is the extension's own to
+forget, in `on person_erased` (below). So keep a person's data in a record with a `customer` or `order` reference, and
+not in a setting, and pass the id, not the email: a job's payload holds `{ customer: 12 }` and the job looks the customer
+up, and finds none once they are erased. What the shop writes down of runs in the extensions' own words, the run log's
+messages, the debugger's recordings and what `cache.set` keeps, is emptied at every erasure, for every extension. A `money` field
 keeps its currency; a `list` or `map` is at most 64 KB as JSON, and a `map` may be empty (`{}`). A `boolean`
 takes true or false, a number (0 is false) or what a form sends as text: `"1"`, `"true"`, `"yes"`, `"on"` are
 true, `"0"`, `"false"`, `"no"`, `"off"` and an empty text false, and any other text is an error. A text indexed
@@ -1552,7 +1592,7 @@ The shop shows and uses the fields without a line of script for it:
   block per extension, built from the declaration: a `text` is an input, a `choice` a select, a `boolean` a
   checkbox, a `date` a date picker, a `list` one item per line, a `map` JSON. A field's options name it:
   `lead_time: number { label: "Lead time", help: "Days to make it", required: true }`. One saying `readonly:
-  true` is shown but written by the scripts only. Each block has its own Save; what is saved is checked as
+  true` is shown but written by the scripts only: the screen, the REST API and a products file refuse to change it. Each block has its own Save; what is saved is checked as
   `fields.set` checks it.
 - **The REST views.** `GET /products/{id}`, `/orders/{id}` and `/customers/{id}` carry the fields under
   `extensions.<extension>`, every declared field with its default where nothing is set. `GET
@@ -1573,19 +1613,26 @@ The records and field values are the extension's: uninstalling asks for an expor
 A field's value goes with the order or product it is on when that is deleted for good.
 `GET /addons/extensions/<id>/data` exports them at any time.
 
-**What only the extension knows of a person.** Two declarations, both with `customers: read`, cover what the
-shop cannot find and what left the shop:
+**What the extension keeps of people.** Every extension says it, with `on person_erased`, and is not enabled without it. One
+that keeps nothing beyond its references and fields takes no event, and needs no permission for it:
+`on person_erased fn() { return "nothing" }`. One that keeps more takes the event, forgets the person and answers
+`"erased"`, or `"nothing"` when it had nothing of theirs. It also gives what it keeps when the person asks for it, with
+`personal_data`. Both need `customers: read`:
 
 ```
-# Who called, under a key made of their email: no reference, and no email the shop could look for.
+# Who called, under a key made of their email: only this extension knows whose it is.
 object "caller" { fields: { key: text, phone: text }, index: [key] }
 fn key_of(email) { return email|lower|replace({ "@": " at " }) }
 
-# After the shop erased a person: forget what is kept of them here, and tell the service they were sent to.
+job "ring" fn(payload) { log.info("Time to call " ~ payload.who) }
+
+# The shop erased a person: forget what is kept of them here, and tell the service they were sent to.
 on person_erased fn(event) {
   let gone = http.delete("https://crm.example.com/contacts", { query: { email: event.person } })
   if gone.status >= 500 { fail unavailable("The CRM did not answer") }
   for c in objects.caller.query({ where: { key: key_of(event.person) } }) { objects.caller.delete(c.id) }
+  jobs.forget("ring", { who: event.person })
+  return "erased"
 }
 
 # For the export of a person's data: what is kept of them, a map a record.
@@ -1594,13 +1641,22 @@ personal_data fn(person) {
 }
 ```
 
-`on person_erased` runs in the background after the shop's own erasure, with `event.person` the email and
-`event.arguments` `[email, customer id or null]`. It may run more than once for one person (a person with many
-orders is erased in parts), so it forgets what is there and passes over what is gone. `fail unavailable(…)` has
-it tried again, five times over about an hour and a half; after the last, or after any other failure (a worker
-that stopped too), the job is let go and not kept as failed (it holds the erased email), and the shop's log names the extension that was
-not told. `personal_data` answers a list of maps, at most 200, each shown in the export under the extension's
-name.
+`on person_erased` runs before the shop erases anything of its own, for a privacy request and for an account about to be
+deleted, with `event.person` the email and `event.arguments` `[email, customer id or null]`. It is told of the person a
+request names, not of the email on each of their orders, which may be somebody else's. Every extension is asked in turn, in a
+run of its own, which may call a service. **The shop erases its part only once each has answered `"erased"` or `"nothing"`.**
+Any other answer and any failure, `fail unavailable(…)` too, leaves the person at the shop: whoever asked reads which extension
+it was, an account is not deleted, and for a privacy request the shop asks everybody again by itself, over several days. So
+the handler may run more than once for one person: it forgets what is there and passes over what is gone.
+`jobs.forget(name, values)` takes back the jobs of that name whose payload has these values, waiting and failed ones. The
+email shows as dots in the run's own log.
+`personal_data` answers a list of maps, at most 200, each shown in the export under the extension's name.
+
+**Switched off, it holds erasures up.** Code that is off never runs, so while an extension that takes the event is disabled,
+the shop refuses to erase anybody, to export anybody's data and to delete an account, and names the extension. Enable it, or
+uninstall it with its records. What counts is the files it last ran with, so an edit of a disabled extension changes nothing.
+One enabled before this was asked, whose files do not say what it keeps, does not start and holds erasures up in the same
+way, until you add `on person_erased` and enable it with the new files.
 
 ## 12. Background work
 
@@ -1697,7 +1753,8 @@ form), `headers`, `timeout` (seconds, at most 5), `query`; an option it does not
 them, and so is one of the wrong kind (`headers` or `form` that is no map, a `body` that is no text) or more than one of `json`, `form` and `body`. `json` and `form` say their content type unless `headers` gives one, in any case. The answer is `{ status, headers, body, json, truncated }`, with
 `json` the parsed body when it is JSON (`{}` an empty map), the body cut at 1 MB and `truncated` true when it was
 (then there is no `json`). What the answer holds counts against the run's bytes. A header name or value with a line
-break is an error. A host that does not answer is an `unavailable`
+break is an error, and so is a header that says how the request travels (`Host`, `Content-Length`, `Connection`,
+`Transfer-Encoding`, `Proxy-…`): the shop writes those from the address and the body. A host that does not answer is an `unavailable`
 failure. Five HTTP calls per run. The call goes only to a public address: a host that resolves to the server
 itself, a private network or a cloud's metadata address is refused, and redirects are not followed (a 3xx comes
 back as the answer; follow its `location` with another call, to a host also declared). `localhost`, `*.test` and
@@ -1713,14 +1770,15 @@ March.
 **Keeping things for a while.** `cache.set(key, value, seconds)` keeps a value for the extension (64 KB at most as
 JSON, 30 days at most), `cache.get(key)` reads it (null when gone), `cache.forget(key)` drops it and
 `cache.remember(key, seconds, fn() { … })` gives the kept value or keeps what the closure makes (and answers it
-as it is kept, so the first run reads what every later one will): a provider's access token, a rate table for an hour. Each extension has its own keys; uninstalling forgets them. An extension keeps at most 1000 values and 8 MB at a time; past that `cache.set` is an error until some expire or are forgotten, so keep under keys that repeat (a postcode, a product id), not one per request.
+as it is kept, so the first run reads what every later one will): a provider's access token, a rate table for an hour. Each extension has its own keys; uninstalling forgets them. An extension keeps at most 1000 values and 8 MB at a time; past that a new one takes the place of those that end soonest, so a value may be gone before its time: keep nothing here that cannot be made again (that is what `objects` are for), and keep under keys that repeat (a postcode, a product id), not one per request.
 
 **Another service's data on a page.** Do not ask the service while a shopper waits: a slow one slows the page, a run
-has five calls, and an extension 500 an hour. Ask on a schedule, keep what you need as objects, and let the view read
+has five calls, an extension 500 an hour, and one visitor a fifth of those. Ask on a schedule, keep what you need as objects, and let the view read
 those:
 
 ```
 extension "ratings" { name: "Ratings", needs: { http: ["api.ratings.example"] } }
+on person_erased fn() { return "nothing" }
 object "rating" { fields: { product: number, stars: text }, index: [product] }
 
 every "hourly" fn() {
@@ -1839,7 +1897,8 @@ too when only it is given); left out, the account keeps none, and `billing` stay
 It needs `customers: create`, a permission of its own granted on purpose. `test: true` makes a test customer
 (never emailed, its orders test orders); on a network of sites a customer is invited instead, unless it is a test
 customer with an address of a domain kept for tests (`@example.com`, `.test`). An email that has an account
-already is a refusal.
+already is a refusal. In a test's body the address is always of such a domain: whether anybody else's has an
+account is not for a test to learn.
 
 **Sending email.** `shop.email.send("buyer@example.com", "Your quote is ready", "<p>…</p>")` writes the body into
 the shop's own email layout, from its address, in the site's language; the body is cleaned as a product block
@@ -1914,6 +1973,7 @@ fn posted() {
   translator. Put values in after translating, with `|replace`, so the translator sees the whole sentence.
 - A frame's scripts write theirs as `orillacart.__('Hello %s', name)`, `orillacart._x('Post', 'a verb')` and
   `orillacart._n('%d day', '%d days', days)`: the whole call, with the words in it, or no translator sees them.
+  An extension's browser scripts mark at most 2000 words, 100 of them with a plural.
 - Templates write theirs in double quotes: `{{ "Thanks" }}`, read from the extension's translations first. A
   plural or a sentence with a value in it is the script's: `_n("%d day", "%d days", days)|replace({"%d": days})`,
   handed to the template as a value.
@@ -1948,22 +2008,27 @@ fn posted() {
   hosts and settings granted then; a draft or a disabled extension runs its saved files with nothing granted (no
   permissions, no hosts, no settings). Disabling an extension forgets its grant, so enabling it again asks again. Write small helpers (`api(...)`,
   `site_of(...)`) and try them there before wiring them into handlers.
-- **Versions.** Every save, delete, import and restore keeps the files as they stood; the last thirty show on the
+- **Versions.** Every save, delete, import and restore keeps the files as they stood; the last thirty, and besides them
+  the last one a person saved and the last one enabled, whatever an assistant saved since, show on the
   screen with what changed, and any can be restored. An enabled extension keeps running the files it was enabled
   with (scripts, templates and assets, and the hosts they declared) until it is enabled again, so a restore is safe
   to try and an edit reaches shoppers only once a manager approves it. The console of an enabled extension runs
   those files too.
-- **Recent runs.** Each handler call and console run is logged with how it ended and the budget it used, kept
+- **Recent runs.** Visitors' calls push no failure out: runs that ended well, failures, refusals and what visitors'
+  browsers report (`browser`) each have a share of the log. Each handler call and console run is logged with how it ended and the budget it used, kept
   as long as the shop keeps its history; the screen shows the latest.
 - **Tests.** An extension declares its own tests and runs them from the Console's *Run tests* button, from VS
   Code, from `POST /addons/extensions/<id>/test` or from `wp orillacart script test file.ocs`, enabled or not. See below.
-- **Enable.** A dialog lists the permissions the `needs` ask for; granting them enables the extension. Changing
+- **Enable.** A dialog lists the permissions the `needs` ask for; granting them enables the extension. The yes is
+  for the files as the dialog read them: where somebody saved one since, the shop refuses and asks to look again (a
+  call of the API names them with `files_digest`, from `GET /addons/extensions/<id>`). Changing
   `needs` later asks again. An extension with templates (any file under `templates/`), patterns or files under `assets/` prints
   HTML into pages others view, and code into its frames, so it is enabled only by a user who may publish raw HTML (`unfiltered_html`: an
   administrator, a super admin on a network); a shop manager writes and tests it, and asks one to enable it.
 - **Export and import.** An extension travels as a zip of its files, with an `extension.json` naming it and
   carrying its translations: Export downloads one, Import installs one (or the JSON file of before), as do
-  `wp orillacart extension export <id>` and `wp orillacart extension install file.zip`. A zip you make yourself
+  `wp orillacart extension export <id>` and `wp orillacart extension install file.zip`. Put in the place of an extension that is enabled, its files, its name and its
+  translations all wait until it is enabled again. A zip you make yourself
   needs only the files, at its root or in one folder; the `extension` block names the extension, and files that
   are not an extension's (a LICENSE, `package.json`, an image in `docs/`) are left out and named: only scripts,
 templates, `.md` pages, `assets/` scripts, styles and SVG images, `patterns/*.html` and `examples/*.json` come in. A package's paths are lowercase, so a
@@ -2082,6 +2147,7 @@ An **example** is one situation, written once as JSON in `examples/<name>.json` 
 
 ```
 extension "tracking" { name: "Tracking", needs: { http: ["api.carrier.example"], orders: read } }
+on person_erased fn() { return "nothing" }
 settings { api_key: secret { label: "API key" } }
 
 fn parcels(id) {
@@ -2124,6 +2190,7 @@ HTML, and what the handler answered.
 
 ```
 extension "greeting" { name: "Greeting", needs: { products: read } }
+on person_erased fn() { return "nothing" }
 
 site_block "hello" { title: "Hello", settings: { name: text { label: "Name" } }, fn render(settings, context) {
   return "<p>Hello, " ~ (settings.name ?? "you") ~ "</p>"
@@ -2156,6 +2223,7 @@ A test that runs on any shop, an empty one too, makes its customers, products an
 
 ```
 extension "trade" { name: "Trade accounts", needs: { customers: read } }
+on person_erased fn() { return "nothing" }
 
 test "a trade customer orders" fn() {
   let address = { first_name: "Ada", last_name: "Lovelace", street: "1 Navy Way", city: "Arlington", postcode: "22201", country: "US", state: "VA", phone: "555" }
@@ -2194,6 +2262,7 @@ test checks the extension's own logic, a test answers reads itself with a `shop`
 
 ```
 extension "tiers" { name: "Tiers", needs: { customers: read, products: read } }
+on person_erased fn() { return "nothing" }
 
 fn tier(customer_id) {
   let customer = shop.customers.find(customer_id)
@@ -2253,8 +2322,9 @@ base64, hex or for an address, as in `"Basic " ~ base64.encode(user ~ ":" ~ key)
 says a password, a token, a key, a signature or an authorization, a value the run was given under such a name
 wherever it goes next (`cache.get("access_token")`'s answer, `access_token=…` in a form's answer, a secret
 setting read as a number with `num()`), a value `settings.set` saves under a secret setting, and all of these
-inside an error's message, are `•••`. A secret the run learns late is hidden in what was recorded before it too,
-and in the run's later log lines and errors. A value a script works out of a
+inside an error's message, are `•••`. So are the secrets a payment gateway or a courier declares in its own
+`settings`, and those in what a console run answers. A secret the run learns late is hidden in what was recorded or
+logged before it too (the shop's own log is written at once, with what was known by then). A value a script works out of a
 secret in a way of its own (a digest, a cipher) is not known to be one: name the variable for what it holds. Recordings of live runs hold what those runs
 saw, customers' data among it: they are kept 24 hours, the latest 20 per extension, then deleted. Recordings, the
 run log and the records an extension keeps are shown only to staff with the full extensions right.
@@ -2285,7 +2355,7 @@ seen handling it. `orillacart.page` names no product and no category. The SVGs i
   these files now.
 - **It runs as a test does**, on made-up data alone: nothing of the shop's, nor the extension's stored records and
   settings, whatever a manager granted. The catalogue holds the product mockups. What it writes is undone.
-- A view that fails says why and where. It counts towards nothing and is in no run log.
+- A view that fails says why and where. It is no failure of the extension's and is in no run log.
 
 ## 17. A complete example
 
@@ -2297,6 +2367,8 @@ extension "dpd" {
   version: "0.1.0"
   needs: { http: ["api.dpd.example"] }
 }
+
+on person_erased fn() { return "nothing" }
 
 settings {
   username:  text   { label: "DPD user name", required: true }
@@ -2409,6 +2481,8 @@ extension "carousel" {
   version: "1.0.0"
   needs: { assets: serve }
 }
+
+on person_erased fn() { return "nothing" }
 
 fn card(product) {
   let on_sale = product.price != null and product.regular_price != null and money(product.price) < money(product.regular_price)

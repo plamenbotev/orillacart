@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
+use OrillaCart\Customers\Application\Erasures;
 use OrillaCart\Customers\Application\PersonalData;
 use OrillaCart\Extension\Data\ChangedMeanwhile;
 use OrillaCart\Extension\Data\Field;
@@ -159,16 +160,17 @@ final class AddOnStoreTest extends RestTestCase
         $store = $this->store();
         $store->setFields(ShopRecord::Order, $order, ['gate' => 'Gate-1308']);
         $theirs = $store->objectsOf(Appointment::class)->create(new Appointment(new \DateTimeImmutable('2030-05-01'), $order));
-        $named = $store->objects('counter')->create(['key' => self::EMAIL]);
-        $others = $store->objects('counter')->create(['key' => 'other-' . self::EMAIL]);
+        $others = $store->objects('counter')->create(['key' => self::EMAIL]);
         $data = $container->get(PersonalData::class);
         self::assertInstanceOf(PersonalData::class, $data);
-        $tools = new PrivacyTools($data, SiteWiring::get(Translations::class));
+        $erasures = $container->get(Erasures::class);
+        self::assertInstanceOf(Erasures::class, $erasures);
+        $tools = new PrivacyTools($data, $erasures, SiteWiring::get(Translations::class));
 
         $exported = $this->answerer($tools->exporters([]))(self::EMAIL, 1);
         self::assertIsArray($exported);
         self::assertIsArray($exported['data'] ?? null);
-        self::assertCount(3, array_filter(array_column($exported['data'], 'group_label'), static fn(mixed $label): bool => $label === 'Bookings'), (string) wp_json_encode($exported));
+        self::assertCount(2, array_filter(array_column($exported['data'], 'group_label'), static fn(mixed $label): bool => $label === 'Bookings'), (string) wp_json_encode($exported));
         self::assertStringContainsString('Gate-1308', (string) wp_json_encode($exported));
 
         $this->answerer($tools->erasers([]))(self::EMAIL, 1);
@@ -176,8 +178,7 @@ final class AddOnStoreTest extends RestTestCase
         self::assertTrue($this->isIn($this->registered()));
         $store = $this->store();
         self::assertNull($store->objectsOf(Appointment::class)->find($theirs->id));
-        self::assertNull($store->objects('counter')->find($named->id));
-        self::assertNotNull($store->objects('counter')->find($others->id));
+        self::assertNotNull($store->objects('counter')->find($others->id), 'an address in a text is the add-on\'s to forget');
         self::assertNull($store->fields(ShopRecord::Order, $order)['gate']);
     }
 
@@ -198,6 +199,7 @@ final class AddOnStoreTest extends RestTestCase
         $this->hook(BookingsStore::declaration(self::file()));
         add_action(WordPressExtensions::ACTION, static function (Registry $registry) use (&$second): void {
             $registry->store(BookingsStore::declaration(WP_PLUGIN_DIR . '/other/other.php'));
+            $registry->keepsNoPersonalData();
             $second = true;
         }, 20);
         self::assertTrue($this->isIn(self::kernel()->container()), 'the first is in');
@@ -294,6 +296,7 @@ final class AddOnStoreTest extends RestTestCase
         add_action(WordPressExtensions::ACTION, function (Registry $registry) use ($declaration): void {
             $registry->shippingMethod(new TestShipMethod());
             $this->store = $registry->store($declaration);
+            $registry->keepsNoPersonalData();
         });
     }
 

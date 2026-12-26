@@ -6,17 +6,17 @@ namespace OrillaCartExtensions\Packages\Domain;
 
 /**
  * An extension written in the shop's script language (design 56): its files, where it stands, the permissions a
- * manager granted it, its settings, and how it has been doing. It lives in the site's database, so it follows the
+ * manager granted it, and its settings. It lives in the site's database, so it follows the
  * tenant; the compiled class is derived from its files and kept as a cache.
  *
  * Its files are part of it: read when first asked for, and saved with it. It knows what of it is not saved yet
  * (changes(), fileChanges()), so a save writes that alone.
  *
- * @phpstan-type PackageValues array{name: string, version: string, state: string, granted: list<string>, enabled_checksum: string, enabled_files: list<array{string, string}>|null, failures: int, last_problem: string|null, settings: array<string, string|bool>, schedule_runs: array<string, string>, created_at: string, updated_at: string}
+ * @phpstan-type PackageValues array{name: string, version: string, state: string, granted: list<string>, enabled_checksum: string, enabled_files: list<array{string, string}>|null, settings: array<string, string|bool>, secret_settings: list<string>, schedule_runs: array<string, string>, waiting_translations: array<string, array<string, list<string>|string>>, created_at: string, updated_at: string}
  */
 final class Package
 {
-    public const string SLUG_PATTERN = '/^[a-z][a-z0-9_]{0,39}$/';
+    public const string SLUG_PATTERN = '/^[a-z][a-z0-9_]{0,39}\z/';
     public const int MAX_NAME_LENGTH = 100;
     public const int MAX_FILES = 50;
     /**
@@ -28,8 +28,6 @@ final class Package
     public const string PATH = '#^(?:(?:[a-z0-9_-]+/)*[a-z0-9_.-]+\\.(ocs|md)|templates/(?:[a-z0-9_-]+/)*[a-z0-9_.-]+\\.html|assets/(?:[a-z0-9_-]+/)*[a-z0-9_-]+(?:\\.(?:min|[0-9]+))*\\.(js|css|svg)|patterns/[a-z0-9_-]+\\.html|examples/[a-z0-9_-]+\\.json)$#D';
     /** What an asset under assets/ may be named, without the folder. */
     public const string ASSET = '#^(?:[a-z0-9_-]+/)*[a-z0-9_-]+(?:\\.(?:min|[0-9]+))*\\.(js|css|svg)$#D';
-    /** Failures in a row after which the shop stops the extension. */
-    public const int FAILURES_TO_STOP = 10;
 
     private ?int $id = null;
     /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
@@ -52,14 +50,27 @@ final class Package
      */
     private ?array $enabledFiles = null;
 
-    private int $failures = 0;
-    private ?string $lastProblem = null;
-
     /** @var array<string, string|bool> the values of its `settings` declaration */
     private array $settings = [];
 
+    /**
+     * The keys whose value was saved as a secret. It stays one until it is cleared, whatever the files say of it
+     * since: a file changed to call it plain text must not show it.
+     *
+     * @var list<string>
+     */
+    private array $secretSettings = [];
+
     /** @var array<string, string> when each `every` schedule last ran, by its key, as ISO 8601 */
     private array $scheduleRuns = [];
+
+    /**
+     * The translations that came with files put in the place of the ones it runs, by word and language: shown to
+     * nobody until a manager enables those files.
+     *
+     * @var array<string, array<string, list<string>|string>>
+     */
+    private array $waitingTranslations = [];
 
     private \DateTimeImmutable $createdAt;
     private \DateTimeImmutable $updatedAt;
@@ -114,10 +125,10 @@ final class Package
         $this->granted = $values['granted'];
         $this->enabledChecksum = $values['enabled_checksum'];
         $this->enabledFiles = $values['enabled_files'];
-        $this->failures = $values['failures'];
-        $this->lastProblem = $values['last_problem'];
         $this->settings = $values['settings'];
+        $this->secretSettings = $values['secret_settings'];
         $this->scheduleRuns = $values['schedule_runs'];
+        $this->waitingTranslations = $values['waiting_translations'];
         $this->createdAt = self::moment($values['created_at']);
         $this->updatedAt = self::moment($values['updated_at']);
         $this->saved = $values;
@@ -153,10 +164,10 @@ final class Package
             'granted' => $this->granted,
             'enabled_checksum' => $this->enabledChecksum,
             'enabled_files' => $this->enabledFiles,
-            'failures' => $this->failures,
-            'last_problem' => $this->lastProblem,
             'settings' => $this->settings,
+            'secret_settings' => $this->secretSettings,
             'schedule_runs' => $this->scheduleRuns,
+            'waiting_translations' => $this->waitingTranslations,
             'created_at' => $this->createdAt->setTimezone($utc)->format(self::MOMENT),
             'updated_at' => $this->updatedAt->setTimezone($utc)->format(self::MOMENT),
         ];
@@ -234,11 +245,23 @@ final class Package
 
     public function rename(string $name): void
     {
+        $this->name = self::nameFrom($name);
+    }
+
+    /**
+     * A name as an extension may have it: one line of characters that show, since the shop's questions to the owner
+     * hold it.
+     *
+     * @throws PackageRuleViolation for any other
+     */
+    public static function nameFrom(string $name): string
+    {
         $name = trim($name);
-        if ($name === '' || mb_strlen($name) > self::MAX_NAME_LENGTH) {
-            throw new PackageRuleViolation('An extension has a name of up to %d characters.', 'orillacart_invalid_extension_name', values: [self::MAX_NAME_LENGTH]);
+        if (mb_strlen($name) > self::MAX_NAME_LENGTH || preg_match('/^[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}]+\z/u', $name) !== 1) {
+            throw new PackageRuleViolation('An extension has a name of up to %d characters, on one line and without characters that do not show.', 'orillacart_invalid_extension_name', values: [self::MAX_NAME_LENGTH]);
         }
-        $this->name = $name;
+
+        return $name;
     }
 
     /** What the `extension` declaration says, read when checked or enabled. */
@@ -260,16 +283,6 @@ final class Package
     public function granted(): array
     {
         return $this->granted;
-    }
-
-    public function failures(): int
-    {
-        return $this->failures;
-    }
-
-    public function lastProblem(): ?string
-    {
-        return $this->lastProblem;
     }
 
     public function createdAt(): \DateTimeImmutable
@@ -380,15 +393,14 @@ final class Package
     }
 
     /**
-     * The files it runs: as they stood when it was enabled while it is, and while the shop holds it stopped (its
-     * routes still answer, that it is stopped); the files as they are otherwise.
+     * The files it runs: as they stood when it was enabled while it is; the files as they are otherwise.
      *
      * @return array<string, string> path → content
      */
     public function running(): array
     {
         $files = [];
-        if (($this->state->runs() || $this->state === PackageState::Stopped) && $this->enabledFiles !== null) {
+        if ($this->state->runs() && $this->enabledFiles !== null) {
             foreach ($this->enabledFiles as [$path, $content]) {
                 $files[$path] = $content;
             }
@@ -406,6 +418,12 @@ final class Package
     public function runningSource(): string
     {
         return implode("\n", array_values(array_filter($this->running(), static fn(string $path): bool => str_ends_with($path, '.ocs'), \ARRAY_FILTER_USE_KEY)));
+    }
+
+    /** The scripts a manager last enabled it with, on or off since; null for one never enabled. */
+    public function approvedSource(): ?string
+    {
+        return $this->enabledFiles === null ? null : implode("\n", array_column(array_filter($this->enabledFiles, static fn(array $file): bool => str_ends_with($file[0], '.ocs')), 1));
     }
 
     /** One file as it runs: a template or an asset. */
@@ -454,6 +472,35 @@ final class Package
         }
 
         return $paths;
+    }
+
+    /**
+     * Names these files and no others: what a manager was shown and says yes to. Whole, as whoever writes the files
+     * could make two that share a shortened one.
+     */
+    public function filesDigest(): string
+    {
+        return self::digestOf(array_column(array_map(static fn(PackageFile $file): array => [$file->path(), $file->content()], $this->files()), 1, 0));
+    }
+
+    /** @param array<array-key, string> $files path → content */
+    public static function digestOf(array $files): string
+    {
+        ksort($files, SORT_STRING);
+        $each = [];
+        foreach ($files as $path => $content) {
+            $each[] = $path . ':' . hash('sha256', $content);
+        }
+
+        return hash('sha256', implode("\n", $each));
+    }
+
+    /** Refuses a yes given to other files than those it has. */
+    public function mustHaveFiles(string $digest): void
+    {
+        if (!hash_equals($this->filesDigest(), $digest)) {
+            throw new PackageRuleViolation('The files of the extension changed since they were shown. Look at them again, then enable it.', 'orillacart_extension_files_changed', status: 409);
+        }
     }
 
     /** Of the files as they are now: the compiled class is kept by it. */
@@ -518,9 +565,19 @@ final class Package
         foreach ($this->files() as $file) {
             $this->enabledFiles[] = [$file->path(), $file->content()];
         }
-        $this->failures = 0;
-        $this->lastProblem = null;
         $this->updatedAt = $at;
+    }
+
+    /** @return array<string, array<string, list<string>|string>> by word and language */
+    public function waitingTranslations(): array
+    {
+        return $this->waitingTranslations;
+    }
+
+    /** @param array<string, array<string, list<string>|string>> $translations in place of those that waited */
+    public function holdTranslations(array $translations): void
+    {
+        $this->waitingTranslations = $translations;
     }
 
     /** Disabled, it keeps nothing of what was granted: enabling again asks a manager again. */
@@ -533,43 +590,33 @@ final class Package
         $this->updatedAt = $at;
     }
 
-    /**
-     * A run failed: counted; after FAILURES_TO_STOP in a row the extension stops.
-     *
-     * @return bool whether this failure stopped it
-     */
-    public function failed(string $problem, \DateTimeImmutable $at): bool
-    {
-        $this->lastProblem = mb_substr($problem, 0, 2000);
-        $this->updatedAt = $at;
-        if (!$this->state->runs()) {
-            return false;
-        }
-        if (++$this->failures >= self::FAILURES_TO_STOP) {
-            $this->state = PackageState::Stopped;
-
-            return true;
-        }
-
-        return false;
-    }
-
-    /** A run went well: the failures in a row start over. */
-    public function succeeded(): void
-    {
-        $this->failures = 0;
-    }
-
     /** @return array<string, string|bool> */
     public function settings(): array
     {
         return $this->settings;
     }
 
-    /** @param array<string, string|bool> $settings */
-    public function changeSettings(array $settings, \DateTimeImmutable $at): void
+    /**
+     * The settings whose value was saved as a secret and is still there.
+     *
+     * @return list<string> keys
+     */
+    public function secretSettings(): array
+    {
+        return $this->secretSettings;
+    }
+
+    /**
+     * @param array<string, string|bool> $settings
+     * @param list<string>               $secret   the keys the files declare secret
+     */
+    public function changeSettings(array $settings, array $secret, \DateTimeImmutable $at): void
     {
         $this->settings = $settings;
+        $this->secretSettings = array_values(array_filter(
+            array_unique([...$this->secretSettings, ...$secret]),
+            static fn(string $key): bool => \is_string($settings[$key] ?? null) && $settings[$key] !== '',
+        ));
         $this->updatedAt = $at;
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Assistant\Infrastructure\WordPress;
 
+use OrillaCart\Extension\Assistant\Told;
 use OrillaCart\Shared\WordPress\OutboundRequests;
 
 /**
@@ -59,11 +60,7 @@ final readonly class ToolFiles
         if (\strlen($base64) > self::MOST_BASE64) {
             throw new \InvalidArgumentException('file_base64 is larger than 20 MB, too much to send in a call: put the file where the shop can fetch it and give its address as file_url (up to 100 MB).');
         }
-        $contents = base64_decode(preg_replace('/\s+/', '', $base64) ?? '', true);
-        if ($contents === false || $contents === '') {
-            throw new \InvalidArgumentException('file_base64 is not base64, or is empty.');
-        }
-        file_put_contents($temporary, $contents);
+        file_put_contents($temporary, Told::file($base64) ?? throw new \InvalidArgumentException('file_base64 is not base64, or is empty.'));
     }
 
     private static function fetch(string $url, string $temporary): void

@@ -12,20 +12,21 @@ use OrillaCartExtensions\Packages\Domain\ExtensionRun;
  */
 interface RunLog
 {
-    public const int KEPT = 500;
-
     /**
      * @param array<string, mixed> $used
      */
     public function record(string $extension, string $what, string $outcome, ?string $message, array $used, \DateTimeImmutable $at): void;
 
-    /** @return list<ExtensionRun> newest first */
+    /** @return list<ExtensionRun> newest first, of each way of ending its share (RunShares) */
     public function recent(string $extension, int $limit = 50): array;
 
     public function forgetBefore(\DateTimeImmutable $before): void;
 
-    /** Forgets the runs that hold the email of a person erased: the address whole, in any case and form. */
-    public function forgetMentioning(string $text): void;
+    /**
+     * Forgets the words of every run, its message and the lines it logged; that it ran, and how it ended, stays. A person
+     * was erased, and whom an extension's words name nobody can tell.
+     */
+    public function forgetWords(): void;
 
     public function forgetExtension(string $extension): void;
 }

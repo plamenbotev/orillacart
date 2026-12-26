@@ -35,11 +35,6 @@ final class CountingJobQueue implements JobQueue
         return $this->queue->cancel($type, $uniqueKey, $now);
     }
 
-    public function forgetMentioning(string $type, string $email, ?string $unless = null): int
-    {
-        return $this->queue->forgetMentioning($type, $email, $unless);
-    }
-
     public function forgetWith(string $type, array $having): int
     {
         return $this->queue->forgetWith($type, $having);

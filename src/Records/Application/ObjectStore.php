@@ -96,25 +96,17 @@ interface ObjectStore
 
     public function setField(RecordOwner $owner, string $kind, int $recordId, string $field, mixed $value): void;
 
+    /**
+     * Waits for the turn at the owner's records of the type, and holds it until the transaction ends: of two that look
+     * for a record and make it when there is none, the second finds the first's. Taken before the look.
+     */
+    public function takeTurn(RecordOwner $owner, string $type): void;
+
     /** Whether the shop has the product or order (kind "product" or "order") of the id. */
     public function exists(string $kind, int $id): bool;
 
     /** Everything of the owner's: on uninstalling. */
     public function forgetOwner(RecordOwner $owner): void;
-
-    /**
-     * The owner's records that hold the email in one of their fields, the address whole and in any form
-     * (Extension\Privacy\HeldEmail): a record that refers to nobody and still is about a person, for the export.
-     *
-     * @return list<array<string, mixed>>
-     */
-    public function holdingEmail(RecordOwner $owner, string $email): array;
-
-    /**
-     * The records, of every owner, that hold the email of a person erased, and the add-ons' fields on the
-     * shop's records that do.
-     */
-    public function forgetHoldingEmail(string $email): void;
 
     /** @return list<RecordOwner> who keeps anything */
     public function owners(): array;

@@ -19,11 +19,11 @@ use Symfony\Component\Validator\Constraints as Assert;
  */
 final readonly class SaveProduct
 {
-    public const string AMOUNT = '/^\d{1,11}(\.\d{1,4})?$/';
+    public const string AMOUNT = '/^\d{1,11}(\.\d{1,4})?$/D';
     public const string AMOUNT_MESSAGE = 'Use an amount of zero or more with up to four decimals, such as 19.90.';
     public const string SIGNED_AMOUNT = '/^-?\d{1,11}(\.\d{1,4})?$/';
     public const string SIGNED_AMOUNT_MESSAGE = 'Use an amount with up to four decimals, such as 2.50 or -1.';
-    public const string MEASURE = '/^\d{1,8}(\.\d{1,4})?$/';
+    public const string MEASURE = '/^\d{1,8}(\.\d{1,4})?$/D';
     public const string MEASURE_MESSAGE = 'Use a number of zero or more with up to four decimals.';
 
     /**

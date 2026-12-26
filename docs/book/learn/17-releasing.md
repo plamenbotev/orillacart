@@ -14,6 +14,7 @@ An extension that works on your shop is not yet one that works on any shop. Go t
 | The check shows no findings | It cannot be enabled otherwise |
 | **Run tests** passes, on a shop that is not yours if you can | Tests that named your products or customers fail elsewhere (Lesson 14) |
 | `needs` asks for exactly what is used | Every permission is a question the owner must answer |
+| `on person_erased` forgets everything the extension keeps of a person, or says it keeps nothing | It cannot be enabled without it (Lesson 11) |
 | Every setting has a `label` and a `help`; the ones it cannot work without say `required: true` | The owner will not read your code |
 | A secret has `goes_with` | So the key is used only with the account it belongs to (Lesson 5) |
 | Every text is marked for translation | Lesson 15 |
@@ -124,7 +125,8 @@ at once, and its files, settings and records stay. Enabling it again asks for it
 
 **Uninstall** removes the extension and what belongs to it: its files, settings, records and field values. The
 shop offers you an export of the records first, because this cannot be undone. **Disable** instead when you only
-want it to stop.
+want it to stop. One that keeps something of people and is disabled holds up every request to be forgotten, since only it can
+forget its part: enable it again for that, or uninstall it.
 
 ## Keeping your sources
 

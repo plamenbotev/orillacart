@@ -44,11 +44,9 @@ final class ScriptedFilter extends ScriptedProvider implements OrderFilter, Find
     private function find(string $text): array
     {
         try {
-            $answer = $this->call('find', [$text]);
+            return $this->call('find', [$text], static fn(mixed $answer): array => array_values(array_map(static fn(mixed $id): int => Ops::integer($id), Ops::iterable($answer))));
         } catch (HandlerFailed) {
             return [];
         }
-
-        return array_values(array_map(static fn(mixed $id): int => Ops::integer($id), Ops::iterable($answer === null ? [] : $answer)));
     }
 }

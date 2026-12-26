@@ -51,6 +51,8 @@ final class AddOnShopTest extends TestCase
     {
         self::assertTrue(ShopInMemory::with(readOnly: true)->isReadOnly());
         self::assertFalse(ShopInMemory::with()->isReadOnly());
+        self::assertTrue(ShopInMemory::with(byKey: true)->isByKey());
+        self::assertFalse(ShopInMemory::with()->isByKey());
     }
 
     public function testWhatIsNoAmountOrCurrencyIsRefused(): void

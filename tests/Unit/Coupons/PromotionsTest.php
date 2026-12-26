@@ -111,7 +111,7 @@ final class PromotionsTest extends TestCase
     {
         $this->shop->coupons->create(new SaveCoupon('BIG', 'percent', '10', minSubtotal: '100', advertised: true));
         $owner = $this->cart([10, 1]);
-        $this->shop->cartCodes->useCoupons($this->shop->cartReads->contents($owner)->cartId ?? 0, ['BIG']);
+        $this->shop->cartCodes->changeCoupons($this->shop->cartReads->contents($owner)->cartId ?? 0, static fn(): array => ['BIG']);
 
         self::assertSame([], $this->shop->promotionProgress->of($owner));
     }

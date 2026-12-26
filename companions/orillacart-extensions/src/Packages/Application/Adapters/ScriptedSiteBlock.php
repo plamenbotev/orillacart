@@ -85,14 +85,14 @@ final class ScriptedSiteBlock extends ScriptedProvider implements PlacedSiteBloc
             $context = ['post_id' => $place->postId, 'preview' => $place->preview, 'content' => $mark];
             // A render written before it had a context (render(settings)) is called as written.
             $takes = ScriptRunner::takes($this->loaded, ScriptRunner::method($this->declaration, 'render'));
-            $html = $this->call('render', $takes === 1 ? [$settings] : [$settings, $context]);
+            $answer = $this->call('render', $takes === 1 ? [$settings] : [$settings, $context], fn(mixed $answer): array|string => ShownViews::answered($this->declaration, $answer));
         } catch (HandlerFailed) {
             return '';
         }
         if (ShownViews::files($this->declaration) !== []) {
-            return $this->views->show($this->loaded, $this->declaration, ShownViews::data($html));
+            return $this->views->show($this->loaded, $this->declaration, \is_array($answer) ? $answer : []);
         }
-        $html = $this->views->written($this->loaded->slug, $this->declaration, $html);
+        $html = $this->views->written($this->loaded->slug, $this->declaration, $answer);
         if ($mark === '') {
             $html = $this->markup->html($html);
         } else {

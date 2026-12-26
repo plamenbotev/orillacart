@@ -360,7 +360,7 @@ final readonly class StripeGateway implements PaymentGateway, NamesAccounts, Han
             throw new ProviderUnavailable('Stripe', 'Stripe would not say which account the secret key is of: ' . $e->getMessage(), $e);
         }
         $id = $answer['id'] ?? null;
-        if (!\is_string($id) || preg_match('/^acct_[A-Za-z0-9]{1,64}$/', $id) !== 1) {
+        if (!\is_string($id) || preg_match('/^acct_[A-Za-z0-9]{1,64}$/D', $id) !== 1) {
             throw new ProviderUnavailable('Stripe', 'Stripe did not say which account the secret key is of.');
         }
 
@@ -549,7 +549,7 @@ final readonly class StripeGateway implements PaymentGateway, NamesAccounts, Han
         $signatures = [];
         foreach (explode(',', $notification->header('stripe-signature')) as $part) {
             [$name, $value] = array_pad(explode('=', trim($part), 2), 2, '');
-            if ($name === 't' && preg_match('/^\d{1,12}$/', $value) === 1) {
+            if ($name === 't' && preg_match('/^\d{1,12}$/D', $value) === 1) {
                 $time = (int) $value;
             } elseif ($name === 'v1' && $value !== '') {
                 $signatures[] = $value;

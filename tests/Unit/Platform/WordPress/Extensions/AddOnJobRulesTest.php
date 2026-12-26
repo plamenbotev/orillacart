@@ -7,13 +7,14 @@ namespace OrillaCart\Tests\Unit\Platform\WordPress\Extensions;
 use OrillaCart\Extension\Background\GiveUp;
 use OrillaCart\Extension\Background\Job;
 use OrillaCart\Extension\Registry;
+use OrillaCart\Jobs\Application\Dto\FailedJobView;
 use OrillaCart\Platform\WordPress\Extensions\AddOnJobs;
-use OrillaCart\Platform\WordPress\Extensions\ForgetErasedInAddOnWork;
 use OrillaCart\Platform\WordPress\Extensions\RunAddOnWork;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
 use OrillaCart\Tests\Fixtures\Extension\Registrant;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
+use OrillaCart\Tests\Fixtures\Jobs\MemoryFailedJobs;
 use OrillaCart\Tests\Fixtures\Jobs\TestJobs;
 use PHPUnit\Framework\TestCase;
 
@@ -21,11 +22,13 @@ use PHPUnit\Framework\TestCase;
 final class AddOnJobRulesTest extends TestCase
 {
     private TestJobs $jobs;
+    private MemoryFailedJobs $failed;
     private MemoryLogger $logger;
 
     protected function setUp(): void
     {
         $this->jobs = new TestJobs();
+        $this->failed = new MemoryFailedJobs($this->jobs->queue);
         $this->logger = new MemoryLogger();
     }
 
@@ -78,17 +81,18 @@ final class AddOnJobRulesTest extends TestCase
         }
     }
 
-    public function testAnErasureLeavesTheJobThatTellsOfIt(): void
+    public function testJobsAreTakenBackByAllTheyWereGivenFailedOnesToo(): void
     {
         $queue = $this->queue($this->addOn());
         $queue->push('acme_book', [7, 'ada@example.com']);
-        $queue->push('acme_forget', ['ada@example.com']);
+        $queue->push('acme_book', [7, 'grace@example.com']);
+        foreach (['ada@example.com', 'grace@example.com'] as $email) {
+            $this->failed->add(new FailedJobView('0', 'default', RunAddOnWork::TYPE, null, ['call' => 'job:acme_book', 'arguments' => [7, $email]], 'Gone', 1, '2030-01-01T00:00:00+00:00'));
+        }
 
-        new ForgetErasedInAddOnWork($this->jobs->jobs)->erasedPerson('ada@example.com');
-        new ForgetErasedInAddOnWork($this->jobs->jobs)->erasedFromOrder(3, 'ada@example.com');
-
+        self::assertSame(2, $queue->forgetWith('acme_book', ['booking' => 7, 'email' => 'ada@example.com']), 'one waiting, one failed');
         self::assertSame(1, $this->jobs->jobs->pending(RunAddOnWork::TYPE));
-        self::assertSame(0, $queue->forget('acme_book', 'booking', 7), 'that one is gone');
+        self::assertSame([[7, 'grace@example.com']], array_map(static fn(FailedJobView $job): mixed => $job->payload['arguments'], $this->failed->list(RunAddOnWork::TYPE, 10)));
     }
 
     public function testAJobNotKeptLeavesNoFailedOneEvenWithItsAddOnOff(): void
@@ -135,7 +139,7 @@ final class AddOnJobRulesTest extends TestCase
         $extensions = $this->extensions($addOn);
         $this->jobs->with(new RunAddOnWork($extensions));
 
-        return new AddOnJobs($this->jobs->jobs, $extensions);
+        return new AddOnJobs($this->jobs->jobs, $extensions, $this->failed);
     }
 
     private function extensions(object ...$addOns): WordPressExtensions

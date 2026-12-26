@@ -26,6 +26,8 @@ extension "post" {
   version: "0.1.0"
 }
 
+on person_erased fn() { return "nothing" }
+
 shipping_method "post" {
   name: "The Post"
 
@@ -187,7 +189,7 @@ shopper. The shop:
    `Cannot compare a string with a number (at main.ocs:25 in price_for, from main.ocs:15 in shipping_method post: quote)`;
 3. does not ask your method again for that parcel for a minute, so a broken method does not slow every keystroke
    of the checkout;
-4. counts it. Ten in a row stop the extension (Lesson 6).
+4. tells the owner which function failed (Lesson 6).
 
 So when your method is missing from checkout, look at **Recent runs** first.
 

@@ -31,7 +31,7 @@ final class Recorder
     public const string REDACTED = SecretText::DOTS;
 
     /** Keys whose values are secrets wherever they appear. */
-    private const string SECRET_KEY = '/pass(word)?|secret|token|api[_-]?key|auth|bearer|credential|signature|[_-]sig$|private|cookie|^key$/i';
+    private const string SECRET_KEY = '/pass(word)?|secret|token|api[_-]?key|auth|bearer|credential|signature|[_-]sig\s*$|private|cookie|^key\s*$/iD';
     /** `"access_token": "…"`, `access_token=…`: a value in a text under a name; the name may say it is a secret. */
     private const string NAMED_IN_TEXT = '~([A-Za-z0-9_.-]{1,64})["\']?\s*[:=]\s*["\']?([^"\'&\s,;}]{8,})~';
     /** The host functions whose first argument is the name the value they keep or give is kept under. */

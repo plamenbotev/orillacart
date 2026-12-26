@@ -81,7 +81,7 @@ final class PostcodeFormat
     {
         $format = self::FORMATS[$country] ?? null;
 
-        return $format === null || preg_match('/^' . $format[0] . '$/', self::normalize($postcode)) === 1;
+        return $format === null || preg_match('/^' . $format[0] . '$/D', self::normalize($postcode)) === 1;
     }
 
     /** One of the country's postcodes, to show how they look; null for a country not listed. */

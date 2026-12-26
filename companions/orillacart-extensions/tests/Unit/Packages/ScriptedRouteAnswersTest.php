@@ -39,6 +39,7 @@ final class ScriptedRouteAnswersTest extends TestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "shopx" { name: "Shop X", needs: { http: ["pay.example.com"] } }
+        on person_erased fn() { return "nothing" }
         route POST "/seen/{name}" { who: public, limit: none } fn(request) { return { request: request } }
         route POST "/hook" { who: public, headers: ["X-Acme-Signature"] } fn(request) { return { request: request } }
         route GET "/kept" { who: public, cache: 60 } fn(request) { return { colour: request.query.colour ?? "", headers: request.headers } }
@@ -46,6 +47,9 @@ final class ScriptedRouteAnswersTest extends TestCase
         route GET "/pay" { who: public } fn(request) { return respond.redirect("https://pay.example.com/7", 307) }
         route GET "/no" { who: public } fn(request) { return respond.error(418, "No tea.") }
         route GET "/away" { who: public } fn(request) { return respond.error(503, "Later.") }
+        route GET "/down" { who: public } fn(request) { fail unavailable("10.0.3.7 did not answer") }
+        route GET "/down/ours" { who: account } fn(request) { fail unavailable("10.0.3.7 did not answer") }
+        route GET "/down/staff" { who: manager } fn(request) { fail unavailable("10.0.3.7 did not answer") }
         OCS;
 
     public function testAHandlerGetsTheRequestWithoutTheHeadersThatSayWhoAsks(): void
@@ -97,6 +101,11 @@ final class ScriptedRouteAnswersTest extends TestCase
         $away = $this->answer(new Request('GET', [], [], [], '', [], null, []), '/x/shopx/away');
         self::assertSame([503, ['code' => 'orillacart_extension_failed', 'message' => 'Later.', 'data' => ['status' => 503]]], [$away->status, $away->data]);
 
+        $said = fn(string $route): mixed => ((array) $this->answer(new Request('GET', [], [], [], '', [], null, []), '/x/shopx/' . $route)->data)['message'] ?? null;
+        self::assertSame('This is not available right now. Try again in a moment.', $said('down'));
+        self::assertSame('This is not available right now. Try again in a moment.', $said('down/ours'));
+        self::assertSame('10.0.3.7 did not answer', $said('down/staff'), 'the manager hears which server it was');
+
         $this->expectExceptionObject(new Refused('No tea.', 418, 'orillacart_extension_refused'));
         $this->answer(new Request('GET', [], [], [], '', [], null, []), '/x/shopx/no');
     }
@@ -136,14 +145,14 @@ final class ScriptedRouteAnswersTest extends TestCase
             /** @var array<string, array{status: int, body: array<string, mixed>}> */
             private array $kept = [];
 
-            public function get(string $scope, string $path, array $query): ?array
+            public function get(string $extension, string $build, string $path, array $query): ?array
             {
-                return $this->kept[serialize([$scope, $path, $query])] ?? null;
+                return $this->kept[serialize([$extension, $build, $path, $query])] ?? null;
             }
 
-            public function set(string $scope, string $path, array $query, array $answer, int $seconds): void
+            public function set(string $extension, string $build, string $path, array $query, array $answer, int $seconds): void
             {
-                $this->kept[serialize([$scope, $path, $query])] = $answer;
+                $this->kept[serialize([$extension, $build, $path, $query])] = $answer;
             }
         };
         $handler = new ScriptedRouteHandler(new ScriptedRoutes($service), new ScriptRunner($scripts, $service, new NullLogger(), new ImmediateTransactions(), $clock));

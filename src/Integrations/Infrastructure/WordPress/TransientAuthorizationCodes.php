@@ -29,7 +29,7 @@ final readonly class TransientAuthorizationCodes implements AuthorizationCodes
 
     public function redeem(#[\SensitiveParameter] string $code): ?array
     {
-        if (preg_match('/^oac_[a-f0-9]{48}$/', $code) !== 1) {
+        if (preg_match('/^oac_[a-f0-9]{48}$/D', $code) !== 1) {
             return null;
         }
         $key = self::KEY . IssuedTokens::digest($code);
@@ -44,7 +44,7 @@ final readonly class TransientAuthorizationCodes implements AuthorizationCodes
 
     public function spent(#[\SensitiveParameter] string $code): ?array
     {
-        if (preg_match('/^oac_[a-f0-9]{48}$/', $code) !== 1) {
+        if (preg_match('/^oac_[a-f0-9]{48}$/D', $code) !== 1) {
             return null;
         }
         $spent = get_transient(self::SPENT . IssuedTokens::digest($code));

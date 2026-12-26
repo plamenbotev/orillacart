@@ -33,7 +33,7 @@ final readonly class PostcodePattern implements \Stringable
     public static function of(string $pattern): self
     {
         $normalized = self::normalize($pattern);
-        if (preg_match('/^(\d{1,10})(-|\.\.\.)(\d{1,10})$/', $normalized, $groups) === 1) {
+        if (preg_match('/^(\d{1,10})(-|\.\.\.)(\d{1,10})$/D', $normalized, $groups) === 1) {
             $dash = \in_array([\strlen($groups[1]), \strlen($groups[3])], self::WITH_DASH, true);
             if ($dash && $groups[2] === '-') {
                 // A postcode written with its dash: "10-200".
@@ -46,10 +46,10 @@ final readonly class PostcodePattern implements \Stringable
             // Kept with a dash, unless that would read as one postcode.
             return new self($dash ? $normalized : "{$groups[1]}-{$groups[3]}", null, (int) $groups[1], (int) $groups[3]);
         }
-        if (preg_match('/^([A-Z0-9]{1,10})\*$/', $normalized, $prefix) === 1) {
+        if (preg_match('/^([A-Z0-9]{1,10})\*$/D', $normalized, $prefix) === 1) {
             return new self($normalized, $prefix[1], null, null);
         }
-        if (preg_match('/^[A-Z0-9]{1,10}$/', $normalized) === 1) {
+        if (preg_match('/^[A-Z0-9]{1,10}$/D', $normalized) === 1) {
             return new self($normalized, null, null, null);
         }
 

@@ -13,6 +13,7 @@ use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Application\ScriptedRouteHandler;
 use OrillaCartExtensions\Packages\Application\ScriptedRoutes;
 use OrillaCartExtensions\Packages\Application\ScriptRunner;
+use OrillaCartExtensions\Packages\Application\WhoAsks;
 use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Scripting\Application\Compiler;
@@ -23,6 +24,7 @@ use OrillaCartExtensions\Scripting\Application\HostCatalog;
 use OrillaCartExtensions\Scripting\Application\Scripts;
 use OrillaCartExtensions\Scripting\Domain\LimitReached;
 use OrillaCartExtensions\Scripting\Domain\Refusal;
+use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryFailures;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -42,6 +44,7 @@ final class HostLimitsTest extends TestCase
     {
         $handler = $this->handler(<<<'OCS'
             extension "shopx" { name: "Shop X", needs: { orders: [create] } }
+            on person_erased fn() { return "nothing" }
             route GET "/hit" { who: public } fn(request) {
               try {
                 shop.orders.create({ email: "a@example.com" })
@@ -61,13 +64,14 @@ final class HostLimitsTest extends TestCase
             self::assertSame([429, ['retry_after' => 60]], [$e->status, $e->details]);
         }
         self::assertSame([], $this->did, 'nothing was written past the limit');
-        self::assertSame(0, $this->package->failures(), 'a visitor over the limit is no failure of the extension');
+        self::assertSame([], $this->failures->since(new \DateTimeImmutable('@0')), 'a visitor over the limit is no failure of the extension');
     }
 
     public function testAnExtensionOverItsHoursMailCannotCatchItAndGoOnWriting(): void
     {
         $handler = $this->handler(<<<'OCS'
             extension "shopx" { name: "Shop X", needs: { orders: [create], email: send } }
+            on person_erased fn() { return "nothing" }
             route GET "/mail" { who: manager } fn(request) {
               try {
                 shop.email.send("a@example.com", "Hello", "Hello")
@@ -84,7 +88,7 @@ final class HostLimitsTest extends TestCase
 
         self::assertSame([503, 'The extension made its emails for this hour; try again in 1 minutes'], [$answer->status, $answer->message]);
         self::assertSame([], $this->did, 'nothing was written after the mail it could not send');
-        self::assertSame(0, $this->package->failures());
+        self::assertSame([], $this->failures->since(new \DateTimeImmutable('@0')));
     }
 
     public function testASpendingCheckThatRefusedIsAskedAgainAtTheNextCall(): void
@@ -122,6 +126,7 @@ final class HostLimitsTest extends TestCase
     }
 
     private Package $package;
+    private InMemoryFailures $failures;
 
     /** @param list<string> $needs */
     private function handler(string $source, array $needs): ScriptedRouteHandler
@@ -132,7 +137,7 @@ final class HostLimitsTest extends TestCase
                 return 60;
             }
         });
-        $quota = new HourlyQuota($refuseAll);
+        $quota = new HourlyQuota($refuseAll, self::createStub(WhoAsks::class));
         $catalog = HostCatalog::of([
             ...new Builtins()->functions(),
             new HostFunction('log.info', static fn(Context $c, mixed $message): bool => $c->logged('info', \is_string($message) ? $message : ''), 1, 1, '', writes: false),
@@ -176,7 +181,7 @@ final class HostLimitsTest extends TestCase
             public function remove(Package $package): void {}
         };
         $scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
-        $service = new PackageService($packages, $scripts, new MockClock('2026-12-19 12:00:00'), new NullLogger(), new ImmediateTransactions());
+        $service = new PackageService($packages, $scripts, new MockClock('2026-12-19 12:00:00'), new NullLogger(), new ImmediateTransactions(), failures: $this->failures = new InMemoryFailures());
 
         return new ScriptedRouteHandler(new ScriptedRoutes($service), new ScriptRunner($scripts, $service, new NullLogger(), new ImmediateTransactions(), new \Symfony\Component\Clock\NativeClock()), $refuseAll);
     }

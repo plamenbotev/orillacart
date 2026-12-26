@@ -50,11 +50,10 @@ final readonly class ScriptedSlots implements ShownSlots
         $context = ShownViews::slot((string) $declaration['name'], $arguments);
         if ($declaration['handler'] !== null) {
             try {
-                $added = $this->runner->run($loaded, $declaration['handler'], [$context]);
+                $context = $this->runner->run($loaded, $declaration['handler'], [$context], ShownViews::data(...)) + $context;
             } catch (HandlerFailed) {
                 return '';
             }
-            $context = ShownViews::data($added) + $context;
         }
         try {
             return $this->views->show($loaded, $declaration, $context);

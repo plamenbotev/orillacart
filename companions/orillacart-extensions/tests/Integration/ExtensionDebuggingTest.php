@@ -15,9 +15,12 @@ use OrillaCartExtensions\Packages\Application\ExtensionWork;
  */
 final class ExtensionDebuggingTest extends RestTestCase
 {
+    use ExtensionTablesInMySql;
+
     private const array FILES = [
         'main.ocs' => <<<'OCS'
             extension "dbg" { name: "Debugged" }
+            on person_erased fn() { return "nothing" }
             settings { token: secret { label: "Token", goes_with: [] }, access_key: secret { label: "Access key", goes_with: [] }, pin: secret { label: "Terminal PIN", goes_with: [] } }
 
             fn total(items) {
@@ -101,7 +104,7 @@ final class ExtensionDebuggingTest extends RestTestCase
         self::assertNull($byName['totals']['recording'], 'only the test asked for is recorded');
         $failed = $byName['refuses big ones'];
         self::assertSame([false, 'Failed with error: too much: 9', 'price.ocs', 4], [$failed['ok'], $failed['message'], $failed['file'], $failed['line']], 'an error says where it happened');
-        self::assertSame([['fn' => 'price', 'file' => 'price.ocs', 'line' => 4], ['fn' => 'total', 'file' => 'main.ocs', 'line' => 6], ['fn' => 'test "refuses big ones"', 'file' => 'main.ocs', 'line' => 18]], $failed['stack']);
+        self::assertSame([['fn' => 'price', 'file' => 'price.ocs', 'line' => 4], ['fn' => 'total', 'file' => 'main.ocs', 'line' => 7], ['fn' => 'test "refuses big ones"', 'file' => 'main.ocs', 'line' => 19]], $failed['stack']);
 
         $recording = $failed['recording'];
         self::assertIsArray($recording);
@@ -110,7 +113,7 @@ final class ExtensionDebuggingTest extends RestTestCase
         self::assertSame(['main.ocs', 'price.ocs', 'renew.ocs'], array_keys($recording['sources']));
         $steps = self::rows($recording, 'steps');
         $lines = array_values(array_filter($steps, static fn(array $s): bool => $s['k'] === 'line'));
-        self::assertSame(['main.ocs', 18], [$lines[0]['file'], $lines[0]['line']], 'the test\'s own line first');
+        self::assertSame(['main.ocs', 19], [$lines[0]['file'], $lines[0]['line']], 'the test\'s own line first');
         self::assertContains(['price.ocs', 2], array_map(static fn(array $s): array => [$s['file'], $s['line']], $lines));
         $last = end($steps);
         self::assertIsArray($last);
@@ -147,18 +150,18 @@ final class ExtensionDebuggingTest extends RestTestCase
         $run = $this->data($answer);
         self::assertIsArray($run);
         self::assertFalse($run['ok']);
-        self::assertSame([['fn' => 'price', 'file' => 'price.ocs', 'line' => 4], ['fn' => 'total', 'file' => 'main.ocs', 'line' => 6]], $run['stack']);
+        self::assertSame([['fn' => 'price', 'file' => 'price.ocs', 'line' => 4], ['fn' => 'total', 'file' => 'main.ocs', 'line' => 7]], $run['stack']);
         self::assertSame('console: total', self::map($run['recording'])['what']);
 
         $runs = $this->data($this->request('GET', '/addons/extensions/dbg/runs'));
-        self::assertSame('too much: 10 (at price.ocs:4 in price, from main.ocs:6 in total)', self::rows($runs, 'runs')[0]['message'], 'every failure in the log says where it happened');
+        self::assertSame('too much: 10 (at price.ocs:4 in price, from main.ocs:7 in total)', self::rows($runs, 'runs')[0]['message'], 'every failure in the log says where it happened');
     }
 
     /** PLAN 1006: a secret setting a run logs or puts in its error shows as dots in the run's log and the shop's. */
     public function testASecretARunLogsOrFailsWithIsNotWrittenAnywhere(): void
     {
-        $this->expectOutputRegex('/^(?![\s\S]*(?:tok-secret-1|c2hvcDp0b2stc2VjcmV0LTE))[\s\S]*Extension dbg: using •••[\s\S]*failed: refused with •••/');
-        self::assertSame(200, $this->request('POST', '/addons/extensions/dbg/enable', ['grant' => []], nonce: true)->get_status());
+        $this->expectOutputRegex('/^(?![\s\S]*(?:tok-secret-1|c2hvcDp0b2stc2VjcmV0LTE))[\s\S]*Extension dbg: using •••[\s\S]*failed \(route GET \/leak\): refused with •••/');
+        self::assertSame(200, $this->enableExtension('dbg', [])->get_status());
 
         $console = (string) wp_json_encode($this->data($this->request('POST', '/addons/extensions/dbg/run', ['function' => 'leak', 'arguments' => []], nonce: true)), JSON_UNESCAPED_UNICODE);
         self::assertStringContainsString('refused with •••', $console, 'the console says what failed');
@@ -181,7 +184,7 @@ final class ExtensionDebuggingTest extends RestTestCase
     public function testATokenARunRenewsIsHiddenInItsLaterLines(): void
     {
         $this->expectOutputRegex('/^(?![\s\S]*fresh-access-0042)[\s\S]*Extension dbg: renewed to •••/');
-        self::assertSame(200, $this->request('POST', '/addons/extensions/dbg/enable', ['grant' => []], nonce: true)->get_status());
+        self::assertSame(200, $this->enableExtension('dbg', [])->get_status());
 
         self::readScriptedRoutes();
         $manager = get_current_user_id();
@@ -201,7 +204,7 @@ final class ExtensionDebuggingTest extends RestTestCase
     public function testARecordingHidesTheRunningFilesSecretsAndThoseReadAsNumbers(): void
     {
         $this->request('PUT', '/addons/extensions/dbg/settings', ['settings' => ['token' => 'tok-secret-1', 'access_key' => 'live-access-9876', 'pin' => '48213']], nonce: true);
-        self::assertSame(200, $this->request('POST', '/addons/extensions/dbg/enable', ['grant' => []], nonce: true)->get_status());
+        self::assertSame(200, $this->enableExtension('dbg', [])->get_status());
         $edited = str_replace('access_key: secret { label: "Access key", goes_with: [] }', 'region: text { label: "Region" }', self::FILES['main.ocs']);
         self::assertSame(200, $this->request('PUT', '/addons/extensions/dbg/files/main.ocs', ['content' => $edited], nonce: true)->get_status());
 
@@ -231,68 +234,40 @@ final class ExtensionDebuggingTest extends RestTestCase
         self::assertSame([], self::rows($this->data($this->request('GET', '/addons/extensions/dbg/recordings')), 'recordings'));
     }
 
-    public function testWhatARunLeftOfAnErasedPersonIsForgotten(): void
+    /** Whom an extension's words name nobody can tell, so an erasure empties them all, and nothing is looked for in them. */
+    public function testAnErasureEmptiesWhatTheRunsLeft(): void
     {
-        $jobs = self::kernel()->container()->get(\OrillaCart\Jobs\Application\Jobs::class);
-        self::assertInstanceOf(\OrillaCart\Jobs\Application\Jobs::class, $jobs);
-        $shop = self::kernel()->container()->get(WordPressExtensions::class);
-        self::assertInstanceOf(WordPressExtensions::class, $shop);
-        // The third address holds the erased one inside it, and is another person's.
-        $before = $jobs->pending(RunAddOnWork::TYPE);
-        foreach (['Erased.Person@example.com', 'stays@example.com', 'xerased.person@example.com'] as $email) {
-            self::assertSame(200, $this->request('POST', '/addons/extensions/dbg/run', ['function' => 'bounce', 'arguments' => [$email], 'debug' => true], nonce: true)->get_status());
-            $shop->jobs()->push(ExtensionWork::RUN, ['dbg', 'job remind', ['job', 'remind', 0], [['email' => $email]]], new \DateTimeImmutable('+1 day'), 'remind-' . $email);
-        }
-        self::assertSame($before + 3, $jobs->pending(RunAddOnWork::TYPE));
-        // A record that refers to nobody and holds the email as a text, and a value kept by a key with it.
-        $container = self::kernel()->container();
-        $store = $container->get(\OrillaCart\Records\Application\ObjectStore::class);
-        self::assertInstanceOf(\OrillaCart\Records\Application\ObjectStore::class, $store);
-        // The cache keeps nothing of its own: this one reads what the shop's wrote.
-        $cache = new \OrillaCartExtensions\Packages\Infrastructure\WordPress\TransientExtensionCache(new \Symfony\Component\Clock\NativeClock());
-        [$theirs, $others] = self::saved($container, static fn(): array => [
-            $store->create(\OrillaCart\Records\Domain\RecordOwner::plugin('extensions', 'dbg'), 'lead', ['email' => 'Erased.Person@example.com', 'note' => 'asked for a quote'], []),
-            $store->create(\OrillaCart\Records\Domain\RecordOwner::plugin('extensions', 'dbg'), 'lead', ['email' => 'xerased.person@example.com'], []),
-        ]);
-        $cache->put('dbg', 'last-lead', ['to' => 'ERASED.PERSON@example.com'], 600);
-        $cache->put('dbg', 'other-lead', ['to' => 'xerased.person@example.com'], 600);
-        $cache->put('dbg', 'points:erased.person@example.com', 420, 600);
-        $exporters = apply_filters('wp_privacy_personal_data_exporters', []);
-        self::assertIsArray($exporters);
-        $exporter = $exporters['orillacart'] ?? null;
-        self::assertIsArray($exporter);
-        self::assertIsCallable($exporter['callback']);
-        $exported = (string) wp_json_encode($exporter['callback']('erased.person@example.com', 1));
-        self::assertStringContainsString('asked for a quote', $exported, 'the export holds the record that holds their email');
-        self::assertStringNotContainsString('xerased.person', $exported);
+        self::assertSame(200, $this->request('POST', '/addons/extensions/dbg/run', ['function' => 'bounce', 'arguments' => ['someone@example.com'], 'debug' => true], nonce: true)->get_status());
+        $cache = new \OrillaCartExtensions\Packages\Infrastructure\Database\DatabaseExtensionCache(new \OrillaCartExtensions\Packages\Infrastructure\Database\KeptValues($this->tables(), new \Symfony\Component\Clock\NativeClock()));
+        $cache->put('dbg', 'last-lead', ['to' => 'someone@example.com'], 600);
+        self::assertStringContainsString('no mailbox for someone@example.com', (string) wp_json_encode($this->data($this->request('GET', '/addons/extensions/dbg/runs'))));
 
-        self::assertStringContainsString('no mailbox for Erased.Person@example.com', (string) wp_json_encode($this->data($this->request('GET', '/addons/extensions/dbg/runs'))));
-
-        // The email as the request for erasure gives it, in another case than the run wrote it.
         $tools = apply_filters('wp_privacy_personal_data_erasers', []);
         self::assertIsArray($tools);
         $tool = $tools['orillacart'] ?? null;
         self::assertIsArray($tool);
         self::assertIsCallable($tool['callback']);
-        $tool['callback']('erased.person@example.com', 1);
+        self::assertIsArray($tool['callback']('nobody-1432@example.com', 1));
 
-        $runs = (string) wp_json_encode($this->data($this->request('GET', '/addons/extensions/dbg/runs')));
-        $recordings = self::rows($this->data($this->request('GET', '/addons/extensions/dbg/recordings')), 'recordings');
-        self::assertStringNotContainsString('for Erased.Person@example.com', $runs);
-        self::assertStringContainsString('stays@example.com', $runs, 'another person\'s stay');
-        self::assertStringContainsString('xerased.person@example.com', $runs, 'and so does what was kept of an address the erased one is only part of');
-        self::assertCount(2, $recordings);
-        self::assertNull($store->find(\OrillaCart\Records\Domain\RecordOwner::plugin('extensions', 'dbg'), 'lead', $theirs->id), 'the record that held their email is gone');
-        self::assertNotNull($store->find(\OrillaCart\Records\Domain\RecordOwner::plugin('extensions', 'dbg'), 'lead', $others->id));
+        $runs = self::rows($this->data($this->request('GET', '/addons/extensions/dbg/runs')), 'runs');
+        self::assertStringNotContainsString('someone@example.com', (string) wp_json_encode($runs));
+        self::assertNotSame([], $runs, 'that it ran stays');
+        self::assertSame([], self::rows($this->data($this->request('GET', '/addons/extensions/dbg/recordings')), 'recordings'));
         self::assertNull($cache->get('dbg', 'last-lead'));
-        self::assertNull($cache->get('dbg', 'points:erased.person@example.com'), 'a value kept under the email as its key');
-        self::assertSame(['to' => 'xerased.person@example.com'], $cache->get('dbg', 'other-lead'));
-        self::saved($container, static fn(): bool => $store->delete(\OrillaCart\Records\Domain\RecordOwner::plugin('extensions', 'dbg'), 'lead', $others->id));
-        $cache->forget('dbg', 'other-lead');
-        self::assertSame($before + 2, $jobs->pending(RunAddOnWork::TYPE));
-        // An uninstall takes the extension's own jobs, not one of another's that names it in what it carries.
+    }
+
+    public function testAnUninstallTakesTheExtensionsOwnJobsAlone(): void
+    {
+        $jobs = self::kernel()->container()->get(\OrillaCart\Jobs\Application\Jobs::class);
+        self::assertInstanceOf(\OrillaCart\Jobs\Application\Jobs::class, $jobs);
+        $shop = self::kernel()->container()->get(WordPressExtensions::class);
+        self::assertInstanceOf(WordPressExtensions::class, $shop);
+        $before = $jobs->pending(RunAddOnWork::TYPE);
+        $shop->jobs()->push(ExtensionWork::RUN, ['dbg', 'job remind', ['job', 'remind', 0], [['a' => 1]]], new \DateTimeImmutable('+1 day'), 'remind-1');
+        // One of another's that names it in what it carries.
         $shop->jobs()->push(ExtensionWork::RUN, ['other', 'dbg', ['job', 'sync', 0], [['extension' => 'dbg', 'note' => '"extension":"dbg"']]], new \DateTimeImmutable('+1 day'), 'other-sync');
-        self::assertSame(2, $shop->jobs()->forget(ExtensionWork::RUN, 'extension', 'dbg'));
+
+        self::assertSame(1, $shop->jobs()->forget(ExtensionWork::RUN, 'extension', 'dbg'));
         self::assertSame($before + 1, $jobs->pending(RunAddOnWork::TYPE));
         $shop->jobs()->cancel(ExtensionWork::RUN, 'other-sync');
     }
@@ -300,8 +275,8 @@ final class ExtensionDebuggingTest extends RestTestCase
     public function testALiveCaptureRecordsTheNextRunsAndEnds(): void
     {
         // The run that fails is the extension's failure, logged as any is.
-        $this->expectOutputRegex('/The extension "dbg" failed: too much: 18/');
-        self::assertSame(200, $this->request('POST', '/addons/extensions/dbg/enable', ['grant' => []], nonce: true)->get_status());
+        $this->expectOutputRegex('/The extension "dbg" failed \(route GET \/price\): too much: 18/');
+        self::assertSame(200, $this->enableExtension('dbg', [])->get_status());
         $armed = $this->request('POST', '/addons/extensions/dbg/capture', ['what' => 'route', 'runs' => 2, 'minutes' => 5], nonce: true);
         self::assertSame(200, $armed->get_status(), (string) wp_json_encode($armed->get_data()));
         $capture = self::map(self::map($this->data($armed))['capture']);

@@ -33,8 +33,8 @@ interface Transactions
 
     /**
      * Runs the work once the outermost transaction open now ends, committed or rolled back; at once when none is
-     * open. For what must be kept whatever becomes of the work around it, such as an extension's failure counted
-     * towards stopping it and its run's log line (PLAN 1144): written inside, a refusal after it rolled them back
+     * open. For what must be kept whatever becomes of the work around it, such as that an extension's function
+     * failed and its run's log line (PLAN 1144): written inside, a refusal after it rolled them back
      * with the rest. The work starts its own transaction if it writes.
      *
      * @param \Closure(): void $work

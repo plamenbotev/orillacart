@@ -252,7 +252,7 @@ final readonly class AddOnProductWriting implements WritesProducts
         }
         $owner = $this->lookup->withSku($sku);
         if ($owner !== null && $owner[0] !== $productId) {
-            throw new \InvalidArgumentException(\sprintf('Product %d has the SKU "%s" already.', $owner[0], $sku));
+            throw new \InvalidArgumentException(\sprintf('Another product has the SKU "%s" already.', $sku));
         }
     }
 

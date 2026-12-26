@@ -24,6 +24,7 @@ use OrillaCartExtensions\Packages\Application\ExtensionTranslations;
 use OrillaCartExtensions\Packages\Application\ExtensionWordHolder;
 use OrillaCartExtensions\Packages\Application\ExtensionWords;
 use OrillaCartExtensions\Packages\Application\FilesUnderTest;
+use OrillaCartExtensions\Packages\Application\Host\CacheFunctions;
 use OrillaCartExtensions\Packages\Application\Host\ExtensionFunctions;
 use OrillaCartExtensions\Packages\Application\Host\HourlyQuota;
 use OrillaCartExtensions\Packages\Application\Host\JobFunctions;
@@ -34,6 +35,7 @@ use OrillaCartExtensions\Packages\Application\Host\ShippingFunctions;
 use OrillaCartExtensions\Packages\Application\Host\TextFunctions;
 use OrillaCartExtensions\Packages\Application\Host\ViewFunctions;
 use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Application\WhoAsks;
 use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\HttpFunctions;
@@ -69,6 +71,7 @@ final class PackageHostMemoryTest extends TestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "big" { name: "Big", needs: { orders: [read, write, create], customers: [read, create], products: [read, write, publish], email: send, http: ["api.big.example"] } }
+        on person_erased fn() { return "nothing" }
         settings { token: text { label: "Token" } }
         object "ticket" { fields: { title: text, state: text, tags: list, data: map, count: number }, index: [state] }
         fields on product { extra: map }
@@ -141,12 +144,12 @@ final class PackageHostMemoryTest extends TestCase
         $kept->records->create('big', 'ticket', ['title' => 'One', 'state' => 'open']);
         $limiter = new CountingRateLimiter();
         $limiter->limits = array_fill_keys(array_map(static fn(string $name): string => AddOnLimits::PREFIX . $name, [HourlyQuota::HTTP, HourlyQuota::JOBS, HourlyQuota::EMAILS, HourlyQuota::ORDERS]), 0);
-        $quota = new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter));
+        $quota = new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter), self::createStub(WhoAsks::class));
         $shop = static fn(): never => throw new \LogicException(HostMemory::REACHED . 'the catalogue');
         $jobs = self::createStub(Jobs::class);
         $namespaces = [
             new ObjectFunctions($kept->records, $kept->definitions, $kept->transactions, $clock),
-            new ExtensionFunctions(self::cache(), new NullLogger(), static fn(): PackageService => $packages),
+            new CacheFunctions(self::cache()), new ExtensionFunctions(new NullLogger(), static fn(): PackageService => $packages),
             new JobFunctions($jobs, $packages, $quota, $clock),
             new PaymentFunctions(),
             new ShippingFunctions(new ShopTargets()),
@@ -198,6 +201,7 @@ final class PackageHostMemoryTest extends TestCase
             'log.warn of a long list' => ['log.warn', static fn(int $size): array => ['x', $ints($size)]],
             'log.error of a long message' => ['log.error', static fn(int $size): array => [$a($size), $values($size)]],
             'jobs.push of control characters' => ['jobs.push', static fn(int $size): array => ['sync', $controls($size)]],
+            'jobs.forget of control characters' => ['jobs.forget', static fn(int $size): array => ['sync', ['note' => $controls($size)]]],
             'jobs.push of a long key' => ['jobs.push', static fn(int $size): array => ['sync', null, ['key' => $a($size)]]],
             'jobs.cancel of a long id' => ['jobs.cancel', static fn(int $size): array => ['sync:' . $a($size)]],
             'payment.redirect of a long address' => ['payment.redirect', static fn(int $size): array => ['https://api.big.example/' . $a($size), $a(1000)]],
@@ -318,7 +322,9 @@ final class PackageHostMemoryTest extends TestCase
 
             public function forget(string $extension, string $key): void {}
 
-            public function forgetMentioning(string $extension, string $email): void {}
+            public function forgetAll(): void {}
+
+            public function forgetEnded(): void {}
 
             public function forgetExtension(string $extension): void {}
         };

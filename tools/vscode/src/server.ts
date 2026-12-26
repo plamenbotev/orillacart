@@ -21,7 +21,13 @@ import {
 	type SuggestionKind,
 } from '../../../assets/admin/extensions/editor/suggest';
 import { extensionFiles, extensionFolder, extensionId } from './folder';
-import { type Finding, type Reference, Site, SiteError } from './site';
+import {
+	type Finding,
+	type Reference,
+	Site,
+	type SiteAccess,
+	SiteError,
+} from './site';
 
 /**
  * The language server: a proxy to the shop. Diagnostics come from the site's static check over the open
@@ -30,14 +36,9 @@ import { type Finding, type Reference, Site, SiteError } from './site';
  * implemented here.
  */
 
-interface Settings {
-	siteUrl: string;
-	apiKey: string;
-}
-
 const connection = createConnection( ProposedFeatures.all );
 const documents = new TextDocuments( TextDocument );
-let site = new Site( '', '' );
+let site = new Site( null );
 let reference: Reference | null = null;
 let referenceFor = '';
 const timers = new Map< string, ReturnType< typeof setTimeout > >();
@@ -68,7 +69,8 @@ connection.onInitialized( () => {
 	void readSettings();
 } );
 
-connection.onDidChangeConfiguration( () => {
+// The address or its key is another: the client keeps both, and says so.
+connection.onNotification( 'orillacart/siteChanged', () => {
 	void readSettings().then( () => {
 		for ( const document of documents.all() ) {
 			scheduleCheck( document, 0 );
@@ -77,13 +79,12 @@ connection.onDidChangeConfiguration( () => {
 } );
 
 async function readSettings(): Promise< void > {
-	const settings = ( await connection.workspace.getConfiguration(
-		'orillacart'
-	) ) as Partial< Settings > | null;
-	site = new Site( settings?.siteUrl ?? '', settings?.apiKey ?? '' );
+	site = new Site(
+		await connection.sendRequest< SiteAccess >( 'orillacart/site' )
+	);
 	if ( ! site.configured ) {
 		connection.console.warn(
-			'orillacart.siteUrl and orillacart.apiKey are not set: scripts are not checked.'
+			'orillacart.siteUrl or its API key is not set: scripts are not checked.'
 		);
 	}
 }

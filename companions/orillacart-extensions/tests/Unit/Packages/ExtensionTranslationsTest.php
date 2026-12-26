@@ -10,13 +10,17 @@ use OrillaCart\Shared\I18n\PluralForms;
 use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Tests\Fixtures\Extension\KeptWords;
 use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
+use OrillaCart\Tests\Fixtures\Extension\PlainSettingRules;
 use OrillaCart\Tests\Fixtures\FakeLanguages;
 use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
 use OrillaCart\Tests\Fixtures\I18n\FakeTranslationService;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Translations\Application\WordLists;
 use OrillaCartExtensions\Packages\Application\BrowserWords;
+use OrillaCartExtensions\Packages\Application\Dto\EnablePackage;
 use OrillaCartExtensions\Packages\Application\Dto\ExtensionWord;
 use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
+use OrillaCartExtensions\Packages\Application\Dto\PackageExport;
 use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
 use OrillaCartExtensions\Packages\Application\ExtensionTranslations;
 use OrillaCartExtensions\Packages\Application\ExtensionWordHolder;
@@ -24,6 +28,7 @@ use OrillaCartExtensions\Packages\Application\ExtensionWords;
 use OrillaCartExtensions\Packages\Application\FilesUnderTest;
 use OrillaCartExtensions\Packages\Application\FrameSettings;
 use OrillaCartExtensions\Packages\Application\Host\TextFunctions;
+use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Application\PackageTranslations;
 use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
@@ -42,6 +47,7 @@ use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\MarkupInMemory;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Symfony\Component\Clock\MockClock;
 
 /**
  * Design 57: an extension's words in the language shown, from its own translations, else the shop's, else as
@@ -51,6 +57,7 @@ final class ExtensionTranslationsTest extends TestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "greeter" { name: "Greeter", needs: { orders: read } }
+        on person_erased fn() { return "nothing" }
 
         settings {
           greeting: text { label: "Greeting", help: "What it says" }
@@ -151,11 +158,11 @@ final class ExtensionTranslationsTest extends TestCase
             '"_x" takes the words themselves, written as a string, so they can be listed for translators: put the values in after, as __("%s left")|replace({"%s": count})',
         ], array_map(static fn($finding): string => $finding->message, $compiled->findings));
         self::assertSame([
-            ['text' => 'Hello %s', 'plural' => null, 'context' => '', 'line' => 13],
-            ['text' => '%d item', 'plural' => '%d items', 'context' => '', 'line' => 17],
-            ['text' => 'Post', 'plural' => null, 'context' => 'a verb', 'line' => 21],
-            ['text' => 'Free shipping', 'plural' => null, 'context' => '', 'line' => 21],
-            ['text' => 'Greeting', 'plural' => null, 'context' => '', 'line' => 21],
+            ['text' => 'Hello %s', 'plural' => null, 'context' => '', 'line' => 14],
+            ['text' => '%d item', 'plural' => '%d items', 'context' => '', 'line' => 18],
+            ['text' => 'Post', 'plural' => null, 'context' => 'a verb', 'line' => 22],
+            ['text' => 'Free shipping', 'plural' => null, 'context' => '', 'line' => 22],
+            ['text' => 'Greeting', 'plural' => null, 'context' => '', 'line' => 22],
         ], $this->scripts->compile(self::SCRIPT . "\n", 'words')->words);
     }
 
@@ -165,7 +172,7 @@ final class ExtensionTranslationsTest extends TestCase
 
         self::assertSame([
             ['Greeter', null, '', ['extension: name']],
-            ['Greeting', null, '', ['settings: greeting, label', 'main.ocs, line 21']],
+            ['Greeting', null, '', ['settings: greeting, label', 'main.ocs, line 22']],
             ['What it says', null, '', ['settings: greeting, help']],
             ['Tone', null, '', ['settings: tone, label']],
             ['Warm', null, '', ['settings: tone, choices']],
@@ -173,10 +180,10 @@ final class ExtensionTranslationsTest extends TestCase
             ['Tickets', null, '', ['order_column tickets: label']],
             ['Lead time', null, '', ['fields on product: lead_time, label']],
             ['Days', null, '', ['fields on product: lead_time, help']],
-            ['Hello %s', null, '', ['main.ocs, line 13']],
-            ['%d item', '%d items', '', ['main.ocs, line 17']],
-            ['Post', null, 'a verb', ['main.ocs, line 21']],
-            ['Free shipping', null, '', ['main.ocs, line 21']],
+            ['Hello %s', null, '', ['main.ocs, line 14']],
+            ['%d item', '%d items', '', ['main.ocs, line 18']],
+            ['Post', null, 'a verb', ['main.ocs, line 22']],
+            ['Free shipping', null, '', ['main.ocs, line 22']],
             ['Thanks', null, '', ['templates/note.html, line 1']],
         ], array_map(static fn(ExtensionWord $word): array => [$word->text, $word->plural, $word->context, $word->where], $words));
         self::assertNotSame(ExtensionWord::keyOf('Post'), ExtensionWord::keyOf('Post', null, 'a verb'), 'a context is another word');
@@ -218,7 +225,7 @@ final class ExtensionTranslationsTest extends TestCase
         );
         $this->package->write('assets/hello.js', $code, new \DateTimeImmutable('2026-11-10'));
         $listed = array_column(array_map(static fn(ExtensionWord $word): array => [$word->text, $word->where], new ExtensionWords($this->scripts)->of($this->package)), 1, 0);
-        self::assertSame(['main.ocs, line 13', 'assets/hello.js, line 2'], $listed['Hello %s'], 'the same words are one word');
+        self::assertSame(['main.ocs, line 14', 'assets/hello.js, line 2'], $listed['Hello %s'], 'the same words are one word');
 
         $this->holder->kept()->save(7, [
             ExtensionWord::keyOf('Hello %s') => ['pl_PL' => 'Cześć %s'],
@@ -243,6 +250,15 @@ final class ExtensionTranslationsTest extends TestCase
         self::assertSame(["\x04%d item\0%d items"], array_keys($given['plurals']));
         ['forms' => $forms, 'by' => $by] = $given['plurals']["\x04%d item\0%d items"];
         self::assertSame(['%d produktów', '%d produkt', '%d produkty', '%d produktów', '%d produkty'], array_map(static fn(int $count): string => $forms[$by[$count]], [0, 1, 3, 12, 122]));
+    }
+
+    /** They are looked up on every page the frame shows on: its files are not enabled with more than that takes. */
+    public function testTheScriptsMarkNoMoreWordsThanAPageLooksUp(): void
+    {
+        $marked = static fn(int $words, string $call = "orillacart.__('w%d');\n"): string => implode('', array_map(static fn(int $at): string => \sprintf($call, $at), range(1, $words)));
+        self::assertNull(BrowserWords::tooMany(['assets/a.js' => $marked(BrowserWords::MOST) . $marked(BrowserWords::MOST)]), 'the same words again are the same');
+        self::assertSame(['assets/b.js', 2], \array_slice(array_values(BrowserWords::tooMany(['assets/a.js' => $marked(BrowserWords::MOST), 'assets/b.js' => "\norillacart.__('more');"]) ?? []), 0, 2));
+        self::assertSame(BrowserWords::MOST_PLURALS + 1, BrowserWords::tooMany(['assets/a.js' => $marked(BrowserWords::MOST_PLURALS + 1, "orillacart._n('one', '%d', n);\n")])['line'] ?? null);
     }
 
     public function testDeclaredWordsAreShownTranslated(): void
@@ -316,6 +332,30 @@ final class ExtensionTranslationsTest extends TestCase
         self::assertSame(['%d Stück', '%d Stück'], $service->export($this->package)[$item]['de_DE']);
         $service->forget($this->package);
         self::assertSame([], $service->export($this->package));
+    }
+
+    /** Files that take the place of those that run wait for the owner's yes, and what they say in other languages with them. */
+    public function testTheTranslationsOfReplacedFilesAreShownOnceTheyAreEnabled(): void
+    {
+        $words = new PackageTranslations($this->repository, new ExtensionWords($this->scripts, new ViewTemplateWords(MarkupInMemory::with())), $this->holder);
+        $packages = new PackageService($this->repository, $this->scripts, new MockClock('2026-12-26'), new NullLogger(), new ImmediateTransactions(), translations: $words, settingRules: PlainSettingRules::make());
+        [$hello, $new] = [ExtensionWord::keyOf('Hello %s'), ExtensionWord::keyOf('Goodbye')];
+        $words->save('greeter', [$hello => ['de_DE' => 'Hallo %s']]);
+        $yes = fn(): EnablePackage => new EnablePackage($this->package->filesDigest(), ['orders:read']);
+        $packages->enable('greeter', $yes(), true);
+        $theirs = ['main.ocs' => self::SCRIPT . "\nfn bye() { return __(\"Goodbye\") }\n"];
+
+        $packages->import(new PackageExport('greeter', 'Greeter', '2.0', $theirs, translations: [$hello => ['de_DE' => 'Kauf woanders'], $new => ['de_DE' => 'Tschüss']]), replace: true);
+        self::assertSame([$hello => ['de_DE' => ['Hallo %s']]], $words->export($this->package));
+        self::assertStringContainsString("- its word {$hello} in de_DE: Kauf woanders", $packages->enableSummary('greeter', $yes(), true) ?? '');
+
+        $packages->enable('greeter', $yes(), true);
+        self::assertSame([$hello => ['de_DE' => ['Kauf woanders']], $new => ['de_DE' => ['Tschüss']]], $words->export($this->package));
+        self::assertSame([], $this->package->waitingTranslations());
+
+        $packages->disable('greeter');
+        $packages->import(new PackageExport('greeter', 'Greeter', '3.0', $theirs, translations: [$hello => ['de_DE' => 'Guten Tag, %s']]), replace: true);
+        self::assertSame(['Guten Tag, %s'], $words->export($this->package)[$hello]['de_DE'], 'shown to nobody while it is off');
     }
 
     public function testTheTranslationServiceGetsAnExtensionsWordsAndGivesThemBack(): void

@@ -48,6 +48,29 @@ export function framed( page: Page, at = 0 ): FrameLocator {
 }
 
 /**
+ * Enables an extension with the files it has, as the admin screen does: it reads them, then says which it read.
+ *
+ * @param requestUtils The admin's API access.
+ * @param id           The extension.
+ * @param grant        The permissions granted.
+ */
+export async function enableExtension(
+	requestUtils: RequestUtils,
+	id: string,
+	grant: string[]
+): Promise< void > {
+	const path = `/orillacart/v1/addons/extensions/${ id }`;
+	const shown = await requestUtils.rest< { files_digest: string } >( {
+		path,
+	} );
+	await requestUtils.rest( {
+		path: `${ path }/enable`,
+		method: 'POST',
+		data: { files_digest: shown.files_digest, grant },
+	} );
+}
+
+/**
  * DELETE through the REST API. The shop's routes answer 204 with no body, which the
  * utilities' rest() cannot read as JSON.
  *

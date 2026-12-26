@@ -51,6 +51,7 @@ if (PHP_SAPI !== 'cli') {
 
 // An address register as an add-on brings one: it knows one street of the tests', and corrects it.
 add_action('orillacart_extensions', static function (OrillaCart\Extension\Registry $registry): void {
+    $registry->keepsNoPersonalData();
     $registry->addressCheck(new class implements OrillaCart\Extension\Checkout\AddressCheck {
         public function id(): string
         {
@@ -68,6 +69,7 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
 
 // An add-on's tools for the AI assistant: one that reads, one that changes.
 add_action('orillacart_extensions', static function (OrillaCart\Extension\Registry $registry): void {
+    $registry->keepsNoPersonalData();
     if ($registry->version() < 15) {
         return;
     }
@@ -134,6 +136,7 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
 
 // An add-on's product block: how much the sale saves.
 add_action('orillacart_extensions', static function (OrillaCart\Extension\Registry $registry): void {
+    $registry->keepsNoPersonalData();
     if ($registry->version() < 16) {
         return;
     }

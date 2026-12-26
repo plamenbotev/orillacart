@@ -95,12 +95,12 @@ final readonly class ScriptDocumentation
             reached (the shop tries later), `fail refused("…")` is an answer to show whoever asked (from a courier's
             `create_shipment`, the sure word that it did not book the shipment: the shop lets its items go; any other
             failure there leaves the shipment unanswered, its items held until staff checked with the courier), any other failure is
-            a problem the shop logs. Ten failures in a row stop the extension (a failure inside the extension's own tests
-            is in the tests' report and does not count); a manager enables it again after reading
-            the problem on the Extensions screen. Over all its runs, an extension sends at most 50 emails, makes 500
+            a problem the shop logs. The extension stays enabled: Home and the Extensions screen say which function failed,
+            its runs there say why, and the shop writes to the owner, at most once a day for each extension (a failure
+            inside the extension's own tests is in the tests' report alone). Over all its runs, an extension sends at most 50 emails, makes 500
             HTTP calls and pushes 10 000 jobs an hour; past that, or past a route's limit for its caller, the run
-            stops as unavailable, the script cannot catch it either, and it is not a failure that counts towards
-            stopping the extension. Amounts a run answers the shop with (a rate, a fee, an
+            stops as unavailable, the script cannot catch it either, and it is not a failure of the
+            extension. Amounts a run answers the shop with (a rate, a fee, an
             adjustment) are in the currency it was asked in: money in another is an error, never taken as this one.
 
             Routes are counted as the shop's own are (design 74). Signed-in callers are not counted, and a public read
@@ -127,9 +127,7 @@ final readonly class ScriptDocumentation
             shown, the extension's build and settings, and the shop's search index, so a product whose price, stock
             or text changes is answered anew. Only answers that went well (200) are kept, and a signed-in caller's
             are never, as they may be theirs alone; the header `X-Addon-Cache` says `hit` or `miss`. A landing
-            page's filters then cost the shop once per choice, not once per visitor. A visitor's or customer's
-            failures count towards stopping the extension once an hour each, so nobody switches an extension off by
-            sending the input it breaks on ten times; a failure real traffic meets still stops it.
+            page's filters then cost the shop once per choice, not once per visitor.
 
             ## Declarations
 

@@ -119,6 +119,10 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     private RegisteredParts $parts;
     /** @var array<string, true> the add-ons left out because their tables are not ready, by the tables' name */
     private array $withoutTables = [];
+    /** @var list<string> the files that hook the add-ons left out whole: by a mistake of theirs, or for their tables */
+    private array $leftOut = [];
+    /** Whether the add-on registering now said what it keeps of people, or that it keeps nothing. */
+    private bool $saidOfPeople = false;
     private bool $collected = false;
     private bool $collecting = false;
     /** @var array<string, true> the action's callbacks when it ran, by priority and key */
@@ -245,9 +249,12 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     public function cartRule(CartRule $rule): void
     {
-        if ($this->accepts('cart rule', $rule->id(), $this->parts->cartRules[$rule->id()] ?? null, $rule)) {
-            $this->parts->cartRules[$rule->id()] = $rule;
+        $id = $rule->id();
+        if (!$this->accepts('cart rule', $id, $this->parts->cartRules[$id] ?? null, $rule, dropped: false)) {
+            // A rule is there to refuse: without it the shop would sell what it was to keep back. No id is one of these.
+            $id .= '#' . \count($this->parts->cartRules);
         }
+        $this->parts->cartRules[$id] = $rule;
     }
 
     public function cartLineType(CartLineType $type): void
@@ -794,6 +801,15 @@ final class WordPressExtensions implements Registry, InstalledExtensions
             throw new \LogicException(\sprintf('The id "%s" of who holds personal data is another\'s, or is not lowercase letters, digits and underscores, up to 40.', $id));
         }
         $this->parts->personalData[$id] = $holder;
+        $this->saidOfPeople = true;
+    }
+
+    public function keepsNoPersonalData(): void
+    {
+        if (!$this->collecting) {
+            throw new \LogicException(\sprintf('Say what is kept of people on the %s action.', self::ACTION));
+        }
+        $this->saidOfPeople = true;
     }
 
     /** @return list<HoldsPersonalData> */
@@ -810,6 +826,14 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         $this->collect();
 
         return array_keys($this->withoutTables);
+    }
+
+    /** @return list<string> the files that hook the add-ons left out of this request, whatever for */
+    public function leftOut(): array
+    {
+        $this->collect();
+
+        return $this->leftOut;
     }
 
     public function transactions(): Transactions
@@ -1111,32 +1135,40 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         return array_values($this->parts->orderAdjusters);
     }
 
-    /**
-     * Whether an add-on's registration can be kept: made on the action, with a well-formed id no one took.
-     */
     /** Whether an add-on's part may have this id: lowercase letters, digits and underscores, up to 40, from a letter. */
     public static function isId(string $id): bool
     {
         return preg_match('/^[a-z][a-z0-9_]{0,39}\z/', $id) === 1;
     }
 
-    private function accepts(string $kind, string $id, ?object $taken, object $registered): bool
+    /** @param bool $dropped what the log says becomes of one that cannot be */
+    private function accepts(string $kind, string $id, ?object $taken, object $registered, bool $dropped = true): bool
     {
+        $outcome = $dropped ? 'left out' : 'asked all the same; give it an id of its own';
         if (!$this->collecting) {
             throw new \LogicException(\sprintf('Register a %s on the %s action.', $kind, self::ACTION));
         }
         if (!self::isId($id)) {
-            $this->logger->error('A {kind} was registered with the id "{id}"; ids are lowercase letters, digits and underscores, up to 40. It is left out.', ['kind' => $kind, 'id' => $id]);
+            $this->logger->error('A {kind} was registered with the id "{id}"; ids are lowercase letters, digits and underscores, up to 40. It is {outcome}.', ['kind' => $kind, 'id' => $id, 'outcome' => $outcome]);
 
             return false;
         }
         if ($taken !== null) {
-            $this->logger->error('Two of the {kind}s use the id "{id}": {first} and {second}. The second is left out.', ['kind' => $kind, 'id' => $id, 'first' => $taken::class, 'second' => $registered::class]);
+            $this->logger->error('Two of the {kind}s use the id "{id}": {first} and {second}. The second is {outcome}.', ['kind' => $kind, 'id' => $id, 'first' => $taken::class, 'second' => $registered::class, 'outcome' => $outcome]);
 
             return false;
         }
 
         return true;
+    }
+
+    public function isTaken(string $part, string $id): bool
+    {
+        if (!$this->collecting) {
+            $this->collect();
+        }
+
+        return isset($this->parts->of($part)[$id]);
     }
 
     private function collect(): void
@@ -1159,7 +1191,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
                 // By the registry the action passes: a callback guarded once may register with another site's later.
                 HookCallbacks::guard(self::ACTION, static function (\Closure $register, mixed $callback, array $arguments): void {
                     $registry = $arguments[0] ?? null;
-                    $registry instanceof self ? $registry->whole($register, HookCallbacks::describe($callback)) : $register();
+                    $registry instanceof self ? $registry->whole($register, HookCallbacks::describe($callback), HookCallbacks::file($callback)) : $register();
                 });
                 do_action(self::ACTION, $this);
                 $this->listen();
@@ -1223,19 +1255,26 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     /**
      * One add-on's registration, taken whole or not at all: one that throws is logged and leaves nothing it had
      * registered, since half an add-on may be a payment method without the rule that guards it. The shop and the
-     * add-ons after it go on.
+     * add-ons after it go on. So is one that does not say what it keeps of people: nobody would know, when a person
+     * is erased, that its part was not.
      *
      * @param \Closure(): void $register
      */
-    private function whole(\Closure $register, string $addOn): void
+    private function whole(\Closure $register, string $addOn, string $file = ''): void
     {
         $before = clone $this->parts;
+        $this->saidOfPeople = false;
         try {
             $register();
+            if (!$this->saidOfPeople) {
+                throw new \LogicException('It does not say what it keeps of people. Call $registry->personalData() with what gives it out and erases it, or $registry->keepsNoPersonalData() when it keeps nothing.');
+            }
         } catch (TablesNotReady) {
             $this->parts = $before;
+            $this->leftOut[] = $file;
         } catch (\Throwable $e) {
             $this->parts = $before;
+            $this->leftOut[] = $file;
             $this->logger->error('An add-on failed while registering and is left out, all it adds with it ({callback}): {message}', ['callback' => $addOn, 'message' => $e->getMessage(), 'exception' => $e]);
         }
     }

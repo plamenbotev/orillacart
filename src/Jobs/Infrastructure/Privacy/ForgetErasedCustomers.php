@@ -5,25 +5,35 @@ declare(strict_types=1);
 namespace OrillaCart\Jobs\Infrastructure\Privacy;
 
 use OrillaCart\Jobs\Application\FailedJobs;
+use OrillaCart\Jobs\Application\JobHandlers;
+use OrillaCart\Jobs\Application\NamesPeople;
 use OrillaCart\Shared\Privacy\ErasesPersonalData;
 
 /**
- * Failed jobs that mention the email of a person erased, or of a customer erased from an order, are forgotten: their
- * payloads and errors may hold it, or a note the customer wrote.
+ * The shop's failed jobs that were given the email of a person erased are forgotten: where each type keeps one its handler
+ * says (NamesPeople). An add-on's are the add-on's to take back (Background\Jobs::forget), as nobody else knows what they
+ * were given.
  */
 final readonly class ForgetErasedCustomers implements ErasesPersonalData
 {
-    public function __construct(private FailedJobs $failed) {}
+    public function __construct(private FailedJobs $failed, private JobHandlers $handlers) {}
 
-    public function erasedFromOrder(int $orderId, string $email): void
-    {
-        $this->failed->forgetMentioning($email);
-    }
+    /** The jobs are found by an email alone, and an order's may be somebody else's. */
+    public function erasedFromOrder(int $orderId, string $email): void {}
 
     /** A person erased who had no order, as a newsletter sign-up whose sync failed: their jobs go too. */
     public function erasedPerson(string $email): void
     {
-        $this->failed->forgetMentioning($email);
+        $email = mb_strtolower(trim($email));
+        if ($email === '') {
+            return;
+        }
+        foreach ($this->handlers->types() as $type) {
+            $handler = $this->failed->count($type) === 0 ? null : $this->handlers->get($type);
+            if ($handler instanceof NamesPeople) {
+                $this->failed->forgetWhere($type, static fn(array $payload): bool => array_any($handler::emailsIn($payload), static fn(mixed $one): bool => \is_string($one) && mb_strtolower(trim($one)) === $email));
+            }
+        }
     }
 
     /** A customer's jobs carry their email, which erasedPerson takes. */

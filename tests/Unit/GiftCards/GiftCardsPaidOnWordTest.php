@@ -18,8 +18,10 @@ use OrillaCart\Ordering\Application\Dto\ChangeOrderStatus;
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\I18n\Language;
 use OrillaCart\Shared\Security\Capability;
+use OrillaCart\Shared\Validation\CommandChecks;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Validator\Validation;
 
 /** An order recorded as paid because someone says so makes a gift card only on the word of staff who may give refunds. */
 final class GiftCardsPaidOnWordTest extends TestCase
@@ -76,7 +78,7 @@ final class GiftCardsPaidOnWordTest extends TestCase
 
         foreach ([self::CARD, 31] as $product) {
             try {
-                new ExtensionOrders($this->shop->manualOrders)->create(new NewOrderRequest(
+                new ExtensionOrders($this->shop->manualOrders, new CommandChecks(Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator()))->create(new NewOrderRequest(
                     'someone@example.com',
                     new OrderAddress('A', 'B', '1 St', 'Sofia', '1000', 'BG', null, '+359 2 000 0000'),
                     [new NewOrderItem($product, 1, unitPrice: '1000')],

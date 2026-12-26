@@ -42,12 +42,10 @@ final class ScriptedFieldCheck extends ScriptedProvider implements FieldCheck, F
     public function check(string $answer, FieldContext $context): ?string
     {
         try {
-            $answer = $this->call('check', [$answer, Values::record($context)]);
+            return $this->call('check', [$answer, Values::record($context)], static fn(mixed $said): ?string => $said === true ? null : Values::optionalText($said));
         } catch (HandlerFailed $e) {
             return $e->getMessage();
         }
-
-        return $answer === null || $answer === true ? null : Values::text($answer);
     }
 
     /** A declared word (`kind: choice`) or text, else the default. */

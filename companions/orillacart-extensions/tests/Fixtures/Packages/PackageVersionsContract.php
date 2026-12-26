@@ -39,6 +39,27 @@ abstract class PackageVersionsContract extends TestCase
         self::assertNull($this->versions()->find($package, 3));
     }
 
+    /** An assistant writes without asking: what it writes does not push out what a person saved, nor what was enabled. */
+    public function testWhatAKeySavesPushesOutNeitherAPersonsLatestNorTheOneEnabled(): void
+    {
+        $package = $this->package();
+        $at = new \DateTimeImmutable('2026-12-22 10:00', new \DateTimeZone('UTC'));
+        $this->inTransaction(function () use ($package, $at): void {
+            $this->versions()->keep($package, 'Saved', $at);
+            $this->versions()->enabled($package);
+            $this->versions()->keep($package, 'Saved', $at);
+            $this->versions()->keep($package, 'Saved', $at);
+            for ($version = 1; $version <= PackageVersion::KEPT + 5; ++$version) {
+                $this->versions()->keep($package, 'Saved', $at, true);
+            }
+        });
+
+        $versions = $this->versions()->of($package);
+        self::assertCount(PackageVersion::KEPT + 2, $versions);
+        self::assertSame([3, 1], array_map(static fn(PackageVersion $version): int => $version->number(), \array_slice($versions, -2)));
+        self::assertSame([[true, false], [false, false], [false, true]], array_map(static fn(PackageVersion $version): array => [$version->byKey(), $version->enabled()], \array_slice($versions, -3)));
+    }
+
     public function testTheOldestGoPastTheLatestFew(): void
     {
         $package = $this->package();

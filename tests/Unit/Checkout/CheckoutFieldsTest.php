@@ -151,6 +151,7 @@ final class CheckoutFieldsTest extends TestCase
             self::fail('an answer that cannot be checked');
         } catch (InvalidFields $e) {
             self::assertSame([['field' => 'fields.account', 'message' => 'This answer cannot be checked right now. Try again in a moment.']], $e->messages());
+            self::assertSame(['checkout_field:account' => 'The check of the checkout field account failed: no order with an answer to it can be placed until it answers. The log says why.'], array_map(static fn(array $failed): string => $failed['what'], $this->shop->closedFailures->failed), 'the owner is told, without what the add-on said');
         }
     }
 

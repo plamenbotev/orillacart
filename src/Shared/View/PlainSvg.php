@@ -50,6 +50,13 @@ final class PlainSvg
         'amplitude', 'exponent',
     ];
 
+    /** What an attribute's value may call besides PlainStyle's: moves, filters and shapes. */
+    private const array FUNCTIONS = [
+        'matrix', 'translate', 'translatex', 'translatey', 'scale', 'scalex', 'scaley', 'rotate', 'skewx', 'skewy', 'blur',
+        'brightness', 'contrast', 'drop-shadow', 'grayscale', 'hue-rotate', 'invert', 'opacity', 'saturate', 'sepia',
+        'circle', 'ellipse', 'inset', 'polygon', 'path', 'rect',
+    ];
+
     public static function is(string $content): bool
     {
         return self::clean($content) !== null;
@@ -113,26 +120,26 @@ final class PlainSvg
         return \in_array($name, self::ATTRIBUTES, true) || str_starts_with($name, 'aria-');
     }
 
-    /** Whether every url(…) in a value is to a part of the picture (#id), with CSS's escapes read: it loads nothing. */
-    public static function paintsLocally(string $value): bool
+    /**
+     * Whether an attribute may stay with this value: a reference is to a part of the picture (#id), in href or in a paint
+     * (url(#id)), and a paint calls the functions that colour and shape, never one that loads. No escape: CSS reads
+     * `\75rl(` as `url(`. A style is checked where it is written anew (PlainStyle).
+     */
+    public static function holds(string $name, string $value): bool
     {
-        // CSS reads an escape (\75 for "u") as the letter: what is checked is the value with its escapes read.
-        $read = (string) preg_replace_callback('/\\\\([0-9a-fA-F]{1,6})\s?/', static function (array $m): string {
-            $letter = mb_chr((int) hexdec($m[1]));
-
-            return $letter === false ? '' : $letter;
-        }, $value);
-        $read = strtolower((string) preg_replace('/\\\\(.)/s', '$1', $read));
-        if (preg_match_all('/url\s*\(\s*["\']?([^"\')]*)/', $read, $matches) === false) {
+        $name = strtolower($name);
+        if (!self::attribute($name)) {
             return false;
         }
-        foreach ($matches[1] as $target) {
-            if (!str_starts_with(trim($target), '#')) {
-                return false;
-            }
+        if ($name === 'href' || $name === 'xlink:href') {
+            return str_starts_with(trim($value), '#');
+        }
+        if ($name === 'style' || \in_array($name, ['id', 'class', 'role'], true) || str_starts_with($name, 'aria-')) {
+            // Words and names, which no one reads as CSS.
+            return true;
         }
 
-        return true;
+        return preg_match('/[\\\\\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $value) !== 1 && PlainStyle::callsOnly($value, [...PlainStyle::FUNCTIONS, ...self::FUNCTIONS], true);
     }
 
     /**
@@ -151,12 +158,21 @@ final class PlainSvg
         foreach ($element->attributes ?? [] as $attribute) {
             $prefix = $attribute->prefix ?? '';
             $name = strtolower(($prefix !== '' ? $prefix . ':' : '') . ($attribute->localName ?? ''));
-            $value = trim($attribute->nodeValue ?? '');
-            // A reference is to a part of this picture (#id), in href or in a paint (url(#id)): never an address.
-            if (!self::attribute($name) || (($name === 'href' || $name === 'xlink:href') && !str_starts_with($value, '#')) || !self::paintsLocally($value)) {
-                $out[] = $attribute;
-                $leftOut[] = new LeftOut($element->getLineNo(), Text::of('The "%s" attribute is left out: it does not draw, or points outside the picture.', $name), str_starts_with($name, 'on'));
+            $value = $attribute->nodeValue ?? '';
+            if ($name === 'style') {
+                $style = PlainStyle::of($value, picture: true);
+                foreach ($style === '' ? [] : PlainStyle::leftOut($value, picture: true) as $declaration) {
+                    $leftOut[] = new LeftOut($element->getLineNo(), Text::of('The style "%s" is left out: it does not draw, or points outside the picture.', mb_strimwidth($declaration, 0, 80, '…')));
+                }
+                if ($style !== '') {
+                    $attribute->nodeValue = $style;
+                    continue;
+                }
+            } elseif (self::holds($name, $value)) {
+                continue;
             }
+            $out[] = $attribute;
+            $leftOut[] = new LeftOut($element->getLineNo(), Text::of('The "%s" attribute is left out: it does not draw, or points outside the picture.', $name), str_starts_with($name, 'on'));
         }
         foreach ($out as $attribute) {
             $element->removeAttributeNode($attribute);

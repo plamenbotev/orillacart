@@ -207,7 +207,7 @@ final class CartRulesTest extends TestCase
         self::assertFalse($cart->orderable);
         $heard = $this->shop->closedFailures->since($this->shop->clock->now()->modify('-1 hour'));
         self::assertSame(['cart_rule:age_check'], array_column($heard, 'id'), 'the shop manager hears of a rule that stops every cart');
-        self::assertStringContainsString('register down', $heard[0]['what'] ?? '');
+        self::assertSame('The cart rule age_check failed: a cart it cannot check is not ordered until it answers. The log says why.', $heard[0]['what'] ?? '', 'not what the add-on said, which may name a customer');
         try {
             $this->shop->cartAdding->add($owner, new AddToCart(10));
             self::fail('an addition the rule could not check');

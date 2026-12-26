@@ -94,7 +94,7 @@ final readonly class ShopperPricing
             if ($answer === null) {
                 continue;
             }
-            if (preg_match('/^-?\d{1,11}(\.\d{1,' . Money::DECIMALS . '})?$/', $answer) !== 1) {
+            if (preg_match('/^-?\d{1,11}(\.\d{1,' . Money::DECIMALS . '})?$/D', $answer) !== 1) {
                 $this->logger->error('The price adjuster {adjuster} answered "{answer}" for product {product}, which is not a price; it is ignored.', ['adjuster' => $adjuster->id(), 'answer' => $answer, 'product' => $productId]);
                 $this->failures->record(\sprintf('The price adjuster %s answered "%s" for product %d, which is not a price; it was priced without it.', $adjuster->id(), mb_substr($answer, 0, 40), $productId), $adjuster instanceof FailsClosed);
 

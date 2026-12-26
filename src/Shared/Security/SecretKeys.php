@@ -12,7 +12,7 @@ namespace OrillaCart\Shared\Security;
  */
 final class SecretKeys
 {
-    private const string NAMED = '/(secret|password|passwd|token|api_?key|private)|^key$/i';
+    private const string NAMED = '/(secret|password|passwd|token|api_?key|private)|^key\s*$/iD';
 
     /** The maps of a provider's settings: of a payment method, of a carrier's shipping method. */
     private const array SETTINGS = ['settings', 'method_settings'];

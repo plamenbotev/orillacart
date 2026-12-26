@@ -112,6 +112,14 @@ services:
     -
         class: OrillaCart\Tools\PHPStan\ClockedNowRule
         tags: [phpstan.rules.rule]
+    # A pattern that checks a whole text checks its last line break too.
+    -
+        class: OrillaCart\Tools\PHPStan\WholePatternRule
+        tags: [phpstan.rules.rule]
+    # What a page's script is told is written by the one method that keeps it inside its element.
+    -
+        class: OrillaCart\Tools\PHPStan\ScriptDataRule
+        tags: [phpstan.rules.rule]
     # Design 82: no code is made from data: no eval, no include of a file the plugin wrote, no call by a value.
     -
         class: OrillaCart\Tools\PHPStan\NoCodeFromDataRule

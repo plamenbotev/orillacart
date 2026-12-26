@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCartExtensions\Packages\Http;
 
 use OrillaCart\Extension\Assistant\AssistantTool;
+use OrillaCart\Extension\Assistant\Told;
 use OrillaCart\Extension\Assistant\Tool;
 use OrillaCart\Extension\Assistant\ToolRefused;
 use OrillaCart\Extension\Rest\Access;
@@ -58,9 +59,10 @@ final readonly class PackageRoutes
         'type' => 'object',
         'properties' => [
             'id' => Input::ID_RULE,
+            'files_digest' => ['description' => 'The extension\'s files as they were shown: `files_digest` of GET /addons/extensions/{id}. Where a file changed since, the call is refused with 409 orillacart_extension_files_changed.', 'type' => 'string', 'pattern' => '^[0-9a-f]{64}$'],
             'grant' => ['description' => 'The permissions, as the extension needs them: "orders", "http", "embed:video.example.com".', 'type' => 'array', 'items' => ['type' => 'string']],
         ],
-        'required' => ['id'],
+        'required' => ['id', 'files_digest'],
         'additionalProperties' => false,
     ];
     private const array SETTINGS = [
@@ -166,17 +168,18 @@ final readonly class PackageRoutes
     }
 
     #[Route('POST', '/extensions/{id}/enable', Access::Extensions, patterns: ['id' => self::ID], keys: true)]
-    #[Tool('extensions_enable', 'Enable package', 'Switches an extension on with the permissions granted, which must cover what it declares it needs; it must compile. From then on its providers, routes and handlers run in the shop with those permissions, from the files as they are now until it is enabled again. One with templates or browser files (assets/) is enabled only by a user who may publish raw HTML (`unfiltered_html`: an administrator, a super admin on a network).', self::ENABLE, describe: 'sayEnable', risk: AssistantTool::CODE)]
+    #[Tool('extensions_enable', 'Enable package', 'Switches an extension on with the permissions granted, which must cover what it declares it needs, and the `files_digest` extensions_get answers, which names the files the yes is for; it must compile. From then on its providers, routes and handlers run in the shop with those permissions, from the files as they are now until it is enabled again. One with templates or browser files (assets/) is enabled only by a user who may publish raw HTML (`unfiltered_html`: an administrator, a super admin on a network).', self::ENABLE, describe: 'sayEnable', risk: AssistantTool::CODE)]
     public function enable(Request $request): Answer
     {
-        $grant = array_values(array_filter($this->answers->input($request, self::ENABLE)->list('grant'), \is_string(...)));
+        $input = $this->answers->input($request, self::ENABLE);
+        $grant = array_values(array_filter($input->list('grant'), \is_string(...)));
         foreach ($grant as $at => $permission) {
             if (preg_match('/^(?:[a-z_]+(?::[a-z_]+)?\z|embed(?:_forms)?:' . ExtensionDeclarations::HOST . ')/', $permission) !== 1) {
                 $this->answers->refuse("grant[{$at}]", 'This value is not valid.');
             }
         }
 
-        return $this->answers->ok(fn(): mixed => $this->packages->enable($request->params['id'], new EnablePackage($grant), $this->rights->holds('unfiltered_html')));
+        return $this->answers->ok(fn(): mixed => $this->packages->enable($request->params['id'], new EnablePackage($input->text('files_digest'), $grant), $this->rights->holds('unfiltered_html')));
     }
 
     /**
@@ -191,7 +194,7 @@ final readonly class PackageRoutes
         $grant = \is_array($arguments['grant'] ?? null) ? array_values(array_filter($arguments['grant'], \is_string(...))) : [];
 
         try {
-            return \is_string($arguments['id'] ?? null) ? $this->packages->enableSummary($arguments['id'], $grant, $this->rights->holds('unfiltered_html')) : null;
+            return \is_string($arguments['id'] ?? null) ? $this->packages->enableSummary($arguments['id'], new EnablePackage(\is_string($arguments['files_digest'] ?? null) ? $arguments['files_digest'] : '', $grant), $this->rights->holds('unfiltered_html')) : null;
         } catch (PackageRuleViolation $e) {
             throw new ToolRefused($e->getMessage());
         }
@@ -259,7 +262,11 @@ final readonly class PackageRoutes
             $files[(string) $path] = \is_string($content) ? $content : '';
         }
 
-        return $this->packages->replaceSummary($text('extension'), new PackageExport($text('id'), $text('name'), $text('version'), $files, translations: PackageTranslations::given($arguments['translations'] ?? [])));
+        try {
+            return $this->packages->replaceSummary($text('extension'), new PackageExport($text('id'), $text('name'), $text('version'), $files, translations: PackageTranslations::given($arguments['translations'] ?? [])));
+        } catch (PackageRuleViolation $e) {
+            throw new ToolRefused($e->getMessage());
+        }
     }
 
     /**
@@ -269,10 +276,13 @@ final readonly class PackageRoutes
      */
     public function sayReplaceFromZip(array $arguments): ?string
     {
-        $zip = \is_string($arguments['file_base64'] ?? null) ? base64_decode($arguments['file_base64'], true) : false;
-        $path = $zip === false ? false : tempnam(sys_get_temp_dir(), 'orillacart-zip');
-        if ($zip === false || $path === false || !\is_string($arguments['id'] ?? null)) {
+        if (!\is_string($arguments['file_base64'] ?? null) || !\is_string($arguments['id'] ?? null) || $this->packages->nameOf($arguments['id']) === null) {
             return null;
+        }
+        $zip = Told::file($arguments['file_base64']) ?? throw new ToolRefused('file_base64 is not base64, or is empty.');
+        $path = tempnam(sys_get_temp_dir(), 'orillacart-zip');
+        if ($path === false) {
+            throw new ToolRefused('The shop could not write the zip down to read it.');
         }
         try {
             file_put_contents($path, $zip);
@@ -292,7 +302,11 @@ final readonly class PackageRoutes
      */
     public function saySettings(array $arguments): ?string
     {
-        return \is_string($arguments['id'] ?? null) ? $this->packages->settingsSummary($arguments['id'], \is_array($arguments['settings'] ?? null) ? $arguments['settings'] : []) : null;
+        try {
+            return \is_string($arguments['id'] ?? null) ? $this->packages->settingsSummary($arguments['id'], \is_array($arguments['settings'] ?? null) ? $arguments['settings'] : []) : null;
+        } catch (PackageRuleViolation $e) {
+            throw new ToolRefused($e->getMessage());
+        }
     }
 
     /** @param Schema $schema */

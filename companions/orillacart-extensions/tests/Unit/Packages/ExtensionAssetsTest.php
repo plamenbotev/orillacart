@@ -10,6 +10,7 @@ use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\UploadedAssetFiles;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\MarkupInMemory;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\ShopTargets;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 
@@ -113,7 +114,7 @@ final class ExtensionAssetsTest extends TestCase
                 ($this->record)(strtr((string) $message, array_combine(array_map(static fn(string $key): string => '{' . $key . '}', array_keys($context)), array_map(static fn(mixed $value): string => \is_scalar($value) ? (string) $value : '', $context))));
             }
         };
-        $this->assets = new ExtensionAssets($repository, $files, $logger, MarkupInMemory::with());
+        $this->assets = new ExtensionAssets($repository, $files, $logger, MarkupInMemory::with(), new ShopTargets());
     }
 
     /** Design 83: a frame is given its scripts' text, by the rules a file is served by. */
@@ -171,6 +172,11 @@ final class ExtensionAssetsTest extends TestCase
         yield 'a picture from elsewhere' => [$svg('<use href="https://evil.example/x.svg#a"/>'), $svg('<use/>')];
         yield 'a paint from elsewhere' => [$svg('<rect fill="url(https://evil.example/x)"/>'), $svg('<rect/>')];
         yield 'a paint behind a CSS escape' => [$svg('<rect style="fill:\\75rl(https://evil.example/x)"/>'), $svg('<rect/>')];
+        // CSS drops both characters after an escape, and has more than url() that loads: functions are named one by one.
+        yield 'a paint behind an escape and a line break' => [$svg('<rect mask="u\72&#13;&#10;l(https://evil.example/x)" fill="red"/>'), $svg('<rect fill="red"/>')];
+        yield 'a picture named by a string' => [$svg('<rect style="background: image-set(\'https://evil.example/x\' 1x); fill: red"/>'), $svg('<rect style="fill: red"/>')];
+        yield 'a paint that loads by another name' => [$svg('<rect fill="src(&quot;https://evil.example/x&quot;)" mask="image-set(\'https://evil.example/x\' 1x)"/>'), $svg('<rect/>')];
+        yield 'what draws' => [$svg('<g transform="translate(4 2) rotate(45)" aria-label="A (red) star\\"><rect fill="url(#a) rgb(1 2 3 / 50%)" style="stroke: url(\'#b_1\'); stop-color: #fff; filter: url(#c)" clip-path="inset(4px)"/></g>'), $svg('<g transform="translate(4 2) rotate(45)" aria-label="A (red) star\\"><rect fill="url(#a) rgb(1 2 3 / 50%)" style="stroke: url(\'#b_1\'); stop-color: #fff; filter: url(#c)" clip-path="inset(4px)"/></g>')];
         // libxml decodes UTF-7 and a browser does not: "+ADw-!--" is a comment to one and text to the other, and
         // the <script> between is one to the browser only (PLAN 961).
         yield 'UTF-7' => ['<?xml version="1.0" encoding="UTF-7"?><svg xmlns="http://www.w3.org/2000/svg">+ADwAIQAtAC0-<script>alert(1)</script>+AC0ALQA+-</svg>', null];
@@ -180,6 +186,15 @@ final class ExtensionAssetsTest extends TestCase
         yield 'not XML' => ['<svg><path></svg>', null];
         yield 'not an SVG' => ['<html><body/></html>', null];
         yield 'nothing' => ['', null];
+    }
+
+    public function testTheShopIsNoneOfTheOtherSitesAnExtensionShows(): void
+    {
+        $granted = ['embed:film.example', 'embed:shop.example', 'embed_forms:shop.example', 'embed_forms:book.example'];
+        $this->package->enable($granted, $granted, new \DateTimeImmutable('2026-11-09'));
+
+        self::assertSame(['film.example'], $this->assets->embeds('loyalty'));
+        self::assertSame(['book.example'], $this->assets->embedForms('loyalty'));
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('svgs')]

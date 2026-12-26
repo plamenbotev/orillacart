@@ -8,25 +8,14 @@ use OrillaCart\Records\Application\ObjectStore;
 use OrillaCart\Shared\Privacy\ErasesPersonalData;
 
 /**
- * What the add-ons' records keep about a person (RecordsOfPeople) goes with the customer, with each order the person is
- * erased from, and with their email.
+ * What the add-ons' records keep about a person (RecordsOfPeople) goes with the customer and with each order the person is
+ * erased from. What a record holds of them besides, the add-on alone knows, and forgets (HoldsPersonalData).
  */
-final class ForgetRecordsOfErased implements ErasesPersonalData
+final readonly class ForgetRecordsOfErased implements ErasesPersonalData
 {
-    /** @var array<string, true> The emails forgotten in this request: an erasure names the same one for every order of the person. */
-    private array $forgotten = [];
+    public function __construct(private ObjectStore $store) {}
 
-    public function __construct(private readonly ObjectStore $store) {}
-
-    public function erasedPerson(string $email): void
-    {
-        $key = mb_strtolower(trim($email));
-        if ($key === '' || isset($this->forgotten[$key])) {
-            return;
-        }
-        $this->forgotten[$key] = true;
-        $this->store->forgetHoldingEmail($email);
-    }
+    public function erasedPerson(string $email): void {}
 
     public function erasedCustomer(int $customerId): void
     {
@@ -36,6 +25,5 @@ final class ForgetRecordsOfErased implements ErasesPersonalData
     public function erasedFromOrder(int $orderId, string $email): void
     {
         $this->store->forgetOrder($orderId);
-        $this->erasedPerson($email);
     }
 }

@@ -4,13 +4,14 @@
  */
 import { expect, test } from '@wordpress/e2e-test-utils-playwright';
 
-import { remove } from './shop';
+import { enableExtension, remove } from './shop';
 
 const SCRIPT = `
 extension "panels" {
   name: "Panels"
   needs: { assets: serve }
 }
+on person_erased fn() { return "nothing" }
 site_block "panel" {
   title: "E2E Panel", inner: true, editor: "panel-editor.js"
   settings: { heading: text { label: "Heading" }, accent: color { label: "Accent" } }
@@ -60,11 +61,7 @@ test.beforeAll( async ( { requestUtils } ) => {
 			},
 		},
 	} );
-	await requestUtils.rest( {
-		path: '/orillacart/v1/addons/extensions/panels/enable',
-		method: 'POST',
-		data: { grant: [ 'assets' ] },
-	} );
+	await enableExtension( requestUtils, 'panels', [ 'assets' ] );
 } );
 
 test.afterAll( async ( { requestUtils } ) => {

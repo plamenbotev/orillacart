@@ -18,7 +18,6 @@ use OrillaCart\GiftCards\Application\Dto\GiftCardCodeInput;
 use OrillaCart\GiftCards\Application\GiftCardPayments;
 use OrillaCart\GiftCards\Domain\GiftCardRuleViolation;
 use OrillaCart\Settings\Application\Currencies;
-use OrillaCart\Shared\Persistence\Transactions;
 
 /**
  * The codes a shopper enters at checkout: coupons, once they hold for the cart, and gift cards, once they can pay;
@@ -33,12 +32,13 @@ final readonly class CheckoutCodes
         private Currencies $currencies,
         private CheckoutCart $cart,
         private CheckoutSummary $checkout,
-        private Transactions $transactions,
+        private Discounts $discounts,
     ) {}
 
     /**
-     * One change to the cart's codes, by what the cart holds: read under the cart's lock and saved in one
-     * transaction (PLAN 732), then the checkout as it now is.
+     * One change to the cart's codes, then the checkout as it now is. The cart is the customer's own first. Whether a
+     * code holds is asked before the cart is locked: pricing it may ask an add-on that calls another server. The codes
+     * themselves change by what the cart holds under its lock (CartCodes, PLAN 732).
      *
      * @param \Closure(CartContents): void $change
      *
@@ -46,9 +46,7 @@ final readonly class CheckoutCodes
      */
     private function change(CartOwner $owner, \Closure $change): CheckoutView
     {
-        $this->transactions->run(function () use ($owner, $change): void {
-            $change($this->cart->claimedContents($owner));
-        });
+        $change($this->cart->claimedContents($owner));
 
         return $this->checkout->summary($owner, new CheckoutDetails());
     }
@@ -70,10 +68,13 @@ final readonly class CheckoutCodes
             if ($balance->refused !== null) {
                 throw new CheckoutRuleViolation($balance->refused, 'orillacart_gift_card_refused');
             }
-            if (!\in_array($code, $contents->giftCards, true) && \count($contents->giftCards) >= GiftCardPayments::MAX_CODES) {
-                throw new CheckoutRuleViolation('An order takes up to %d gift cards.', 'orillacart_gift_card_refused', values: [GiftCardPayments::MAX_CODES]);
-            }
-            $this->carts->useGiftCards($contents->cartId, array_values(array_unique([...$contents->giftCards, $code])), $contents->useStoreCredit);
+            $this->carts->changeGiftCards($contents->cartId, static function (array $held) use ($code): array {
+                if (!\in_array($code, $held, true) && \count($held) >= GiftCardPayments::MAX_CODES) {
+                    throw new CheckoutRuleViolation('An order takes up to %d gift cards.', 'orillacart_gift_card_refused', values: [GiftCardPayments::MAX_CODES]);
+                }
+
+                return array_values(array_unique([...$held, $code]));
+            });
         });
     }
 
@@ -84,7 +85,7 @@ final readonly class CheckoutCodes
     {
         return $this->change($owner, function (CartContents $contents) use ($code): void {
             $code = strtoupper(trim($code));
-            $this->carts->useGiftCards($contents->cartId, array_values(array_filter($contents->giftCards, static fn(string $kept): bool => $kept !== $code)), $contents->useStoreCredit);
+            $this->carts->changeGiftCards($contents->cartId, static fn(array $held): array => array_values(array_filter($held, static fn(string $kept): bool => $kept !== $code)));
         });
     }
 
@@ -99,7 +100,7 @@ final readonly class CheckoutCodes
             throw new CheckoutRuleViolation('Log in to use your store credit.', 'orillacart_store_credit_login');
         }
         return $this->change($owner, function (CartContents $contents) use ($use): void {
-            $this->carts->useGiftCards($contents->cartId, $contents->giftCards, $use);
+            $this->carts->useStoreCredit($contents->cartId, $use);
         });
     }
 
@@ -113,18 +114,26 @@ final readonly class CheckoutCodes
     {
         return $this->change($owner, function (CartContents $contents) use ($owner, $command): void {
             $code = Coupon::normalize($command->code);
-            $held = array_map(Coupon::normalize(...), $contents->coupons);
-            if (!\in_array($code, $held, true) && \count($held) >= Discounts::MAX_CODES) {
-                throw new CheckoutRuleViolation('An order takes up to %d codes.', 'orillacart_coupon_refused', values: [Discounts::MAX_CODES]);
-            }
-            $codes = array_values(array_unique([...$held, $code]));
-            $priced = $this->pricing->price(PricingRequest::forCart($contents, $owner->customerId, $this->currencies->current())->withCodes($codes));
+            $priced = $this->pricing->price(PricingRequest::forCart($contents, $owner->customerId, $this->currencies->current())->withCodes(self::with($code, $contents->coupons)));
             $refused = $priced['discounts']->refused[$code] ?? null;
             if ($refused !== null) {
                 throw new CheckoutRuleViolation($refused, 'orillacart_coupon_refused');
             }
-            $this->carts->useCoupons($contents->cartId, $codes);
+            $this->carts->changeCoupons($contents->cartId, static fn(array $held): array => self::with($code, $held));
         });
+    }
+
+    /**
+     * Puts the coupon a reminder's link offered in the owner's cart, where a coupon has that code; whether it holds
+     * shows at checkout, where the shopper can take it out.
+     *
+     * @return string|null the cart's token, when it is a new one
+     */
+    public function offerCoupon(CartOwner $owner, string $typed): ?string
+    {
+        $code = $this->discounts->codeOf($typed);
+
+        return $code === null ? null : $this->carts->offerCoupon($owner, $code);
     }
 
     /**
@@ -134,7 +143,24 @@ final readonly class CheckoutCodes
     {
         return $this->change($owner, function (CartContents $contents) use ($code): void {
             $code = Coupon::normalize($code);
-            $this->carts->useCoupons($contents->cartId, array_values(array_filter(array_map(Coupon::normalize(...), $contents->coupons), static fn(string $kept): bool => $kept !== $code)));
+            $this->carts->changeCoupons($contents->cartId, static fn(array $held): array => array_values(array_filter(array_map(Coupon::normalize(...), $held), static fn(string $kept): bool => $kept !== $code)));
         });
+    }
+
+    /**
+     * @param array<string> $held
+     *
+     * @return list<string>
+     *
+     * @throws CheckoutRuleViolation for more codes than an order takes
+     */
+    private static function with(string $code, array $held): array
+    {
+        $held = array_map(Coupon::normalize(...), $held);
+        if (!\in_array($code, $held, true) && \count($held) >= Discounts::MAX_CODES) {
+            throw new CheckoutRuleViolation('An order takes up to %d codes.', 'orillacart_coupon_refused', values: [Discounts::MAX_CODES]);
+        }
+
+        return array_values(array_unique([...$held, $code]));
     }
 }

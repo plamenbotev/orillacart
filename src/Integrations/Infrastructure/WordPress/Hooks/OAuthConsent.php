@@ -10,6 +10,7 @@ use OrillaCart\Integrations\Domain\IntegrationRuleViolation;
 use OrillaCart\Integrations\Domain\OAuthError;
 use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Shared\WordPress\AsHook;
+use OrillaCart\Shared\WordPress\AskFirst;
 
 /**
  * The OAuth authorization endpoint: a screen in wp-admin where the shop manager, logged in as WordPress asks,
@@ -61,6 +62,7 @@ final class OAuthConsent
         if (!is_user_logged_in() || !current_user_can(Capability::EXTENSIONS) || ($_GET['page'] ?? null) !== self::PAGE) {
             return;
         }
+        AskFirst::protect();
         $this->request = $this->checked(self::parameters(wp_unslash($_GET)));
     }
 
@@ -86,7 +88,7 @@ final class OAuthConsent
         $named = (string) wp_parse_url($request->redirectUri, \PHP_URL_HOST);
         $plain = \function_exists('idn_to_ascii') ? idn_to_ascii($named) : false;
         $host = \in_array($scheme, ['https', 'http'], true) && $named !== ''
-            ? (\is_string($plain) && $plain !== '' ? $plain : (preg_match('/^[\x21-\x7e]+$/', $named) === 1 ? $named : rawurlencode($named)))
+            ? (\is_string($plain) && $plain !== '' ? $plain : (preg_match('/^[\x21-\x7e]+$/D', $named) === 1 ? $named : rawurlencode($named)))
             : $scheme . '://';
         printf('<h1>%s</h1>', esc_html(\sprintf(/* translators: %s: an app's name */ __('Connect %s to your shop', 'orillacart'), $request->client->name)));
         // An app names itself: the name is its own word. One that registered here is unverified; one identified

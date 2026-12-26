@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCartExtensions\Packages\Application\Adapters;
 
 use OrillaCart\Extension\Storefront\BlockPattern;
+use OrillaCartExtensions\Scripting\Application\ExtensionDeclarations;
 
 /**
  * `pattern "hero" { title: "Hero", description, categories: ["banner"], file: "patterns/hero.html" }` (design 73): a
@@ -17,7 +18,7 @@ final class ScriptedBlockPattern extends ScriptedProvider implements BlockPatter
 
     public function id(): string
     {
-        return $this->loaded->slug . '_' . parent::id();
+        return ExtensionDeclarations::registeredName($this->loaded->slug, $this->kind(), parent::id());
     }
 
     public function title(): string
@@ -38,7 +39,7 @@ final class ScriptedBlockPattern extends ScriptedProvider implements BlockPatter
     {
         $categories = $this->declaration['props']['categories'] ?? null;
 
-        return \is_array($categories) ? array_values(array_filter($categories, static fn(mixed $category): bool => \is_string($category) && preg_match('/^[a-z][a-z0-9-]{0,39}$/', $category) === 1)) : [];
+        return \is_array($categories) ? array_values(array_filter($categories, static fn(mixed $category): bool => \is_string($category) && preg_match('/^[a-z][a-z0-9-]{0,39}$/D', $category) === 1)) : [];
     }
 
     public function content(): string

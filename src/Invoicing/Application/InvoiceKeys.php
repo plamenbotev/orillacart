@@ -33,7 +33,7 @@ final readonly class InvoiceKeys
     /** Whether the key was made for the document with this number and has not expired. */
     public function opens(string $number, #[\SensitiveParameter] string $key): bool
     {
-        if (preg_match('/^(\d{1,6})-([a-f0-9]{32})$/', $key, $parts) !== 1 || !$this->signatures->verify(self::PURPOSE, "{$number}|{$parts[1]}", $parts[2])) {
+        if (preg_match('/^(\d{1,6})-([a-f0-9]{32})$/D', $key, $parts) !== 1 || !$this->signatures->verify(self::PURPOSE, "{$number}|{$parts[1]}", $parts[2])) {
             return false;
         }
 

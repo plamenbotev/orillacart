@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Platform\WordPress;
 
+use OrillaCart\Extension\Cart\CartRule;
+use OrillaCart\Extension\Cart\CheckedCart;
 use OrillaCart\Extension\Payment\PaymentGateway;
 use OrillaCart\Extension\Payment\PaymentSession;
 use OrillaCart\Extension\Payment\PaymentStart;
+use OrillaCart\Extension\Registry;
 use OrillaCart\Extension\Settings;
 use OrillaCart\Extension\Version;
 use OrillaCart\Payment\Application\Gateway\BankTransfer;
@@ -25,6 +28,36 @@ final class WordPressExtensionsTest extends TestCase
         self::assertSame(['cash_on_delivery', 'bank_transfer'], array_map(static fn(PaymentGateway $gateway): string => $gateway->id(), $extensions->paymentGateways()));
         self::assertSame(['error', 'error'], array_column($logger->records, 'level'));
         self::assertSame(Version::CURRENT, $extensions->version());
+    }
+
+    /** A rule is there to refuse: left out for its name, the shop would sell what it keeps back. */
+    public function testEveryCartRuleIsAskedWhateverItsId(): void
+    {
+        $logger = new MemoryLogger();
+        $extensions = LoneRegistry::with($logger, [static function (Registry $registry): void {
+            foreach (['adults', 'adults', 'Not An Id', 'Not An Id'] as $id) {
+                $registry->cartRule(new readonly class ($id) implements CartRule {
+                    public function __construct(private string $id) {}
+
+                    public function id(): string
+                    {
+                        return $this->id;
+                    }
+
+                    public function check(CheckedCart $cart): array
+                    {
+                        return [];
+                    }
+                });
+            }
+        }]);
+
+        self::assertSame(['adults', 'adults', 'Not An Id', 'Not An Id'], array_map(static fn(CartRule $rule): string => $rule->id(), $extensions->cartRules()));
+        self::assertCount(3, $logger->records);
+        self::assertTrue($extensions->isTaken('cartRule', 'adults'));
+        self::assertFalse($extensions->isTaken('cartRule', 'Not An Id'));
+        $this->expectException(\LogicException::class);
+        $extensions->isTaken('cart rule', 'adults');
     }
 
     public function testGatewaysAreRegisteredOnlyOnTheAction(): void

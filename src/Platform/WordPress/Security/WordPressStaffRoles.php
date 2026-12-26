@@ -136,7 +136,7 @@ final readonly class WordPressStaffRoles implements StaffRoles, StaffRoleStore
     /** Whether the slug is of the shape this class gives the roles the owner makes. */
     public static function isMade(string $slug): bool
     {
-        return preg_match('/^' . self::PREFIX . '[a-f0-9]{8}$/', $slug) === 1;
+        return preg_match('/^' . self::PREFIX . '[a-f0-9]{8}$/D', $slug) === 1;
     }
 
     /** @return list<string> */

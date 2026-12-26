@@ -119,7 +119,7 @@ final readonly class UcpRestAction implements RequestHandlerInterface
      */
     public static function bearer(string $header): ?string
     {
-        return preg_match('/^Bearer\s+(\S{1,200})$/i', trim($header), $match) === 1 ? $match[1] : null;
+        return preg_match('/^Bearer\s+(\S{1,200})$/iD', trim($header), $match) === 1 ? $match[1] : null;
     }
 
     private function failed(UcpError $e, string $requestId): ResponseInterface

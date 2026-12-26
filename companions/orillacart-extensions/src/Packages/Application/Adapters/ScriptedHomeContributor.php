@@ -11,7 +11,6 @@ use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
 use OrillaCartExtensions\Packages\Application\ScriptRunner;
 use OrillaCartExtensions\Packages\Application\SiteWords;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
-use OrillaCartExtensions\Scripting\Domain\Ops;
 
 /**
  * `home "id" { fn tiles(); fn needs_you() }`: home.tile() and home.line() lists on the Home screen. Each line and
@@ -59,17 +58,9 @@ final class ScriptedHomeContributor extends ScriptedProvider implements HomeCont
             return [];
         }
         try {
-            $answer = $this->call($function, []);
+            return $this->call($function, [], self::each($class, $function));
         } catch (HandlerFailed) {
             return [];
         }
-        $items = [];
-        foreach (Ops::iterable($answer === null ? [] : $answer) as $item) {
-            $checked = $this->expect($item, $class, $function);
-            \assert($checked instanceof $class);
-            $items[] = $checked;
-        }
-
-        return $items;
     }
 }

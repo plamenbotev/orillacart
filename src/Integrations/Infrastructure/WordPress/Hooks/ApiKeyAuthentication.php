@@ -127,7 +127,7 @@ final readonly class ApiKeyAuthentication
     private static function secret(): ?string
     {
         $header = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? null;
-        if (\is_string($header) && preg_match('/^Bearer\s+((?:oc|oat)_\S+)$/i', trim($header), $match) === 1) {
+        if (\is_string($header) && preg_match('/^Bearer\s+((?:oc|oat)_\S+)$/iD', trim($header), $match) === 1) {
             return $match[1];
         }
         $own = $_SERVER['HTTP_X_ORILLACART_KEY'] ?? null;

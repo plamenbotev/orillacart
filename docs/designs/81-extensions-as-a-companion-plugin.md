@@ -73,7 +73,7 @@ So:
 - Both are released together for each minor series, so a matching companion exists before the core's update is
   offered.
 - A core updated by hand outside the series leaves the companion off, with a notice naming the version to install.
-  Its extensions stop as a stopped extension does now: their parts drop out, and checkout keeps working.
+  Its extensions stop as a disabled one does: their parts drop out, and checkout keeps working.
 
 ### The mechanism (built: PLAN 1240)
 

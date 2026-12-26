@@ -46,6 +46,7 @@ final class TestAddOn
 
     public static function register(Registry $registry): void
     {
+        $registry->keepsNoPersonalData();
         $registry->paymentGateway(new TestPayGateway());
         $registry->shippingMethod(new TestShipMethod());
         $registry->checkoutField(new CheckoutField('gift_note', 'Gift note', CheckoutField::TEXTAREA, CheckoutField::ORDER, help: 'We print it on a card.'));

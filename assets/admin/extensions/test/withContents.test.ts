@@ -18,10 +18,16 @@ describe( 'withContents', () => {
 			{ path: 'templates/big.html', content: null, updated_at: '1' },
 			{ path: 'assets/added.css', content: null, updated_at: '2' },
 		] );
+		const changed = extension( [
+			{ path: 'templates/big.html', content: null, updated_at: '3' },
+		] );
 
 		expect(
 			withContents( answered, before ).files?.map( ( f ) => f.content )
 		).toEqual( [ 'new', 'big', null ] );
+		expect(
+			withContents( changed, before ).files?.[ 0 ]?.content
+		).toBeNull();
 		expect(
 			withContents( answered, { ...before, id: 'other' } ).files?.[ 1 ]
 				?.content

@@ -23,7 +23,7 @@ final readonly class DeliverySlot
         public string $to,
         public ?int $limit = null,
     ) {
-        if (preg_match('/^[a-z0-9][a-z0-9-]{0,39}$/', $id) !== 1) {
+        if (preg_match('/^[a-z0-9][a-z0-9-]{0,39}$/D', $id) !== 1) {
             throw new ShippingRuleViolation('"%s" is not an id for a time slot: lowercase letters, digits and dashes, up to 40.', 'orillacart_invalid_delivery_slot', values: [$id]);
         }
         if (!self::isTime($from) || !self::isTime($to) || $to <= $from) {
@@ -42,6 +42,6 @@ final readonly class DeliverySlot
 
     public static function isTime(string $time): bool
     {
-        return preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $time) === 1;
+        return preg_match('/^([01]\d|2[0-3]):[0-5]\d$/D', $time) === 1;
     }
 }

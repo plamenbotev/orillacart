@@ -51,6 +51,11 @@ final class AddOnMarkupTest extends TestCase
         yield 'a frame' => ['<iframe src="/x"></iframe>', 'with what it holds'];
         yield 'a form' => ['<form>', 'what it holds stays'];
         yield 'a style' => ['<b style="color: red; position: fixed">b</b>', '"position: fixed"'];
+        yield 'a style in brackets' => ['<svg><g style="fill: url(#a); mask: image-set(\'https://a.example/b;c\' 1x)"/></svg>', '"mask: image-set('];
+        yield 'a button that sends' => ['<button type="submit">b</button>', '"submit" is not what it may say'];
+        yield 'a button' => ['<button>b</button>', null];
+        yield 'another\'s field' => ['<label for="orillacart-terms">b</label>', 'x-acme-'];
+        yield 'pictures still to be filled in' => ['<img srcset="  "><img srcset="    1x,   2x">', null];
         yield 'another\'s data' => ['<b data-x-other-tab="1">b</b>', 'data-x-acme-'];
         yield 'another\'s id' => ['<b id="x-other-go">b</b>', 'x-acme-'];
         yield 'in a picture' => ['<svg><image href="https://example.com/a.png"/></svg>', '<image>'];

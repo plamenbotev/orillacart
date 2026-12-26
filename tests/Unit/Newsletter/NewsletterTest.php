@@ -9,6 +9,7 @@ use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Checkout\Application\Dto\PlaceOrder;
 use OrillaCart\Customers\Application\Dto\ChooseEmails;
+use OrillaCart\Extension\SettingsHolder;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
@@ -159,6 +160,8 @@ final class NewsletterTest extends TestCase
     {
         $forgetting = new ForgettingMailingList();
         $this->shop->extensions->mailingLists[] = $forgetting;
+        $this->shop->extensions->mailingLists[] = $never = new RecordingMailingList('never_chosen');
+        $this->shop->newsletter->updateSettings(new UpdateNewsletterSettings(true, 'News.', [$forgetting->id()]));
         $this->shop->newsletter->updateSettings(new UpdateNewsletterSettings(true, 'News.', ['test_list'], confirmNew: false));
         $this->order('ada@example.com');
         $this->shop->jobs->runAll();
@@ -168,6 +171,50 @@ final class NewsletterTest extends TestCase
 
         self::assertSame(['ada@example.com'], $forgetting->forgotten, 'a list the sign-ups no longer go to deletes them too');
         self::assertSame([], $this->list->members, 'one that cannot delete takes them off');
+        self::assertSame([], $never->heard, 'one the owner never turned on is given no address');
+    }
+
+    /** The owner turned on a list, not an id: another add-on's that takes the id gets nobody until it is turned on itself. */
+    public function testAListThatComesUnderAnothersIdGetsNobody(): void
+    {
+        $chosen = new UpdateNewsletterSettings(true, 'News.', ['crm'], confirmNew: false);
+        $this->shop->extensions->mailingLists = [$first = self::held('acme:first')];
+        $this->shop->newsletter->updateSettings($chosen);
+        $this->order('ada@example.com');
+        $this->shop->jobs->runAll();
+        self::assertSame(['+ada@example.com'], $first->heard);
+
+        $this->shop->extensions->mailingLists = [$second = self::held('acme:second')];
+        self::assertSame([false], array_column($this->shop->newsletter->settings()->lists, 'on'));
+        $this->order('bob@example.com');
+        $this->shop->personalData->erase('ada@example.com', 1);
+        $this->shop->jobs->runAll();
+        self::assertSame([], $second->heard);
+
+        $this->shop->newsletter->updateSettings($chosen);
+        $this->shop->jobs->runAll();
+        self::assertSame(['+bob@example.com'], $second->heard, 'turned on itself, it hears of everyone');
+
+        $this->shop->newsletter->forgetListsOf('acme:second');
+        $this->shop->newsletter->unsubscribe('bob@example.com');
+        $this->shop->jobs->runAll();
+        self::assertSame(['+bob@example.com'], $second->heard, 'what brought it is gone');
+        self::assertTrue($this->shop->newsletter->settings()->offered);
+    }
+
+    private static function held(string $holder): RecordingMailingList
+    {
+        return new class ($holder) extends RecordingMailingList implements SettingsHolder {
+            public function __construct(private readonly string $holder)
+            {
+                parent::__construct('crm');
+            }
+
+            public function settingsHolder(): string
+            {
+                return $this->holder;
+            }
+        };
     }
 
     public function testOneWhoLeftAtTheListIsOffTheShopsNewsletterAndNoListSignsThemUpAgain(): void

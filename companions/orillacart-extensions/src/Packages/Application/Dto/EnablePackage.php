@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Packages\Application\Dto;
 
-/** The permissions the manager grants when switching the extension on; those it declared must be among them. */
+/**
+ * A manager's yes to an extension: to the files they were shown (Package::filesDigest()), with the permissions they
+ * grant, among which those it declared must be.
+ */
 final readonly class EnablePackage
 {
     /**
      * @param list<string> $grant
      */
     public function __construct(
+        public string $filesDigest,
         public array $grant = [],
     ) {}
 }

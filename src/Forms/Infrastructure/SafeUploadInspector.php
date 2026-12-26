@@ -448,10 +448,10 @@ final readonly class SafeUploadInspector implements UploadInspector
             $length = strcspn($bytes, self::WHITE . self::DELIMITERS, $position);
             $token = substr($bytes, $position, $length);
             // Numbers and the plain words an object may be; "endobj", "stream" and the like end it.
-            if (preg_match('/^(?:[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)|true|false|null)$/', $token) !== 1) {
+            if (preg_match('/^(?:[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)|true|false|null)$/D', $token) !== 1) {
                 throw new \UnexpectedValueException('Not an object.');
             }
-            if (preg_match('/^\+?[0-9]{1,9}$/', $token) === 1) {
+            if (preg_match('/^\+?[0-9]{1,9}$/D', $token) === 1) {
                 $value = ['kind' => 'number', 'number' => (int) $token];
             }
             $position += $length;
@@ -467,7 +467,7 @@ final readonly class SafeUploadInspector implements UploadInspector
     /** Steps over the "0 R" of a reference whose number was just read. */
     private static function reference(string $bytes, int &$position): void
     {
-        if (preg_match('/\G[\x00\t\n\f\r ]+[0-9]+[\x00\t\n\f\r ]+R(?=[\x00\t\n\f\r \/\[\]<>(){}%]|$)/', $bytes, $match, 0, $position) === 1) {
+        if (preg_match('/\G[\x00\t\n\f\r ]+[0-9]+[\x00\t\n\f\r ]+R(?=[\x00\t\n\f\r \/\[\]<>(){}%]|$)/D', $bytes, $match, 0, $position) === 1) {
             $position += \strlen($match[0]);
         }
     }

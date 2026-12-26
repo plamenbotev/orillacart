@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Platform\WordPress\Extensions;
 
+use OrillaCart\Extension\Markup\PageText;
 use OrillaCart\Extension\Storefront\Page;
 use OrillaCartExtensions\Packages\Application\Dto\ShownFrame;
 use OrillaCartExtensions\Packages\Application\ExtensionAssets;
@@ -58,7 +59,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
     public function enqueue(): void
     {
         $this->side(self::HOST, 'extension-frame', []);
-        wp_add_inline_script(self::HOST, 'window.orillacartFrames = ' . wp_json_encode(['admin' => admin_url()]) . ';', 'before');
+        wp_add_inline_script(self::HOST, 'window.orillacartFrames = ' . PageText::json(['admin' => admin_url()]) . ';', 'before');
         wp_enqueue_media();
     }
 
@@ -105,7 +106,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
     {
         if (\defined('REST_REQUEST') && REST_REQUEST) {
             /* translators: %s: the name of an extension's block */
-            return self::isEdited() ? $this->edited($extension, $shown) : '<p>' . esc_html(\sprintf(__('%s shows here on the shop’s pages.', 'orillacart-extensions'), $shown->title)) . '</p>';
+            return self::isEdited() ? $this->edited($extension, $shown) : '<p>' . PageText::closed(esc_html(\sprintf(__('%s shows here on the shop’s pages.', 'orillacart-extensions'), $shown->title))) . '</p>';
         }
         $files = $shown->files;
         $themed = $shown->themed;
@@ -118,7 +119,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         $this->side(self::SHOP, 'extension-storefront', [Page::SCRIPT]);
         // Printed once for the page, however many frames it has.
         if (wp_scripts()->get_data(self::SHOP, 'before') === false) {
-            wp_add_inline_script(self::SHOP, 'window.orillacartShopFrames = ' . wp_json_encode(['home' => home_url('/'), 'closed' => [admin_url(), wp_login_url()], 'sheets' => $this->themeSheets(), 'keeps' => $this->shopperValues->get()]) . ';', 'before');
+            wp_add_inline_script(self::SHOP, 'window.orillacartShopFrames = ' . PageText::json(['home' => home_url('/'), 'closed' => [admin_url(), wp_login_url()], 'rest' => rest_get_url_prefix(), 'sheets' => $this->themeSheets(), 'keeps' => $this->shopperValues->get()]) . ';', 'before');
         }
         $product = $this->page->product();
         $page = ['product' => $product, 'category' => $this->page->category()];
@@ -137,21 +138,14 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         // What the page's script tells it of: what the shopper chose of the product, and the cart where that was granted.
         $more .= ($product === null ? '' : ' data-product="' . $product . '"')
             . ($this->assets->allows($extension, CartFunctions::READING) || $this->assets->allows($extension, CartFunctions::PERMISSION) ? ' data-reads-cart' : '')
-            . (!$checkout && $this->assets->allows($extension, self::KEEPS) ? ' data-keeps' : '');
+            . (!$checkout && $this->assets->allows($extension, self::KEEPS) ? ' data-keeps="' . $this->assets->installation($extension) . '"' : '');
         // What stands there meanwhile keeps the place, and the page's script takes it away as the frame shows.
         $meanwhile = $shown->meanwhile === '' ? '' : \sprintf('<div data-orillacart-meanwhile%s>%s</div>', $shown->height === null ? '' : ' style="min-height:' . $shown->height . 'px"', $shown->meanwhile);
         $more .= $this->forms($extension, $embeds);
         $frame = $meanwhile . $this->frame($extension, $document, $shown->title, $shown->name, self::tall($meanwhile === '' ? $shown->height : 0), $fetched, $embeds, $more);
 
         // The page's script leaves it, the shopper's work in it and all, where a page drawn anew has the same one.
-        return \sprintf('<div data-orillacart-stays="%s">%s%s</div>', substr(hash('sha256', $frame), 0, 16), $checkout ? self::whose($shown->name) : '', $frame);
-    }
-
-    /** Whose part of the checkout it is, above the frame and out of its reach: a form in it is not taken for the shop's. */
-    private static function whose(string $name): string
-    {
-        /* translators: %s: the name of an extension */
-        return '<p class="orillacart-extension-name"><small>' . esc_html(\sprintf(__('Added by %s', 'orillacart-extensions'), $name)) . '</small></p>';
+        return \sprintf('<div data-orillacart-stays="%s">%s</div>', substr(hash('sha256', $frame), 0, 16), $frame);
     }
 
     /**
@@ -249,7 +243,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
     {
         $forms = $embeds === [] ? [] : $this->assets->embedForms($extension);
 
-        return $forms === [] ? '' : ' data-embed-forms="' . esc_attr(implode(' ', $forms)) . '"';
+        return $forms === [] ? '' : ' data-embed-forms="' . PageText::closed(esc_attr(implode(' ', $forms))) . '"';
     }
 
     /**
@@ -264,13 +258,13 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         return \sprintf(
             '<iframe class="orillacart-extension-frame" data-orillacart-frame%s data-extension="%s" data-embeds="%s" data-extension-name="%s" sandbox="allow-scripts" referrerpolicy="no-referrer" title="%s" style="display:block;width:100%%;border:0;%s"%s data-document="%s"></iframe>',
             $more,
-            esc_attr($extension),
-            esc_attr(implode(' ', $embeds)),
-            esc_attr($name),
-            esc_attr($title),
-            esc_attr($style),
-            $fetched === [] ? '' : ' data-scripts="' . htmlspecialchars(json_encode($fetched, \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR), \ENT_QUOTES | \ENT_SUBSTITUTE | \ENT_HTML5, 'UTF-8') . '"',
-            htmlspecialchars($document, \ENT_QUOTES | \ENT_SUBSTITUTE | \ENT_HTML5, 'UTF-8'),
+            PageText::closed(esc_attr($extension)),
+            PageText::closed(esc_attr(implode(' ', $embeds))),
+            PageText::closed(esc_attr($name)),
+            PageText::closed(esc_attr($title)),
+            PageText::closed(esc_attr($style)),
+            $fetched === [] ? '' : ' data-scripts="' . PageText::escaped(json_encode($fetched, \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR)) . '"',
+            PageText::escaped($document),
         );
     }
 

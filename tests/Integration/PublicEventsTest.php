@@ -115,7 +115,10 @@ final class PublicEventsTest extends TestCase
     private function register(\Closure $addOn, MemoryLogger $logger): void
     {
         remove_all_actions(WordPressExtensions::ACTION);
-        add_action(WordPressExtensions::ACTION, $addOn);
+        add_action(WordPressExtensions::ACTION, static function (Registry $registry) use ($addOn): void {
+            $addOn($registry);
+            $registry->keepsNoPersonalData();
+        });
         LoneRegistry::with($logger)->shippingMethods();
     }
 

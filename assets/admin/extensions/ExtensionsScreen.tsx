@@ -71,12 +71,14 @@ import {
 	type ExtensionRun,
 	type ExtensionSetting,
 	type ExtensionVersion,
+	type Failure,
 	type Finding,
 	type RecordingSummary,
 	type Reference,
 	type RunResult,
 	type TestResult,
 } from './api';
+import { FailureMailSection } from './FailureMailSection';
 import { ShopperValuesSection } from './ShopperValuesSection';
 import { PreviewModal } from './PreviewModal';
 import { CodeEditor } from './editor/CodeEditor';
@@ -89,14 +91,26 @@ const STATES: Record< Extension[ 'state' ], { label: string; tone: Tone } > = {
 	draft: { label: __( 'Draft', 'orillacart' ), tone: 'neutral' },
 	enabled: { label: __( 'Enabled', 'orillacart' ), tone: 'success' },
 	disabled: { label: __( 'Disabled', 'orillacart' ), tone: 'neutral' },
-	stopped: { label: __( 'Stopped', 'orillacart' ), tone: 'danger' },
 };
+
+/**
+ * What failed, in words.
+ *
+ * @param failure      One function that failed.
+ * @param failure.what Its name in the script's words.
+ */
+const failureName = ( { what }: Failure ) =>
+	what === 'start' ? __( 'Its start', 'orillacart' ) : what;
 
 const STARTER = `extension "my_extension" {
   name: "My extension"
   version: "0.1.0"
   needs: { }
 }
+
+# What it keeps of people beyond records and fields that name a customer or an order: nothing.
+# When it does keep more, take the event and forget event.person here.
+on person_erased fn() { return "nothing" }
 
 fn hello(name) {
   return "Hello, " ~ name ~ "!"
@@ -137,6 +151,14 @@ export function ExtensionsScreen() {
 		remember< Extension >( key, ( shown ) =>
 			withContents( answered, shown ?? null )
 		);
+		// A file somebody else saved meanwhile is in neither: the whole extension is read again.
+		if (
+			withContents( answered, open ).files?.some(
+				( file ) => file.content === null
+			)
+		) {
+			void reload( key );
+		}
 		remember< Extension[] >( extensionKeys.all, ( list ) =>
 			list?.map( ( item ) =>
 				item.id === answered.id ? withContents( answered, item ) : item
@@ -260,13 +282,15 @@ export function ExtensionsScreen() {
 							},
 							{
 								id: 'problem',
-								label: __( 'Last problem', 'orillacart' ),
+								label: __( 'Failed lately', 'orillacart' ),
 								render: ( row ) =>
-									row.last_problem === null ? (
+									row.failures.length === 0 ? (
 										'—'
 									) : (
 										<span className="oc-clamp">
-											{ row.last_problem }
+											{ row.failures
+												.map( failureName )
+												.join( ', ' ) }
 										</span>
 									),
 							},
@@ -277,6 +301,9 @@ export function ExtensionsScreen() {
 			{ extensions?.some( ( { needs } ) =>
 				needs.includes( 'browser:keep' )
 			) && <ShopperValuesSection onError={ setError } /> }
+			{ extensions !== null && extensions.length > 0 && (
+				<FailureMailSection onError={ setError } />
+			) }
 		</Page>
 	);
 }
@@ -448,7 +475,7 @@ function ImportButton( {
 						{ sprintf(
 							/* translators: 1: the installed extension's name; 2: its id */
 							__(
-								'%1$s (%2$s) is installed, and this file has its id. Replacing it puts the file’s scripts and templates in its place: they get its settings, its records and its scheduled jobs. It keeps running its old files until you enable it again.',
+								'%1$s (%2$s) is installed, and this file has its id. Replacing it puts the file’s scripts and templates in its place: they get its settings, its records and its scheduled jobs. It keeps running its old files, with its translations, until you enable it again: those of the file come with it then.',
 								'orillacart'
 							),
 							asking.installed.name,
@@ -511,7 +538,7 @@ function ExtensionEditor( {
 	const [ busy, setBusy ] = useState( false );
 	const [ newPath, setNewPath ] = useState( '' );
 	const [ previewing, setPreviewing ] = useState( false );
-	const [ granting, setGranting ] = useState< string[] | null >( null );
+	const [ granting, setGranting ] = useState( false );
 	const [ removing, setRemoving ] = useState( false );
 	const [ debugging, setDebugging ] = useState< Recording | null >( null );
 	// Counts the recordings made here, so the list reads them again.
@@ -575,6 +602,13 @@ function ExtensionEditor( {
 			return false;
 		} finally {
 			setBusy( false );
+		}
+	};
+
+	/** Asks for the yes to what the shop has now: it may have changed since this screen read it. */
+	const askToEnable = async () => {
+		if ( await act( fetchExtension( extension.id ) ) ) {
+			setGranting( true );
 		}
 	};
 
@@ -678,12 +712,12 @@ function ExtensionEditor( {
 					) : (
 						<Button
 							variant="primary"
-							onClick={ () => setGranting( extension.needs ) }
+							onClick={ () => void askToEnable() }
 							disabled={
 								busy || ( extension.findings ?? [] ).length > 0
 							}
 						>
-							{ extension.stale || extension.state === 'stopped'
+							{ extension.stale
 								? __( 'Enable again', 'orillacart' )
 								: __( 'Enable', 'orillacart' ) }
 						</Button>
@@ -691,7 +725,7 @@ function ExtensionEditor( {
 					{ extension.state === 'enabled' && extension.stale && (
 						<Button
 							variant="primary"
-							onClick={ () => setGranting( extension.needs ) }
+							onClick={ () => void askToEnable() }
 							disabled={ busy }
 						>
 							{ __( 'Enable the new files', 'orillacart' ) }
@@ -728,28 +762,31 @@ function ExtensionEditor( {
 					) }
 				</Notice>
 			) }
-			{ extension.last_problem && (
-				<Notice
-					status={
-						extension.state === 'stopped' ? 'error' : 'warning'
-					}
-					isDismissible={ false }
-				>
-					{ extension.state === 'stopped'
-						? sprintf(
-								/* translators: 1: how many times, 2: the problem */
-								__(
-									'Stopped after failing %1$d times in a row: %2$s',
+			{ extension.failures.length > 0 && (
+				<Notice status="warning" isDismissible={ false }>
+					<p>
+						{ may( 'orillacart_extensions' )
+							? __(
+									'These functions failed in the last week. The extension stays enabled; its recent runs below say why they failed. Enabling it again clears this list.',
 									'orillacart'
-								),
-								extension.failures,
-								extension.last_problem
-							)
-						: sprintf(
-								/* translators: %s: the problem */
-								__( 'Last problem: %s', 'orillacart' ),
-								extension.last_problem
-							) }
+								)
+							: __(
+									'These functions failed in the last week. The extension stays enabled. Someone who may change extensions can see why.',
+									'orillacart'
+								) }
+					</p>
+					<ul>
+						{ extension.failures.map( ( failure ) => (
+							<li key={ failure.what }>
+								{ sprintf(
+									/* translators: 1: a function of the extension, such as "on order_paid"; 2: a date and time */
+									__( '%1$s, last on %2$s', 'orillacart' ),
+									failureName( failure ),
+									new Date( failure.last_at ).toLocaleString()
+								) }
+							</li>
+						) ) }
+					</ul>
 				</Notice>
 			) }
 
@@ -950,14 +987,14 @@ function ExtensionEditor( {
 					onClose={ () => setPreviewing( false ) }
 				/>
 			) }
-			{ granting !== null && (
+			{ granting && (
 				<GrantDialog
 					extension={ extension }
-					onClose={ () => setGranting( null ) }
-					onGrant={ ( grant ) => {
-						setGranting( null );
+					onClose={ () => setGranting( false ) }
+					onGrant={ () => {
+						setGranting( false );
 						void act(
-							enableExtension( extension.id, grant ),
+							enableExtension( extension ),
 							__( 'Extension enabled.', 'orillacart' )
 						);
 					} }
@@ -1099,7 +1136,7 @@ function GrantDialog( {
 }: {
 	extension: Extension;
 	onClose: () => void;
-	onGrant: ( grant: string[] ) => void;
+	onGrant: () => void;
 } ) {
 	const [ agreed, setAgreed ] = useState( extension.needs.length === 0 );
 	const headers = extension.headers ?? [];
@@ -1162,7 +1199,7 @@ function GrantDialog( {
 				<Button
 					variant="primary"
 					disabled={ ! agreed }
-					onClick={ () => onGrant( extension.needs ) }
+					onClick={ onGrant }
 				>
 					{ __( 'Enable', 'orillacart' ) }
 				</Button>
@@ -1827,6 +1864,7 @@ const OUTCOME_TONES: Record< ExtensionRun[ 'outcome' ], Tone > = {
 	unavailable: 'warning',
 	error: 'danger',
 	stopped: 'danger',
+	browser: 'warning',
 };
 
 /**

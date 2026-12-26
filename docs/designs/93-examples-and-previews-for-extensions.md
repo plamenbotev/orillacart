@@ -110,7 +110,7 @@ manager granted, for enabled extensions and new files alike. It is the list of w
 shop's that does not say how it works in a test is refused. A test then passes or fails the same in every shop.
 
 What a run writes is rolled back. Mail, jobs and calls out are recorded, never made. A failed preview or test never
-counts towards stopping the extension that customers use, nor goes in its run log.
+is a failure of the extension that customers use, nor goes in its run log.
 
 ## The owner's Preview
 

@@ -11,14 +11,13 @@ use OrillaCart\Extension\Registry;
 use OrillaCart\Shared\Http\Security\RateLimiter;
 use OrillaCart\Tests\Fixtures\Extension\LimitsInMemory;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedFieldColumn;
-use OrillaCartExtensions\Packages\Application\CacheRoom;
 use OrillaCartExtensions\Packages\Application\Dto\ScriptResponse;
-use OrillaCartExtensions\Packages\Application\ExtensionCache;
 use OrillaCartExtensions\Packages\Application\ExtensionLimits;
 use OrillaCartExtensions\Packages\Application\FilesUnderTest;
 use OrillaCartExtensions\Packages\Application\Host\ExtensionFunctions;
 use OrillaCartExtensions\Packages\Application\Host\HourlyQuota;
 use OrillaCartExtensions\Packages\Application\Values;
+use OrillaCartExtensions\Packages\Application\WhoAsks;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\ShopFunctions;
 use OrillaCartExtensions\Scripting\Application\Compiler;
 use OrillaCartExtensions\Scripting\Application\Context;
@@ -40,7 +39,9 @@ use OrillaCartExtensions\Tests\Fixtures\Packages\ShopInTests;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\MarkupInMemory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use Symfony\Component\Clock\MockClock;
 
 /**
@@ -76,37 +77,6 @@ final class HostEdgesTest extends TestCase
         self::assertSame('YT8-', $context->call('base64.encode', ['a?>', true]));
         $this->expectExceptionMessage('for_urls is true or false, not "url"');
         $context->call('base64.encode', ['a?>', 'url']);
-    }
-
-    public function testAnExtensionsCacheHasABound(): void
-    {
-        $ledger = [];
-        for ($i = 0; $i < HostRules::CACHE_KEYS; ++$i) {
-            $ledger = CacheRoom::taken($ledger, 'k' . $i, 100, 2000, 1000);
-        }
-        self::assertCount(HostRules::CACHE_KEYS, $ledger);
-        // A key it keeps already is kept again, in the place of what it held.
-        self::assertSame([3000, 50], CacheRoom::taken($ledger, 'k7', 50, 3000, 1000)['k7']);
-        try {
-            CacheRoom::taken($ledger, 'one-more', 100, 2000, 1000);
-            self::fail('A key more than the most was kept.');
-        } catch (ScriptError $e) {
-            self::assertStringContainsString('keeps 1000 values already', $e->getMessage());
-        }
-        // What expired is no longer counted.
-        self::assertSame(['one-more' => [5000, 100]], CacheRoom::taken($ledger, 'one-more', 100, 5000, 2000));
-
-        $full = [];
-        for ($i = 0; $i < 128; ++$i) {
-            $full = CacheRoom::taken($full, 'big' . $i, HostRules::CACHE_BYTES, 2000, 1000);
-        }
-        try {
-            CacheRoom::taken($full, 'big-more', 1, 2000, 1000);
-            self::fail('A byte more than the most was kept.');
-        } catch (ScriptError $e) {
-            self::assertStringContainsString('may keep 8388608 in all', $e->getMessage());
-        }
-        self::assertSame(['a' => [5, 6]], CacheRoom::read(['a' => [5, 6], 'b' => 'x', 3 => [1, 2], 'c' => ['1', 2]]));
     }
 
     /** @return iterable<string, array{mixed, string}> */
@@ -162,7 +132,7 @@ final class HostEdgesTest extends TestCase
         });
         $registry = self::createStub(Registry::class);
         $registry->method('customers')->willReturn($customers);
-        $functions = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter)), static fn(): never => throw new \LogicException('Not in this test.'), new MockClock(), MarkupInMemory::with(), new FilesUnderTest(), ShopInTests::with());
+        $functions = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter), self::createStub(WhoAsks::class)), static fn(): never => throw new \LogicException('Not in this test.'), new MockClock(), MarkupInMemory::with(), new FilesUnderTest(), ShopInTests::with());
         $context = new Context(HostCatalog::of($functions->functions()), new Budget(), new Grant('crm', ['customers:read']));
 
         $found = (array) $context->call('shop.customers.search', [['words' => 'ada']]);
@@ -195,7 +165,7 @@ final class HostEdgesTest extends TestCase
         yield 'a gateway' => ['payment_gateway "pay" { fn start(session, settings) { return null } }', 'payment_gateway pay takes customers\' payments: ask for it with needs: { payments: take }'];
         yield 'a checkout field that checks' => ['checkout_field "vat" { label: "VAT", kind: text, section: billing fn check(answer, context) { return null } }', 'needs: { customers: read }'];
         yield 'the account slot' => ['slot "account_after" fn(arguments) { return "" }', 'needs: { customers: read }'];
-        yield 'a person erased' => ['on person_erased fn(event) { return null }', 'on person_erased is given the email of the person erased: ask for it with needs: { customers: read }'];
+        yield 'a person erased' => ["on person_erased fn(event) { return \"erased\" }\npersonal_data fn(person) { return [] }", 'on person_erased is given the email of the person erased: ask for it with needs: { customers: read }'];
         yield 'a person\'s data' => ['personal_data fn(person) { return [] }', 'personal_data is given the email and id of the person who asks for their data: ask for it with needs: { customers: read }'];
     }
 
@@ -209,6 +179,19 @@ final class HostEdgesTest extends TestCase
         ));
         self::assertStringContainsString($finding, $findings(''));
         self::assertSame('', $findings(', needs: { orders: read, customers: read, prices: change, payments: take }'));
+    }
+
+    /** What is forgotten of a person is also given to them; and one that keeps nothing has nothing to give. */
+    #[TestWith(['on person_erased fn(event) { return "erased" }', 'add personal_data fn(person)'])]
+    #[TestWith(["on person_erased fn() { return \"nothing\" }\npersonal_data fn(person) { return [] }", 'take the event and forget it'])]
+    #[TestWith(['on person_erased fn() { return "nothing" }', ''])]
+    public function testForgettingAPersonAndGivingTheirDataGoTogether(string $declarations, string $finding): void
+    {
+        $catalog = HostCatalog::of(new Builtins()->functions());
+        $needs = str_contains($declarations, 'event') || str_contains($declarations, 'person)') ? ', needs: { customers: read }' : '';
+        $findings = implode("\n", array_map(static fn(Finding $found): string => $found->message, new Scripts(new Compiler($catalog, new ExtensionDeclarations()), $catalog, new InMemoryScriptStore())->compile("extension \"x\" { name: \"X\"{$needs} }\n{$declarations}\n", 'people_' . md5($declarations))->findings));
+
+        $finding === '' ? self::assertSame('', $findings) : self::assertStringContainsString($finding, $findings);
     }
 
     public function testAHandlerGivenNoOneAsksForNothing(): void
@@ -251,7 +234,7 @@ final class HostEdgesTest extends TestCase
                 ++$this->lines;
             }
         };
-        $functions = new ExtensionFunctions(self::createStub(ExtensionCache::class), $logger, static fn(): never => throw new \LogicException('Not in this test.'));
+        $functions = new ExtensionFunctions($logger, static fn(): never => throw new \LogicException('Not in this test.'));
         $context = new Context(HostCatalog::of($functions->functions()), new Budget(), new Grant('crm', []));
         for ($line = 0; $line < 60; ++$line) {
             $context->call('log.error', ['line ' . $line]);
@@ -260,6 +243,17 @@ final class HostEdgesTest extends TestCase
         self::assertCount(21, $context->log());
         self::assertSame('40 more lines were logged and not kept: a run keeps 20 of log.info and 20 of log.warn and log.error.', $context->log()[20]['message']);
         self::assertSame(21, $logger->lines, 'a loop that logs does not fill the shop\'s log: the 20 kept, and once that there were more');
+    }
+
+    /** A renewed token logged before it was saved: known only then, and gone from the line all the same. */
+    public function testASecretLearnedAfterItWasLoggedIsHiddenInTheLine(): void
+    {
+        $context = new Context(HostCatalog::of(new ExtensionFunctions(new NullLogger(), static fn(): never => throw new \LogicException('Not in this test.'))->functions()), new Budget(), new Grant('crm', []));
+        $context->call('log.info', [str_repeat('x', 495) . 'tok-renewed-1']);
+        $context->logged('warn', 'got tok-renewed-1');
+        $context->grant->secrets->learn('tok-renewed-1');
+
+        self::assertSame([str_repeat('x', 495) . '•••', 'got •••'], array_column($context->log(), 'message'));
     }
 
     public function testWhatARunToldAboutDoesNotPushOutWhatWentWrong(): void
@@ -273,7 +267,7 @@ final class HostEdgesTest extends TestCase
                 $this->lines[] = \is_string($context['message'] ?? null) ? $context['message'] : (string) $message;
             }
         };
-        $functions = new ExtensionFunctions(self::createStub(ExtensionCache::class), $logger, static fn(): never => throw new \LogicException('Not in this test.'));
+        $functions = new ExtensionFunctions($logger, static fn(): never => throw new \LogicException('Not in this test.'));
         $context = new Context(HostCatalog::of($functions->functions()), new Budget(), new Grant('crm', []));
         for ($line = 0; $line < 25; ++$line) {
             $context->call('log.info', ['synced item ' . $line]);

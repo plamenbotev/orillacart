@@ -60,6 +60,7 @@ final class ReadingRunsTest extends TestCase
         $package = new Package('shopx', 'Shop X', $at);
         $package->write('main.ocs', <<<'OCS'
             extension "shopx" { name: "Shop X", needs: { orders: [create], email: send } }
+            on person_erased fn() { return "nothing" }
             shipping_method "relay" {
               name: "Relay"
               fn quote(shipment, settings) {
@@ -67,7 +68,7 @@ final class ReadingRunsTest extends TestCase
                 return [shipping.rate("r", "Relay", money("1"))]
               }
             }
-            assistant_tool "sales_report" {
+            assistant_tool "shopx_sales_report" {
               title: "Sales report"
               description: "Reads a sales report"
               input: { to: text }

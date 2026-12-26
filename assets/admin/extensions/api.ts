@@ -6,20 +6,21 @@ import type { Recording } from './editor/replay';
 
 const BASE = '/orillacart/v1';
 
-export type ExtensionState = 'draft' | 'enabled' | 'disabled' | 'stopped';
+export type ExtensionState = 'draft' | 'enabled' | 'disabled';
 
 export interface ExtensionFile {
 	path: string;
 	/**
 	 * Null in an answer that leaves it out (a save answers with the file saved only; a check, a delete or a
-	 * settings save with none): as it was when last read. withContents() fills it in.
+	 * settings save with none): as it was when last read. withContents() fills it in where the file is the same.
 	 */
 	content: string | null;
 	updated_at: string;
 }
 
 /**
- * The extension as answered, with each file's content left out taken from the copy read before.
+ * The extension as answered, with each file's content left out taken from the copy read before; one that somebody
+ * else saved since stays left out, as the old text is not what the shop has.
  *
  * @param next   The extension as answered.
  * @param before The extension as read before, or null.
@@ -33,17 +34,32 @@ export function withContents(
 	}
 	const known = new Map(
 		( before?.id === next.id ? ( before.files ?? [] ) : [] ).map(
-			( file ) => [ file.path, file.content ]
+			( file ) => [ `${ file.path } ${ file.updated_at }`, file.content ]
 		)
 	);
 	return {
 		...next,
 		files: next.files.map( ( file ) =>
 			file.content === null
-				? { ...file, content: known.get( file.path ) ?? null }
+				? {
+						...file,
+						content:
+							known.get(
+								`${ file.path } ${ file.updated_at }`
+							) ?? null,
+					}
 				: file
 		),
 	};
+}
+
+/** A function that failed: how often (counted once a minute at most) and when. */
+export interface Failure {
+	/** In the script's words, `on order_paid`; `start` when the extension could not start. */
+	what: string;
+	times: number;
+	first_at: string;
+	last_at: string;
 }
 
 export interface ExtensionVersion {
@@ -58,7 +74,7 @@ export interface ExtensionVersion {
 export interface ExtensionRun {
 	at: string;
 	what: string;
-	outcome: 'ok' | 'refused' | 'unavailable' | 'error' | 'stopped';
+	outcome: 'ok' | 'refused' | 'unavailable' | 'error' | 'stopped' | 'browser';
 	message: string | null;
 	used: Record< string, number >;
 	/** What the script logged with log.info, log.warn and log.error. */
@@ -92,11 +108,13 @@ export interface Extension {
 	hosts?: string[] | null;
 	/** The headers of a request it reads besides the usual ones, to check who sent it. */
 	headers?: string[] | null;
-	failures: number;
-	last_problem: string | null;
+	/** Which of its functions failed in the last week; why is in its runs. */
+	failures: Failure[];
 	created_at: string;
 	updated_at: string;
 	files: ExtensionFile[] | null;
+	/** Names the files as they are here: an enable says it was these that were shown. Null in the list. */
+	files_digest?: string | null;
 	settings: ExtensionSetting[] | null;
 	findings: string[] | null;
 	/** The routes the scripts declare, when they compile; the editor completes their paths. */
@@ -213,8 +231,22 @@ export const saveShopperValues = ( keep: ShopperValues ) =>
 		data: { keep },
 	} );
 
+const FAILURE_MAIL = `${ BASE }/addons/extensions/failure-mail`;
+
+export const fetchFailureMail = () =>
+	apiFetch< { send: boolean } >( { path: FAILURE_MAIL } );
+
+export const saveFailureMail = ( send: boolean ) =>
+	apiFetch< { send: boolean } >( {
+		path: FAILURE_MAIL,
+		method: 'PUT',
+		data: { send },
+	} );
+
 export const fetchExtension = ( id: string ) =>
-	apiFetch< Extension >( { path: `${ BASE }/addons/extensions/${ id }` } );
+	apiFetch< Extension >( {
+		path: `${ BASE }/addons/extensions/${ encodeURIComponent( id ) }`,
+	} );
 
 export const installExtension = (
 	id: string,
@@ -229,7 +261,7 @@ export const installExtension = (
 
 export const writeFile = ( id: string, path: string, content: string ) =>
 	apiFetch< Extension >( {
-		path: `${ BASE }/addons/extensions/${ id }/files/${ encodeURIComponent( path ) }`,
+		path: `${ BASE }/addons/extensions/${ encodeURIComponent( id ) }/files/${ encodeURIComponent( path ) }`,
 		method: 'PUT',
 		data: { content },
 	} );
@@ -243,7 +275,7 @@ export const writeFile = ( id: string, path: string, content: string ) =>
  */
 export const createFile = ( id: string, path: string ) =>
 	apiFetch< Extension >( {
-		path: `${ BASE }/addons/extensions/${ id }/files/${ encodeURIComponent( path ) }`,
+		path: `${ BASE }/addons/extensions/${ encodeURIComponent( id ) }/files/${ encodeURIComponent( path ) }`,
 		method: 'PUT',
 		data: { content: '', new: true },
 	} );
@@ -254,6 +286,7 @@ export const createFile = ( id: string, path: string ) =>
  */
 export const extensionKeys = {
 	shopperValues: [ 'extension-shopper-values' ] as const,
+	failureMail: [ 'extension-failure-mail' ] as const,
 	all: [ 'extensions' ] as const,
 	/**
 	 * One extension with its files' contents, as its editor shows it.
@@ -325,7 +358,7 @@ export interface PreviewAsked {
 
 export const fetchViews = ( id: string ) =>
 	apiFetch< PreviewableViews >( {
-		path: `${ BASE }/addons/extensions/${ id }/views`,
+		path: `${ BASE }/addons/extensions/${ encodeURIComponent( id ) }/views`,
 	} );
 
 /**
@@ -336,7 +369,7 @@ export const fetchViews = ( id: string ) =>
  */
 export const previewPage = ( id: string, asked: PreviewAsked ) =>
 	apiFetch< { document: string; view: { html: string; data: unknown } } >( {
-		path: `${ BASE }/addons/extensions/${ id }/preview-page`,
+		path: `${ BASE }/addons/extensions/${ encodeURIComponent( id ) }/preview-page`,
 		method: 'POST',
 		data: {
 			kind: asked.kind,
@@ -352,7 +385,7 @@ export const previewPage = ( id: string, asked: PreviewAsked ) =>
 
 export const deleteFile = ( id: string, path: string ) =>
 	apiFetch< Extension >( {
-		path: `${ BASE }/addons/extensions/${ id }/files/${ encodeURIComponent( path ) }`,
+		path: `${ BASE }/addons/extensions/${ encodeURIComponent( id ) }/files/${ encodeURIComponent( path ) }`,
 		method: 'DELETE',
 	} );
 
@@ -378,26 +411,31 @@ export const checkFiles = ( files: Record< string, string >, id?: string ) =>
 
 export const checkExtension = ( id: string ) =>
 	apiFetch< Extension >( {
-		path: `${ BASE }/addons/extensions/${ id }/check`,
+		path: `${ BASE }/addons/extensions/${ encodeURIComponent( id ) }/check`,
 		method: 'POST',
 	} );
 
-export const enableExtension = ( id: string, grant: string[] ) =>
+/**
+ * Enables an extension with the files it was shown with: the shop refuses where one changed since.
+ *
+ * @param shown The extension as it was shown to whoever says yes.
+ */
+export const enableExtension = ( shown: Extension ) =>
 	apiFetch< Extension >( {
-		path: `${ BASE }/addons/extensions/${ id }/enable`,
+		path: `${ BASE }/addons/extensions/${ encodeURIComponent( shown.id ) }/enable`,
 		method: 'POST',
-		data: { grant },
+		data: { files_digest: shown.files_digest, grant: shown.needs },
 	} );
 
 export const disableExtension = ( id: string ) =>
 	apiFetch< Extension >( {
-		path: `${ BASE }/addons/extensions/${ id }/disable`,
+		path: `${ BASE }/addons/extensions/${ encodeURIComponent( id ) }/disable`,
 		method: 'POST',
 	} );
 
 export const uninstallExtension = ( id: string ) =>
 	apiFetch< void >( {
-		path: `${ BASE }/addons/extensions/${ id }`,
+		path: `${ BASE }/addons/extensions/${ encodeURIComponent( id ) }`,
 		method: 'DELETE',
 	} );
 
@@ -406,7 +444,7 @@ export const saveSettings = (
 	settings: Record< string, string | boolean >
 ) =>
 	apiFetch< Extension >( {
-		path: `${ BASE }/addons/extensions/${ id }/settings`,
+		path: `${ BASE }/addons/extensions/${ encodeURIComponent( id ) }/settings`,
 		method: 'PUT',
 		data: { settings },
 	} );
@@ -426,7 +464,7 @@ export const runFunction = (
 	debug = false
 ) =>
 	apiFetch< RunResult >( {
-		path: `${ BASE }/addons/extensions/${ id }/run`,
+		path: `${ BASE }/addons/extensions/${ encodeURIComponent( id ) }/run`,
 		method: 'POST',
 		data: debug
 			? { function: fn, arguments: args, debug: true }
@@ -446,7 +484,7 @@ export const runTests = (
 	debug?: string
 ) =>
 	apiFetch< { tests: TestResult[] } >( {
-		path: `${ BASE }/addons/extensions/${ id }/test`,
+		path: `${ BASE }/addons/extensions/${ encodeURIComponent( id ) }/test`,
 		method: 'POST',
 		data: {
 			...( files ? { files } : {} ),
@@ -461,7 +499,7 @@ export const runTests = (
  */
 export const fetchRecordings = ( id: string ) =>
 	apiFetch< { recordings: RecordingSummary[]; capture: Capture | null } >( {
-		path: `${ BASE }/addons/extensions/${ id }/recordings`,
+		path: `${ BASE }/addons/extensions/${ encodeURIComponent( id ) }/recordings`,
 	} );
 
 /**
@@ -472,12 +510,12 @@ export const fetchRecordings = ( id: string ) =>
  */
 export const fetchRecording = ( id: string, recording: number ) =>
 	apiFetch< KeptRecording >( {
-		path: `${ BASE }/addons/extensions/${ id }/recordings/${ recording }`,
+		path: `${ BASE }/addons/extensions/${ encodeURIComponent( id ) }/recordings/${ recording }`,
 	} );
 
 export const deleteRecording = ( id: string, recording: number ) =>
 	apiFetch< { deleted: boolean } >( {
-		path: `${ BASE }/addons/extensions/${ id }/recordings/${ recording }`,
+		path: `${ BASE }/addons/extensions/${ encodeURIComponent( id ) }/recordings/${ recording }`,
 		method: 'DELETE',
 	} );
 
@@ -495,7 +533,7 @@ export const startCapture = (
 	capture: { what?: string; runs: number; minutes: number }
 ) =>
 	apiFetch< { capture: Capture | null } >( {
-		path: `${ BASE }/addons/extensions/${ id }/capture`,
+		path: `${ BASE }/addons/extensions/${ encodeURIComponent( id ) }/capture`,
 		method: 'POST',
 		data: capture.what
 			? capture
@@ -504,18 +542,18 @@ export const startCapture = (
 
 export const stopCapture = ( id: string ) =>
 	apiFetch< { capture: null } >( {
-		path: `${ BASE }/addons/extensions/${ id }/capture`,
+		path: `${ BASE }/addons/extensions/${ encodeURIComponent( id ) }/capture`,
 		method: 'DELETE',
 	} );
 
 export const fetchVersions = ( id: string ) =>
 	apiFetch< { versions: ExtensionVersion[] } >( {
-		path: `${ BASE }/addons/extensions/${ id }/versions`,
+		path: `${ BASE }/addons/extensions/${ encodeURIComponent( id ) }/versions`,
 	} );
 
 export const restoreVersion = ( id: string, number: number ) =>
 	apiFetch< Extension >( {
-		path: `${ BASE }/addons/extensions/${ id }/versions/${ number }/restore`,
+		path: `${ BASE }/addons/extensions/${ encodeURIComponent( id ) }/versions/${ number }/restore`,
 		method: 'POST',
 	} );
 
@@ -530,7 +568,7 @@ export type ExtensionWords = Words< ExtensionWord >;
 
 export const fetchTranslations = ( id: string ) =>
 	apiFetch< ExtensionWords >( {
-		path: `${ BASE }/addons/extensions/${ id }/translations`,
+		path: `${ BASE }/addons/extensions/${ encodeURIComponent( id ) }/translations`,
 	} );
 
 /**
@@ -544,14 +582,14 @@ export const saveTranslations = (
 	translations: WordTranslations
 ) =>
 	apiFetch< ExtensionWords >( {
-		path: `${ BASE }/addons/extensions/${ id }/translations`,
+		path: `${ BASE }/addons/extensions/${ encodeURIComponent( id ) }/translations`,
 		method: 'PUT',
 		data: { translations },
 	} );
 
 export const fetchRuns = ( id: string ) =>
 	apiFetch< { runs: ExtensionRun[] } >( {
-		path: `${ BASE }/addons/extensions/${ id }/runs`,
+		path: `${ BASE }/addons/extensions/${ encodeURIComponent( id ) }/runs`,
 	} );
 
 /** The installed extension an import replaces, when the manager chose to, and whether its secrets stay. */
@@ -562,10 +600,10 @@ export interface Replacing {
 
 const importPath = ( kind: 'import' | 'upload', replacing?: Replacing ) =>
 	replacing
-		? `${ BASE }/addons/extensions/${ replacing.id }/${ kind }${
+		? `${ BASE }/addons/extensions/${ encodeURIComponent( replacing.id ) }/${ kind }${
 				replacing.keepSecrets ? '?keep_secrets=1' : ''
 			}`
-		: `${ BASE }/addons/extensions/${ kind }`;
+		: `${ BASE }/addons/extensions/${ encodeURIComponent( kind ) }`;
 
 /**
  * Puts an exported extension in place: a new one, or the installed one the manager chose to replace.
@@ -626,7 +664,7 @@ export const installedExtension = (
  */
 export const fetchArchive = ( id: string ) =>
 	apiFetch< { filename: string; content: string; mime_type: string } >( {
-		path: `${ BASE }/addons/extensions/${ id }/archive`,
+		path: `${ BASE }/addons/extensions/${ encodeURIComponent( id ) }/archive`,
 	} );
 
 export const fetchReference = () =>

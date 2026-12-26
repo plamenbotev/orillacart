@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace OrillaCart\Platform\WordPress\Extensions;
 
 use OrillaCart\Customers\Application\Accounts;
+use OrillaCart\Extension\Privacy\ErasesFirst;
 use OrillaCart\Extension\Privacy\HoldsPersonalData;
+use OrillaCart\Shared\Privacy\AskedBeforeErasing;
 use OrillaCart\Shared\Privacy\ErasesPersonalData;
 
 /**
@@ -13,9 +15,29 @@ use OrillaCart\Shared\Privacy\ErasesPersonalData;
  * so one that fails undoes all of that page and it starts again from the same orders. Were the shop's part kept, its
  * orders would no longer be found by the person, and the add-on's never erased.
  */
-final readonly class AddOnErasures implements ErasesPersonalData
+final readonly class AddOnErasures implements ErasesPersonalData, AskedBeforeErasing
 {
     public function __construct(private AddOnHolders $holders, private Accounts $accounts) {}
+
+    public function eraseFirst(string $email): void
+    {
+        $customerId = $this->accounts->idOf($email);
+        $failed = null;
+        // Each has its turn, so that one that fails keeps no other from forgetting.
+        foreach ($this->holders->all(AddOnPrivacyFailed::erasing(...)) as $holder) {
+            if (!$holder instanceof ErasesFirst) {
+                continue;
+            }
+            try {
+                $this->holders->ask($holder->id(), static fn() => $holder->eraseFirst($email, $customerId), AddOnPrivacyFailed::erasing(...));
+            } catch (AddOnPrivacyFailed $e) {
+                $failed ??= $e;
+            }
+        }
+        if ($failed !== null) {
+            throw $failed;
+        }
+    }
 
     public function erasedPerson(string $email): void
     {

@@ -7,7 +7,7 @@ namespace OrillaCartExtensions\Packages\Application;
 /**
  * Whether an extension's own tests are running now (design 69): each runs in a transaction rolled back after it,
  * and what fails in one belongs to the test's report. A handler failing in a test is not the live extension
- * failing: it does not count towards stopping it, nor goes in its run log (PLAN 1144). Those are counted once the
+ * failing: it is not listed among its failures, nor in its run log (PLAN 1144). Those are counted once the
  * work around a run ends, kept or rolled back, which for a test is after its own rollback; so a test run says so
  * here, where the counting looks.
  *

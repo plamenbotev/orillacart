@@ -65,6 +65,8 @@ final class RouteToolsTest extends TestCase
 
     /** OrillaCart Extensions' routes that are no tool, and why. */
     private const array NO_TOOL = [
+        'GET /addons/extensions/failure-mail' => 'the owner\'s choice of the mail they get, shown where it is made: on the Extensions screen',
+        'PUT /addons/extensions/failure-mail' => 'the owner\'s choice of the mail they get, which no assistant switches off for them',
         'GET /addons/extensions/shopper-values' => 'the owner\'s choice on visitors\' privacy, shown where it is made: on the Extensions screen',
         'PUT /addons/extensions/shopper-values' => 'the owner\'s choice on visitors\' privacy, which no assistant makes for them',
         'GET /addons/extensions/{id}/recordings/{recording}' => 'every step of a run with its variables, for a debugger to step through: the assistant reads it summed up with extensions_debug',

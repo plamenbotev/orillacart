@@ -283,6 +283,22 @@ final class CheckoutRestTest extends RestTestCase
         }
     }
 
+    /** The address has a code of other letters percent-encoded: six characters for each Cyrillic one. */
+    public function testACodeInAnyLettersIsTakenOutAgain(): void
+    {
+        $code = 'ПРОЛЕТНО-НАМАЛЕНИЕ-ЗА-ВСИЧКИ-2026';
+        $this->actAs('administrator');
+        self::assertSame(201, $this->request('POST', '/coupons', ['code' => $code, 'kind' => 'percent', 'amount' => '10'], nonce: true)->get_status());
+        wp_set_current_user(0);
+        $this->keepCookie($this->request('POST', '/cart/items', ['product_id' => $this->product, 'quantity' => 1], nonce: true));
+        $applied = $this->data($this->request('POST', '/cart/coupons', ['code' => $code], nonce: true));
+        self::assertCount(1, $this->rows($applied['coupons']));
+
+        $removed = $this->request('DELETE', '/cart/coupons/' . rawurlencode($code), nonce: true);
+        self::assertSame(200, $removed->get_status(), (string) wp_json_encode($removed->get_data()));
+        self::assertSame([], $this->data($removed)['coupons']);
+    }
+
     public function testAVisitorUsesACouponAndTheOrderKeepsIt(): void
     {
         $this->actAs('administrator');

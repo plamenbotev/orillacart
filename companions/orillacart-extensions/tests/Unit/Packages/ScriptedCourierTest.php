@@ -12,6 +12,9 @@ use OrillaCart\Extension\Shipping\ShipmentRefused;
 use OrillaCart\Extension\Shipping\ShipmentRequest;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedCourier;
+use OrillaCartExtensions\Packages\Application\ExtensionCache;
+use OrillaCartExtensions\Packages\Application\Host\CacheFunctions;
+use OrillaCartExtensions\Packages\Application\Host\ExtensionFunctions;
 use OrillaCartExtensions\Packages\Application\Host\ShippingFunctions;
 use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Application\ScriptRunner;
@@ -24,6 +27,7 @@ use OrillaCartExtensions\Scripting\Application\Dto\Grant;
 use OrillaCartExtensions\Scripting\Application\Host\Builtins;
 use OrillaCartExtensions\Scripting\Application\HostCatalog;
 use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryRunLog;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\ShopTargets;
 use PHPUnit\Framework\TestCase;
@@ -41,14 +45,23 @@ final class ScriptedCourierTest extends TestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "couriers" { name: "Couriers", needs: { } }
+        on person_erased fn() { return "nothing" }
         shipping_method "relay" {
           name: "Relay"
+          settings {
+            api_key: secret { label: "API key" }
+            depot: text { label: "Depot" }
+          }
           fn quote(shipment, settings) { return [] }
           fn create_shipment(request, settings) {
             if request.postcode == "0000" { fail refused("We do not deliver there.") }
             if request.postcode == "9999" { fail unavailable("The courier timed out.") }
             if request.postcode == "1111" { return 1 / 0 }
             if request.postcode == "2222" { return "booked" }
+            if request.postcode == "3333" {
+              log.info("from " ~ settings.depot ~ " with " ~ settings.api_key)
+              fail unavailable("No answer to " ~ settings.api_key ~ ".")
+            }
             return shipping.booked("R-" ~ request.reference)
           }
         }
@@ -76,6 +89,22 @@ final class ScriptedCourierTest extends TestCase
         }
     }
 
+    /** What the shop keeps for a courier is not among the extension's own settings, and as secret as they are. */
+    public function testASecretOfTheCouriersIsHiddenInWhatItsRunLeaves(): void
+    {
+        $runs = new InMemoryRunLog();
+        try {
+            $this->courier($runs)->createShipment($this->request('3333'), new Settings(['api_key' => 'courier-key-1', 'depot' => 'Sofia-West']));
+            self::fail('it fails with its key');
+        } catch (ProviderUnavailable $e) {
+            self::assertStringContainsString('No answer to •••.', $e->getMessage());
+        }
+
+        $kept = $runs->recent('couriers')[0];
+        self::assertSame('No answer to •••.', $kept->message());
+        self::assertSame([['level' => 'info', 'message' => 'from Sofia-West with •••']], $kept->used()['log'] ?? null);
+    }
+
     /** The courier has booked by now: a link nobody agreed to goes, and the number stays. */
     public function testATrackingLinkIsOfTheShopOrOfASiteAgreedTo(): void
     {
@@ -96,6 +125,9 @@ final class ScriptedCourierTest extends TestCase
             self::assertNull($link($gone), $gone);
         }
         self::assertSame(0, $quiet);
+        // A browser reads the backslash as a slash, and would open evil.example: the address goes as it was checked.
+        self::assertSame('https://evil.example@shop.example/t', $link('https://evil.example\\@shop.example/t'));
+        self::assertNull($link('https://evil.example\\@track.post.example/t'));
         self::assertStringContainsString('The tracking link is left out: https://evil.example/login', implode('', array_column($context->log(), 'message')));
     }
 
@@ -104,9 +136,9 @@ final class ScriptedCourierTest extends TestCase
         return new ShipmentRequest('100', 'economy', 'Ada', '+359', 'ada@example.com', '1 Street', 'Sofia', $postcode, 'BG', null, null, new Shipment('BG', null, $postcode, [], '40.00', 'EUR', 'kg', 'cm'), null, '40.00');
     }
 
-    private function courier(): ScriptedCourier
+    private function courier(?InMemoryRunLog $runs = null): ScriptedCourier
     {
-        $catalog = HostCatalog::of([...new Builtins()->functions(), ...new ShippingFunctions(new ShopTargets())->functions()]);
+        $catalog = HostCatalog::of([...new Builtins()->functions(), ...new CacheFunctions(self::createStub(ExtensionCache::class))->functions(), ...new ExtensionFunctions(new NullLogger(), static fn(): never => throw new \LogicException('Not in this test.'))->functions(), ...new ShippingFunctions(new ShopTargets())->functions()]);
         $at = new \DateTimeImmutable('2026-12-20');
         $package = new Package('couriers', 'Couriers', $at);
         $package->write('main.ocs', self::SCRIPT, $at);
@@ -136,7 +168,7 @@ final class ScriptedCourierTest extends TestCase
         $transactions = new ImmediateTransactions();
         $scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
         $service = new PackageService($repo, $scripts, new MockClock('2026-12-20 12:00:00'), new NullLogger(), $transactions);
-        $runner = new ScriptRunner($scripts, $service, new NullLogger(), $transactions, new \Symfony\Component\Clock\NativeClock());
+        $runner = new ScriptRunner($scripts, $service, new NullLogger(), $transactions, new \Symfony\Component\Clock\NativeClock(), $runs);
         $loaded = array_values($service->loaded())[0];
         foreach ($loaded->manifest->all() as $declared) {
             if ($declared['kind'] === 'shipping_method') {

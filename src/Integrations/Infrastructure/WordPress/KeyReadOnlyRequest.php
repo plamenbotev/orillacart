@@ -16,4 +16,9 @@ final readonly class KeyReadOnlyRequest implements ReadOnlyRequest
     {
         return $this->request->key?->scope === ApiKeyScope::Read;
     }
+
+    public function byKey(): bool
+    {
+        return $this->request->key !== null;
+    }
 }

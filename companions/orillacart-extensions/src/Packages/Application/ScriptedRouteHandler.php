@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Limit\Limits;
+use OrillaCartExtensions\Packages\Application\Dto\RunTerms;
 use OrillaCartExtensions\Packages\Application\Dto\ScriptResponse;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
-use OrillaCartExtensions\Packages\Domain\PackageState;
 use OrillaCartExtensions\Scripting\Application\RequestHeaders;
 use OrillaCartExtensions\Scripting\Application\Scripts;
 use OrillaCartExtensions\Scripting\Domain\LimitReached;
@@ -23,6 +23,13 @@ use OrillaCartExtensions\Scripting\Domain\Refusal;
  */
 final readonly class ScriptedRouteHandler
 {
+    /**
+     * What a visitor or a customer hears of a run that ended as unavailable. Its own words name the server that did not
+     * answer, at times with its address: they are in the run's log, for the manager. A script that has something to
+     * tell them answers it (`respond.error(503, …)`).
+     */
+    private const string LATER = 'This is not available right now. Try again in a moment.';
+
     public function __construct(private ScriptedRoutes $routes, private ScriptRunner $runner, private ?Limits $limits = null) {}
 
     /**
@@ -39,10 +46,6 @@ final readonly class ScriptedRouteHandler
             return new ScriptResponse(ScriptResponse::ERROR, 404, message: 'No extension answers here.');
         }
         [$loaded, $declaration] = $found;
-        // Asked of the row, not of the list the routes were registered from: it may have stopped since.
-        if ($this->routes->stopped($loaded->slug)) {
-            return new ScriptResponse(ScriptResponse::ERROR, 503, message: \sprintf('The extension "%s" is stopped after failing; a manager enables it again.', $loaded->name));
-        }
         $spending = null;
         if ($caller !== null && ScriptedRoutes::who($declaration) === 'public') {
             $count = fn() => $this->count($loaded->slug, $method . ' ' . $path, ScriptedRoutes::limitOf($declaration), $caller);
@@ -61,22 +64,18 @@ final readonly class ScriptedRouteHandler
             }
         }
         try {
-            $answer = $this->runner->run($loaded, (string) $declaration['handler'], [$request], $spending, $onlyReads);
+            // A map or a value: JSON, as the common case needs no respond.json().
+            return $this->runner->run($loaded, (string) $declaration['handler'], [$request], static fn(mixed $answer): ScriptResponse => $answer instanceof ScriptResponse ? $answer : ScriptResponse::json(Ops::plain($answer)), new RunTerms($spending, $onlyReads));
         } catch (HandlerFailed $e) {
             if (\is_array($e->data) && ($e->data['too_many'] ?? false) === true) {
                 throw self::tooMany($e->data['retry_after'] ?? 60);
             }
             return match ($e->kind) {
                 HandlerFailed::REFUSED => new ScriptResponse(ScriptResponse::ERROR, 400, message: $e->getMessage()),
-                HandlerFailed::UNAVAILABLE => new ScriptResponse(ScriptResponse::ERROR, 503, message: $e->getMessage()),
+                HandlerFailed::UNAVAILABLE => new ScriptResponse(ScriptResponse::ERROR, 503, message: $caller === null || ScriptedRoutes::who($declaration) === 'manager' ? $e->getMessage() : self::LATER),
                 default => new ScriptResponse(ScriptResponse::ERROR, 500, message: 'The extension failed; the shop logged it.'),
             };
         }
-        if ($answer instanceof ScriptResponse) {
-            return $answer;
-        }
-        // A map or a value: JSON, as the common case needs no respond.json().
-        return ScriptResponse::json(Ops::plain($answer));
     }
 
     /**
@@ -93,9 +92,9 @@ final readonly class ScriptedRouteHandler
 
     /**
      * How long a visitor's answer from the route is kept, and what it depends on besides the request: the
-     * extension's build and settings. Null for a route that keeps none (not public, not GET, or no `cache`).
+     * extension, its build and its settings. Null for a route that keeps none (not public, not GET, or no `cache`).
      *
-     * @return array{int, string}|null seconds, and the extension's part of the key
+     * @return array{int, string, string}|null seconds, the extension, and its build and settings
      */
     public function cached(string $method, string $path): ?array
     {
@@ -106,7 +105,7 @@ final readonly class ScriptedRouteHandler
         [$loaded, $declaration] = $found;
         $seconds = ScriptedRoutes::cacheOf($declaration);
 
-        return $seconds === 0 || $loaded->state !== PackageState::Enabled ? null : [$seconds, $loaded->slug . '|' . md5(Scripts::checksum($loaded->package->runningSource()) . '|' . serialize($loaded->package->settings()))];
+        return $seconds === 0 ? null : [$seconds, $loaded->slug, hash('sha256', Scripts::checksum($loaded->package->runningSource()) . '|' . serialize($loaded->package->settings()))];
     }
 
     /**

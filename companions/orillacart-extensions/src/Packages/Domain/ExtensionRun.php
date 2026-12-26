@@ -12,6 +12,8 @@ final readonly class ExtensionRun
     public const string UNAVAILABLE = 'unavailable';
     public const string ERROR = 'error';
     public const string STOPPED = 'stopped';
+    /** What a visitor's browser said went wrong in a script of the extension's: no run, but told with them. */
+    public const string BROWSER = 'browser';
     public const int MAX_WHAT_LENGTH = 120;
 
     /**

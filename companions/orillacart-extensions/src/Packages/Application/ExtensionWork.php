@@ -12,7 +12,6 @@ use OrillaCart\Extension\Background\Jobs;
 use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
 use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
-use OrillaCartExtensions\Packages\Domain\PackageState;
 use OrillaCartExtensions\Scripting\Domain\Ops;
 use Psr\Clock\ClockInterface;
 
@@ -28,8 +27,6 @@ final readonly class ExtensionWork
 {
     /** Runs a handler. */
     public const string RUN = 'extensions_run';
-    /** Tells an extension that a person was erased: it holds their email, and is never kept as failed. */
-    public const string ERASED = 'extensions_tell_erased';
 
     public function __construct(private PackageService $packages, private ScriptRunner $runner, private Jobs $jobs, private ClockInterface $clock) {}
 
@@ -60,31 +57,34 @@ final readonly class ExtensionWork
     #[Job(self::RUN, shows: ['extension', 'what'])]
     public function run(string $extension, string $what, array $declared, array $arguments): void
     {
-        $loaded = array_find($this->packages->loaded(PackageState::Stopped), static fn(LoadedPackage $loaded): bool => $loaded->slug === $extension)
-            ?? throw new GiveUp(\sprintf('The extension "%s" is gone.', $extension));
+        $loaded = $this->loaded($extension) ?? throw new GiveUp(\sprintf('The extension "%s" is gone.', $extension));
+        // By its row: a worker reads the list of what runs once, and goes on for a while.
+        if (!$loaded->package->state()->runs()) {
+            throw new GiveUp(\sprintf('The extension "%s" is switched off.', $extension));
+        }
         $method = self::handlerOf($loaded->manifest, $declared)
             ?? throw new GiveUp(\sprintf('The extension "%s" no longer has the handler this job was for (%s): it was changed since the job was queued.', $extension, $what));
-        if ($loaded->package->state() === PackageState::Stopped) {
-            throw new GiveUp(\sprintf('The extension "%s" is stopped.', $extension));
-        }
-        try {
-            // Money a script packed for its job is money again, in its currency.
-            $this->runner->run($loaded, $method, array_map(Ops::unpack(...), array_values($arguments)));
-        } catch (HandlerFailed $e) {
-            throw $e->kind === HandlerFailed::UNAVAILABLE ? $e : new GiveUp($e->getMessage(), previous: $e);
-        }
+        $this->ran($loaded, $method, $what, $arguments);
     }
 
     /**
-     * However it fails, it is not kept: the shop's log says which extension was not told, without the email.
-     *
-     * @param array<mixed> $declared
      * @param array<mixed> $arguments
      */
-    #[Job(self::ERASED, shows: ['extension', 'what'], keepFailed: false)]
-    public function tellErased(string $extension, string $what, array $declared, array $arguments): void
+    private function ran(LoadedPackage $loaded, string $method, string $what, array $arguments): void
     {
-        $this->run($extension, $what, $declared, $arguments);
+        try {
+            // Money a script packed for its job is money again, in its currency.
+            $this->runner->run($loaded, $method, array_map(Ops::unpack(...), array_values($arguments)), static fn(mixed $answer): null => null);
+        } catch (HandlerFailed $e) {
+            // Who sees the shop's jobs may not see the extensions' runs, where the script's own words are.
+            $said = \sprintf('The extension "%s" failed (%s): its runs on the Extensions screen say why.', $loaded->slug, $what);
+            throw $e->kind === HandlerFailed::UNAVAILABLE ? new HandlerFailed(HandlerFailed::UNAVAILABLE, $said) : new GiveUp($said);
+        }
+    }
+
+    private function loaded(string $extension): ?LoadedPackage
+    {
+        return array_find($this->packages->loaded(), static fn(LoadedPackage $loaded): bool => $loaded->slug === $extension);
     }
 
     /** `every "daily" fn()`: the extensions' schedules that are due. When each last ran is kept on the extension. */

@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Unit\Checkout;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Checkout\Application\Dto\CreateOrder;
 use OrillaCart\Checkout\Application\Dto\EditedItem;
+use OrillaCart\Checkout\Application\Dto\EditOrderItems;
 use OrillaCart\Checkout\Application\Dto\QuoteOrder;
 use OrillaCart\Checkout\Domain\CheckoutRuleViolation;
 use OrillaCart\Coupons\Application\Dto\SaveCoupon;
@@ -38,6 +39,7 @@ use OrillaCart\Tax\Application\Dto\SaveTaxGroup;
 use OrillaCart\Tax\Application\Dto\SaveTaxRate;
 use OrillaCart\Tax\Domain\TaxBasis;
 use OrillaCart\Tax\Domain\TaxSettings;
+use OrillaCart\Tests\Fixtures\Checkout\AskedOutsideTransactions;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use PHPUnit\Framework\TestCase;
 
@@ -87,6 +89,24 @@ final class ManualOrdersTest extends TestCase
         self::assertSame([['use_points', 'Yes']], array_map(static fn($field): array => [$field->id, $field->answer], $order->fields));
         self::assertSame('5', $order->discountTotal);
         self::assertSame(['points'], array_map(static fn($a): string => $a->source, $order->lines[0]->adjustments));
+    }
+
+    /** Priced before its transaction and in it, the add-ons asked once, before it, when it is made and when it is changed. */
+    public function testAddOnsAreAskedBeforeTheOrdersTransaction(): void
+    {
+        $addOn = new AskedOutsideTransactions($this->shop->transactions);
+        $this->shop->extensions->orderAdjusters[] = $addOn;
+        $this->shop->extensions->fees[] = $addOn;
+        $sofia = new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000');
+
+        $order = $this->shop->manualOrders->create(new CreateOrder('ada@example.com', $sofia, [new EditedItem(10, 2)], shippingOption: 'rate:' . $this->rate, payment: 'bank_transfer'), 7);
+
+        self::assertSame('2', $order->discountTotal);
+        self::assertSame(2, $addOn->asked);
+        $edited = $this->shop->editing->edit($order->number, new EditOrderItems([new EditedItem(10, 3)], 'rate:' . $this->rate), 7);
+        self::assertSame('2', $edited->discountTotal);
+        self::assertSame(4, $addOn->asked);
+        self::assertSame([], $this->shop->failures->since(0));
     }
 
     public function testTheShopPricesAnOrderBeforeTakingIt(): void

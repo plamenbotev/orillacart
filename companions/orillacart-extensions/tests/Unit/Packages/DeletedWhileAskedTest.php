@@ -36,7 +36,7 @@ final class DeletedWhileAskedTest extends TestCase
         $runner = new ScriptRunner($scripts, $service, new NullLogger(), new ImmediateTransactions(), $clock);
 
         try {
-            $runner->run($loaded, 'm_1', []);
+            $runner->run($loaded, 'm_1', [], static fn(mixed $answer): mixed => $answer);
             self::fail('It ran.');
         } catch (HandlerFailed $e) {
             self::assertSame(HandlerFailed::UNAVAILABLE, $e->kind);

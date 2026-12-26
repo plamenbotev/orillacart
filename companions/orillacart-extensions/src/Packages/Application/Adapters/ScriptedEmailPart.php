@@ -8,8 +8,10 @@ use OrillaCart\Extension\Data\ShopRecord;
 use OrillaCart\Extension\Notifications\EmailPart;
 use OrillaCart\Extension\Notifications\ShownEmail;
 use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
+use OrillaCartExtensions\Packages\Application\Dto\RunTerms;
 use OrillaCartExtensions\Packages\Application\ExtensionAssets;
 use OrillaCartExtensions\Packages\Application\ScriptRunner;
+use OrillaCartExtensions\Scripting\Application\ExtensionDeclarations;
 use OrillaCartExtensions\Scripting\Domain\Ops;
 
 /**
@@ -30,7 +32,7 @@ final class ScriptedEmailPart extends ScriptedProvider implements EmailPart
     /** With the extension's own before it: an email that names a part gets no other extension's of the name. */
     public function id(): string
     {
-        return $this->loaded->slug . '_' . parent::id();
+        return ExtensionDeclarations::registeredName($this->loaded->slug, $this->kind(), parent::id());
     }
 
     public function title(): string
@@ -58,7 +60,7 @@ final class ScriptedEmailPart extends ScriptedProvider implements EmailPart
 
     public function pieces(ShownEmail $email): array
     {
-        return self::said($this->call('pieces', [self::told($email)], onlyReads: true));
+        return $this->call('pieces', [self::told($email)], self::said(...), new RunTerms(onlyReads: true));
     }
 
     /**

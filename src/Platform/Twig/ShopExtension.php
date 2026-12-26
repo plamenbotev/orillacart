@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\Twig;
 
+use OrillaCart\Extension\Markup\PageText;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Geography\Application\GeographyService;
 use OrillaCart\Geography\Domain\AddressFormat;
@@ -95,7 +96,7 @@ final class ShopExtension extends AbstractExtension
             new TwigFunction('api_url', static fn(string $path = ''): string => (\function_exists('rest_url') ? rtrim(rest_url('orillacart/v1'), '/') : '/wp-json/orillacart/v1') . ($path === '' ? '' : '/' . ltrim($path, '/'))),
             // {{ json_data(points) }}: data for a script, as a <script type="application/json"> no browser runs; the
             // JSON cannot close the tag (design 73).
-            new TwigFunction('json_data', static fn(mixed $value): string => '<script type="application/json">' . (string) json_encode($value, \JSON_HEX_TAG | \JSON_HEX_AMP | \JSON_INVALID_UTF8_SUBSTITUTE | \JSON_PRESERVE_ZERO_FRACTION) . '</script>', ['is_safe' => ['html']]),
+            new TwigFunction('json_data', static fn(mixed $value): string => '<script type="application/json">' . PageText::json($value) . '</script>', ['is_safe' => ['html']]),
         ];
     }
 
@@ -108,6 +109,8 @@ final class ShopExtension extends AbstractExtension
             new TwigFilter('shop_day', $this->day(...)),
             // {% for line in order.billing|address_lines %}
             new TwigFilter('address_lines', $this->addressLines(...)),
+            // <script type="application/json" data-mine>{{ states|page_json }}</script>
+            new TwigFilter('page_json', PageText::json(...), ['is_safe' => ['html']]),
         ];
     }
 

@@ -4,13 +4,21 @@
  */
 import { expect, test } from '@wordpress/e2e-test-utils-playwright';
 
-import { framed, remove, setUpShop, tearDownShop, type Shop } from './shop';
+import {
+	enableExtension,
+	framed,
+	remove,
+	setUpShop,
+	tearDownShop,
+	type Shop,
+} from './shop';
 
 const SCRIPT = `
 extension "gifts" {
   name: "Gifts"
   needs: { assets: serve, cart: read, browser: keep, embed: ["player.example"] }
 }
+on person_erased fn() { return "nothing" }
 route POST "/wrap" { who: public } fn(request) { return { paper: request.body.paper ~ " paper" } }
 slot "product_after_details" { template: "gift.html", assets: ["gift.js", "gift.css"] } fn(context) { return { id: context.arguments[0] } }
 site_block "gift" { title: "E2E Gift", template: "gift.html", assets: ["gift.js"], theme: false; fn render(settings) { return { id: 0 } } }
@@ -84,6 +92,7 @@ extension "wraps" {
   name: "Wraps"
   needs: { assets: serve, cart: change, checkout: show }
 }
+on person_erased fn() { return "nothing" }
 route POST "/wrap" { who: public } fn(request) {
   return shop.cart.add({ product_id: request.body.id, quantity: 1 })
 }
@@ -101,6 +110,7 @@ window.addEventListener('orillacart:cart-changed', () => { heard += 1; said.text
 const reaching = setInterval(() => {
   const note = document.querySelector('input');
   note.focus();
+  note.scrollIntoView();
   note.select();
   document.querySelector('label').click();
   document.querySelector('form').requestSubmit();
@@ -108,6 +118,17 @@ const reaching = setInterval(() => {
   document.querySelector('dialog').close();
 }, 50);
 said.addEventListener('click', () => clearInterval(reaching));
+// A dialog the shopper opened and left open: its field reaches for the keyboard too.
+const size = document.getElementById('size');
+document.getElementById('open').addEventListener('click', () => {
+  size.showModal();
+  setInterval(() => {
+    size.querySelector('input').focus();
+    size.querySelector('input').select();
+    size.querySelector('form').requestSubmit();
+  }, 50);
+});
+size.querySelector('input').addEventListener('input', (event) => { said.textContent = 'took ' + event.target.value; });
 `;
 
 const FRAME = 'iframe[data-orillacart-frame]';
@@ -149,18 +170,12 @@ test.beforeAll( async ( { requestUtils } ) => {
 			},
 		},
 	} );
-	await requestUtils.rest( {
-		path: '/orillacart/v1/addons/extensions/gifts/enable',
-		method: 'POST',
-		data: {
-			grant: [
-				'assets',
-				'cart:read',
-				'browser:keep',
-				'embed:player.example',
-			],
-		},
-	} );
+	await enableExtension( requestUtils, 'gifts', [
+		'assets',
+		'cart:read',
+		'browser:keep',
+		'embed:player.example',
+	] );
 	const page = await requestUtils.rest< { id: number } >( {
 		path: '/wp/v2/pages',
 		method: 'POST',
@@ -464,17 +479,17 @@ test( 'a frame let on the checkout changes the cart, never takes the keyboard, a
 			files: {
 				'main.ocs': WRAPS.replace( 'LAMP', String( shop.lamp ) ),
 				'templates/wrap.html':
-					'<p id="said">Quiet</p><p id="items">None</p><button id="wrap" data-id="{{ id }}">One more</button><label for="note">Note</label><input id="note"><form><input aria-label="Needed" required></form><dialog>Look</dialog>',
+					'<p id="said">Quiet</p><p id="items">None</p><button id="wrap" data-id="{{ id }}">One more</button><label for="note">Note</label><input id="note"><form><input aria-label="Needed" required></form><dialog>Look</dialog><button id="open">Size</button><dialog id="size"><form><input aria-label="Your size" required></form></dialog>',
 				'assets/wrap.js': WRAPS_CODE,
 			},
 		},
 	} );
 	try {
-		await requestUtils.rest( {
-			path: '/orillacart/v1/addons/extensions/wraps/enable',
-			method: 'POST',
-			data: { grant: [ 'assets', 'cart:change', 'checkout:show' ] },
-		} );
+		await enableExtension( requestUtils, 'wraps', [
+			'assets',
+			'cart:change',
+			'checkout:show',
+		] );
 		await page.goto( shop.lampUrl );
 		await page
 			.getByRole( 'button', { name: /Add to cart/ } )
@@ -482,7 +497,6 @@ test( 'a frame let on the checkout changes the cart, never takes the keyboard, a
 			.click();
 		await expect( page.getByText( /added to/i ).first() ).toBeVisible();
 		await page.goto( shop.urls.checkout );
-		await expect( page.getByText( 'Added by Wraps' ) ).toBeVisible();
 		const total = page.locator( '.orillacart-total' ).last();
 		const before = await total.innerText();
 		const email = page.locator( '[name="email"]' );
@@ -490,6 +504,10 @@ test( 'a frame let on the checkout changes the cart, never takes the keyboard, a
 		await expect( framed( page ).locator( '#said' ) ).toHaveText(
 			/Quiet|heard/
 		);
+		// Nor does it bring the page to itself, however often it asks to be seen.
+		await page.evaluate( () => window.scrollTo( 0, 0 ) );
+		await page.waitForTimeout( 500 );
+		expect( await page.evaluate( () => window.scrollY ) ).toBe( 0 );
 		await email.click();
 		await page.keyboard.type( 'ada@example.com', { delay: 60 } );
 		await expect( email ).toHaveValue( 'ada@example.com' );
@@ -504,6 +522,18 @@ test( 'a frame let on the checkout changes the cart, never takes the keyboard, a
 		await expect( email ).toHaveValue( 'ada@example.com' );
 		// Not started again: what was typed in it is there.
 		await expect( frame.getByLabel( 'Note' ) ).toHaveValue( 'To Bo' );
+
+		// A dialog left open takes no more of the keyboard than the rest of the frame.
+		await frame.getByRole( 'button', { name: 'Size' } ).click();
+		await frame.getByLabel( 'Your size' ).fill( 'L' );
+		await expect( frame.locator( '#said' ) ).toHaveText( 'took L' );
+		const phone = page.locator( '[name="billing.phone"]' );
+		await phone.click();
+		// Playwright's click in Firefox leaves the keyboard in a frame that had it, whatever the frame holds; a person's does not.
+		await phone.focus();
+		await page.keyboard.type( '0888123456', { delay: 60 } );
+		await expect( phone ).toHaveValue( '0888123456' );
+		await expect( frame.locator( '#said' ) ).toHaveText( 'took L' );
 	} finally {
 		await remove( requestUtils, '/orillacart/v1/addons/extensions/wraps' );
 	}

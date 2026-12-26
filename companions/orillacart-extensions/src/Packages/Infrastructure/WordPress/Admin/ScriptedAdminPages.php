@@ -87,7 +87,7 @@ final class ScriptedAdminPages
         foreach ($this->packages->loaded() as $loaded) {
             foreach ($loaded->manifest->ofKind(self::KIND) as $declaration) {
                 $path = '/' . trim((string) $declaration['name'], '/');
-                if (preg_match('#^(/[a-z0-9_-]+)*/?$#', $path) !== 1 || !\is_string($declaration['props']['template'] ?? null)) {
+                if (preg_match('#^(/[a-z0-9_-]+)*/?$#D', $path) !== 1 || !\is_string($declaration['props']['template'] ?? null)) {
                     continue;
                 }
                 $title = \is_string($declaration['props']['title'] ?? null) && trim($declaration['props']['title']) !== '' ? trim($declaration['props']['title']) : $loaded->name;
@@ -107,13 +107,12 @@ final class ScriptedAdminPages
         $data = [];
         if ($declaration['handler'] !== null) {
             try {
-                $answer = $this->runner->run($loaded, (string) $declaration['handler'], [self::request($path)]);
+                $data = $this->runner->run($loaded, (string) $declaration['handler'], [self::request($path)], ShownViews::data(...));
             } catch (HandlerFailed $e) {
                 printf('<div class="notice notice-%s inline"><p>%s</p></div></div>', $e->kind === HandlerFailed::REFUSED ? 'warning' : 'error', esc_html($e->kind === HandlerFailed::REFUSED ? $e->getMessage() : __('The extension could not show this page; the Extensions screen says why.', 'orillacart-extensions')));
 
                 return;
             }
-            $data = ShownViews::data($answer);
         }
         try {
             // Text for the frame's document, never HTML of the admin's page: the frame draws of it what its list allows.

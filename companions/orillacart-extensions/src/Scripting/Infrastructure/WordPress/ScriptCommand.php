@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Scripting\Infrastructure\WordPress;
 
+use OrillaCartExtensions\Scripting\Application\CompiledScript;
 use OrillaCartExtensions\Scripting\Application\Scripts;
 use OrillaCartExtensions\Scripting\Application\ScriptTests;
 use OrillaCartExtensions\Scripting\Application\TestIsolation;
@@ -31,7 +32,7 @@ final readonly class ScriptCommand
         $source = $this->read($args[0] ?? '');
         $compiled = $this->scripts->compile($source, 'cli');
         foreach ($compiled->findings as $finding) {
-            \WP_CLI::warning((string) $finding);
+            \WP_CLI::warning(TerminalText::of((string) $finding));
         }
         if ($compiled->ok()) {
             \WP_CLI::success('The script compiles.');
@@ -57,28 +58,39 @@ final readonly class ScriptCommand
         }
         $permissions = array_values(array_filter(explode(',', $options['grant'] ?? ''), static fn(string $permission): bool => $permission !== ''));
         try {
-            $script = $this->scripts->load($source, 'cli', \OrillaCartExtensions\Scripting\Application\Dto\RunSetup::granted(new \OrillaCartExtensions\Scripting\Application\Dto\Grant('cli', $permissions)));
+            $script = $this->withFunction($source, $function, $permissions);
         } catch (\InvalidArgumentException $e) {
-            \WP_CLI::error($e->getMessage());
+            \WP_CLI::error(TerminalText::of($e->getMessage()));
         }
-        if (!method_exists($script, 'fn_' . $function)) {
+        if ($script === null) {
             \WP_CLI::error(\sprintf('The script has no top-level function "%s".', $function));
         }
         try {
             $result = $script->run('fn_' . $function, ...array_values($input));
-            \WP_CLI::log((string) json_encode(Ops::plain($result), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+            \WP_CLI::log(TerminalText::of((string) json_encode(Ops::plain($result), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)));
         } catch (Catchable $e) {
             \WP_CLI::warning(\sprintf('The script failed: %s', (string) json_encode($e->value(), JSON_UNESCAPED_SLASHES)));
         } catch (LimitReached $e) {
             // A limit the shop holds across runs: unavailable for a while, as the web and the console say it.
             \WP_CLI::warning(\sprintf('The script failed: %s', (string) json_encode($e->value(), JSON_UNESCAPED_SLASHES)));
         } catch (BudgetExceeded $e) {
-            \WP_CLI::warning('The script was stopped: ' . $e->getMessage());
+            \WP_CLI::warning('The script was stopped: ' . TerminalText::of($e->getMessage()));
         }
-        $used = new \ReflectionProperty($script, 'c')->getValue($script);
-        if ($used instanceof \OrillaCartExtensions\Scripting\Application\Context) {
-            \WP_CLI::log('Used: ' . (string) json_encode($used->used()));
-        }
+        \WP_CLI::log('Used: ' . (string) json_encode($script->context()->used()));
+    }
+
+    /**
+     * The file's script with the permissions given; null when it has no such top-level function.
+     *
+     * @param list<string> $permissions
+     *
+     * @throws \InvalidArgumentException when the file does not compile
+     */
+    public function withFunction(string $source, string $function, array $permissions): ?CompiledScript
+    {
+        $script = $this->scripts->load($source, 'cli', \OrillaCartExtensions\Scripting\Application\Dto\RunSetup::granted(new \OrillaCartExtensions\Scripting\Application\Dto\Grant('cli', $permissions)));
+
+        return $script->program()->arity('fn_' . $function) === null ? null : $script;
     }
 
     /**
@@ -92,7 +104,7 @@ final readonly class ScriptCommand
         try {
             $results = $this->results($source, $permissions);
         } catch (\InvalidArgumentException $e) {
-            \WP_CLI::error($e->getMessage());
+            \WP_CLI::error(TerminalText::of($e->getMessage()));
         }
         if ($results === []) {
             \WP_CLI::warning('The script declares no tests: add `test "name" { } fn() { assert … }`.');
@@ -102,10 +114,10 @@ final readonly class ScriptCommand
         $failed = 0;
         foreach ($results as $result) {
             if ($result->ok) {
-                \WP_CLI::log(\sprintf('  ok   %s', $result->name));
+                \WP_CLI::log(\sprintf('  ok   %s', TerminalText::of($result->name)));
             } else {
                 ++$failed;
-                \WP_CLI::log(\sprintf('  FAIL %s: %s%s', $result->name, $result->message ?? '', $result->line === null ? '' : \sprintf(' (line %d)', $result->line)));
+                \WP_CLI::log(\sprintf('  FAIL %s: %s%s', TerminalText::of($result->name), TerminalText::of($result->message ?? ''), $result->line === null ? '' : \sprintf(' (line %d)', $result->line)));
             }
         }
         if ($failed > 0) {

@@ -14,6 +14,7 @@ final class ScriptedShopTest extends RestTestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "shopper" { name: "Shopper", needs: { products: read, customers: read, orders: create, email: send } }
+        on person_erased fn() { return "nothing" }
 
         fn product(id) { return shop.products.find(id) }
         fn price_text(id) { let p = shop.products.find(id)
@@ -47,7 +48,7 @@ final class ScriptedShopTest extends RestTestCase
         $this->actAs('administrator');
         $this->request('DELETE', '/addons/extensions/shopper', nonce: true);
         $this->request('POST', '/addons/extensions', ['id' => 'shopper', 'name' => 'Shopper', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true);
-        $enabled = $this->request('POST', '/addons/extensions/shopper/enable', ['grant' => ['products:read', 'customers:read', 'orders:create', 'email:send']], nonce: true);
+        $enabled = $this->enableExtension('shopper', ['products:read', 'customers:read', 'orders:create', 'email:send']);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
     }
 

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace OrillaCartExtensions\Packages\Infrastructure\WordPress\Blocks;
 
 use OrillaCart\Extension\Limit\Limits;
+use OrillaCart\Extension\Markup\PageText;
+use OrillaCartExtensions\Packages\Application\Dto\RunTerms;
 use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Application\ScriptedRoutes;
 use OrillaCartExtensions\Packages\Application\ScriptRunner;
@@ -54,11 +56,10 @@ final readonly class ExtensionPageBlock
                                 throw new LimitReached('That was a lot at once. Wait a little, then try again.', ['retry_after' => $wait, 'too_many' => true]);
                             }
                         };
-                        $answer = $this->runner->run($loaded, (string) $declaration['handler'], [self::request($path)], $spending);
+                        $data = $this->runner->run($loaded, (string) $declaration['handler'], [self::request($path)], ShownViews::data(...), new RunTerms($spending));
                     } catch (HandlerFailed $e) {
-                        return $e->kind === HandlerFailed::REFUSED ? '<p>' . esc_html($e->getMessage()) . '</p>' : '';
+                        return $e->kind === HandlerFailed::REFUSED ? '<p>' . PageText::closed(esc_html($e->getMessage())) . '</p>' : '';
                     }
-                    $data = ShownViews::data($answer);
                 }
                 try {
                     return $this->views->show($loaded, $declaration, $data + ['page' => $path]);

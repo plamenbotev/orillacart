@@ -116,7 +116,7 @@ final readonly class PaymentOptions
             if ($gateway->id() === $method->gateway()) {
                 $settings = Gateways::settings($gateway, $method);
 
-                return $settings !== null && $gateway->notReady($settings, $currency, $this->shop->current()->priceDecimals) === null;
+                return $settings !== null && $this->gateways->notReady($gateway, $settings, $currency, $this->shop->current()->priceDecimals) === null;
             }
         }
 

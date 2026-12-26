@@ -166,6 +166,7 @@ jobs and name the tools to use: "Set up my shop" (asks step by step, shows the p
 ```php
 add_action('orillacart_extensions', static function (OrillaCart\Extension\Registry $registry): void {
     $registry->assistantTool(new MyCarrierBookPickupTool());
+    $registry->keepsNoPersonalData();
 });
 ```
 

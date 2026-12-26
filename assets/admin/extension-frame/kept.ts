@@ -29,25 +29,34 @@ function mayKeep( keeps: Keeps ): boolean {
 	);
 }
 
-const keyOf = ( extension: string ): string =>
-	`orillacart_extension_${ extension }`;
+/**
+ * Whose the values are: the extension's id, and which installation of it. Another extension may have the id once this
+ * one is uninstalled, and is not given what this one kept.
+ */
+export type Keeper = { extension: string; installed: string };
 
-function valuesOf( extension: string ): Record< string, unknown > {
+const keyOf = ( by: Keeper ): string =>
+	`orillacart_extension_${ by.extension }`;
+
+const isMap = ( value: unknown ): value is Record< string, unknown > =>
+	Boolean( value ) && typeof value === 'object' && ! Array.isArray( value );
+
+function valuesOf( by: Keeper ): Record< string, unknown > {
 	try {
 		const read: unknown = JSON.parse(
-			window.localStorage.getItem( keyOf( extension ) ) ?? '{}'
+			window.localStorage.getItem( keyOf( by ) ) ?? '{}'
 		);
-		return read && typeof read === 'object' && ! Array.isArray( read )
-			? ( read as Record< string, unknown > )
+		return isMap( read ) && read.by === by.installed && isMap( read.values )
+			? read.values
 			: {};
 	} catch {
 		return {};
 	}
 }
 
-function forget( extension: string ): void {
+function forget( by: Keeper ): void {
 	try {
-		window.localStorage.removeItem( keyOf( extension ) );
+		window.localStorage.removeItem( keyOf( by ) );
 	} catch {
 		// Storage is off: nothing is there.
 	}
@@ -56,20 +65,16 @@ function forget( extension: string ): void {
 /**
  * A value the extension kept; null for none, or where none may be kept: what was goes then.
  *
- * @param extension The extension.
- * @param keeps     The owner's choice.
- * @param name      The value's name.
+ * @param by    The extension.
+ * @param keeps The owner's choice.
+ * @param name  The value's name.
  */
-export function kept(
-	extension: string,
-	keeps: Keeps,
-	name: unknown
-): unknown {
+export function kept( by: Keeper, keeps: Keeps, name: unknown ): unknown {
 	if ( ! mayKeep( keeps ) ) {
-		forget( extension );
+		forget( by );
 		return null;
 	}
-	const values = valuesOf( extension );
+	const values = valuesOf( by );
 	return typeof name === 'string' && Object.hasOwn( values, name )
 		? values[ name ]
 		: null;
@@ -78,13 +83,13 @@ export function kept(
 /**
  * Keeps a value, or forgets it when it is null; says whether it is kept.
  *
- * @param extension The extension.
- * @param keeps     The owner's choice.
- * @param name      The value's name.
- * @param value     What JSON holds.
+ * @param by    The extension.
+ * @param keeps The owner's choice.
+ * @param name  The value's name.
+ * @param value What JSON holds.
  */
 export function keep(
-	extension: string,
+	by: Keeper,
 	keeps: Keeps,
 	name: unknown,
 	value: unknown
@@ -95,10 +100,10 @@ export function keep(
 		);
 	}
 	if ( ! mayKeep( keeps ) ) {
-		forget( extension );
+		forget( by );
 		return false;
 	}
-	const others = Object.entries( valuesOf( extension ) ).filter(
+	const others = Object.entries( valuesOf( by ) ).filter(
 		( [ known ] ) => known !== name
 	);
 	const next =
@@ -112,7 +117,10 @@ export function keep(
 		);
 	}
 	try {
-		window.localStorage.setItem( keyOf( extension ), text );
+		window.localStorage.setItem(
+			keyOf( by ),
+			`{"by":${ JSON.stringify( by.installed ) },"values":${ text }}`
+		);
 		return true;
 	} catch {
 		// Storage off or full.

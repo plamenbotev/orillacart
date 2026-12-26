@@ -61,7 +61,7 @@ final readonly class CompiledScriptStore implements ScriptStore
             return;
         }
         $temporary = $path . '.' . bin2hex(random_bytes(4)) . '.tmp';
-        if (file_put_contents($temporary, $this->signed($key, $json)) === false || !rename($temporary, $path)) {
+        if (file_put_contents($temporary, $this->signed($key, $json)) === false || !chmod($temporary, 0o600) || !rename($temporary, $path)) {
             @unlink($temporary);
         }
     }

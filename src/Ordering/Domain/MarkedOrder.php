@@ -18,7 +18,7 @@ use OrillaCart\Shared\Domain\References;
 class MarkedOrder
 {
     /** As add-ons' filter ids are. */
-    public const string MARK = '/^[a-z][a-z0-9_]{0,39}$/';
+    public const string MARK = '/^[a-z][a-z0-9_]{0,39}$/D';
 
     #[ORM\Id]
     #[ORM\GeneratedValue]

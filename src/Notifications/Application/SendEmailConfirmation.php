@@ -9,6 +9,7 @@ use OrillaCart\Checkout\Application\EmailConfirmations;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
+use OrillaCart\Jobs\Application\NamesPeople;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Notifications\Application\Dto\Email;
 
@@ -17,7 +18,7 @@ use OrillaCart\Notifications\Application\Dto\Email;
  * templates/emails/email-confirmation.html.twig, in the language they order in. One the mail system refused is
  * tried again.
  */
-final readonly class SendEmailConfirmation implements JobHandler, ShowsPayload
+final readonly class SendEmailConfirmation implements JobHandler, NamesPeople, ShowsPayload
 {
     public function __construct(
         private EmailConfirmationLinks $links,
@@ -33,6 +34,11 @@ final readonly class SendEmailConfirmation implements JobHandler, ShowsPayload
     public static function queue(): string
     {
         return 'mail';
+    }
+
+    public static function emailsIn(array $payload): array
+    {
+        return [$payload['email'] ?? null];
     }
 
     public function maxAttempts(): int

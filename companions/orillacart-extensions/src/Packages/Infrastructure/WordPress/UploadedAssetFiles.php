@@ -59,7 +59,7 @@ final readonly class UploadedAssetFiles implements AssetFiles
         <FilesMatch "\.svg\z">
             <IfModule mod_headers.c>
                 # An SVG opened at its own address draws, and runs nothing.
-                Header set Content-Security-Policy "script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+                Header set Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
             </IfModule>
         </FilesMatch>
         <IfModule mod_php.c>
@@ -231,7 +231,7 @@ final readonly class UploadedAssetFiles implements AssetFiles
                     allow all;
                     add_header X-Content-Type-Options "nosniff" always;
                     add_header Cache-Control "no-cache" always;
-                    add_header Content-Security-Policy "script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" always;
+                    add_header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'" always;
                 }
                 deny all;
             }

@@ -18,7 +18,8 @@ use Psr\Clock\ClockInterface;
 
 /**
  * `jobs.push(name, payload?, options?)` runs one of the extension's `job "name" fn(payload)` handlers in the
- * background and gives the job's id; `jobs.cancel(id)` takes a pending one back.
+ * background and gives the job's id; `jobs.cancel(id)` takes a pending one back, and
+ * `jobs.forget(name, values)` those that were given these values.
  *
  * Bounded three ways, as a job that pushes itself would otherwise grow the queue without end: JOBS_PER_RUN
  * pushes in a run (the run's budget), the extension's hourly allowance (`extension_jobs`, all its runs together),
@@ -53,6 +54,15 @@ final readonly class JobFunctions implements HostNamespace
 
                 return $this->jobs->cancel(ExtensionWork::RUN, ExtensionWork::keyOf($c->grant->extension, substr($id, 0, $at), substr($id, $at + 1)));
             }, 1, 1, 'jobs.cancel(id): takes back the job jobs.push gave this id, unless it runs now; whether it was waiting', writes: true, counts: HostFunction::QUERY),
+            new HostFunction('jobs.forget', function (Context $c, mixed $name, mixed $having): int {
+                $name = Ops::text($name);
+                $this->declared($c->grant->extension, $name) ?? throw new ScriptError(\sprintf('The extension declares no job "%s"', $name));
+                if (!\is_array($having) || $having === [] || array_is_list($having)) {
+                    throw new ScriptError('jobs.forget takes a map of what the jobs were given: jobs.forget("remind", { email: event.person })');
+                }
+
+                return $this->jobs->forgetWith(ExtensionWork::RUN, ['extension' => $c->grant->extension, 'what' => 'job ' . $name, 'arguments' => [HostRules::jobPayload($having)]]);
+            }, 2, 2, 'jobs.forget(name, { key: value }): takes back every job of that name whose payload has these values, waiting or failed, as when the person in them is erased; how many', writes: true, counts: HostFunction::QUERY, takesValues: true),
         ];
     }
 

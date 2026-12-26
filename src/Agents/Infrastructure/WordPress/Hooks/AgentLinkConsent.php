@@ -92,7 +92,7 @@ final readonly class AgentLinkConsent
         // Where the answer goes: a site by its host; an app on this device by its scheme, which decides what opens.
         $scheme = strtolower((string) wp_parse_url($request->redirectUri, \PHP_URL_SCHEME));
         $host = (string) wp_parse_url($request->redirectUri, \PHP_URL_HOST);
-        $back = \in_array($scheme, ['https', 'http'], true) && preg_match('/^[a-z0-9.-]+$/i', $host) === 1 ? strtolower($host) : $scheme . '://';
+        $back = \in_array($scheme, ['https', 'http'], true) && preg_match('/^[a-z0-9.-]+$/iD', $host) === 1 ? strtolower($host) : $scheme . '://';
         $fields = wp_nonce_field(self::ACTION, '_wpnonce', false, false);
         foreach ($parameters as $name => $value) {
             $fields .= \sprintf('<input type="hidden" name="%s" value="%s">', esc_attr($name), esc_attr($value));

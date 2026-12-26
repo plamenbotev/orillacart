@@ -69,7 +69,7 @@ final readonly class RouteDefinition
         if (trim($nonce) === '') {
             throw new \InvalidArgumentException(\sprintf('Route %s of %s needs a nonce action.', $path, $action));
         }
-        if ($guard !== null && preg_match('/^[a-z][a-z_]{0,39}$/', $guard) !== 1) {
+        if ($guard !== null && preg_match('/^[a-z][a-z_]{0,39}$/D', $guard) !== 1) {
             throw new \InvalidArgumentException(\sprintf('Route %s of %s has a guard "%s" that is not a name.', $path, $action, $guard));
         }
         if ($signed && $capability !== Route::PUBLIC) {

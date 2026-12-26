@@ -28,6 +28,7 @@ use OrillaCart\Customers\Domain\Event\CustomerRegistered;
 use OrillaCart\Customers\Domain\InvitationNotFound;
 use OrillaCart\Customers\Domain\PendingAccount;
 use OrillaCart\Customers\Domain\PendingAccountRepository;
+use OrillaCart\Extension\Privacy\ReservedAddress;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Newsletter\Application\Newsletter;
 use OrillaCart\Newsletter\Domain\SignUpSource;
@@ -368,7 +369,7 @@ final readonly class CustomerService
         // A test customer on a network, whoever makes it, has an address nobody has: of a domain kept for tests,
         // and no user of another site, who would become a test customer here.
         if ($this->accounts->onNetwork() && $command->test) {
-            if (!self::isTestDomain($email)) {
+            if (!ReservedAddress::is($email)) {
                 throw new RuleViolation('On a network of sites, a test customer\'s email is of a domain kept for tests, such as tester@example.com or buyer@shop.test.', 'orillacart_test_email');
             }
             if ($this->accounts->elsewhere($email) !== null) {
@@ -504,13 +505,6 @@ final readonly class CustomerService
         $now = $this->clock->now();
 
         return new InvitationView($account->id(), $account->email(), $account->firstName(), $account->lastName(), $account->groupIds(), $account->inviter(), $account->sentAt()->format(\DATE_ATOM), $account->expiresAt()->format(\DATE_ATOM), $account->isExpired($now), $account->mayResend($now));
-    }
-
-    private static function isTestDomain(string $email): bool
-    {
-        $domain = substr($email, (int) strrpos($email, '@') + 1);
-
-        return \in_array($domain, ['example.com', 'example.net', 'example.org'], true) || preg_match('/(^|\.)(test|invalid|example|localhost)$/', $domain) === 1;
     }
 
     /**

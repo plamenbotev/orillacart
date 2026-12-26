@@ -282,9 +282,15 @@ describe( 'a frame', () => {
 		( _where, inert ) => {
 			jest.spyOn( page, 'hasFocus' ).mockReturnValue( ! inert );
 			const during: boolean[] = [];
+			const left = page.createElement( 'dialog' );
+			left.setAttribute( 'open', '' );
+			page.body.append( left );
 			jest.spyOn( HTMLElement.prototype, 'focus' ).mockImplementation(
 				() => {
-					during.push( Boolean( page.documentElement.inert ) );
+					during.push(
+						Boolean( page.documentElement.inert ),
+						Boolean( left.inert )
+					);
 					throw new Error( 'as a browser may' );
 				}
 			);
@@ -294,8 +300,10 @@ describe( 'a frame', () => {
 				name: 'focus',
 				with: [],
 			} );
-			expect( during ).toEqual( [ inert ] );
+			expect( during ).toEqual( [ inert, inert ] );
 			expect( Boolean( page.documentElement.inert ) ).toBe( false );
+			expect( Boolean( left.inert ) ).toBe( false );
+			left.remove();
 			said();
 		}
 	);
@@ -426,6 +434,47 @@ describe( 'a frame', () => {
 		expect( page.body.childNodes ).toHaveLength( 0 );
 	} );
 
+	it( 'counts a part once, however often it is taken away', () => {
+		const drawn = take( insert( part( 10, 'p' ) ) );
+		drawn.take(
+			Array.from( { length: 60000 }, (): Step => ( {
+				do: 'remove',
+				id: 10,
+			} ) )
+		);
+		const many = ( from: number ): Drawn =>
+			part(
+				from,
+				'p',
+				{},
+				Array.from( { length: 30000 }, ( _, at ) => ( {
+					id: from + 1 + at,
+					text: '',
+				} ) )
+			);
+		drawn.take( [ insert( many( 100000 ) ) ] );
+		expect( () => drawn.take( [ insert( many( 200000 ) ) ] ) ).toThrow(
+			TooMuch
+		);
+	} );
+
+	it( 'nests no deeper piece by piece than at once', () => {
+		const chain = ( from: number, length: number ): Step[] =>
+			Array.from( { length }, ( _, at ) => ( {
+				do: 'insert',
+				into: at === 0 ? 1 : from + at - 1,
+				at: 0,
+				node: part( from + at, 'i' ),
+			} ) );
+		expect( () => take( ...chain( 10, 600 ) ) ).toThrow( TooMuch );
+		// Nor by putting one piece that is there into another.
+		page.body.innerHTML = '';
+		const drawn = take( ...chain( 1000, 300 ), ...chain( 2000, 300 ) );
+		expect( () =>
+			drawn.take( [ { do: 'insert', into: 1299, at: 0, node: 2000 } ] )
+		).toThrow( TooMuch );
+	} );
+
 	it( 'goes on after a step that makes no sense', () => {
 		take(
 			null as unknown as Step,
@@ -436,5 +485,59 @@ describe( 'a frame', () => {
 		);
 		expect( page.body.innerHTML ).toBe( '<p></p>' );
 		said();
+	} );
+
+	it( 'moves the page around it only after an act of the visitor', () => {
+		const field = part( 11, 'input', { required: '' } );
+		const box = part( 10, 'form', {}, [ field ] );
+		const ask = ( name: string, given: unknown[] = [] ): Step => ( {
+			do: 'call',
+			id: 11,
+			name,
+			with: given,
+		} );
+		const moves = jest.fn();
+		const turned = jest.fn();
+		const reports = jest.fn();
+		Object.assign( Element.prototype, {
+			scrollIntoView: moves,
+			scrollBy: turned,
+		} );
+		jest.spyOn(
+			HTMLInputElement.prototype,
+			'reportValidity'
+		).mockImplementation( reports );
+		const focus = jest.spyOn( HTMLElement.prototype, 'focus' );
+		let acted = false;
+		const drawn = drawing(
+			page,
+			jest.fn(),
+			submitted,
+			true,
+			undefined,
+			() => acted
+		);
+		const steps = [
+			ask( 'scrollIntoView', [ { inline: 'center' } ] ),
+			ask( 'focus' ),
+			ask( 'reportValidity' ),
+		];
+		drawn.take( [ insert( box ), ...steps ] );
+		expect( moves ).not.toHaveBeenCalled();
+		expect( reports ).not.toHaveBeenCalled();
+		// The form, the body and the frame's page.
+		expect( turned ).toHaveBeenCalledTimes( 3 );
+		expect( focus ).toHaveBeenLastCalledWith( { preventScroll: true } );
+
+		acted = true;
+		drawn.take( steps );
+		expect( moves ).toHaveBeenCalledWith( { inline: 'center' } );
+		expect( reports ).toHaveBeenCalledTimes( 1 );
+		expect( focus ).toHaveBeenLastCalledWith();
+		for ( const name of [ 'scrollIntoView', 'scrollBy' ] ) {
+			delete (
+				Element.prototype as unknown as Record< string, unknown >
+			 )[ name ];
+		}
 	} );
 } );

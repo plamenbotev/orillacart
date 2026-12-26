@@ -7,6 +7,8 @@ namespace OrillaCartExtensions\Packages\Application;
 use OrillaCart\Extension\Data\Transactions;
 use OrillaCart\Extension\Shop;
 use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
+use OrillaCartExtensions\Packages\Application\Dto\RunTerms;
+use OrillaCartExtensions\Packages\Application\Host\CacheFunctions;
 use OrillaCartExtensions\Packages\Domain\ExtensionRecording;
 use OrillaCartExtensions\Packages\Domain\ExtensionRun;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
@@ -27,8 +29,10 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Runs one handler of an enabled extension for the shop: a fresh instance with the extension's grant and the
- * budget, the failures counted (ten in a row stop the extension), and what went wrong turned into one
- * HandlerFailed the adapters map to what their contract expects. The run is in no transaction of its own (a script
+ * budget, its failures kept for the owner to see, and what went wrong turned into one
+ * HandlerFailed the adapters map to what their contract expects. Whoever runs one says how its answer is read, which is
+ * part of the run: an answer of another kind than was asked for is the extension's failure, as any mistake in it is,
+ * and never breaks what asked. The run is in no transaction of its own (a script
  * may call other sites); what it did is recorded after it, in one.
  */
 final readonly class ScriptRunner
@@ -44,6 +48,7 @@ final readonly class ScriptRunner
         private ?Captures $captures = null,
         private ?Recordings $recordings = null,
         private ReadingRuns $reading = new ReadingRuns(),
+        private ?ReadersCache $notes = null,
     ) {}
 
     /**
@@ -56,41 +61,53 @@ final readonly class ScriptRunner
         return $function->writes ?? true;
     }
 
-    /** What a tool listed as reading may still do: keep its own notes for a while, which changes nothing of the shop's. */
+    /** What a tool listed as reading may still do: keep its own notes for a while, where only such runs see them (ReadersCache). */
     private const array OWN_NOTES = ['cache.set', 'cache.remember', 'cache.forget'];
 
     /**
-     * @param list<mixed> $args
-     * @param bool        $onlyReads the run is one the shop was told only reads (a tool listed as reading, a GET
-     *                               route run as a tool): what changes the shop or reaches outside it refuses,
-     *                               as for a read-only key, so nothing runs unasked on the extension's word
+     * @template T
+     *
+     * @param list<mixed>        $args
+     * @param \Closure(mixed): T $read makes of the script's answer what the shop takes; throws ScriptError for any other
+     *
+     * @return T
      *
      * @throws HandlerFailed
      */
-    public function run(LoadedPackage $loaded, string $method, array $args, ?\Closure $spending = null, bool $onlyReads = false, int $items = 0): mixed
+    public function run(LoadedPackage $loaded, string $method, array $args, \Closure $read, RunTerms $terms = new RunTerms()): mixed
     {
-        return $this->ran($loaded, $method, $args, Budget::about($items), $spending, $onlyReads);
+        return $this->ran($loaded, $method, $args, $read, $terms);
     }
 
     /**
      * As run(), inside the shop's transaction, which waits for it and saves what it writes with the rest: no other
      * server is called there.
      *
-     * @param list<mixed> $args
+     * @template T
+     *
+     * @param list<mixed>        $args
+     * @param \Closure(mixed): T $read as for run()
+     *
+     * @return T
      *
      * @throws HandlerFailed
      */
-    public function runWithin(LoadedPackage $loaded, string $method, array $args): mixed
+    public function runWithin(LoadedPackage $loaded, string $method, array $args, \Closure $read): mixed
     {
-        return $this->ran($loaded, $method, $args, Budget::about(0), callsOut: false);
+        return $this->ran($loaded, $method, $args, $read, new RunTerms(), callsOut: false);
     }
 
     /**
-     * @param list<mixed> $args
+     * @template T
+     *
+     * @param list<mixed>        $args
+     * @param \Closure(mixed): T $read
+     *
+     * @return T
      *
      * @throws HandlerFailed
      */
-    private function ran(LoadedPackage $loaded, string $method, array $args, Budget $budget, ?\Closure $spending = null, bool $onlyReads = false, bool $callsOut = true): mixed
+    private function ran(LoadedPackage $loaded, string $method, array $args, \Closure $read, RunTerms $terms, bool $callsOut = true): mixed
     {
         try {
             $package = $loaded->package;
@@ -98,54 +115,67 @@ final readonly class ScriptRunner
             // Deleted since this request read what runs: the page or the order it was asked for goes on without it.
             throw new HandlerFailed(HandlerFailed::UNAVAILABLE, $e->getMessage());
         }
+        if (!$package->state()->runs()) {
+            // Switched off since: what it has now is files nobody approved.
+            throw new HandlerFailed(HandlerFailed::UNAVAILABLE, \sprintf('The extension "%s" is switched off.', $package->slug()));
+        }
         // A run a reading one set off only reads too.
-        $onlyReads = $this->reading->enter($onlyReads) || $onlyReads;
-        $grant = new Grant($package->slug(), $package->granted(), $loaded->manifest->hosts(), $package->settings(), Debugging::secrets($package, $loaded->manifest), Debugging::secretKeys($loaded->manifest));
+        $onlyReads = $this->reading->enter($terms->onlyReads) || $terms->onlyReads;
+        $grant = new Grant($package->slug(), $package->granted(), $loaded->manifest->hosts(), $package->settings(), [...Debugging::secrets($package, $loaded->manifest), ...$terms->secrets], Debugging::secretKeys($package, $loaded->manifest));
         $script = null;
         $now = $this->clock->now();
         // A live capture armed for the extension records this run from its debug build (design 71).
         $recorder = $this->captures?->take($package->slug(), self::what($loaded, $method), $now) === true ? new Recorder($grant->secrets) : null;
         try {
-            $host = $onlyReads || $this->shop?->isReadOnly() === true ? self::readingOnly($this->scripts->catalog(), $this->shop?->isReadOnly() === true ? [] : self::OWN_NOTES) : null;
+            $host = $onlyReads || $this->shop?->isReadOnly() === true ? $this->reading() : null;
             if (!$callsOut) {
                 $host = self::staying($host ?? $this->scripts->catalog());
             }
-            $script = $this->scripts->load($package->runningSource(), $package->slug(), RunSetup::granted($grant, $budget)->calling($host)->recordedBy($recorder)->spendingChecked($spending));
-            $result = $script->run($method, ...$args);
+            $script = $this->scripts->load($package->runningSource(), $package->slug(), RunSetup::granted($grant, Budget::about($terms->items))->calling($host)->recordedBy($recorder)->spendingChecked($terms->spending)->takingPayment($terms->takesPayment));
+            $result = $read($script->run($method, ...$args));
         } catch (ScriptFailure $e) {
             // Saying "unavailable" or "refused" is an answer, not a failure of the extension.
             if ($e->kind === ScriptFailure::ERROR) {
-                $this->packages->failed($package->slug(), $grant->hidden($e->getMessage()));
+                $this->packages->failed($package->slug(), self::what($loaded, $method), $grant->hidden($e->getMessage()));
             }
             $this->record($loaded, $method, \in_array($e->kind, [ExtensionRun::REFUSED, ExtensionRun::UNAVAILABLE], true) ? $e->kind : ExtensionRun::ERROR, $grant->hidden($e->getMessage()), $script);
             throw new HandlerFailed($e->kind, $grant->hidden($e->getMessage()), $grant->hiddenIn($e->data));
         } catch (LimitReached $e) {
             // A limit of the shop's across runs: the run is stopped where it was, as unavailable for a while; not
-            // the extension's failure, so visitors over their limit never stop it.
+            // the extension's failure.
             $this->record($loaded, $method, ExtensionRun::UNAVAILABLE, $grant->hidden($e->getMessage()), $script);
             $value = $e->value();
 
             throw new HandlerFailed($value['kind'], $grant->hidden($value['message']), $value['data']);
         } catch (BudgetExceeded $e) {
-            $this->packages->failed($package->slug(), $grant->hidden($e->getMessage()));
+            $this->packages->failed($package->slug(), self::what($loaded, $method), $grant->hidden($e->getMessage()));
             $this->record($loaded, $method, ExtensionRun::STOPPED, $grant->hidden($e->getMessage()), $script);
             throw new HandlerFailed(HandlerFailed::ERROR, $grant->hidden($e->getMessage()));
         } catch (ScriptError $e) {
-            $this->packages->failed($package->slug(), $grant->hidden($e->getMessage()));
+            $this->packages->failed($package->slug(), self::what($loaded, $method), $grant->hidden($e->getMessage()));
             $this->record($loaded, $method, ExtensionRun::ERROR, $grant->hidden($e->getMessage()), $script);
             throw new HandlerFailed(HandlerFailed::ERROR, $grant->hidden($e->getMessage()));
         } catch (\Throwable $e) {
             $this->logger->error('The extension "{extension}" broke the host in {method}: {message} ({at})', ['extension' => $package->slug(), 'method' => $method, 'message' => $grant->hidden($e->getMessage()), 'at' => $e::class . ' at ' . $e->getFile() . ':' . $e->getLine()]);
-            $this->packages->failed($package->slug(), $grant->hidden($e->getMessage()));
+            $this->packages->failed($package->slug(), self::what($loaded, $method), $grant->hidden($e->getMessage()));
             $this->record($loaded, $method, ExtensionRun::ERROR, $grant->hidden($e->getMessage()), $script);
             throw new HandlerFailed(HandlerFailed::ERROR, $grant->hidden($e->getMessage()));
         } finally {
             $this->reading->leave($onlyReads);
         }
-        $this->packages->succeeded($package->slug());
         $this->record($loaded, $method, ExtensionRun::OK, null, $script);
 
         return $result;
+    }
+
+    /** The host of a run that may only read: with a read-only key not even notes. */
+    private function reading(): HostCatalog
+    {
+        $catalog = $this->scripts->catalog();
+
+        return $this->notes === null || $this->shop?->isReadOnly() === true
+            ? self::readingOnly($catalog)
+            : self::readingOnly($catalog->with(new CacheFunctions($this->notes)->functions()), self::OWN_NOTES);
     }
 
     private function record(LoadedPackage $loaded, string $method, string $outcome, ?string $message, ?\OrillaCartExtensions\Scripting\Application\CompiledScript $script): void

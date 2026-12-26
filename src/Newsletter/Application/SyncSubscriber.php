@@ -11,6 +11,7 @@ use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
+use OrillaCart\Jobs\Application\NamesPeople;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use Psr\Log\LoggerInterface;
 
@@ -19,7 +20,7 @@ use Psr\Log\LoggerInterface;
  * that cannot be reached is asked again later; a list the shop no longer sends to is left alone. Each job is
  * reported as its list is told.
  */
-final readonly class SyncSubscriber implements JobHandler, ShowsPayload
+final readonly class SyncSubscriber implements JobHandler, NamesPeople, ShowsPayload
 {
     public const string TYPE = 'newsletter.sync';
 
@@ -36,6 +37,11 @@ final readonly class SyncSubscriber implements JobHandler, ShowsPayload
     public static function queue(): string
     {
         return 'mail';
+    }
+
+    public static function emailsIn(array $payload): array
+    {
+        return [$payload['email'] ?? null];
     }
 
     public function maxAttempts(): int
@@ -69,7 +75,7 @@ final readonly class SyncSubscriber implements JobHandler, ShowsPayload
     {
         $email = $job->payload['email'] ?? null;
         $forget = ($job->payload['forget'] ?? false) === true;
-        $list = \is_string($job->payload['list'] ?? null) ? $this->newsletter->list($job->payload['list'], any: $forget) : null;
+        $list = \is_string($job->payload['list'] ?? null) ? $this->newsletter->list($job->payload['list'], left: $forget) : null;
         if (!\is_string($email) || $list === null) {
             return JobOutcome::done();
         }

@@ -73,13 +73,14 @@ final readonly class Jobs
      * The job, unless its type has one with the key already, waiting or running: that one keeps its payload, as a
      * job that walks pages in steps keeps its page. Whether it was added.
      *
-     * @param array<string, mixed> $payload
+     * @param array<string, mixed>    $payload
+     * @param \DateTimeImmutable|null $at      not before then; now when null
      */
-    public function pushUnlessQueued(string $type, array $payload, string $uniqueKey): bool
+    public function pushUnlessQueued(string $type, array $payload, string $uniqueKey, ?\DateTimeImmutable $at = null): bool
     {
         $queue = $this->handlers->get($type)::queue();
         $now = $this->clock->now();
-        if (!$this->queue->add(new NewJob($queue, $type, $payload, $uniqueKey, $now), $now)) {
+        if (!$this->queue->add(new NewJob($queue, $type, $payload, $uniqueKey, $at ?? $now), $now)) {
             return false;
         }
         $this->wake($queue);
@@ -106,16 +107,6 @@ final readonly class Jobs
     public function cancel(string $type, string $uniqueKey): bool
     {
         return $this->queue->cancel($type, $uniqueKey, $this->clock->now());
-    }
-
-    /**
-     * Takes back the jobs of the type that hold the email of a person erased, whole and in any form; how many.
-     *
-     * @param string|null $unless a job whose payload has `true` under this key stays: it is about the erasure itself
-     */
-    public function forgetMentioning(string $type, string $email, ?string $unless = null): int
-    {
-        return $this->queue->forgetMentioning($type, $email, $unless);
     }
 
     /**

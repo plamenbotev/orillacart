@@ -24,8 +24,9 @@ final readonly class OptionNewsletterSettingsRepository implements NewsletterSet
             return new NewsletterSettings(
                 ($stored['offered'] ?? false) === true,
                 \is_string($stored['consent'] ?? null) ? $stored['consent'] : NewsletterSettings::DEFAULT_CONSENT,
-                \is_array($stored['lists'] ?? null) ? array_values(array_filter($stored['lists'], 'is_string')) : [],
+                self::holders($stored['lists'] ?? null),
                 ($stored['confirm_new'] ?? true) !== false,
+                self::holders($stored['left'] ?? null),
             );
         } catch (NewsletterRuleViolation) {
             return new NewsletterSettings();
@@ -34,7 +35,20 @@ final readonly class OptionNewsletterSettingsRepository implements NewsletterSet
 
     public function save(NewsletterSettings $settings): void
     {
-        update_option(self::OPTION, ['offered' => $settings->offered, 'consent' => $settings->consent, 'lists' => $settings->lists, 'confirm_new' => $settings->confirmNew], true);
+        update_option(self::OPTION, ['offered' => $settings->offered, 'consent' => $settings->consent, 'lists' => $settings->lists, 'confirm_new' => $settings->confirmNew, 'left' => $settings->left], true);
+    }
+
+    /** @return array<string, string> whose each list is, by its id */
+    private static function holders(mixed $stored): array
+    {
+        $holders = [];
+        foreach (\is_array($stored) ? $stored : [] as $list => $holder) {
+            if (\is_string($list) && \is_string($holder)) {
+                $holders[$list] = $holder;
+            }
+        }
+
+        return $holders;
     }
 
     public function activate(): void {}

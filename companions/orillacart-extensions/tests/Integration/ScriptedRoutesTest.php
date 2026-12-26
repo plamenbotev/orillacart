@@ -13,9 +13,7 @@ use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Http\Routing\Tool;
 use OrillaCart\Tests\Integration\AtOnce;
 use OrillaCart\Tests\Integration\RestTestCase;
-use OrillaCart\Tests\Integration\SiteWiring;
 use OrillaCartExtensions\Packages\Application\PackageService;
-use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
 
 /**
@@ -30,6 +28,7 @@ final class ScriptedRoutesTest extends RestTestCase
           name: "Pages"
           needs: { assets: serve, embed: ["tiles.example"] }
         }
+        on person_erased fn() { return "nothing" }
         route GET "/hello/{name}" { who: public } fn(request) {
           if request.query.maps ?? null { return { none: {}, by_row: { 0: "a", 1: "b" }, list: ["a"], empty: [] } }
           return { hello: request.params.name, q: request.query.x ?? null, path: request.path }
@@ -50,7 +49,16 @@ final class ScriptedRoutesTest extends RestTestCase
         page "/support" { template: "support.html" } fn(request) {
           return { tickets: ["one", "two"], from: request.query.from ?? "nowhere" }
         }
+        page "/framed" { template: "support.html", assets: ["admin.js"] } fn(request) { return { tickets: [], from: request.query.country } }
+        page "/endless" { template: "support.html" } fn(request) { return { tickets: endless() } }
+        fn endless() {
+          let all = ["one"]
+          for i in 1..40 { all = [all, all] }
+          return all
+        }
+        page "/refuses" { template: "support.html" } fn(request) { fail refused("We do not deliver to " ~ request.query.country) }
         slot "product_after_details" { template: "note.html" } fn(context) { return { label: "Shelf A" } }
+        slot "cart_after_totals" { template: "note.html" } fn(context) { return { label: endless() } }
         slot "cart_after" { template: "plain.html" }
         slot "cart_before" { template: "pictures.html" } fn(context) { return { from: ["https://tiles.example/1.png", "https://evil.example/1.png?e=ada", "/2.png"] } }
         admin_page "/tickets" { title: "Tickets", template: "admin.html", assets: ["admin.js", "admin.css"] } fn(request) {
@@ -78,19 +86,19 @@ final class ScriptedRoutesTest extends RestTestCase
             'templates/pictures.html' => '{{#from}}<img src="{{ . }}">{{/from}}',
             'assets/note.css' => '.note { color: red }',
         ]], nonce: true);
-        $enabled = $this->request('POST', '/addons/extensions/pages/enable', ['grant' => ['assets', 'embed:tiles.example']], nonce: true);
+        $enabled = $this->enableExtension('pages', ['assets', 'embed:tiles.example']);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
         self::readScriptedRoutes();
     }
 
-    /** PLAN 1363: pages opened together while an extension fails; none lost its extensions, each failure counts. */
-    public function testFailuresAtTheSameMomentEachCount(): void
+    /** PLAN 1363: pages opened together while an extension fails; none lost its extensions, and it goes on. */
+    public function testFailuresAtTheSameMomentDisturbNothing(): void
     {
         $answers = AtOnce::together(...array_fill(0, 4, AtOnce::request('GET', '/addons/x/pages/broken', user: get_current_user_id())));
 
         self::assertStringNotContainsString('changed meanwhile', (string) wp_json_encode($answers));
         $package = $this->data($this->request('GET', '/addons/extensions/pages'));
-        self::assertSame(4, $package['failures'] ?? null, (string) wp_json_encode($answers));
+        self::assertSame(['enabled', ['route GET /broken']], [$package['state'] ?? null, self::failed($package)], (string) wp_json_encode($answers));
     }
 
     public function testManagerRoutesAreTheAssistantsTools(): void
@@ -158,9 +166,9 @@ final class ScriptedRoutesTest extends RestTestCase
         $address = $_SERVER['REMOTE_ADDR'] ?? null;
         try {
             $this->request('POST', '/addons/extensions', ['id' => 'second', 'name' => 'Second', 'files' => [
-                'main.ocs' => "extension \"second\" { name: \"Second\" }\nroute POST \"/vote\" { who: public } fn(request) { return { ok: true } }\n",
+                'main.ocs' => "extension \"second\" { name: \"Second\" }\non person_erased fn() { return \"nothing\" }\nroute POST \"/vote\" { who: public } fn(request) { return { ok: true } }\n",
             ]], nonce: true);
-            self::assertSame(200, $this->request('POST', '/addons/extensions/second/enable', ['grant' => []], nonce: true)->get_status());
+            self::assertSame(200, $this->enableExtension('second', [])->get_status());
             self::readScriptedRoutes();
 
             // A manager calls as often as the work needs: signed-in callers are not counted.
@@ -230,22 +238,18 @@ final class ScriptedRoutesTest extends RestTestCase
         return '2001:db8:' . dechex(random_int(1, 0xFFFF)) . ':' . dechex(random_int(1, 0xFFFF)) . '::7';
     }
 
-    public function testAStoppedExtensionsRoutesSaySo(): void
+    public function testARouteThatKeepsFailingLeavesTheExtensionsOthersAnswering(): void
     {
         wp_set_current_user(0);
-        $this->expectOutputRegex('/WARNING: The extension "pages" failed: Division by zero.*ERROR: The extension "pages" failed 10 times/s');
-        for ($i = 0; $i < Package::FAILURES_TO_STOP; ++$i) {
+        $this->expectOutputRegex('/WARNING: The extension "pages" failed \(route GET \/broken\): Division by zero/');
+        for ($i = 0; $i < 12; ++$i) {
             $broken = $this->request('GET', '/addons/x/pages/broken');
             self::assertSame(500, $broken->get_status(), 'a broken handler is a failure of the extension');
         }
 
         $answer = $this->request('GET', '/addons/x/pages/hello/ada');
-        self::assertSame(503, $answer->get_status(), (string) wp_json_encode($answer->get_data()));
-        $message = $this->data($answer)['message'] ?? null;
-        self::assertIsString($message);
-        self::assertStringContainsString('stopped', $message);
-        $packages = OnTheSite::get(PackageService::class);
-        self::assertSame('stopped', $packages->package('pages')->state);
+        self::assertSame(200, $answer->get_status(), (string) wp_json_encode($answer->get_data()));
+        self::assertSame('enabled', OnTheSite::get(PackageService::class)->package('pages')->state);
     }
 
     public function testAPageRendersOnItsBlockWithTheQueryAsTheRequest(): void
@@ -260,6 +264,54 @@ final class ScriptedRoutesTest extends RestTestCase
         self::assertStringContainsString('<li>one</li><li>two</li>', $html);
         self::assertStringContainsString('<em>the block</em>', $html);
         self::assertSame('', trim(wp_strip_all_tags(do_blocks('<!-- wp:orillacart/extension-page {"extension":"pages","path":"/missing"} /-->'))), 'no such page: nothing');
+    }
+
+    public function testWhatAVisitorPutsInAPagesAddressRunsNoShortcode(): void
+    {
+        $ran = 0;
+        add_shortcode('oc_probe', static function () use (&$ran): string {
+            ++$ran;
+
+            return '';
+        });
+        $post = wp_insert_post(['post_type' => 'page', 'post_title' => 'Shelf', 'post_status' => 'publish']);
+        self::assertIsInt($post);
+        $GLOBALS['wp_query'] = new \WP_Query(['page_id' => $post]);
+        $_GET['country'] = '[oc_probe x=1]';
+        try {
+            foreach (['/refuses' => 'We do not deliver to [oc_probe x=1]', '/framed' => '[oc_probe x=1]'] as $path => $shown) {
+                $html = do_shortcode(do_blocks('<!-- wp:orillacart/extension-page {"extension":"pages","path":"' . $path . '"} /-->'));
+                self::assertStringContainsString($shown, html_entity_decode(html_entity_decode($html)), $path);
+                self::assertSame(0, $ran, $path);
+            }
+        } finally {
+            unset($_GET['country']);
+            $GLOBALS['wp_query'] = new \WP_Query();
+            wp_delete_post($post, true);
+            remove_shortcode('oc_probe');
+        }
+    }
+
+    /** The rest of the page is there, and the extension's failure is counted and told, as any other of it. */
+    public function testAnAnswerTooLargeForAPageIsTheExtensionsFailureAndNoneOfThePages(): void
+    {
+        $this->expectOutputRegex('/The extension "pages" failed \(page \/endless\): The script would make more than its \d+ bytes of values/');
+        $page = do_blocks('<!-- wp:orillacart/extension-page {"extension":"pages","path":"/endless"} /--><!-- wp:paragraph --><p>After it</p><!-- /wp:paragraph -->');
+        self::assertStringContainsString('After it', $page);
+        self::assertSame(['page /endless'], self::failed($this->data($this->request('GET', '/addons/extensions/pages'))));
+
+        do_action('orillacart_cart_after_totals');
+        self::assertEqualsCanonicalizing(['page /endless', 'slot cart_after_totals'], self::failed($this->data($this->request('GET', '/addons/extensions/pages'))));
+    }
+
+    /**
+     * @param array<mixed> $package as the shop answers it
+     *
+     * @return list<mixed> the functions of it that failed
+     */
+    private static function failed(array $package): array
+    {
+        return array_column(\is_array($package['failures'] ?? null) ? $package['failures'] : [], 'what');
     }
 
     /** Design 60: an extension's screens in the Shop menu, before System, rendered from its template. */
@@ -403,24 +455,5 @@ final class ScriptedRoutesTest extends RestTestCase
     private static function text(mixed $value): string
     {
         return \is_string($value) ? $value : '';
-    }
-
-
-    public function testARouteKeepsNoMoreAnswersHoweverItsAddressVaries(): void
-    {
-        $answers = new \OrillaCartExtensions\Packages\Infrastructure\WordPress\WordPressRouteAnswers(SiteWiring::get(Shop::class), new \Symfony\Component\Clock\NativeClock());
-        $path = static fn(int $id): string => '/addons/x/capped/items/{id}|' . serialize(['id' => (string) $id]);
-        // Every other {id} a visitor writes is the same route's: 500 answers of it are kept, not 500 for each.
-        for ($id = 1; $id <= 501; ++$id) {
-            $answers->set('capped', $path($id), [], ['status' => 200, 'body' => ['id' => $id]], 60);
-        }
-
-        self::assertSame(['status' => 200, 'body' => ['id' => 500]], $answers->get('capped', $path(500), []));
-        self::assertNull($answers->get('capped', $path(501), []));
-        // Nothing of it stays behind.
-        global $wpdb;
-        self::assertInstanceOf(\wpdb::class, $wpdb);
-        $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '\\_transient\\_%orillacart\\_route\\_%'");
-        wp_cache_flush();
     }
 }

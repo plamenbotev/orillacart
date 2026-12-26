@@ -19,17 +19,13 @@ final class ScriptedRefundingGateway extends ScriptedPaymentGateway implements R
     public function refund(RefundRequest $request, Settings $settings): RefundResult
     {
         try {
-            $answer = $this->call('refund', [Values::refund($request), self::values($settings)]);
             // What a notification says of a refund made (payment.refunded): the money went back all the same, and
             // taken for no answer it would be asked for again.
-            $result = $answer instanceof PaymentOutcome && $answer->status === PaymentOutcome::REFUNDED && $answer->refundId !== null && $answer->refundId !== ''
+            return $this->call('refund', [Values::refund($request), $settings], static fn(mixed $answer): RefundResult => $answer instanceof PaymentOutcome && $answer->status === PaymentOutcome::REFUNDED && $answer->refundId !== null && $answer->refundId !== ''
                 ? RefundResult::done($answer->refundId)
-                : $this->expect($answer, RefundResult::class, 'refund');
+                : self::one(RefundResult::class, 'refund')($answer));
         } catch (HandlerFailed $e) {
             throw new RefundRefused($e->getMessage(), 0, $e);
         }
-        \assert($result instanceof RefundResult);
-
-        return $result;
     }
 }

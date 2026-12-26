@@ -74,7 +74,7 @@ final class PackageTestsTest extends TestCase
         $at = new \DateTimeImmutable('2026-11-10');
         $this->package = new Package('peek', 'Peek', $at);
         $this->package->write('main.ocs', self::SCRIPT . "\n", $at);
-        $this->package->changeSettings(['api_secret' => 'stored-secret'], $at);
+        $this->package->changeSettings(['api_secret' => 'stored-secret'], ['api_secret'], $at);
     }
 
     /** What a test may do does not go by what a manager granted: a draft's and an enabled one's answer the same (design 93). */

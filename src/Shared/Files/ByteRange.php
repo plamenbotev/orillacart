@@ -10,7 +10,7 @@ namespace OrillaCart\Shared\Files;
  */
 final readonly class ByteRange
 {
-    private const string PATTERN = '/^bytes=(\d*)-(\d*)$/';
+    private const string PATTERN = '/^bytes=(\d*)-(\d*)$/D';
 
     public function __construct(public int $start, public int $end) {}
 

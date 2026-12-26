@@ -20,6 +20,7 @@ const SITE: Site = {
 		'http://localhost/shop/wp-admin/',
 		'http://localhost/shop/wp-login.php',
 	],
+	rest: 'wp-json',
 };
 
 describe( 'a page a frame opens', () => {
@@ -51,6 +52,17 @@ describe( 'a page a frame opens', () => {
 		'/shop/x/..%5Cwp-admin/',
 		'/shop/wp-login.php?action=logout',
 		'/shop/%zz',
+		// The extension's own route may send whoever opens it to another site.
+		'/shop/wp-json/orillacart/v1/addons/x/gifts/go',
+		'/shop/index.php/WP-JSON/orillacart/v1/addons/x/gifts/go',
+		'/shop/de/wp%2Djson/x',
+		'/shop/?rest_route=/orillacart/v1/addons/x/gifts/go',
+		'/shop/cart/?a=1&REST%5Froute=/x',
+		'/shop/?rest.route=/x',
+		'/shop/?rest%20route=/x',
+		'/shop/?rest[route=/x',
+		'/shop/?%20rest_route=/x',
+		'/shop/?rest_route%00a=/x',
 		'http://',
 	] )( 'is not %s', ( url ) => {
 		expect( siteUrl( url, SITE ) ).toBeNull();
@@ -81,7 +93,7 @@ describe( 'a frame of the shop', () => {
 				readsCart: true,
 				product: 7,
 				onCheckout: false,
-				keeps: true,
+				keeps: 'a1',
 			},
 			shop,
 			SITE
@@ -103,7 +115,7 @@ describe( 'a frame of the shop', () => {
 				readsCart: false,
 				product: null,
 				onCheckout: true,
-				keeps: false,
+				keeps: null,
 			},
 			shop,
 			SITE
@@ -301,7 +313,7 @@ describe( 'a frame of the shop', () => {
 				readsCart: false,
 				product: null,
 				onCheckout,
-				keeps: false,
+				keeps: null,
 			},
 			shop,
 			SITE
@@ -392,4 +404,20 @@ it( "takes no script's event for something the shopper did", () => {
 		new KeyboardEvent( 'keydown', { bubbles: true } )
 	);
 	expect( acted() ).toBe( false );
+} );
+
+it( 'takes a tap and a key for an act, not a finger that comes down to scroll', () => {
+	const heard: Record< string, ( event: unknown ) => void > = {};
+	const acted = acts( {
+		addEventListener: ( type: string, hears: () => void ) => {
+			heard[ type ] = hears;
+		},
+	} as unknown as Window );
+	const happens = ( type: string, more: object ) =>
+		heard[ type ]?.( { type, isTrusted: true, ...more } );
+	happens( 'pointerdown', { pointerType: 'touch' } );
+	happens( 'keydown', { key: 'Escape' } );
+	expect( acted() ).toBe( false );
+	happens( 'pointerup', { pointerType: 'touch' } );
+	expect( acted() ).toBe( true );
 } );

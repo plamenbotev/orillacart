@@ -10,7 +10,7 @@ namespace OrillaCart\Shared\Domain;
  */
 final class TaxCode
 {
-    public const string PATTERN = '/^[A-Za-z0-9][A-Za-z0-9._:-]{0,39}$/';
+    public const string PATTERN = '/^[A-Za-z0-9][A-Za-z0-9._:-]{0,39}$/D';
     public const string MESSAGE = 'A tax code has up to 40 letters, digits, dots, dashes, colons or underscores, such as PC040100 or txcd_99999999.';
 
     private function __construct() {}

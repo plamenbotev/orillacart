@@ -595,7 +595,7 @@ final readonly class Consignments
      */
     private function booking(OrderView $order): ?array
     {
-        if ($order->shippingOption === null || preg_match('/^carrier:(\d+):([a-z0-9_]{1,40})$/', $order->shippingOption, $parts) !== 1) {
+        if ($order->shippingOption === null || preg_match('/^carrier:(\d+):([a-z0-9_]{1,40})$/D', $order->shippingOption, $parts) !== 1) {
             return null;
         }
         $carrier = $this->carriers->find((int) $parts[1]);

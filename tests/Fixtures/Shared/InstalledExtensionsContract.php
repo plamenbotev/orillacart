@@ -37,7 +37,7 @@ abstract class InstalledExtensionsContract extends TestCase
         self::assertSame(['contract_b', 'contract_a'], self::ids($extensions->cartRules(), ['contract_a', 'contract_b']), 'as registered, not by id');
     }
 
-    public function testOfTwoWithTheSameIdTheFirstIsKept(): void
+    public function testOfTwoGatewaysWithTheSameIdTheFirstIsKeptAndEveryRuleIsAsked(): void
     {
         $builtIn = new TestPayGateway();
         $first = self::rule('contract_rule');
@@ -47,16 +47,17 @@ abstract class InstalledExtensionsContract extends TestCase
         self::assertCount(1, $gateways, 'an add-on cannot take the place of a gateway built in');
         self::assertSame($builtIn, $gateways[0]);
         $rules = array_values(array_filter($extensions->cartRules(), static fn(CartRule $rule): bool => str_starts_with($rule->id(), 'contract_')));
-        self::assertSame(['contract_rule', 'contract_other'], array_map(static fn(CartRule $rule): string => $rule->id(), $rules));
+        self::assertSame(['contract_rule', 'contract_other', 'contract_rule'], array_map(static fn(CartRule $rule): string => $rule->id(), $rules));
         self::assertSame($first, $rules[0]);
     }
 
-    public function testAnIdOutsideTheShapeIsLeftOut(): void
+    /** A rule is there to refuse: left out for its id, the shop would sell what it keeps back. */
+    public function testARuleWithAnIdOutsideTheShapeIsAskedAllTheSame(): void
     {
         $ids = ['Contract_caps', 'contract-dash', '1contract', '', 'contract_' . str_repeat('x', 32), 'contract ok', 'contract_' . str_repeat('x', 31)];
         $extensions = $this->extensions([], [], array_map(self::rule(...), $ids));
 
-        self::assertSame(['contract_' . str_repeat('x', 31)], self::ids($extensions->cartRules(), $ids), 'only the one of 40 characters of the shape');
+        self::assertSame($ids, self::ids($extensions->cartRules(), $ids));
     }
 
     private static function rule(string $id): CartRule

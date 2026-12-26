@@ -7,6 +7,7 @@ namespace OrillaCartExtensions\Packages\Application\Adapters;
 use OrillaCart\Extension\Assistant\AssistantTool;
 use OrillaCart\Extension\Assistant\ToolCall;
 use OrillaCart\Extension\Assistant\ToolRefused;
+use OrillaCartExtensions\Packages\Application\Dto\RunTerms;
 use OrillaCartExtensions\Packages\Application\ScriptedRoutes;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
 use OrillaCartExtensions\Scripting\Domain\Ops;
@@ -108,10 +109,15 @@ final class ScriptedAssistantTool extends ScriptedProvider implements AssistantT
     public function run(array $arguments, ToolCall $call): ?array
     {
         try {
-            $answer = $this->call('run', [$arguments, ['user_id' => $call->userId, 'key_name' => $call->keyName]], $this->readOnly());
+            return $this->call('run', [$arguments, ['user_id' => $call->userId, 'key_name' => $call->keyName]], self::told(...), new RunTerms(onlyReads: $this->readOnly()));
         } catch (HandlerFailed $e) {
             throw new ToolRefused($e->getMessage(), \is_array($e->data) ? $e->data : []);
         }
+    }
+
+    /** @return array<array-key, mixed>|null */
+    private static function told(mixed $answer): ?array
+    {
         if ($answer === null) {
             return null;
         }

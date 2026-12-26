@@ -146,7 +146,7 @@ final class AddOnScreensTest extends RestTestCase
             self::assertStringContainsString('<div id="' . $slug . '"></div>', $page);
             $told = wp_scripts()->get_data($slug, 'before');
             self::assertIsArray($told);
-            self::assertStringContainsString('"page":"addon-test_rates"', implode("\n", array_filter($told, \is_string(...))));
+            self::assertStringContainsString('"page":"addon\u002dtest_rates"', implode("\n", array_filter($told, \is_string(...))));
         } finally {
             remove_all_actions($hook);
             wp_dequeue_script($slug);

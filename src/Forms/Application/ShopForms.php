@@ -85,7 +85,7 @@ final readonly class ShopForms
         $words = [];
         foreach ($answers as $answer) {
             $own = ['label' => $answer['label'], 'answer' => $answer['answer']];
-            if (preg_match('/^f(\d+)_([a-z][a-z0-9_]*)$/', $answer['id'], $id) === 1) {
+            if (preg_match('/^f(\d+)_([a-z][a-z0-9_]*)$/D', $answer['id'], $id) === 1) {
                 $form = $forms[$id[1]] ??= $this->forms->find((int) $id[1]);
                 foreach ($form?->fields() ?? [] as $field) {
                     if ($field->key !== $id[2]) {

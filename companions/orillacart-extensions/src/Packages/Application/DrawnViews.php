@@ -86,11 +86,11 @@ final readonly class DrawnViews
             $context = ['post_id' => null, 'preview' => false, 'content' => ($declaration['props']['inner'] ?? false) === true ? self::INNER : ''];
             $args = ($script->program()->arity($render)[1] ?? 0) === 1 ? [$settings] : [$settings, $context];
         }
-        $answer = $script->run($render, ...$args);
+        $answer = ShownViews::answered($declaration, $script->run($render, ...$args));
 
         return [
             'html' => $this->shown->block($extension, $declaration, $answer, $this->markup->of($extension)),
-            'data' => isset($declaration['props']['template']) ? ShownViews::data($answer) : null,
+            'data' => \is_array($answer) ? $answer : null,
         ];
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Scripting\Application\Host;
 
+use OrillaCart\Extension\Web\SentHeader;
 use OrillaCartExtensions\Scripting\Domain\EmptyMap;
 use OrillaCartExtensions\Scripting\Domain\Ops;
 use OrillaCartExtensions\Scripting\Domain\ScriptError;
@@ -201,9 +202,9 @@ final class HostRules
         foreach (\is_array($options['headers'] ?? null) ? $options['headers'] : [] as $name => $value) {
             $name = (string) $name;
             $value = Ops::text($value);
-            // A line break would start a header of its own, written by whoever gave the value.
-            if (preg_match('/^[A-Za-z0-9!#$%&\'*+.^_`|~-]+$/', $name) !== 1 || preg_match('/[\r\n\0]/', $value) === 1) {
-                throw new ScriptError(\sprintf('"%s" is not a header a request can send: a name of letters, digits and -, a value of one line.', mb_strimwidth($name, 0, 40, '…')));
+            $refusal = SentHeader::refusal($name, $value);
+            if ($refusal !== null) {
+                throw new ScriptError($refusal);
             }
             $headers[$name] = $value;
         }

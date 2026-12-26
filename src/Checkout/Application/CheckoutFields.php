@@ -14,6 +14,7 @@ use OrillaCart\Forms\Application\FieldAnswers;
 use OrillaCart\Forms\Application\ShopForms;
 use OrillaCart\Ordering\Application\Dto\OrderFieldView;
 use OrillaCart\Shared\Domain\InvalidFields;
+use OrillaCart\Shared\Extension\ClosedFailures;
 use OrillaCart\Shared\Extension\ExtensionFailures;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use Psr\Log\LoggerInterface;
@@ -31,6 +32,7 @@ final readonly class CheckoutFields
         private ExtensionFailures $failures,
         private ShopForms $forms,
         private FieldAnswers $answers,
+        private ClosedFailures $closedFailures,
     ) {}
 
     /**
@@ -159,6 +161,8 @@ final readonly class CheckoutFields
         } catch (\Throwable $e) {
             $this->logger->error('The check of the checkout field {field} failed: {message}', ['field' => $field->id, 'message' => $e->getMessage(), 'exception' => $e]);
             if ($field->check instanceof FailsClosed) {
+                $this->closedFailures->failed('checkout_field:' . $field->id, \sprintf('The check of the checkout field %s failed: no order with an answer to it can be placed until it answers. The log says why.', $field->id));
+
                 return 'This answer cannot be checked right now. Try again in a moment.';
             }
             $this->failures->record(\sprintf('The check of the checkout field "%s" failed; the answer was taken unchecked.', $field->label), false);

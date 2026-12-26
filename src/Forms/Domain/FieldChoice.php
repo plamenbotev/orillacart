@@ -19,7 +19,7 @@ final readonly class FieldChoice
         public string $label,
         public ?string $price = null,
     ) {
-        if (preg_match('/^[a-z0-9][a-z0-9_-]{0,39}$/', $value) !== 1) {
+        if (preg_match('/^[a-z0-9][a-z0-9_-]{0,39}$/D', $value) !== 1) {
             throw new FormRuleViolation('"%s" is not a choice value: lowercase letters, digits, - and _, up to 40.', 'orillacart_invalid_form_field', values: [$value]);
         }
         if (trim($label) === '' || mb_strlen($label) > self::MAX_LABEL_LENGTH) {

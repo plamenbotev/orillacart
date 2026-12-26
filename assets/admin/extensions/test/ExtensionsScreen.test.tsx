@@ -48,8 +48,7 @@ const greeter: Extension = {
 	stale: false,
 	granted: [],
 	needs: [ 'orders:read' ],
-	failures: 0,
-	last_problem: null,
+	failures: [],
 	created_at: '2026-11-07T10:00:00+00:00',
 	updated_at: '2026-11-07T10:00:00+00:00',
 	files: [
@@ -105,6 +104,11 @@ function serve(
 					{ ...greeter, files: null, settings: null, findings: null },
 				],
 			} );
+		}
+		if (
+			request.path === '/orillacart/v1/addons/extensions/failure-mail'
+		) {
+			return Promise.resolve( { send: true } );
 		}
 		if (
 			request.path === '/orillacart/v1/addons/extensions/script-reference'
@@ -667,6 +671,50 @@ describe( 'ExtensionsScreen', () => {
 		).toBeVisible();
 	} );
 
+	it( 'says which functions failed lately, in the list and on its page', async () => {
+		const failing = {
+			...greeter,
+			failures: [
+				{
+					what: 'on order_paid',
+					times: 3,
+					first_at: '2026-12-25T10:00:00+00:00',
+					last_at: '2026-12-26T10:00:00+00:00',
+				},
+				{
+					what: 'start',
+					times: 1,
+					first_at: '2026-12-26T09:00:00+00:00',
+					last_at: '2026-12-26T09:00:00+00:00',
+				},
+			],
+		};
+		serve( ( { path, method } ) => {
+			if ( method !== undefined ) {
+				return undefined;
+			}
+			if ( path === '/orillacart/v1/addons/extensions' ) {
+				return Promise.resolve( { extensions: [ failing ] } );
+			}
+			return path === '/orillacart/v1/addons/extensions/greeter'
+				? Promise.resolve( failing )
+				: undefined;
+		} );
+		render( <ExtensionsScreen /> );
+		expect(
+			await screen.findByText( 'on order_paid, Its start' )
+		).toBeInTheDocument();
+		await userEvent.click(
+			screen.getByRole( 'button', { name: 'Greeter' } )
+		);
+		expect(
+			await screen.findByText( /^on order_paid, last on/ )
+		).toBeInTheDocument();
+		expect(
+			screen.getByText( /its recent runs below say why/ )
+		).toBeInTheDocument();
+	} );
+
 	it( 'shows staff who may only look at extensions neither their runs nor their recordings', async () => {
 		const asked: string[] = [];
 		serve( ( { path } ) => {
@@ -925,6 +973,60 @@ describe( 'ExtensionsScreen', () => {
 		expect(
 			screen.getByRole( 'button', { name: 'Disable' } )
 		).toBeVisible();
+	} );
+
+	it( 'asks about the files the shop has now, and says yes to those', async () => {
+		let sent: unknown = null;
+		let reads = 0;
+		serve( ( { path, method, data } ) => {
+			if (
+				method === undefined &&
+				path === '/orillacart/v1/addons/extensions/greeter'
+			) {
+				reads += 1;
+				return Promise.resolve(
+					reads === 1
+						? { ...greeter, files_digest: 'old' }
+						: {
+								...greeter,
+								needs: [ 'orders:read', 'http' ],
+								files_digest: 'new',
+							}
+				);
+			}
+			if (
+				method === 'POST' &&
+				path === '/orillacart/v1/addons/extensions/greeter/enable'
+			) {
+				sent = data;
+				return Promise.resolve( { ...greeter, state: 'enabled' } );
+			}
+			return undefined;
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render( <ExtensionsScreen /> );
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Greeter' } )
+		);
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Enable' } )
+		);
+
+		expect( await screen.findByRole( 'dialog' ) ).toHaveTextContent(
+			'http'
+		);
+		await user.click(
+			screen.getByLabelText( 'I grant these permissions' )
+		);
+		await user.click(
+			screen.getAllByRole( 'button', { name: 'Enable' } ).at( -1 )!
+		);
+		await waitFor( () =>
+			expect( sent ).toEqual( {
+				files_digest: 'new',
+				grant: [ 'orders:read', 'http' ],
+			} )
+		);
 	} );
 
 	it( 'says in words what each permission lets an extension do', async () => {

@@ -17,6 +17,7 @@ final class CatalogListTest extends RestTestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "landing" { name: "Landing" }
+        on person_erased fn() { return "nothing" }
         route GET "/products" { who: public, cache: 60 } fn(request) {
           return shop.catalog.list({ category_id: request.query.category, sort: "price_asc", page: request.query.page ?? 1, per_page: 2, facets: true, cards: true })
         }
@@ -42,7 +43,7 @@ final class CatalogListTest extends RestTestCase
         }
         $this->request('DELETE', '/addons/extensions/landing', nonce: true);
         self::assertSame(201, $this->request('POST', '/addons/extensions', ['id' => 'landing', 'name' => 'Landing', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true)->get_status());
-        $enabled = $this->request('POST', '/addons/extensions/landing/enable', ['grant' => []], nonce: true);
+        $enabled = $this->enableExtension('landing', []);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
         self::readScriptedRoutes();
         $runner = self::kernel()->container()->get(JobRunner::class);
@@ -102,7 +103,7 @@ final class CatalogListTest extends RestTestCase
         $end = strpos($guide, '```', $start);
         self::assertIsInt($end);
         $this->actAs('administrator');
-        $checked = $this->data($this->request('POST', '/addons/extensions/script-check', ['files' => ['main.ocs' => "extension \"guide\" { name: \"Guide\" }\n" . substr($guide, $start, $end - $start)], 'id' => 'draft'], nonce: true));
+        $checked = $this->data($this->request('POST', '/addons/extensions/script-check', ['files' => ['main.ocs' => "extension \"guide\" { name: \"Guide\" }\non person_erased fn() { return \"nothing\" }\n" . substr($guide, $start, $end - $start)], 'id' => 'draft'], nonce: true));
         self::assertSame([], $checked['findings'] ?? null);
     }
 }

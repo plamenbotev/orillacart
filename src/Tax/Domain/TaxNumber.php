@@ -27,10 +27,10 @@ final class TaxNumber
             'GB' => self::uk($typed),
             'CH' => self::swiss($typed),
             'NO' => self::norwegian($typed),
-            'AU' => preg_match('/^\d{11}$/', $typed) === 1 && self::abn($typed) ? $typed : null,
+            'AU' => preg_match('/^\d{11}$/D', $typed) === 1 && self::abn($typed) ? $typed : null,
             'NZ' => self::newZealand($typed),
             'CA' => self::canadian($typed),
-            default => preg_match('/^[0-9A-Z]{2,20}$/', $typed) === 1 ? $typed : null,
+            default => preg_match('/^[0-9A-Z]{2,20}$/D', $typed) === 1 ? $typed : null,
         };
     }
 
@@ -53,10 +53,10 @@ final class TaxNumber
     {
         $number = str_starts_with($typed, 'GB') ? substr($typed, 2) : $typed;
         // Government departments and health authorities: GD or HA and three digits.
-        if (preg_match('/^(GD[0-4]\d\d|HA[5-9]\d\d)$/', $number) === 1) {
+        if (preg_match('/^(GD[0-4]\d\d|HA[5-9]\d\d)$/D', $number) === 1) {
             return 'GB' . $number;
         }
-        if (preg_match('/^\d{9}(\d{3})?$/', $number) !== 1) {
+        if (preg_match('/^\d{9}(\d{3})?$/D', $number) !== 1) {
             return null;
         }
         $sum = self::weighted(substr($number, 0, 7), [8, 7, 6, 5, 4, 3, 2]) + (int) substr($number, 7, 2);
@@ -67,7 +67,7 @@ final class TaxNumber
     private static function swiss(string $typed): ?string
     {
         // CHE-116.281.710 MWST (or TVA, IVA): the UID, and the VAT register it is in.
-        if (preg_match('/^CHE(\d{9})(MWST|TVA|IVA)?$/', $typed, $parts) !== 1) {
+        if (preg_match('/^CHE(\d{9})(MWST|TVA|IVA)?$/D', $typed, $parts) !== 1) {
             return null;
         }
 
@@ -76,7 +76,7 @@ final class TaxNumber
 
     private static function norwegian(string $typed): ?string
     {
-        if (preg_match('/^(?:NO)?(\d{9})(?:MVA)?$/', $typed, $parts) !== 1) {
+        if (preg_match('/^(?:NO)?(\d{9})(?:MVA)?$/D', $typed, $parts) !== 1) {
             return null;
         }
 
@@ -97,7 +97,7 @@ final class TaxNumber
 
     private static function newZealand(string $typed): ?string
     {
-        if (preg_match('/^\d{8,9}$/', $typed) !== 1 || (int) $typed < 10_000_000 || (int) $typed > 150_000_000) {
+        if (preg_match('/^\d{8,9}$/D', $typed) !== 1 || (int) $typed < 10_000_000 || (int) $typed > 150_000_000) {
             return null;
         }
         $number = str_pad($typed, 9, '0', \STR_PAD_LEFT);
@@ -115,7 +115,7 @@ final class TaxNumber
     private static function canadian(string $typed): ?string
     {
         // 123456782, or with its program account: 123456782RT0001.
-        if (preg_match('/^(\d{9})([A-Z]{2}\d{4})?$/', $typed, $parts) !== 1) {
+        if (preg_match('/^(\d{9})([A-Z]{2}\d{4})?$/D', $typed, $parts) !== 1) {
             return null;
         }
         $sum = 0;

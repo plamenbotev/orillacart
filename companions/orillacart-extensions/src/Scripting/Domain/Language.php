@@ -44,6 +44,16 @@ final class Language
      * 13: `needs: { embed_forms: ["host"] }`, the sites of `embed` whose pages may send forms and open windows (design 83); `cart: read`, for
      *     `orillacart.cart.show()` in a frame; `height` and `meanwhile` beside `assets`, what keeps a frame's place until it shows;
      *     `browser: keep`, for `orillacart.keep()` and `kept()` in a frame.
+     * 14: no limit any more on how often an extension may fail: nothing but its owner switches one off. The limit
+     *     errors_in_a_row_before_stopped is out of version 1's list too, frozen anew before any shop ran an extension.
+     * 15: a cart_rule and the events of the cart (cart_item_added, cart_item_changed, cart_item_removed) need `cart: read` or
+     *     `cart: change`, since they are given every shopper's cart. What the shop registers by a name (a gateway, a rule, a field, a
+     *     block) has one it takes: lowercase letters, digits and _, up to 40, not `x_` first; a tool's begins with the
+     *     extension's id.
+     * 16: every extension says what it keeps of people before it is enabled (design 94): `on person_erased fn(event)` answers
+     *     "erased" or "nothing", and one that keeps nothing of anybody writes it without the event, which needs no permission.
+     *     Nobody is looked for by their email in records and jobs any more: `jobs.forget(name, values)` takes back the jobs
+     *     that name them.
      */
-    public const int VERSION = 13;
+    public const int VERSION = 16;
 }

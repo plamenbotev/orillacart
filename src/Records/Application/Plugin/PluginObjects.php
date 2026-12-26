@@ -86,6 +86,15 @@ final readonly class PluginObjects implements Objects
         });
     }
 
+    public function inTurn(\Closure $work): mixed
+    {
+        return $this->transactions->run(function () use ($work): mixed {
+            $this->store->takeTurn($this->owner, $this->type->name);
+
+            return $work();
+        });
+    }
+
     public function delete(int $id): bool
     {
         return $this->saved(fn(): bool => $this->store->delete($this->owner, $this->type->name, $id));

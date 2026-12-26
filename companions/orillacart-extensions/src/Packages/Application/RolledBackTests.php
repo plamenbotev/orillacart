@@ -14,6 +14,9 @@ use OrillaCartExtensions\Scripting\Application\TestIsolation;
  */
 final readonly class RolledBackTests implements TestIsolation
 {
+    /** Said of a test whose transaction was gone before it ended. */
+    public const string NOT_UNDONE = 'The shop\'s database ended this test\'s transaction early (other work on the same rows, most often): what the test wrote after that may still be in the shop. Look for it, then run the tests again.';
+
     public function __construct(private Transactions $transactions, private ?RolledBackCaches $caches = null) {}
 
     public function forARun(): callable
@@ -36,7 +39,7 @@ final readonly class RolledBackTests implements TestIsolation
                 }
                 // A test's failures are its report's, not the live extension's (PLAN 1144).
                 $result = ExtensionTestRun::during(fn(): TestResult => $this->caches === null ? ($this->undone)($one) : $this->caches->around(fn(): TestResult => ($this->undone)($one)));
-                if (!($this->writes)()) {
+                if ($result->message === RolledBackTests::NOT_UNDONE || !($this->writes)()) {
                     $this->broken = $result->name;
                 }
 
@@ -60,6 +63,13 @@ final readonly class RolledBackTests implements TestIsolation
                 throw new TestDone();
             });
         } catch (TestDone) {
+        } catch (\Throwable $e) {
+            // The rollback itself: the database had ended the transaction before, and what was written since is kept.
+            if (!$result instanceof TestResult) {
+                throw $e;
+            }
+
+            return new TestResult($result->name, false, self::NOT_UNDONE, null, $result->http, $result->jobs, $result->used, $result->effects);
         }
 
         return $result instanceof TestResult ? $result : throw new \LogicException('The test was not run.');

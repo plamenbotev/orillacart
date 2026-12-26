@@ -27,6 +27,7 @@ final class ExtensionCatalogTest extends RestTestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "catalog" { name: "Catalog", needs: { products: [read, write, publish] } }
+        on person_erased fn() { return "nothing" }
         object "price" { fields: { product: product, unit: money } }
 
         test "makes a product of its own and finds it" fn() {
@@ -97,7 +98,7 @@ final class ExtensionCatalogTest extends RestTestCase
     {
         $installed = $this->request('POST', '/addons/extensions', ['id' => 'catalog', 'name' => 'Catalog', 'files' => ['main.ocs' => self::SCRIPT]], nonce: true);
         self::assertSame(201, $installed->get_status(), (string) wp_json_encode($installed->get_data()));
-        $enabled = $this->request('POST', '/addons/extensions/catalog/enable', ['grant' => ['products:read', 'products:write', 'products:publish']], nonce: true);
+        $enabled = $this->enableExtension('catalog', ['products:read', 'products:write', 'products:publish']);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
 
         $answer = $this->request('POST', '/addons/extensions/catalog/test', [], nonce: true);

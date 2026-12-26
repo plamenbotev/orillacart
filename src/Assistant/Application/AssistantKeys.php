@@ -98,7 +98,7 @@ final readonly class AssistantKeys
     {
         $allowed = [];
         foreach (\is_array($stored[self::ALLOWED] ?? null) ? $stored[self::ALLOWED] : [] as $tool => $until) {
-            if (\is_string($tool) && preg_match('/^[a-z][a-z0-9_]{0,63}$/', $tool) === 1 && \is_int($until) && $until > $now) {
+            if (\is_string($tool) && preg_match('/^[a-z][a-z0-9_]{0,63}$/D', $tool) === 1 && \is_int($until) && $until > $now) {
                 $allowed[$tool] = $until;
             }
         }

@@ -167,11 +167,11 @@ final class TaxServices
                     return 'a line\'s taxes are not TaxLines';
                 }
                 foreach (['percent' => $tax->percent, 'taxable' => $tax->taxable, 'amount' => $tax->amount] as $what => $number) {
-                    if (preg_match('/^-?\d{1,15}(\.\d{1,4})?$/', $number) !== 1) {
+                    if (preg_match('/^-?\d{1,15}(\.\d{1,4})?$/D', $number) !== 1) {
                         return \sprintf('%s "%s" is not a number', $what, $number);
                     }
                 }
-                if (preg_match('/^[A-Z]{2}$/', $tax->country) !== 1 || !\in_array($tax->level, [TaxLine::COUNTRY, TaxLine::REGION, TaxLine::LOCAL], true) || trim($tax->code) === '') {
+                if (preg_match('/^[A-Z]{2}$/D', $tax->country) !== 1 || !\in_array($tax->level, [TaxLine::COUNTRY, TaxLine::REGION, TaxLine::LOCAL], true) || trim($tax->code) === '') {
                     return \sprintf('the jurisdiction of "%s" is not one', $tax->name);
                 }
                 if (str_starts_with($tax->amount, '-') || ($tax->exempt && (float) $tax->amount !== 0.0)) {

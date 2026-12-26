@@ -48,7 +48,7 @@ final readonly class ScriptedRouteAnswers
         if ($cached === null) {
             return $this->sent($this->handled($request->method, $path, $map), $request->userId !== null);
         }
-        $known = $this->answers?->get($cached[1], $asked, $request->query);
+        $known = $this->answers?->get($cached[1], $cached[2], $asked, $request->query);
         if ($known !== null) {
             return Answer::json($known['body'], $known['status'])->withHeader(self::CACHE_HEADER, 'hit');
         }
@@ -62,7 +62,7 @@ final readonly class ScriptedRouteAnswers
         }
         // Only what went well is kept: a refusal or a failure is asked again.
         if ($made->status === 200) {
-            $this->answers?->set($cached[1], $asked, $request->query, ['status' => 200, 'body' => $body], $cached[0]);
+            $this->answers?->set($cached[1], $cached[2], $asked, $request->query, ['status' => 200, 'body' => $body], $cached[0]);
         }
 
         return $answer->withHeader(self::CACHE_HEADER, 'miss');

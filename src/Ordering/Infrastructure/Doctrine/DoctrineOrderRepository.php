@@ -184,7 +184,7 @@ final readonly class DoctrineOrderRepository implements OrderRepository
             // An email address, or its start as far as it is typed past the "@", finds the orders of that email by
             // the email's own index: as words, "ann@gmail.com" asked the index for every order of gmail and of
             // com, a quarter of a second among 100 000 orders, and found "Ann Com" of Gmail Street too.
-            $email = preg_match('/^[^\s@]+@[^\s@]*$/', $text) === 1;
+            $email = preg_match('/^[^\s@]+@[^\s@]*$/D', $text) === 1;
             if ($email) {
                 $matches[] = 'o.email LIKE :email';
                 $query->setParameter('email', addcslashes($text, '%_\\') . '%');

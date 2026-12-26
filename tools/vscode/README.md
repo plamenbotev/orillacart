@@ -14,12 +14,15 @@ Hover shows what a function does and how a declaration is written.
 
 1. In the shop, Shop › Integrations, make an API key for a manager (it may be read-only: the check and the
    reference change nothing; push needs a key that may write).
-2. In VS Code settings, set `orillacart.siteUrl` (such as `https://shop.example`) and `orillacart.apiKey`.
+2. In VS Code settings, set `orillacart.siteUrl` (such as `https://shop.example`; `http` works for this computer only).
+   Then run **OrillaCart: Set the site's API key**. The key is kept in your computer's keychain for that address and sent
+   to no other, so a folder you open, whose settings may name another address, never gets it.
 3. Open a folder. An extension is a folder named after its id with its `.ocs` files and,
    where it has them, `templates/`, `assets/` and `patterns/`.
 
 ## Commands
 
+- **OrillaCart: Set the site's API key**: keeps it, or forgets it when left empty.
 - **OrillaCart: Pull an extension's files from the site**: asks the id, writes the files into `<id>/`.
 - **OrillaCart: Push this folder to the site as an extension**: sends the extension's files: `.ocs` and
   `.md` files, `templates/`, `patterns/*.html`, and the scripts, stylesheets and SVGs under `assets/`. Anything else in

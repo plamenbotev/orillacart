@@ -7,6 +7,7 @@ namespace OrillaCartExtensions\Packages\Application\Adapters;
 use OrillaCart\Extension\Checkout\Fee;
 use OrillaCart\Extension\Checkout\FeeQuery;
 use OrillaCart\Extension\Checkout\OrderFee;
+use OrillaCartExtensions\Packages\Application\Dto\RunTerms;
 use OrillaCartExtensions\Packages\Application\Values;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
 
@@ -16,16 +17,9 @@ final class ScriptedOrderFee extends ScriptedProvider implements OrderFee
     public function fee(FeeQuery $query): ?Fee
     {
         try {
-            $answer = $this->call('fee', [Values::feeQuery($query)], items: \count($query->items));
+            return $this->call('fee', [Values::feeQuery($query)], self::oneOrNone(Fee::class, 'fee'), new RunTerms(items: \count($query->items)));
         } catch (HandlerFailed) {
             return null;
         }
-        if ($answer === null) {
-            return null;
-        }
-        $fee = $this->expect($answer, Fee::class, 'fee');
-        \assert($fee instanceof Fee);
-
-        return $fee;
     }
 }

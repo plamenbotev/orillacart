@@ -196,7 +196,7 @@ final readonly class UcpService
         }
         $platform = AgentErrors::UNPROVEN;
         if ($proven) {
-            $host = preg_match('#^https://[^\s]+$#', $request->agent) === 1 ? parse_url($request->agent, \PHP_URL_HOST) : null;
+            $host = preg_match('#^https://[^\s]+$#D', $request->agent) === 1 ? parse_url($request->agent, \PHP_URL_HOST) : null;
             if (!\is_string($host) || $host === '') {
                 return;
             }
@@ -218,7 +218,7 @@ final readonly class UcpService
         if (!$this->switch->on() || !isset(Ucp::OPERATIONS[$operation])) {
             throw new UcpError(404, 'not_found', 'The shop does not sell through agents.');
         }
-        if (preg_match('#^https://[^\s]+$#', $agent) !== 1) {
+        if (preg_match('#^https://[^\s]+$#D', $agent) !== 1) {
             throw new UcpError(400, 'invalid_agent', 'Name your profile: UCP-Agent: profile="https://…".');
         }
         // The owner's choice of platforms (PLAN 674), before the profile is fetched or anything is read for it.

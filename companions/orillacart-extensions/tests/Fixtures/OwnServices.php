@@ -42,6 +42,7 @@ final class OwnServices
     public static function routes(Registry $registry): void
     {
         self::get(RouteRegistrant::class)->register($registry);
+        $registry->keepsNoPersonalData();
     }
 
     private static function services(): ContainerBuilder

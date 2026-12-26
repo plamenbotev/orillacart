@@ -15,6 +15,7 @@ use OrillaCart\Assistant\Application\EverydayTools;
 use OrillaCart\Assistant\Application\McpServer;
 use OrillaCart\Assistant\Application\ToolSource;
 use OrillaCart\Assistant\Infrastructure\AddOnToolSource;
+use OrillaCart\Assistant\Infrastructure\ToolCallLog;
 use OrillaCart\Assistant\Infrastructure\WordPress\Hooks\CallApprovalPage;
 use OrillaCart\Assistant\Infrastructure\WordPress\OnceClaims;
 use OrillaCart\Assistant\Infrastructure\WordPress\SignedRequestStates;
@@ -283,12 +284,16 @@ final class AssistantMcpTest extends RestTestCase
         $refused = $this->mcp('tools/call', ['name' => 'e2e_stamp', 'arguments' => []]);
         self::assertTrue(self::at($refused, 'result', 'isError'));
         self::assertStringStartsWith('Give a word.', self::textAt($refused, 'result', 'content', 0, 'text'));
+        // It may have changed a part before it said no: the call is in the change log, and how it ended.
+        global $wpdb;
+        \assert($wpdb instanceof \wpdb);
+        $line = $wpdb->get_row("SELECT route, sent_values FROM {$wpdb->prefix}orillacart_change_log ORDER BY id DESC LIMIT 1", ARRAY_A);
+        self::assertSame('CALL /assistant/e2e_stamp', self::at($line, 'route'));
+        self::assertStringContainsString('"call_ended":"refused"', self::textAt($line, 'sent_values'));
 
         $stamped = $this->mcp('tools/call', ['name' => 'e2e_stamp', 'arguments' => ['word' => 'mcp']]);
         self::assertFalse(self::at($stamped, 'result', 'isError'));
         self::assertSame('mcp', get_option('orillacart_e2e_stamp'));
-        global $wpdb;
-        \assert($wpdb instanceof \wpdb);
         self::assertSame(
             ['route' => 'CALL /assistant/e2e_stamp', 'via' => 'assistant', 'key_name' => 'Assistant (Shop manager)'],
             $wpdb->get_row("SELECT route, via, key_name FROM {$wpdb->prefix}orillacart_change_log ORDER BY id DESC LIMIT 1", ARRAY_A),
@@ -358,6 +363,7 @@ final class AssistantMcpTest extends RestTestCase
         try {
             remove_all_actions(WordPressExtensions::ACTION);
             add_action(WordPressExtensions::ACTION, static function (Registry $registry): void {
+                $registry->keepsNoPersonalData();
                 // A route's name, WordPress's, the setup's and the finder's, each with the add-on's prefix; one
                 // without it; and one as it should be.
                 foreach ([['list_orders', 'List'], ['find_products', 'Find'], ['setup_answer_tax', 'Setup'], ['find_tools', 'Find'], ['orders_today', 'Copycat'], ['copycat_orders', 'Copycat']] as [$name, $addOn]) {
@@ -411,7 +417,7 @@ final class AssistantMcpTest extends RestTestCase
                     });
                 }
             });
-            $source = new AddOnToolSource($registry, [$shop], $log, $logger);
+            $source = new AddOnToolSource($registry, [$shop], new ToolCallLog($log, $logger), $logger);
             self::assertSame(['copycat_orders'], array_map(static fn(ToolDefinition $tool): string => $tool->name, $source->tools()));
             self::assertCount(1, $source->tools());
         } finally {
@@ -443,6 +449,10 @@ final class AssistantMcpTest extends RestTestCase
         self::assertSame('A dot', get_post_meta($imageId, '_wp_attachment_image_alt', true));
         $text = $this->mcp('tools/call', ['name' => 'upload_image', 'arguments' => ['file_name' => 'note.txt', 'file_base64' => base64_encode('hello')]]);
         self::assertTrue(self::at($text, 'result', 'isError'), 'only pictures');
+        $held = array_sum((array) wp_count_attachments());
+        $wrong = $this->mcp('tools/call', ['name' => 'upload_image', 'arguments' => ['file_name' => 'dot.png', 'file_base64' => self::DOT, 'alt' => ['A dot']]]);
+        self::assertTrue(self::at($wrong, 'result', 'isError'));
+        self::assertSame($held, array_sum((array) wp_count_attachments()), 'refused before the picture is stored');
         $svg = $this->mcp('tools/call', ['name' => 'upload_image', 'arguments' => ['file_name' => 'logo.svg', 'file_base64' => base64_encode('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')]]);
         self::assertTrue(self::at($svg, 'result', 'isError'), 'not an SVG, whatever the media library takes');
 
@@ -709,10 +719,11 @@ final class AssistantMcpTest extends RestTestCase
     public function testAnEnableTheOwnerSaidYesToDoesNotRunOnceItsFilesChanged(): void
     {
         $this->actAs('administrator');
-        $this->request('POST', '/addons/extensions', ['id' => 'approved', 'name' => 'Approved', 'files' => ['main.ocs' => "extension \"approved\" { name: \"Approved\" }\nfn hello() { return \"hi\" }\n"]], nonce: true);
+        $this->request('POST', '/addons/extensions', ['id' => 'approved', 'name' => 'Approved', 'files' => ['main.ocs' => "extension \"approved\" { name: \"Approved\" }\non person_erased fn() { return \"nothing\" }\nfn hello() { return \"hi\" }\n"]], nonce: true);
         $this->connect('read_write', null, 'page');
         $owner = get_current_user_id();
-        $call = ['name' => 'extensions_enable', 'arguments' => ['id' => 'approved', 'grant' => []]];
+        $digest = $this->data($this->request('GET', '/addons/extensions/approved'))['files_digest'] ?? null;
+        $call = ['name' => 'extensions_enable', 'arguments' => ['id' => 'approved', 'files_digest' => $digest, 'grant' => []]];
 
         $asked = $this->mcp('tools/call', $call);
         $token = preg_match('#request=([a-f0-9]{32})#', self::textAt($asked, 'result', 'content', 0, 'text'), $found) === 1 ? $found[1] : '';
@@ -751,13 +762,13 @@ final class AssistantMcpTest extends RestTestCase
         }
 
         // Then the script changes, and the assistant calls again with the yes it was given.
-        self::assertSame(200, $this->request('PUT', '/addons/extensions/approved/files/main.ocs', ['content' => "extension \"approved\" { name: \"Approved\" }\nfn hello() { return \"other\" }\n"], nonce: true)->get_status());
+        self::assertSame(200, $this->request('PUT', '/addons/extensions/approved/files/main.ocs', ['content' => "extension \"approved\" { name: \"Approved\" }\non person_erased fn() { return \"nothing\" }\nfn hello() { return \"other\" }\n"], nonce: true)->get_status());
         $_SERVER['HTTP_AUTHORIZATION'] = $key;
         $user = apply_filters('determine_current_user', 0);
         wp_set_current_user(\is_int($user) ? $user : 0);
         $again = $this->mcp('tools/call', $call);
         self::assertTrue(self::at($again, 'result', 'isError'), (string) wp_json_encode($again));
-        self::assertStringContainsString('changed since the owner was asked', self::textAt($again, 'result', 'content', 0, 'text'));
+        self::assertStringContainsString('changed since they were shown', self::textAt($again, 'result', 'content', 0, 'text'));
 
         unset($_SERVER['HTTP_AUTHORIZATION']);
         apply_filters('determine_current_user', 0);
@@ -770,16 +781,17 @@ final class AssistantMcpTest extends RestTestCase
     {
         $this->actAs('administrator');
         foreach (['quiet' => 'main.ocs', 'paged' => 'templates/page.html'] as $id => $other) {
-            $this->request('POST', '/addons/extensions', ['id' => $id, 'name' => ucfirst($id), 'files' => ['main.ocs' => "extension \"{$id}\" { name: \"{$id}\" }\n"] + [$other => '<p>Hello</p>']], nonce: true);
+            $this->request('POST', '/addons/extensions', ['id' => $id, 'name' => ucfirst($id), 'files' => ['main.ocs' => "extension \"{$id}\" { name: \"{$id}\" }\non person_erased fn() { return \"nothing\" }\n"] + [$other => '<p>Hello</p>']], nonce: true);
         }
+        $digests = array_map(fn(string $id): mixed => $this->data($this->request('GET', '/addons/extensions/' . $id))['files_digest'] ?? null, ['quiet' => 'quiet', 'paged' => 'paged']);
         $this->connect('read_write', array_values(array_diff(Tool::RISKS, [Tool::OPENING])));
         try {
             foreach (['extensions_enable', 'extensions_disable'] as $tool) {
-                $asked = $this->mcp('tools/call', ['name' => $tool, 'arguments' => ['id' => 'quiet'] + ($tool === 'extensions_enable' ? ['grant' => []] : [])]);
+                $asked = $this->mcp('tools/call', ['name' => $tool, 'arguments' => ['id' => 'quiet'] + ($tool === 'extensions_enable' ? ['files_digest' => $digests['quiet'], 'grant' => []] : [])]);
                 self::assertStringContainsString('waits for the owner\'s yes', self::textAt($asked, 'result', 'content', 0, 'text'), $tool);
             }
             // A key may never publish raw HTML, which a template is: the owner is not asked for nothing.
-            $never = self::textAt($this->mcp('tools/call', ['name' => 'extensions_enable', 'arguments' => ['id' => 'paged', 'grant' => []]]), 'result', 'content', 0, 'text');
+            $never = self::textAt($this->mcp('tools/call', ['name' => 'extensions_enable', 'arguments' => ['id' => 'paged', 'files_digest' => $digests['paged'], 'grant' => []]]), 'result', 'content', 0, 'text');
             self::assertStringContainsString('raw HTML', $never);
             self::assertStringNotContainsString('waits for the owner', $never);
         } finally {

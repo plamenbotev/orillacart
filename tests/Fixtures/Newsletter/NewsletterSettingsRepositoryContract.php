@@ -21,7 +21,7 @@ abstract class NewsletterSettingsRepositoryContract extends TestCase
         $settings = $this->settings();
         self::assertEquals(new NewsletterSettings(), $settings->load());
 
-        $chosen = new NewsletterSettings(true, 'Send me the monthly letter.', ['list-a', 'list-b'], false);
+        $chosen = new NewsletterSettings(true, 'Send me the monthly letter.', ['list_a' => '', 'list_b' => 'acme:b'], false, ['list_c' => 'acme:c']);
         $settings->save($chosen);
         self::assertEquals($chosen, $settings->load(), 'every choice, none at its default');
 

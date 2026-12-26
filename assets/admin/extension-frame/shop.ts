@@ -4,11 +4,13 @@
  * adds to the cart as the shop's own buttons do, opens only pages of the site, and its notices are text. What moves
  * the shopper or fills their cart waits for something they did in the frame, which its window tells (runtime.ts).
  */
+import { within } from './bounds';
 import {
 	attach,
 	failuresOf,
 	notOwn,
 	ownCall,
+	pageAddress,
 	tell,
 	type Framed,
 } from './channel';
@@ -30,12 +32,14 @@ export const OPEN_MINI_CART = 'orillacart:open-mini-cart';
 export type Shop = NonNullable< Window[ 'orillacart' ] >;
 
 /**
- * The site's address, the parts of it a frame does not open (the admin and the login page), and the theme's
- * stylesheets for content outside its own pages.
+ * The site's address, the parts of it a frame does not open (the admin and the login page, and the REST API, by the
+ * folder it answers at), and the theme's stylesheets for content outside its own pages.
  */
 export type Site = {
 	home: string;
 	closed: string[];
+	/** "wp-json". */
+	rest: string;
 	sheets: string[];
 	keeps: Keeps;
 };
@@ -52,8 +56,8 @@ export type ShopFrame = {
 	fillsCart: boolean;
 	/** Whether it may read the cart: an extension granted `cart: read` or `cart: change`. */
 	readsCart: boolean;
-	/** Whether it may keep values in the browser: an extension granted `browser: keep`. */
-	keeps: boolean;
+	/** What it keeps values in the browser as, an extension granted `browser: keep`: this installation of it; else null. */
+	keeps: string | null;
 	/** The product whose page it is on. */
 	product: number | null;
 	/** On the checkout it leads to no other site. */
@@ -88,18 +92,17 @@ export function siteUrl( url: string, site: Site ): string | null {
 		return null;
 	}
 	if (
-		// A slash written as an escape is one to some servers: "/x/..%2fwp-admin/".
-		/%(?:2f|5c)/i.test( target.pathname ) ||
-		! [ 'https:', 'http:' ].includes( target.protocol ) ||
 		target.origin !== home.origin ||
 		! under( path, home.pathname.toLowerCase() ) ||
 		site.closed.some( ( closed ) =>
 			under( path, new URL( closed ).pathname.toLowerCase() )
-		)
+		) ||
+		// Wherever it stands: "/wp-json/", "/index.php/wp-json/", "/de/wp-json/".
+		`${ path }/`.includes( `/${ site.rest.toLowerCase() }/` )
 	) {
 		return null;
 	}
-	return target.origin + target.pathname + target.search + target.hash;
+	return pageAddress( target );
 }
 
 const ids = ( list: unknown ): number[] =>
@@ -192,12 +195,9 @@ const TOLD_WITHIN = 1000;
  * @param data      What it says, as JSON has it.
  */
 function passOn( from: Framed, extension: string, data: unknown ): number {
-	const text = JSON.stringify( data ?? null );
 	const own = attached.get( from );
-	if ( ! own || text.length > LONGEST_TOLD ) {
-		throw new Error(
-			`A frame tells the others at most ${ LONGEST_TOLD } characters at once.`
-		);
+	if ( ! own ) {
+		return 0;
 	}
 	if ( Date.now() - own.since > TOLD_WITHIN ) {
 		own.since = Date.now();
@@ -206,6 +206,14 @@ function passOn( from: Framed, extension: string, data: unknown ): number {
 	if ( ++own.told > MOST_TOLD ) {
 		throw new Error(
 			`A frame tells the others at most ${ MOST_TOLD } things a second.`
+		);
+	}
+	const text = within( data, LONGEST_TOLD )
+		? JSON.stringify( data ?? null )
+		: '';
+	if ( text === '' || text.length > LONGEST_TOLD ) {
+		throw new Error(
+			`A frame tells the others at most ${ LONGEST_TOLD } characters at once.`
 		);
 	}
 	const others = Array.from( attached ).filter(
@@ -289,20 +297,17 @@ async function answer(
 			if ( frame.onCheckout ) {
 				return message.kind === 'kept' ? null : false;
 			}
-			if ( ! frame.keeps ) {
+			if ( frame.keeps === null ) {
 				throw new Error(
 					'A frame keeps values only with needs: { browser: keep }.'
 				);
 			}
+			const by = { extension: frame.extension, installed: frame.keeps };
 			if ( message.kind === 'kept' ) {
-				return kept(
-					frame.extension,
-					site.keeps,
-					message.payload?.name
-				);
+				return kept( by, site.keeps, message.payload?.name );
 			}
 			const { name, value } = message.payload ?? {};
-			return keep( frame.extension, site.keeps, name, value );
+			return keep( by, site.keeps, name, value );
 		}
 		case 'copy':
 			return copy( message.payload?.text );

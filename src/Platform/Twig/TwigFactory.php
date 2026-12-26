@@ -52,6 +52,8 @@ final readonly class TwigFactory
             // Recompile a template whose file changed: themes override templates without the plugin's version changing.
             'auto_reload' => true,
         ]);
+        // An extension, so the compiled templates are of another name with it than without.
+        $twig->addExtension(new ShortcodeFreeExtension());
         if ($this->extension !== null) {
             $twig->addExtension($this->extension);
         }

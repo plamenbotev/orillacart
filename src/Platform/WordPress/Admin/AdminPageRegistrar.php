@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\WordPress\Admin;
 
+use OrillaCart\Extension\Markup\PageText;
 use OrillaCart\Platform\WordPress\Extensions\AddedSettingsPage;
 use OrillaCart\Platform\WordPress\Extensions\AddOnScreens;
 use OrillaCart\Platform\WordPress\Registrar;
@@ -25,6 +26,8 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
  */
 final class AdminPageRegistrar implements Registrar
 {
+    /** What a page of the shop's is told, before its script. */
+    public const string FACTS = 'window.orillacartAdmin = ';
     public const string MENU_SLUG = ShopMenu::SLUG;
     public const string ELEMENT_PREFIX = 'orillacart-admin-';
     /** The script of the settings' list, for a screen of theirs that another plugin draws. */
@@ -204,13 +207,13 @@ final class AdminPageRegistrar implements Registrar
             AddOnScreens::load($page->added, $this->navigation($page));
             if (!$page->added->screen->ownHeading) {
                 $this->scripts->enqueue(self::SETTINGS_NAV);
-                wp_add_inline_script('orillacart-' . self::SETTINGS_NAV, self::told($this->navigation($page)), 'before');
+                wp_add_inline_script('orillacart-' . self::SETTINGS_NAV, self::FACTS . PageText::json($this->navigation($page)) . ';', 'before');
             }
 
             return;
         }
         $this->scripts->enqueue($page->script());
-        wp_add_inline_script('orillacart-' . $page->script(), self::told($this->navigation($page)), 'before');
+        wp_add_inline_script('orillacart-' . $page->script(), self::FACTS . PageText::json($this->navigation($page)) . ';', 'before');
     }
 
     /**
@@ -237,12 +240,6 @@ final class AdminPageRegistrar implements Registrar
         $changing = Capability::changing($capability);
 
         return ['page' => $page, 'group' => $group, 'tabs' => $tabs, 'hosts' => self::hosts(), 'rights' => array_values(array_filter(Capability::all(), current_user_can(...))), 'read_only' => $changing !== null && !current_user_can($changing)];
-    }
-
-    /** @param array<string, mixed> $facts */
-    public static function told(array $facts): string
-    {
-        return 'window.orillacartAdmin = ' . wp_json_encode($facts) . ';';
     }
 
     /**

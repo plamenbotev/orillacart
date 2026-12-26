@@ -132,7 +132,7 @@ final readonly class LocalPrivateFiles implements PrivateFiles, LifecycleListene
             if ($created) {
                 update_option(self::CREATED_OPTION, $folder, false);
             }
-            if (preg_match('/^orillacart-([a-f0-9]{64})$/', basename($folder), $secret) === 1) {
+            if (preg_match('/^orillacart-([a-f0-9]{64})$/D', basename($folder), $secret) === 1) {
                 update_option(self::SECRET_OPTION, $secret[1], false);
             }
         } elseif ($answer === StorageCheck::START_NEW) {
@@ -202,7 +202,7 @@ final readonly class LocalPrivateFiles implements PrivateFiles, LifecycleListene
     private function movedTo(string $chosen): ?string
     {
         $name = basename($chosen);
-        $candidates = preg_match('/^orillacart-[a-f0-9]{64}$/', $name) === 1
+        $candidates = preg_match('/^orillacart-[a-f0-9]{64}$/D', $name) === 1
             ? [wp_upload_dir(null, false)['basedir'] . '/' . $name]
             : [\dirname(rtrim(ABSPATH, '/')) . '/orillacart-downloads/' . $name];
         foreach ($candidates as $candidate) {
@@ -333,7 +333,7 @@ final readonly class LocalPrivateFiles implements PrivateFiles, LifecycleListene
     private function madeHere(string $directory): bool
     {
         return $directory === self::siteFolder(\dirname(rtrim(ABSPATH, '/')) . '/orillacart-downloads', ABSPATH, get_current_blog_id())
-            || preg_match('#^' . preg_quote(wp_upload_dir(null, false)['basedir'], '#') . '/orillacart-[a-f0-9]{64}$#', $directory) === 1;
+            || preg_match('#^' . preg_quote(wp_upload_dir(null, false)['basedir'], '#') . '/orillacart-[a-f0-9]{64}$#D', $directory) === 1;
     }
 
     /** For servers that read them: Apache and IIS refuse every request into the folder. */
@@ -378,7 +378,7 @@ final readonly class LocalPrivateFiles implements PrivateFiles, LifecycleListene
     {
         $secret = get_option(self::SECRET_OPTION);
         $base = wp_upload_dir(null, false)['basedir'] . '/orillacart-';
-        if (!\is_string($secret) || preg_match('/^[a-f0-9]{64}$/', $secret) !== 1 || self::marked($base . $secret) === false) {
+        if (!\is_string($secret) || preg_match('/^[a-f0-9]{64}$/D', $secret) !== 1 || self::marked($base . $secret) === false) {
             $secret = bin2hex(random_bytes(32));
             update_option(self::SECRET_OPTION, $secret, false);
         }

@@ -23,6 +23,6 @@ final readonly class CartOwner
      */
     public static function fromCookie(mixed $value, ?int $customerId): self
     {
-        return new self(\is_string($value) && preg_match('/^[a-f0-9]{64}$/', $value) === 1 ? $value : null, $customerId);
+        return new self(\is_string($value) && preg_match('/^[a-f0-9]{64}$/D', $value) === 1 ? $value : null, $customerId);
     }
 }

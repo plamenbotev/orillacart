@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace OrillaCart\Checkout\Application\Dto;
 
 use OrillaCart\Checkout\Domain\CheckoutRuleViolation;
+use OrillaCart\Extension\Checkout\FeeQuery;
+use OrillaCart\Extension\Pricing\AdjustmentQuery;
 use OrillaCart\Extension\Tax\TaxRequest;
 use OrillaCart\Extension\Tax\TaxResult;
 use OrillaCart\Shared\Domain\Contract;
@@ -14,7 +16,7 @@ use OrillaCart\Shipping\Application\Dto\ShippingQuery;
 
 /**
  * What services outside the shop answered for an order's price: the couriers' rates and offices, the tax service's
- * taxes. Gathered by pricing the order before the transaction that records it, then sealed: priced again in the
+ * taxes, and what add-ons change of the price. Gathered by pricing the order before the transaction that records it, then sealed: priced again in the
  * transaction, the order is priced from these answers only, and nothing leaves the shop while it is open (design
  * 79). A question the first pricing did not ask breaks that contract; it is refused, never sent. The time is
  * asked once too: both pricings price at the moment the first began, so an order priced across midnight, or as a
@@ -34,6 +36,9 @@ final class OutsideAnswers
 
     /** @var array<string, TaxResult|null> */
     private array $taxes = [];
+
+    /** @var array<string, mixed> */
+    private array $addOns = [];
 
     private function __construct() {}
 
@@ -114,6 +119,27 @@ final class OutsideAnswers
         }
 
         return $this->taxes[$key];
+    }
+
+    /**
+     * What an add-on's order adjuster or order fee answered: it may ask another server.
+     *
+     * @template T
+     *
+     * @param \Closure(): T $ask null when it failed, which the shop then heard of once
+     *
+     * @return T
+     */
+    public function addOn(string $id, AdjustmentQuery|FeeQuery $query, \Closure $ask): mixed
+    {
+        $key = serialize([$id, $query]);
+        if (!\array_key_exists($key, $this->addOns)) {
+            $this->refuseIfSealed('what an add-on changes of the price');
+            $this->addOns[$key] = $ask();
+        }
+
+        /** @var T */
+        return $this->addOns[$key];
     }
 
     /**

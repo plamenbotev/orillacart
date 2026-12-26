@@ -106,7 +106,7 @@ final class ProductPageBlocksTest extends RestTestCase
 
         $html = $this->blocks('delivery-estimate');
         self::assertMatchesRegularExpression('#<span data-orillacart-delivery-text>Get it between [^<]+ and [^<]+</span>#', $html, 'the post, which delivers to the shop\'s country: no cutoff to count down to');
-        self::assertStringContainsString('data-orillacart-delivery="[{', $html, 'the days ahead, for the script');
+        self::assertStringContainsString('data-orillacart-delivery="&#91;{', $html, 'the days ahead, for the script');
     }
 
     public function testTheProductTemplateShowsTheShortDescriptionAndTheDeliveryEstimate(): void

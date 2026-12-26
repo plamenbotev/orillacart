@@ -41,10 +41,16 @@ final readonly class ScriptedRouteTool implements AssistantTool
 
     public function name(): string
     {
-        $tool = $this->declaration['props']['tool'] ?? true;
-        $suffix = \is_string($tool) ? $tool : $this->method . str_replace(['{', '}'], '', $this->path);
+        return self::nameOf($this->loaded->slug, $this->declaration, $this->method, $this->path);
+    }
 
-        return 'x_' . $this->loaded->slug . '_' . trim((string) preg_replace('/[^a-z0-9_]+/', '_', strtolower($suffix)), '_');
+    /** @param Declaration $declaration */
+    public static function nameOf(string $extension, array $declaration, string $method, string $path): string
+    {
+        $tool = $declaration['props']['tool'] ?? true;
+        $suffix = \is_string($tool) ? $tool : $method . str_replace(['{', '}'], '', $path);
+
+        return 'x_' . $extension . '_' . trim((string) preg_replace('/[^a-z0-9_]+/', '_', strtolower($suffix)), '_');
     }
 
     /** The routes' tools of each extension are chosen together; the shop holds their names to "x_<extension>_". */

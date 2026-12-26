@@ -6,7 +6,7 @@ import { MessageChannel as NodeChannel } from 'worker_threads';
 import apiFetch from '@wordpress/api-fetch';
 
 import { enclosed, isOwnRoute, withKey } from '../channel';
-import { attach, isAdminUrl } from '../host';
+import { adminUrl, attach } from '../host';
 import { FROM_FRAME, KEY_META } from '../protocol';
 
 jest.mock( '@wordpress/api-fetch', () => jest.fn() );
@@ -108,16 +108,24 @@ describe( 'a frame', () => {
 	it( "opens only the admin's screens", () => {
 		const admin = 'https://shop.example/wp-admin/';
 		expect(
-			isAdminUrl( 'https://shop.example/wp-admin/edit.php', admin )
-		).toBe( true );
-		expect( isAdminUrl( 'admin.php?page=orillacart', admin ) ).toBe( true );
-		expect( isAdminUrl( 'https://shop.example/cart/', admin ) ).toBe(
-			false
+			adminUrl( 'https://shop.example/wp-admin/edit.php', admin )
+		).toBe( 'https://shop.example/wp-admin/edit.php' );
+		expect( adminUrl( 'admin.php?page=orillacart#a', admin ) ).toBe(
+			'https://shop.example/wp-admin/admin.php?page=orillacart#a'
 		);
-		expect( isAdminUrl( 'https://evil.example/wp-admin/', admin ) ).toBe(
-			false
-		);
-		expect( isAdminUrl( 'javascript:alert(1)', admin ) ).toBe( false );
+		for ( const other of [
+			'https://shop.example/cart/',
+			'https://evil.example/wp-admin/',
+			'javascript:alert(1)',
+			// WordPress would answer with the extension's own route, which may lead to another site.
+			'edit.php?rest_route=/orillacart/v1/addons/x/gifts/go',
+			'edit.php?a=1&rest%5Froute=/x',
+			'edit.php?rest.route=/x',
+			'..%2findex.php',
+			'..%5cindex.php',
+		] ) {
+			expect( adminUrl( other, admin ) ).toBeNull();
+		}
 	} );
 
 	it( 'tells the manager when its extension was asked too much', async () => {

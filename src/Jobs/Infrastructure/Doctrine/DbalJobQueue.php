@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace OrillaCart\Jobs\Infrastructure\Doctrine;
 
 use Doctrine\DBAL\ArrayParameterType;
-use OrillaCart\Extension\Privacy\HeldEmail;
 use OrillaCart\Jobs\Application\Dto\JobCounts;
 use OrillaCart\Jobs\Application\Dto\NewJob;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
@@ -190,15 +189,6 @@ final readonly class DbalJobQueue implements JobQueue
         ) > 0);
     }
 
-    public function forgetMentioning(string $type, string $email, ?string $unless = null): int
-    {
-        if (trim($email) === '') {
-            return 0;
-        }
-
-        return $this->forgetWhich($type, HeldEmail::where("LOWER(CONCAT(payload, ' ', COALESCE(last_error, '')))", $email), static fn(string $payload, string $error): bool => HeldEmail::in($payload . "\n" . $error, $email) && ($unless === null || !self::has($payload, [$unless => true])));
-    }
-
     public function forgetWith(string $type, array $having): int
     {
         // The values as JSON writes them choose the rows; the payload read decides, so a text that only quotes
@@ -224,8 +214,8 @@ final readonly class DbalJobQueue implements JobQueue
     }
 
     /**
-     * @param array{string, list<string>}    $where a condition on the payload and last error, and its values
-     * @param \Closure(string, string): bool $which given the payload as stored and the last error
+     * @param array{string, list<string>} $where a condition on the payload, and its values
+     * @param \Closure(string): bool      $which given the payload as stored
      */
     private function forgetWhich(string $type, array $where, \Closure $which): int
     {
@@ -233,11 +223,11 @@ final readonly class DbalJobQueue implements JobQueue
         $jobs = $this->tables->jobs();
         $ids = [];
         $rows = $connection->iterateAssociative(
-            "SELECT id, payload, last_error FROM {$this->tables->jobs()} WHERE type = ?" . ($where[0] === '' ? '' : ' AND ' . $where[0]),
+            "SELECT id, payload FROM {$this->tables->jobs()} WHERE type = ?" . ($where[0] === '' ? '' : ' AND ' . $where[0]),
             [$type, ...$where[1]],
         );
         foreach ($rows as $row) {
-            if ($which(\is_string($row['payload']) ? $row['payload'] : '', \is_string($row['last_error']) ? $row['last_error'] : '')) {
+            if ($which(\is_string($row['payload']) ? $row['payload'] : '')) {
                 $ids[] = is_numeric($row['id']) ? (int) $row['id'] : 0;
             }
         }

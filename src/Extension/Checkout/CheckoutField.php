@@ -43,7 +43,7 @@ final readonly class CheckoutField
         public int $longest = 200,
         public ?FieldCheck $check = null,
     ) {
-        if (preg_match('/^[a-z][a-z0-9_]{0,39}$/', $id) !== 1) {
+        if (preg_match('/^[a-z][a-z0-9_]{0,39}$/D', $id) !== 1) {
             throw new \InvalidArgumentException(\sprintf('"%s" is not a field id: lowercase letters, digits and underscores, up to 40.', $id));
         }
         if (preg_match('/^f\d+_/', $id) === 1) {
