@@ -211,7 +211,7 @@ final class SecondAuditTest extends TestCase
     {
         $this->expectException(ScriptError::class);
         $this->expectExceptionMessage($message);
-        $shop = ScriptStoreShop::running('kept', "extension \"kept\" { name: \"Kept\" }\non person_erased fn() { return \"nothing\" }\nobject \"thing\" { fields: { sku: text, note: text }, index: [sku] }\n", new MockClock(self::now()));
+        $shop = ScriptStoreShop::running('kept', "extension \"kept\" { name: \"Kept\" }\non person_erased nothing\nobject \"thing\" { fields: { sku: text, note: text }, index: [sku] }\n", new MockClock(self::now()));
         $shop->records->page('kept', 'thing', ObjectDefinitions::query($map, $shop->definitions->object('kept', 'thing'), $shop->definitions->indexed('kept', 'thing'), self::now()));
     }
 

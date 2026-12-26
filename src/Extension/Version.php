@@ -127,6 +127,7 @@ final class Version
      *     Gone: Privacy\HeldEmail (42). Nobody is looked for in free text any more: each forgets what it knows it kept.
      * 55: a holder that asks a service elsewhere to forget is asked before the shop erases anything of its own
      *     (Privacy\ErasesFirst), and says which part of it did not (Privacy\NotErased).
+     * 56: a holder says which part of it could not give out what it keeps, and no export is made (Privacy\NotExported).
      */
-    public const int CURRENT = 55;
+    public const int CURRENT = 56;
 }

@@ -1,6 +1,6 @@
 # 94 · Erasing a person is exact
 
-Status: built (2026-12-26). PLAN items 1431–1436, 1438–1441.
+Status: built (2026-12-26). PLAN items 1431–1436, 1438–1442, 1446.
 
 Until now the shop looked for a person's email in whatever the add-ons keep: in the texts of their records, in jobs, in
 logs and caches, as written, as JSON, a URL or base64 writes it. However well it looked, it could only guess: a phone
@@ -14,8 +14,8 @@ nobody else knows what it means.
 
 **Every add-on says what it keeps.** A plugin calls `personalData()` or `keepsNoPersonalData()` when it registers; one that
 calls neither is left out, whole, and the log says what to add. A script extension has `on person_erased`, or it is not
-enabled: with the event it forgets and answers "erased" (or "nothing"), without the event it says that it keeps nothing of
-anybody. Whoever writes one, a person or an agent, has to think about it once. One enabled before this was asked does not
+enabled: `on person_erased nothing` says that it keeps nothing of anybody, and `on person_erased fn(event)` forgets and
+answers true. Whoever writes one, a person or an agent, has to think about it once. One enabled before this was asked does not
 start after the update either: its failure shows on it, and it holds erasures up until its files say it and are approved.
 
 **Code that is switched off never runs, so it holds the erasure up.** What it keeps is still there and only it could
@@ -34,6 +34,15 @@ first try, since WordPress marks a request done by the answer it gets. The job i
 taken back when it succeeds: a try that failed, or was cut off, is made again after ten minutes, forty, a few hours and then
 daily, for several days. After that it is among the failed jobs, where the owner runs it again. It holds the email until the
 person is erased. WordPress's own request stays open meanwhile: asked again once the job is done, it finds nothing and closes.
+
+**No decision rests on a typo.** That an extension keeps nothing is a declaration, checked before it is enabled, not an answer
+found out while somebody is being erased. A handler has one question to answer, whether it is done, so it answers true or
+false; an answer it forgot to give is null, which is not true. (`void` would have been that same null: "I keep nothing" and
+"I forgot to answer" would have looked alike.) What is written out as another answer is refused before it is enabled.
+
+**An export is whole or it is not made.** An extension that fails, answers in another form or gives more than the export
+takes stops it, and is named, as a plugin does. Left out without a word, its part would be missing from what the person is
+told is everything.
 
 **Deleting an account asks too.** Before WordPress deletes a user, the add-ons forget the person, in the same order; nothing
 is tried again by itself there, as the account is still the owner's to delete or keep; one that cannot stops the

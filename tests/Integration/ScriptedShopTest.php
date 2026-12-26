@@ -14,7 +14,7 @@ final class ScriptedShopTest extends RestTestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "shopper" { name: "Shopper", needs: { products: read, customers: read, orders: create, email: send } }
-        on person_erased fn() { return "nothing" }
+        on person_erased nothing
 
         fn product(id) { return shop.products.find(id) }
         fn price_text(id) { let p = shop.products.find(id)

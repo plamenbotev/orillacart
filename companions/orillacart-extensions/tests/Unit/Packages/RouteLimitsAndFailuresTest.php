@@ -43,7 +43,7 @@ final class RouteLimitsAndFailuresTest extends TestCase
     {
         $at = new \DateTimeImmutable('2026-11-13');
         $this->package = new Package('shopx', 'Shop X', $at);
-        $this->package->write('main.ocs', "extension \"shopx\" { name: \"Shop X\" }\non person_erased fn() { return \"nothing\" }\n", $at);
+        $this->package->write('main.ocs', "extension \"shopx\" { name: \"Shop X\" }\non person_erased nothing\n", $at);
         $this->package->enable([], [], $at);
         $this->failures = new InMemoryFailures();
         $this->clock = new MockClock('2026-11-13 12:00:00');
@@ -100,7 +100,7 @@ final class RouteLimitsAndFailuresTest extends TestCase
     {
         $script = <<<'OCS'
             extension "shopx" { name: "Shop X" }
-            on person_erased fn() { return "nothing" }
+            on person_erased nothing
             route GET "/list" { who: public, cache: 300 } fn(request) { return {} }
             route POST "/code" { who: public, limit: 20 } fn(request) { return {} }
             route POST "/hook" { who: public, limit: none } fn(request) { return {} }
@@ -124,7 +124,7 @@ final class RouteLimitsAndFailuresTest extends TestCase
         $this->package->write('assets/screen.js', 'void 0', $at);
         $script = <<<'OCS'
             extension "shopx" { name: "Shop X", needs: { assets: serve } }
-            on person_erased fn() { return "nothing" }
+            on person_erased nothing
             admin_page "/fine" { title: "Fine", template: "screen.html", assets: ["screen.js"] } fn(request) { return {} }
             admin_page "/gone" { title: "Gone", template: "screen.html", assets: ["missing.css"] } fn(request) { return {} }
             admin_page "/odd" { title: "Odd", template: "screen.html", assets: ["picture.svg"] } fn(request) { return {} }

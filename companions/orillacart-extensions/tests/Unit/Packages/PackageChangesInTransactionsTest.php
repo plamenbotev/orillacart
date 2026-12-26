@@ -45,7 +45,7 @@ final class PackageChangesInTransactionsTest extends TestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "notes" { name: "Notes", needs: { cart: read, customers: read } }
-        on person_erased fn() { return "nothing" }
+        on person_erased nothing
         settings { colour: text { label: "Colour" } }
         fn hello() { return "hello" }
         fn boom() { return 1 / 0 }

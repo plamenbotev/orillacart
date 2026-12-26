@@ -51,7 +51,7 @@ final class Language
      *     block) has one it takes: lowercase letters, digits and _, up to 40, not `x_` first; a tool's begins with the
      *     extension's id.
      * 16: every extension says what it keeps of people before it is enabled (design 94): `on person_erased fn(event)` answers
-     *     "erased" or "nothing", and one that keeps nothing of anybody writes it without the event, which needs no permission.
+     *     true once it is done, and one that keeps nothing of anybody writes `on person_erased nothing`, which needs no permission.
      *     Nobody is looked for by their email in records and jobs any more: `jobs.forget(name, values)` takes back the jobs
      *     that name them.
      */

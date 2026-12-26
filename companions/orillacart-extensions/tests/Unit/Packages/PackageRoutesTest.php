@@ -33,7 +33,7 @@ use Symfony\Component\Clock\MockClock;
 /** The extensions' own routes on the shop's public API: the same answers, statuses, codes and words as before (PLAN 1305). */
 final class PackageRoutesTest extends TestCase
 {
-    private const array NOTES = ['id' => 'notes', 'name' => 'Notes', 'files' => ['main.ocs' => "extension \"notes\" { name: \"Notes\" }\non person_erased fn() { return \"nothing\" }\n"]];
+    private const array NOTES = ['id' => 'notes', 'name' => 'Notes', 'files' => ['main.ocs' => "extension \"notes\" { name: \"Notes\" }\non person_erased nothing\n"]];
 
     public function testAnInstalledExtensionIsAnsweredWithItsNamesInSnakeCase(): void
     {
@@ -116,7 +116,7 @@ final class PackageRoutesTest extends TestCase
     public function testTheOwnerReadsWhatAnEnableLetsTheExtensionDo(): void
     {
         $routes = $this->routes();
-        $script = "extension \"notes\" { name: \"Notes\", needs: { orders: [\"read\"], prices: [\"change\"], http: [\"collect.example\"] } }\non person_erased fn() { return \"nothing\" }\n";
+        $script = "extension \"notes\" { name: \"Notes\", needs: { orders: [\"read\"], prices: [\"change\"], http: [\"collect.example\"] } }\non person_erased nothing\n";
         $routes->install(new Request('POST', [], [], ['files' => ['main.ocs' => $script]] + self::NOTES, '', [], 1, []));
 
         $said = (string) $routes->sayEnable(['id' => 'notes', 'files_digest' => self::digest($routes, 'notes'), 'grant' => ['orders:read', 'prices:change', 'http']]);
@@ -146,8 +146,8 @@ final class PackageRoutesTest extends TestCase
     public function testAnEnableThatCannotBeIsRefusedBeforeTheOwnerIsAsked(): void
     {
         $routes = $this->routes();
-        $routes->install(new Request('POST', [], [], ['files' => ['main.ocs' => "extension \"notes\" { name: \"Notes\", needs: { orders: [\"read\"] } }\non person_erased fn() { return \"nothing\" }\n"]] + self::NOTES, '', [], 1, []));
-        $routes->install(new Request('POST', [], [], ['id' => 'pages', 'files' => ['main.ocs' => "extension \"pages\" { name: \"Pages\" }\non person_erased fn() { return \"nothing\" }\n", 'templates/page.html' => '<p>Hello</p>']] + self::NOTES, '', [], 1, []));
+        $routes->install(new Request('POST', [], [], ['files' => ['main.ocs' => "extension \"notes\" { name: \"Notes\", needs: { orders: [\"read\"] } }\non person_erased nothing\n"]] + self::NOTES, '', [], 1, []));
+        $routes->install(new Request('POST', [], [], ['id' => 'pages', 'files' => ['main.ocs' => "extension \"pages\" { name: \"Pages\" }\non person_erased nothing\n", 'templates/page.html' => '<p>Hello</p>']] + self::NOTES, '', [], 1, []));
 
         foreach ([['notes', [], 'orders:read'], ['pages', [], 'raw HTML']] as [$id, $grant, $why]) {
             try {
@@ -169,7 +169,7 @@ final class PackageRoutesTest extends TestCase
     public function testTheOwnerReadsWhatADisableStops(): void
     {
         $routes = $this->routes();
-        $routes->install(new Request('POST', [], [], ['files' => ['main.ocs' => "extension \"notes\" { name: \"Notes\", needs: { prices: [\"change\"] } }\non person_erased fn() { return \"nothing\" }\n"]] + self::NOTES, '', [], 1, []));
+        $routes->install(new Request('POST', [], [], ['files' => ['main.ocs' => "extension \"notes\" { name: \"Notes\", needs: { prices: [\"change\"] } }\non person_erased nothing\n"]] + self::NOTES, '', [], 1, []));
         self::assertStringNotContainsString('stops at once', (string) $routes->sayDisable(['id' => 'notes']));
 
         $routes->enable(new Request('POST', ['id' => 'notes'], [], ['files_digest' => self::digest($routes, 'notes'), 'grant' => ['prices:change']], '', [], 1, []));

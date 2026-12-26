@@ -65,7 +65,7 @@ extension "swift" {
   needs: { http: ["api.swift.example"] }
 }
 
-on person_erased fn() { return "nothing" }
+on person_erased nothing
 
 let SERVICES = { door: "Swift to the door", locker: "Swift to a locker" }
 ```

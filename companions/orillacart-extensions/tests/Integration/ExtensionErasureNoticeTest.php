@@ -27,6 +27,7 @@ final class ExtensionErasureNoticeTest extends RestTestCase
         fn key_of(email) { return email|lower|replace({ "@": " at " }) }
 
         personal_data fn(person) {
+          if person.email == "down@example.com" { fail unavailable("the service is down") }
           return objects.caller.query({ where: { key: key_of(person.email) } })|map(fn(c) { return { phone: c.phone } })
         }
 
@@ -34,7 +35,7 @@ final class ExtensionErasureNoticeTest extends RestTestCase
           if event.person == "down@example.com" { fail unavailable("the service is down") }
           for c in objects.caller.query({ where: { key: key_of(event.person) } }) { objects.caller.delete(c.id) }
           jobs.forget("ring", { who: event.person })
-          return "erased"
+          return true
         }
 
         job "ring" fn(payload) { return payload }
@@ -92,7 +93,7 @@ final class ExtensionErasureNoticeTest extends RestTestCase
         }
 
         // Its files say it keeps nothing any more, but it ran with those that kept something.
-        self::assertSame(200, $this->request('PUT', '/addons/extensions/callers/files/main.ocs', ['content' => "extension \"callers\" { name: \"Callers\" }\non person_erased fn() { return \"nothing\" }\n"], nonce: true)->get_status());
+        self::assertSame(200, $this->request('PUT', '/addons/extensions/callers/files/main.ocs', ['content' => "extension \"callers\" { name: \"Callers\" }\non person_erased nothing\n"], nonce: true)->get_status());
         self::assertInstanceOf(\WP_Error::class, self::tool('wp_privacy_personal_data_erasers')('ann@example.com', 1));
 
         self::assertLessThan(300, $this->request('DELETE', '/addons/extensions/callers', nonce: true)->get_status());
@@ -101,16 +102,25 @@ final class ExtensionErasureNoticeTest extends RestTestCase
 
     public function testAnAnswerThatSaysNothingOfThePersonIsTheExtensionsFailure(): void
     {
-        $this->expectOutputRegex('/The extension "callers" failed \(on person_erased\): on person_erased says what it did/');
-        self::assertSame(200, $this->request('PUT', '/addons/extensions/callers/files/main.ocs', ['content' => str_replace('return "erased"', 'return true', self::SCRIPT)], nonce: true)->get_status());
+        $this->expectOutputRegex('/The extension "callers" failed \(on person_erased\): on person_erased did not say whether it is done/');
+        self::assertSame(200, $this->request('PUT', '/addons/extensions/callers/files/main.ocs', ['content' => str_replace('return true', 'return event.arguments', self::SCRIPT)], nonce: true)->get_status());
         self::assertSame(200, $this->enableExtension('callers', ['customers:read'])->get_status());
         $answer = self::tool('wp_privacy_personal_data_erasers')('ann@example.com', 1);
         self::assertInstanceOf(\WP_Error::class, $answer, 'nobody knows what became of the person');
         self::assertStringContainsString('"Callers" could not erase', $answer->get_error_message());
 
         $runs = (string) wp_json_encode($this->data($this->request('GET', '/addons/extensions/callers/runs')));
-        self::assertStringContainsString('on person_erased says what it did', $runs);
+        self::assertStringContainsString('did not say whether it is done', $runs);
         self::assertStringNotContainsString('ann@example.com', $runs);
+    }
+
+    /** PLAN 1442: the person is told that it is everything, so it is everything or nothing. */
+    public function testWhileOneCannotSayWhatItKeepsNoExportIsMade(): void
+    {
+        $this->expectOutputRegex('/An export is not made: "Callers" did not say what it keeps of the person/');
+        $answer = self::tool('wp_privacy_personal_data_exporters')('down@example.com', 1);
+        self::assertInstanceOf(\WP_Error::class, $answer);
+        self::assertStringContainsString('"Callers" could not say what it holds', $answer->get_error_message());
     }
 
     public function testTheHandlerTakesBackTheJobsThatNameThePerson(): void

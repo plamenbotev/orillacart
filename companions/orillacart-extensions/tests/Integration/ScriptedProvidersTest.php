@@ -41,7 +41,7 @@ final class ScriptedProvidersTest extends RestTestCase
           version: "1.0"
           needs: { http: ["pay.example", "track.example"], cart: read, orders: read, customers: read, prices: change, payments: take }
         }
-        on person_erased fn() { return "nothing" }
+        on person_erased nothing
 
         payment_gateway "scriptpay" {
           name: "ScriptPay"
@@ -211,7 +211,7 @@ final class ScriptedProvidersTest extends RestTestCase
     public function testWhereARuleCannotStartNoCartIsOrderedWithoutIt(): void
     {
         $this->expectOutputRegex('/WARNING: The extension "scripted" failed \(start\)/');
-        $source = 'extension "scripted" { name: "Scripted", needs: { cart: read } }' . "\non person_erased fn() { return \"nothing\" }\n" . 'cart_rule "age" { fn check(cart) { return shop.gone.by() } }';
+        $source = 'extension "scripted" { name: "Scripted", needs: { cart: read } }' . "\non person_erased nothing\n" . 'cart_rule "age" { fn check(cart) { return shop.gone.by() } }';
         $tables = $this->tables();
         $this->inTransaction(static fn() => $tables->database()->execute('UPDATE {packages} SET enabled_files = ?, revision = revision + 1 WHERE slug = ?', [json_encode([['main.ocs', $source]]), 'scripted']));
         update_option(OptionRunningExtensions::MARK, 'changed', true);

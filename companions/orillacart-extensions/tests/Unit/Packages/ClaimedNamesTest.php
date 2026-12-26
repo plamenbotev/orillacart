@@ -97,7 +97,7 @@ final class ClaimedNamesTest extends TestCase
 
     private function enable(string $id, string $script, bool $written = false): void
     {
-        $source = "extension \"{$id}\" { name: \"{$id}\", needs: { cart: read } }\non person_erased fn() { return \"nothing\" }\n{$script}\n";
+        $source = "extension \"{$id}\" { name: \"{$id}\", needs: { cart: read } }\non person_erased nothing\n{$script}\n";
         $written ? $this->packages->writeFile($id, 'main.ocs', $source) : $this->packages->install(new InstallPackage($id, $id, ['main.ocs' => $source]));
         $this->packages->enable($id, new EnablePackage($this->packages->package($id)->filesDigest ?? '', ['cart:read']));
     }

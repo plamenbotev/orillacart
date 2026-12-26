@@ -432,7 +432,7 @@ docker exec -u www-data "$WP" test ! -w /var/www/html/wp-content/plugins/orillac
 extensions() {
     docker exec "$WP" curl -s -u "admin:$PASS" -X "$1" "http://localhost/?rest_route=/orillacart/v1/addons/extensions$2" -H 'Content-Type: application/json' -d "$3"
 }
-extensions POST '' '{"id":"smoke","name":"Smoke","files":{"main.ocs":"extension \"smoke\" { name: \"Smoke\", version: \"1.0\", needs: { } }\non person_erased fn() { return \"nothing\" }\nroute GET \"/sum\" { who: public } fn(request) { return { sum: 20 + 22 } }\n"}}' > /dev/null
+extensions POST '' '{"id":"smoke","name":"Smoke","files":{"main.ocs":"extension \"smoke\" { name: \"Smoke\", version: \"1.0\", needs: { } }\non person_erased nothing\nroute GET \"/sum\" { who: public } fn(request) { return { sum: 20 + 22 } }\n"}}' > /dev/null
 digest="$(extensions GET /smoke '' | grep -oE '"files_digest":"[0-9a-f]{64}"')"
 grep -q '"enabled"' <<< "$(extensions POST /smoke/enable "{$digest,\"grant\":[]}")" || fail "an extension was not enabled"
 answer="$(docker exec "$WP" curl -s 'http://localhost/?rest_route=/orillacart/v1/addons/x/smoke/sum')"

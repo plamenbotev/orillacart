@@ -33,7 +33,7 @@ final class ReadingNotesTest extends RestTestCase
         $this->actAs('administrator');
         $saved = $this->request('POST', '/addons/extensions', ['id' => 'noted', 'name' => 'Noted', 'files' => ['main.ocs' => <<<'OCS'
             extension "noted" { name: "Noted" }
-            on person_erased fn() { return "nothing" }
+            on person_erased nothing
             route POST "/keep" { who: public, limit: none } fn(request) {
               cache.set("shared", request.body.say, 600)
               return { ok: true }

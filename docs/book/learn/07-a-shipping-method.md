@@ -26,7 +26,7 @@ extension "post" {
   version: "0.1.0"
 }
 
-on person_erased fn() { return "nothing" }
+on person_erased nothing
 
 shipping_method "post" {
   name: "The Post"

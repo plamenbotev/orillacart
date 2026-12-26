@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCartExtensions\Tests\Unit\Packages;
 
 use OrillaCart\Extension\Privacy\NotErased;
+use OrillaCart\Extension\Privacy\NotExported;
 use OrillaCart\Extension\Privacy\SwitchedOff;
 use OrillaCart\Tests\Fixtures\Extension\PlainSettingRules;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
@@ -26,6 +27,7 @@ use OrillaCartExtensions\Scripting\Application\Scripts;
 use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryPackageRepository;
 use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryRunLog;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\Clock\MockClock;
@@ -33,8 +35,8 @@ use Symfony\Component\Clock\MockClock;
 /** PLAN 1432, 1433: every extension says what it keeps of people, and one that keeps something and does not run holds an erasure up. */
 final class PersonalDataInExtensionsTest extends TestCase
 {
-    private const string KEEPS = "extension \"calls\" { name: \"Calls\", needs: { customers: read } }\nfn size() { return json.text([1]) }\non person_erased fn(event) { return \"erased\" }\npersonal_data fn(person) { return [] }\n";
-    private const string NOTHING = "extension \"calls\" { name: \"Calls\" }\non person_erased fn() { return \"nothing\" }\n";
+    private const string KEEPS = "extension \"calls\" { name: \"Calls\", needs: { customers: read } }\nfn size() { return json.text([1]) }\non person_erased fn(event) { return true }\npersonal_data fn(person) { return [] }\n";
+    private const string NOTHING = "extension \"calls\" { name: \"Calls\" }\non person_erased nothing\n";
 
     private InMemoryPackageRepository $packages;
     private ImmediateTransactions $transactions;
@@ -57,27 +59,32 @@ final class PersonalDataInExtensionsTest extends TestCase
         self::assertStringContainsString('(line 2, column 1)', $view->findings[0] ?? '');
 
         $this->expectException(PackageRuleViolation::class);
-        $this->expectExceptionMessage('on person_erased fn() { return "nothing" }');
+        $this->expectExceptionMessage('on person_erased nothing');
         $this->service->enable('calls', new EnablePackage($view->filesDigest ?? ''));
     }
 
-    public function testEachIsToldAndOneThatKeepsNothingHearsNoName(): void
+    public function testEachIsToldAndOneThatKeepsNothingIsNotAsked(): void
     {
-        $this->enabled(str_replace('return "erased"', 'return event.person == "ada@example.com" and event.arguments == ["ada@example.com", 7] ? "erased" : "?"', self::KEEPS));
+        $this->enabled(str_replace('return true', 'return event.person == "ada@example.com" and event.arguments == ["ada@example.com", 7]', self::KEEPS));
         $this->personalData()->eraseFirst('ada@example.com', 7);
         self::assertSame(['on person_erased ok'], $this->asked());
 
         $this->enabled(self::NOTHING);
         $this->personalData()->eraseFirst('ada@example.com', 7);
-        self::assertSame(['on person_erased ok', 'on person_erased ok'], $this->asked());
+        self::assertSame(['on person_erased ok'], $this->asked(), 'not asked again');
     }
 
     /** PLAN 1441: it is not done while one of them did not say that it is, and the others had their turn. */
-    public function testOneThatDoesNotAnswerForThePersonIsNamed(): void
+    #[TestWith(['return false'])]
+    #[TestWith(['return event.missing'])]
+    #[TestWith(['return event.person'])]
+    #[TestWith(['if false { return true }'])]
+    #[TestWith(['if true { fail unavailable("down") } else { return true }'])]
+    public function testOneThatIsNotDoneIsNamed(string $answer): void
     {
-        $this->enabled(str_replace('return "erased"', 'return true', self::KEEPS));
-        $this->service->install(new InstallPackage('later', 'Later', ['main.ocs' => str_replace('calls', 'later', self::NOTHING)]));
-        $this->service->enable('later', new EnablePackage($this->service->package('later')->filesDigest ?? ''));
+        $this->enabled(str_replace('return true', $answer, self::KEEPS));
+        $this->service->install(new InstallPackage('later', 'Later', ['main.ocs' => str_replace('calls', 'later', self::KEEPS)]));
+        $this->service->enable('later', new EnablePackage($this->service->package('later')->filesDigest ?? '', ['customers:read']));
 
         try {
             $this->personalData()->eraseFirst('ada@example.com', 7);
@@ -85,9 +92,38 @@ final class PersonalDataInExtensionsTest extends TestCase
         } catch (NotErased $e) {
             self::assertSame('Calls', $e->name);
         }
-        self::assertSame(['on person_erased error'], $this->asked());
+        self::assertSame(['on person_erased ' . (str_contains($answer, 'unavailable') ? 'unavailable' : 'error')], $this->asked());
         self::assertSame(['on person_erased ok'], $this->asked('later'));
         self::assertStringNotContainsString('ada@', print_r($this->runs, true));
+    }
+
+    /** PLAN 1442: what a person is told is everything is never short of one extension's part. */
+    #[TestWith(['fail unavailable("down")'])]
+    #[TestWith(['let forgotten = 1'])]
+    #[TestWith(['return { phone: "555" }'])]
+    #[TestWith(['return [{ phone: "555" }, "555"]'])]
+    public function testAnExportThatWouldNotBeWholeIsNotMade(string $answer): void
+    {
+        $this->enabled(str_replace('return []', $answer, self::KEEPS));
+        try {
+            $this->personalData()->export('ada@example.com', 7, []);
+            self::fail('It looked whole.');
+        } catch (NotExported $e) {
+            self::assertSame('Calls', $e->name);
+        }
+    }
+
+    public function testAnExportHoldsAllThatAnExtensionGives(): void
+    {
+        $given = static fn(int $records): string => str_replace('return []', \sprintf('return %s|map(fn(n) { return { n: n, who: person.email } })', json_encode(range(1, $records), \JSON_THROW_ON_ERROR)), self::KEEPS);
+        $this->enabled($given(200));
+        $told = $this->personalData()->export('ada@example.com', 7, []);
+        self::assertCount(200, $told);
+        self::assertSame(['n' => '200', 'who' => 'ada@example.com'], $told[199]->values);
+
+        $this->enabled($given(201));
+        $this->expectException(NotExported::class);
+        $this->personalData()->export('ada@example.com', 7, []);
     }
 
     public function testOneSwitchedOffHoldsAnErasureUpByTheFilesItRanWith(): void
@@ -136,7 +172,7 @@ final class PersonalDataInExtensionsTest extends TestCase
 
         $this->service->enable('calls', new EnablePackage($this->service->package('calls')->filesDigest ?? ''));
         $this->personalData()->eraseFirst('ada@example.com', null);
-        self::assertSame(['on person_erased ok'], $this->asked());
+        self::assertSame([], $this->asked(), 'it keeps nothing, so nobody has to ask it');
     }
 
     /** @return list<string> the runs of the extension that took the event, and how each ended */

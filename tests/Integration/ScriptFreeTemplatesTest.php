@@ -20,7 +20,7 @@ final class ScriptFreeTemplatesTest extends RestTestCase
         extension "clean" {
           name: "Clean"
         }
-        on person_erased fn() { return "nothing" }
+        on person_erased nothing
         route GET "/clean" { who: public } fn(request) {
           return respond.html(request.query.template, { html: html.clean(request.query.html ?? ""), url: request.query.url ?? "", text: request.query.html ?? "" })
         }

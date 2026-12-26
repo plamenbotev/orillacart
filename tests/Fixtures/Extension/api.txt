@@ -1,4 +1,4 @@
-version 55
+version 56
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -1031,6 +1031,9 @@ OrillaCart\Extension\Privacy\HoldsPersonalData::id(): string
 OrillaCart\Extension\Privacy\NotErased is final class extends RuntimeException implements Stringable, Throwable
 OrillaCart\Extension\Privacy\NotErased::$name: string readonly
 OrillaCart\Extension\Privacy\NotErased::__construct(string $name): mixed
+OrillaCart\Extension\Privacy\NotExported is final class extends RuntimeException implements Stringable, Throwable
+OrillaCart\Extension\Privacy\NotExported::$name: string readonly
+OrillaCart\Extension\Privacy\NotExported::__construct(string $name): mixed
 OrillaCart\Extension\Privacy\PersonalRecord is final readonly class
 OrillaCart\Extension\Privacy\PersonalRecord::$group: string readonly
 OrillaCart\Extension\Privacy\PersonalRecord::$values: array readonly

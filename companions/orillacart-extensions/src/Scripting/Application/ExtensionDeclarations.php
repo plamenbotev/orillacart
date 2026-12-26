@@ -8,6 +8,7 @@ use OrillaCartExtensions\Scripting\Application\Dto\Finding;
 use OrillaCartExtensions\Scripting\Domain\Ast\Call;
 use OrillaCartExtensions\Scripting\Domain\Ast\Declaration;
 use OrillaCartExtensions\Scripting\Domain\Ast\Expr;
+use OrillaCartExtensions\Scripting\Domain\Ast\FnExpr;
 use OrillaCartExtensions\Scripting\Domain\Ast\ListLit;
 use OrillaCartExtensions\Scripting\Domain\Ast\Literal;
 use OrillaCartExtensions\Scripting\Domain\Ast\MapLit;
@@ -15,6 +16,7 @@ use OrillaCartExtensions\Scripting\Domain\Ast\Member;
 use OrillaCartExtensions\Scripting\Domain\Ast\Name;
 use OrillaCartExtensions\Scripting\Domain\Ast\Node;
 use OrillaCartExtensions\Scripting\Domain\Ast\Program;
+use OrillaCartExtensions\Scripting\Domain\Ast\ReturnStmt;
 use OrillaCartExtensions\Scripting\Domain\Ast\Spec;
 use OrillaCartExtensions\Scripting\Domain\Ast\Str;
 use OrillaCartExtensions\Scripting\Domain\Language;
@@ -111,6 +113,9 @@ final readonly class ExtensionDeclarations implements DeclarationRules
 
     private const array SIDES = ['before', 'after'];
 
+    /** How an extension says what it keeps of people, and there is no third way. */
+    private const string PEOPLE = 'An extension that keeps nothing of people says on person_erased nothing. One that keeps something forgets it in on person_erased fn(event) { … return true }';
+
     public const array SCHEDULES = ['hourly', 'twicedaily', 'daily', 'weekly'];
 
     /** The name a part is registered under: a pattern's and an email part's has the extension's id before it. */
@@ -176,7 +181,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         foreach ($program->declarations as $declaration) {
             $need = ScriptReference::handlerNeeds($declaration->kind, $declaration->kind === 'on' ? ($declaration->words[0] ?? null) : $declaration->name, array_keys($declaration->functions));
             // Who may change a cart reads it.
-            if ($need !== null && !self::isToldOfNobody($declaration) && !\in_array($need[0], $needs, true) && !($need[0] === 'cart:read' && \in_array('cart:change', $needs, true))) {
+            if ($need !== null && !self::keepsNothing($declaration) && !\in_array($need[0], $needs, true) && !($need[0] === 'cart:read' && \in_array('cart:change', $needs, true))) {
                 $findings[] = self::finding($declaration, \sprintf('%s is given %s: ask for it with needs: { %s } in the extension', Compiler::label($declaration->kind, $declaration->words, $declaration->name), $need[1], str_replace(':', ': ', $need[0])));
             }
             $money = ScriptReference::moneyNeeds($declaration->kind);
@@ -207,10 +212,21 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         return $findings;
     }
 
-    /** `on person_erased fn()`: it keeps nothing of people, so it is not told who was erased and needs no permission. */
-    private static function isToldOfNobody(Declaration $declaration): bool
+    /** `on person_erased nothing`: it keeps nothing of people, so it is never told who is erased and needs no permission. */
+    public static function keepsNothing(Declaration $declaration): bool
     {
-        return $declaration->kind === 'on' && ($declaration->words[0] ?? null) === 'person_erased' && $declaration->handler?->params === [];
+        return $declaration->kind === 'on' && $declaration->words === ['person_erased', 'nothing'] && $declaration->handler === null;
+    }
+
+    private static function isErasure(Declaration $declaration): bool
+    {
+        return $declaration->kind === 'on' && ($declaration->words[0] ?? null) === 'person_erased';
+    }
+
+    /** `on person_erased fn(event)`: it forgets what it keeps of the person it is told of. */
+    public static function forgets(Declaration $declaration): bool
+    {
+        return $declaration->kind === 'on' && $declaration->words === ['person_erased'] && ($declaration->handler->params ?? []) !== [];
     }
 
     /**
@@ -220,13 +236,64 @@ final readonly class ExtensionDeclarations implements DeclarationRules
      */
     private static function people(Program $program): array
     {
-        $erases = array_find($program->declarations, static fn(Declaration $one): bool => $one->kind === 'on' && ($one->words[0] ?? null) === 'person_erased' && $one->handler !== null);
+        $nothing = array_find($program->declarations, self::keepsNothing(...));
+        $forgets = array_find($program->declarations, self::forgets(...));
         $gives = array_find($program->declarations, static fn(Declaration $one): bool => $one->kind === 'personal_data');
-        if ($erases !== null && self::isToldOfNobody($erases)) {
-            return $gives === null ? [] : [self::finding($erases, 'on person_erased takes no event, which says the extension keeps nothing of people, and personal_data gives what it keeps: take the event and forget it')];
+        if ($nothing !== null) {
+            return match (true) {
+                $forgets !== null => [self::finding($nothing, 'on person_erased nothing says that the extension keeps nothing of people, and on person_erased fn(event) forgets something: keep the one that is true')],
+                $gives !== null => [self::finding($nothing, 'on person_erased nothing says that the extension keeps nothing of people, and personal_data gives what it keeps: forget it in on person_erased fn(event) { … return true }')],
+                default => [],
+            };
+        }
+        if ($forgets?->handler === null) {
+            return [];
+        }
+        $findings = self::answersYesOrNo($forgets->handler);
+        if ($gives === null) {
+            $findings[] = self::finding($forgets, 'on person_erased forgets what the extension keeps of a person, and a person may ask what that is: add personal_data fn(person) { return […] }');
         }
 
-        return $erases === null || $gives !== null ? [] : [self::finding($erases, 'on person_erased forgets what the extension keeps of a person, and a person may ask what that is: add personal_data fn(person) { return […] }')];
+        return $findings;
+    }
+
+    /**
+     * An erasure is not left to a typo: what the handler answers is true or false, and what is written out as anything
+     * else, or never answered, is said before the extension is enabled.
+     *
+     * @return list<Finding>
+     */
+    private static function answersYesOrNo(FnExpr $handler): array
+    {
+        $returns = iterator_to_array(self::returns($handler->body), false);
+        if ($returns === []) {
+            return [self::finding($handler, 'on person_erased never says whether it is done: return true once the extension keeps nothing of the person any more')];
+        }
+        $findings = [];
+        foreach ($returns as $return) {
+            $value = $return->value;
+            if ($value === null || $value instanceof Str || $value instanceof ListLit || $value instanceof MapLit || ($value instanceof Literal && !\is_bool($value->value))) {
+                $findings[] = self::finding($return, 'on person_erased answers true once the extension keeps nothing of the person any more, or false when it could not forget them, and nothing else');
+            }
+        }
+
+        return $findings;
+    }
+
+    /**
+     * What a function returns, without what the functions inside it do.
+     *
+     * @return \Generator<int, ReturnStmt>
+     */
+    private static function returns(mixed $node): \Generator
+    {
+        if ($node instanceof ReturnStmt) {
+            yield $node;
+        } elseif (\is_array($node) || ($node instanceof Node && !$node instanceof FnExpr)) {
+            foreach (\is_array($node) ? $node : get_object_vars($node) as $value) {
+                yield from self::returns($value);
+            }
+        }
     }
 
     /**
@@ -370,7 +437,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
             } elseif (\count($declaration->handler->params) > $rules['handler']) {
                 $findings[] = self::finding($declaration->handler, \sprintf('%s: the shop gives its function %d argument%s, not %d', $label, $rules['handler'], $rules['handler'] === 1 ? '' : 's', \count($declaration->handler->params)));
             }
-        } elseif ($rules['handler_required'] ?? false) {
+        } elseif (($rules['handler_required'] ?? false) && !self::isErasure($declaration)) {
             $findings[] = self::finding($declaration, \sprintf('%s needs its function: %s fn(%s) { … }', $label, $label, $rules['handler'] === 1 ? 'value' : ''));
         }
         array_push($findings, ...self::framed($declaration, $label));
@@ -513,6 +580,9 @@ final readonly class ExtensionDeclarations implements DeclarationRules
     {
         $words = $declaration->words;
         $name = $declaration->name;
+        if (self::isErasure($declaration)) {
+            return self::keepsNothing($declaration) || self::forgets($declaration) ? [] : [self::finding($declaration, self::PEOPLE)];
+        }
         $wanted = match ($declaration->kind) {
             'route' => 1,
             'fields' => 2,

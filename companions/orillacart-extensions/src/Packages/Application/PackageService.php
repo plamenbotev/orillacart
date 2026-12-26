@@ -73,7 +73,7 @@ use Psr\Log\LoggerInterface;
  */
 final readonly class PackageService
 {
-    private const string NOT_SAID = 'The extension does not say what it keeps of people, which the shop asks when one is erased. Add on person_erased fn(event) { … return "erased" }, which forgets what it keeps of event.person; or, when it keeps nothing of anybody, on person_erased fn() { return "nothing" }.';
+    private const string NOT_SAID = 'The extension does not say what it keeps of people, which the shop asks when one is erased. When it keeps nothing of anybody, add on person_erased nothing. When it does, add on person_erased fn(event) { … return true }, which forgets what it keeps of event.person.';
 
     public function __construct(
         private PackageRepository $packages,
