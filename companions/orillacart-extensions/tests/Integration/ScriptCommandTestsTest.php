@@ -17,6 +17,17 @@ use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
  */
 final class ScriptCommandTestsTest extends RestTestCase
 {
+    public function testTheCommandFindsTheFunctionItIsToRun(): void
+    {
+        $container = self::kernel()->container();
+        $scripts = OnTheSite::get(Scripts::class, $container);
+        $command = new ScriptCommand($scripts, new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock()), OnTheSite::get(TestIsolation::class, $container));
+        $source = "fn double(n) { return n * 2 }\n";
+
+        self::assertSame(42, $command->withFunction($source, 'double', [])?->run('fn_double', 21));
+        self::assertNull($command->withFunction($source, 'triple', []));
+    }
+
     public function testWhatATestMadeIsUndoneWhenTheCommandRunsIt(): void
     {
         $container = self::kernel()->container();

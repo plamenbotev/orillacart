@@ -59,7 +59,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
     public function enqueue(): void
     {
         $this->side(self::HOST, 'extension-frame', []);
-        wp_add_inline_script(self::HOST, 'window.orillacartFrames = ' . wp_json_encode(['admin' => admin_url()]) . ';', 'before');
+        wp_add_inline_script(self::HOST, 'window.orillacartFrames = ' . PageText::json(['admin' => admin_url()]) . ';', 'before');
         wp_enqueue_media();
     }
 
@@ -85,7 +85,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         $given = ['page' => ['product' => null, 'category' => null], 'shop' => $this->shop($extension, $shown->files), 'scripts' => array_values($this->scripts($extension, $shown->files))];
         $document = $this->page($extension, $shown->html, $this->sheets($extension, $shown->files), $shown->themed ? self::link('wp-block-library') . $this->theme() : '', '', $given, $embeds);
 
-        return '<div inert>' . $this->frame($extension, $document, $shown->title, $shown->name, self::tall($shown->height), [], $embeds, ' data-orillacart-preview') . '</div>';
+        return '<div inert>' . self::whose($shown->name) . $this->frame($extension, $document, $shown->title, $shown->name, self::tall($shown->height), [], $embeds, ' data-orillacart-preview') . '</div>';
     }
 
     /** Whether WordPress draws a block for the page being edited: the one answer of its REST API with a preview in it. */
@@ -119,7 +119,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         $this->side(self::SHOP, 'extension-storefront', [Page::SCRIPT]);
         // Printed once for the page, however many frames it has.
         if (wp_scripts()->get_data(self::SHOP, 'before') === false) {
-            wp_add_inline_script(self::SHOP, 'window.orillacartShopFrames = ' . wp_json_encode(['home' => home_url('/'), 'closed' => [admin_url(), wp_login_url()], 'rest' => rest_get_url_prefix(), 'sheets' => $this->themeSheets(), 'keeps' => $this->shopperValues->get()]) . ';', 'before');
+            wp_add_inline_script(self::SHOP, 'window.orillacartShopFrames = ' . PageText::json(['home' => home_url('/'), 'closed' => [admin_url(), wp_login_url()], 'rest' => rest_get_url_prefix(), 'sheets' => $this->themeSheets(), 'keeps' => $this->shopperValues->get()]) . ';', 'before');
         }
         $product = $this->page->product();
         $page = ['product' => $product, 'category' => $this->page->category()];
@@ -145,10 +145,13 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         $frame = $meanwhile . $this->frame($extension, $document, $shown->title, $shown->name, self::tall($meanwhile === '' ? $shown->height : 0), $fetched, $embeds, $more);
 
         // The page's script leaves it, the shopper's work in it and all, where a page drawn anew has the same one.
-        return \sprintf('<div data-orillacart-stays="%s">%s%s</div>', substr(hash('sha256', $frame), 0, 16), $checkout ? self::whose($shown->name) : '', $frame);
+        return \sprintf('<div data-orillacart-stays="%s">%s%s</div>', substr(hash('sha256', $frame), 0, 16), self::whose($shown->name), $frame);
     }
 
-    /** Whose part of the checkout it is, above the frame and out of its reach: a form in it is not taken for the shop's. */
+    /**
+     * Whose part of the page it is, above the frame and out of its reach: a form in it is not taken for the shop's. On
+     * every page, as no list of fields tells one that is drawn as a password's from another.
+     */
     private static function whose(string $name): string
     {
         /* translators: %s: the name of an extension */

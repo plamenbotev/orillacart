@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\WordPress\Admin;
 
+use OrillaCart\Extension\Markup\PageText;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\WordPress\Translations;
 use OrillaCart\Settings\Application\SettingsService;
@@ -30,7 +31,7 @@ final readonly class AdminScripts
         // with the separators of the site's language.
         $locale = $GLOBALS['wp_locale'] ?? null;
         $format = $locale instanceof \WP_Locale ? $locale->number_format : [];
-        wp_add_inline_script($handle, 'window.orillacartMoney = ' . wp_json_encode([
+        wp_add_inline_script($handle, 'window.orillacartMoney = ' . PageText::json([
             'currency' => $settings->currency,
             'sign' => $settings->currencySign,
             'position' => $settings->currencyPosition,
@@ -39,11 +40,11 @@ final readonly class AdminScripts
             'point' => \is_string($format['decimal_point'] ?? null) ? $format['decimal_point'] : '.',
         ]) . ';', 'before');
         // The shop's time zone, in which dates are entered and shown (shared/dates.ts): a name or an offset.
-        wp_add_inline_script($handle, 'window.orillacartTimeZone = ' . wp_json_encode(wp_timezone_string()) . ';', 'before');
+        wp_add_inline_script($handle, 'window.orillacartTimeZone = ' . PageText::json(wp_timezone_string()) . ';', 'before');
         // Where exports and files download from (shared/exports.ts), with a nonce for each kind of download: the
         // address keeps it (history, server logs), so it lets no more than that download.
         $downloads = ['orillacart_export_orders', 'orillacart_export_products', 'orillacart_export_subscribers', 'orillacart_exemption_file', 'orillacart_order_upload'];
-        wp_add_inline_script($handle, 'window.orillacartExport = ' . wp_json_encode(['url' => admin_url('admin-post.php'), 'nonces' => array_combine($downloads, array_map(wp_create_nonce(...), $downloads))]) . ';', 'before');
+        wp_add_inline_script($handle, 'window.orillacartExport = ' . PageText::json(['url' => admin_url('admin-post.php'), 'nonces' => array_combine($downloads, array_map(wp_create_nonce(...), $downloads))]) . ';', 'before');
         wp_enqueue_script($handle);
         wp_enqueue_style('wp-components');
         $script = wp_scripts()->query($handle);
@@ -72,7 +73,7 @@ final readonly class AdminScripts
                 $canvas .= '<link rel="stylesheet" href="' . esc_url(str_starts_with($source, '/') ? site_url($source) : $source) . '">';
             }
         }
-        wp_add_inline_script($handle, 'window.orillacartCanvas = ' . wp_json_encode(['styles' => $canvas]) . ';', 'before');
+        wp_add_inline_script($handle, 'window.orillacartCanvas = ' . PageText::json(['styles' => $canvas]) . ';', 'before');
     }
 
     /**

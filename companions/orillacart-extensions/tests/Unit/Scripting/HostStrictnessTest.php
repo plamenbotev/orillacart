@@ -11,6 +11,7 @@ use OrillaCart\Tests\Fixtures\Extension\ShopInMemory;
 use OrillaCartExtensions\Packages\Application\ExtensionCache;
 use OrillaCartExtensions\Packages\Application\ExtensionLimits;
 use OrillaCartExtensions\Packages\Application\FilesUnderTest;
+use OrillaCartExtensions\Packages\Application\Host\CacheFunctions;
 use OrillaCartExtensions\Packages\Application\Host\ExtensionFunctions;
 use OrillaCartExtensions\Packages\Application\Host\HourlyQuota;
 use OrillaCartExtensions\Packages\Application\Values;
@@ -137,7 +138,7 @@ final class HostStrictnessTest extends TestCase
             public function forgetExtension(string $extension): void {}
         };
         $real = static fn(): never => throw new \LogicException('the real host');
-        $catalog = HostCatalog::of([...new Builtins()->functions(), ...new ExtensionFunctions($cache, new NullLogger(), $never)->functions(), new HostFunction('http.get', $real, 1, 2, '', 'http', HostFunction::HTTP)]);
+        $catalog = HostCatalog::of([...new Builtins()->functions(), ...new CacheFunctions($cache)->functions(), ...new ExtensionFunctions(new NullLogger(), $never)->functions(), new HostFunction('http.get', $real, 1, 2, '', 'http', HostFunction::HTTP)]);
         $scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
         $source = <<<'OCS'
             extension "strict" { name: "Strict", needs: { http: ["api.strict.example"] } }

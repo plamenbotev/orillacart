@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCartExtensions\Tests\Unit\Scripting;
 
 use OrillaCartExtensions\Packages\Application\ExtensionCache;
+use OrillaCartExtensions\Packages\Application\Host\CacheFunctions;
 use OrillaCartExtensions\Packages\Application\Host\ExtensionFunctions;
 use OrillaCartExtensions\Scripting\Application\Compiler;
 use OrillaCartExtensions\Scripting\Application\Context;
@@ -183,7 +184,7 @@ final class ScriptTestsTest extends TestCase
 
             public function forgetExtension(string $extension): void {}
         };
-        $catalog = HostCatalog::of([...new Builtins()->functions(), ...new ExtensionFunctions($shopCache, new NullLogger(), static fn(): never => throw new \LogicException('the shop\'s settings'))->functions()]);
+        $catalog = HostCatalog::of([...new Builtins()->functions(), ...new CacheFunctions($shopCache)->functions(), ...new ExtensionFunctions(new NullLogger(), static fn(): never => throw new \LogicException('the shop\'s settings'))->functions()]);
         $scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
         $source = <<<'OCS'
             extension "keeper" { name: "Keeper" }

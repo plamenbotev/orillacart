@@ -56,6 +56,12 @@ final readonly class DeclaredField
         return ($this->options['column'] ?? true) !== false;
     }
 
+    /** Whether only the extension's scripts write it. */
+    public function isReadonly(): bool
+    {
+        return ($this->options['readonly'] ?? false) === true;
+    }
+
     /**
      * As the shop has it: to keep, and with $word and $check to show and change too.
      *
@@ -82,7 +88,7 @@ final readonly class DeclaredField
             trim($word($this->label())) === '' ? $this->label() : $word($this->label()),
             of: $kind === Kind::Choice ? $of : [],
             shown: true,
-            edited: ($this->options['readonly'] ?? false) !== true,
+            edited: !$this->isReadonly(),
             themes: true,
             filter: ($this->options['filter'] ?? false) === true && $record === ShopRecord::Product && $kind !== Kind::Map && $kind !== Kind::Date ? $this->label() : null,
             help: match (true) {

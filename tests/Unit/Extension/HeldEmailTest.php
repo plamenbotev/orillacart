@@ -65,6 +65,20 @@ final class HeldEmailTest extends TestCase
         self::assertSame($held, HeldEmail::in($text, $email));
     }
 
+    /** One visitor's text with every kind of junk nested in it has readings past counting, each as long as the text. */
+    public function testATextMadeToHaveNoEndOfReadingsIsForgottenAndNotReadToTheEnd(): void
+    {
+        $junk = '%' . str_repeat('25', 12) . '41 &' . str_repeat('amp;', 12) . 'lt; ' . str_repeat('\\', 4096) . 'n';
+        $text = $junk . ' ' . str_repeat('lorem ipsum ', 80_000);
+        gc_collect_cycles();
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+
+        self::assertTrue(HeldEmail::in($text, 'ann@x.com'), 'an erasure errs towards forgetting');
+        self::assertLessThan(64_000_000, memory_get_peak_usage() - $before);
+        self::assertFalse(HeldEmail::in(str_repeat('{\"note\":\"100% lorem &amp; ipsum\"} ', 60_000), 'ann@x.com'), 'an ordinary long one is read to its end');
+    }
+
     public function testTheRowsWorthReadingAreChosenByWhatNoFormWritesDifferently(): void
     {
         [$where, $values] = HeldEmail::where('t', 'Ann+Shop@Example.com');

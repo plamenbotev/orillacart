@@ -352,10 +352,14 @@ final class ScriptedObjectsTest extends RestTestCase
             $fields = $container->get(RecordFields::class);
             self::assertInstanceOf(RecordFields::class, $fields);
             $column = null;
+            $score = null;
             foreach ($packages->loaded() as $loaded) {
                 foreach ($registrant->columns($loaded) as [$owner, $candidate]) {
                     if ($owner === 'product' && $candidate->id() === 'x_tickets_lead_time') {
                         $column = $candidate;
+                    }
+                    if ($owner === 'product' && $candidate->id() === 'x_tickets_score') {
+                        $score = $candidate;
                     }
                 }
             }
@@ -371,6 +375,17 @@ final class ScriptedObjectsTest extends RestTestCase
             } catch (\InvalidArgumentException $e) {
                 self::assertStringContainsString('not a number', $e->getMessage());
             }
+
+            // One only the scripts write: its own cell brought back changes nothing, another is refused.
+            self::assertInstanceOf(ScriptedFieldColumn::class, $score);
+            $score->import(new ProductItem($id, null, 'Scarf', null, '30'), '');
+            try {
+                $score->import(new ProductItem($id, null, 'Scarf', null, '30'), '5');
+                self::fail('a file wrote what only the extension writes');
+            } catch (\InvalidArgumentException $e) {
+                self::assertSame('The field "Score" is written by the extension only.', $e->getMessage());
+            }
+            self::assertNull($fields->of('product', $id)['tickets']['score'] ?? null);
 
             $builder = self::kernel()->container()->get(DocumentBuilder::class);
             self::assertInstanceOf(DocumentBuilder::class, $builder);

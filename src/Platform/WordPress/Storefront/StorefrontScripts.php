@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Platform\WordPress\Storefront;
 
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
+use OrillaCart\Extension\Markup\PageText;
 use OrillaCart\Extension\Storefront\Page;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\WordPress\Registrar;
@@ -66,7 +67,7 @@ final readonly class StorefrontScripts implements Registrar
             wp_enqueue_style(self::HANDLE);
         }
         $settings = $this->storefront->current();
-        wp_add_inline_script(self::HANDLE, 'window.orillacartStorefront = ' . wp_json_encode([
+        wp_add_inline_script(self::HANDLE, 'window.orillacartStorefront = ' . PageText::json([
             'api' => rest_url('orillacart/v1'),
             'nonce' => is_user_logged_in() ? wp_create_nonce(Route::REST_NONCE) : null,
             // What the browser keeps for the shopper: the same for everyone, so cached pages carry it too.

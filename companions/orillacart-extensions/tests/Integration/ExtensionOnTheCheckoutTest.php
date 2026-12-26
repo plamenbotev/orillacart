@@ -136,7 +136,7 @@ final class ExtensionOnTheCheckoutTest extends RestTestCase
         self::assertStringContainsString('<iframe', $html);
         self::assertStringContainsString('data-embeds="maps.example"', $html);
         self::assertSame(\in_array('embed_forms:maps.example', $grant, true), str_contains($html, 'data-embed-forms="maps.example"'));
-        self::assertStringNotContainsString('Added by', $html);
+        self::assertStringContainsString('Added by Wraps &amp; co', $html, 'on every page of the shop');
         self::assertStringNotContainsString('data-cart', $html, 'there the shopper\'s click is enough');
         wp_delete_post($elsewhere, true);
     }

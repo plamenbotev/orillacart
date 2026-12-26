@@ -24,6 +24,7 @@ use OrillaCartExtensions\Packages\Application\ExtensionTranslations;
 use OrillaCartExtensions\Packages\Application\ExtensionWordHolder;
 use OrillaCartExtensions\Packages\Application\ExtensionWords;
 use OrillaCartExtensions\Packages\Application\FilesUnderTest;
+use OrillaCartExtensions\Packages\Application\Host\CacheFunctions;
 use OrillaCartExtensions\Packages\Application\Host\ExtensionFunctions;
 use OrillaCartExtensions\Packages\Application\Host\HourlyQuota;
 use OrillaCartExtensions\Packages\Application\Host\JobFunctions;
@@ -147,7 +148,7 @@ final class PackageHostMemoryTest extends TestCase
         $jobs = self::createStub(Jobs::class);
         $namespaces = [
             new ObjectFunctions($kept->records, $kept->definitions, $kept->transactions, $clock),
-            new ExtensionFunctions(self::cache(), new NullLogger(), static fn(): PackageService => $packages),
+            new CacheFunctions(self::cache()), new ExtensionFunctions(new NullLogger(), static fn(): PackageService => $packages),
             new JobFunctions($jobs, $packages, $quota, $clock),
             new PaymentFunctions(),
             new ShippingFunctions(new ShopTargets()),

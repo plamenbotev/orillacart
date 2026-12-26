@@ -8,6 +8,7 @@ use OrillaCart\Extension\Data\Transactions;
 use OrillaCart\Extension\Shop;
 use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
 use OrillaCartExtensions\Packages\Application\Dto\RunTerms;
+use OrillaCartExtensions\Packages\Application\Host\CacheFunctions;
 use OrillaCartExtensions\Packages\Domain\ExtensionRecording;
 use OrillaCartExtensions\Packages\Domain\ExtensionRun;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
@@ -47,6 +48,7 @@ final readonly class ScriptRunner
         private ?Captures $captures = null,
         private ?Recordings $recordings = null,
         private ReadingRuns $reading = new ReadingRuns(),
+        private ?ReadersCache $notes = null,
     ) {}
 
     /**
@@ -59,7 +61,7 @@ final readonly class ScriptRunner
         return $function->writes ?? true;
     }
 
-    /** What a tool listed as reading may still do: keep its own notes for a while, which changes nothing of the shop's. */
+    /** What a tool listed as reading may still do: keep its own notes for a while, where only such runs see them (ReadersCache). */
     private const array OWN_NOTES = ['cache.set', 'cache.remember', 'cache.forget'];
 
     /**
@@ -125,7 +127,7 @@ final readonly class ScriptRunner
         // A live capture armed for the extension records this run from its debug build (design 71).
         $recorder = $this->captures?->take($package->slug(), self::what($loaded, $method), $now) === true ? new Recorder($grant->secrets) : null;
         try {
-            $host = $onlyReads || $this->shop?->isReadOnly() === true ? self::readingOnly($this->scripts->catalog(), $this->shop?->isReadOnly() === true ? [] : self::OWN_NOTES) : null;
+            $host = $onlyReads || $this->shop?->isReadOnly() === true ? $this->reading() : null;
             if (!$callsOut) {
                 $host = self::staying($host ?? $this->scripts->catalog());
             }
@@ -164,6 +166,16 @@ final readonly class ScriptRunner
         $this->record($loaded, $method, ExtensionRun::OK, null, $script);
 
         return $result;
+    }
+
+    /** The host of a run that may only read: with a read-only key not even notes. */
+    private function reading(): HostCatalog
+    {
+        $catalog = $this->scripts->catalog();
+
+        return $this->notes === null || $this->shop?->isReadOnly() === true
+            ? self::readingOnly($catalog)
+            : self::readingOnly($catalog->with(new CacheFunctions($this->notes)->functions()), self::OWN_NOTES);
     }
 
     private function record(LoadedPackage $loaded, string $method, string $outcome, ?string $message, ?\OrillaCartExtensions\Scripting\Application\CompiledScript $script): void

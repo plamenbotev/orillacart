@@ -6,6 +6,7 @@ namespace OrillaCart\Storefront\Infrastructure\WordPress\Hooks;
 
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
+use OrillaCart\Extension\Markup\PageText;
 use OrillaCart\Extension\Setting;
 use OrillaCart\Extension\Storefront\BlockPlace;
 use OrillaCart\Extension\Storefront\PlacedSiteBlock;
@@ -89,7 +90,7 @@ final readonly class AddOnSiteBlocks
             ];
         }
         if ($blocks !== []) {
-            wp_add_inline_script('orillacart-blocks', 'window.orillacartSiteBlocks = ' . wp_json_encode($blocks) . ';', 'before');
+            wp_add_inline_script('orillacart-blocks', 'window.orillacartSiteBlocks = ' . PageText::json($blocks) . ';', 'before');
         }
     }
 

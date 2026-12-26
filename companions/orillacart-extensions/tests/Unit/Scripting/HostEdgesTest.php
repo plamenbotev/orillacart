@@ -12,7 +12,6 @@ use OrillaCart\Shared\Http\Security\RateLimiter;
 use OrillaCart\Tests\Fixtures\Extension\LimitsInMemory;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedFieldColumn;
 use OrillaCartExtensions\Packages\Application\Dto\ScriptResponse;
-use OrillaCartExtensions\Packages\Application\ExtensionCache;
 use OrillaCartExtensions\Packages\Application\ExtensionLimits;
 use OrillaCartExtensions\Packages\Application\FilesUnderTest;
 use OrillaCartExtensions\Packages\Application\Host\ExtensionFunctions;
@@ -221,7 +220,7 @@ final class HostEdgesTest extends TestCase
                 ++$this->lines;
             }
         };
-        $functions = new ExtensionFunctions(self::createStub(ExtensionCache::class), $logger, static fn(): never => throw new \LogicException('Not in this test.'));
+        $functions = new ExtensionFunctions($logger, static fn(): never => throw new \LogicException('Not in this test.'));
         $context = new Context(HostCatalog::of($functions->functions()), new Budget(), new Grant('crm', []));
         for ($line = 0; $line < 60; ++$line) {
             $context->call('log.error', ['line ' . $line]);
@@ -235,7 +234,7 @@ final class HostEdgesTest extends TestCase
     /** A renewed token logged before it was saved: known only then, and gone from the line all the same. */
     public function testASecretLearnedAfterItWasLoggedIsHiddenInTheLine(): void
     {
-        $context = new Context(HostCatalog::of(new ExtensionFunctions(self::createStub(ExtensionCache::class), new NullLogger(), static fn(): never => throw new \LogicException('Not in this test.'))->functions()), new Budget(), new Grant('crm', []));
+        $context = new Context(HostCatalog::of(new ExtensionFunctions(new NullLogger(), static fn(): never => throw new \LogicException('Not in this test.'))->functions()), new Budget(), new Grant('crm', []));
         $context->call('log.info', [str_repeat('x', 495) . 'tok-renewed-1']);
         $context->logged('warn', 'got tok-renewed-1');
         $context->grant->secrets->learn('tok-renewed-1');
@@ -254,7 +253,7 @@ final class HostEdgesTest extends TestCase
                 $this->lines[] = \is_string($context['message'] ?? null) ? $context['message'] : (string) $message;
             }
         };
-        $functions = new ExtensionFunctions(self::createStub(ExtensionCache::class), $logger, static fn(): never => throw new \LogicException('Not in this test.'));
+        $functions = new ExtensionFunctions($logger, static fn(): never => throw new \LogicException('Not in this test.'));
         $context = new Context(HostCatalog::of($functions->functions()), new Budget(), new Grant('crm', []));
         for ($line = 0; $line < 25; ++$line) {
             $context->call('log.info', ['synced item ' . $line]);

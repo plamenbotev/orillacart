@@ -23,6 +23,7 @@ use OrillaCartExtensions\Packages\Application\ListedExtensions;
 use OrillaCartExtensions\Packages\Application\MainFile;
 use OrillaCartExtensions\Packages\Application\PackageArchives;
 use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Packages\Application\ReadersCache;
 use OrillaCartExtensions\Packages\Application\Recordings;
 use OrillaCartExtensions\Packages\Application\RedirectTargets;
 use OrillaCartExtensions\Packages\Application\RolledBackCaches;
@@ -55,6 +56,7 @@ use OrillaCartExtensions\Packages\Infrastructure\Database\DatabasePackageVersion
 use OrillaCartExtensions\Packages\Infrastructure\Database\DatabaseRecordings;
 use OrillaCartExtensions\Packages\Infrastructure\Database\DatabaseRouteAnswers;
 use OrillaCartExtensions\Packages\Infrastructure\Database\DatabaseRunLog;
+use OrillaCartExtensions\Packages\Infrastructure\Database\KeptValues;
 use OrillaCartExtensions\Packages\Infrastructure\PackageViewSources;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionCaptures;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionFailureMail;
@@ -88,6 +90,7 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
+use function Symfony\Component\DependencyInjection\Loader\Configurator\inline_service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service_closure;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
@@ -162,6 +165,7 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(Captures::class, OptionCaptures::class);
     $services->alias(ShopperValuesSetting::class, OptionShopperValues::class);
     $services->alias(ExtensionCache::class, DatabaseExtensionCache::class);
+    $services->set(ReadersCache::class)->args(['$shared' => service(DatabaseExtensionCache::class), '$notes' => inline_service(DatabaseExtensionCache::class)->args([service(KeptValues::class), KeptValues::NOTES])]);
     // What scripts read as the time is in the shop's timezone (PLAN 851): time.*, a job's "at", a test's "now",
     // and the dates of the extensions' records and fields, read in the shop's zone when they name none (PLAN 1087).
     $services->set(ShopTimeClock::class)->args(['$clock' => service(ClockInterface::class)]);

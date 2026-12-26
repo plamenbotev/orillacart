@@ -21,6 +21,8 @@ final class KeptValues
 {
     /** The area of an extension's `cache.*`; a route's is a hash of the route. */
     public const string CACHE = 'cache';
+    /** The area of what an extension's runs that only read keep (ReadersCache). */
+    public const string NOTES = 'notes';
 
     /** @var array<string, array<array-key, ?array{value: string, ends: \DateTimeImmutable, bytes: int}>> by extension and area, then name; null: to be dropped */
     private array $waiting = [];

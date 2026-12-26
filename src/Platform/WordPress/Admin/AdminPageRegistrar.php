@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\WordPress\Admin;
 
+use OrillaCart\Extension\Markup\PageText;
 use OrillaCart\Platform\WordPress\Extensions\AddedSettingsPage;
 use OrillaCart\Platform\WordPress\Extensions\AddOnScreens;
 use OrillaCart\Platform\WordPress\Registrar;
@@ -242,7 +243,7 @@ final class AdminPageRegistrar implements Registrar
     /** @param array<string, mixed> $facts */
     public static function told(array $facts): string
     {
-        return 'window.orillacartAdmin = ' . wp_json_encode($facts) . ';';
+        return 'window.orillacartAdmin = ' . PageText::json($facts) . ';';
     }
 
     /**

@@ -48,7 +48,8 @@ its page.
   dialog shows as any other.
 - **`needs: { checkout: show }`**, granted by the manager. Without it the server prints no frame there.
 - **It says whose it is.** The shop writes the extension's name above every frame on the checkout, outside the frame, so
-  a form in it is not taken for the shop's.
+  a form in it is not taken for the shop's. So it does above every other frame of the shop's pages, since no list of
+  fields tells one drawn as a password's from another.
 - **Never beside the payment.** The check refuses `assets` in the slot before the order button, and `beside` a block
   next to the payment, the terms or the order button. The owner may move blocks, so the page's script looks too: a frame
   whose nearest part of the shop's, before or after it, is the payment or the order button is taken out, and the console

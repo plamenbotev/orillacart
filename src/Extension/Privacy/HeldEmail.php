@@ -14,8 +14,12 @@ namespace OrillaCart\Extension\Privacy;
  */
 final class HeldEmail
 {
-    /** How many readings of one text are tried, each decoded from another: enough for forms nested five deep. */
+    /**
+     * How many readings of one text are tried, each decoded from another, and how many bytes of them: enough for forms
+     * nested five deep, and for the largest text the shop keeps. One that has more was made to have them.
+     */
     private const int READINGS = 256;
+    private const int MOST_BYTES = 32_000_000;
 
     /**
      * An SQL condition that every row holding the email in one of its forms meets, over an expression of its text
@@ -89,6 +93,10 @@ final class HeldEmail
 
     private const array SPACES = ['n' => "\n", 'r' => "\r", 't' => "\t", 'b' => ' ', 'f' => ' '];
 
+    /**
+     * Whether the text holds the email, whole and in any form. One with more readings than are tried is taken to: what
+     * nobody can read to its end cannot be said to be free of it, and an erasure errs towards forgetting.
+     */
     public static function in(string $text, string $email): bool
     {
         $email = trim($email);
@@ -126,21 +134,31 @@ final class HeldEmail
         $pattern = '/(?<![\p{L}\p{N}._%+\-])(?:(?<![\p{L}\p{N}]\')|(?=(?:' . $quoted . ')\'))(?:' . $quoted . ')(?![\p{L}\p{N}_%+\-]|\.(?!(?-i:\p{Lu}\p{Ll}))[\p{L}\p{N}])/iu';
         // Each reading decoded every way it may be written, and each of those again: JSON in a form's field in
         // JSON, base64 of JSON.
-        $readings = [$text];
-        $known = [$text => true];
-        for ($next = 0; $next < \count($readings); ++$next) {
-            foreach (self::decoded($readings[$next]) as $decoded) {
-                if (!isset($known[$decoded]) && \count($readings) < self::READINGS) {
-                    $known[$decoded] = true;
-                    $readings[] = $decoded;
-                }
-            }
-        }
-        foreach ($readings as $reading) {
+        $holds = static function (string $reading) use ($pattern): bool {
             // An apostrophe within a name, however it was written (&#039; &#x27; &apos; \' ''), is one.
             $reading = preg_replace('/(?<=[\p{L}\p{N}])(?:&(?:\#0*39|\#[xX]0*27|apos);|\\\\\'|\'\')(?=[\p{L}\p{N}])/u', '\'', mb_scrub($reading, 'UTF-8')) ?? $reading;
-            if (preg_match($pattern, $reading) === 1) {
-                return true;
+
+            return preg_match($pattern, $reading) === 1;
+        };
+        if ($holds($text)) {
+            return true;
+        }
+        // Each is looked at as it is made, and only those not decoded yet are held.
+        $waiting = [$text];
+        $known = [hash('sha256', $text, true) => true];
+        $bytes = 0;
+        while ($waiting !== []) {
+            foreach (self::decoded(array_pop($waiting)) as $decoded) {
+                $hash = hash('sha256', $decoded, true);
+                if (isset($known[$hash])) {
+                    continue;
+                }
+                $bytes += \strlen($decoded);
+                if ($holds($decoded) || \count($known) >= self::READINGS || $bytes > self::MOST_BYTES) {
+                    return true;
+                }
+                $known[$hash] = true;
+                $waiting[] = $decoded;
             }
         }
 
@@ -150,32 +168,32 @@ final class HeldEmail
     /**
      * The text as each form that may have written it reads: JSON, a URL, HTML, a mail's body, a form's, base64.
      *
-     * @return list<string>
+     * @return \Generator<string> one at a time, as each may be as long as the text
      */
-    private static function decoded(string $text): array
+    private static function decoded(string $text): \Generator
     {
         // JSON inside JSON (a body an extension sent, kept in a recording) is escaped twice, and read again.
-        $readings = [self::unescaped($text), rawurldecode($text), html_entity_decode($text, \ENT_QUOTES | \ENT_HTML5, 'UTF-8')];
+        yield self::unescaped($text);
+        yield rawurldecode($text);
+        yield html_entity_decode($text, \ENT_QUOTES | \ENT_HTML5, 'UTF-8');
         // As a mail's body does (=40 for @).
         if (str_contains($text, '=40')) {
-            $readings[] = quoted_printable_decode($text);
+            yield quoted_printable_decode($text);
         }
         // As a form's body does, where a + is a space: only where the @ is written as a form writes it, so the + of
         // an address written plainly (mary+ann@x.com is not ann@x.com) stays what it is. Field by field: one that
         // writes its @ plainly was not written by a form, whatever the others are.
         if (stripos($text, '%40') !== false) {
-            $readings[] = implode('&', array_map(static fn(string $field): string => stripos($field, '%40') !== false && !str_contains($field, '@') ? urldecode($field) : $field, explode('&', $text)));
+            yield implode('&', array_map(static fn(string $field): string => stripos($field, '%40') !== false && !str_contains($field, '@') ? urldecode($field) : $field, explode('&', $text)));
         }
         // Base64, plain or as URLs write it: each long run of its letters, read where it holds an @ or more to read.
         preg_match_all('/[A-Za-z0-9+\/_\-]{12,}={0,2}/', $text, $runs);
         foreach ($runs[0] as $run) {
             $bytes = base64_decode(strtr(rtrim($run, '='), '-_', '+/'), true);
             if (\is_string($bytes) && (str_contains($bytes, '@') || str_contains($bytes, '%40') || str_contains($bytes, '\\') || str_contains($bytes, '&#'))) {
-                $readings[] = $bytes;
+                yield $bytes;
             }
         }
-
-        return $readings;
     }
 
     /** The text with what JSON escapes written out: `é` as é, `\/` as /. */

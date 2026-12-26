@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Storefront\Infrastructure\WordPress\Hooks;
 
 use OrillaCart\Catalog\Application\Dto\ProductOffer;
+use OrillaCart\Extension\Markup\PageText;
 use OrillaCart\Extension\Storefront\ProductBlock;
 use OrillaCart\Extension\Storefront\ShownProduct;
 use OrillaCart\Reviews\Application\Dto\RatingView;
@@ -69,7 +70,7 @@ final readonly class AddOnProductBlocks
     {
         $names = array_map(self::name(...), $this->extensions->productBlocks());
         if ($names !== []) {
-            wp_add_inline_script('orillacart-blocks', 'window.orillacartAddOnBlocks = ' . wp_json_encode($names) . ';', 'before');
+            wp_add_inline_script('orillacart-blocks', 'window.orillacartAddOnBlocks = ' . PageText::json($names) . ';', 'before');
         }
     }
 

@@ -994,8 +994,10 @@ reaches outside it refuses (`fail refused`), whatever the route's method or the 
 records, fields and marks, `jobs.push`, mail, and every `http.*` call, `http.get` included, since a URL can carry
 the shop's data to another host. The same holds for a tool the shop lists as only reading, whichever key calls
 it: a `GET` route run as a tool, and an `assistant_tool` with `read_only: true`. Nobody is asked before such a
-tool runs, so it is held to reading (it may still keep its own notes with `cache.*`), and so is whatever of the
-extension the shop runs for it meanwhile (its shipping method, asked by a quote); a tool that changes
+tool runs, so it is held to reading, and so is whatever of the
+extension the shop runs for it meanwhile (its shipping method, asked by a quote). It may keep notes with `cache.*`: it reads
+what the extension keeps, and what it keeps itself only such runs read, never a page's route, a job or an event, since
+nobody was asked whether what the assistant told it may go there. A tool that changes
 something is a `POST` route, or says `read_only: false`. Called as a route, by the extension's own screen, a
 `GET` handler runs as written. Path
 parameters are `{name}`.
@@ -1283,6 +1285,7 @@ admin screen); past them the render fails.
   }
   ```
 
+  The shop writes *Added by* and the extension's name above it, on every page, so nothing in it reads as the shop's own.
   It is an admin screen's frame (§9): its scripts run in a worker with a `document` that begins as the template, any
   CSS goes, and forms, `<canvas>` and `<dialog>` are drawn. Its template is not cleaned as below. It starts when the
   shopper comes near it, and is as tall as what it shows. `orillacart` there has:
@@ -1341,7 +1344,7 @@ admin screen); past them the render fails.
     code or a card, is not drawn so on the shop's pages. In an admin screen it is.
   - **On the checkout** a frame shows with `needs: { checkout: show }`, which the manager grants: in the slots
     `checkout_before_details`, `checkout_after_details`, `checkout_after_billing` and `checkout_after_shipping`, or in a
-    block (`beside: { "checkout-items": "after" }`). The shop writes the extension's name above it. It shows no other
+    block (`beside: { "checkout-items": "after" }`). It shows no other
     site there and leads to none, `cart.add` needs `cart: change` too, and it never stands next to the payment or the order button: the
     check refuses it, and one the owner moved there is taken out, with a line in the console.
   - **Changing the cart.** A route the frame calls with `api()` changes the shopper's cart with `needs: { cart: change }`:
@@ -1592,7 +1595,7 @@ The shop shows and uses the fields without a line of script for it:
   block per extension, built from the declaration: a `text` is an input, a `choice` a select, a `boolean` a
   checkbox, a `date` a date picker, a `list` one item per line, a `map` JSON. A field's options name it:
   `lead_time: number { label: "Lead time", help: "Days to make it", required: true }`. One saying `readonly:
-  true` is shown but written by the scripts only. Each block has its own Save; what is saved is checked as
+  true` is shown but written by the scripts only: the screen, the REST API and a products file refuse to change it. Each block has its own Save; what is saved is checked as
   `fields.set` checks it.
 - **The REST views.** `GET /products/{id}`, `/orders/{id}` and `/customers/{id}` carry the fields under
   `extensions.<extension>`, every declared field with its default where nothing is set. `GET

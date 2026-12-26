@@ -13,6 +13,7 @@ use OrillaCart\Extension\Shipping\ShipmentRequest;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedCourier;
 use OrillaCartExtensions\Packages\Application\ExtensionCache;
+use OrillaCartExtensions\Packages\Application\Host\CacheFunctions;
 use OrillaCartExtensions\Packages\Application\Host\ExtensionFunctions;
 use OrillaCartExtensions\Packages\Application\Host\ShippingFunctions;
 use OrillaCartExtensions\Packages\Application\PackageService;
@@ -136,7 +137,7 @@ final class ScriptedCourierTest extends TestCase
 
     private function courier(?InMemoryRunLog $runs = null): ScriptedCourier
     {
-        $catalog = HostCatalog::of([...new Builtins()->functions(), ...new ExtensionFunctions(self::createStub(ExtensionCache::class), new NullLogger(), static fn(): never => throw new \LogicException('Not in this test.'))->functions(), ...new ShippingFunctions(new ShopTargets())->functions()]);
+        $catalog = HostCatalog::of([...new Builtins()->functions(), ...new CacheFunctions(self::createStub(ExtensionCache::class))->functions(), ...new ExtensionFunctions(new NullLogger(), static fn(): never => throw new \LogicException('Not in this test.'))->functions(), ...new ShippingFunctions(new ShopTargets())->functions()]);
         $at = new \DateTimeImmutable('2026-12-20');
         $package = new Package('couriers', 'Couriers', $at);
         $package->write('main.ocs', self::SCRIPT, $at);
