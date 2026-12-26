@@ -2030,6 +2030,8 @@ sent from a frame stay put off (1290).
 | ⬜ | 1445 | P4 | Move the script tests from Jest to Vitest, which WordPress's tools run now; three of the forced versions of 1443 could then go | |
 | ✅ | 1446 | P2 | No erasure rests on a typo: an extension that keeps nothing of people declares it (`on person_erased nothing`), and a handler that forgets answers true or false, checked before it is enabled | 5ff1506e |
 | ✅ | 1447 | P3 | A wrong word after `on person_erased` was also asked for the permission to read customers, which hid what was wrong. It is only told the right word now | this commit |
+| ⬜ | 1448 | P3 | Later: load only the functions of an extension that a request uses. A fresh request builds every function of a script, about 1.8 ms for one of 429 lines (measured 2026-12-26), where a small handler runs in 0.04 ms. Build each on its first use; the signature is checked as now, and nothing written by the plugin is ever run as PHP (design 82) | |
+| ⬜ | 1449 | P3 | Later: a script sends several web requests at the same time and waits once (such as `http.all([…])`), each held to today's rules: the hosts granted, public addresses only, counted in the run's five calls. Measure first whether the shop asks its couriers one after another at the checkout, where the same would save more. Needs no PHP 8.6 | |
 
 ## Deliberately not carried over
 
