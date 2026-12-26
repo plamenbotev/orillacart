@@ -71,8 +71,9 @@ async function rpc(
 }
 
 /**
- * The names of the tools the key's client is offered. @param request The HTTP client.
- * @param request
+ * The names of the tools the key's client is offered.
+ *
+ * @param request The HTTP client.
  */
 async function toolNames( request: APIRequestContext ): Promise< string[] > {
 	const listed = await rpc( request, 'tools/list' );

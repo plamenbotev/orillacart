@@ -93,7 +93,7 @@ export function themeValues( frame: HTMLElement ): ThemeValues {
 const bare = ( family: string ): string =>
 	family.trim().replace( /^["']|["']$/g, '' );
 
-/** The page's @font-face rules, of the stylesheets it may read. */
+/** The page's `@font-face` rules, of the stylesheets it may read. */
 function faces(): CSSFontFaceRule[] {
 	return Array.from( document.styleSheets ).flatMap( ( sheet ) => {
 		try {

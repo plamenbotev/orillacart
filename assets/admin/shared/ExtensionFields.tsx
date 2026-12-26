@@ -97,10 +97,10 @@ function toDraft( spec: FieldSpec, value: unknown ): string | boolean {
 /**
  * The control's value as the field takes it.
  *
- * @param spec  The field.
- * @param draft The control's value.
+ * @param  spec  The field.
+ * @param  draft The control's value.
  * @return The value to save; null for an empty control.
- * @throws Error for text the field does not take.
+ * @throws {Error} For text the field does not take.
  */
 function fromDraft( spec: FieldSpec, draft: string | boolean ): unknown {
 	if ( typeof draft === 'boolean' ) {

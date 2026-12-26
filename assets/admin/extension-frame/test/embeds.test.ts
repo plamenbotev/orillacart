@@ -44,9 +44,7 @@ it.each( [
 	expect( embedUrl( src, HOSTS ) ).toBeNull();
 	placing( element, HOSTS ).take( [ { ...FILM, src } ] );
 	expect( others() ).toHaveLength( 0 );
-	(
-		expect( console ) as unknown as { toHaveWarned: () => void }
-	 ).toHaveWarned();
+	expect( console ).toHaveWarned();
 } );
 
 it( "never shows the shop's own site", () => {

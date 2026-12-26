@@ -13,7 +13,7 @@
 		"webpack.config.js",
 		"webpack.extensions.config.js",
 		"eslint.config.cjs",
-		"jest.config.js"
+		"stylelint.config.cjs"
 	],
 	"project": [
 		"assets/**/*.{ts,tsx}",
@@ -24,10 +24,13 @@
 	"ignoreExportsUsedInFile": true,
 	"ignoreDependencies": [
 		"orillacart-bundled-dataviews",
-		"@typescript-eslint/eslint-plugin",
-		"@wordpress/eslint-plugin"
+		"@typescript-eslint/parser",
+		"jest-environment-jsdom",
+		"@wordpress/eslint-plugin",
+		"@wordpress/stylelint-config"
 	],
 	"ignoreIssues": {
-		"assets/admin/shared/ui/**": [ "exports", "types" ]
+		"assets/admin/shared/ui/**": [ "exports", "types" ],
+		"tools/vscode/**": [ "unlisted" ]
 	}
 }

@@ -1,8 +1,0 @@
-{
-	"extends": "@wordpress/stylelint-config/stylistic",
-	"rules": {
-		"@stylistic/max-line-length": 120,
-		"selector-class-pattern": null,
-		"no-descending-specificity": null
-	}
-}

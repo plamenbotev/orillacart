@@ -526,6 +526,10 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   | | Styles, known vulnerabilities, the unit tests | stylelint, `npm audit`, Jest |
   | `repo` | The workflows, and what an attacker could use in them; the shell scripts | actionlint, zizmor, shellcheck, at the versions `bin/check` pins |
 
+  `overrides` in `package.json` forces a fixed version where a development tool still asks for one with a known
+  vulnerability. An entry goes once its tool asks for a fixed one itself: take it out, install, and `npm audit` (without
+  `--omit=dev`, which `bin/check` has as it looks at what ships) says whether it was still needed.
+
 - **The extension API changes only by adding** (`Extension\Version`), and a file holds it to that:
   `tests/Fixtures/Extension/api.txt` has a line for every class, constant, property and method of
   `OrillaCart\Extension`, and a unit test fails when the code and the file differ. `bin/extension-api` writes the

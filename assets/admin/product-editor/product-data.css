@@ -42,10 +42,10 @@
 
 /* Names read as words, as on the shop's own screens (design 88). */
 body.wp-admin :is(.orillacart-product-data, .orillacart-product-panel) :is(
-.components-base-control__label,
-.components-input-control__label,
-.components-form-token-field__label,
-.components-radio-control legend
+	.components-base-control__label,
+	.components-input-control__label,
+	.components-form-token-field__label,
+	.components-radio-control legend
 ) {
 	font-size: 13px;
 	font-weight: 500;

@@ -3,6 +3,8 @@
  * test, so an answer one test read never shows in the next. And what browsers have and jsdom has not, which WordPress's
  * packages read as they load.
  */
+// Its matchers (expect( console ).toHaveWarned()) in Jest's types; the preset loads it.
+/// <reference types="@wordpress/jest-console" />
 import { TextDecoder, TextEncoder } from 'util';
 
 import { queryClient } from '../../assets/admin/shared/query';

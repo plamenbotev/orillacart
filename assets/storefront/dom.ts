@@ -19,10 +19,10 @@ const STAYS = 'data-orillacart-stays';
  * place that knows how the shop looks. A region made of parts (design 86) that shows the same state with the same
  * parts keeps what the owner or an add-on put between them: only its parts are replaced. A form's region is replaced
  * by its parts alone, never whole, as that would lose what the shopper typed and what listens to it.
- * @param names  Regions to replace.
- * @param url    The page to render them from.
- * @param signal Stops the call (a newer one replaces it): it then throws, and nothing on the page changes.
- * @throws Error for an address on another site: only the shop's own pages are fetched, whatever a link says.
+ * @param  names  Regions to replace.
+ * @param  url    The page to render them from.
+ * @param  signal Stops the call (a newer one replaces it): it then throws, and nothing on the page changes.
+ * @throws {Error} For an address on another site: only the shop's own pages are fetched, whatever a link says.
  * @return The regions on the page the fresh page did not have (a cart emptied meanwhile renders a page without
  *         the checkout's summary): those are left as they were, and the caller decides what to do.
  *         A form whose parts are not those of the fresh page counts as one of them.

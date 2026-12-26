@@ -436,16 +436,11 @@ export function HomeScreen() {
 						{ home.week.from_agents > 0 && (
 							<Tile
 								label={ __(
-									'Through AI agents',
+									'Orders through AI agents',
 									'orillacart'
 								) }
 								value={ String( home.week.from_agents ) }
-								detail={ _n(
-									'order, last 7 days',
-									'orders, last 7 days',
-									home.week.from_agents,
-									'orillacart'
-								) }
+								detail={ __( 'last 7 days', 'orillacart' ) }
 								url={ adminUrl( 'orders?source=agent' ) }
 							/>
 						) }

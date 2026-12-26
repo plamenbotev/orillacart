@@ -24,7 +24,7 @@ one file. Fix what it found, or change the rule for everyone and say why in the 
 
 ## Setting up
 
-- PHP 8.5 with Composer, Node 22 (`.nvmrc`), Docker for the test site, and
+- PHP 8.5 with Composer, Node 22.22.2 or later in 22 (`.nvmrc`), Docker for the test site, and
   [uv](https://docs.astral.sh/uv/) for the code graph: `bin/graphify` and `bin/look-alikes` run the versions
   `tools/code-graph` pins (its `uv.lock`) and make their environment on the first run.
 - `composer install && npm ci && npm run build`, then `npx wp-env start`: the site is at `localhost:8888`, the

@@ -62,8 +62,10 @@ export interface Form< T > {
 	 * Saves the draft: busy while it runs, a second save while it does starts nothing; done, the form is what the
 	 * server answered, with what was typed meanwhile kept.
 	 *
-	 * @param work  Sends the draft as it was when the save began.
-	 * @param after The form as the answer has it, and what the toast says.
+	 * @param work        Sends the draft as it was when the save began.
+	 * @param after
+	 * @param after.form  The form as the answer has it.
+	 * @param after.saved What the toast says.
 	 * @return The answer, or undefined when the save failed (the error went to onError).
 	 */
 	save: < R >(

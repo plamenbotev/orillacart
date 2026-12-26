@@ -1,10 +1,10 @@
 /* Shop-wide blocks: the free shipping and promotion progress, the store notice and the brands. */
 
 :where(
-.orillacart-free-shipping-progress,
-.orillacart-promotion-progress,
-.orillacart-store-notice,
-.orillacart-brands
+	.orillacart-free-shipping-progress,
+	.orillacart-promotion-progress,
+	.orillacart-store-notice,
+	.orillacart-brands
 ) {
 	--orillacart-gap: 1.5rem;
 	--orillacart-border: color-mix(in srgb, currentcolor 18%, transparent);
@@ -14,9 +14,9 @@
 
 /* A block with nothing to show takes no room, its colours and spacing with it. */
 :where(
-.wp-block-orillacart-free-shipping-progress,
-.wp-block-orillacart-promotion-progress,
-.wp-block-orillacart-store-notice
+	.wp-block-orillacart-free-shipping-progress,
+	.wp-block-orillacart-promotion-progress,
+	.wp-block-orillacart-store-notice
 ):has(> [hidden]) {
 	display: none;
 }

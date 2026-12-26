@@ -110,12 +110,13 @@ describe( 'HomeScreen', () => {
 		render( <HomeScreen /> );
 
 		expect(
-			await screen.findByRole( 'link', { name: /Through AI agents/ } )
+			await screen.findByRole( 'link', {
+				name: /Orders through AI agents/,
+			} )
 		).toHaveAttribute(
 			'href',
 			'admin.php?page=orillacart-orders&source=agent'
 		);
-		expect( screen.getByText( 'orders, last 7 days' ) ).toBeVisible();
 	} );
 
 	it( 'shows the figures, what needs the shop manager, the setup and the latest orders', async () => {
@@ -126,7 +127,7 @@ describe( 'HomeScreen', () => {
 		expect(
 			screen.getByText( '12 orders; $310.00 the week before' )
 		).toBeVisible();
-		expect( screen.queryByText( 'Through AI agents' ) ).toBeNull();
+		expect( screen.queryByText( 'Orders through AI agents' ) ).toBeNull();
 		expect(
 			screen.getByRole( 'link', { name: '2 orders need attention' } )
 		).toHaveAttribute(
