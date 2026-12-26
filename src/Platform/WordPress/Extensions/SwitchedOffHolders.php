@@ -11,7 +11,8 @@ use OrillaCart\Shared\WordPress\AsHook;
  * The plugins that said they keep something of people (Registry::personalData) and do not run now: switched off, or left
  * out for a mistake. What they keep is still there and only they can forget it, so nobody is erased meanwhile. The
  * plugins that said so are remembered by their folder while they run; one is let go of when it runs and says otherwise,
- * or when it is deleted.
+ * or when it is deleted. On a network one that is on for another site alone is not loaded when that site is asked from
+ * here, so it does not run either.
  */
 #[AsHook('wp_loaded', method: 'remember', priority: 6)]
 final readonly class SwitchedOffHolders implements LifecycleListener
@@ -73,11 +74,11 @@ final readonly class SwitchedOffHolders implements LifecycleListener
         }
         $running = $this->running();
         $leftOut = array_map(self::pluginOf(...), $this->extensions->leftOut());
-        $on = array_map(self::folderOf(...), self::active());
+        $loaded = array_map(self::folderOf(...), array_filter(self::active(), self::isLoaded(...)));
 
         return array_values(array_filter($kept, static fn(string $folder): bool => !\in_array($folder, $running, true)
             && file_exists(WP_PLUGIN_DIR . '/' . $folder)
-            && (!\in_array($folder, $on, true) || \in_array($folder, $leftOut, true))));
+            && (!\in_array($folder, $loaded, true) || \in_array($folder, $leftOut, true))));
     }
 
     /** @return list<string> */
@@ -95,6 +96,14 @@ final readonly class SwitchedOffHolders implements LifecycleListener
         $everywhere = is_multisite() ? get_site_option('active_sitewide_plugins') : [];
 
         return array_values(array_filter([...(\is_array($here) ? $here : []), ...array_keys(\is_array($everywhere) ? $everywhere : [])], \is_string(...)));
+    }
+
+    /** Whether this process runs the plugin: it loaded those of the site it began on. */
+    private static function isLoaded(string $plugin): bool
+    {
+        $file = realpath(WP_PLUGIN_DIR . '/' . $plugin);
+
+        return $file !== false && \in_array($file, get_included_files(), true);
     }
 
     /** The folder of the plugin a file is in; null for one of a theme, or of a plugin that is always on. */

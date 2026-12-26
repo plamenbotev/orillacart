@@ -2087,6 +2087,8 @@ $registry->personalData(new BookedPeople($db));
 - **While your plugin is switched off** the shop erases nobody, gives no export and lets no account be deleted: the message
   names your plugin, and the owner switches it on or deletes it. The shop remembers this for as long as the plugin's folder
   is there, and forgets it when the plugin runs and says `keepsNoPersonalData()`. When it is deleted, delete what it kept.
+- **On a network**, deleting an account asks every site's shop from one request, which loads only the plugins of the site it
+  began on. A plugin that is on for another site alone holds the deletion up; on for the whole network, it is asked for each.
 
 ### Events in the browser
 

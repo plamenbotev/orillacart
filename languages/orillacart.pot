@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-26T02:54:10+00:00\n"
+"POT-Creation-Date: 2026-12-26T10:34:25+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: orillacart\n"
@@ -2399,7 +2399,13 @@ msgstr ""
 msgid "People who can install code in the shop"
 msgstr ""
 
-#: src/Platform/WordPress/Extensions/AskBeforeAccountsGo.php:44
+#. translators: %s: the name of a site of the network.
+#: src/Platform/WordPress/Extensions/AskBeforeAccountsGo.php:53
+#, php-format
+msgid "The shop of the site \"%s\" could not be updated, so what it keeps of this person could not be erased, and nothing was deleted. Open that site's admin, see that its update succeeds, and try again."
+msgstr ""
+
+#: src/Platform/WordPress/Extensions/AskBeforeAccountsGo.php:58
 msgid "The account was not deleted"
 msgstr ""
 
@@ -3591,7 +3597,7 @@ msgstr ""
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:119
 #, php-format
-msgid "\"%s\" keeps data of people and is not running, so it can neither give it out nor erase it, and nothing was done. Switch it on and try again. If the shop no longer needs it, delete it together with its data."
+msgid "\"%s\" keeps data of people and is not running, so it can neither give it out nor erase it, and nothing was done. Switch it on (on a network, for all its sites), or correct what keeps it from starting, and try again. If the shop no longer needs it, delete it together with its data."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them

@@ -679,8 +679,8 @@ final readonly class PackageService
     }
 
     /**
-     * The enabled extensions as they start; one that no longer compiles (a host function went) is counted as failed,
-     * and named where the shop must not sell without it.
+     * The enabled extensions as they start; one that no longer compiles (a host function went), or was enabled
+     * before each had to say what it keeps of people and does not, is counted as failed, and named where the shop must not sell without it.
      */
     public function start(): RunningPackages
     {
@@ -711,7 +711,15 @@ final readonly class PackageService
                 }
                 $find = static fn(): Package => $package;
             }
-            $loaded[] = new LoadedPackage($slug, $entry->name, $entry->state, $program, PackageManifest::of($program), $find, $this->words);
+            $manifest = PackageManifest::of($program);
+            if (!$manifest->saysWhatItKeeps()) {
+                $this->couldNotStart($slug, self::NOT_SAID);
+                if (OrderGuards::in($find()->runningSource())) {
+                    $missed[] = $slug;
+                }
+                continue;
+            }
+            $loaded[] = new LoadedPackage($slug, $entry->name, $entry->state, $program, $manifest, $find, $this->words);
         }
 
         return new RunningPackages($loaded, $missed);

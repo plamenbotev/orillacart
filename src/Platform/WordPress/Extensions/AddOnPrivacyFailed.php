@@ -22,6 +22,6 @@ final class AddOnPrivacyFailed extends RuleViolation
     /** What is switched off cannot forget: the person stays whole until it is on, or gone with all it keeps. */
     public static function switchedOff(string $addOn): self
     {
-        return new AddOnPrivacyFailed('"%s" keeps data of people and is not running, so it can neither give it out nor erase it, and nothing was done. Switch it on and try again. If the shop no longer needs it, delete it together with its data.', 'orillacart_addon_switched_off', values: [$addOn]);
+        return new AddOnPrivacyFailed('"%s" keeps data of people and is not running, so it can neither give it out nor erase it, and nothing was done. Switch it on (on a network, for all its sites), or correct what keeps it from starting, and try again. If the shop no longer needs it, delete it together with its data.', 'orillacart_addon_switched_off', values: [$addOn]);
     }
 }

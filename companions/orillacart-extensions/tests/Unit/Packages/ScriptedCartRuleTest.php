@@ -77,7 +77,7 @@ final class ScriptedCartRuleTest extends TestCase
             ...new ContractFunctions()->functions(),
             new HostFunction('adults', static fn(Context $c, mixed $product): bool => $product === 99, 1, 1, 'x', null, HostFunction::QUERY, writes: false),
         ]);
-        $script = "extension \"adults\" { name: \"Adults\", needs: { cart: read } }\ncart_rule \"adults\" { fn check(basket) {\n {$body}\n } }\n";
+        $script = "extension \"adults\" { name: \"Adults\", needs: { cart: read } }\non person_erased fn() { return \"nothing\" }\ncart_rule \"adults\" { fn check(basket) {\n {$body}\n } }\n";
         $clock = new NativeClock();
         $transactions = new ImmediateTransactions();
         $packages = new InMemoryPackageRepository();

@@ -39,6 +39,7 @@ final class ScriptedRouteAnswersTest extends TestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "shopx" { name: "Shop X", needs: { http: ["pay.example.com"] } }
+        on person_erased fn() { return "nothing" }
         route POST "/seen/{name}" { who: public, limit: none } fn(request) { return { request: request } }
         route POST "/hook" { who: public, headers: ["X-Acme-Signature"] } fn(request) { return { request: request } }
         route GET "/kept" { who: public, cache: 60 } fn(request) { return { colour: request.query.colour ?? "", headers: request.headers } }

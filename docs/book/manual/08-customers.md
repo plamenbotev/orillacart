@@ -114,7 +114,8 @@ nothing is half erased: **Shop › Status › Problems** names it. Try again, an
 **One that is switched off cannot forget anybody**, so the shop stops and says which: *"Callers" keeps data of people and is
 not running*. Switch it on and make the request again. If you no longer need it, delete it together with its data; then
 nothing holds the request up. The same happens when you delete a customer's account under **Users**: the account stays until
-whoever keeps something of the person can forget it.
+whoever keeps something of the person can forget it. On a network of sites, a plugin that is on for one site only is asked
+once you switch it on for the whole network.
 
 An erasure also empties the extensions' run log, recordings and caches, whomever they were about: nobody can tell which of
 their words name the person.

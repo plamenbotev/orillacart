@@ -71,6 +71,7 @@ final class PackageHostMemoryTest extends TestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "big" { name: "Big", needs: { orders: [read, write, create], customers: [read, create], products: [read, write, publish], email: send, http: ["api.big.example"] } }
+        on person_erased fn() { return "nothing" }
         settings { token: text { label: "Token" } }
         object "ticket" { fields: { title: text, state: text, tags: list, data: map, count: number }, index: [state] }
         fields on product { extra: map }

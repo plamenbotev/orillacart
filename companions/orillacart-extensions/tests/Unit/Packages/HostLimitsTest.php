@@ -44,6 +44,7 @@ final class HostLimitsTest extends TestCase
     {
         $handler = $this->handler(<<<'OCS'
             extension "shopx" { name: "Shop X", needs: { orders: [create] } }
+            on person_erased fn() { return "nothing" }
             route GET "/hit" { who: public } fn(request) {
               try {
                 shop.orders.create({ email: "a@example.com" })
@@ -70,6 +71,7 @@ final class HostLimitsTest extends TestCase
     {
         $handler = $this->handler(<<<'OCS'
             extension "shopx" { name: "Shop X", needs: { orders: [create], email: send } }
+            on person_erased fn() { return "nothing" }
             route GET "/mail" { who: manager } fn(request) {
               try {
                 shop.email.send("a@example.com", "Hello", "Hello")

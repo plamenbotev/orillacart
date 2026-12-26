@@ -41,7 +41,20 @@ final readonly class AskBeforeAccountsGo
                 $this->addOns->erasedPerson($user->user_email);
             });
         } catch (RuleViolation $e) {
-            wp_die(esc_html($this->translations->text($e->text)), esc_html__('The account was not deleted', 'orillacart'), ['response' => 409, 'back_link' => true]);
+            self::stop($this->translations->text($e->text));
         }
+    }
+
+    /** The shop of the site the process is on is behind the plugin's files and could not be brought up to them. */
+    public static function couldNotAsk(): never
+    {
+        $name = get_option('blogname');
+        /* translators: %s: the name of a site of the network. */
+        self::stop(\sprintf(__('The shop of the site "%s" could not be updated, so what it keeps of this person could not be erased, and nothing was deleted. Open that site\'s admin, see that its update succeeds, and try again.', 'orillacart'), \is_string($name) ? $name : ''));
+    }
+
+    private static function stop(string $why): never
+    {
+        wp_die(esc_html($why), esc_html__('The account was not deleted', 'orillacart'), ['response' => 409, 'back_link' => true]);
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCartExtensions\Packages\Application\Dto;
 
 use OrillaCart\Extension\Setting;
+use OrillaCartExtensions\Packages\Application\KeptOfPeople;
 use OrillaCartExtensions\Scripting\Application\Program;
 use OrillaCartExtensions\Scripting\Application\RequestHeaders;
 
@@ -159,6 +160,12 @@ final readonly class PackageManifest
     public function ofKind(string $kind): array
     {
         return array_values(array_filter($this->declarations, static fn(array $declaration): bool => $declaration['kind'] === $kind));
+    }
+
+    /** Whether it says what it keeps of people, or that it keeps nothing (KeptOfPeople). */
+    public function saysWhatItKeeps(): bool
+    {
+        return array_any($this->ofKind('on'), static fn(array $declaration): bool => ($declaration['words'][0] ?? null) === KeptOfPeople::EVENT && $declaration['handler'] !== null);
     }
 
     /**

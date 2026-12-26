@@ -432,7 +432,7 @@ docker exec -u www-data "$WP" test ! -w /var/www/html/wp-content/plugins/orillac
 extensions() {
     docker exec "$WP" curl -s -u "admin:$PASS" -X "$1" "http://localhost/?rest_route=/orillacart/v1/addons/extensions$2" -H 'Content-Type: application/json' -d "$3"
 }
-extensions POST '' '{"id":"smoke","name":"Smoke","files":{"main.ocs":"extension \"smoke\" { name: \"Smoke\", version: \"1.0\", needs: { } }\nroute GET \"/sum\" { who: public } fn(request) { return { sum: 20 + 22 } }\n"}}' > /dev/null
+extensions POST '' '{"id":"smoke","name":"Smoke","files":{"main.ocs":"extension \"smoke\" { name: \"Smoke\", version: \"1.0\", needs: { } }\non person_erased fn() { return \"nothing\" }\nroute GET \"/sum\" { who: public } fn(request) { return { sum: 20 + 22 } }\n"}}' > /dev/null
 digest="$(extensions GET /smoke '' | grep -oE '"files_digest":"[0-9a-f]{64}"')"
 grep -q '"enabled"' <<< "$(extensions POST /smoke/enable "{$digest,\"grant\":[]}")" || fail "an extension was not enabled"
 answer="$(docker exec "$WP" curl -s 'http://localhost/?rest_route=/orillacart/v1/addons/x/smoke/sum')"
@@ -510,6 +510,61 @@ wp site option delete orillacart_network_upgrade > /dev/null
 wp --url=http://localhost/second/ option update orillacart_version 1.0.0 > /dev/null
 wp eval '' > /dev/null # a main site request begins the walk
 walked || fail "the network's walk did not upgrade the second site"
+# An account is deleted from the network only once every shop's plugins forgot the person, those of a shop that no
+# request reached since an update too. This one keeps something, and refuses on the second site until told otherwise.
+docker exec -i "$WP" bash -c 'mkdir -p /var/www/html/wp-content/plugins/keeper && cat > /var/www/html/wp-content/plugins/keeper/keeper.php' <<'PHP'
+<?php
+/* Plugin Name: Keeper */
+use OrillaCart\Extension\Privacy\HoldsPersonalData;
+use OrillaCart\Extension\Registry;
+
+add_action('orillacart_extensions', static fn(Registry $shop) => $shop->personalData(new class implements HoldsPersonalData {
+    public function id(): string
+    {
+        return 'keeper';
+    }
+
+    public function export(string $email, ?int $customerId, array $orders): array
+    {
+        return [];
+    }
+
+    public function erasePerson(string $email, ?int $customerId): void
+    {
+        if (get_current_blog_id() === 2 && !get_site_option('keeper_forgets')) {
+            throw new RuntimeException('Not yet.');
+        }
+        update_option('keeper_forgot', $email . ' at ' . get_option('orillacart_version'));
+    }
+
+    public function eraseOrder(int $order, string $email): void {}
+}));
+PHP
+docker exec "$WP" sh -c 'cat /var/www/html/wp-content/debug.log > /tmp/log-before 2> /dev/null || true'
+second() { wp --url=http://localhost/second/ "$@"; }
+wp plugin activate keeper --network > /dev/null
+leaver="$(wp user create leaver leaver@example.com --porcelain)"
+second option update orillacart_version 1.0.0 > /dev/null
+wp user delete "$leaver" --network --yes > /dev/null 2>&1 && fail "an account was deleted though a shop behind an update could not forget it"
+wp user get "$leaver" --field=ID > /dev/null || fail "an account went though a shop's plugin refused"
+wp site option update keeper_forgets 1 > /dev/null
+second option update orillacart_version 1.0.0 > /dev/null
+wp user delete "$leaver" --network --yes > /dev/null || fail "an account every plugin forgot was not deleted"
+[ "$(second option get keeper_forgot)" = "leaver@example.com at $build" ] || fail "the second site was not brought up before its plugin was asked"
+# On for the second site alone, it is not loaded where the account is deleted from: that holds it up until it is.
+leaver="$(wp user create leaver leaver@example.com --porcelain)"
+wp plugin deactivate keeper --network > /dev/null
+second plugin activate keeper > /dev/null
+second eval '' > /dev/null
+said="$(wp user delete "$leaver" --network --yes 2>&1)" && fail "an account was deleted without asking a plugin on for one site alone"
+grep -q 'Keeper' <<< "$said" || fail "whoever deletes was not told which plugin does not run: $said"
+second plugin deactivate keeper > /dev/null
+wp plugin activate keeper --network > /dev/null
+wp user delete "$leaver" --network --yes > /dev/null || fail "an account was not deleted once the plugin ran for every site"
+wp plugin deactivate keeper --network > /dev/null
+wp plugin delete keeper > /dev/null
+# What the plugin refused with is in the log now, as it should be: only what PHP itself said meanwhile stays for the last step.
+docker exec "$WP" sh -c 'cd /var/www/html/wp-content && touch debug.log && { cat /tmp/log-before; tail -n +"$(($(wc -l < /tmp/log-before) + 1))" debug.log | grep "\] PHP "; true; } > /tmp/log && cat /tmp/log > debug.log'
 wp plugin deactivate orillacart --network > /dev/null
 wp --url=http://localhost/second/ plugin activate orillacart > /dev/null
 wp --url=http://localhost/second/ option update orillacart_version 1.0.0 > /dev/null

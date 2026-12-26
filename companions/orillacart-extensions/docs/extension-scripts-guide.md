@@ -1654,6 +1654,8 @@ email), and the shop's log names the extension that did not forget. The email sh
 **Switched off, it holds erasures up.** Code that is off never runs, so while an extension that takes the event is disabled,
 the shop refuses to erase anybody, to export anybody's data and to delete an account, and names the extension. Enable it, or
 uninstall it with its records. What counts is the files it last ran with, so an edit of a disabled extension changes nothing.
+One enabled before this was asked, whose files do not say what it keeps, does not start and holds erasures up in the same
+way, until you add `on person_erased` and enable it with the new files.
 
 ## 12. Background work
 

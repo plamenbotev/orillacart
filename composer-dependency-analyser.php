@@ -11,7 +11,7 @@ declare(strict_types=1);
 use ShipMonk\ComposerDependencyAnalyser\Config\Configuration;
 use ShipMonk\ComposerDependencyAnalyser\Config\ErrorType;
 
-$configuration = new Configuration()
+return new Configuration()
     // What ships besides src/ and migrations/. OrillaCart Extensions names its own libraries (its composer.json).
     ->addPathToScan(__DIR__ . '/config', isDev: false)
     ->addPathToScan(__DIR__ . '/orillacart.php', isDev: false)
@@ -31,12 +31,3 @@ $configuration = new Configuration()
         ['symfony/property-access', 'phpstan/phpdoc-parser', 'phpdocumentor/type-resolver'],
         [ErrorType::UNUSED_DEPENDENCY],
     );
-
-// A stand-in for PHP's intl in a fake of the tests (MappedKeys calls \Normalizer). Where intl is loaded the call is
-// intl's, and the analyser takes the stand-in for unused (CI); where it is not, it is used. So only where intl is
-// loaded, or the analyser would report an ignore that never applied.
-if (extension_loaded('intl')) {
-    $configuration->ignoreErrorsOnPackages(['symfony/polyfill-intl-normalizer'], [ErrorType::UNUSED_DEPENDENCY]);
-}
-
-return $configuration;

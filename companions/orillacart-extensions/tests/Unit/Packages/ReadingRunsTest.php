@@ -60,6 +60,7 @@ final class ReadingRunsTest extends TestCase
         $package = new Package('shopx', 'Shop X', $at);
         $package->write('main.ocs', <<<'OCS'
             extension "shopx" { name: "Shop X", needs: { orders: [create], email: send } }
+            on person_erased fn() { return "nothing" }
             shipping_method "relay" {
               name: "Relay"
               fn quote(shipment, settings) {

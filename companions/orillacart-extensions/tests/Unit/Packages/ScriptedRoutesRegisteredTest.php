@@ -110,7 +110,7 @@ final class ScriptedRoutesRegisteredTest extends TestCase
         $catalog = HostCatalog::of(new Builtins()->functions());
         $at = new \DateTimeImmutable('2026-12-22');
         $package = new Package('shopx', 'Shop X', $at);
-        $package->write('main.ocs', "extension \"shopx\" { name: \"Shop X\" }\n" . $routes . "\n", $at);
+        $package->write('main.ocs', "extension \"shopx\" { name: \"Shop X\" }\non person_erased fn() { return \"nothing\" }\n" . $routes . "\n", $at);
         $package->enable([], [], $at);
         $packages = self::createStub(PackageRepository::class);
         $packages->method('all')->willReturn([$package]);

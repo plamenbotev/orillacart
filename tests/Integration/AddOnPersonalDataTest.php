@@ -100,6 +100,29 @@ final class AddOnPersonalDataTest extends TestCase
         self::assertSame([], get_option(SwitchedOffHolders::OPTION));
     }
 
+    /** On a network a plugin on for another site alone is not loaded here: asked from here, that site's part would be left. */
+    public function testAPluginOnForTheSiteButNotLoadedHoldsAnErasureUp(): void
+    {
+        $folder = WP_PLUGIN_DIR . '/other-site-1438';
+        $on = static fn(mixed $plugins): array => [...(\is_array($plugins) ? $plugins : []), 'other-site-1438/plugin.php'];
+        mkdir($folder);
+        file_put_contents($folder . '/plugin.php', "<?php\n/* Plugin Name: Other site's */\n");
+        add_filter('option_active_plugins', $on);
+        try {
+            wp_cache_delete('plugins', 'plugins');
+            update_option(SwitchedOffHolders::OPTION, ['other-site-1438']);
+            self::assertSame(["Other site's"], self::inANewRequest()->names());
+
+            require_once $folder . '/plugin.php';
+            self::assertSame([], self::inANewRequest()->names(), 'loaded, and it says nothing of the kind any more');
+        } finally {
+            remove_filter('option_active_plugins', $on);
+            unlink($folder . '/plugin.php');
+            rmdir($folder);
+            wp_cache_delete('plugins', 'plugins');
+        }
+    }
+
     public function testAnAccountIsDeletedOnlyOnceTheAddOnForgotItsPerson(): void
     {
         $user = wp_insert_user(['user_login' => 'leaving-1431', 'user_pass' => wp_generate_password(), 'user_email' => 'leaving-1431@example.com']);

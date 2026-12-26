@@ -95,6 +95,31 @@ final class PersonalDataInExtensionsTest extends TestCase
         $this->assertHeldUp();
     }
 
+    /** One enabled before every extension had to say what it keeps: it does not start after the update, and a draft does not speak for it. */
+    public function testOneEnabledBeforeItHadToSayHoldsItUpToo(): void
+    {
+        $this->service->install(new InstallPackage('calls', 'Calls', ['main.ocs' => "extension \"calls\" { name: \"Calls\", needs: { customers: read, cart: read } }\npersonal_data fn(person) { return [] }\ncart_rule \"age\" { fn check(basket) { return [] } }\n"]));
+        $package = $this->packages->find('calls');
+        self::assertNotNull($package);
+        $package->enable(['customers:read', 'cart:read'], ['customers:read', 'cart:read'], new \DateTimeImmutable('2026-12-01 12:00:00 UTC'));
+        $this->transactions->run(fn() => $this->packages->save($package));
+
+        $this->service = $this->service(HostCatalog::of(new Builtins()->functions()));
+        $findings = $this->service->package('calls')->findings ?? [];
+        self::assertCount(1, $findings, 'nothing else is wrong with it');
+        self::assertStringContainsString('does not say what it keeps of people', $findings[0]);
+        $running = $this->service->start();
+        self::assertSame([[], ['calls']], [$running->loaded, $running->missed], 'its cart rule is missed, not taken for a yes');
+        $this->assertHeldUp();
+
+        $this->service->writeFile('calls', 'main.ocs', self::NOTHING);
+        $this->assertHeldUp();
+
+        $this->service->enable('calls', new EnablePackage($this->service->package('calls')->filesDigest ?? ''));
+        $this->personalData()->erasePerson('ada@example.com', null);
+        self::assertSame([[]], $this->told);
+    }
+
     private function assertHeldUp(): void
     {
         $this->told = [];

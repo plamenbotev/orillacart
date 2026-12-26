@@ -63,6 +63,7 @@ final class ScriptedPaymentsTest extends TestCase
     public function testAGatewayReadsTheHeadersItNamesAndNotTheCallersSignIn(): void
     {
         $script = 'extension "payfast" { name: "PayFast", needs: { payments: take } }
+on person_erased fn() { return "nothing" }
             payment_gateway "payfast" {
               name: "PayFast"
               headers: ["x-payfast-signature"]
@@ -195,7 +196,7 @@ final class ScriptedPaymentsTest extends TestCase
     {
         self::assertSame(1, preg_match('/```\n(payment_gateway "payfast" \{.*?\n\})\n```/s', (string) file_get_contents(\dirname(__DIR__, 3) . '/docs/extension-scripts-guide.md'), $found));
 
-        return "extension \"payfast\" { name: \"PayFast\", needs: { payments: take, http: [\"api.payfast.example\"] } }\n{$found[1]}\n";
+        return "extension \"payfast\" { name: \"PayFast\", needs: { payments: take, http: [\"api.payfast.example\"] } }\non person_erased fn() { return \"nothing\" }\n{$found[1]}\n";
     }
 
     private function gateway(string $script): ScriptedPaymentGateway
