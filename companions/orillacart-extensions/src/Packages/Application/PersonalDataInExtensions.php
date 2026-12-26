@@ -23,9 +23,6 @@ final class PersonalDataInExtensions implements HoldsPersonalData
     /** The records one extension's `personal_data` adds to an export. */
     private const int MOST_TOLD = 200;
 
-    /** @var array<string, true> The emails forgotten in this request: an erasure names the same one for every order of the person. */
-    private array $forgotten = [];
-
     public function __construct(
         private readonly PackageService $packages,
         private readonly ScriptRunner $runner,
@@ -74,13 +71,23 @@ final class PersonalDataInExtensions implements HoldsPersonalData
 
     public function erasePerson(string $email, ?int $customerId): void
     {
-        $this->forget($email, $customerId);
+        if (trim($email) === '') {
+            return;
+        }
+        $this->runs->forgetMentioning($email);
+        $this->recordings->forgetMentioning($email);
+        foreach ($this->kept->all() as $package) {
+            $this->cache->forgetMentioning($package->slug(), $email);
+        }
+        // What only an extension knows of the person, and what it sent to a service outside, is its to forget (`on person_erased`).
+        $this->notices->tell($email, $customerId);
     }
 
-    public function eraseOrder(int $order, string $email): void
-    {
-        $this->forget($email, null);
-    }
+    /**
+     * What is kept here is found by an email alone, and an order's may be somebody else's: nothing is forgotten for
+     * it. The records that refer to the order are the shop's to forget.
+     */
+    public function eraseOrder(int $order, string $email): void {}
 
     /**
      * @param array<array-key, mixed> $record values by name; a script's map may have numbers for names
@@ -95,21 +102,5 @@ final class PersonalDataInExtensions implements HoldsPersonalData
         }
 
         return $values;
-    }
-
-    private function forget(string $email, ?int $customerId): void
-    {
-        $key = mb_strtolower(trim($email));
-        if ($key === '' || isset($this->forgotten[$key])) {
-            return;
-        }
-        $this->forgotten[$key] = true;
-        $this->runs->forgetMentioning($email);
-        $this->recordings->forgetMentioning($email);
-        foreach ($this->kept->all() as $package) {
-            $this->cache->forgetMentioning($package->slug(), $email);
-        }
-        // What only an extension knows of the person, and what it sent to a service outside, is its to forget (`on person_erased`).
-        $this->notices->tell($email, $customerId);
     }
 }

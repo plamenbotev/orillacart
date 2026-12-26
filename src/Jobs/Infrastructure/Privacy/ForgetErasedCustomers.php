@@ -8,17 +8,15 @@ use OrillaCart\Jobs\Application\FailedJobs;
 use OrillaCart\Shared\Privacy\ErasesPersonalData;
 
 /**
- * Failed jobs that mention the email of a person erased, or of a customer erased from an order, are forgotten: their
- * payloads and errors may hold it, or a note the customer wrote.
+ * Failed jobs that mention the email of a person erased are forgotten: their payloads and errors may hold it, or a note
+ * the customer wrote.
  */
 final readonly class ForgetErasedCustomers implements ErasesPersonalData
 {
     public function __construct(private FailedJobs $failed) {}
 
-    public function erasedFromOrder(int $orderId, string $email): void
-    {
-        $this->failed->forgetMentioning($email);
-    }
+    /** The jobs are found by an email alone, and an order's may be somebody else's. */
+    public function erasedFromOrder(int $orderId, string $email): void {}
 
     /** A person erased who had no order, as a newsletter sign-up whose sync failed: their jobs go too. */
     public function erasedPerson(string $email): void

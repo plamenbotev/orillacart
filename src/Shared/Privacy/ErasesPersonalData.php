@@ -19,6 +19,10 @@ interface ErasesPersonalData
     /** A customer was erased; their account itself may stay. */
     public function erasedCustomer(int $customerId): void;
 
-    /** The customer was erased from an order, which had this email. */
+    /**
+     * The customer was erased from an order, which had this email. Forget what refers to the order, and nothing by the
+     * email alone: a shopper types it, and it may be somebody else's who asked for nothing. The one the request names
+     * comes through erasedPerson().
+     */
     public function erasedFromOrder(int $orderId, string $email): void;
 }

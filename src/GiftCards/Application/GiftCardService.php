@@ -196,17 +196,21 @@ final readonly class GiftCardService implements StoreCredit
     /**
      * A privacy request erased the email: the cards made out to it forget who they were for.
      *
+     * @param int|null $boughtWith only those bought with this order
+     *
      * @return int how many cards
      */
-    public function forgetRecipient(string $email): int
+    public function forgetRecipient(string $email, ?int $boughtWith = null): int
     {
         if (trim($email) === '') {
             return 0;
         }
 
         // Every card forgets them, or none does.
-        return $this->transactions->run(function () use ($email): int {
-            $cards = $this->cards->toRecipient($email);
+        return $this->transactions->run(function () use ($email, $boughtWith): int {
+            $cards = $boughtWith === null
+                ? $this->cards->toRecipient($email)
+                : array_filter($this->cards->boughtWith($boughtWith), static fn(GiftCard $card): bool => mb_strtolower($card->recipientEmail()) === mb_strtolower(trim($email)));
             foreach ($cards as $card) {
                 $card->forgetRecipient();
                 $this->cards->save($card);

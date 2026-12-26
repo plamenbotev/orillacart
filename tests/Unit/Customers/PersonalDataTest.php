@@ -108,6 +108,21 @@ final class PersonalDataTest extends TestCase
         self::assertSame(['Ada', 'Happy birthday', '25 EUR'], [array_column($items[0]['data'], 'value', 'name')['For'], array_column($items[0]['data'], 'value', 'name')['Message'], array_column($items[0]['data'], 'value', 'name')['Left']]);
     }
 
+    public function testAnEmailTypedOnAnOrderErasesNothingOfWhoseItIs(): void
+    {
+        $ada = $this->shop->accounts->add('ada@example.com', 'Ada');
+        $typed = $this->place(new CartOwner(null, $ada), 'grace@example.com');
+        $this->shop->giftCards->issue(new IssueGiftCard('25', recipientName: 'Grace', recipientEmail: 'grace@example.com', message: 'Happy birthday'), 1);
+        $cards = fn(): array => array_column($this->shop->personalData->export('grace@example.com', 1)['items'], 'group');
+
+        $this->shop->personalData->erase('ada@example.com', 1);
+        self::assertTrue($this->shop->orders->order($typed->number)->anonymised);
+        self::assertSame(['orillacart-gift-cards'], $cards(), 'Grace asked for nothing');
+
+        $this->shop->personalData->erase('grace@example.com', 1);
+        self::assertSame([], $cards());
+    }
+
     public function testManyOrdersAreErasedAPageAtATime(): void
     {
         for ($i = 0; $i <= PersonalData::PER_PAGE; ++$i) {

@@ -32,11 +32,10 @@ final class ScriptedMailingList extends ScriptedProvider implements MailingList,
         $this->tell('unsubscribe', [$email]);
     }
 
+    /** One that names no way to delete a person at least writes to them no more. */
     public function forget(string $email): void
     {
-        if ($this->has('forget')) {
-            $this->tell('forget', [$email]);
-        }
+        $this->tell($this->has('forget') ? 'forget' : 'unsubscribe', [$email]);
     }
 
     /**

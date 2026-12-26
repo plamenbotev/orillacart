@@ -38,7 +38,8 @@ interface HoldsPersonalData
      * Forgets what is kept of the customer with one order: called for each of a person's orders, and alone when the
      * shop takes the customer out of one order. In the shop's transaction, as erasePerson().
      *
-     * @param string $email the one the order had, which may be another than the request's
+     * @param string $email the one the order had. The buyer typed it: it may be somebody else's, so forget nothing
+     *                      that is found by it alone; the request's own comes through erasePerson()
      */
     public function eraseOrder(int $order, string $email): void;
 }

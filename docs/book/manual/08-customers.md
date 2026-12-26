@@ -117,6 +117,10 @@ invoice number, and the person disappears from it.
 
 For a single order, **More › Erase the customer's details** on the order's screen does the same for that one.
 
+What the shop holds under an email address (a sign-up, a gift card, an add-on's records) goes only when that address is
+the one asked for. An order may have another: its buyer typed it, and it may be somebody else's. When someone shows that
+a second address is theirs too, make a request for it as well.
+
 WordPress's privacy policy guide (under its **Settings › Privacy**) also receives a suggested section saying
 what the shop keeps, for you to put into your policy.
 

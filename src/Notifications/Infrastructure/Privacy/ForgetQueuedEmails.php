@@ -23,19 +23,12 @@ final readonly class ForgetQueuedEmails implements ErasesPersonalData
 
     public function erasedPerson(string $email): void
     {
-        $this->forget($email);
+        $this->queued->forgetAbout(LoggedText::aboutMark($this->signatures, $email) ?? '');
     }
 
-    public function erasedFromOrder(int $orderId, string $email): void
-    {
-        $this->forget($email);
-    }
+    /** An order's email may be somebody else's, who still waits for theirs. */
+    public function erasedFromOrder(int $orderId, string $email): void {}
 
     /** A customer's emails carry their address, which erasedPerson takes. */
     public function erasedCustomer(int $customerId): void {}
-
-    private function forget(string $email): void
-    {
-        $this->queued->forgetAbout(LoggedText::aboutMark($this->signatures, $email) ?? '');
-    }
 }

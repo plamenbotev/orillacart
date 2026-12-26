@@ -20,8 +20,6 @@ final readonly class ForgetErasedInAddOnWork implements ErasesPersonalData
     /** Their jobs hold their email, which erasedPerson takes. */
     public function erasedCustomer(int $customerId): void {}
 
-    public function erasedFromOrder(int $orderId, string $email): void
-    {
-        $this->jobs->forgetMentioning(RunAddOnWork::TYPE, $email, RunAddOnWork::DROPPED);
-    }
+    /** The jobs are found by an email alone, and an order's may be somebody else's. */
+    public function erasedFromOrder(int $orderId, string $email): void {}
 }

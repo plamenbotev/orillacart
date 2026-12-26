@@ -20,8 +20,7 @@ final readonly class ForgetErasedPeople implements ErasesPersonalData
 
     public function erasedFromOrder(int $orderId, string $email): void
     {
-        $this->log->forget(["/orders/{$orderId}"], $email);
-        $this->problems->forgetPerson($email);
+        $this->log->forget(["/orders/{$orderId}"]);
     }
 
     public function erasedCustomer(int $customerId): void
