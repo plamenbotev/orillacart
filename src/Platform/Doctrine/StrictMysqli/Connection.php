@@ -7,6 +7,7 @@ namespace OrillaCart\Platform\Doctrine\StrictMysqli;
 use Doctrine\DBAL\Driver\Connection as ConnectionInterface;
 use Doctrine\DBAL\Driver\Exception as DriverException;
 use Doctrine\DBAL\Driver\Middleware\AbstractConnectionMiddleware;
+use Doctrine\DBAL\Driver\Mysqli\Exception\ConnectionError;
 use Doctrine\DBAL\Driver\Result as ResultInterface;
 use Doctrine\DBAL\Driver\Statement as StatementInterface;
 
@@ -42,7 +43,7 @@ final class Connection extends AbstractConnectionMiddleware
         // and nothing to mark (the work's next statement is refused with the error).
         WritesInTransaction::check($this->handle(), $sql);
         $transaction = $this->transaction();
-        if ($transaction->isLost() && preg_match('/^(ROLLBACK TO )?SAVEPOINT \w+$/', $sql) === 1) {
+        if ($transaction->isLost() && preg_match('/^(ROLLBACK TO )?SAVEPOINT \w+$/D', $sql) === 1) {
             return 0;
         }
 
@@ -87,7 +88,14 @@ final class Connection extends AbstractConnectionMiddleware
     /** The transaction of the handle this connection runs on, which other connections may share (PLAN 1150). */
     private function transaction(): LostTransaction
     {
-        return LostTransaction::on($this->handle());
+        $handle = $this->handle();
+        $transaction = LostTransaction::on($handle);
+        // The statement before was WordPress's, and it lost the transaction: wpdb answers false and goes on.
+        if ($handle instanceof \mysqli && \in_array($handle->errno, LostTransaction::GIVEN_UP, true)) {
+            $transaction->lost(ConnectionError::new($handle));
+        }
+
+        return $transaction;
     }
 
     /** The handle this connection runs on: a mysqli connection; one without a handle of its own shares nothing. */

@@ -114,6 +114,53 @@ final class OneTransactionPerHandleTest extends TestCase
     }
 
     /**
+     * A deadlock that a statement of WordPress's lost ends the whole transaction, and wpdb tells nobody: the work after
+     * it was then kept piece by piece, and its rollback undid nothing, in silence.
+     */
+    public function testATransactionWordPressLostIsHeardOf(): void
+    {
+        global $wpdb;
+        self::assertInstanceOf(\wpdb::class, $wpdb);
+        $ours = $this->connection(Plugin::booted()?->container());
+        $transactions = $this->transactions(Plugin::booted()?->container());
+        $heard = static function (\Closure $work) use ($transactions): ?int {
+            try {
+                $transactions->run($work);
+            } catch (\Throwable $e) {
+                for ($at = $e; $at !== null; $at = $at->getPrevious()) {
+                    if ($at instanceof \Doctrine\DBAL\Driver\Exception) {
+                        return $at->getCode();
+                    }
+                }
+            }
+
+            return null;
+        };
+        $quiet = $wpdb->suppress_errors();
+        try {
+            self::assertSame(1213, $heard(static function () use ($wpdb, $ours): void {
+                $wpdb->query("SIGNAL SQLSTATE '40001' SET MYSQL_ERRNO = 1213, MESSAGE_TEXT = 'Deadlock found when trying to get lock'");
+                $ours->fetchOne('SELECT 1');
+                self::fail('The next statement of the shop is refused.');
+            }));
+            // As the database leaves it, with statements of WordPress's after.
+            $ended = static function () use ($wpdb): void {
+                $wpdb->query('ROLLBACK');
+                $wpdb->query('SELECT 1');
+            };
+            self::assertSame(1305, $heard($ended), 'what is saved');
+            self::assertSame(1305, $heard(static function () use ($ended): never {
+                $ended();
+
+                throw new \DomainException('undone');
+            }), 'what is undone');
+        } finally {
+            $wpdb->suppress_errors($quiet);
+        }
+        self::assertNull($heard(static fn(): mixed => $wpdb->get_var('SELECT 1')), 'the connection works on');
+    }
+
+    /**
      * PLAN 1137: WordPress caches what it writes, and its cache does not roll back. A rolled-back option was served
      * as saved, and an update to the same value later wrote nothing.
      */

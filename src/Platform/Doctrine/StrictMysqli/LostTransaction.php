@@ -33,6 +33,12 @@ final class LostTransaction
      */
     public const array GIVEN_UP = [1213, 1020];
 
+    /**
+     * "SAVEPOINT does not exist": the mark set as the transaction began (DoctrineTransactions) is gone, and the transaction with
+     * it. WordPress's own statements on the handle say nothing of a deadlock they lost.
+     */
+    public const int NO_MARK = 1305;
+
     /** @var \WeakMap<object, self>|null */
     private static ?\WeakMap $handles = null;
 
@@ -67,6 +73,14 @@ final class LostTransaction
     public function depth(): int
     {
         return $this->depth;
+    }
+
+    /** The database gave the open transaction up in a statement that was not the shop's own. */
+    public function lost(DriverException $to): void
+    {
+        if ($this->depth > 0) {
+            $this->lostTo ??= $to;
+        }
     }
 
     public function isLost(): bool

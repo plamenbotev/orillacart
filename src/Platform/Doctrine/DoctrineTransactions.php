@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\Doctrine;
 
+use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Exception\RetryableException;
 use Doctrine\ORM\EntityManagerInterface;
@@ -32,6 +33,13 @@ use Psr\Log\LoggerInterface;
  */
 final readonly class DoctrineTransactions implements Transactions
 {
+    /**
+     * The savepoint set as the outermost transaction begins, there for as long as the transaction is. A statement of
+     * WordPress's that lost a deadlock, or ended the transaction, takes it along, and wpdb tells nobody. Not set for a
+     * migration, whose changes to tables end the transaction each (Doctrine runs those itself).
+     */
+    private const string MARK = 'ORILLACART_WHOLE';
+
     public function __construct(
         private EntityManagerInterface $entityManager,
         private AfterCommit $afterCommit,
@@ -45,7 +53,7 @@ final readonly class DoctrineTransactions implements Transactions
      */
     private static function givenUp(\Throwable $e): bool
     {
-        return $e instanceof RetryableException || ($e instanceof DriverException && \in_array($e->getCode(), LostTransaction::GIVEN_UP, true));
+        return $e instanceof RetryableException || ($e instanceof DriverException && \in_array($e->getCode(), [...LostTransaction::GIVEN_UP, LostTransaction::NO_MARK], true));
     }
 
     public function run(\Closure $work): mixed
@@ -86,7 +94,8 @@ final readonly class DoctrineTransactions implements Transactions
             $this->reopenIfClosed();
         }
         // What WordPress had run when the handle's outermost transaction began: whether it wrote in it (PLAN 1137).
-        $wordPressAt = $this->isOpen() ? null : RolledBackObjectCache::mark();
+        $outermost = !$this->isOpen();
+        $wordPressAt = $outermost ? RolledBackObjectCache::mark() : null;
         $connection->beginTransaction();
         // Only the shop's transactions satisfy FlushInTransaction, not one a repository begins itself (PLAN 1149), and
         // only they let a statement written by hand change the database (PLAN 1159), on the handle they run on.
@@ -98,8 +107,14 @@ final readonly class DoctrineTransactions implements Transactions
         }
         $this->afterCommit->begin();
         try {
+            if ($outermost) {
+                $connection->executeStatement('SAVEPOINT ' . self::MARK);
+            }
             $result = $work();
             $this->entityManager->flush();
+            if ($outermost) {
+                $connection->executeStatement('RELEASE SAVEPOINT ' . self::MARK);
+            }
             $connection->commit();
         } catch (\Throwable $e) {
             FlushInTransaction::ended($connection);
@@ -109,6 +124,7 @@ final readonly class DoctrineTransactions implements Transactions
             try {
                 // A commit that failed has ended the transaction already: rolling back then would throw in its place.
                 if ($connection->isTransactionActive()) {
+                    $e = $outermost ? self::orItsLoss($connection, $e) : $e;
                     $connection->rollBack();
                 }
             } finally {
@@ -137,6 +153,20 @@ final readonly class DoctrineTransactions implements Transactions
         }
 
         return $result;
+    }
+
+    /**
+     * Why the work is undone; or that it is not, as its transaction was gone before: what was written after is kept.
+     */
+    private static function orItsLoss(Connection $connection, \Throwable $why): \Throwable
+    {
+        try {
+            $connection->executeStatement('ROLLBACK TO SAVEPOINT ' . self::MARK);
+        } catch (DriverException $e) {
+            return $e->getCode() === LostTransaction::NO_MARK ? $e : $why;
+        }
+
+        return $why;
     }
 
     /** Open on the handle the shop's work runs on, by this container or another sharing it (PLAN 1150). */
