@@ -2025,7 +2025,7 @@ sent from a frame stay put off (1290).
 | ✅ | 1440 | P1 | A plugin that is on for one site of a network alone, and so is not loaded where an account is deleted from, holds the deletion up; it was passed over | 50b06f07 |
 | ✅ | 1441 | P1 | An erasure is a job that is done only once every extension has said that it forgot the person, and the shop erases its own part last. One that fails is named to whoever asked, and the shop tries again by itself; deleting an account waits for them too | 42987799 |
 | ⬜ | 1442 | P2 | A script extension that fails when asked what it keeps of a person is left out of their export, and the export looks complete. Refuse the export and name the extension, as is done for a plugin | |
-| ✅ | 1443 | P2 | No known vulnerability in any package the project installs, the development tools' included: WordPress's build tools 38 and test site tool 12, Jest as a package of our own, and fixed versions forced where a tool still asks for an old one | |
+| ✅ | 1443 | P2 | No known vulnerability in any package the project installs, the development tools' included: WordPress's build tools 38 and test site tool 12, Jest as a package of our own, and fixed versions forced where a tool still asks for an old one | 222cb41d |
 | ⬜ | 1444 | P4 | About 20 texts of the admin and one of the checkout are put together from pieces, which some languages cannot translate well. Make each one text with placeholders | |
 | ⬜ | 1445 | P4 | Move the script tests from Jest to Vitest, which WordPress's tools run now; three of the forced versions of 1443 could then go | |
 
