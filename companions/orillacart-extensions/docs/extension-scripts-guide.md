@@ -1875,7 +1875,8 @@ too when only it is given); left out, the account keeps none, and `billing` stay
 It needs `customers: create`, a permission of its own granted on purpose. `test: true` makes a test customer
 (never emailed, its orders test orders); on a network of sites a customer is invited instead, unless it is a test
 customer with an address of a domain kept for tests (`@example.com`, `.test`). An email that has an account
-already is a refusal.
+already is a refusal. In a test's body the address is always of such a domain: whether anybody else's has an
+account is not for a test to learn.
 
 **Sending email.** `shop.email.send("buyer@example.com", "Your quote is ready", "<p>…</p>")` writes the body into
 the shop's own email layout, from its address, in the site's language; the body is cleaned as a product block
@@ -1950,6 +1951,7 @@ fn posted() {
   translator. Put values in after translating, with `|replace`, so the translator sees the whole sentence.
 - A frame's scripts write theirs as `orillacart.__('Hello %s', name)`, `orillacart._x('Post', 'a verb')` and
   `orillacart._n('%d day', '%d days', days)`: the whole call, with the words in it, or no translator sees them.
+  An extension's browser scripts mark at most 2000 words, 100 of them with a plural.
 - Templates write theirs in double quotes: `{{ "Thanks" }}`, read from the extension's translations first. A
   plural or a sentence with a value in it is the script's: `_n("%d day", "%d days", days)|replace({"%d": days})`,
   handed to the template as a value.
@@ -1984,12 +1986,14 @@ fn posted() {
   hosts and settings granted then; a draft or a disabled extension runs its saved files with nothing granted (no
   permissions, no hosts, no settings). Disabling an extension forgets its grant, so enabling it again asks again. Write small helpers (`api(...)`,
   `site_of(...)`) and try them there before wiring them into handlers.
-- **Versions.** Every save, delete, import and restore keeps the files as they stood; the last thirty show on the
+- **Versions.** Every save, delete, import and restore keeps the files as they stood; the last thirty, and besides them
+  the last one a person saved and the last one enabled, whatever an assistant saved since, show on the
   screen with what changed, and any can be restored. An enabled extension keeps running the files it was enabled
   with (scripts, templates and assets, and the hosts they declared) until it is enabled again, so a restore is safe
   to try and an edit reaches shoppers only once a manager approves it. The console of an enabled extension runs
   those files too.
-- **Recent runs.** Each handler call and console run is logged with how it ended and the budget it used, kept
+- **Recent runs.** Visitors' calls push no failure out: runs that ended well, failures, refusals and what visitors'
+  browsers report (`browser`) each have a share of the log. Each handler call and console run is logged with how it ended and the budget it used, kept
   as long as the shop keeps its history; the screen shows the latest.
 - **Tests.** An extension declares its own tests and runs them from the Console's *Run tests* button, from VS
   Code, from `POST /addons/extensions/<id>/test` or from `wp orillacart script test file.ocs`, enabled or not. See below.

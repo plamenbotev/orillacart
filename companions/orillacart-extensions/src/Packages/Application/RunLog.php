@@ -12,14 +12,12 @@ use OrillaCartExtensions\Packages\Domain\ExtensionRun;
  */
 interface RunLog
 {
-    public const int KEPT = 500;
-
     /**
      * @param array<string, mixed> $used
      */
     public function record(string $extension, string $what, string $outcome, ?string $message, array $used, \DateTimeImmutable $at): void;
 
-    /** @return list<ExtensionRun> newest first */
+    /** @return list<ExtensionRun> newest first, of each way of ending its share (RunShares) */
     public function recent(string $extension, int $limit = 50): array;
 
     public function forgetBefore(\DateTimeImmutable $before): void;

@@ -115,6 +115,8 @@ final readonly class ExtensionTables implements HoldsSecrets
         10 => 'ALTER TABLE {packages} ADD secret_settings TEXT NOT NULL AFTER settings',
         // The translations of files that wait to be enabled (Package::waitingTranslations()).
         11 => 'ALTER TABLE {packages} ADD waiting_translations LONGTEXT NULL AFTER schedule_runs',
+        // Which versions are not to be pushed out by later ones (PackageVersion::past()).
+        12 => 'ALTER TABLE {package_versions} ADD by_key TINYINT NOT NULL DEFAULT 0, ADD enabled TINYINT NOT NULL DEFAULT 0',
     ];
 
     public function __construct(private Database $database, private Registry $registry) {}

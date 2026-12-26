@@ -31,18 +31,24 @@ final class ShopInMemory
         FakeContentLanguages $content = new FakeContentLanguages([]),
         FakeLanguages $languages = new FakeLanguages(),
         bool $readOnly = false,
+        bool $byKey = false,
     ): AddOnShop {
         $shop = new SettingsService(new InMemorySettingsRepository($settings), new RecordingDispatcher(), new GeographyService(new InMemoryCountryRepository()), new ImmediateTransactions());
 
         $currencies = new MemoryCurrencySettings();
         $currencies->settings = $offered;
 
-        return new AddOnShop($shop, new Currencies($currencies, $shop, $chosen), $content, $languages, new ShopMoneyText($shop), new readonly class ($readOnly) implements ReadOnlyRequest {
-            public function __construct(private bool $readOnly) {}
+        return new AddOnShop($shop, new Currencies($currencies, $shop, $chosen), $content, $languages, new ShopMoneyText($shop), new readonly class ($readOnly, $byKey) implements ReadOnlyRequest {
+            public function __construct(private bool $readOnly, private bool $byKey) {}
 
             public function readOnly(): bool
             {
                 return $this->readOnly;
+            }
+
+            public function byKey(): bool
+            {
+                return $this->byKey;
             }
         });
     }

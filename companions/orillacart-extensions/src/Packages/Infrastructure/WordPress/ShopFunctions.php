@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCartExtensions\Packages\Infrastructure\WordPress;
 
 use OrillaCart\Extension\Order\OrderQuery;
+use OrillaCart\Extension\Privacy\ReservedAddress;
 use OrillaCart\Extension\Registry;
 use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
 use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
@@ -107,7 +108,7 @@ final readonly class ShopFunctions implements HostNamespace
                     throw new ScriptError($e->getMessage());
                 }
                 // Each order is read with its lines, notes and adjustments: a query counted for every five.
-                $c->queried(intdiv(\count($orders), 5));
+                $this->inTests->read($c, \count($orders));
                 $last = $orders === [] ? null : $orders[\count($orders) - 1]->number;
 
                 return $c->measured(['orders' => array_map(Values::order(...), $orders), 'next' => \count($orders) >= max(1, min(OrderQuery::MOST, $limit)) ? $last : null]);
@@ -231,7 +232,7 @@ final readonly class ShopFunctions implements HostNamespace
                 $page,
             );
             // Each product is read in queries of its own: a query counted for every five.
-            $c->queried(intdiv(\count($found->products), 5));
+            $this->inTests->read($c, \count($found->products));
 
             return $c->measured(['products' => array_map(Values::product(...), $found->products), 'next' => self::next($found->more, $limit, $page)]);
         }, 0, 1, 'shop.products.search({ sku, words, category_id, limit, page }): products by SKU, name or category, drafts too, newest first: { products, next }; limit 20, at most 100; give `page: next` for the next page (next is null after the last, and where the first 10 000 found end; a page can hold fewer than the limit and not be the last); a query more for every five found', 'products:read', HostFunction::QUERY, writes: false);
@@ -285,7 +286,15 @@ final readonly class ShopFunctions implements HostNamespace
     private function customers(): array
     {
         $create = fn(Context $c, mixed $customer): array => Values::customer($this->placedCustomer(fn() => $this->registry()->customers()->create(Values::newCustomer(self::map($customer, 'shop.customers.create')))));
-        $testCreate = fn(Context $c, mixed $customer): array => $create($c, ['test' => true] + self::map($customer, 'shop.customers.create'));
+        // Of an address nobody has: whether anybody else's has an account is not for a test to learn.
+        $testCreate = static function (Context $c, mixed $customer) use ($create): array {
+            $customer = self::map($customer, 'shop.customers.create');
+            if (!ReservedAddress::is(Values::text($customer['email'] ?? ''))) {
+                throw new ScriptError('In a test, a customer\'s email is of a domain kept for tests, such as tester@example.com or buyer@shop.test.');
+            }
+
+            return $create($c, ['test' => true] + $customer);
+        };
 
         return [
             new HostFunction('shop.customers.create', $create, 1, 1, 'shop.customers.create({ email, first_name, last_name, billing, shipping_address, test }): makes the customer\'s account as the shop does by hand, no email sent, and answers the customer map; billing and shipping_address are optional addresses ({ first_name, last_name, street, city, postcode, country, state, phone }), saved as the ones checkout starts from. In a test it is a test customer and needs no permission in the test\'s body', 'customers:create', HostFunction::QUERY, $testCreate, writes: true, madeInTests: $testCreate),
@@ -301,7 +310,7 @@ final readonly class ShopFunctions implements HostNamespace
                     $page,
                 );
                 // Each customer is read with their addresses and orders: a query counted for every five.
-                $c->queried(intdiv(\count($found->customers), 5));
+                $this->inTests->read($c, \count($found->customers));
 
                 return $c->measured(['customers' => array_map(Values::customer(...), $found->customers), 'next' => self::next($found->more, $limit, $page)]);
             }, 0, 1, 'shop.customers.search({ email, words, limit, page }): the shop\'s customers with that email (the whole address, any case), or with the words in their email or name, newest first: { customers, next }; limit 20, at most 100; give `page: next` for the next page (next is null after the last, and where the first 10 000 found end; a page can hold fewer than the limit and not be the last); a query more for every five found', 'customers:read', HostFunction::QUERY, writes: false),

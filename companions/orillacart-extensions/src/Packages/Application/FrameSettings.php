@@ -31,10 +31,17 @@ final readonly class FrameSettings
         }
         $words = [];
         $plurals = [];
+        $seen = [];
+        $counted = 0;
         foreach ($scripts as $code) {
             foreach (BrowserWords::of($code) as ['text' => $text, 'plural' => $plural, 'context' => $context]) {
                 // As the frame looks it up (words.ts).
                 $key = $context . "\x04" . $text;
+                // The same words once, and no more than files are enabled with.
+                if (isset($seen[$key . "\0" . $plural]) || \count($seen) >= BrowserWords::MOST || ($plural !== null && ++$counted > BrowserWords::MOST_PLURALS)) {
+                    continue;
+                }
+                $seen[$key . "\0" . $plural] = true;
                 if ($plural !== null) {
                     $forms = $this->forms($extension, $text, $plural);
                     if ($forms !== null) {

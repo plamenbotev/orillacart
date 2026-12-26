@@ -34,4 +34,11 @@ interface Limits
      * them apart and gives nobody's address.
      */
     public function visitor(): string;
+
+    /**
+     * The network this request comes from, for a limit on what one customer of a provider could fill with the many
+     * addresses they are given: an IPv4 /24, an IPv6 /48, signed in or not. A key too, that gives no address. Since
+     * version 53.
+     */
+    public function network(): string;
 }

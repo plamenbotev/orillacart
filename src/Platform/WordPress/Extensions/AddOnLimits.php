@@ -7,6 +7,7 @@ namespace OrillaCart\Platform\WordPress\Extensions;
 use OrillaCart\Extension\Limit\Limits;
 use OrillaCart\Shared\Http\Security\Authorization;
 use OrillaCart\Shared\Http\Security\CallerKeys;
+use OrillaCart\Shared\Http\Security\ClientAddress;
 use OrillaCart\Shared\Http\Security\RateLimiter;
 
 /** The add-ons' limits, counted by the shop's own limiter under names no limit of the shop's has (design 84, PLAN 1310). */
@@ -32,5 +33,10 @@ final readonly class AddOnLimits implements Limits
     public function visitor(): string
     {
         return $this->callers->of(CallerKeys::caller($this->authorization->userId(), $_SERVER));
+    }
+
+    public function network(): string
+    {
+        return $this->callers->of('net:' . ClientAddress::of($_SERVER));
     }
 }

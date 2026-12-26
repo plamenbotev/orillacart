@@ -54,11 +54,17 @@ final readonly class MadeInTheTest
     /** @var \WeakMap<Context, array<string, array<int, array<mixed>>>> the sets and the categories each run made, by id */
     private \WeakMap $listed;
 
+    /** @var \WeakMap<Context, true> the runs whose search of the shop's is under way */
+    private \WeakMap $searching;
+
     public function __construct(private ProductMockups $mockups)
     {
         /** @var \WeakMap<Context, array<string, array<int, array<mixed>>>> $listed */
         $listed = new \WeakMap();
         $this->listed = $listed;
+        /** @var \WeakMap<Context, true> $searching */
+        $searching = new \WeakMap();
+        $this->searching = $searching;
     }
 
     /**
@@ -75,7 +81,7 @@ final readonly class MadeInTheTest
             $does = $f->madeInTests ?? $f->inTests ?? $f->callable;
             $inTest = match (true) {
                 isset(self::FINDS[$f->name]) => $this->finding(self::FINDS[$f->name], $does),
-                isset(self::SEARCHES[$f->name]) => self::searching($does, ...self::SEARCHES[$f->name]),
+                isset(self::SEARCHES[$f->name]) => $this->searching($does, ...self::SEARCHES[$f->name]),
                 isset(self::LISTS[$f->name]) => $this->listing($f->name, self::LISTS[$f->name]),
                 $f->name === 'shop.attributes.save_set' => function (Context $c, mixed $set) use ($does): mixed {
                     $saved = $does($c, $set);
@@ -88,8 +94,14 @@ final readonly class MadeInTheTest
                 },
                 $f->name === 'shop.categories.ensure' => fn(Context $c, mixed $path): mixed => $this->category($c, $does, Values::text($path)),
                 $ensure !== null && ($f->name === 'shop.products.create' || $f->name === 'shop.products.change') => function (Context $c, mixed ...$given) use ($does, $ensure): mixed {
-                    $made = $does($c, ...$given);
                     $draft = $given[\count($given) - 1] ?? null;
+                    // The shop's own sets are not there: a product of theirs would list what they hold.
+                    foreach (\is_array($draft) && \is_array($draft['attribute_set_ids'] ?? null) ? $draft['attribute_set_ids'] : [] as $set) {
+                        if (!$c->didMake(self::ATTRIBUTE_SET, Ops::integer($set))) {
+                            throw new ScriptError('In a test, attribute_set_ids are of sets the test made (shop.attributes.save_set).');
+                        }
+                    }
+                    $made = $does($c, ...$given);
                     foreach (\is_array($draft) && \is_array($draft['categories'] ?? null) ? $draft['categories'] : [] as $path) {
                         if (\is_string($path)) {
                             $this->category($c, $ensure, $path);
@@ -123,10 +135,21 @@ final readonly class MadeInTheTest
         };
     }
 
-    /** The newest hundred the shop finds, and of them the test's own: what a test made is newer than all there was. */
-    private static function searching(\Closure $does, string $kind, string $list, string $key): \Closure
+    /**
+     * Counts what a search of the shop's read: each is read with what is its own, so a query for every five. In a test
+     * only the test's own count (searching()): how many the shop has is not for it to learn.
+     */
+    public function read(Context $c, int $found): void
     {
-        return static function (Context $c, mixed $query = null) use ($does, $kind, $list, $key): array {
+        if (!isset($this->searching[$c])) {
+            $c->queried(intdiv($found, 5));
+        }
+    }
+
+    /** The newest hundred the shop finds, and of them the test's own: what a test made is newer than all there was. */
+    private function searching(\Closure $does, string $kind, string $list, string $key): \Closure
+    {
+        return function (Context $c, mixed $query = null) use ($does, $kind, $list, $key): array {
             $query = \is_array($query) ? $query : [];
             $limit = max(1, min(self::MOST, isset($query['limit']) ? Ops::integer($query['limit']) : 20));
             // Orders go on from the last number, which the shop's own search does; the others by pages.
@@ -135,12 +158,18 @@ final readonly class MadeInTheTest
             if ($page < 1) {
                 throw new ScriptError(\sprintf('page is 1 or more, not %d', $page));
             }
-            $found = $does($c, ['limit' => self::MOST] + ($paged ? array_diff_key($query, ['page' => 1]) : $query));
+            $this->searching[$c] = true;
+            try {
+                $found = $does($c, ['limit' => self::MOST] + ($paged ? array_diff_key($query, ['page' => 1]) : $query));
+            } finally {
+                unset($this->searching[$c]);
+            }
             $own = self::own($c, $kind, $key, \is_array($found) ? ($found[$list] ?? null) : null);
+            $c->queried(intdiv(\count($own), 5));
             $shown = \array_slice($own, ($page - 1) * $limit, $limit);
             $more = \count($own) > $page * $limit;
 
-            return [$list => $shown, 'next' => $more ? ($paged ? $page + 1 : $shown[\count($shown) - 1][$key]) : null];
+            return $c->measured([$list => $shown, 'next' => $more ? ($paged ? $page + 1 : $shown[\count($shown) - 1][$key]) : null]);
         };
     }
 

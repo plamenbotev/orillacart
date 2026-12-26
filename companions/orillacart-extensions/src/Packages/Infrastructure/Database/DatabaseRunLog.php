@@ -6,6 +6,7 @@ namespace OrillaCartExtensions\Packages\Infrastructure\Database;
 
 use OrillaCartExtensions\Packages\Application\RunLog;
 use OrillaCartExtensions\Packages\Domain\ExtensionRun;
+use OrillaCartExtensions\Packages\Domain\RunShares;
 
 final readonly class DatabaseRunLog implements RunLog
 {
@@ -26,17 +27,26 @@ final readonly class DatabaseRunLog implements RunLog
         ]);
         // Now and then, the rows past the extension's share go; the retention task takes the old ones by date.
         if (random_int(1, 25) === 1) {
-            LatestRows::keep($this->tables->database(), 'extension_runs', $extension, self::KEPT);
+            foreach (RunShares::KEPT as [$outcomes, $most]) {
+                LatestRows::keep($this->tables->database(), 'extension_runs', $extension, $most, ['outcome', $outcomes]);
+            }
         }
     }
 
     public function recent(string $extension, int $limit = 50): array
     {
-        return array_map(static function (array $row): ExtensionRun {
-            $row = new Row($row);
+        $limit = max(1, min($limit, self::MOST_RECENT));
+        $shares = [];
+        foreach (RunShares::KEPT as [$outcomes]) {
+            $runs = [];
+            foreach ($this->tables->database()->rows('SELECT * FROM {extension_runs} WHERE extension = ? AND outcome IN (?) ORDER BY id DESC LIMIT ?', [$extension, $outcomes, $limit]) as $row) {
+                $row = new Row($row);
+                $runs[$row->int('id')] = new ExtensionRun($row->text('what'), $row->text('outcome'), $row->textOrNull('message'), $row->map('used'), $row->moment('ran_at'));
+            }
+            $shares[] = $runs;
+        }
 
-            return new ExtensionRun($row->text('what'), $row->text('outcome'), $row->textOrNull('message'), $row->map('used'), $row->moment('ran_at'));
-        }, $this->tables->database()->rows('SELECT * FROM {extension_runs} WHERE extension = ? ORDER BY id DESC LIMIT ?', [$extension, max(1, min($limit, self::MOST_RECENT))]));
+        return RunShares::latest($shares, $limit);
     }
 
     public function forgetBefore(\DateTimeImmutable $before): void

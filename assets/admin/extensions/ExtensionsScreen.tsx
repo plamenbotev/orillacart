@@ -1860,6 +1860,7 @@ const OUTCOME_TONES: Record< ExtensionRun[ 'outcome' ], Tone > = {
 	unavailable: 'warning',
 	error: 'danger',
 	stopped: 'danger',
+	browser: 'warning',
 };
 
 /**

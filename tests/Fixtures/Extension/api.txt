@@ -1,4 +1,4 @@
-version 52
+version 53
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -668,6 +668,7 @@ OrillaCart\Extension\Invoice\EInvoiceSender::label(): string
 OrillaCart\Extension\Invoice\EInvoiceSender::send(OrillaCart\Extension\Invoice\EInvoiceFile $file): void
 OrillaCart\Extension\Limit\Limits is interface
 OrillaCart\Extension\Limit\Limits::hit(string $limit, string $of, ?int $times = optional): ?int
+OrillaCart\Extension\Limit\Limits::network(): string
 OrillaCart\Extension\Limit\Limits::visitor(): string
 OrillaCart\Extension\Limit\RateLimit is final readonly class
 OrillaCart\Extension\Limit\RateLimit::$name: string readonly
@@ -1031,6 +1032,8 @@ OrillaCart\Extension\Privacy\PersonalRecord is final readonly class
 OrillaCart\Extension\Privacy\PersonalRecord::$group: string readonly
 OrillaCart\Extension\Privacy\PersonalRecord::$values: array readonly
 OrillaCart\Extension\Privacy\PersonalRecord::__construct(string $group, array $values): mixed
+OrillaCart\Extension\Privacy\ReservedAddress is final class
+OrillaCart\Extension\Privacy\ReservedAddress::is(string $address): bool static
 OrillaCart\Extension\ProviderUnavailable is final class extends RuntimeException implements Stringable, Throwable
 OrillaCart\Extension\ProviderUnavailable::$detail: string readonly
 OrillaCart\Extension\ProviderUnavailable::$provider: string readonly
@@ -1315,6 +1318,7 @@ OrillaCart\Extension\Shop::catalogVersion(): string
 OrillaCart\Extension\Shop::currency(): string
 OrillaCart\Extension\Shop::decimals(?string $currency = optional): int
 OrillaCart\Extension\Shop::historyDays(): int
+OrillaCart\Extension\Shop::isByKey(): bool
 OrillaCart\Extension\Shop::isReadOnly(): bool
 OrillaCart\Extension\Shop::language(): string
 OrillaCart\Extension\Shop::money(string $amount, ?string $currency = optional): string

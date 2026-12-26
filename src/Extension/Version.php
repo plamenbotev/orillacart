@@ -116,6 +116,9 @@ final class Version
      * 50: whether an id is registered already (Registry::isTaken); a mailing list may say whose it is (SettingsHolder).
      * 51: an object looked for and made when there is none, one at a time (Data\Objects::inTurn).
      * 52: somebody's words on one line of a question to the owner, and the file sent with the call (Assistant\Told).
+     * 53: whether a request came with a key or from a person logged in (Shop::isByKey);
+     *     the network a request comes from, for a limit (Limits::network);
+     *     an email address that is nobody's, for a customer made in a test (Privacy\ReservedAddress).
      */
-    public const int CURRENT = 52;
+    public const int CURRENT = 53;
 }

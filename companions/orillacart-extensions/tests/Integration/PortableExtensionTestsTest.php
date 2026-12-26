@@ -93,6 +93,10 @@ final class PortableExtensionTestsTest extends RestTestCase
           assert "a product the test made" in m, m
           m = fails(fn() { shop.attributes.save_set({ id: 1, name: "Sizes", attributes: [] }) })
           assert "leave the id out" in m, m
+          m = fails(fn() { shop.products.create({ name: "Probe sets", price: "1.00", attribute_set_ids: [1] }) })
+          assert "sets the test made" in m, m
+          m = fails(fn() { shop.customers.create({ email: "somebody@orillacart.com", first_name: "A", last_name: "B" }) })
+          assert "a domain kept for tests" in m, m
         }
 
         test "a trade customer with forty orders" {

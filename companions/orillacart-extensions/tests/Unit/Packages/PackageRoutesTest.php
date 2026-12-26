@@ -59,6 +59,13 @@ final class PackageRoutesTest extends TestCase
         self::assertSame(['violations' => [['field' => 'grant[1]', 'message' => 'This value is not valid.']]], $this->refused(static fn() => $routes->enable(new Request('POST', ['id' => 'notes'], [], ['files_digest' => str_repeat('0', 64), 'grant' => ['orders', '*']], '', [], 1, [])))[2]);
     }
 
+    /** It would stand beside the real one's in the list, and the screen's calls for it reach the real one. */
+    public function testAnIdEndsWhereItEnds(): void
+    {
+        $routes = $this->routes();
+        self::assertSame('orillacart_invalid_extension_id', $this->refused(static fn() => $routes->import(new Request('POST', [], [], ['id' => "notes\n"] + self::NOTES, '', [], 1, [])))[1]);
+    }
+
     public function testAZipIsNeededAndHasItsMost(): void
     {
         $routes = $this->routes();

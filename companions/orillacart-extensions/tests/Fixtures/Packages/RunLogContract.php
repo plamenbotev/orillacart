@@ -32,6 +32,23 @@ abstract class RunLogContract extends TestCase
         self::assertCount(1, $this->runs()->recent(self::ONE, 1));
     }
 
+    /** A visitor calls a public route as often as they like, and may send what a browser reports. */
+    public function testWhatVisitorsCauseHidesNoFailure(): void
+    {
+        $this->record(self::ONE, 'on order', 'It broke', outcome: ExtensionRun::ERROR);
+        $this->record(self::ONE, 'job hourly');
+        for ($run = 0; $run < 12; ++$run) {
+            $this->record(self::ONE, 'route GET /list');
+            $this->record(self::ONE, 'route POST /code', 'No', outcome: ExtensionRun::REFUSED);
+            $this->record(self::ONE, 'script a.js:1', 'Any words', outcome: ExtensionRun::BROWSER);
+        }
+
+        $runs = $this->runs()->recent(self::ONE, 12);
+        self::assertCount(12, $runs);
+        self::assertSame('It broke', $runs[11]->message(), 'the oldest, in its place');
+        self::assertSame(['browser', 'refused', 'ok'], array_map(static fn(ExtensionRun $run): string => $run->outcome(), \array_slice($runs, 0, 3)), 'newest first');
+    }
+
     public function testRunsAreForgottenByTheirDayTheirExtensionAndAnEmailInThem(): void
     {
         $this->record(self::ONE, 'old', at: '2020-01-01 10:00');
@@ -75,8 +92,8 @@ abstract class RunLogContract extends TestCase
     }
 
     /** @param array<string, mixed> $used */
-    private function record(string $extension, string $what, ?string $message = null, array $used = [], string $at = '2026-12-22 10:00'): void
+    private function record(string $extension, string $what, ?string $message = null, array $used = [], string $at = '2026-12-22 10:00', string $outcome = ExtensionRun::OK): void
     {
-        $this->inTransaction(fn() => $this->runs()->record($extension, $what, ExtensionRun::OK, $message, $used, new \DateTimeImmutable($at, new \DateTimeZone('UTC'))));
+        $this->inTransaction(fn() => $this->runs()->record($extension, $what, $outcome, $message, $used, new \DateTimeImmutable($at, new \DateTimeZone('UTC'))));
     }
 }

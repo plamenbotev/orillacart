@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Notifications\Application;
 
 use OrillaCart\Customers\Application\Accounts;
+use OrillaCart\Extension\Privacy\ReservedAddress;
 use OrillaCart\Notifications\Application\Dto\Email;
 use OrillaCart\Ordering\Domain\OrderRepository;
 use Psr\Log\LoggerInterface;
@@ -17,10 +18,6 @@ use Psr\Log\LoggerInterface;
  */
 final readonly class GuardedMailer implements Mailer
 {
-    /** RFC 2606 and RFC 6761: names that are never anyone's mailbox. */
-    private const array RESERVED_DOMAINS = ['example.com', 'example.net', 'example.org'];
-    private const array RESERVED_ENDINGS = ['.example', '.invalid', '.localhost', '.test'];
-
     public function __construct(
         private Mailer $mailer,
         private Undeliverable $undeliverable,
@@ -60,19 +57,6 @@ final readonly class GuardedMailer implements Mailer
     /** Whether the address is at a name reserved for examples and tests, which no mail can reach. */
     public static function reserved(string $address): bool
     {
-        $at = strrpos($address, '@');
-        $domain = rtrim(mb_strtolower(trim($at === false ? $address : substr($address, $at + 1))), '.>');
-        foreach (self::RESERVED_DOMAINS as $reserved) {
-            if ($domain === $reserved || str_ends_with($domain, '.' . $reserved)) {
-                return true;
-            }
-        }
-        foreach (self::RESERVED_ENDINGS as $ending) {
-            if (str_ends_with($domain, $ending) || $domain === ltrim($ending, '.')) {
-                return true;
-            }
-        }
-
-        return false;
+        return ReservedAddress::is($address);
     }
 }

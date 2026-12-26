@@ -251,6 +251,15 @@ final class ExtensionTranslationsTest extends TestCase
         self::assertSame(['%d produktów', '%d produkt', '%d produkty', '%d produktów', '%d produkty'], array_map(static fn(int $count): string => $forms[$by[$count]], [0, 1, 3, 12, 122]));
     }
 
+    /** They are looked up on every page the frame shows on: its files are not enabled with more than that takes. */
+    public function testTheScriptsMarkNoMoreWordsThanAPageLooksUp(): void
+    {
+        $marked = static fn(int $words, string $call = "orillacart.__('w%d');\n"): string => implode('', array_map(static fn(int $at): string => \sprintf($call, $at), range(1, $words)));
+        self::assertNull(BrowserWords::tooMany(['assets/a.js' => $marked(BrowserWords::MOST) . $marked(BrowserWords::MOST)]), 'the same words again are the same');
+        self::assertSame(['assets/b.js', 2], \array_slice(array_values(BrowserWords::tooMany(['assets/a.js' => $marked(BrowserWords::MOST), 'assets/b.js' => "\norillacart.__('more');"]) ?? []), 0, 2));
+        self::assertSame(BrowserWords::MOST_PLURALS + 1, BrowserWords::tooMany(['assets/a.js' => $marked(BrowserWords::MOST_PLURALS + 1, "orillacart._n('one', '%d', n);\n")])['line'] ?? null);
+    }
+
     public function testDeclaredWordsAreShownTranslated(): void
     {
         $this->holder->kept()->save(7, [

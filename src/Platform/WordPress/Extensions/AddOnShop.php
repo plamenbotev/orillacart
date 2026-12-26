@@ -68,6 +68,11 @@ final readonly class AddOnShop implements Shop
         return $this->request->readOnly();
     }
 
+    public function isByKey(): bool
+    {
+        return $this->request->byKey();
+    }
+
     /**
      * @template T
      *

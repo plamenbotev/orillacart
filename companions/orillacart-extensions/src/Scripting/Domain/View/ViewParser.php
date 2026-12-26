@@ -63,6 +63,8 @@ final class ViewParser
     private function split(string $source): void
     {
         $at = 0;
+        $line = 1;
+        $counted = 0;
         $length = \strlen($source);
         while ($at < $length) {
             $open = strpos($source, '{{', $at);
@@ -73,7 +75,8 @@ final class ViewParser
             if ($open > $at) {
                 $this->pieces[] = ['text', substr($source, $at, $open - $at), 0];
             }
-            $line = substr_count($source, "\n", 0, $open) + 1;
+            $line += substr_count($source, "\n", $counted, $open - $counted);
+            $counted = $open;
             $close = strpos($source, '}}', $open + 2);
             if ($close === false) {
                 throw new ViewSyntaxError('A tag opened with {{ is not closed with }}', $line);

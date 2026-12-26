@@ -16,7 +16,7 @@ namespace OrillaCartExtensions\Packages\Domain;
  */
 final class Package
 {
-    public const string SLUG_PATTERN = '/^[a-z][a-z0-9_]{0,39}$/';
+    public const string SLUG_PATTERN = '/^[a-z][a-z0-9_]{0,39}\z/';
     public const int MAX_NAME_LENGTH = 100;
     public const int MAX_FILES = 50;
     /**

@@ -79,14 +79,15 @@ final class RouteLimitsAndFailuresTest extends TestCase
         $errors->report('shopx', 'TypeError: x is null', 'shopx/gift.js:12');
         $errors->report('other', 'TypeError: x is null', 'other/gift.js:12');
         $errors->report('shopx', '', 'shopx/gift.js:12');
+        $errors->report('shopx', 'TypeError: x is null', 'shopx/gift.js:12');
         self::assertCount(1, $runs->recent('shopx'));
         self::assertSame([], $runs->recent('other'));
-        self::assertSame(['script shopx/gift.js:12', ExtensionRun::ERROR, 'TypeError: x is null'], [$runs->recent('shopx')[0]->what(), $runs->recent('shopx')[0]->outcome(), $runs->recent('shopx')[0]->message()]);
+        self::assertSame(['script shopx/gift.js:12', ExtensionRun::BROWSER, 'TypeError: x is null'], [$runs->recent('shopx')[0]->what(), $runs->recent('shopx')[0]->outcome(), $runs->recent('shopx')[0]->message()]);
 
         for ($i = 0; $i < 40; ++$i) {
             $errors->report('shopx', "Error {$i}", '');
         }
-        self::assertCount(5, $runs->recent('shopx'), 'one visitor pushes nothing out of the list');
+        self::assertCount(4, $runs->recent('shopx'), 'the same words are one, and one visitor pushes nothing out of the list');
         self::assertSame([], $this->failed());
 
         $this->package->disable($this->package->createdAt());

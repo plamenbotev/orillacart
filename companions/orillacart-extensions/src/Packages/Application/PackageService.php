@@ -12,6 +12,7 @@ use OrillaCart\Extension\SavedSettings;
 use OrillaCart\Extension\Setting;
 use OrillaCart\Extension\SettingRules;
 use OrillaCart\Extension\Settings;
+use OrillaCart\Extension\Shop;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedProvider;
 use OrillaCartExtensions\Packages\Application\Dto\ArchiveFile;
 use OrillaCartExtensions\Packages\Application\Dto\ArchiveInstalled;
@@ -94,6 +95,7 @@ final readonly class PackageService
         private ?SavedSettings $savedSettings = null,
         private ?PermissionWords $permissions = null,
         private ?ClaimedNames $names = null,
+        private ?Shop $shop = null,
     ) {}
 
     /** @return list<PackageView> */
@@ -131,7 +133,7 @@ final readonly class PackageService
         }
         $this->describeFrom($package, $this->compile($package));
         $this->packages->save($package);
-        $this->versions?->keep($package, 'Installed', $this->clock->now());
+        $this->versions?->keep($package, 'Installed', $this->clock->now(), $this->shop?->isByKey() === true);
 
         return $package;
     }
@@ -166,7 +168,7 @@ final readonly class PackageService
             $this->describeFrom($package, $compiled);
             $this->packages->save($package);
             if ($before !== $content) {
-                $this->versions?->keep($package, ($before === null ? 'Added ' : 'Saved ') . $path, $this->clock->now());
+                $this->versions?->keep($package, ($before === null ? 'Added ' : 'Saved ') . $path, $this->clock->now(), $this->shop?->isByKey() === true);
             }
 
             return [$package, $compiled, $saved, $before !== $content];
@@ -188,7 +190,7 @@ final readonly class PackageService
             $compiled = $this->compile($package);
             $this->describeFrom($package, $compiled);
             $this->packages->save($package);
-            $this->versions?->keep($package, 'Deleted ' . $path, $this->clock->now());
+            $this->versions?->keep($package, 'Deleted ' . $path, $this->clock->now(), $this->shop?->isByKey() === true);
 
             return [$package, $compiled];
         });
@@ -229,6 +231,7 @@ final readonly class PackageService
             // What failed was of the files it ran until now.
             $this->failures?->forgetExtension($slug);
             $this->describe($package, $compiled);
+            $this->versions?->enabled($package);
             $waiting = $package->waitingTranslations();
             $package->holdTranslations([]);
             $this->packages->save($package);
@@ -566,7 +569,7 @@ final readonly class PackageService
         $waits = $package->state()->runs();
         $package->holdTranslations($waits ? $export->translations : []);
         $this->packages->save($package);
-        $this->versions?->keep($package, 'Imported', $now);
+        $this->versions?->keep($package, 'Imported', $now, $this->shop?->isByKey() === true);
         if (!$waits) {
             $this->translations?->import($package, $export->translations);
         }
@@ -1188,6 +1191,7 @@ final readonly class PackageService
         [$package, $compiled] = $this->transactions->run(function () use ($slug, $number): array {
             $package = $this->get($slug);
             $version = $this->versions?->find($package, $number) ?? throw new PackageRuleViolation('The extension has no version %d.', 'orillacart_extension_version_not_found', values: [$number]);
+            $before = $package->checksum();
             $now = $this->clock->now();
             foreach ($package->files() as $file) {
                 if (!isset($version->files()[$file->path()])) {
@@ -1200,7 +1204,9 @@ final readonly class PackageService
             $compiled = $this->compile($package);
             $this->describeFrom($package, $compiled);
             $this->packages->save($package);
-            $this->versions->keep($package, \sprintf('Restored version %d', $number), $now);
+            if ($package->checksum() !== $before) {
+                $this->versions->keep($package, \sprintf('Restored version %d', $number), $now, $this->shop?->isByKey() === true);
+            }
 
             return [$package, $compiled];
         });
@@ -1265,7 +1271,8 @@ final readonly class PackageService
     }
 
     /**
-     * What stops the templates among the files reading, as the shop renders them.
+     * What stops the templates among the files reading, as the shop renders them, and the browser scripts' words being
+     * looked up as it shows them.
      *
      * @param array<string, string> $files path → content
      *
@@ -1292,6 +1299,11 @@ final readonly class PackageService
             foreach ($this->templateWords?->code($path, $content, $extension, $screens === null || isset($screens[$path]), $sites) ?? [] as $code) {
                 $findings[] = ['file' => $path, 'line' => $code['line'], 'column' => 1, 'message' => $code['message']];
             }
+        }
+
+        $many = BrowserWords::tooMany(array_filter($files, static fn(string $path): bool => str_starts_with($path, ExtensionAssets::FOLDER) && str_ends_with($path, '.js'), \ARRAY_FILTER_USE_KEY));
+        if ($many !== null) {
+            $findings[] = ['column' => 1] + $many;
         }
 
         return $findings;

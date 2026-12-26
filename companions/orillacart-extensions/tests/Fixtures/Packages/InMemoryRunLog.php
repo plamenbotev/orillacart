@@ -9,6 +9,7 @@ use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\WrittenInTransactions;
 use OrillaCartExtensions\Packages\Application\RunLog;
 use OrillaCartExtensions\Packages\Domain\ExtensionRun;
+use OrillaCartExtensions\Packages\Domain\RunShares;
 
 /** Held to RunLogContract with the database's. */
 final class InMemoryRunLog implements RunLog
@@ -31,7 +32,12 @@ final class InMemoryRunLog implements RunLog
 
     public function recent(string $extension, int $limit = 50): array
     {
-        return \array_slice(array_reverse(array_column(array_filter($this->runs, static fn(array $run): bool => $run[0] === $extension), 1)), 0, max(1, min($limit, 200)));
+        $limit = max(1, min($limit, 200));
+
+        return RunShares::latest(array_map(fn(array $share): array => \array_slice(array_reverse(array_map(
+            static fn(array $run): ExtensionRun => $run[1],
+            array_filter($this->runs, static fn(array $run): bool => $run[0] === $extension && \in_array($run[1]->outcome(), $share[0], true)),
+        ), true), 0, $limit, true), RunShares::KEPT), $limit);
     }
 
     public function forgetBefore(\DateTimeImmutable $before): void

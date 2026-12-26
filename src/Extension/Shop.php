@@ -47,4 +47,10 @@ interface Shop
      * the same (Rest\Request::$readOnly); this is for work reached another way, such as by a tool of the assistant.
      */
     public function isReadOnly(): bool;
+
+    /**
+     * Whether this request came with an API key or an app's token, an assistant's among them, and not from a person logged
+     * in: what it does nobody looked at yet, unless it is among what the owner is asked. Since version 53.
+     */
+    public function isByKey(): bool;
 }

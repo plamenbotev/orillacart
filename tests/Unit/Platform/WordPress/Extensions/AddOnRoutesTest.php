@@ -373,6 +373,11 @@ final class AddOnRoutesTest extends TestCase
             {
                 return $this->readOnly;
             }
+
+            public function byKey(): bool
+            {
+                return $this->readOnly;
+            }
         };
 
         return new CallAddOnRoute(

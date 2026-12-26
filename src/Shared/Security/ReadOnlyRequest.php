@@ -12,4 +12,7 @@ namespace OrillaCart\Shared\Security;
 interface ReadOnlyRequest
 {
     public function readOnly(): bool;
+
+    /** Whether it came with a key or an OAuth token at all, an assistant's among them, and not from a person logged in. */
+    public function byKey(): bool;
 }

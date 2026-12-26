@@ -13,6 +13,11 @@ final class BrowserWords
 {
     private const string TEXT = '\'(?:[^\'\\\\\n]|\\\\.)*+\'|"(?:[^"\\\\\n]|\\\\.)*+"|`(?:[^`\\\\$]|\\\\.)*+`';
 
+    /** The most an extension's scripts mark: each is looked up as a page with its frame shows. */
+    public const int MOST = 2000;
+    /** Of them those with a plural, which are looked up for every count. */
+    public const int MOST_PLURALS = 100;
+
     /**
      * @return list<array{text: string, plural: ?string, context: string, line: int}>
      */
@@ -23,7 +28,11 @@ final class BrowserWords
         }
         preg_match_all('/\borillacart\s*\.\s*(__|_x|_n)\s*\(\s*(' . self::TEXT . ')\s*(?:,\s*(' . self::TEXT . ')\s*)?(?=[,)])/s', $code, $calls, \PREG_SET_ORDER | \PREG_OFFSET_CAPTURE | \PREG_UNMATCHED_AS_NULL);
         $words = [];
+        $line = 1;
+        $counted = 0;
         foreach ($calls as $call) {
+            $line += substr_count($code, "\n", $counted, $call[0][1] - $counted);
+            $counted = $call[0][1];
             $second = isset($call[3][0]) ? self::read($call[3][0]) : null;
             $kind = $call[1][0];
             if ($kind !== '__' && $second === null) {
@@ -33,11 +42,39 @@ final class BrowserWords
                 'text' => self::read((string) $call[2][0]),
                 'plural' => $kind === '_n' ? $second : null,
                 'context' => $kind === '_x' ? (string) $second : '',
-                'line' => substr_count($code, "\n", 0, $call[0][1]) + 1,
+                'line' => $line,
             ];
         }
 
         return $words;
+    }
+
+    /**
+     * Why the scripts mark more words than are looked up, and the first script past the most; null when they do not.
+     *
+     * @param array<string, string> $scripts path → content
+     *
+     * @return array{file: string, line: int, message: string}|null
+     */
+    public static function tooMany(array $scripts): ?array
+    {
+        $words = [];
+        $plurals = 0;
+        foreach ($scripts as $path => $code) {
+            foreach (self::of($code) as ['text' => $text, 'plural' => $plural, 'context' => $context, 'line' => $line]) {
+                $key = $context . "\x04" . $text . "\0" . $plural;
+                if (isset($words[$key])) {
+                    continue;
+                }
+                $words[$key] = true;
+                $plurals += $plural === null ? 0 : 1;
+                if (\count($words) > self::MOST || $plurals > self::MOST_PLURALS) {
+                    return ['file' => $path, 'line' => $line, 'message' => \sprintf('The browser scripts of an extension mark at most %d words to translate, %d of them with a plural', self::MOST, self::MOST_PLURALS)];
+                }
+            }
+        }
+
+        return null;
     }
 
     /** What a text written in JavaScript says. */
