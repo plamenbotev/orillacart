@@ -20,7 +20,7 @@ final class ExtensionDebuggingTest extends RestTestCase
     private const array FILES = [
         'main.ocs' => <<<'OCS'
             extension "dbg" { name: "Debugged" }
-            on person_erased fn() { return "nothing" }
+            on person_erased nothing
             settings { token: secret { label: "Token", goes_with: [] }, access_key: secret { label: "Access key", goes_with: [] }, pin: secret { label: "Terminal PIN", goes_with: [] } }
 
             fn total(items) {

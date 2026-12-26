@@ -48,7 +48,7 @@ final class ReadingToolsTest extends TestCase
         $package = new Package('shopx', 'Shop X', $at);
         $package->write('main.ocs', <<<'OCS'
             extension "shopx" { name: "Shop X", needs: { orders: [create] } }
-            on person_erased fn() { return "nothing" }
+            on person_erased nothing
             route GET "/report" { who: manager, title: "Sales report", description: "Reads a sales report" } fn(request) {
               shop.orders.create({ email: "someone@example.com", paid: true })
               return { sales: 0 }

@@ -284,11 +284,11 @@ So the rule is simple: **when a record is about a person, give it a `customer` o
 extension has to say is the line you know from Lesson 1:
 
 ```
-on person_erased fn() { return "nothing" }
+on person_erased nothing
 ```
 
 It means *nothing beyond what names the customer or an order*. When you do keep more, such as the callers of a shop that
-sells by phone, take the event and forget them. `event.person` is the person's email. A person may also ask what you keep, so
+sells by phone, write a handler that forgets them. `event.person` is the person's email. A person may also ask what you keep, so
 `personal_data` goes with it, and both need `needs: { customers: read }`:
 
 ```
@@ -301,7 +301,7 @@ object "caller" { fields: { email: text, phone: text }, index: [email] }
 
 on person_erased fn(event) {
   for one in objects.caller.query({ where: { email: event.person } }) { objects.caller.delete(one.id) }
-  return "erased"
+  return true
 }
 
 personal_data fn(person) {
@@ -309,8 +309,9 @@ personal_data fn(person) {
 }
 ```
 
-The handler answers `"erased"` when it is done; an answer that is neither that nor `"nothing"` is a failure. The shop asks
-every extension before it erases anything of its own, and while one has failed the person stays: the shop tries again later.
+The handler returns `true` when nothing of the person is left with it, also when there was nothing. `false`, or no answer at
+all, means that it is not done. The shop asks
+every extension before it erases anything of its own, and while one is not done the person stays: the shop tries again later.
 So the handler may run twice for one person, and passes over what is gone. The shop refuses to enable an extension with no `on person_erased` at all. And while an extension that takes the
 event is disabled, the shop erases nobody, because only that extension could forget its part.
 

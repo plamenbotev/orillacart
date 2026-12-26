@@ -78,7 +78,7 @@ final class TakenWithOrdersTest extends TestCase
             ...new Builtins()->functions(),
             new HostFunction('http.get', static fn(Context $c, mixed $url): string => 'called', 1, 1, 'x', null, HostFunction::HTTP, writes: true),
         ]);
-        $script = "extension \"points\" { name: \"Points\", needs: { customers: read, prices: change } }\non person_erased fn() { return \"nothing\" }\norder_adjuster \"points\" {\n  fn adjust(query) { return [] }\n  fn take(order) {\n    " . str_replace([' for ', ' return ', ' }'], ["\n for ", "\n return ", "\n }"], $body) . "\n  }\n}\n";
+        $script = "extension \"points\" { name: \"Points\", needs: { customers: read, prices: change } }\non person_erased nothing\norder_adjuster \"points\" {\n  fn adjust(query) { return [] }\n  fn take(order) {\n    " . str_replace([' for ', ' return ', ' }'], ["\n for ", "\n return ", "\n }"], $body) . "\n  }\n}\n";
         $clock = new NativeClock();
         $transactions = new ImmediateTransactions();
         $packages = new InMemoryPackageRepository();

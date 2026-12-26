@@ -165,7 +165,7 @@ final readonly class PackageManifest
     /** Whether it says what it keeps of people, or that it keeps nothing (KeptOfPeople). */
     public function saysWhatItKeeps(): bool
     {
-        return array_any($this->ofKind('on'), static fn(array $declaration): bool => ($declaration['words'][0] ?? null) === KeptOfPeople::EVENT && $declaration['handler'] !== null);
+        return array_any($this->ofKind('on'), static fn(array $declaration): bool => $declaration['words'] === [KeptOfPeople::EVENT, 'nothing'] || ($declaration['words'] === [KeptOfPeople::EVENT] && $declaration['handler'] !== null));
     }
 
     /**

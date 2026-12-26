@@ -36,7 +36,7 @@ extension "first_steps" {
   needs: { }
 }
 
-on person_erased fn() { return "nothing" }
+on person_erased nothing
 
 fn hello(name) {
   return "Hello, " ~ name ~ "!"
@@ -55,7 +55,7 @@ lists what the extension `needs`: its permissions. Ours needs nothing, so the br
 write a script that reads orders, this is where it will say so, and the shop will ask a manager to agree before
 it runs.
 
-**What it keeps of people.** `on person_erased fn() { return "nothing" }` is the extension's promise that it keeps nothing
+**What it keeps of people.** `on person_erased nothing` is the extension's promise that it keeps nothing
 about anybody. When a customer asks to be forgotten, the shop has to know that every extension forgot them too, so no
 extension can be enabled without this line. Leave it as it is; Lesson 11 shows what to write when you do keep something.
 

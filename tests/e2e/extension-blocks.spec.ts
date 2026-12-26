@@ -11,7 +11,7 @@ extension "panels" {
   name: "Panels"
   needs: { assets: serve }
 }
-on person_erased fn() { return "nothing" }
+on person_erased nothing
 site_block "panel" {
   title: "E2E Panel", inner: true, editor: "panel-editor.js"
   settings: { heading: text { label: "Heading" }, accent: color { label: "Accent" } }

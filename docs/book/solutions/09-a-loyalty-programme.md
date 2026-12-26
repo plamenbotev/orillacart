@@ -49,7 +49,7 @@ extension "points" {
 }
 
 # The points are on the customer and on their orders, which the shop erases by itself.
-on person_erased fn() { return "nothing" }
+on person_erased nothing
 
 settings {
   per_unit: number { label: "Points for each whole unit spent on products", help: "Empty: 1." }

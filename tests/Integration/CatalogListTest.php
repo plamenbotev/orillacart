@@ -17,7 +17,7 @@ final class CatalogListTest extends RestTestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "landing" { name: "Landing" }
-        on person_erased fn() { return "nothing" }
+        on person_erased nothing
         route GET "/products" { who: public, cache: 60 } fn(request) {
           return shop.catalog.list({ category_id: request.query.category, sort: "price_asc", page: request.query.page ?? 1, per_page: 2, facets: true, cards: true })
         }
@@ -103,7 +103,7 @@ final class CatalogListTest extends RestTestCase
         $end = strpos($guide, '```', $start);
         self::assertIsInt($end);
         $this->actAs('administrator');
-        $checked = $this->data($this->request('POST', '/addons/extensions/script-check', ['files' => ['main.ocs' => "extension \"guide\" { name: \"Guide\" }\non person_erased fn() { return \"nothing\" }\n" . substr($guide, $start, $end - $start)], 'id' => 'draft'], nonce: true));
+        $checked = $this->data($this->request('POST', '/addons/extensions/script-check', ['files' => ['main.ocs' => "extension \"guide\" { name: \"Guide\" }\non person_erased nothing\n" . substr($guide, $start, $end - $start)], 'id' => 'draft'], nonce: true));
         self::assertSame([], $checked['findings'] ?? null);
     }
 }

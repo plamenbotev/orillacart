@@ -27,7 +27,7 @@ final class ExtensionCatalogTest extends RestTestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "catalog" { name: "Catalog", needs: { products: [read, write, publish] } }
-        on person_erased fn() { return "nothing" }
+        on person_erased nothing
         object "price" { fields: { product: product, unit: money } }
 
         test "makes a product of its own and finds it" fn() {

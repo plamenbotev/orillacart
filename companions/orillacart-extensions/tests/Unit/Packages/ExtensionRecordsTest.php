@@ -19,7 +19,7 @@ final class ExtensionRecordsTest extends TestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "desk" { name: "Desk" }
-        on person_erased fn() { return "nothing" }
+        on person_erased nothing
         object "ticket" {
           fields: { title: text, Title: text, state: choice { of: ["open", "closed"], default: "open" }, count: number, price: money, urgent: boolean, day: date, due: datetime, tags: list, data: map, product: product, order: order, customer: customer, parent: object, updated_at: text, "due-by": text }
           index: [title, count, price, urgent, day, due, tags, "due-by"]

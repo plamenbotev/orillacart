@@ -6,6 +6,7 @@ namespace OrillaCart\Platform\WordPress\Extensions;
 
 use OrillaCart\Extension\Privacy\HoldsPersonalData;
 use OrillaCart\Extension\Privacy\NotErased;
+use OrillaCart\Extension\Privacy\NotExported;
 use OrillaCart\Extension\Privacy\SwitchedOff;
 use Psr\Log\LoggerInterface;
 
@@ -56,6 +57,10 @@ final readonly class AddOnHolders
             $this->logger->error('An erasure is not done: {message}', ['message' => $e->getMessage()]);
 
             throw AddOnPrivacyFailed::erasing($e->name, $e);
+        } catch (NotExported $e) {
+            $this->logger->error('An export is not made: {message}', ['message' => $e->getMessage()]);
+
+            throw AddOnPrivacyFailed::exporting($e->name, $e);
         } catch (\Throwable $e) {
             // Without the person: the log keeps no more of them than the add-on's own words do.
             $this->logger->error('The add-on "{id}" failed on a privacy request, which is not done until it succeeds: {message}', ['id' => $addOn, 'message' => $e->getMessage(), 'exception' => $e]);

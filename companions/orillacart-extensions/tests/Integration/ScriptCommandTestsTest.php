@@ -36,7 +36,7 @@ final class ScriptCommandTestsTest extends RestTestCase
         $command = new ScriptCommand($scripts, new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock()), $isolation);
         $source = <<<'OCS'
             extension "undone" { name: "Undone" }
-            on person_erased fn() { return "nothing" }
+            on person_erased nothing
             test "makes a product and orders it" fn() {
               let probe = shop.products.create({ name: "Command probe 1039", price: "10.00", type: "virtual", stock_mode: "always_available" })
               shop.products.publish(probe.id)

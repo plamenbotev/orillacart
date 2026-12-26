@@ -719,7 +719,7 @@ final class AssistantMcpTest extends RestTestCase
     public function testAnEnableTheOwnerSaidYesToDoesNotRunOnceItsFilesChanged(): void
     {
         $this->actAs('administrator');
-        $this->request('POST', '/addons/extensions', ['id' => 'approved', 'name' => 'Approved', 'files' => ['main.ocs' => "extension \"approved\" { name: \"Approved\" }\non person_erased fn() { return \"nothing\" }\nfn hello() { return \"hi\" }\n"]], nonce: true);
+        $this->request('POST', '/addons/extensions', ['id' => 'approved', 'name' => 'Approved', 'files' => ['main.ocs' => "extension \"approved\" { name: \"Approved\" }\non person_erased nothing\nfn hello() { return \"hi\" }\n"]], nonce: true);
         $this->connect('read_write', null, 'page');
         $owner = get_current_user_id();
         $digest = $this->data($this->request('GET', '/addons/extensions/approved'))['files_digest'] ?? null;
@@ -762,7 +762,7 @@ final class AssistantMcpTest extends RestTestCase
         }
 
         // Then the script changes, and the assistant calls again with the yes it was given.
-        self::assertSame(200, $this->request('PUT', '/addons/extensions/approved/files/main.ocs', ['content' => "extension \"approved\" { name: \"Approved\" }\non person_erased fn() { return \"nothing\" }\nfn hello() { return \"other\" }\n"], nonce: true)->get_status());
+        self::assertSame(200, $this->request('PUT', '/addons/extensions/approved/files/main.ocs', ['content' => "extension \"approved\" { name: \"Approved\" }\non person_erased nothing\nfn hello() { return \"other\" }\n"], nonce: true)->get_status());
         $_SERVER['HTTP_AUTHORIZATION'] = $key;
         $user = apply_filters('determine_current_user', 0);
         wp_set_current_user(\is_int($user) ? $user : 0);
@@ -781,7 +781,7 @@ final class AssistantMcpTest extends RestTestCase
     {
         $this->actAs('administrator');
         foreach (['quiet' => 'main.ocs', 'paged' => 'templates/page.html'] as $id => $other) {
-            $this->request('POST', '/addons/extensions', ['id' => $id, 'name' => ucfirst($id), 'files' => ['main.ocs' => "extension \"{$id}\" { name: \"{$id}\" }\non person_erased fn() { return \"nothing\" }\n"] + [$other => '<p>Hello</p>']], nonce: true);
+            $this->request('POST', '/addons/extensions', ['id' => $id, 'name' => ucfirst($id), 'files' => ['main.ocs' => "extension \"{$id}\" { name: \"{$id}\" }\non person_erased nothing\n"] + [$other => '<p>Hello</p>']], nonce: true);
         }
         $digests = array_map(fn(string $id): mixed => $this->data($this->request('GET', '/addons/extensions/' . $id))['files_digest'] ?? null, ['quiet' => 'quiet', 'paged' => 'paged']);
         $this->connect('read_write', array_values(array_diff(Tool::RISKS, [Tool::OPENING])));

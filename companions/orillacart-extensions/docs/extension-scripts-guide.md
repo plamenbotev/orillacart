@@ -40,7 +40,7 @@ extension "greeter" {
   needs: { orders: read }
 }
 
-on person_erased fn() { return "nothing" }
+on person_erased nothing
 
 settings {
   greeting: text { label: "Greeting", required: true, help: "Shown before the name" }
@@ -1614,9 +1614,9 @@ A field's value goes with the order or product it is on when that is deleted for
 `GET /addons/extensions/<id>/data` exports them at any time.
 
 **What the extension keeps of people.** Every extension says it, with `on person_erased`, and is not enabled without it. One
-that keeps nothing beyond its references and fields takes no event, and needs no permission for it:
-`on person_erased fn() { return "nothing" }`. One that keeps more takes the event, forgets the person and answers
-`"erased"`, or `"nothing"` when it had nothing of theirs. It also gives what it keeps when the person asks for it, with
+that keeps nothing beyond its references and fields says `on person_erased nothing`: it needs no permission for that, and is
+not asked. One that keeps more takes the event, forgets the person and returns `true`, also when it had nothing of theirs. It
+also gives what it keeps when the person asks for it, with
 `personal_data`. Both need `customers: read`:
 
 ```
@@ -1632,7 +1632,7 @@ on person_erased fn(event) {
   if gone.status >= 500 { fail unavailable("The CRM did not answer") }
   for c in objects.caller.query({ where: { key: key_of(event.person) } }) { objects.caller.delete(c.id) }
   jobs.forget("ring", { who: event.person })
-  return "erased"
+  return true
 }
 
 # For the export of a person's data: what is kept of them, a map a record.
@@ -1644,13 +1644,16 @@ personal_data fn(person) {
 `on person_erased` runs before the shop erases anything of its own, for a privacy request and for an account about to be
 deleted, with `event.person` the email and `event.arguments` `[email, customer id or null]`. It is told of the person a
 request names, not of the email on each of their orders, which may be somebody else's. Every extension is asked in turn, in a
-run of its own, which may call a service. **The shop erases its part only once each has answered `"erased"` or `"nothing"`.**
-Any other answer and any failure, `fail unavailable(…)` too, leaves the person at the shop: whoever asked reads which extension
+run of its own, which may call a service. **The shop erases its part only once each has answered `true`.**
+`false`, a handler that ends without an answer, and any failure, `fail unavailable(…)` too, leave the person at the shop: whoever asked reads which extension
 it was, an account is not deleted, and for a privacy request the shop asks everybody again by itself, over several days. So
 the handler may run more than once for one person: it forgets what is there and passes over what is gone.
 `jobs.forget(name, values)` takes back the jobs of that name whose payload has these values, waiting and failed ones. The
 email shows as dots in the run's own log.
-`personal_data` answers a list of maps, at most 200, each shown in the export under the extension's name.
+An answer written out as anything but `true` or `false`, and a handler that never returns one, are found before the extension is
+enabled.
+`personal_data` answers a list of maps, at most 200, each shown in the export under the extension's name, or `[]` for none. An
+export is whole or it is not made: any other answer, more records or a failure stop it, and the message names the extension.
 
 **Switched off, it holds erasures up.** Code that is off never runs, so while an extension that takes the event is disabled,
 the shop refuses to erase anybody, to export anybody's data and to delete an account, and names the extension. Enable it, or
@@ -1778,7 +1781,7 @@ those:
 
 ```
 extension "ratings" { name: "Ratings", needs: { http: ["api.ratings.example"] } }
-on person_erased fn() { return "nothing" }
+on person_erased nothing
 object "rating" { fields: { product: number, stars: text }, index: [product] }
 
 every "hourly" fn() {
@@ -2147,7 +2150,7 @@ An **example** is one situation, written once as JSON in `examples/<name>.json` 
 
 ```
 extension "tracking" { name: "Tracking", needs: { http: ["api.carrier.example"], orders: read } }
-on person_erased fn() { return "nothing" }
+on person_erased nothing
 settings { api_key: secret { label: "API key" } }
 
 fn parcels(id) {
@@ -2190,7 +2193,7 @@ HTML, and what the handler answered.
 
 ```
 extension "greeting" { name: "Greeting", needs: { products: read } }
-on person_erased fn() { return "nothing" }
+on person_erased nothing
 
 site_block "hello" { title: "Hello", settings: { name: text { label: "Name" } }, fn render(settings, context) {
   return "<p>Hello, " ~ (settings.name ?? "you") ~ "</p>"
@@ -2223,7 +2226,7 @@ A test that runs on any shop, an empty one too, makes its customers, products an
 
 ```
 extension "trade" { name: "Trade accounts", needs: { customers: read } }
-on person_erased fn() { return "nothing" }
+on person_erased nothing
 
 test "a trade customer orders" fn() {
   let address = { first_name: "Ada", last_name: "Lovelace", street: "1 Navy Way", city: "Arlington", postcode: "22201", country: "US", state: "VA", phone: "555" }
@@ -2262,7 +2265,7 @@ test checks the extension's own logic, a test answers reads itself with a `shop`
 
 ```
 extension "tiers" { name: "Tiers", needs: { customers: read, products: read } }
-on person_erased fn() { return "nothing" }
+on person_erased nothing
 
 fn tier(customer_id) {
   let customer = shop.customers.find(customer_id)
@@ -2368,7 +2371,7 @@ extension "dpd" {
   needs: { http: ["api.dpd.example"] }
 }
 
-on person_erased fn() { return "nothing" }
+on person_erased nothing
 
 settings {
   username:  text   { label: "DPD user name", required: true }
@@ -2482,7 +2485,7 @@ extension "carousel" {
   needs: { assets: serve }
 }
 
-on person_erased fn() { return "nothing" }
+on person_erased nothing
 
 fn card(product) {
   let on_sale = product.price != null and product.regular_price != null and money(product.price) < money(product.regular_price)

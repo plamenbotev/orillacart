@@ -45,7 +45,7 @@ final class ScriptedCourierTest extends TestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "couriers" { name: "Couriers", needs: { } }
-        on person_erased fn() { return "nothing" }
+        on person_erased nothing
         shipping_method "relay" {
           name: "Relay"
           settings {

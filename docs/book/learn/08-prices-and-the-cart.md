@@ -28,7 +28,7 @@ extension "house" {
   needs: { cart: read, customers: read, prices: change }
 }
 
-on person_erased fn() { return "nothing" }
+on person_erased nothing
 
 settings {
   most_of_one: number { label: "Most pieces of one product in an order" }

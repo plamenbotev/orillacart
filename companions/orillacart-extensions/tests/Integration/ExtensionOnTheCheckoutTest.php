@@ -15,7 +15,7 @@ final class ExtensionOnTheCheckoutTest extends RestTestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "wraps" { name: "Wraps & co", needs: { NEEDS } }
-        on person_erased fn() { return "nothing" }
+        on person_erased nothing
         route GET "/cart" { who: public } fn(request) { return shop.cart.show() }
         route POST "/cart" { who: public } fn(request) { return shop.cart.show() }
         route POST "/add" { who: public } fn(request) { return shop.cart.add({ product_id: request.body.id, quantity: request.body.quantity }) }
@@ -111,7 +111,7 @@ final class ExtensionOnTheCheckoutTest extends RestTestCase
     #[DataProvider('grants')]
     public function testAFrameShowsOnTheCheckoutOnlyWhereTheManagerLetIt(string $needs, array $grant, bool $shows, bool $fills): void
     {
-        $this->install($needs, $grant, 'extension "wraps" { name: "Wraps & co", needs: { NEEDS } }' . "\non person_erased fn() { return \"nothing\" }\n" . 'page "/wrap" { template: "wrap.html", assets: ["wrap.js"] } fn(request) { return {} }');
+        $this->install($needs, $grant, 'extension "wraps" { name: "Wraps & co", needs: { NEEDS } }' . "\non person_erased nothing\n" . 'page "/wrap" { template: "wrap.html", assets: ["wrap.js"] } fn(request) { return {} }');
         $page = $this->page('<!-- wp:orillacart/checkout /-->');
         $GLOBALS['wp_query'] = new \WP_Query(['page_id' => $page]);
         do_action('wp');

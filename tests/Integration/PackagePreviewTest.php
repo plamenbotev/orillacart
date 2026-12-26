@@ -13,7 +13,7 @@ final class PackagePreviewTest extends RestTestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "previewed" { name: "Previewed", version: "1.2", needs: { http: ["api.carrier.example"], products: read, customers: read } }
-        on person_erased fn() { return "nothing" }
+        on person_erased nothing
         settings { key: secret { label: "Key" }, greeting: text { label: "Greeting" } }
         object "note" { fields: { text: text } }
         page "/writes" { template: "count.html" } fn(request) {

@@ -32,14 +32,14 @@ final class PackageConsoleTest extends TestCase
 {
     private const string APPROVED = <<<'OCS'
         extension "peek" { name: "Peek", needs: { orders: [read] } }
-        on person_erased fn() { return "nothing" }
+        on person_erased nothing
         fn look() { return shop.orders.find(5) }
         fn secret() { return settings.get("api_secret") }
         OCS;
 
     private const string EDITED = <<<'OCS'
         extension "peek" { name: "Peek", needs: { orders: [read], customers: [read] } }
-        on person_erased fn() { return "nothing" }
+        on person_erased nothing
         fn look() { return shop.customers.find(5) }
         fn secret() { return settings.get("api_secret") }
         OCS;

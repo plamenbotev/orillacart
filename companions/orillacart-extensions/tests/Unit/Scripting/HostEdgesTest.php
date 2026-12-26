@@ -165,7 +165,7 @@ final class HostEdgesTest extends TestCase
         yield 'a gateway' => ['payment_gateway "pay" { fn start(session, settings) { return null } }', 'payment_gateway pay takes customers\' payments: ask for it with needs: { payments: take }'];
         yield 'a checkout field that checks' => ['checkout_field "vat" { label: "VAT", kind: text, section: billing fn check(answer, context) { return null } }', 'needs: { customers: read }'];
         yield 'the account slot' => ['slot "account_after" fn(arguments) { return "" }', 'needs: { customers: read }'];
-        yield 'a person erased' => ["on person_erased fn(event) { return \"erased\" }\npersonal_data fn(person) { return [] }", 'on person_erased is given the email of the person erased: ask for it with needs: { customers: read }'];
+        yield 'a person erased' => ["on person_erased fn(event) { return true }\npersonal_data fn(person) { return [] }", 'on person_erased is given the email of the person erased: ask for it with needs: { customers: read }'];
         yield 'a person\'s data' => ['personal_data fn(person) { return [] }', 'personal_data is given the email and id of the person who asks for their data: ask for it with needs: { customers: read }'];
     }
 
@@ -182,14 +182,36 @@ final class HostEdgesTest extends TestCase
     }
 
     /** What is forgotten of a person is also given to them; and one that keeps nothing has nothing to give. */
-    #[TestWith(['on person_erased fn(event) { return "erased" }', 'add personal_data fn(person)'])]
-    #[TestWith(["on person_erased fn() { return \"nothing\" }\npersonal_data fn(person) { return [] }", 'take the event and forget it'])]
-    #[TestWith(['on person_erased fn() { return "nothing" }', ''])]
+    #[TestWith(['on person_erased fn(event) { return true }', 'add personal_data fn(person)'])]
+    #[TestWith(["on person_erased nothing\npersonal_data fn(person) { return [] }", 'forget it in on person_erased fn(event)'])]
+    #[TestWith(["on person_erased nothing\non person_erased fn(event) { return true }\npersonal_data fn(person) { return [] }", 'keep the one that is true'])]
+    #[TestWith(['on person_erased nothing', ''])]
     public function testForgettingAPersonAndGivingTheirDataGoTogether(string $declarations, string $finding): void
     {
         $catalog = HostCatalog::of(new Builtins()->functions());
         $needs = str_contains($declarations, 'event') || str_contains($declarations, 'person)') ? ', needs: { customers: read }' : '';
         $findings = implode("\n", array_map(static fn(Finding $found): string => $found->message, new Scripts(new Compiler($catalog, new ExtensionDeclarations()), $catalog, new InMemoryScriptStore())->compile("extension \"x\" { name: \"X\"{$needs} }\n{$declarations}\n", 'people_' . md5($declarations))->findings));
+
+        $finding === '' ? self::assertSame('', $findings) : self::assertStringContainsString($finding, $findings);
+    }
+
+    /** PLAN 1446: an erasure never rests on a typo, which is found before the extension is enabled. */
+    #[TestWith(['on person_erased nohting', 'says on person_erased nothing'])]
+    #[TestWith(['on person_erased', 'says on person_erased nothing'])]
+    #[TestWith(['on person_erased nothing fn(event) { return true }', 'says on person_erased nothing'])]
+    #[TestWith(['on person_erased fn() { return true }', 'says on person_erased nothing'])]
+    #[TestWith(['on person_erased fn(event) { return "erased" }', 'answers true once'])]
+    #[TestWith(['on person_erased fn(event) { if event.person == "" { return 1 } return true }', 'answers true once'])]
+    #[TestWith(['on person_erased fn(event) { if event.person == "" { return } return true }', 'answers true once'])]
+    #[TestWith(['on person_erased fn(event) { log.info("gone") }', 'never says whether it is done'])]
+    #[TestWith(['on person_erased fn(event) { let done = [1]|map(fn(one) { return true }) }', 'never says whether it is done'])]
+    #[TestWith(['on person_erased fn(event) { let left = 0 return left == 0 }', ''])]
+    #[TestWith(['on person_erased fn(event) { if event.person == "" { return false } return true }', ''])]
+    public function testWhatAnExtensionSaysOfAPersonIsCheckedBeforeItIsEnabled(string $declaration, string $finding): void
+    {
+        $catalog = HostCatalog::of(new Builtins()->functions());
+        $source = "extension \"x\" { name: \"X\", needs: { customers: read } }\n" . str_replace([' let ', ' return left', ' } return '], ["\nlet ", "\nreturn left", " }\nreturn "], $declaration) . "\npersonal_data fn(person) { return [] }\n";
+        $findings = implode("\n", array_map(static fn(Finding $found): string => $found->message, new Scripts(new Compiler($catalog, new ExtensionDeclarations()), $catalog, new InMemoryScriptStore())->compile($source, 'said_' . md5($declaration))->findings));
 
         $finding === '' ? self::assertSame('', $findings) : self::assertStringContainsString($finding, $findings);
     }

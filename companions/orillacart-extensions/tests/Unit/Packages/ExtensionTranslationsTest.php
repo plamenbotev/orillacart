@@ -57,7 +57,7 @@ final class ExtensionTranslationsTest extends TestCase
 {
     private const string SCRIPT = <<<'OCS'
         extension "greeter" { name: "Greeter", needs: { orders: read } }
-        on person_erased fn() { return "nothing" }
+        on person_erased nothing
 
         settings {
           greeting: text { label: "Greeting", help: "What it says" }

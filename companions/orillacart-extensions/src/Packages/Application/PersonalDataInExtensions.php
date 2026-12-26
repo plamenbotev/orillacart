@@ -6,12 +6,14 @@ namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Privacy\ErasesFirst;
 use OrillaCart\Extension\Privacy\NotErased;
+use OrillaCart\Extension\Privacy\NotExported;
 use OrillaCart\Extension\Privacy\PersonalRecord;
 use OrillaCart\Extension\Privacy\SwitchedOff;
 use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Scripting\Domain\Ops;
+use OrillaCartExtensions\Scripting\Domain\ScriptError;
 
 /**
  * What the extensions keep of a person apart from the records and fields that name them or an order of theirs, which the
@@ -25,6 +27,7 @@ final class PersonalDataInExtensions implements ErasesFirst
 {
     /** The records one extension's `personal_data` adds to an export. */
     private const int MOST_TOLD = 200;
+    private const string GIVES = 'personal_data answers a list of maps, one for each record it keeps of the person, or [] for none';
 
     public function __construct(
         private readonly PackageService $packages,
@@ -43,31 +46,33 @@ final class PersonalDataInExtensions implements ErasesFirst
 
     /**
      * `personal_data fn(person)`: what an extension says it keeps of the person besides what the shop finds by a
-     * reference. One that fails adds nothing; the failure counts against the extension.
+     * reference. An export is whole or it is not made: one that fails is named, and nothing it gave is left out.
      */
     public function export(string $email, ?int $customerId, array $orders): array
     {
         $this->mustAllRun();
         $told = [];
+        $failed = [];
         foreach ($this->packages->loaded() as $loaded) {
-            if (!\in_array(ErasureNotices::NEEDS, $loaded->package->granted(), true)) {
-                continue;
-            }
             foreach ($loaded->manifest->ofKind('personal_data') as $declaration) {
                 if ($declaration['handler'] === null) {
                     continue;
                 }
-                try {
-                    $records = $this->runner->run($loaded, $declaration['handler'], [['email' => $email, 'customer_id' => $customerId]], static fn(mixed $answer): mixed => Ops::plain($answer));
-                } catch (HandlerFailed) {
+                if (!\in_array(ErasureNotices::NEEDS, $loaded->package->granted(), true)) {
+                    $failed[] = $loaded->name;
                     continue;
                 }
-                foreach (\array_slice(\is_array($records) && array_is_list($records) ? $records : [], 0, self::MOST_TOLD) as $record) {
-                    if (\is_array($record) && $record !== []) {
-                        $told[] = new PersonalRecord($loaded->name, self::values($record));
+                try {
+                    foreach ($this->runner->run($loaded, $declaration['handler'], [['email' => $email, 'customer_id' => $customerId]], self::records(...)) as $record) {
+                        $told[] = new PersonalRecord($loaded->name, $record);
                     }
+                } catch (HandlerFailed) {
+                    $failed[] = $loaded->name;
                 }
             }
+        }
+        if ($failed !== []) {
+            throw new NotExported(implode('", "', $failed));
         }
 
         return $told;
@@ -114,6 +119,33 @@ final class PersonalDataInExtensions implements ErasesFirst
         if ($off !== []) {
             throw new SwitchedOff(implode('", "', $off));
         }
+    }
+
+    /**
+     * What it gave, or the extension's failure: a record left out would be missing from the export without a word.
+     *
+     * @return list<array<string, string>>
+     */
+    private static function records(mixed $answer): array
+    {
+        $given = Ops::plain($answer);
+        if (!\is_array($given) || !array_is_list($given)) {
+            throw new ScriptError(self::GIVES);
+        }
+        if (\count($given) > self::MOST_TOLD) {
+            throw new ScriptError(\sprintf('personal_data gave %d records and an export takes %d of an extension: put what belongs together in one map', \count($given), self::MOST_TOLD));
+        }
+        $records = [];
+        foreach ($given as $record) {
+            if (!\is_array($record)) {
+                throw new ScriptError(self::GIVES);
+            }
+            if ($record !== []) {
+                $records[] = self::values($record);
+            }
+        }
+
+        return $records;
     }
 
     /**

@@ -28,7 +28,7 @@ final class StartUpTest extends RestTestCase
           version: "1.0"
           needs: { prices: change }
         }
-        on person_erased fn() { return "nothing" }
+        on person_erased nothing
         order_fee "start_up_fee" {
           fn fee(order) { return null }
         }
