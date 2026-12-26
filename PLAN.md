@@ -2013,12 +2013,12 @@ sent from a frame stay put off (1290).
 
 | | # | P | What | Commit |
 |---|---|---|---|---|
-| ✅ | 1431 | P1 | Every plugin says when it registers what it keeps of people, or that it keeps nothing; one that says neither is left out | |
-| ✅ | 1432 | P1 | Every script extension says it too (`on person_erased`), or is not enabled; its handler answers "erased" or "nothing", and takes back its own jobs (`jobs.forget`) | |
-| ✅ | 1433 | P1 | While a plugin or an extension that keeps something of people is switched off, nobody is erased and no data is given out: the message says what to switch on | |
-| ✅ | 1434 | P1 | Deleting an account asks the plugins and extensions first; one that cannot forget the person stops it | |
-| ✅ | 1435 | P2 | Nothing looks for an email in texts any more: a job says whom it is about, and what the extensions' runs left (log words, recordings, caches) is emptied at every erasure | |
-| ✅ | 1436 | P3 | What a script of the page is told is written by one method: a PHPStan rule, where a test searched the files | |
+| ✅ | 1431 | P1 | Every plugin says when it registers what it keeps of people, or that it keeps nothing; one that says neither is left out | 92852b40 |
+| ✅ | 1432 | P1 | Every script extension says it too (`on person_erased`), or is not enabled; its handler answers "erased" or "nothing", and takes back its own jobs (`jobs.forget`) | 92852b40 |
+| ✅ | 1433 | P1 | While a plugin or an extension that keeps something of people is switched off, nobody is erased and no data is given out: the message says what to switch on | 92852b40 |
+| ✅ | 1434 | P1 | Deleting an account asks the plugins and extensions first; one that cannot forget the person stops it | 92852b40 |
+| ✅ | 1435 | P2 | Nothing looks for an email in texts any more: a job says whom it is about, and what the extensions' runs left (log words, recordings, caches) is emptied at every erasure | 92852b40 |
+| ✅ | 1436 | P3 | What a script of the page is told is written by one method: a PHPStan rule, where a test searched the files | b7378d1f |
 | ⬜ | 1437 | P3 | The shop's change log and problems log still look for the exact address of a person erased in what they hold. Say in each entry whom it is about, or empty it, as 1435 does for the extensions | |
 
 ## Deliberately not carried over
