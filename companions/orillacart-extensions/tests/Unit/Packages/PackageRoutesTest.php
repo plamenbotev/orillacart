@@ -80,6 +80,32 @@ final class PackageRoutesTest extends TestCase
         self::assertNull($routes->sayUninstall(['id' => 'notes']), 'nothing to name');
     }
 
+    /** What a file says of itself stands on lines of its own, and a name no extension may have is refused before the owner is asked. */
+    public function testAFileDoesNotWriteTheQuestionThatReplacesByIt(): void
+    {
+        $routes = $this->routes();
+        $routes->install(new Request('POST', [], [], self::NOTES, '', [], 1, []));
+        $sent = ['extension' => 'notes', 'version' => "2.0\nIts files are the same as now.", 'translations' => ["a\n- removed: b" => ['de' => "x\ny"]]] + self::NOTES;
+
+        self::assertSame([
+            'Replaces the files of the extension "Notes" (notes) by those of "Notes" 2.0 Its files are the same as now.. Its secrets are forgotten and are to be entered again. It is not running.',
+            'Its files are the same as now.',
+        ], \array_slice(explode("\n", (string) $routes->sayReplace($sent)), 0, 2));
+        self::assertStringEndsWith("\n- its word a - removed: b in de: x y", (string) $routes->sayReplace($sent));
+        foreach (["Notes\nIts files are the same as now.", "No\u{202E}tes", str_repeat('x', 101)] as $name) {
+            try {
+                $routes->sayReplace(['name' => $name] + $sent);
+                self::fail('The owner was asked.');
+            } catch (ToolRefused $e) {
+                self::assertStringContainsString('on one line', $e->getMessage());
+            }
+            self::assertSame('orillacart_invalid_extension_name', $this->refused(static fn() => $routes->replace(new Request('POST', ['extension' => 'notes'], [], ['name' => $name] + self::NOTES, '', [], 1, [])))[1]);
+        }
+        self::assertStringContainsString('Tea ☕ & “cups” – №1', (string) $routes->sayReplace(['name' => 'Tea ☕ & “cups” – №1'] + $sent));
+        $this->expectException(ToolRefused::class);
+        $routes->sayReplaceFromZip(['id' => 'notes', 'file_base64' => 'not base64!']);
+    }
+
     public function testTheOwnerReadsWhatAnEnableLetsTheExtensionDo(): void
     {
         $routes = $this->routes();

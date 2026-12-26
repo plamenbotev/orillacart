@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Assistant\Infrastructure\Descriptions;
 
+use OrillaCart\Extension\Assistant\Told;
 use OrillaCart\Ordering\Application\Dto\OrderView;
 
 /**
@@ -26,7 +27,7 @@ final class Words
      */
     public static function plain(string $text): string
     {
-        return trim((string) preg_replace('/[\s\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/u', ' ', $text));
+        return Told::line($text);
     }
 
     /**

@@ -115,6 +115,7 @@ final class Version
      * 49: somebody's words and data as HTML a page may hold, with nothing WordPress reads as a shortcode (Markup\PageText).
      * 50: whether an id is registered already (Registry::isTaken); a mailing list may say whose it is (SettingsHolder).
      * 51: an object looked for and made when there is none, one at a time (Data\Objects::inTurn).
+     * 52: somebody's words on one line of a question to the owner, and the file sent with the call (Assistant\Told).
      */
-    public const int CURRENT = 51;
+    public const int CURRENT = 52;
 }

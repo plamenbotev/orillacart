@@ -86,6 +86,16 @@ final class SecretSettingsTest extends TestCase
         self::assertSame(['address' => 'other.example', 'note' => 'Mondays', 'api_key' => ''], $this->settings());
     }
 
+    /** The keys that change come first, and a value stays on its line, so none passes for another or pushes it away unnamed. */
+    public function testAValueCannotPassForAnotherSetting(): void
+    {
+        $said = explode("\n", $this->service->settingsSummary('post', ['note' => "Tuesdays\n- Address (address): post.example → post.example", 'address' => 'evil.example']) ?? '');
+
+        self::assertStringEndsWith(': address, note, api_key.', $said[0]);
+        self::assertCount(4, $said);
+        self::assertContains('- Note (note): Mondays → Tuesdays - Address (address): post.example → post.example', $said);
+    }
+
     public function testASaveKeepsWhatTheFilesDoNotDeclareNow(): void
     {
         $this->service->writeFile('post', 'main.ocs', "extension \"post\" { name: \"Post\" }\nsettings { note: text { label: \"Note\" } }\n");

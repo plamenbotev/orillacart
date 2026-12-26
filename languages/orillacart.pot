@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-25T16:17:48+00:00\n"
+"POT-Creation-Date: 2026-12-26T00:06:03+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: orillacart\n"
@@ -92,7 +92,7 @@ msgstr ""
 
 #. translators: %s: a web address's host, or an app's own scheme
 #: src/Agents/Infrastructure/WordPress/Hooks/AgentLinkConsent.php:114
-#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:111
+#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:113
 #, php-format
 msgid "After you answer, you go back to: %s"
 msgstr ""
@@ -106,67 +106,67 @@ msgstr ""
 msgid "Not now"
 msgstr ""
 
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:40
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:46
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:44
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:56
 msgid "The assistant asks"
 msgstr ""
 
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:54
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:64
 msgid "Nothing to answer"
 msgstr ""
 
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:54
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:64
 msgid "This request ran out, or ran already. Ask the assistant to try again if it still should."
 msgstr ""
 
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:62
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:72
 msgid "Not yours to answer"
 msgstr ""
 
 #. translators: %s: a user's name
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:63
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:73
 #, php-format
 msgid "The assistant asks %s, whose key or login it works with. They answer it here, logged in as themselves."
 msgstr ""
 
 #. translators: %s: what a tool does, such as "Refund order"
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:68
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:78
 #, php-format
 msgid "The assistant wants to: %s"
 msgstr ""
 
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:76
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:86
 msgid "You said no: nothing is done. The assistant is told so when it tries again."
 msgstr ""
 
 #. translators: 1: what a tool does, such as "Save settings", 2: a time of day
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:79
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:89
 #, php-format
 msgid "You said yes. Tell the assistant to go ahead: it makes the same call again, and until %2$s it may \"%1$s\" without asking. Take that back in the key's Assistant settings."
 msgstr ""
 
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:83
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:93
 msgid "You said yes. Tell the assistant to go ahead: it makes the same call again, and it runs once."
 msgstr ""
 
 #. translators: 1: how long, such as "1 hour"
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:99
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:109
 #, php-format
 msgid "Yes, and don't ask again for this tool for %1$s"
 msgstr ""
 
 #. translators: %s: a time of day
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:106
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:116
 #, php-format
 msgid "You can answer until %s."
 msgstr ""
 
 #. translators: %s: a time of day
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:107
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:117
 msgid "Yes, do it"
 msgstr ""
 
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:109
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:119
 #: src/Platform/Health/HealthStatusReport.php:83
 #: var/i18n/templates.php:17
 #: build/admin/settings.js:5
@@ -174,12 +174,12 @@ msgid "No"
 msgstr ""
 
 #. translators: %s: what a tool does, such as "Save settings"
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:116
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:126
 #, php-format
 msgid "Not asking again lets the assistant \"%s\" with any arguments, with this key only, until the time runs out; whoever holds the key could then use it unasked too. You can take it back in the key's Assistant settings."
 msgstr ""
 
-#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:129
+#: src/Assistant/Infrastructure/WordPress/Hooks/CallApprovalPage.php:139
 msgid "This request ran out, or is not yours to answer."
 msgstr ""
 
@@ -1578,63 +1578,63 @@ msgstr ""
 msgid "API keys open the shop's API only."
 msgstr ""
 
-#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:45
-#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:51
+#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:46
+#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:52
 msgid "Connect an app"
 msgstr ""
 
-#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:72
+#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:74
 msgid "This app cannot connect"
 msgstr ""
 
 #. translators: %s: a web address's host
-#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:75
+#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:77
 #, php-format
 msgid "Tell the app, at %s"
 msgstr ""
 
 #. translators: %s: an app's name
-#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:91
+#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:93
 #, php-format
 msgid "Connect %s to your shop"
 msgstr ""
 
 #. translators: %s: a web address's host
-#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:99
+#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:101
 #, php-format
 msgid "This app is identified by its address at %s: connect it only if you know that site."
 msgstr ""
 
 #. translators: %s: a web address's host
-#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:100
+#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:102
 msgid "This app registered itself and is not verified: its name is what it says it is. Connect it only if you just started connecting it yourself, in the app you mean."
 msgstr ""
 
 #. translators: 1: an app's name, 2: the site's name, 3: a user's name
-#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:106
+#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:108
 #, php-format
 msgid "%1$s asks to work in %2$s as you, %3$s: to read the shop and, if you let it, to change it. Every change it makes is in the change log."
 msgstr ""
 
-#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:119
+#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:121
 #: build/admin/integrations.js:6
 msgid "It may"
 msgstr ""
 
-#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:120
+#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:122
 msgid "Only read: orders, products, customers, reports, settings"
 msgstr ""
 
-#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:121
+#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:123
 msgid "Read and change, as you could. It asks you first before money moves, something is deleted, customers hear of it, or the shop opens or closes."
 msgstr ""
 
-#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:124
+#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:126
 #: build/admin/integrations.js:6
 msgid "Within the role"
 msgstr ""
 
-#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:124
+#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:126
 #: build/admin/customers.js:5
 #: build/admin/integrations.js:6
 #: build/admin/orders.js:2
@@ -1646,23 +1646,23 @@ msgstr ""
 msgid "— Choose —"
 msgstr ""
 
-#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:128
+#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:130
 msgid "The app can do what this role allows and you may do yourself, no more. Give it the narrowest role its work needs."
 msgstr ""
 
-#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:129
+#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:131
 msgid "You can change what it may do, or disconnect it, in Shop → Integrations."
 msgstr ""
 
-#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:132
+#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:134
 msgid "Connect"
 msgstr ""
 
-#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:133
+#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:135
 msgid "Do not connect"
 msgstr ""
 
-#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:143
+#: src/Integrations/Infrastructure/WordPress/Hooks/OAuthConsent.php:145
 msgid "Only a shop manager can connect an app."
 msgstr ""
 
@@ -2181,11 +2181,11 @@ msgstr ""
 msgid "Warehouse"
 msgstr ""
 
-#: src/Platform/Twig/ShopExtension.php:191
+#: src/Platform/Twig/ShopExtension.php:194
 msgid "incl. tax"
 msgstr ""
 
-#: src/Platform/Twig/ShopExtension.php:193
+#: src/Platform/Twig/ShopExtension.php:196
 msgid "excl. tax"
 msgstr ""
 
@@ -2559,7 +2559,7 @@ msgstr ""
 
 #: src/Reports/Infrastructure/WordPress/Admin/HomePage.php:23
 #: src/Shared/WordPress/MenuGroup.php:39
-#: src/Storefront/Infrastructure/WordPress/Blocks/BreadcrumbsBlock.php:44
+#: src/Storefront/Infrastructure/WordPress/Blocks/BreadcrumbsBlock.php:45
 #: build/admin/blocks.js:2
 #: build/admin/home.js:9
 msgid "Home"
@@ -2836,7 +2836,7 @@ msgstr ""
 msgid "An example product"
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Blocks/BreadcrumbsBlock.php:60
+#: src/Storefront/Infrastructure/WordPress/Blocks/BreadcrumbsBlock.php:61
 #: build/admin/blocks.js:2
 msgid "Breadcrumbs"
 msgstr ""
@@ -2972,15 +2972,23 @@ msgstr ""
 msgid "Not added to the cart"
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Hooks/CartFromReminder.php:66
+#: src/Storefront/Infrastructure/WordPress/Hooks/CartFromReminder.php:68
 msgid "Bring back the cart you left at checkout to this browser? Items already in your cart here stay, and the reminded ones join them. The link works once."
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Hooks/CartFromReminder.php:68
+#: src/Storefront/Infrastructure/WordPress/Hooks/CartFromReminder.php:69
+msgid "Use the coupon this link offers in your cart?"
+msgstr ""
+
+#: src/Storefront/Infrastructure/WordPress/Hooks/CartFromReminder.php:71
 msgid "Bring back my cart"
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Hooks/CartFromReminder.php:69
+#: src/Storefront/Infrastructure/WordPress/Hooks/CartFromReminder.php:71
+msgid "Use the coupon"
+msgstr ""
+
+#: src/Storefront/Infrastructure/WordPress/Hooks/CartFromReminder.php:72
 msgid "Your cart"
 msgstr ""
 
@@ -3199,11 +3207,11 @@ msgstr ""
 msgid "Please leave it at the door."
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/ProductParts.php:258
+#: src/Storefront/Infrastructure/WordPress/ProductParts.php:259
 msgid "You may also like"
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/ProductParts.php:258
+#: src/Storefront/Infrastructure/WordPress/ProductParts.php:259
 msgid "Related products"
 msgstr ""
 
@@ -7743,1583 +7751,1589 @@ msgstr ""
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1342
 #, php-format
-msgid "The style \"%s\" is taken out: a style attribute sets how its element looks, not where it stands on the page or what it loads."
+msgid "The style \"%s\" is left out: it does not draw, or points outside the picture."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1344
 #, php-format
+msgid "The style \"%s\" is taken out: a style attribute sets how its element looks, not where it stands on the page or what it loads."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:1346
+#, php-format
 msgid "The tags of a <%s> are taken out and what it holds stays: only elements known to show something stay."
 msgstr ""
 
-#: var/i18n/messages.php:1345
+#: var/i18n/messages.php:1347
 msgid "The tax could not be worked out just now. Try again in a moment."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1347
+#: var/i18n/messages.php:1349
 #, php-format
 msgid "The tax group has no rate %d."
 msgstr ""
 
-#: var/i18n/messages.php:1348
+#: var/i18n/messages.php:1350
 msgid "The terms of sale and the right of withdrawal, as the law asks of a confirmation."
 msgstr ""
 
-#: var/i18n/messages.php:1349
+#: var/i18n/messages.php:1351
 msgid "The terms of sale are not published."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1351
+#: var/i18n/messages.php:1353
 #, php-format
 msgid "The text after prices is plain text of up to %d characters."
 msgstr ""
 
-#: var/i18n/messages.php:1352
+#: var/i18n/messages.php:1354
 msgid "The total of your order changed. Review it and place the order again."
 msgstr ""
 
-#: var/i18n/messages.php:1353
+#: var/i18n/messages.php:1355
 msgid "The value you selected is not a valid choice."
 msgstr ""
 
-#: var/i18n/messages.php:1354
+#: var/i18n/messages.php:1356
 msgid "The way of paying"
 msgstr ""
 
-#: var/i18n/messages.php:1355
+#: var/i18n/messages.php:1357
 msgid "The way of shipping"
 msgstr ""
 
-#: var/i18n/messages.php:1356
+#: var/i18n/messages.php:1358
 msgid "The withdrawal"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1358
+#: var/i18n/messages.php:1360
 #, php-format
 msgid "The withdrawal period will expire after %d days from the day on which you acquire, or a third party other than the carrier and indicated by you acquires, physical possession of the goods."
 msgstr ""
 
-#: var/i18n/messages.php:1359
+#: var/i18n/messages.php:1361
 #: build/admin/gift-cards.js:3
 msgid "Their email"
 msgstr ""
 
-#: var/i18n/messages.php:1360
+#: var/i18n/messages.php:1362
 msgid "There are no downloads left for this file."
 msgstr ""
 
-#: var/i18n/messages.php:1361
-msgid "There are not that many states."
-msgstr ""
-
-#. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1363
-#, php-format
-msgid "There is already a role named \"%s\"."
+msgid "There are not that many states."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1365
 #, php-format
-msgid "There is already a shipping class \"%s\"."
+msgid "There is already a role named \"%s\"."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1367
 #, php-format
-msgid "There is no %s %d in this shop."
+msgid "There is already a shipping class \"%s\"."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1369
 #, php-format
-msgid "There is no %s %d in this shop: the record's \"%s\" is one of the shop's %ss."
+msgid "There is no %s %d in this shop."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1371
 #, php-format
-msgid "There is no attribute %d here."
+msgid "There is no %s %d in this shop: the record's \"%s\" is one of the shop's %ss."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1373
 #, php-format
-msgid "There is no attribute set %d."
+msgid "There is no attribute %d here."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1375
 #, php-format
-msgid "There is no carrier %d."
+msgid "There is no attribute set %d."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1377
 #, php-format
-msgid "There is no country with the code \"%s\"."
+msgid "There is no carrier %d."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1379
 #, php-format
-msgid "There is no customer %d in this shop."
+msgid "There is no country with the code \"%s\"."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1381
 #, php-format
-msgid "There is no customer %d."
+msgid "There is no customer %d in this shop."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1383
 #, php-format
-msgid "There is no email \"%s\"."
+msgid "There is no customer %d."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1385
 #, php-format
-msgid "There is no filter %d."
+msgid "There is no email \"%s\"."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1387
 #, php-format
-msgid "There is no form %d."
+msgid "There is no filter %d."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1389
 #, php-format
-msgid "There is no gift card %d."
+msgid "There is no form %d."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1391
 #, php-format
-msgid "There is no import %d."
+msgid "There is no gift card %d."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1393
 #, php-format
-msgid "There is no invitation %d."
+msgid "There is no import %d."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1395
 #, php-format
-msgid "There is no order column \"%s\"."
+msgid "There is no invitation %d."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1397
 #, php-format
-msgid "There is no payment %d."
+msgid "There is no order column \"%s\"."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1399
 #, php-format
-msgid "There is no payment method \"%s\"."
+msgid "There is no payment %d."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1401
 #, php-format
-msgid "There is no product %d."
+msgid "There is no payment method \"%s\"."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1403
 #, php-format
-msgid "There is no product column \"%s\"."
-msgstr ""
-
-#: var/i18n/messages.php:1404
-msgid "There is no published page where consumers withdraw from a purchase (\"Withdraw from contract here\"), which the EU asks of online shops since 19 June 2026."
+msgid "There is no product %d."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1406
+#: var/i18n/messages.php:1405
 #, php-format
-msgid "There is no return %d."
+msgid "There is no product column \"%s\"."
+msgstr ""
+
+#: var/i18n/messages.php:1406
+msgid "There is no published page where consumers withdraw from a purchase (\"Withdraw from contract here\"), which the EU asks of online shops since 19 June 2026."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1408
 #, php-format
-msgid "There is no shipment %d."
+msgid "There is no return %d."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1410
 #, php-format
-msgid "There is no shipping class %d."
+msgid "There is no shipment %d."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1412
 #, php-format
-msgid "There is no shipping method \"%s\"; is its add-on active?"
+msgid "There is no shipping class %d."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1414
 #, php-format
-msgid "There is no stockroom %d."
-msgstr ""
-
-#: var/i18n/messages.php:1415
-msgid "There is no such cart: it was ordered, cancelled, or ran out."
-msgstr ""
-
-#: var/i18n/messages.php:1416
-msgid "There is no such customer."
-msgstr ""
-
-#: var/i18n/messages.php:1417
-msgid "There is no such invoice."
-msgstr ""
-
-#: var/i18n/messages.php:1418
-msgid "There is no such key."
-msgstr ""
-
-#: var/i18n/messages.php:1419
-msgid "There is no such note about the customer."
-msgstr ""
-
-#: var/i18n/messages.php:1420
-msgid "There is no such order."
-msgstr ""
-
-#: var/i18n/messages.php:1421
-msgid "There is no such payment."
-msgstr ""
-
-#: var/i18n/messages.php:1422
-msgid "There is no such saved address."
-msgstr ""
-
-#: var/i18n/messages.php:1423
-msgid "There is no such staff role to change."
-msgstr ""
-
-#: var/i18n/messages.php:1424
-msgid "There is no such webhook."
+msgid "There is no shipping method \"%s\"; is its add-on active?"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1426
+#: var/i18n/messages.php:1416
 #, php-format
-msgid "There is no tax group %d."
+msgid "There is no stockroom %d."
+msgstr ""
+
+#: var/i18n/messages.php:1417
+msgid "There is no such cart: it was ordered, cancelled, or ran out."
+msgstr ""
+
+#: var/i18n/messages.php:1418
+msgid "There is no such customer."
+msgstr ""
+
+#: var/i18n/messages.php:1419
+msgid "There is no such invoice."
+msgstr ""
+
+#: var/i18n/messages.php:1420
+msgid "There is no such key."
+msgstr ""
+
+#: var/i18n/messages.php:1421
+msgid "There is no such note about the customer."
+msgstr ""
+
+#: var/i18n/messages.php:1422
+msgid "There is no such order."
+msgstr ""
+
+#: var/i18n/messages.php:1423
+msgid "There is no such payment."
+msgstr ""
+
+#: var/i18n/messages.php:1424
+msgid "There is no such saved address."
+msgstr ""
+
+#: var/i18n/messages.php:1425
+msgid "There is no such staff role to change."
+msgstr ""
+
+#: var/i18n/messages.php:1426
+msgid "There is no such webhook."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1428
 #, php-format
-msgid "There is no tax service \"%s\": its add-on may be off."
+msgid "There is no tax group %d."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1430
 #, php-format
-msgid "There is no variation %d."
+msgid "There is no tax service \"%s\": its add-on may be off."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1432
 #, php-format
-msgid "There is no word \"%s\" to translate."
+msgid "There is no variation %d."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1434
 #, php-format
-msgid "There is nothing with the id %d to translate."
+msgid "There is no word \"%s\" to translate."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1436
 #, php-format
-msgid "These items are at or below the stock you want to hear of. New since the last email: %s"
+msgid "There is nothing with the id %d to translate."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1438
 #, php-format
+msgid "These items are at or below the stock you want to hear of. New since the last email: %s"
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:1440
+#, php-format
 msgid "These terms apply to every order placed in this online shop with %1$s, %2$s."
 msgstr ""
 
-#: var/i18n/messages.php:1439
+#: var/i18n/messages.php:1441
 msgid "This API key only reads."
 msgstr ""
 
-#: var/i18n/messages.php:1440
+#: var/i18n/messages.php:1442
 msgid "This PDF cannot be read."
 msgstr ""
 
-#: var/i18n/messages.php:1441
+#: var/i18n/messages.php:1443
 msgid "This PDF has scripts, actions, attachments, media, forms or encryption; send one without."
 msgstr ""
 
-#: var/i18n/messages.php:1442
+#: var/i18n/messages.php:1444
 msgid "This PDF has scripts, links, actions, attachments, media, forms or encryption; send one without."
 msgstr ""
 
-#: var/i18n/messages.php:1443
+#: var/i18n/messages.php:1445
 msgid "This PDF is too complex to check; send a simpler one."
 msgstr ""
 
-#: var/i18n/messages.php:1444
+#: var/i18n/messages.php:1446
 msgid "This PDF uses an encoding the shop cannot check; save it again as a standard PDF."
 msgstr ""
 
-#: var/i18n/messages.php:1445
+#: var/i18n/messages.php:1447
 msgid "This URL is missing a top-level domain."
 msgstr ""
 
-#: var/i18n/messages.php:1446
+#: var/i18n/messages.php:1448
 msgid "This address sends a visitor on; it has no answer for a caller who is logged in."
 msgstr ""
 
-#: var/i18n/messages.php:1447
+#: var/i18n/messages.php:1449
 msgid "This answer is not one of the choices."
 msgstr ""
 
-#: var/i18n/messages.php:1448
+#: var/i18n/messages.php:1450
 msgid "This answer is not valid text."
 msgstr ""
 
-#: var/i18n/messages.php:1449
+#: var/i18n/messages.php:1451
 msgid "This answer is not valid."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1451
+#: var/i18n/messages.php:1453
 #, php-format
 msgid "This code cannot be combined with %s."
 msgstr ""
 
-#: var/i18n/messages.php:1452
+#: var/i18n/messages.php:1454
 msgid "This code cannot be used together with your other codes."
 msgstr ""
 
-#: var/i18n/messages.php:1453
+#: var/i18n/messages.php:1455
 msgid "This code does not apply to the items in your cart."
 msgstr ""
 
-#: var/i18n/messages.php:1454
+#: var/i18n/messages.php:1456
 msgid "This code has been used up."
 msgstr ""
 
-#: var/i18n/messages.php:1455
+#: var/i18n/messages.php:1457
 msgid "This code has expired."
 msgstr ""
 
-#: var/i18n/messages.php:1456
+#: var/i18n/messages.php:1458
 msgid "This code is for a first order only."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1458
+#: var/i18n/messages.php:1460
 #, php-format
 msgid "This code is for orders of up to %1$s %2$s."
 msgstr ""
 
-#: var/i18n/messages.php:1459
+#: var/i18n/messages.php:1461
 msgid "This code is not valid for your country."
 msgstr ""
 
-#: var/i18n/messages.php:1460
+#: var/i18n/messages.php:1462
 msgid "This code is not valid yet."
 msgstr ""
 
-#: var/i18n/messages.php:1461
-msgid "This code is not valid."
-msgstr ""
-
-#. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1463
-#, php-format
-msgid "This code needs %1$d of the items it applies to: %2$d to buy and %3$d it gives."
+msgid "This code is not valid."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1465
 #, php-format
-msgid "This code needs an order of at least %1$s %2$s."
+msgid "This code needs %1$d of the items it applies to: %2$d to buy and %3$d it gives."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1467
 #, php-format
-msgid "This code needs at least %d of the items it applies to."
+msgid "This code needs an order of at least %1$s %2$s."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1469
+#, php-format
+msgid "This code needs at least %d of the items it applies to."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:1471
 msgid "This collection should contain exactly {{ limit }} element."
 msgid_plural "This collection should contain exactly {{ limit }} elements."
 msgstr[0] ""
 msgstr[1] ""
 
-#: var/i18n/messages.php:1470
+#: var/i18n/messages.php:1472
 msgid "This collection should contain only unique elements."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1472
+#: var/i18n/messages.php:1474
 msgid "This collection should contain {{ limit }} element or less."
 msgid_plural "This collection should contain {{ limit }} elements or less."
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1474
+#: var/i18n/messages.php:1476
 msgid "This collection should contain {{ limit }} element or more."
 msgid_plural "This collection should contain {{ limit }} elements or more."
 msgstr[0] ""
 msgstr[1] ""
 
-#: var/i18n/messages.php:1475
+#: var/i18n/messages.php:1477
 msgid "This confirms the withdrawal you sent us. Keep it: it says what you declared and when."
 msgstr ""
 
-#: var/i18n/messages.php:1476
+#: var/i18n/messages.php:1478
 msgid "This download link does not work."
 msgstr ""
 
-#: var/i18n/messages.php:1477
+#: var/i18n/messages.php:1479
 msgid "This email asked to hear of enough items today."
 msgstr ""
 
-#: var/i18n/messages.php:1478
+#: var/i18n/messages.php:1480
 msgid "This email has an account already."
 msgstr ""
 
-#: var/i18n/messages.php:1479
-msgid "This email has an account: log in instead."
-msgstr ""
-
-#. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1481
-#, php-format
-msgid "This email has no part \"%s\"."
+msgid "This email has an account: log in instead."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1483
 #, php-format
+msgid "This email has no part \"%s\"."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:1485
+#, php-format
 msgid "This email has no value {%s}."
 msgstr ""
 
-#: var/i18n/messages.php:1484
+#: var/i18n/messages.php:1486
 msgid "This field is missing."
 msgstr ""
 
-#: var/i18n/messages.php:1485
+#: var/i18n/messages.php:1487
 msgid "This field is not expected."
 msgstr ""
 
-#: var/i18n/messages.php:1486
+#: var/i18n/messages.php:1488
 msgid "This field is required."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1488
+#: var/i18n/messages.php:1490
 #, php-format
 msgid "This field takes %s files."
 msgstr ""
 
-#: var/i18n/messages.php:1489
+#: var/i18n/messages.php:1491
 msgid "This field was not expected."
 msgstr ""
 
-#: var/i18n/messages.php:1490
+#: var/i18n/messages.php:1492
 msgid "This file belongs to another order; send it again."
 msgstr ""
 
-#: var/i18n/messages.php:1491
+#: var/i18n/messages.php:1493
 msgid "This file is no longer here; send it again."
 msgstr ""
 
-#: var/i18n/messages.php:1492
+#: var/i18n/messages.php:1494
 msgid "This file is not one this field takes; send another."
 msgstr ""
 
-#: var/i18n/messages.php:1493
+#: var/i18n/messages.php:1495
 msgid "This gift card has been used up."
 msgstr ""
 
-#: var/i18n/messages.php:1494
+#: var/i18n/messages.php:1496
 msgid "This gift card has expired."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1496
+#: var/i18n/messages.php:1498
 #, php-format
 msgid "This gift card is in %1$s and cannot pay for an order in %2$s."
 msgstr ""
 
-#: var/i18n/messages.php:1497
+#: var/i18n/messages.php:1499
 msgid "This gift card is not valid."
 msgstr ""
 
-#: var/i18n/messages.php:1498
+#: var/i18n/messages.php:1500
 msgid "This import has started already."
 msgstr ""
 
-#: var/i18n/messages.php:1499
+#: var/i18n/messages.php:1501
 msgid "This item comes with others in your cart: remove those instead."
 msgstr ""
 
-#: var/i18n/messages.php:1500
+#: var/i18n/messages.php:1502
 msgid "This link does not work any more. Sign up again for a new one."
 msgstr ""
 
-#: var/i18n/messages.php:1501
+#: var/i18n/messages.php:1503
 msgid "This link does not work any more: ask for a new one on the withdrawal page."
 msgstr ""
 
-#: var/i18n/messages.php:1502
+#: var/i18n/messages.php:1504
 #: var/i18n/templates.php:633
 msgid "This link does not work any more: place the order again for a new one."
 msgstr ""
 
-#: var/i18n/messages.php:1503
+#: var/i18n/messages.php:1505
 msgid "This link to your order has expired. We can email you a new one."
 msgstr ""
 
-#: var/i18n/messages.php:1504
+#: var/i18n/messages.php:1506
 msgid "This order cannot be paid now."
 msgstr ""
 
-#: var/i18n/messages.php:1505
+#: var/i18n/messages.php:1507
 msgid "This order cannot be returned now."
 msgstr ""
 
-#: var/i18n/messages.php:1506
+#: var/i18n/messages.php:1508
 msgid "This order is already being placed. Wait a moment, then look at your email or your account."
 msgstr ""
 
-#: var/i18n/messages.php:1507
+#: var/i18n/messages.php:1509
 msgid "This order is being paid right now. Wait a moment, then look at it again."
 msgstr ""
 
-#: var/i18n/messages.php:1508
+#: var/i18n/messages.php:1510
 msgid "This order is closed: there is nothing to withdraw from."
 msgstr ""
 
-#: var/i18n/messages.php:1509
+#: var/i18n/messages.php:1511
 msgid "This order offers no such action."
 msgstr ""
 
-#: var/i18n/messages.php:1510
+#: var/i18n/messages.php:1512
 msgid "This order ships nothing, so it has no shipping address."
 msgstr ""
 
-#: var/i18n/messages.php:1511
+#: var/i18n/messages.php:1513
 msgid "This order ships, so it needs a shipping address."
 msgstr ""
 
-#: var/i18n/messages.php:1512
+#: var/i18n/messages.php:1514
 msgid "This page was open for too long. Open the link in your email again."
 msgstr ""
 
-#: var/i18n/messages.php:1513
+#: var/i18n/messages.php:1515
 msgid "This payment method cannot give money back; record a refund made outside the shop."
 msgstr ""
 
-#: var/i18n/messages.php:1514
+#: var/i18n/messages.php:1516
 msgid "This payment paid the order: give its money back with a refund of the order."
 msgstr ""
 
-#: var/i18n/messages.php:1515
+#: var/i18n/messages.php:1517
 msgid "This picture cannot be read."
 msgstr ""
 
-#: var/i18n/messages.php:1516
+#: var/i18n/messages.php:1518
 msgid "This product asks for no such file."
 msgstr ""
 
-#: var/i18n/messages.php:1517
+#: var/i18n/messages.php:1519
 msgid "This product takes no reviews."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1519
+#: var/i18n/messages.php:1521
 #, php-format
 msgid "This refund was sent to %1$s more than a day ago, and %1$s cannot be asked whether it made it: sent again, it could be paid twice. Look at the payment at %1$s; if the money went back, record it on the order as refunded outside the shop. Then give this refund up."
 msgstr ""
 
-#: var/i18n/messages.php:1520
+#: var/i18n/messages.php:1522
 msgid "This request came from another site."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1522
+#: var/i18n/messages.php:1524
 msgid "This value does not match the expected {{ charset }} charset."
 msgstr ""
 
-#: var/i18n/messages.php:1523
+#: var/i18n/messages.php:1525
 msgid "This value is not a valid CSS color."
 msgstr ""
 
-#: var/i18n/messages.php:1524
+#: var/i18n/messages.php:1526
 msgid "This value is not a valid URL."
 msgstr ""
 
-#: var/i18n/messages.php:1525
+#: var/i18n/messages.php:1527
 msgid "This value is not a valid date."
 msgstr ""
 
-#: var/i18n/messages.php:1526
+#: var/i18n/messages.php:1528
 msgid "This value is not a valid datetime."
 msgstr ""
 
-#: var/i18n/messages.php:1527
+#: var/i18n/messages.php:1529
 msgid "This value is not a valid email address."
 msgstr ""
 
-#: var/i18n/messages.php:1528
+#: var/i18n/messages.php:1530
 msgid "This value is not valid."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1530
+#: var/i18n/messages.php:1532
 msgid "This value is too long. It should have {{ limit }} character or less."
 msgid_plural "This value is too long. It should have {{ limit }} characters or less."
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1532
+#: var/i18n/messages.php:1534
 msgid "This value is too short. It should have {{ limit }} character or more."
 msgid_plural "This value is too short. It should have {{ limit }} characters or more."
 msgstr[0] ""
 msgstr[1] ""
 
-#: var/i18n/messages.php:1533
+#: var/i18n/messages.php:1535
 msgid "This value should be a valid number."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1535
+#: var/i18n/messages.php:1537
 msgid "This value should be between {{ min }} and {{ max }}."
 msgstr ""
 
-#: var/i18n/messages.php:1536
+#: var/i18n/messages.php:1538
 msgid "This value should be either positive or zero."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1538
+#: var/i18n/messages.php:1540
 #, php-format
 msgid "This value should be of type %s."
 msgstr ""
 
-#: var/i18n/messages.php:1539
+#: var/i18n/messages.php:1541
 msgid "This value should be positive."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1541
+#: var/i18n/messages.php:1543
 msgid "This value should be {{ limit }} or less."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1543
+#: var/i18n/messages.php:1545
 msgid "This value should be {{ limit }} or more."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1545
+#: var/i18n/messages.php:1547
 msgid "This value should have exactly {{ limit }} character."
 msgid_plural "This value should have exactly {{ limit }} characters."
 msgstr[0] ""
 msgstr[1] ""
 
-#: var/i18n/messages.php:1546
+#: var/i18n/messages.php:1548
 msgid "This value should not be blank."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1548
+#: var/i18n/messages.php:1550
 msgid "This value should not be equal to {{ compared_value }}."
 msgstr ""
 
-#: var/i18n/messages.php:1549
+#: var/i18n/messages.php:1551
 msgid "This way to pay is no longer offered. Choose another."
 msgstr ""
 
-#: var/i18n/messages.php:1550
+#: var/i18n/messages.php:1552
 msgid "Tick at least one thing the role may do."
 msgstr ""
 
-#: var/i18n/messages.php:1551
-msgid "Tick this to go on."
-msgstr ""
-
-#. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1553
-#, php-format
-msgid "To %s:"
+msgid "Tick this to go on."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1555
 #, php-format
-msgid "To exercise the right of withdrawal, you must inform us (%s) of your decision to withdraw from this contract by an unequivocal statement (e.g. a letter sent by post or email). You may use the model withdrawal form below, but it is not obligatory."
-msgstr ""
-
-#: var/i18n/messages.php:1556
-msgid "To meet the withdrawal deadline, it is sufficient for you to send your communication concerning your exercise of the right of withdrawal before the withdrawal period has expired."
-msgstr ""
-
-#: var/i18n/messages.php:1557
-msgid "Too many orders wait for a payment like this one. Choose another way to pay, or pay for the orders that wait first."
+msgid "To %s:"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1559
+#: var/i18n/messages.php:1557
 #, php-format
-msgid "Too many orders wait for a payment like this one. To order this way, confirm your email: we sent a link to %s. Follow it, on any device, then place the order again here; or choose another way to pay."
+msgid "To exercise the right of withdrawal, you must inform us (%s) of your decision to withdraw from this contract by an unequivocal statement (e.g. a letter sent by post or email). You may use the model withdrawal form below, but it is not obligatory."
+msgstr ""
+
+#: var/i18n/messages.php:1558
+msgid "To meet the withdrawal deadline, it is sufficient for you to send your communication concerning your exercise of the right of withdrawal before the withdrawal period has expired."
+msgstr ""
+
+#: var/i18n/messages.php:1559
+msgid "Too many orders wait for a payment like this one. Choose another way to pay, or pay for the orders that wait first."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1561
 #, php-format
-msgid "Two choices of \"%s\" have the same value."
+msgid "Too many orders wait for a payment like this one. To order this way, confirm your email: we sent a link to %s. Follow it, on any device, then place the order again here; or choose another way to pay."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1563
 #, php-format
-msgid "Two fields have the key \"%s\"."
-msgstr ""
-
-#: var/i18n/messages.php:1564
-msgid "Two tiers start at the same quantity."
-msgstr ""
-
-#: var/i18n/messages.php:1565
-msgid "Unpaid orders are cancelled after 1 to 365 days, or never."
+msgid "Two choices of \"%s\" have the same value."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1567
+#: var/i18n/messages.php:1565
 #, php-format
-msgid "Up to %d characters."
+msgid "Two fields have the key \"%s\"."
+msgstr ""
+
+#: var/i18n/messages.php:1566
+msgid "Two tiers start at the same quantity."
+msgstr ""
+
+#: var/i18n/messages.php:1567
+msgid "Unpaid orders are cancelled after 1 to 365 days, or never."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1569
 #, php-format
+msgid "Up to %d characters."
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:1571
+#, php-format
 msgid "Up to %d fields of the products show under an order's items, each one an extension gives."
 msgstr ""
 
-#: var/i18n/messages.php:1570
+#: var/i18n/messages.php:1572
 msgid "Use a number from 0 to 999.9999 with up to four decimals, such as 7.25."
 msgstr ""
 
-#: var/i18n/messages.php:1571
+#: var/i18n/messages.php:1573
 msgid "Use a number of zero or more with up to four decimals."
 msgstr ""
 
-#: var/i18n/messages.php:1572
+#: var/i18n/messages.php:1574
 msgid "Use a path such as /orillacart-files/."
 msgstr ""
 
-#: var/i18n/messages.php:1573
+#: var/i18n/messages.php:1575
 msgid "Use a percentage from 0 to 100 with up to four decimals."
 msgstr ""
 
-#: var/i18n/messages.php:1574
+#: var/i18n/messages.php:1576
 msgid "Use a rate such as 1.08, with up to eight decimals."
 msgstr ""
 
-#: var/i18n/messages.php:1575
+#: var/i18n/messages.php:1577
 msgid "Use a state code, such as TX."
 msgstr ""
 
-#: var/i18n/messages.php:1576
+#: var/i18n/messages.php:1578
 msgid "Use a three-letter currency code such as EUR."
 msgstr ""
 
-#: var/i18n/messages.php:1577
+#: var/i18n/messages.php:1579
 msgid "Use a three-letter currency code such as USD."
 msgstr ""
 
-#: var/i18n/messages.php:1578
+#: var/i18n/messages.php:1580
 msgid "Use a time of day such as 09:00."
 msgstr ""
 
-#: var/i18n/messages.php:1579
+#: var/i18n/messages.php:1581
 msgid "Use a time of day such as 12:00."
 msgstr ""
 
-#: var/i18n/messages.php:1580
+#: var/i18n/messages.php:1582
 msgid "Use a time of day such as 14:00."
 msgstr ""
 
-#: var/i18n/messages.php:1581
+#: var/i18n/messages.php:1583
 msgid "Use a two-letter country code such as DE."
 msgstr ""
 
-#: var/i18n/messages.php:1582
+#: var/i18n/messages.php:1584
 msgid "Use an amount of zero or more with up to four decimals."
 msgstr ""
 
-#: var/i18n/messages.php:1583
+#: var/i18n/messages.php:1585
 msgid "Use an amount such as 10000."
 msgstr ""
 
-#: var/i18n/messages.php:1584
+#: var/i18n/messages.php:1586
 msgid "Use an amount such as 150."
 msgstr ""
 
-#: var/i18n/messages.php:1585
+#: var/i18n/messages.php:1587
 msgid "Use an amount such as 20, or -5 to take off."
 msgstr ""
 
-#: var/i18n/messages.php:1586
+#: var/i18n/messages.php:1588
 msgid "Use an amount with up to four decimals, such as 19.90."
 msgstr ""
 
-#: var/i18n/messages.php:1587
+#: var/i18n/messages.php:1589
 msgid "Use an amount with up to four decimals, such as 50."
 msgstr ""
 
-#: var/i18n/messages.php:1588
+#: var/i18n/messages.php:1590
 msgid "Use digits, spaces and + ( ) - . / only."
 msgstr ""
 
-#: var/i18n/messages.php:1589
+#: var/i18n/messages.php:1591
 msgid "Use lowercase letters, digits and dashes, up to 40."
 msgstr ""
 
-#: var/i18n/messages.php:1590
+#: var/i18n/messages.php:1592
 msgid "Use plain text."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1592
+#: var/i18n/messages.php:1594
 #, php-format
 msgid "Use the code %1$s at checkout. %2$s The button below puts it in your cart."
 msgstr ""
 
-#: var/i18n/messages.php:1593
+#: var/i18n/messages.php:1595
 msgid "Use the number as the tax office gave it."
 msgstr ""
 
-#: var/i18n/messages.php:1594
+#: var/i18n/messages.php:1596
 msgid "Use the state code, such as CA."
 msgstr ""
 
-#: var/i18n/messages.php:1595
+#: var/i18n/messages.php:1597
 msgid "Use up to 20 letters, digits, dots, dashes, slashes or underscores."
 msgstr ""
 
-#: var/i18n/messages.php:1596
+#: var/i18n/messages.php:1598
 msgid "Use up to 40 letters, digits, dots, dashes or underscores."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1598
+#: var/i18n/messages.php:1600
 #, php-format
 msgid "Variation %1$d is not one of product %2$d."
 msgstr ""
 
-#: var/i18n/messages.php:1599
+#: var/i18n/messages.php:1601
 msgid "Visitors see \"Opening soon\" until you open the shop; you see the real shop, to try it."
 msgstr ""
 
-#: var/i18n/messages.php:1600
+#: var/i18n/messages.php:1602
 msgid "We are keeping your order for you. As soon as your payment arrives, we start on it."
 msgstr ""
 
-#: var/i18n/messages.php:1601
+#: var/i18n/messages.php:1603
 msgid "We deliver to the countries checkout offers. The delivery time shows on each product, or at checkout."
 msgstr ""
 
-#: var/i18n/messages.php:1602
+#: var/i18n/messages.php:1604
 msgid "We did not have all of your order in stock. These items are on backorder; we send them as soon as they arrive:"
 msgstr ""
 
-#: var/i18n/messages.php:1603
+#: var/i18n/messages.php:1605
 msgid "We have sent your order."
 msgstr ""
 
-#: var/i18n/messages.php:1604
+#: var/i18n/messages.php:1606
 msgid "We have your order and will start on it as soon as your payment arrives."
 msgstr ""
 
-#: var/i18n/messages.php:1605
+#: var/i18n/messages.php:1607
 msgid "We may withhold reimbursement until we have received the goods back or you have supplied evidence of having sent back the goods, whichever is the earliest."
 msgstr ""
 
-#: var/i18n/messages.php:1606
+#: var/i18n/messages.php:1608
 #: build/storefront/storefront.js:14
 msgid "We received your withdrawal"
 msgstr ""
 
-#: var/i18n/messages.php:1607
+#: var/i18n/messages.php:1609
 msgid "We refund you within 14 days of today, once the goods are back with us or you show they are on their way. Send them back within 14 days."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1609
+#: var/i18n/messages.php:1611
 #, php-format
 msgid "Welcome, %s"
 msgstr ""
 
-#: var/i18n/messages.php:1610
+#: var/i18n/messages.php:1612
 msgid "What extensions and plugins add to an order’s emails."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1612
+#: var/i18n/messages.php:1614
 #, php-format
 msgid "What is left on %s changed. Review your order and place it again."
 msgstr ""
 
-#: var/i18n/messages.php:1613
+#: var/i18n/messages.php:1615
 msgid "What it comes to"
 msgstr ""
 
-#: var/i18n/messages.php:1614
+#: var/i18n/messages.php:1616
 msgid "What needs attention"
 msgstr ""
 
-#: var/i18n/messages.php:1615
+#: var/i18n/messages.php:1617
 msgid "What of the order was not in stock, and how many."
 msgstr ""
 
-#: var/i18n/messages.php:1616
+#: var/i18n/messages.php:1618
 msgid "What the card is worth"
 msgstr ""
 
-#: var/i18n/messages.php:1617
+#: var/i18n/messages.php:1619
 msgid "What the cart comes to"
 msgstr ""
 
-#: var/i18n/messages.php:1618
+#: var/i18n/messages.php:1620
 msgid "What the coupon gives"
 msgstr ""
 
-#: var/i18n/messages.php:1619
+#: var/i18n/messages.php:1621
 msgid "What the customer answered to the shop’s and the extensions’ questions at checkout."
 msgstr ""
 
-#: var/i18n/messages.php:1620
+#: var/i18n/messages.php:1622
 msgid "What the customer left in the cart, and its subtotal."
 msgstr ""
 
-#: var/i18n/messages.php:1621
+#: var/i18n/messages.php:1623
 msgid "What was declared, by whom, when, and the items."
 msgstr ""
 
-#: var/i18n/messages.php:1622
+#: var/i18n/messages.php:1624
 msgid "What was ordered, the discounts, shipping, tax and total."
 msgstr ""
 
-#: var/i18n/messages.php:1623
+#: var/i18n/messages.php:1625
 msgid "When it was asked for"
 msgstr ""
 
-#: var/i18n/messages.php:1624
+#: var/i18n/messages.php:1626
 msgid "When it was placed"
 msgstr ""
 
-#: var/i18n/messages.php:1625
+#: var/i18n/messages.php:1627
 msgid "Where a new password is set"
 msgstr ""
 
-#: var/i18n/messages.php:1626
+#: var/i18n/messages.php:1628
 msgid "Where it ships is required: an address with its country."
 msgstr ""
 
-#: var/i18n/messages.php:1627
+#: var/i18n/messages.php:1629
 msgid "Where the account is made"
 msgstr ""
 
-#: var/i18n/messages.php:1628
+#: var/i18n/messages.php:1630
 msgid "Where the customer collects it"
 msgstr ""
 
-#: var/i18n/messages.php:1629
+#: var/i18n/messages.php:1631
 msgid "Where the customer logs in"
 msgstr ""
 
-#: var/i18n/messages.php:1630
+#: var/i18n/messages.php:1632
 msgid "Where the email is confirmed"
 msgstr ""
 
-#: var/i18n/messages.php:1631
+#: var/i18n/messages.php:1633
 msgid "Where the order is paid"
 msgstr ""
 
-#: var/i18n/messages.php:1632
+#: var/i18n/messages.php:1634
 msgid "Where the sign-up is confirmed"
 msgstr ""
 
-#: var/i18n/messages.php:1633
+#: var/i18n/messages.php:1635
 msgid "Where the withdrawal is made"
 msgstr ""
 
-#: var/i18n/messages.php:1634
+#: var/i18n/messages.php:1636
 msgid "Whether the order is paid, in words"
 msgstr ""
 
-#: var/i18n/messages.php:1635
+#: var/i18n/messages.php:1637
 msgid "Whether you may withdraw from the contract depends on the law of your country."
 msgstr ""
 
-#: var/i18n/messages.php:1636
+#: var/i18n/messages.php:1638
 msgid "Which items the refund is for, and how many."
 msgstr ""
 
-#: var/i18n/messages.php:1637
+#: var/i18n/messages.php:1639
 msgid "Who it is for"
 msgstr ""
 
-#: var/i18n/messages.php:1638
+#: var/i18n/messages.php:1640
 msgid "Why it was not approved"
 msgstr ""
 
-#: var/i18n/messages.php:1639
+#: var/i18n/messages.php:1641
 msgid "Withdraw from the order"
 msgstr ""
 
-#: var/i18n/messages.php:1640
+#: var/i18n/messages.php:1642
 msgid "Withdraw from your order"
 msgstr ""
 
-#: var/i18n/messages.php:1641
+#: var/i18n/messages.php:1643
 #: build/admin/emails.js:8
 #: build/admin/emails.js:9
 msgid "Words at the foot"
 msgstr ""
 
-#: var/i18n/messages.php:1642
+#: var/i18n/messages.php:1644
 msgid "Would you rather pay another way?"
 msgstr ""
 
-#: var/i18n/messages.php:1643
+#: var/i18n/messages.php:1645
 msgid "Write the phone number with its digits, spaces, brackets, dots, dashes and a leading +."
 msgstr ""
 
-#: var/i18n/messages.php:1644
+#: var/i18n/messages.php:1646
 msgid "XRechnung needs a phone number for the seller."
 msgstr ""
 
-#: var/i18n/messages.php:1645
+#: var/i18n/messages.php:1647
 msgid "You are logged in already."
 msgstr ""
 
-#: var/i18n/messages.php:1646
+#: var/i18n/messages.php:1648
 msgid "You are only liable for any diminished value of the goods resulting from the handling other than what is necessary to establish the nature, characteristics and functioning of the goods."
 msgstr ""
 
-#: var/i18n/messages.php:1647
+#: var/i18n/messages.php:1649
 msgid "You are reviewing too quickly. Wait a moment and try again."
 msgstr ""
 
-#: var/i18n/messages.php:1648
+#: var/i18n/messages.php:1650
 msgid "You asked us at checkout to remind you of your cart. This is the only reminder we send for it."
 msgstr ""
 
-#: var/i18n/messages.php:1649
+#: var/i18n/messages.php:1651
 msgid "You asked us to tell you once. We have forgotten your email for it now."
 msgstr ""
 
-#: var/i18n/messages.php:1650
+#: var/i18n/messages.php:1652
 msgid "You have already used this code."
 msgstr ""
 
-#: var/i18n/messages.php:1651
+#: var/i18n/messages.php:1653
 msgid "You have an account already"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1653
+#: var/i18n/messages.php:1655
 #, php-format
 msgid "You have the right to withdraw from this contract within %d days without giving any reason."
 msgstr ""
 
-#: var/i18n/messages.php:1654
+#: var/i18n/messages.php:1656
 msgid "You left some things in your cart. We kept it for you, so you can pick up where you left off."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1656
+#: var/i18n/messages.php:1658
 msgid "You must select at least {{ limit }} choice."
 msgid_plural "You must select at least {{ limit }} choices."
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1658
+#: var/i18n/messages.php:1660
 msgid "You must select at most {{ limit }} choice."
 msgid_plural "You must select at most {{ limit }} choices."
 msgstr[0] ""
 msgstr[1] ""
 
-#: var/i18n/messages.php:1659
+#: var/i18n/messages.php:1661
 msgid "You pay in one of the ways checkout offers. Where you pay in advance, we ship once the payment has reached us."
 msgstr ""
 
-#: var/i18n/messages.php:1660
+#: var/i18n/messages.php:1662
 msgid "You reviewed this product already."
 msgstr ""
 
-#: var/i18n/messages.php:1661
+#: var/i18n/messages.php:1663
 msgid "You shall send back the goods or hand them over to us without undue delay and in any event not later than 14 days from the day on which you communicate your withdrawal from this contract to us. The deadline is met if you send back the goods before the period of 14 days has expired."
 msgstr ""
 
-#: var/i18n/messages.php:1662
+#: var/i18n/messages.php:1664
 msgid "You will have to bear the direct cost of returning the goods."
 msgstr ""
 
-#: var/i18n/messages.php:1663
+#: var/i18n/messages.php:1665
 msgid "You wrote this review already."
 msgstr ""
 
-#: var/i18n/messages.php:1664
+#: var/i18n/messages.php:1666
 msgid "Your account is ready. In it you follow your orders, download what you bought and keep your addresses for next time."
 msgstr ""
 
-#: var/i18n/messages.php:1665
+#: var/i18n/messages.php:1667
 msgid "Your cart is waiting for you"
 msgstr ""
 
-#: var/i18n/messages.php:1666
+#: var/i18n/messages.php:1668
 msgid "Your cart now also holds what you had left in it before. Look it over, then order."
 msgstr ""
 
-#: var/i18n/messages.php:1667
+#: var/i18n/messages.php:1669
 msgid "Your certificate is approved"
 msgstr ""
 
-#: var/i18n/messages.php:1668
+#: var/i18n/messages.php:1670
 msgid "Your certificate runs out soon"
 msgstr ""
 
-#: var/i18n/messages.php:1669
+#: var/i18n/messages.php:1671
 msgid "Your certificate was not approved"
 msgstr ""
 
-#: var/i18n/messages.php:1670
+#: var/i18n/messages.php:1672
 #: var/i18n/templates.php:287
 msgid "Your order"
 msgstr ""
 
-#: var/i18n/messages.php:1671
+#: var/i18n/messages.php:1673
 msgid "Your order is complete"
 msgstr ""
 
-#: var/i18n/messages.php:1672
+#: var/i18n/messages.php:1674
 msgid "Your order is confirmed"
 msgstr ""
 
-#: var/i18n/messages.php:1673
+#: var/i18n/messages.php:1675
 msgid "Your order is on its way"
 msgstr ""
 
-#: var/i18n/messages.php:1674
+#: var/i18n/messages.php:1676
 msgid "Your order is ready to collect"
 msgstr ""
 
-#: var/i18n/messages.php:1675
+#: var/i18n/messages.php:1677
 msgid "Your order waits for you at:"
 msgstr ""
 
-#: var/i18n/messages.php:1676
+#: var/i18n/messages.php:1678
 msgid "Your order waits for your payment"
 msgstr ""
 
-#: var/i18n/messages.php:1677
+#: var/i18n/messages.php:1679
 msgid "Your order was cancelled"
 msgstr ""
 
-#: var/i18n/messages.php:1678
+#: var/i18n/messages.php:1680
 msgid "Your order was cancelled. If you did not expect this, please reply to this email."
 msgstr ""
 
-#: var/i18n/messages.php:1679
+#: var/i18n/messages.php:1681
 msgid "Your order was refunded"
 msgstr ""
 
-#: var/i18n/messages.php:1680
+#: var/i18n/messages.php:1682
 msgid "Your order, or part of it, has a shipment. From here you can follow it on its way to you."
 msgstr ""
 
-#: var/i18n/messages.php:1681
-msgid "Your payment did not go through"
-msgstr ""
-
-#. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1683
-#, php-format
-msgid "Your return of %1$s is approved. %2$s"
+msgid "Your payment did not go through"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1685
 #, php-format
-msgid "Your return of %1$s is refused: %2$s"
-msgstr ""
-
-#: var/i18n/messages.php:1686
-msgid "Your shipment is on its way"
-msgstr ""
-
-#: var/i18n/messages.php:1687
-msgid "Your user has no email address to send the test to."
-msgstr ""
-
-#: var/i18n/messages.php:1688
-msgid "Zero rate"
+msgid "Your return of %1$s is approved. %2$s"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1690
+#: var/i18n/messages.php:1687
 #, php-format
-msgid "[%1$s] %2$s is back in stock"
+msgid "Your return of %1$s is refused: %2$s"
+msgstr ""
+
+#: var/i18n/messages.php:1688
+msgid "Your shipment is on its way"
+msgstr ""
+
+#: var/i18n/messages.php:1689
+msgid "Your user has no email address to send the test to."
+msgstr ""
+
+#: var/i18n/messages.php:1690
+msgid "Zero rate"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1692
 #, php-format
-msgid "[%1$s] A gift card worth %2$s"
+msgid "[%1$s] %2$s is back in stock"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1694
 #, php-format
-msgid "[%1$s] A note about your order #%2$s"
+msgid "[%1$s] A gift card worth %2$s"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1696
 #, php-format
-msgid "[%1$s] Follow your order #%2$s"
+msgid "[%1$s] A note about your order #%2$s"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1698
 #, php-format
-msgid "[%1$s] New order #%2$s from %3$s %4$s"
+msgid "[%1$s] Follow your order #%2$s"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1700
 #, php-format
-msgid "[%1$s] Order #%2$s needs your attention"
+msgid "[%1$s] New order #%2$s from %3$s %4$s"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1702
 #, php-format
-msgid "[%1$s] Order #%2$s was refunded"
+msgid "[%1$s] Order #%2$s needs your attention"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1704
 #, php-format
-msgid "[%1$s] Some items of order #%2$s come later"
+msgid "[%1$s] Order #%2$s was refunded"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1706
 #, php-format
-msgid "[%1$s] The link to your order #%2$s"
+msgid "[%1$s] Some items of order #%2$s come later"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1708
 #, php-format
-msgid "[%1$s] The payment for order #%2$s failed"
+msgid "[%1$s] The link to your order #%2$s"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1710
 #, php-format
-msgid "[%1$s] We received your order #%2$s"
+msgid "[%1$s] The payment for order #%2$s failed"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1712
 #, php-format
-msgid "[%1$s] We received your withdrawal from order #%2$s"
+msgid "[%1$s] We received your order #%2$s"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1714
 #, php-format
-msgid "[%1$s] We refunded part of your order #%2$s"
+msgid "[%1$s] We received your withdrawal from order #%2$s"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1716
 #, php-format
-msgid "[%1$s] Withdraw from order #%2$s"
+msgid "[%1$s] We refunded part of your order #%2$s"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1718
 #, php-format
-msgid "[%1$s] Your order #%2$s is complete"
+msgid "[%1$s] Withdraw from order #%2$s"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1720
 #, php-format
-msgid "[%1$s] Your order #%2$s is confirmed"
+msgid "[%1$s] Your order #%2$s is complete"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1722
 #, php-format
-msgid "[%1$s] Your order #%2$s is on its way"
+msgid "[%1$s] Your order #%2$s is confirmed"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1724
 #, php-format
-msgid "[%1$s] Your order #%2$s is ready to collect"
+msgid "[%1$s] Your order #%2$s is on its way"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1726
 #, php-format
-msgid "[%1$s] Your order #%2$s waits for your payment"
+msgid "[%1$s] Your order #%2$s is ready to collect"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1728
 #, php-format
-msgid "[%1$s] Your order #%2$s was cancelled"
+msgid "[%1$s] Your order #%2$s waits for your payment"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1730
 #, php-format
-msgid "[%1$s] Your order #%2$s was refunded"
+msgid "[%1$s] Your order #%2$s was cancelled"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1732
 #, php-format
-msgid "[%s] A tax exemption certificate to check"
+msgid "[%1$s] Your order #%2$s was refunded"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1734
 #, php-format
-msgid "[%s] Confirm your email to order"
+msgid "[%s] A tax exemption certificate to check"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1736
 #, php-format
-msgid "[%s] Confirm your newsletter sign-up"
+msgid "[%s] Confirm your email to order"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1738
 #, php-format
-msgid "[%s] Make your account"
+msgid "[%s] Confirm your newsletter sign-up"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1740
 #, php-format
-msgid "[%s] Stock runs low"
+msgid "[%s] Make your account"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1742
 #, php-format
-msgid "[%s] You have an account already"
+msgid "[%s] Stock runs low"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1744
 #, php-format
-msgid "[%s] Your account is ready"
+msgid "[%s] You have an account already"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1746
 #, php-format
-msgid "[%s] Your cart is waiting for you"
+msgid "[%s] Your account is ready"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1748
 #, php-format
-msgid "[%s] Your tax exemption certificate is approved"
+msgid "[%s] Your cart is waiting for you"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1750
 #, php-format
-msgid "[%s] Your tax exemption certificate runs out soon"
+msgid "[%s] Your tax exemption certificate is approved"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1752
 #, php-format
+msgid "[%s] Your tax exemption certificate runs out soon"
+msgstr ""
+
+#. translators: the placeholders stand for what the message names, in the order the English gives them
+#: var/i18n/messages.php:1754
+#, php-format
 msgid "[%s] Your tax exemption certificate was not approved"
 msgstr ""
 
-#: var/i18n/messages.php:1753
+#: var/i18n/messages.php:1755
 msgid "a rate needs its country: OrillaCart has no rate for every country."
 msgstr ""
 
-#: var/i18n/messages.php:1754
+#: var/i18n/messages.php:1756
 msgid "businesses"
 msgstr ""
 
-#: var/i18n/messages.php:1755
+#: var/i18n/messages.php:1757
 msgid "cancelled"
 msgstr ""
 
-#: var/i18n/messages.php:1756
+#: var/i18n/messages.php:1758
 msgid "centimetres"
 msgstr ""
 
-#: var/i18n/messages.php:1757
+#: var/i18n/messages.php:1759
 msgid "client_id"
 msgstr ""
 
-#: var/i18n/messages.php:1758
+#: var/i18n/messages.php:1760
 msgid "client_secret"
 msgstr ""
 
-#: var/i18n/messages.php:1759
+#: var/i18n/messages.php:1761
 msgid "completed"
 msgstr ""
 
-#: var/i18n/messages.php:1760
+#: var/i18n/messages.php:1762
 msgid "consumers"
 msgstr ""
 
-#: var/i18n/messages.php:1761
+#: var/i18n/messages.php:1763
 msgid "consumers and businesses"
 msgstr ""
 
-#: var/i18n/messages.php:1762
+#: var/i18n/messages.php:1764
 msgid "failed"
 msgstr ""
 
-#: var/i18n/messages.php:1763
+#: var/i18n/messages.php:1765
 msgid "grams"
 msgstr ""
 
-#: var/i18n/messages.php:1764
+#: var/i18n/messages.php:1766
 msgid "inches"
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them
-#: var/i18n/messages.php:1766
+#: var/i18n/messages.php:1768
 #, php-format
 msgid "incl. %s, plus shipping"
 msgstr ""
 
-#: var/i18n/messages.php:1767
+#: var/i18n/messages.php:1769
 msgid "kilograms"
 msgstr ""
 
-#: var/i18n/messages.php:1768
+#: var/i18n/messages.php:1770
 msgid "metres"
 msgstr ""
 
-#: var/i18n/messages.php:1769
+#: var/i18n/messages.php:1771
 msgid "millimetres"
 msgstr ""
 
-#: var/i18n/messages.php:1770
+#: var/i18n/messages.php:1772
 msgid "on hold"
 msgstr ""
 
-#: var/i18n/messages.php:1771
+#: var/i18n/messages.php:1773
 msgid "ounces"
 msgstr ""
 
-#: var/i18n/messages.php:1772
+#: var/i18n/messages.php:1774
 msgid "pending payment"
 msgstr ""
 
-#: var/i18n/messages.php:1773
+#: var/i18n/messages.php:1775
 msgid "platforms is any, only or except."
 msgstr ""
 
-#: var/i18n/messages.php:1774
+#: var/i18n/messages.php:1776
 msgid "pounds"
 msgstr ""
 
-#: var/i18n/messages.php:1775
+#: var/i18n/messages.php:1777
 msgid "processing"
 msgstr ""
 
-#: var/i18n/messages.php:1776
+#: var/i18n/messages.php:1778
 msgid "put on hold"
 msgstr ""
 
-#: var/i18n/messages.php:1777
+#: var/i18n/messages.php:1779
 msgid "refunded"
 msgstr ""
 
-#: var/i18n/messages.php:1778
+#: var/i18n/messages.php:1780
 msgid "secret_key"
 msgstr ""
 
-#: var/i18n/messages.php:1779
+#: var/i18n/messages.php:1781
 msgid "shipped"
 msgstr ""
 
-#: var/i18n/messages.php:1780
+#: var/i18n/messages.php:1782
 msgid "text"
 msgstr ""
 
-#: var/i18n/messages.php:1781
+#: var/i18n/messages.php:1783
 msgid "the other countries"
 msgstr ""
 
-#: var/i18n/messages.php:1782
+#: var/i18n/messages.php:1784
 msgid "the price would be below zero."
 msgstr ""
 
-#: var/i18n/messages.php:1783
+#: var/i18n/messages.php:1785
 msgid "the rest of Europe"
 msgstr ""
 
-#: var/i18n/messages.php:1784
+#: var/i18n/messages.php:1786
 msgid "the rest of the EU"
 msgstr ""
 
-#: var/i18n/messages.php:1785
+#: var/i18n/messages.php:1787
 msgid "the rest of the world"
 msgstr ""
 
-#: var/i18n/messages.php:1786
+#: var/i18n/messages.php:1788
 msgid "the stock would be below zero."
 msgstr ""
 
-#: var/i18n/messages.php:1787
+#: var/i18n/messages.php:1789
 msgid "webhook_id"
 msgstr ""
 
-#: var/i18n/messages.php:1788
+#: var/i18n/messages.php:1790
 msgid "webhook_secret"
 msgstr ""
 

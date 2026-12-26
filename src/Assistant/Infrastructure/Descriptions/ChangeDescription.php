@@ -8,6 +8,7 @@ use OrillaCart\Assistant\Application\CallDescription;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Application\Dto\RouteTool;
 use OrillaCart\Assistant\Application\Dto\ToolDefinition;
+use OrillaCart\Extension\Assistant\Told;
 use OrillaCart\Shared\Security\SecretKeys;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
@@ -73,8 +74,8 @@ final readonly class ChangeDescription implements CallDescription
     private static function withFile(array $arguments): array
     {
         if (\is_string($arguments['file_base64'] ?? null)) {
-            $contents = (string) base64_decode($arguments['file_base64'], true);
-            $arguments['file_base64'] = \sprintf('%s bytes (%s)', number_format(\strlen($contents)), substr(hash('sha256', $contents), 0, 12));
+            $contents = Told::file($arguments['file_base64']);
+            $arguments['file_base64'] = $contents === null ? 'not a file: the call is refused' : \sprintf('%s bytes (%s)', number_format(\strlen($contents)), substr(hash('sha256', $contents), 0, 12));
         }
 
         return $arguments;

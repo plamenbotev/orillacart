@@ -1,4 +1,4 @@
-version 51
+version 52
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -38,6 +38,9 @@ OrillaCart\Extension\Assistant\AssistantTool::run(array $arguments, OrillaCart\E
 OrillaCart\Extension\Assistant\AssistantTool::title(): string
 OrillaCart\Extension\Assistant\DescribesCalls is interface
 OrillaCart\Extension\Assistant\DescribesCalls::describe(array $arguments): ?string
+OrillaCart\Extension\Assistant\Told is final class
+OrillaCart\Extension\Assistant\Told::file(string $base64): ?string static
+OrillaCart\Extension\Assistant\Told::line(string $text, ?int $most = optional): string static
 OrillaCart\Extension\Assistant\Tool is final readonly class
 OrillaCart\Extension\Assistant\Tool::$describe: Closure|string|null readonly
 OrillaCart\Extension\Assistant\Tool::$description: string readonly

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Packages\Application;
 
+use OrillaCart\Extension\Assistant\Told;
 use OrillaCart\Extension\Background\Jobs;
 use OrillaCart\Extension\Data\StorePart;
 use OrillaCart\Extension\Data\Transactions;
@@ -47,6 +48,8 @@ use OrillaCartExtensions\Scripting\Application\Dto\Finding;
 use OrillaCartExtensions\Scripting\Application\Dto\Grant;
 use OrillaCartExtensions\Scripting\Application\Dto\RunSetup;
 use OrillaCartExtensions\Scripting\Application\Engine;
+use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\KeptForARun;
 use OrillaCartExtensions\Scripting\Application\Recorder;
 use OrillaCartExtensions\Scripting\Application\Scripts;
 use OrillaCartExtensions\Scripting\Domain\Ast\Str;
@@ -225,13 +228,19 @@ final readonly class PackageService
             $package->enable($manifest->needs(), $command->grant, $this->clock->now());
             // What failed was of the files it ran until now.
             $this->failures?->forgetExtension($slug);
-            $this->describeFrom($package, $compiled);
+            $this->describe($package, $compiled);
+            $waiting = $package->waitingTranslations();
+            $package->holdTranslations([]);
             $this->packages->save($package);
+            if ($waiting !== []) {
+                $this->translations?->import($package, $waiting);
+            }
             // An index the version adds covers the records made before it.
             $this->store?->of(ObjectDefinitions::declared($slug, $manifest))->index();
 
             return $package;
         });
+        $this->translations?->changed($package);
         // What is served follows what runs: its files are written once it is saved, and a file the new files no
         // longer have, a script no longer granted, is taken down (PLAN 967, 978); what could not be is said in the
         // answer (PLAN 996).
@@ -424,8 +433,8 @@ final readonly class PackageService
     /**
      * The console: runs one top-level function with the default budget. An enabled extension runs the
      * files a manager approved when enabling it, with what was granted then; a draft or a disabled one runs its
-     * files as saved with nothing granted (no permissions, no hosts, no settings), so an edit reaches nothing
-     * until a manager approves it by enabling. What it returns, or how it failed, and what the run used.
+     * files as saved with nothing granted (no permissions, no hosts, no settings) and what it caches or sets kept for
+     * the run alone, so an edit reaches nothing until a manager approves it by enabling. What it returns, or how it failed, and what the run used.
      */
     public function run(string $slug, RunFunction $command): RunResult
     {
@@ -443,7 +452,7 @@ final readonly class PackageService
             $grant->secrets->learn($secret);
         }
         $recorder = $command->debug ? new Recorder($grant->secrets) : null;
-        $script = $this->scripts->load($source, $package->slug(), RunSetup::granted($grant)->recordedBy($recorder));
+        $script = $this->scripts->load($source, $package->slug(), RunSetup::granted($grant)->calling(self::approved($package) ? null : $this->keptForTheRun($package))->recordedBy($recorder));
         $method = 'fn_' . $command->function;
         if ($script->program()->arity($method) === null) {
             throw new PackageRuleViolation('The extension has no top-level function "%s".', 'orillacart_extension_no_function', values: [$command->function]);
@@ -537,6 +546,7 @@ final readonly class PackageService
 
             return $package;
         }
+        Package::nameFrom($export->name);
         $now = $this->clock->now();
         $before = $this->settingFields($package) ?? [[], []];
         foreach ($package->files() as $file) {
@@ -551,13 +561,15 @@ final readonly class PackageService
         if (!$keepSecrets) {
             $this->forgetSecrets($package, [...$before[0], ...$before[1], ...($this->settingFields($package, $compiled) ?? [[], []])[0]], $now);
         }
-        // What runs is still the old files: the list shows the name they give until the new ones are enabled.
-        if ($package->state() !== PackageState::Enabled) {
-            $this->describeFrom($package, $compiled);
-        }
+        $this->describeFrom($package, $compiled);
+        // Shoppers read the words of the files that run: those that came with these wait with them.
+        $waits = $package->state()->runs();
+        $package->holdTranslations($waits ? $export->translations : []);
         $this->packages->save($package);
         $this->versions?->keep($package, 'Imported', $now);
-        $this->translations?->import($package, $export->translations);
+        if (!$waits) {
+            $this->translations?->import($package, $export->translations);
+        }
 
         return $package;
     }
@@ -769,7 +781,10 @@ final readonly class PackageService
 
     /**
      * What replacing an installed extension's files would change, for the owner who is asked: each file added, changed
-     * and removed, with a fingerprint of what it becomes. Null for an extension the shop does not have.
+     * and removed, with a fingerprint of what it becomes. What the file says of itself stands on lines of its own, after
+     * the shop's sentences, but its name. Null for an extension the shop does not have.
+     *
+     * @throws PackageRuleViolation for a name no extension may have: the replacing would be refused too
      */
     public function replaceSummary(string $slug, PackageExport $export): ?string
     {
@@ -782,11 +797,11 @@ final readonly class PackageService
             $was[$file->path()] = $file->content();
         }
         $lines = [
-            \sprintf('Replaces the files of the extension "%s" (%s) by those of "%s"%s. Its secrets are forgotten and are to be entered again. %s', $package->name(), $slug, $export->name, $export->version === '' ? '' : " {$export->version}", $package->state() === PackageState::Enabled ? 'It keeps running its old files until it is enabled again.' : 'It is not running.'),
+            \sprintf('Replaces the files of the extension "%s" (%s) by those of "%s"%s. Its secrets are forgotten and are to be entered again. %s', $package->name(), $slug, Package::nameFrom($export->name), $export->version === '' ? '' : ' ' . Told::line($export->version, 40), $package->state() === PackageState::Enabled ? 'It keeps running its old files until it is enabled again.' : 'It is not running.'),
         ];
         foreach ($export->files as $path => $content) {
             if (($was[$path] ?? null) !== $content) {
-                $lines[] = (isset($was[$path]) ? '- changed: ' : '- added: ') . $path . ' (' . substr(hash('sha256', $content), 0, 16) . ')';
+                $lines[] = (isset($was[$path]) ? '- changed: ' : '- added: ') . Told::line((string) $path) . ' (' . substr(hash('sha256', $content), 0, 16) . ')';
             }
         }
         foreach (array_keys(array_diff_key($was, $export->files)) as $path) {
@@ -796,13 +811,26 @@ final readonly class PackageService
             $lines[] = 'Its files are the same as now.';
         }
         $lines[] = 'The fingerprint of all its files together: ' . Package::digestOf($export->files);
-        foreach ($export->translations as $key => $byLocale) {
+        array_push($lines, ...self::wordLines($export->translations));
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * @param array<string, array<string, list<string>|string>> $translations
+     *
+     * @return list<string>
+     */
+    private static function wordLines(array $translations): array
+    {
+        $lines = [];
+        foreach ($translations as $key => $byLocale) {
             foreach ($byLocale as $locale => $forms) {
-                $lines[] = "- its word {$key} in {$locale}: " . implode(' | ', \is_array($forms) ? array_map(strval(...), array_filter($forms, is_scalar(...))) : [$forms]);
+                $lines[] = '- its word ' . Told::line($key, 80) . ' in ' . Told::line($locale, 20) . ': ' . Told::line(implode(' | ', \is_array($forms) ? $forms : [$forms]));
             }
         }
 
-        return implode("\n", $lines);
+        return $lines;
     }
 
     /**
@@ -831,10 +859,11 @@ final readonly class PackageService
         }
         [$fields, $after] = $this->settingsAfter($package, $settings);
         $before = $package->settings();
-        $lines = [\sprintf('Changes the settings of the extension "%s" (%s):', $package->name(), $slug)];
+        $changed = [];
+        $lines = [];
         $said = static fn(mixed $value): string => match (true) {
             \is_bool($value) => $value ? 'yes' : 'no',
-            \is_scalar($value) && (string) $value !== '' => (string) $value,
+            \is_scalar($value) && Told::line((string) $value) !== '' => Told::line((string) $value),
             default => 'none',
         };
         foreach ($fields as $setting) {
@@ -844,7 +873,8 @@ final readonly class PackageService
             if (!$asked && $was === $is) {
                 continue;
             }
-            $lines[] = \sprintf('- %s (%s): ', $setting->label, $key) . match (true) {
+            $changed[] = $key;
+            $lines[] = \sprintf('- %s (%s): ', Told::line($setting->label, 100), $key) . match (true) {
                 $setting->type !== Setting::SECRET => $said($was) . ' → ' . $said($is),
                 $is === $was => 'as it is',
                 $is !== '' => 'a new value, not shown',
@@ -853,7 +883,8 @@ final readonly class PackageService
             };
         }
 
-        return implode("\n", $lines);
+        // Which of them first: a long value cannot push another out of sight unnamed.
+        return implode("\n", [\sprintf('Changes the settings of the extension "%s" (%s): %s.', $package->name(), $slug, $changed === [] ? 'none of them' : implode(', ', $changed)), ...$lines]);
     }
 
     /**
@@ -891,6 +922,9 @@ final readonly class PackageService
             $lines[] = '- ' . $file->path() . ' (' . substr(hash('sha256', $file->content()), 0, 16) . ')';
         }
         $lines[] = 'The fingerprint of all of them together: ' . $command->filesDigest;
+        if ($package->waitingTranslations() !== []) {
+            array_push($lines, 'The translations that came with them take the place of the ones it has:', ...self::wordLines($package->waitingTranslations()));
+        }
 
         return implode("\n", $lines);
     }
@@ -968,6 +1002,14 @@ final readonly class PackageService
         return [self::approved($package) ? $package->runningSource() : $package->source(), $this->grantOf($package)];
     }
 
+    /** The host for files nobody approved: what the extension cached and its settings are not theirs to read or change. */
+    private function keptForTheRun(Package $package): HostCatalog
+    {
+        [$settings] = $this->settingFields($package) ?? [[]];
+
+        return $this->scripts->catalog()->with(KeptForARun::functions(array_column($settings, 'key')));
+    }
+
     /** Whether a manager approved the files it runs. */
     private static function approved(Package $package): bool
     {
@@ -986,8 +1028,16 @@ final readonly class PackageService
         return PackageManifest::of($script->program());
     }
 
-    /** The `extension` block names and versions the package, when it compiles. */
+    /** As describe(), of files that were saved: while others run, the shop shows the name of those, until these are enabled. */
     private function describeFrom(Package $package, Compiled $compiled): void
+    {
+        if (!$package->state()->runs()) {
+            $this->describe($package, $compiled);
+        }
+    }
+
+    /** The `extension` block names and versions the package, when it compiles. */
+    private function describe(Package $package, Compiled $compiled): void
     {
         if (!$compiled->ok()) {
             return;

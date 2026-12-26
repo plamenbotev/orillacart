@@ -6,6 +6,7 @@ namespace OrillaCartExtensions\Tests\Unit\Packages;
 
 use OrillaCart\Tests\Fixtures\Extension\PlainSettingRules;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
+use OrillaCartExtensions\Packages\Application\Dto\EnablePackage;
 use OrillaCartExtensions\Packages\Application\Dto\RunFunction;
 use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Domain\Package;
@@ -88,6 +89,29 @@ final class PackageConsoleTest extends TestCase
         self::assertSame([], $service->grantOf($this->package)->hosts);
     }
 
+    /** What the extension cached and its settings are those of the files somebody approved. */
+    public function testAnUnapprovedConsoleKeepsWhatItSetsForTheRunAlone(): void
+    {
+        $service = $this->service();
+        $service->writeFile('peek', 'main.ocs', self::APPROVED . "\nsettings { api_secret: secret { label: \"Secret\", goes_with: [] } }\nfn keep() { settings.set(\"api_secret\", \"mine\"); cache.set(\"a\", 5, 60); return [cache.get(\"a\"), cache.get(\"token\"), settings.get(\"api_secret\")] }\n");
+
+        self::assertSame([5, null, 'mine'], $service->run('peek', new RunFunction('keep'))->result);
+        self::assertSame(['api_secret' => 'stored-secret'], $this->package->settings());
+
+        $service->enable('peek', new EnablePackage($this->package->filesDigest(), ['orders:read']));
+        self::assertSame([5, 'the shop’s token', '•••'], $service->run('peek', new RunFunction('keep'))->result);
+    }
+
+    public function testAnEditIsNotNamedWhileTheApprovedFilesRun(): void
+    {
+        $service = $this->service();
+        $service->enable('peek', new EnablePackage($this->package->filesDigest(), ['orders:read']));
+        $renamed = str_replace('name: "Peek"', 'name: "The shop"', self::APPROVED) . "\n";
+
+        self::assertSame('Peek', $service->writeFile('peek', 'main.ocs', $renamed)->name);
+        self::assertSame('The shop', $service->enable('peek', new EnablePackage($this->package->filesDigest(), ['orders:read']))->name);
+    }
+
     public function testADisabledExtensionForgetsItsGrantAndItsConsoleHasNothing(): void
     {
         $this->package->enable(['orders:read'], ['orders:read'], new \DateTimeImmutable('2026-11-10'));
@@ -154,6 +178,9 @@ final class PackageConsoleTest extends TestCase
         $catalog = HostCatalog::of([
             ...new Builtins()->functions(),
             new HostFunction('shop.orders.find', static fn(Context $c, mixed $id): string => 'order ' . Ops::text($id), 1, 1, '', 'orders:read', HostFunction::QUERY),
+            new HostFunction('cache.get', static fn(Context $c, mixed $key): mixed => $key === 'a' ? 5 : 'the shop’s token', 1, 1, '', null, HostFunction::QUERY),
+            new HostFunction('cache.set', static fn(Context $c, mixed $key, mixed $value, mixed $seconds): null => null, 3, 3, '', null, HostFunction::QUERY, writes: true),
+            new HostFunction('settings.set', static fn(Context $c, mixed $key, mixed $value): null => null, 2, 2, '', writes: true),
             new HostFunction('shop.orders.hourly', static fn(Context $c): never => throw new LimitReached('The extension made its orders for this hour; try again in 10 minutes', ['retry_after' => 600]), 0, 0, '', 'orders:read', HostFunction::QUERY),
             new HostFunction('shop.customers.find', static fn(Context $c, mixed $id): string => 'customer ' . Ops::text($id), 1, 1, '', 'customers:read', HostFunction::QUERY),
         ]);

@@ -70,7 +70,7 @@ Run `greet` with `["Ana"]` → `"Hello, Ana"`
 
 That answer may surprise you if you have just filled in the settings. **A draft runs with nothing granted: no
 permissions and no settings.** The console of a draft shows what your code does on its own, which here means the
-fallbacks after `??`. The settings you saved take effect when the extension is enabled.
+fallbacks after `??`. What it caches or sets there is kept for that run alone. The settings you saved take effect when the extension is enabled.
 
 So how do you try a setting before enabling? With a test.
 

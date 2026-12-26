@@ -7,6 +7,7 @@ namespace OrillaCartExtensions\Packages\Infrastructure\Database;
 use OrillaCart\Extension\Data\Database;
 use OrillaCartExtensions\Packages\Application\Dto\ListedExtension;
 use OrillaCartExtensions\Packages\Application\ListedExtensions;
+use OrillaCartExtensions\Packages\Application\PackageTranslations;
 use OrillaCartExtensions\Packages\Application\RunningExtensions;
 use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Packages\Domain\PackageChangedMeanwhile;
@@ -20,7 +21,7 @@ use Psr\Log\LoggerInterface;
 final readonly class DatabasePackageRepository implements PackageRepository, PackageStates, ListedExtensions
 {
     /** The columns that hold a list or a map, as JSON; `settings` is sealed besides. */
-    private const array JSON = ['granted', 'enabled_files', 'secret_settings', 'schedule_runs'];
+    private const array JSON = ['granted', 'enabled_files', 'secret_settings', 'schedule_runs', 'waiting_translations'];
 
     private HeldPackages $held;
 
@@ -177,6 +178,7 @@ final readonly class DatabasePackageRepository implements PackageRepository, Pac
             'settings' => $this->settings($row),
             'secret_settings' => array_values($row->texts('secret_settings')),
             'schedule_runs' => $row->texts('schedule_runs'),
+            'waiting_translations' => PackageTranslations::given($row->json('waiting_translations')),
             'created_at' => $row->text('created_at'),
             'updated_at' => $row->text('updated_at'),
         ];

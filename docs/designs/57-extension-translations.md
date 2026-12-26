@@ -66,7 +66,7 @@ the save's check does, as it refuses any template that does not compile.
   WPML's packages have one string per word, so a plural gets two (the one and the many); a language with more
   forms is completed in the shop's screen.
 - **Export and import** carry `translations` (by key and locale, the forms as a list); an import writes those of
-  the site's languages. Uninstalling forgets them.
+  the site's languages, at once for an extension that is off, and once it is enabled again for one that runs. Uninstalling forgets them.
 - **Docs**: the guide's "Words in other languages", the reference's new functions, this design.
 
 ## Left out

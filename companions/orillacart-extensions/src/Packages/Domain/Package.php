@@ -12,7 +12,7 @@ namespace OrillaCartExtensions\Packages\Domain;
  * Its files are part of it: read when first asked for, and saved with it. It knows what of it is not saved yet
  * (changes(), fileChanges()), so a save writes that alone.
  *
- * @phpstan-type PackageValues array{name: string, version: string, state: string, granted: list<string>, enabled_checksum: string, enabled_files: list<array{string, string}>|null, settings: array<string, string|bool>, secret_settings: list<string>, schedule_runs: array<string, string>, created_at: string, updated_at: string}
+ * @phpstan-type PackageValues array{name: string, version: string, state: string, granted: list<string>, enabled_checksum: string, enabled_files: list<array{string, string}>|null, settings: array<string, string|bool>, secret_settings: list<string>, schedule_runs: array<string, string>, waiting_translations: array<string, array<string, list<string>|string>>, created_at: string, updated_at: string}
  */
 final class Package
 {
@@ -63,6 +63,14 @@ final class Package
 
     /** @var array<string, string> when each `every` schedule last ran, by its key, as ISO 8601 */
     private array $scheduleRuns = [];
+
+    /**
+     * The translations that came with files put in the place of the ones it runs, by word and language: shown to
+     * nobody until a manager enables those files.
+     *
+     * @var array<string, array<string, list<string>|string>>
+     */
+    private array $waitingTranslations = [];
 
     private \DateTimeImmutable $createdAt;
     private \DateTimeImmutable $updatedAt;
@@ -120,6 +128,7 @@ final class Package
         $this->settings = $values['settings'];
         $this->secretSettings = $values['secret_settings'];
         $this->scheduleRuns = $values['schedule_runs'];
+        $this->waitingTranslations = $values['waiting_translations'];
         $this->createdAt = self::moment($values['created_at']);
         $this->updatedAt = self::moment($values['updated_at']);
         $this->saved = $values;
@@ -158,6 +167,7 @@ final class Package
             'settings' => $this->settings,
             'secret_settings' => $this->secretSettings,
             'schedule_runs' => $this->scheduleRuns,
+            'waiting_translations' => $this->waitingTranslations,
             'created_at' => $this->createdAt->setTimezone($utc)->format(self::MOMENT),
             'updated_at' => $this->updatedAt->setTimezone($utc)->format(self::MOMENT),
         ];
@@ -235,11 +245,23 @@ final class Package
 
     public function rename(string $name): void
     {
+        $this->name = self::nameFrom($name);
+    }
+
+    /**
+     * A name as an extension may have it: one line of characters that show, since the shop's questions to the owner
+     * hold it.
+     *
+     * @throws PackageRuleViolation for any other
+     */
+    public static function nameFrom(string $name): string
+    {
         $name = trim($name);
-        if ($name === '' || mb_strlen($name) > self::MAX_NAME_LENGTH) {
-            throw new PackageRuleViolation('An extension has a name of up to %d characters.', 'orillacart_invalid_extension_name', values: [self::MAX_NAME_LENGTH]);
+        if (mb_strlen($name) > self::MAX_NAME_LENGTH || preg_match('/^[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}]+\z/u', $name) !== 1) {
+            throw new PackageRuleViolation('An extension has a name of up to %d characters, on one line and without characters that do not show.', 'orillacart_invalid_extension_name', values: [self::MAX_NAME_LENGTH]);
         }
-        $this->name = $name;
+
+        return $name;
     }
 
     /** What the `extension` declaration says, read when checked or enabled. */
@@ -538,6 +560,18 @@ final class Package
             $this->enabledFiles[] = [$file->path(), $file->content()];
         }
         $this->updatedAt = $at;
+    }
+
+    /** @return array<string, array<string, list<string>|string>> by word and language */
+    public function waitingTranslations(): array
+    {
+        return $this->waitingTranslations;
+    }
+
+    /** @param array<string, array<string, list<string>|string>> $translations in place of those that waited */
+    public function holdTranslations(array $translations): void
+    {
+        $this->waitingTranslations = $translations;
     }
 
     /** Disabled, it keeps nothing of what was granted: enabling again asks a manager again. */

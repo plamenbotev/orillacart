@@ -61,6 +61,10 @@ final readonly class ExtensionWork
     {
         $loaded = array_find($this->packages->loaded(), static fn(LoadedPackage $loaded): bool => $loaded->slug === $extension)
             ?? throw new GiveUp(\sprintf('The extension "%s" is gone.', $extension));
+        // By its row: a worker reads the list of what runs once, and goes on for a while.
+        if (!$loaded->package->state()->runs()) {
+            throw new GiveUp(\sprintf('The extension "%s" is switched off.', $extension));
+        }
         $method = self::handlerOf($loaded->manifest, $declared)
             ?? throw new GiveUp(\sprintf('The extension "%s" no longer has the handler this job was for (%s): it was changed since the job was queued.', $extension, $what));
         try {

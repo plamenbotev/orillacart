@@ -113,6 +113,10 @@ final readonly class ScriptRunner
             // Deleted since this request read what runs: the page or the order it was asked for goes on without it.
             throw new HandlerFailed(HandlerFailed::UNAVAILABLE, $e->getMessage());
         }
+        if (!$package->state()->runs()) {
+            // Switched off since: what it has now is files nobody approved.
+            throw new HandlerFailed(HandlerFailed::UNAVAILABLE, \sprintf('The extension "%s" is switched off.', $package->slug()));
+        }
         // A run a reading one set off only reads too.
         $onlyReads = $this->reading->enter($terms->onlyReads) || $terms->onlyReads;
         $grant = new Grant($package->slug(), $package->granted(), $loaded->manifest->hosts(), $package->settings(), [...Debugging::secrets($package, $loaded->manifest), ...$terms->secrets], Debugging::secretKeys($package, $loaded->manifest));

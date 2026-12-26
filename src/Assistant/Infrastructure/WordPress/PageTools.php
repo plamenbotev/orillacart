@@ -8,6 +8,7 @@ use OrillaCart\Assistant\Application\CallDescription;
 use OrillaCart\Assistant\Application\CallRefused;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Application\Dto\ToolDefinition;
+use OrillaCart\Assistant\Infrastructure\Descriptions\Words;
 use OrillaCart\Settings\Application\LegalSettingsService;
 use OrillaCart\Shared\Http\Routing\Tool;
 use OrillaCart\Storefront\Application\ShopPagesService;
@@ -89,12 +90,12 @@ final readonly class PageTools implements CallDescription
         if (!$post instanceof \WP_Post || $post->post_type !== 'page') {
             return null;
         }
-        $title = \is_string($arguments['title'] ?? null) ? $arguments['title'] : $post->post_title;
+        $title = Words::plain(\is_string($arguments['title'] ?? null) ? $arguments['title'] : $post->post_title);
         $lines = [($arguments['publish'] ?? true) === false
             ? "Takes the page \"{$title}\" back to a draft: customers no longer see it."
             : "Puts the page \"{$title}\" live for customers (" . get_permalink($post) . ').'];
         if (\is_string($arguments['title'] ?? null) && $arguments['title'] !== $post->post_title) {
-            $lines[] = "Its title changes from \"{$post->post_title}\".";
+            $lines[] = 'Its title changes from ' . Words::quoted($post->post_title) . '.';
         }
         try {
             self::mustBeAsRead($id, $arguments);

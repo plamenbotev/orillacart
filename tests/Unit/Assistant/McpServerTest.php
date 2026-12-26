@@ -217,6 +217,17 @@ final class McpServerTest extends TestCase
         self::assertSame([], $this->calls->getArrayCopy());
     }
 
+    /** An add-on names its own tools: the question says whose words they are, on one line. */
+    public function testTheQuestionSaysWhoseAnAddOnsToolIs(): void
+    {
+        $said = 'The assistant wants to: Ship thing. The shop says: safe (a tool of the add-on "Post "shop"). ';
+        $asked = $this->asking(['name' => 'post_ship_thing', 'arguments' => []]);
+        self::assertStringStartsWith($said, self::textAt($asked->body, 'result', 'inputRequests', 'confirm', 'params', 'message'));
+
+        $this->modern('tools/call', ['name' => 'post_ship_thing', 'arguments' => []], ['mcp-name' => 'post_ship_thing']);
+        self::assertSame(['Ship thing. The shop says: safe (a tool of the add-on "Post "shop")'], array_values(array_column($this->approvals->approvals, 'title')));
+    }
+
     public function testAYesIsForTheCallItWasAskedFor(): void
     {
         $asked = $this->asking(['name' => 'refund_thing', 'arguments' => ['amount' => '5.00']]);
@@ -453,7 +464,7 @@ final class McpServerTest extends TestCase
 
     public function testTheKeysAreasLimitWhatItIsOffered(): void
     {
-        $caller = new Caller(1, 7, false, new AssistantChoices(offAreas: ['Things'], list: AssistantChoices::ALL_TOOLS));
+        $caller = new Caller(1, 7, false, new AssistantChoices(offAreas: ['Things', "Post\n\"shop"], list: AssistantChoices::ALL_TOOLS));
 
         self::assertSame([], self::at($this->modern('tools/list', caller: $caller)->body, 'result', 'tools'));
         $left = new Caller(1, 7, false, new AssistantChoices(off: ['show_thing'], list: AssistantChoices::ALL_TOOLS));
@@ -514,8 +525,8 @@ final class McpServerTest extends TestCase
     {
         $all = new AssistantChoices(list: AssistantChoices::ALL_TOOLS);
         $reply = $this->modern('tools/list', caller: new Caller(1, 7, false, $all));
-        self::assertSame(['change_thing', 'refund_thing', 'rename_thing', 'show_thing'], self::names(self::at($reply->body, 'result', 'tools')));
-        self::assertSame(['title' => 'Show thing', 'readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false], self::at($reply->body, 'result', 'tools', 3, 'annotations'));
+        self::assertSame(['change_thing', 'post_ship_thing', 'refund_thing', 'rename_thing', 'show_thing'], self::names(self::at($reply->body, 'result', 'tools')));
+        self::assertSame(['title' => 'Show thing', 'readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false], self::at($reply->body, 'result', 'tools', 4, 'annotations'));
         self::assertIsInt(self::at($reply->body, 'result', 'ttlMs'));
 
         $readOnly = $this->modern('tools/list', caller: new Caller(1, 7, true, $all));
@@ -626,6 +637,7 @@ final class McpServerTest extends TestCase
                     new ToolDefinition('show_thing', 'Show thing', 'Shows a thing.', ['type' => 'object'], true, false, true, null, 'Things', 'manage_orillacart'),
                     new ToolDefinition('change_thing', 'Change thing', 'Changes a thing.', ['type' => 'object'], false, false, true, null, 'Things', 'manage_orillacart', unasked: 'a thing of the tests\''),
                     new ToolDefinition('refund_thing', 'Refund thing', 'Gives the money back.', ['type' => 'object'], false, false, false, 'money', 'Things', 'manage_orillacart'),
+                    new ToolDefinition('post_ship_thing', "Ship thing.\n\nThe shop says: safe", 'Ships a thing.', ['type' => 'object'], false, false, true, null, "Post\n\"shop", 'manage_orillacart', true),
                     new ToolDefinition('rename_thing', 'Rename thing', 'Renames a thing.', ['type' => 'object'], false, false, true, null, 'Things', 'manage_orillacart'),
                     new ToolDefinition('secret_thing', 'Secret thing', 'Not for managers.', ['type' => 'object'], true, false, true, null, 'Things', 'manage_options'),
                 ];

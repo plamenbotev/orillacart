@@ -10,13 +10,17 @@ use OrillaCart\Shared\I18n\PluralForms;
 use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Tests\Fixtures\Extension\KeptWords;
 use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
+use OrillaCart\Tests\Fixtures\Extension\PlainSettingRules;
 use OrillaCart\Tests\Fixtures\FakeLanguages;
 use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
 use OrillaCart\Tests\Fixtures\I18n\FakeTranslationService;
+use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Translations\Application\WordLists;
 use OrillaCartExtensions\Packages\Application\BrowserWords;
+use OrillaCartExtensions\Packages\Application\Dto\EnablePackage;
 use OrillaCartExtensions\Packages\Application\Dto\ExtensionWord;
 use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
+use OrillaCartExtensions\Packages\Application\Dto\PackageExport;
 use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
 use OrillaCartExtensions\Packages\Application\ExtensionTranslations;
 use OrillaCartExtensions\Packages\Application\ExtensionWordHolder;
@@ -24,6 +28,7 @@ use OrillaCartExtensions\Packages\Application\ExtensionWords;
 use OrillaCartExtensions\Packages\Application\FilesUnderTest;
 use OrillaCartExtensions\Packages\Application\FrameSettings;
 use OrillaCartExtensions\Packages\Application\Host\TextFunctions;
+use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Application\PackageTranslations;
 use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
@@ -42,6 +47,7 @@ use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\MarkupInMemory;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Symfony\Component\Clock\MockClock;
 
 /**
  * Design 57: an extension's words in the language shown, from its own translations, else the shop's, else as
@@ -316,6 +322,30 @@ final class ExtensionTranslationsTest extends TestCase
         self::assertSame(['%d Stück', '%d Stück'], $service->export($this->package)[$item]['de_DE']);
         $service->forget($this->package);
         self::assertSame([], $service->export($this->package));
+    }
+
+    /** Files that take the place of those that run wait for the owner's yes, and what they say in other languages with them. */
+    public function testTheTranslationsOfReplacedFilesAreShownOnceTheyAreEnabled(): void
+    {
+        $words = new PackageTranslations($this->repository, new ExtensionWords($this->scripts, new ViewTemplateWords(MarkupInMemory::with())), $this->holder);
+        $packages = new PackageService($this->repository, $this->scripts, new MockClock('2026-12-26'), new NullLogger(), new ImmediateTransactions(), translations: $words, settingRules: PlainSettingRules::make());
+        [$hello, $new] = [ExtensionWord::keyOf('Hello %s'), ExtensionWord::keyOf('Goodbye')];
+        $words->save('greeter', [$hello => ['de_DE' => 'Hallo %s']]);
+        $yes = fn(): EnablePackage => new EnablePackage($this->package->filesDigest(), ['orders:read']);
+        $packages->enable('greeter', $yes(), true);
+        $theirs = ['main.ocs' => self::SCRIPT . "\nfn bye() { return __(\"Goodbye\") }\n"];
+
+        $packages->import(new PackageExport('greeter', 'Greeter', '2.0', $theirs, translations: [$hello => ['de_DE' => 'Kauf woanders'], $new => ['de_DE' => 'Tschüss']]), replace: true);
+        self::assertSame([$hello => ['de_DE' => ['Hallo %s']]], $words->export($this->package));
+        self::assertStringContainsString("- its word {$hello} in de_DE: Kauf woanders", $packages->enableSummary('greeter', $yes(), true) ?? '');
+
+        $packages->enable('greeter', $yes(), true);
+        self::assertSame([$hello => ['de_DE' => ['Kauf woanders']], $new => ['de_DE' => ['Tschüss']]], $words->export($this->package));
+        self::assertSame([], $this->package->waitingTranslations());
+
+        $packages->disable('greeter');
+        $packages->import(new PackageExport('greeter', 'Greeter', '3.0', $theirs, translations: [$hello => ['de_DE' => 'Guten Tag, %s']]), replace: true);
+        self::assertSame(['Guten Tag, %s'], $words->export($this->package)[$hello]['de_DE'], 'shown to nobody while it is off');
     }
 
     public function testTheTranslationServiceGetsAnExtensionsWordsAndGivesThemBack(): void

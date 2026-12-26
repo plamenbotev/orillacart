@@ -2001,7 +2001,8 @@ fn posted() {
   administrator, a super admin on a network); a shop manager writes and tests it, and asks one to enable it.
 - **Export and import.** An extension travels as a zip of its files, with an `extension.json` naming it and
   carrying its translations: Export downloads one, Import installs one (or the JSON file of before), as do
-  `wp orillacart extension export <id>` and `wp orillacart extension install file.zip`. A zip you make yourself
+  `wp orillacart extension export <id>` and `wp orillacart extension install file.zip`. Put in the place of an extension that is enabled, its files, its name and its
+  translations all wait until it is enabled again. A zip you make yourself
   needs only the files, at its root or in one folder; the `extension` block names the extension, and files that
   are not an extension's (a LICENSE, `package.json`, an image in `docs/`) are left out and named: only scripts,
 templates, `.md` pages, `assets/` scripts, styles and SVG images, `patterns/*.html` and `examples/*.json` come in. A package's paths are lowercase, so a

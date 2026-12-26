@@ -12,9 +12,12 @@ use OrillaCartExtensions\Packages\Application\Dto\EnablePackage;
 use OrillaCartExtensions\Packages\Application\Dto\InstallPackage;
 use OrillaCartExtensions\Packages\Application\ExtensionWork;
 use OrillaCartExtensions\Packages\Application\FailingExtensions;
+use OrillaCartExtensions\Packages\Application\Dto\ListedExtension;
+use OrillaCartExtensions\Packages\Application\ListedExtensions;
 use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Application\ScriptRunner;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Packages\Domain\PackageState;
 use OrillaCartExtensions\Scripting\Application\Compiler;
 use OrillaCartExtensions\Scripting\Application\Host\Builtins;
 use OrillaCartExtensions\Scripting\Application\HostCatalog;
@@ -40,6 +43,8 @@ final class ExtensionWorkTest extends TestCase
         OCS;
 
     private PackageService $packages;
+    private InMemoryPackageRepository $repository;
+    private Scripts $scripts;
     private MockClock $clock;
     private InMemoryFailures $failures;
     /** @var list<array{string, array<mixed>, ?string}> */
@@ -50,7 +55,7 @@ final class ExtensionWorkTest extends TestCase
         $this->clock = new MockClock('2026-12-19 12:00:00');
         $transactions = new ImmediateTransactions();
         $catalog = HostCatalog::of(new Builtins()->functions());
-        $this->packages = new PackageService(new InMemoryPackageRepository($transactions), new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), $this->clock, new NullLogger(), $transactions, failures: $this->failures = new InMemoryFailures($transactions), settingRules: PlainSettingRules::make());
+        $this->packages = new PackageService($this->repository = new InMemoryPackageRepository($transactions), $this->scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), $this->clock, new NullLogger(), $transactions, failures: $this->failures = new InMemoryFailures($transactions), settingRules: PlainSettingRules::make());
         $this->packages->install(new InstallPackage('notes', 'Notes', ['main.ocs' => self::SCRIPT]));
         $this->packages->enable('notes', new EnablePackage($this->packages->package('notes')->filesDigest ?? ''));
     }
@@ -73,6 +78,20 @@ final class ExtensionWorkTest extends TestCase
                 self::assertStringContainsString($extension, $e->getMessage());
             }
         }
+    }
+
+    /** A worker reads the list of what runs once: by its row the extension was switched off since, and its files are anybody's. */
+    public function testAJobOfAnExtensionSwitchedOffSinceRunsNothing(): void
+    {
+        $listed = self::createStub(ListedExtensions::class);
+        $listed->method('listed')->willReturn([new ListedExtension('notes', 'Notes', PackageState::Enabled, Scripts::checksum(self::SCRIPT))]);
+        $this->packages->disable('notes');
+        $this->packages->writeFile('notes', 'main.ocs', str_replace('return payload', 'return 1 / 0', self::SCRIPT));
+
+        $this->packages = new PackageService($this->repository, $this->scripts, $this->clock, new NullLogger(), new ImmediateTransactions(), settingRules: PlainSettingRules::make(), listedExtensions: $listed);
+        $this->expectException(GiveUp::class);
+        $this->expectExceptionMessage('switched off');
+        $this->work()->run('notes', 'job fine', ['job', 'fine', 0], [null]);
     }
 
     public function testAScheduleIsPushedOnceInItsPeriodThoughTheLookComesEarly(): void

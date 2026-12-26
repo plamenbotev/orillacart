@@ -8,6 +8,7 @@ use OrillaCart\Assistant\Application\CallDescription;
 use OrillaCart\Assistant\Application\CallRefused;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Application\Dto\ToolDefinition;
+use OrillaCart\Assistant\Infrastructure\Descriptions\Words;
 use OrillaCart\Shared\Http\Routing\Tool;
 use OrillaCart\Storefront\Infrastructure\WordPress\ShopTemplates;
 use OrillaCart\Storefront\Infrastructure\WordPress\WrittenBlocks;
@@ -69,14 +70,14 @@ final readonly class TemplateTools implements CallDescription
             return null;
         }
         try {
-            $title = $this->templates->title(self::text($arguments, 'name'));
+            $title = Words::plain($this->templates->title(self::text($arguments, 'name')));
             if ($tool->name === 'reset_template') {
                 return "Gives the template \"{$title}\" back its original blocks. Every page made from it changes at once, and what was changed in it goes, in the site editor too.";
             }
             $lines = ["Changes the template \"{$title}\": every page made from it looks different to customers at once."];
             if (isset($arguments['from_trial'])) {
                 $product = self::product($arguments, 'from_trial');
-                $lines[] = "It becomes the design on trial on the product {$product} (" . get_post_field('post_title', $product, 'raw') . '), which you can look at first: ' . (get_preview_post_link($product) ?? '');
+                $lines[] = "It becomes the design on trial on the product {$product} (" . Words::plain(get_post_field('post_title', $product, 'raw')) . '), which you can look at first: ' . (get_preview_post_link($product) ?? '');
             }
             $lines[] = 'The blocks it will have, all of them:';
             $lines[] = WrittenBlocks::told($this->templates->written(self::text($arguments, 'name'), $this->content($arguments)));

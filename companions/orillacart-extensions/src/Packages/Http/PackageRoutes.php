@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCartExtensions\Packages\Http;
 
 use OrillaCart\Extension\Assistant\AssistantTool;
+use OrillaCart\Extension\Assistant\Told;
 use OrillaCart\Extension\Assistant\Tool;
 use OrillaCart\Extension\Assistant\ToolRefused;
 use OrillaCart\Extension\Rest\Access;
@@ -261,7 +262,11 @@ final readonly class PackageRoutes
             $files[(string) $path] = \is_string($content) ? $content : '';
         }
 
-        return $this->packages->replaceSummary($text('extension'), new PackageExport($text('id'), $text('name'), $text('version'), $files, translations: PackageTranslations::given($arguments['translations'] ?? [])));
+        try {
+            return $this->packages->replaceSummary($text('extension'), new PackageExport($text('id'), $text('name'), $text('version'), $files, translations: PackageTranslations::given($arguments['translations'] ?? [])));
+        } catch (PackageRuleViolation $e) {
+            throw new ToolRefused($e->getMessage());
+        }
     }
 
     /**
@@ -271,10 +276,13 @@ final readonly class PackageRoutes
      */
     public function sayReplaceFromZip(array $arguments): ?string
     {
-        $zip = \is_string($arguments['file_base64'] ?? null) ? base64_decode($arguments['file_base64'], true) : false;
-        $path = $zip === false ? false : tempnam(sys_get_temp_dir(), 'orillacart-zip');
-        if ($zip === false || $path === false || !\is_string($arguments['id'] ?? null)) {
+        if (!\is_string($arguments['file_base64'] ?? null) || !\is_string($arguments['id'] ?? null) || $this->packages->nameOf($arguments['id']) === null) {
             return null;
+        }
+        $zip = Told::file($arguments['file_base64']) ?? throw new ToolRefused('file_base64 is not base64, or is empty.');
+        $path = tempnam(sys_get_temp_dir(), 'orillacart-zip');
+        if ($path === false) {
+            throw new ToolRefused('The shop could not write the zip down to read it.');
         }
         try {
             file_put_contents($path, $zip);

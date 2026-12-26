@@ -8,6 +8,7 @@ use OrillaCart\Assistant\Application\CallDescription;
 use OrillaCart\Assistant\Application\CallRefused;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Application\Dto\ToolDefinition;
+use OrillaCart\Assistant\Infrastructure\Descriptions\Words;
 use OrillaCart\Shared\Http\Routing\Tool;
 use OrillaCart\Shared\WordPress\DefaultLayouts;
 use OrillaCart\Storefront\Infrastructure\WordPress\ArrangedPages;
@@ -103,7 +104,7 @@ final readonly class LayoutTools implements CallDescription
     {
         $page = self::page($arguments);
         $this->pages->mustBe($page, $language, ToolArguments::requiredString($arguments, 'was', 64));
-        $lines = ["Rearranges the page \"{$this->pages->title($page, $language)}\" for every customer, at once."];
+        $lines = ['Rearranges the page ' . Words::quoted($this->pages->title($page, $language)) . ' for every customer, at once.'];
         if (($arguments['from_trial'] ?? false) === true) {
             $lines[] = 'It gets the arrangement on trial, which you can look at first: ' . $this->pages->preview($page, $language);
         }
@@ -120,7 +121,7 @@ final readonly class LayoutTools implements CallDescription
         $toPrevious = self::toPrevious($arguments);
         $this->pages->mustBe($page, $language, ToolArguments::requiredString($arguments, 'was', 64));
 
-        return "Gives the page \"{$this->pages->title($page, $language)}\" back " . ($toPrevious ? 'the parts it had before its last change by the assistant' : 'the shop\'s original parts') . ", for every customer, at once.\nWhat it will hold, all of it:\n"
+        return 'Gives the page ' . Words::quoted($this->pages->title($page, $language)) . ' back ' . ($toPrevious ? 'the parts it had before its last change by the assistant' : 'the shop\'s original parts') . ", for every customer, at once.\nWhat it will hold, all of it:\n"
             . WrittenBlocks::told($this->pages->afterReset($page, $language, $toPrevious));
     }
 

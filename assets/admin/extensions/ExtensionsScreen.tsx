@@ -471,7 +471,7 @@ function ImportButton( {
 						{ sprintf(
 							/* translators: 1: the installed extension's name; 2: its id */
 							__(
-								'%1$s (%2$s) is installed, and this file has its id. Replacing it puts the file’s scripts and templates in its place: they get its settings, its records and its scheduled jobs. It keeps running its old files until you enable it again.',
+								'%1$s (%2$s) is installed, and this file has its id. Replacing it puts the file’s scripts and templates in its place: they get its settings, its records and its scheduled jobs. It keeps running its old files, with its translations, until you enable it again: those of the file come with it then.',
 								'orillacart'
 							),
 							asking.installed.name,
