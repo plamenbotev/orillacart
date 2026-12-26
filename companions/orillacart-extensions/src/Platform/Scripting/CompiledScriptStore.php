@@ -4,30 +4,30 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Platform\Scripting;
 
+use OrillaCartExtensions\Packages\Infrastructure\SiteKeys;
 use OrillaCartExtensions\Platform\OwnPlugin;
 use OrillaCartExtensions\Scripting\Application\ScriptStore;
 
 /**
- * Prepared programs as JSON files under a cache folder of the plugin's own (PreparedFolder, `<build>/<key>.json`, design 82); a new
+ * Prepared programs as sealed files under a cache folder of the plugin's own (PreparedFolder, `<build>/<key>.sealed`, design 82); a new
  * build gets a new folder and the old one is cleared. Without a writable folder nothing is kept and
  * each request prepares the programs it runs.
  *
- * A file is plain data, decoded to arrays, never objects; nothing in it is ever evaluated or included. It carries
- * the site's signature of its build, its key and its data on its last line, so a file planted, edited, moved from
- * another key or build or from another site is refused and deleted, and the program prepared again from the
- * source. The Engine refuses anything that is not a program the Compiler makes, signed or not.
+ * A file is plain data, decoded to arrays, never objects; nothing in it is ever evaluated or included. It is sealed with
+ * the site's key for its build and its key, so a copy of the folder tells nobody what the extensions do, and a file
+ * planted, edited, moved from another key or build or from another site does not open: it is deleted, and the program
+ * prepared again from the source. The Engine refuses anything that is not a program the Compiler makes, sealed or not.
  *
  * Each site's programs live under their own keys, so two sites of a network with the same extension never share
  * a file.
  */
 final readonly class CompiledScriptStore implements ScriptStore
 {
-    private const string TRAILER = "\n// signed ";
+    private const string PURPOSE = 'prepared script';
     /** How deep a program's data may nest: as deep as the parser lets a script go, and some. */
     private const int DEPTH = 512;
 
-    /** @param string|null $secret what the signatures are made with; null for the site's own */
-    public function __construct(private OwnPlugin $plugin, private PreparedFolder $folder, #[\SensitiveParameter] private ?string $secret = null) {}
+    public function __construct(private OwnPlugin $plugin, private PreparedFolder $folder, private SiteKeys $keys) {}
 
     public function site(): string
     {
@@ -41,7 +41,7 @@ final readonly class CompiledScriptStore implements ScriptStore
             return null;
         }
         $file = file_get_contents($path);
-        $json = $file === false ? null : $this->unsigned($key, $file);
+        $json = $file === false ? null : $this->opened($key, $file);
         $program = $json === null ? null : json_decode($json, true, self::DEPTH);
         if (!\is_array($program)) {
             @unlink($path);
@@ -61,44 +61,42 @@ final readonly class CompiledScriptStore implements ScriptStore
             return;
         }
         $temporary = $path . '.' . bin2hex(random_bytes(4)) . '.tmp';
-        if (file_put_contents($temporary, $this->signed($key, $json)) === false || !chmod($temporary, 0o600) || !rename($temporary, $path)) {
+        if (file_put_contents($temporary, $this->sealed($key, $json)) === false || !chmod($temporary, 0o600) || !rename($temporary, $path)) {
             @unlink($temporary);
         }
     }
 
-    /**
-     * The data with the site's signature of it, its key and the build on a last line: a signed file moved to
-     * another key or build is refused as an edited one is.
-     */
-    public function signed(string $key, string $json): string
+    /** The data sealed (XChaCha20-Poly1305), for this key and build alone. */
+    public function sealed(string $key, string $json): string
     {
-        return $json . self::TRAILER . $this->signature($key, $json) . "\n";
+        $nonce = random_bytes(\SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
+
+        return $nonce . sodium_crypto_aead_xchacha20poly1305_ietf_encrypt($json, $this->whose($key), $nonce, $this->keys->for(self::PURPOSE));
     }
 
-    /** The data a signed file of this key holds, or null when the signature is missing, not this site's, or of another key or build. */
-    public function unsigned(string $key, string $file): ?string
+    /** The data a file of this key holds, or null when it is not one this site sealed for the key and the build. */
+    public function opened(string $key, string $file): ?string
     {
-        $at = strrpos($file, self::TRAILER);
-        if ($at === false) {
+        if (\strlen($file) < \SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES + \SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_ABYTES) {
             return null;
         }
-        $json = substr($file, 0, $at);
-        $signature = rtrim(substr($file, $at + \strlen(self::TRAILER)), "\n");
+        $nonce = substr($file, 0, \SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
+        $json = sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(substr($file, \strlen($nonce)), $this->whose($key), $nonce, $this->keys->for(self::PURPOSE));
 
-        return hash_equals($this->signature($key, $json), $signature) ? $json : null;
+        return $json === false ? null : $json;
     }
 
-    /** This plugin's alone: what else the site signs with its secret, it signs with other words before it. */
-    private function signature(string $key, string $json): string
+    /** What the seal is tied to besides the data. */
+    private function whose(string $key): string
     {
-        return hash_hmac('sha256', "orillacart-extensions prepared script\n{$this->plugin->build()}\n{$key}\n{$json}", $this->secret ?? wp_salt('auth') . '|' . $this->site());
+        return $this->plugin->build() . "\n" . $key;
     }
 
     private function path(string $key): ?string
     {
         $folder = $this->folder->path();
 
-        return $folder === null ? null : $folder . '/' . self::safe($key) . '.json';
+        return $folder === null ? null : $folder . '/' . self::safe($key) . '.sealed';
     }
 
     private static function safe(string $key): string

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Tests\Integration;
 
+use OrillaCartExtensions\Packages\Infrastructure\SiteKeys;
 use OrillaCartExtensions\Platform\OwnPlugin;
 use OrillaCartExtensions\Platform\Scripting\CompiledScriptStore;
 use OrillaCartExtensions\Platform\Scripting\PreparedFolder;
@@ -24,6 +25,6 @@ final class CompiledScriptStoreContractTest extends ScriptStoreContract
 
     protected function store(): ScriptStore
     {
-        return new CompiledScriptStore(new OwnPlugin(), new PreparedFolder(new OwnPlugin()));
+        return new CompiledScriptStore(new OwnPlugin(), new PreparedFolder(new OwnPlugin()), new SiteKeys());
     }
 }

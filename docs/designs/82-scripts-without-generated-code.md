@@ -50,9 +50,14 @@ program edited past its signature, or a bug, gives a refusal, never code.
   reaches only the host catalog's own entries; the engine never calls something a script's value names. Members of host values are read through `Ops`, as now.
 - **Rights checked when used.** A host function checks the extension's permission when it is called, not only when
   the declaration was checked, so a tree changed after its check still cannot reach what the extension may not.
-- **A signed cache of data only.** The prepared tree is cached as plain data (JSON decoded to arrays, never
-  objects), signed with the site's key and its build; an entry edited, moved or from another build is refused and
-  prepared again from the source.
+- **A sealed cache of data only.** The prepared tree is cached as plain data (JSON decoded to arrays, never
+  objects), sealed (encrypted, and refused when changed) with the site's key for its build and its key; an entry
+  edited, moved or from another build does not open and is prepared again from the source. A copy of the folder tells
+  nobody what an extension does.
+- **Only what a manager enabled runs.** The files and the permissions of an enabled extension are signed with the site's
+  key when it is enabled, and so is the list of extensions a start reads. A row changed past the shop, or signed with
+  other keys, is read as `unapproved`: it runs nothing until a manager enables it again. Its source is not encrypted: what
+  matters is that it is not changed, and a change of the site's keys must not lose it.
 - **The same limits.** Steps are counted at exactly today's points (each loop pass and call), time every 64 steps,
   memory as values are made and handed over; a limit stops the run and no `try` of the script catches it.
 

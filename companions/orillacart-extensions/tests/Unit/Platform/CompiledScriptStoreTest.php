@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Tests\Unit\Platform;
 
+use OrillaCartExtensions\Packages\Infrastructure\SiteKeys;
 use OrillaCartExtensions\Platform\OwnPlugin;
 use OrillaCartExtensions\Platform\Scripting\CompiledScriptStore;
 use OrillaCartExtensions\Platform\Scripting\PreparedFolder;
@@ -11,32 +12,33 @@ use OrillaCartExtensions\Scripting\Application\Scripts;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The prepared-program store without a cache folder (no WordPress here): what it keeps is signed, and what it reads
- * back has to carry this site's signature of that key and build. The cache files themselves are tried in the
+ * The prepared-program store without a cache folder (no WordPress here): what it keeps is sealed, and what it reads
+ * back has to be sealed by this site for that key and build. The cache files themselves are tried in the
  * integration suite (CompiledScriptStoreTest there).
  */
 final class CompiledScriptStoreTest extends TestCase
 {
     private const string JSON = '{"manifest":[],"functions":{}}';
 
-    public function testSignsWhatItKeepsAndReadsOnlyItsOwnSignatureBack(): void
+    public function testSealsWhatItKeepsAndOpensOnlyItsOwn(): void
     {
         $store = self::store('secret-a');
 
-        $signed = $store->signed('s1-unit-k', self::JSON);
-        self::assertStringStartsWith(self::JSON . "\n// signed ", $signed);
-        self::assertSame(self::JSON, $store->unsigned('s1-unit-k', $signed));
-        self::assertNull($store->unsigned('s1-unit-k', self::JSON), 'no signature');
-        self::assertNull($store->unsigned('s1-unit-k', str_replace('functions', 'fun_tions', $signed)), 'the data changed after signing');
-        self::assertNull(self::store('secret-b')->unsigned('s1-unit-k', $signed), 'another site\'s signature');
+        $sealed = $store->sealed('s1-unit-k', self::JSON);
+        self::assertStringNotContainsString('manifest', $sealed);
+        self::assertNotSame($sealed, $store->sealed('s1-unit-k', self::JSON), 'no two are alike');
+        self::assertSame(self::JSON, $store->opened('s1-unit-k', $sealed));
+        self::assertNull($store->opened('s1-unit-k', self::JSON), 'never sealed');
+        self::assertNull($store->opened('s1-unit-k', substr($sealed, 0, -1) . \chr(\ord($sealed[-1]) ^ 1)), 'changed after it was sealed');
+        self::assertNull(self::store('secret-b')->opened('s1-unit-k', $sealed), 'another site\'s');
     }
 
-    public function testASignedFileMovedToAnotherKeyOrBuildIsRefused(): void
+    public function testASealedFileMovedToAnotherKeyOrBuildIsRefused(): void
     {
-        $signed = self::store('secret-a')->signed('s1-unit-k', self::JSON);
+        $sealed = self::store('secret-a')->sealed('s1-unit-k', self::JSON);
 
-        self::assertNull(self::store('secret-a')->unsigned('s1-unit-other', $signed), 'another key');
-        self::assertNull(self::store('secret-a', '0.0.1')->unsigned('s1-unit-k', $signed), 'another build');
+        self::assertNull(self::store('secret-a')->opened('s1-unit-other', $sealed), 'another key');
+        self::assertNull(self::store('secret-a', '0.0.1')->opened('s1-unit-k', $sealed), 'another build');
     }
 
     public function testAProgramAndItsKeyGoByTheWholeChecksumOfTheSource(): void
@@ -65,6 +67,6 @@ final class CompiledScriptStoreTest extends TestCase
         $plugin->build();
         unlink($file);
 
-        return new CompiledScriptStore($plugin, new PreparedFolder($plugin), $secret);
+        return new CompiledScriptStore($plugin, new PreparedFolder($plugin), new SiteKeys($secret));
     }
 }

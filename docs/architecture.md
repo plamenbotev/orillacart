@@ -96,10 +96,11 @@ orillacart.php → Plugin::boot()
   repositories to that.
 - **The list of extensions** is kept beside the options (`RunningExtensions`, PLAN 1027), as WordPress keeps the
   list of its active plugins: each installed extension's id, name, state and the checksum of the scripts it runs.
-  A start loads the prepared programs the list names from the signed store, which checks them as ever, and they
+  A start loads the prepared programs the list names from the sealed store, which opens only what it sealed, and they
   register what they declare; no row is read, so the database layer does not start for them. An extension's row is
   read when something of it is used (`LoadedPackage::$package`). A class the store lacks (a new server, a cache
   emptied) is compiled from the row.
+  The list is signed with the site's key, and one that is not is no list.
   A list that said an extension runs after it was switched off would keep it running, so a list is believed only
   while it carries the current mark: saving or removing an extension changes the mark, as the change is written
   and again once its transaction is kept, and whoever reads the rows to make a list takes the mark first. A list

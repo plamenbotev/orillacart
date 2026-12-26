@@ -8,6 +8,7 @@ use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Packages\Domain\PackageVersions;
 use OrillaCartExtensions\Packages\Infrastructure\Database\DatabasePackageRepository;
 use OrillaCartExtensions\Packages\Infrastructure\Database\DatabasePackageVersions;
+use OrillaCartExtensions\Packages\Infrastructure\SiteKeys;
 use OrillaCartExtensions\Tests\Fixtures\Packages\PackageVersionsContract;
 use Psr\Log\NullLogger;
 
@@ -24,7 +25,7 @@ final class DatabasePackageVersionsTest extends PackageVersionsContract
     protected function package(): Package
     {
         $package = new Package(self::SLUG, 'Contract', new \DateTimeImmutable('2026-12-22 10:00', new \DateTimeZone('UTC')));
-        new DatabasePackageRepository($this->tables(), new NullLogger())->save($package);
+        new DatabasePackageRepository($this->tables(), new NullLogger(), new SiteKeys())->save($package);
 
         return $package;
     }
@@ -34,7 +35,7 @@ final class DatabasePackageVersionsTest extends PackageVersionsContract
         $package = $this->package();
         $this->inTransaction(fn() => $this->versions()->keep($package, 'Installed', new \DateTimeImmutable()));
 
-        new DatabasePackageRepository($this->tables(), new NullLogger())->remove($package);
+        new DatabasePackageRepository($this->tables(), new NullLogger(), new SiteKeys())->remove($package);
 
         self::assertSame([], $this->versions()->of($package));
     }

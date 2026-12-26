@@ -6,7 +6,7 @@ import type { Recording } from './editor/replay';
 
 const BASE = '/orillacart/v1';
 
-export type ExtensionState = 'draft' | 'enabled' | 'disabled';
+export type ExtensionState = 'draft' | 'enabled' | 'disabled' | 'unapproved';
 
 export interface ExtensionFile {
 	path: string;

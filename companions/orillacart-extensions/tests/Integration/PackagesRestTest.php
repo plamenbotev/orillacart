@@ -712,7 +712,7 @@ final class PackagesRestTest extends RestTestCase
     {
         $plugin = new \OrillaCartExtensions\Platform\OwnPlugin();
 
-        return new \OrillaCartExtensions\Platform\WordPress\OwnLifecycle($assets ?? $this->assets(), new \OrillaCartExtensions\Packages\Infrastructure\WordPress\UploadedAssetFiles(), new \OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionRunningExtensions(), new \OrillaCartExtensions\Platform\Scripting\PreparedFolder($plugin), $plugin, new \Psr\Log\NullLogger());
+        return new \OrillaCartExtensions\Platform\WordPress\OwnLifecycle($assets ?? $this->assets(), new \OrillaCartExtensions\Packages\Infrastructure\WordPress\UploadedAssetFiles(), new \OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionRunningExtensions(new \OrillaCartExtensions\Packages\Infrastructure\SiteKeys()), new \OrillaCartExtensions\Platform\Scripting\PreparedFolder($plugin), $plugin, new \Psr\Log\NullLogger());
     }
 
     private function health(): \OrillaCartExtensions\Packages\Infrastructure\WordPress\Admin\ExtensionFilesHealth

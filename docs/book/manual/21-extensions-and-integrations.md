@@ -19,7 +19,7 @@ talk to the internet, except through doors the shop holds open or shut.
 | Column | Says |
 | --- | --- |
 | **Extension**, **ID**, **Version** | What it is |
-| **State** | **Draft**, **Enabled** or **Disabled** |
+| **State** | **Draft**, **Enabled**, **Disabled** or **Needs enabling again** |
 | **Failed lately** | The functions of it that failed in the last week, if any |
 
 | State | Means |
@@ -27,6 +27,7 @@ talk to the internet, except through doors the shop holds open or shut.
 | **Draft** | Installed. Does nothing yet. |
 | **Enabled** | Running |
 | **Disabled** | Switched off by a person. Its files, settings and records stay. |
+| **Needs enabling again** | Does not run: what the database holds of it is not what a manager enabled |
 
 ### Installing
 
@@ -117,6 +118,12 @@ fails, no order it should have checked is taken, and **Home** says so. Disable i
 An extension that fails stays enabled, and you are told: on **Home**, on the extension's page, which names what
 failed, and by email. **When an extension fails**, under the list, switches the email off; it goes to the site's
 administration address, at most once a day for each extension, and never quotes a customer.
+
+**Needs enabling again** means that the shop no longer trusts what it holds of the extension. What a manager enables, the
+files and the permissions, is signed with the site's own keys, and only what carries that signature runs. It is missing
+after an update from a version without this check, and after the site was moved, copied or given new security keys (the
+salts in `wp-config.php`). If none of these happened, somebody may have changed the database: look through the
+extension's files and what it asks for, or restore a version you know, before you press **Enable again**.
 
 ### Where extensions show up
 

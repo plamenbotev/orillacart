@@ -2032,6 +2032,7 @@ sent from a frame stay put off (1290).
 | ✅ | 1447 | P3 | A wrong word after `on person_erased` was also asked for the permission to read customers, which hid what was wrong. It is only told the right word now | this commit |
 | ⬜ | 1448 | P3 | Later: load only the functions of an extension that a request uses. A fresh request builds every function of a script, about 1.8 ms for one of 429 lines (measured 2026-12-26), where a small handler runs in 0.04 ms. Build each on its first use; the signature is checked as now, and nothing written by the plugin is ever run as PHP (design 82) | |
 | ⬜ | 1449 | P3 | Later: a script sends several web requests at the same time and waits once (such as `http.all([…])`), each held to today's rules: the hosts granted, public addresses only, counted in the run's five calls. Measure first whether the shop asks its couriers one after another at the checkout, where the same would save more. Needs no PHP 8.6 | |
+| ✅ | 1450 | P3 | Only what a manager enabled runs: an extension's files and permissions, and the list of extensions a start reads, are signed with the site's key, and one changed past the shop waits to be enabled again. The prepared scripts in the cache folder are encrypted (design 82) | this commit |
 
 ## Deliberately not carried over
 
