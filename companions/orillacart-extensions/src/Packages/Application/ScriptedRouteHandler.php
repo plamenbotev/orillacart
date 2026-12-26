@@ -23,6 +23,13 @@ use OrillaCartExtensions\Scripting\Domain\Refusal;
  */
 final readonly class ScriptedRouteHandler
 {
+    /**
+     * What a visitor or a customer hears of a run that ended as unavailable. Its own words name the server that did not
+     * answer, at times with its address: they are in the run's log, for the manager. A script that has something to
+     * tell them answers it (`respond.error(503, …)`).
+     */
+    private const string LATER = 'This is not available right now. Try again in a moment.';
+
     public function __construct(private ScriptedRoutes $routes, private ScriptRunner $runner, private ?Limits $limits = null) {}
 
     /**
@@ -65,7 +72,7 @@ final readonly class ScriptedRouteHandler
             }
             return match ($e->kind) {
                 HandlerFailed::REFUSED => new ScriptResponse(ScriptResponse::ERROR, 400, message: $e->getMessage()),
-                HandlerFailed::UNAVAILABLE => new ScriptResponse(ScriptResponse::ERROR, 503, message: $e->getMessage()),
+                HandlerFailed::UNAVAILABLE => new ScriptResponse(ScriptResponse::ERROR, 503, message: $caller === null || ScriptedRoutes::who($declaration) === 'manager' ? $e->getMessage() : self::LATER),
                 default => new ScriptResponse(ScriptResponse::ERROR, 500, message: 'The extension failed; the shop logged it.'),
             };
         }

@@ -1514,3 +1514,5 @@ OrillaCart\Extension\Web\Answer::__construct(int $status, array $headers, string
 OrillaCart\Extension\Web\Requests is interface
 OrillaCart\Extension\Web\Requests::MOST_BYTES const = 1048576
 OrillaCart\Extension\Web\Requests::send(string $method, string $url, array $headers = optional, ?string $body = optional, float $seconds = optional): OrillaCart\Extension\Web\Answer
+OrillaCart\Extension\Web\SentHeader is final class
+OrillaCart\Extension\Web\SentHeader::refusal(string $name, string $value): ?string static

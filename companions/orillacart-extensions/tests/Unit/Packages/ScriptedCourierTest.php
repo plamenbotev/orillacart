@@ -123,6 +123,9 @@ final class ScriptedCourierTest extends TestCase
             self::assertNull($link($gone), $gone);
         }
         self::assertSame(0, $quiet);
+        // A browser reads the backslash as a slash, and would open evil.example: the address goes as it was checked.
+        self::assertSame('https://evil.example@shop.example/t', $link('https://evil.example\\@shop.example/t'));
+        self::assertNull($link('https://evil.example\\@track.post.example/t'));
         self::assertStringContainsString('The tracking link is left out: https://evil.example/login', implode('', array_column($context->log(), 'message')));
     }
 

@@ -28,6 +28,9 @@ final class AddOnRequestsTest extends TestCase
         yield 'no address' => ['GET', 'api.example.com', []];
         yield 'a second header in a value' => ['GET', 'https://api.example.com', ['X-Name' => "a\r\nX-Admin: 1"]];
         yield 'a second header in a name' => ['GET', 'https://api.example.com', ["X-Name: a\nX-Admin" => '1']];
+        yield 'the site asked for, another than the address says' => ['GET', 'https://api.example.com', ['hOsT' => 'other.example.com']];
+        yield 'how the request travels' => ['GET', 'https://api.example.com', ['Transfer-Encoding' => 'chunked']];
+        yield 'a word for the proxy' => ['GET', 'https://api.example.com', ['Proxy-Authorization' => 'Basic x']];
         yield 'a name that ends in a line break' => ['GET', 'https://api.example.com', ["X-Name\n" => '1']];
     }
 }

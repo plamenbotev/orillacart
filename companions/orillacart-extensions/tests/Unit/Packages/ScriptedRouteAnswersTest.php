@@ -46,6 +46,9 @@ final class ScriptedRouteAnswersTest extends TestCase
         route GET "/pay" { who: public } fn(request) { return respond.redirect("https://pay.example.com/7", 307) }
         route GET "/no" { who: public } fn(request) { return respond.error(418, "No tea.") }
         route GET "/away" { who: public } fn(request) { return respond.error(503, "Later.") }
+        route GET "/down" { who: public } fn(request) { fail unavailable("10.0.3.7 did not answer") }
+        route GET "/down/ours" { who: account } fn(request) { fail unavailable("10.0.3.7 did not answer") }
+        route GET "/down/staff" { who: manager } fn(request) { fail unavailable("10.0.3.7 did not answer") }
         OCS;
 
     public function testAHandlerGetsTheRequestWithoutTheHeadersThatSayWhoAsks(): void
@@ -96,6 +99,11 @@ final class ScriptedRouteAnswersTest extends TestCase
     {
         $away = $this->answer(new Request('GET', [], [], [], '', [], null, []), '/x/shopx/away');
         self::assertSame([503, ['code' => 'orillacart_extension_failed', 'message' => 'Later.', 'data' => ['status' => 503]]], [$away->status, $away->data]);
+
+        $said = fn(string $route): mixed => ((array) $this->answer(new Request('GET', [], [], [], '', [], null, []), '/x/shopx/' . $route)->data)['message'] ?? null;
+        self::assertSame('This is not available right now. Try again in a moment.', $said('down'));
+        self::assertSame('This is not available right now. Try again in a moment.', $said('down/ours'));
+        self::assertSame('10.0.3.7 did not answer', $said('down/staff'), 'the manager hears which server it was');
 
         $this->expectExceptionObject(new Refused('No tea.', 418, 'orillacart_extension_refused'));
         $this->answer(new Request('GET', [], [], [], '', [], null, []), '/x/shopx/no');

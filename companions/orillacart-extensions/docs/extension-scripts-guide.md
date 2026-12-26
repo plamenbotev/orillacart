@@ -449,6 +449,10 @@ the whole number it takes (an id, a limit, a count of days: `"12abc"`, `1.9`, `"
 run stops as `unavailable`, with `retry_after` in seconds, and no `catch` sees it. It is no failure of the
 extension's.
 
+A route that ends as `unavailable` answers a visitor or a customer 503 with a sentence of the shop's, as the words
+may name the server that did not answer; they are in *Recent runs*, and in the answer of a route for managers. To say
+something of your own, answer it: `respond.error(503, "…")`.
+
 Visitors and customers have shares of these: one of them a fifth of the hour at most, and all of them together four
 fifths, so that no one uses it up for the others and jobs, shipments and staff always have some left. A payment
 gateway's calls are held to half the hour for one caller instead, as a payment provider tells of every payment from
@@ -1733,7 +1737,8 @@ form), `headers`, `timeout` (seconds, at most 5), `query`; an option it does not
 them, and so is one of the wrong kind (`headers` or `form` that is no map, a `body` that is no text) or more than one of `json`, `form` and `body`. `json` and `form` say their content type unless `headers` gives one, in any case. The answer is `{ status, headers, body, json, truncated }`, with
 `json` the parsed body when it is JSON (`{}` an empty map), the body cut at 1 MB and `truncated` true when it was
 (then there is no `json`). What the answer holds counts against the run's bytes. A header name or value with a line
-break is an error. A host that does not answer is an `unavailable`
+break is an error, and so is a header that says how the request travels (`Host`, `Content-Length`, `Connection`,
+`Transfer-Encoding`, `Proxy-…`): the shop writes those from the address and the body. A host that does not answer is an `unavailable`
 failure. Five HTTP calls per run. The call goes only to a public address: a host that resolves to the server
 itself, a private network or a cloud's metadata address is refused, and redirects are not followed (a 3xx comes
 back as the answer; follow its `location` with another call, to a host also declared). `localhost`, `*.test` and

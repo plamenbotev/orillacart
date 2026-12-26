@@ -7,6 +7,7 @@ namespace OrillaCart\Platform\WordPress\Extensions;
 use OrillaCart\Extension\ProviderUnavailable;
 use OrillaCart\Extension\Web\Answer;
 use OrillaCart\Extension\Web\Requests;
+use OrillaCart\Extension\Web\SentHeader;
 use OrillaCart\Shared\WordPress\OutboundRequests;
 
 /** The add-ons' calls out, each through OutboundRequests, which says where the shop calls (design 84, PLAN 1310). */
@@ -49,9 +50,9 @@ final readonly class AddOnRequests implements Requests
             throw new \InvalidArgumentException('Calls out of the shop go over https.');
         }
         foreach ($headers as $name => $value) {
-            // Two lines would be a header the caller did not write, or the start of the body.
-            if (preg_match('/^[A-Za-z0-9!#$%&\'*+.^_`|~-]+\z/', $name) !== 1 || preg_match('/[\x00-\x08\x0a-\x1f\x7f]/', $value) === 1) {
-                throw new \InvalidArgumentException('A header has a name of letters, digits and hyphens, and a value of one line.');
+            $refusal = SentHeader::refusal((string) $name, $value);
+            if ($refusal !== null) {
+                throw new \InvalidArgumentException($refusal);
             }
         }
 
