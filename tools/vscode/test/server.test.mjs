@@ -104,17 +104,16 @@ try {
 		}
 	);
 	connection.onNotification( 'window/logMessage', () => undefined );
-	connection.onRequest( 'workspace/configuration', () => [
-		{
-			siteUrl: `http://127.0.0.1:${ site.address().port }`,
-			apiKey: 'oc_test',
-		},
-	] );
+	let access = {
+		address: `http://127.0.0.1:${ site.address().port }`,
+		key: 'oc_test',
+	};
+	connection.onRequest( 'orillacart/site', () => access );
 	connection.listen();
 	await connection.sendRequest( 'initialize', {
 		processId: process.pid,
 		rootUri: null,
-		capabilities: { workspace: { configuration: true } },
+		capabilities: {},
 	} );
 	await connection.sendNotification( 'initialized', {} );
 	// Answered after the settings it asks for first.
@@ -150,7 +149,7 @@ try {
 	const options = await ask( 'completion', 'main.ocs', 1, 21 );
 	assert.deepEqual(
 		options.map( ( { textEdit } ) => textEdit.newText ),
-		[ 'template: ', 'assets: ', 'theme: ' ]
+		[ 'template: ', 'assets: ', 'theme: ', 'height: ', 'meanwhile: ' ]
 	);
 	const [ tag ] = await ask( 'completion', 'templates/gift.html', 0, 6 );
 	assert.deepEqual( tag.textEdit, {
@@ -160,6 +159,41 @@ try {
 		},
 		newText: '{{#items}}{{/items}}',
 	} );
+	// Sent on by the site, a call does not go along with the key.
+	const elsewhere = [];
+	const other = createServer( ( request, response ) => {
+		elsewhere.push( request.headers );
+		response.end( '{}' );
+	} );
+	await new Promise( ( done ) => other.listen( 0, '127.0.0.1', done ) );
+	const sending = createServer( ( request, response ) => {
+		response.writeHead( 307, {
+			Location: `http://127.0.0.1:${ other.address().port }/`,
+		} );
+		response.end();
+	} );
+	await new Promise( ( done ) => sending.listen( 0, '127.0.0.1', done ) );
+	const settled = access;
+	access = {
+		address: `http://127.0.0.1:${ sending.address().port }`,
+		key: 'oc_test',
+	};
+	const refused = new Promise( ( done ) =>
+		heard.set( uri( 'main.ocs' ), done )
+	);
+	await connection.sendNotification( 'orillacart/siteChanged', {} );
+	await refused;
+	assert.match(
+		findings.get( uri( 'main.ocs' ) )[ 0 ].message,
+		/could not be reached/
+	);
+	assert.deepEqual( elsewhere, [] );
+	access = settled;
+	await connection.sendNotification( 'orillacart/siteChanged', {} );
+	await new Promise( ( done ) => setTimeout( done, 200 ) );
+	other.close();
+	sending.close();
+
 	const hover = await ask( 'hover', 'main.ocs', 1, 2 );
 	assert.match( hover.contents.value, /A place in a page\./ );
 	// eslint-disable-next-line no-console

@@ -56,16 +56,15 @@
 				"orillacart.siteUrl": {
 					"type": "string",
 					"default": "",
-					"description": "The shop's address, such as https://shop.example. Scripts are checked against this site's functions."
-				},
-				"orillacart.apiKey": {
-					"type": "string",
-					"default": "",
-					"description": "An API key from Shop › Integrations (oc_…), acting as the manager who made it. Sent as Authorization: Bearer."
+					"description": "The shop's address, such as https://shop.example. Scripts are checked against this site's functions. Its API key is kept apart, with \"OrillaCart: Set the site's API key\"."
 				}
 			}
 		},
 		"commands": [
+			{
+				"command": "orillacart.setKey",
+				"title": "OrillaCart: Set the site's API key"
+			},
 			{
 				"command": "orillacart.pullExtension",
 				"title": "OrillaCart: Pull an extension's files from the site"
@@ -186,7 +185,7 @@
 		"watch": "node build.mjs --watch",
 		"typecheck": "tsc --noEmit -p .",
 		"package": "npm run build && npx @vscode/vsce package --no-dependencies",
-		"test": "node build.mjs && node test/adapter.test.mjs && node test/folder.test.mjs && node test/server.test.mjs"
+		"test": "node build.mjs && node test/adapter.test.mjs && node test/folder.test.mjs && node test/server.test.mjs && node test/site.test.mjs"
 	},
 	"dependencies": {
 		"vscode-languageclient": "^9.0.1",

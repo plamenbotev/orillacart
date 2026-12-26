@@ -36,7 +36,7 @@ interface Choice {
 
 export function registerDebugger(
 	context: vscode.ExtensionContext,
-	site: () => Site | null,
+	site: () => Promise< Site | null >,
 	failure: ( e: unknown ) => string
 ): void {
 	const factory: vscode.DebugAdapterDescriptorFactory = {
@@ -101,7 +101,7 @@ export function registerDebugger(
 
 class Provider implements vscode.DebugConfigurationProvider {
 	constructor(
-		private readonly site: () => Site | null,
+		private readonly site: () => Promise< Site | null >,
 		private readonly failure: ( e: unknown ) => string
 	) {}
 
@@ -221,11 +221,11 @@ async function pickTest( folder: string ): Promise< string | undefined > {
 
 async function recordingItems(
 	folder: string,
-	site: () => Site | null,
+	site: () => Promise< Site | null >,
 	failure: ( e: unknown ) => string
 ): Promise< Item[] > {
 	const id = extensionId( folder );
-	const shop = id ? site() : null;
+	const shop = id ? await site() : null;
 	if ( ! id || ! shop ) {
 		return [];
 	}
@@ -251,7 +251,7 @@ async function recordingItems(
 
 async function pickRecording(
 	folder: string,
-	site: () => Site | null,
+	site: () => Promise< Site | null >,
 	failure: ( e: unknown ) => string
 ): Promise< Choice | undefined > {
 	const items = await recordingItems( folder, site, failure );
@@ -271,7 +271,7 @@ async function pickRecording(
 /** What to debug, when the launch configuration does not say: a test, a function or a recording. */
 async function ask(
 	folder: string,
-	site: () => Site | null,
+	site: () => Promise< Site | null >,
 	failure: ( e: unknown ) => string
 ): Promise< Choice | undefined > {
 	const items = async (): Promise< Item[] > => {
@@ -345,7 +345,7 @@ function lenses( document: vscode.TextDocument ): vscode.CodeLens[] {
 /** Fetches the recording a launch asks for: runs the test or the function on the shop, or opens a kept one. */
 async function load(
 	args: LaunchArguments,
-	site: () => Site | null,
+	site: () => Promise< Site | null >,
 	failure: ( e: unknown ) => string
 ): Promise< Loaded > {
 	const folder = args.folder ?? '';
@@ -355,11 +355,9 @@ async function load(
 			"The folder's name is the extension's id: lower-case letters, digits and underscores."
 		);
 	}
-	const shop = site();
+	const shop = await site();
 	if ( ! shop ) {
-		throw new Error(
-			'Set orillacart.siteUrl and orillacart.apiKey in the settings first.'
-		);
+		throw new Error( 'The site or its API key is not set.' );
 	}
 	try {
 		const loaded = await fetchRecording( shop, id, folder, args );
