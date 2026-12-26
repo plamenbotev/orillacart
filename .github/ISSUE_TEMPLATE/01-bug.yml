@@ -6,7 +6,8 @@ body:
     attributes:
       value: |
         This report is public. Use made-up orders and customers. Remove personal data and secrets
-        from text and screenshots. Report suspected security issues privately to the maintainer.
+        from text and screenshots. If you suspect a security problem, use
+        [GitHub's private report form](https://github.com/plamenbotev/orillacart/security/advisories/new).
   - type: textarea
     id: actual
     attributes:

@@ -17,7 +17,8 @@ there. Otherwise choose a form under **Issues → New issue**.
 | Design decision | One question, options, trade-offs and who can settle it |
 
 Issues and pull requests are public. Use made-up customer and order data. Leave out credentials, private
-reports and licensed plugin packages. Raise suspected security problems privately with the maintainer.
+reports and licensed plugin packages. If you suspect a security problem, use
+[GitHub's private report form](https://github.com/plamenbotev/orillacart/security/advisories/new).
 
 An issue holds the discussion and acceptance checks. The plan keeps a short record of the work, its priority
 and its commit. If you know the PLAN number, mention it. You can report an issue without one.
