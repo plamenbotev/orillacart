@@ -6,8 +6,8 @@ namespace OrillaCartExtensions\Packages\Infrastructure\WordPress;
 
 use OrillaCartExtensions\Packages\Application\PackageAlreadyInstalled;
 use OrillaCartExtensions\Packages\Application\PackageService;
-use OrillaCartExtensions\Platform\WordPress\TerminalText;
 use OrillaCartExtensions\Scripting\Domain\Refusal;
+use OrillaCartExtensions\Scripting\Infrastructure\WordPress\TerminalText;
 
 /**
  * `wp orillacart extension install <file.zip> [--replace] [--keep-secrets]`: installs an extension from a zip

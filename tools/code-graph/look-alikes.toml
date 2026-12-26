@@ -124,7 +124,3 @@ functions = ["src/Translations/Http/SaveHeldWordsAction.php::handle", "src/Trans
 [[meant]]
 why = "Both read an address's parts: one makes the address as shown, every part of it; the other takes the parts an order is found by, which leave out the country and state"
 functions = ["src/Ordering/Application/OrderAddresses.php::data", "src/Ordering/Domain/Order.php::index"]
-
-[[meant]]
-why = "Two tables of different columns, each row read into its own object; how a column is read is Row's"
-functions = ["companions/orillacart-extensions/src/Packages/Infrastructure/Database/DatabaseRecordings.php::recording", "companions/orillacart-extensions/src/Packages/Infrastructure/Database/DatabaseRunLog.php::recent/closure"]

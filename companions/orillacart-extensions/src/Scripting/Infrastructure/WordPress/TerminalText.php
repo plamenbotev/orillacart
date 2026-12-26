@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OrillaCartExtensions\Platform\WordPress;
+namespace OrillaCartExtensions\Scripting\Infrastructure\WordPress;
 
 /**
  * Somebody's words as a command prints them: an extension's names, code and errors come from whoever wrote it, and a

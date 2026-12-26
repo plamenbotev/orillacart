@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace OrillaCartExtensions\Tests\Unit\Platform;
+namespace OrillaCartExtensions\Tests\Unit\Scripting;
 
-use OrillaCartExtensions\Platform\WordPress\TerminalText;
+use OrillaCartExtensions\Scripting\Infrastructure\WordPress\TerminalText;
 use PHPUnit\Framework\TestCase;
 
 final class TerminalTextTest extends TestCase

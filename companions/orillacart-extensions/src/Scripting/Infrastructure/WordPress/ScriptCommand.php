@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Scripting\Infrastructure\WordPress;
 
-use OrillaCartExtensions\Platform\WordPress\TerminalText;
 use OrillaCartExtensions\Scripting\Application\CompiledScript;
 use OrillaCartExtensions\Scripting\Application\Scripts;
 use OrillaCartExtensions\Scripting\Application\ScriptTests;
