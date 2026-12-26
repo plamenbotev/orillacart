@@ -1641,14 +1641,15 @@ personal_data fn(person) {
 }
 ```
 
-`on person_erased` runs in the background after the shop's own erasure, a privacy request's or a deleted account's, with
-`event.person` the email and `event.arguments` `[email, customer id or null]`. It is told of the person a request names, not
-of the email on each of their orders, which may be somebody else's. It may run more than once for one person, so it forgets
-what is there and passes over what is gone. `jobs.forget(name, values)` takes back the jobs of that name whose payload has
-these values, waiting and failed ones. An answer that is neither `"erased"` nor `"nothing"` is a failure, since nobody would
-know what became of the person. `fail unavailable(…)` has it tried again, five times over about an hour and a half; after the
-last, or after any other failure (a worker that stopped too), the job is let go and not kept as failed (it holds the erased
-email), and the shop's log names the extension that did not forget. The email shows as dots in the run's own log.
+`on person_erased` runs before the shop erases anything of its own, for a privacy request and for an account about to be
+deleted, with `event.person` the email and `event.arguments` `[email, customer id or null]`. It is told of the person a
+request names, not of the email on each of their orders, which may be somebody else's. Every extension is asked in turn, in a
+run of its own, which may call a service. **The shop erases its part only once each has answered `"erased"` or `"nothing"`.**
+Any other answer and any failure, `fail unavailable(…)` too, leaves the person at the shop: whoever asked reads which extension
+it was, an account is not deleted, and for a privacy request the shop asks everybody again by itself, over several days. So
+the handler may run more than once for one person: it forgets what is there and passes over what is gone.
+`jobs.forget(name, values)` takes back the jobs of that name whose payload has these values, waiting and failed ones. The
+email shows as dots in the run's own log.
 `personal_data` answers a list of maps, at most 200, each shown in the export under the extension's name.
 
 **Switched off, it holds erasures up.** Code that is off never runs, so while an extension that takes the event is disabled,

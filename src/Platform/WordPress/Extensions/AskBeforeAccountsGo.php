@@ -36,6 +36,7 @@ final readonly class AskBeforeAccountsGo
             return;
         }
         try {
+            $this->addOns->eraseFirst($user->user_email);
             $this->transactions->run(function () use ($id, $user): void {
                 $this->records->forgetCustomer($id);
                 $this->addOns->erasedPerson($user->user_email);

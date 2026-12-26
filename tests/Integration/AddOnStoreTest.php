@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
+use OrillaCart\Customers\Application\Erasures;
 use OrillaCart\Customers\Application\PersonalData;
 use OrillaCart\Extension\Data\ChangedMeanwhile;
 use OrillaCart\Extension\Data\Field;
@@ -162,7 +163,9 @@ final class AddOnStoreTest extends RestTestCase
         $others = $store->objects('counter')->create(['key' => self::EMAIL]);
         $data = $container->get(PersonalData::class);
         self::assertInstanceOf(PersonalData::class, $data);
-        $tools = new PrivacyTools($data, SiteWiring::get(Translations::class));
+        $erasures = $container->get(Erasures::class);
+        self::assertInstanceOf(Erasures::class, $erasures);
+        $tools = new PrivacyTools($data, $erasures, SiteWiring::get(Translations::class));
 
         $exported = $this->answerer($tools->exporters([]))(self::EMAIL, 1);
         self::assertIsArray($exported);

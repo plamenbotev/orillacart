@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Tests\Unit\Packages;
 
-use OrillaCart\Extension\Background\Jobs;
+use OrillaCart\Extension\Privacy\NotErased;
 use OrillaCart\Extension\Privacy\SwitchedOff;
 use OrillaCart\Tests\Fixtures\Extension\PlainSettingRules;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
@@ -17,12 +17,14 @@ use OrillaCartExtensions\Packages\Application\PersonalDataInExtensions;
 use OrillaCartExtensions\Packages\Application\Recordings;
 use OrillaCartExtensions\Packages\Application\RunLog;
 use OrillaCartExtensions\Packages\Application\ScriptRunner;
+use OrillaCartExtensions\Packages\Domain\ExtensionRun;
 use OrillaCartExtensions\Packages\Domain\PackageRuleViolation;
 use OrillaCartExtensions\Scripting\Application\Compiler;
 use OrillaCartExtensions\Scripting\Application\Host\Builtins;
 use OrillaCartExtensions\Scripting\Application\HostCatalog;
 use OrillaCartExtensions\Scripting\Application\Scripts;
 use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryPackageRepository;
+use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryRunLog;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -37,13 +39,13 @@ final class PersonalDataInExtensionsTest extends TestCase
     private InMemoryPackageRepository $packages;
     private ImmediateTransactions $transactions;
     private PackageService $service;
-    /** @var list<array<mixed>> what each notice was given */
-    private array $told = [];
+    private InMemoryRunLog $runs;
 
     protected function setUp(): void
     {
         $this->transactions = new ImmediateTransactions();
         $this->packages = new InMemoryPackageRepository($this->transactions);
+        $this->runs = new InMemoryRunLog($this->transactions);
         $this->service = $this->service(HostCatalog::of(new Builtins()->functions()));
     }
 
@@ -61,20 +63,37 @@ final class PersonalDataInExtensionsTest extends TestCase
 
     public function testEachIsToldAndOneThatKeepsNothingHearsNoName(): void
     {
-        $this->enabled(self::KEEPS);
-        $this->personalData()->erasePerson('ada@example.com', 7);
-        self::assertSame([[['event' => 'person_erased', 'arguments' => ['ada@example.com', 7], 'person' => 'ada@example.com']]], $this->told);
+        $this->enabled(str_replace('return "erased"', 'return event.person == "ada@example.com" and event.arguments == ["ada@example.com", 7] ? "erased" : "?"', self::KEEPS));
+        $this->personalData()->eraseFirst('ada@example.com', 7);
+        self::assertSame(['on person_erased ok'], $this->asked());
 
-        $this->told = [];
         $this->enabled(self::NOTHING);
-        $this->personalData()->erasePerson('ada@example.com', 7);
-        self::assertSame([[]], $this->told);
+        $this->personalData()->eraseFirst('ada@example.com', 7);
+        self::assertSame(['on person_erased ok', 'on person_erased ok'], $this->asked());
+    }
+
+    /** PLAN 1441: it is not done while one of them did not say that it is, and the others had their turn. */
+    public function testOneThatDoesNotAnswerForThePersonIsNamed(): void
+    {
+        $this->enabled(str_replace('return "erased"', 'return true', self::KEEPS));
+        $this->service->install(new InstallPackage('later', 'Later', ['main.ocs' => str_replace('calls', 'later', self::NOTHING)]));
+        $this->service->enable('later', new EnablePackage($this->service->package('later')->filesDigest ?? ''));
+
+        try {
+            $this->personalData()->eraseFirst('ada@example.com', 7);
+            self::fail('It looked done.');
+        } catch (NotErased $e) {
+            self::assertSame('Calls', $e->name);
+        }
+        self::assertSame(['on person_erased error'], $this->asked());
+        self::assertSame(['on person_erased ok'], $this->asked('later'));
+        self::assertStringNotContainsString('ada@', print_r($this->runs, true));
     }
 
     public function testOneSwitchedOffHoldsAnErasureUpByTheFilesItRanWith(): void
     {
         $this->service->install(new InstallPackage('draft', 'Draft', ['main.ocs' => str_replace('calls', 'draft', self::KEEPS)]));
-        $this->personalData()->erasePerson('ada@example.com', null);
+        $this->personalData()->eraseFirst('ada@example.com', null);
 
         $this->enabled(self::KEEPS);
         $this->service->disable('calls');
@@ -83,7 +102,7 @@ final class PersonalDataInExtensionsTest extends TestCase
 
         $this->enabled(self::NOTHING);
         $this->service->disable('calls');
-        $this->personalData()->erasePerson('ada@example.com', null);
+        $this->personalData()->eraseFirst('ada@example.com', null);
     }
 
     public function testOneThatCannotStartHoldsItUpToo(): void
@@ -116,14 +135,19 @@ final class PersonalDataInExtensionsTest extends TestCase
         $this->assertHeldUp();
 
         $this->service->enable('calls', new EnablePackage($this->service->package('calls')->filesDigest ?? ''));
-        $this->personalData()->erasePerson('ada@example.com', null);
-        self::assertSame([[]], $this->told);
+        $this->personalData()->eraseFirst('ada@example.com', null);
+        self::assertSame(['on person_erased ok'], $this->asked());
+    }
+
+    /** @return list<string> the runs of the extension that took the event, and how each ended */
+    private function asked(string $extension = 'calls'): array
+    {
+        return array_values(array_filter(array_map(static fn(ExtensionRun $run): string => $run->what() . ' ' . $run->outcome(), $this->runs->recent($extension)), static fn(string $run): bool => str_starts_with($run, 'on person_erased')));
     }
 
     private function assertHeldUp(): void
     {
-        $this->told = [];
-        foreach ([fn() => $this->personalData()->erasePerson('ada@example.com', null), fn() => $this->personalData()->export('ada@example.com', null, [])] as $ask) {
+        foreach ([fn() => $this->personalData()->eraseFirst('ada@example.com', null), fn() => $this->personalData()->export('ada@example.com', null, [])] as $ask) {
             try {
                 $ask();
                 self::fail('It looked done.');
@@ -131,7 +155,7 @@ final class PersonalDataInExtensionsTest extends TestCase
                 self::assertSame('Calls', $e->name);
             }
         }
-        self::assertSame([], $this->told);
+        self::assertSame([], $this->asked());
     }
 
     private function enabled(string $script): void
@@ -151,13 +175,9 @@ final class PersonalDataInExtensionsTest extends TestCase
 
     private function personalData(): PersonalDataInExtensions
     {
-        $jobs = self::createStub(Jobs::class);
-        $jobs->method('push')->willReturnCallback(function (string $job, array $arguments): void {
-            $this->told[] = \is_array($arguments[3] ?? null) ? $arguments[3] : ['none'];
-        });
         $catalog = HostCatalog::of(new Builtins()->functions());
-        $runner = new ScriptRunner(new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), $this->service, new NullLogger(), $this->transactions, new MockClock('2026-12-26 12:00:00'));
+        $runner = new ScriptRunner(new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), $this->service, new NullLogger(), $this->transactions, new MockClock('2026-12-26 12:00:00'), $this->runs);
 
-        return new PersonalDataInExtensions($this->service, $runner, self::createStub(RunLog::class), self::createStub(Recordings::class), self::createStub(ExtensionCache::class), $this->packages, new ErasureNotices($this->service, $jobs));
+        return new PersonalDataInExtensions($this->service, $runner, self::createStub(RunLog::class), self::createStub(Recordings::class), self::createStub(ExtensionCache::class), $this->packages, new ErasureNotices($this->service, $runner));
     }
 }

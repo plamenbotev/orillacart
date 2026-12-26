@@ -309,8 +309,9 @@ personal_data fn(person) {
 }
 ```
 
-The handler answers `"erased"` when it is done; an answer that is neither that nor `"nothing"` is a failure you will read
-about. The shop refuses to enable an extension with no `on person_erased` at all. And while an extension that takes the
+The handler answers `"erased"` when it is done; an answer that is neither that nor `"nothing"` is a failure. The shop asks
+every extension before it erases anything of its own, and while one has failed the person stays: the shop tries again later.
+So the handler may run twice for one person, and passes over what is gone. The shop refuses to enable an extension with no `on person_erased` at all. And while an extension that takes the
 event is disabled, the shop erases nobody, because only that extension could forget its part.
 
 Do not keep personal data in a setting, and do not pass emails around where an id would do.

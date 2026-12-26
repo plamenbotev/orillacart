@@ -321,9 +321,7 @@ final readonly class PackageService
             $this->translations?->forget($package);
             $this->cache?->forgetExtension($slug);
             // Its jobs still waiting go with it: another extension installed under the id later is not handed them.
-            foreach ([ExtensionWork::RUN, ExtensionWork::ERASED] as $job) {
-                $this->jobs?->forget($job, 'extension', $slug);
-            }
+            $this->jobs?->forget(ExtensionWork::RUN, 'extension', $slug);
             $this->savedSettings?->forget(ScriptedProvider::holderOf($slug));
             $this->packages->remove($package);
         });

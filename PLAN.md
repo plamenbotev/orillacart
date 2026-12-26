@@ -2023,6 +2023,8 @@ sent from a frame stay put off (1290).
 | ✅ | 1438 | P1 | Deleting an account from a network asks a shop that no request reached since an update too, after updating it; one that cannot be updated stops the deletion | |
 | ✅ | 1439 | P1 | An extension enabled before each had to say what it keeps of people does not start until it says so, and holds erasures up | |
 | ✅ | 1440 | P1 | A plugin that is on for one site of a network alone, and so is not loaded where an account is deleted from, holds the deletion up; it was passed over | |
+| ✅ | 1441 | P1 | An erasure is a job that is done only once every extension has said that it forgot the person, and the shop erases its own part last. One that fails is named to whoever asked, and the shop tries again by itself; deleting an account waits for them too | |
+| ⬜ | 1442 | P2 | A script extension that fails when asked what it keeps of a person is left out of their export, and the export looks complete. Refuse the export and name the extension, as is done for a plugin | |
 
 ## Deliberately not carried over
 

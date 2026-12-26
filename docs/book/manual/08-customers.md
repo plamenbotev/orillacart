@@ -108,8 +108,10 @@ The shop takes part in the tools WordPress already has:
   holds about them.
 - **Tools › Erase Personal Data** anonymises their orders and forgets the rest.
 
-Both also ask the plugins and extensions that keep something of people. When one of them fails, the request stays open and
-nothing is half erased: **Shop › Status › Problems** names it. Try again, and tell its makers if it keeps failing.
+Both also ask the plugins and extensions that keep something of people. For an erasure they go first, and the shop erases
+its own part only once every one of them says that it is done. When one fails, the request stays open, and the message and
+**Shop › Status › Problems** name it. The shop then goes on trying an erasure by itself for several days; press **Erase
+Personal Data** again afterwards to close the request. Tell its makers if it keeps failing.
 
 **One that is switched off cannot forget anybody**, so the shop stops and says which: *"Callers" keeps data of people and is
 not running*. Switch it on and make the request again. If you no longer need it, delete it together with its data; then

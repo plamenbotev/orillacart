@@ -1,6 +1,6 @@
 # 94 · Erasing a person is exact
 
-Status: built (2026-12-26). PLAN items 1431–1436, 1438–1440.
+Status: built (2026-12-26). PLAN items 1431–1436, 1438–1441.
 
 Until now the shop looked for a person's email in whatever the add-ons keep: in the texts of their records, in jobs, in
 logs and caches, as written, as JSON, a URL or base64 writes it. However well it looked, it could only guess: a phone
@@ -24,7 +24,19 @@ but unable to start (its script no longer compiles), the export and the erasure 
 shop remembers which plugins keep something, by their folder, for as long as they are installed
 (`SwitchedOffHolders`); an extension is judged by the files it last ran with, not by a draft written since.
 
-**Deleting an account asks too.** Before WordPress deletes a user, the add-ons forget the person; one that cannot stops the
+**The shop goes last.** A script extension, and a plugin that has asked a service to keep something (`ErasesFirst`), forgets
+the person before the shop erases anything of its own, outside its transaction, as it may have to call another server. Every
+one is asked, also after one failed. The shop's part follows only when each has said that it is done; otherwise the shop
+erases nothing, and whoever asked reads who did not forget. One that forgot already finds nothing when it is asked again.
+
+**An erasure is a job** (`FinishErasure`), done once everybody has forgotten the person. Whoever asks for one waits for its
+first try, since WordPress marks a request done by the answer it gets. The job is in the queue before that try begins and is
+taken back when it succeeds: a try that failed, or was cut off, is made again after ten minutes, forty, a few hours and then
+daily, for several days. After that it is among the failed jobs, where the owner runs it again. It holds the email until the
+person is erased. WordPress's own request stays open meanwhile: asked again once the job is done, it finds nothing and closes.
+
+**Deleting an account asks too.** Before WordPress deletes a user, the add-ons forget the person, in the same order; nothing
+is tried again by itself there, as the account is still the owner's to delete or keep; one that cannot stops the
 deletion, and whoever deletes reads why. On a network the shops are asked in turn before the account goes; one that stops
 it leaves the account, and deleting it again asks them all again. A shop that no request reached since an update is
 updated first, and one that cannot be stops the deletion. A plugin on for one site alone is not loaded where a network's
@@ -42,6 +54,3 @@ script `jobs.forget(name, { email: event.person })`, waiting and failed ones ali
 
 The change log and the problems log of the shop itself still look for the exact address in what they hold; they are the
 shop's own texts, not an add-on's. PLAN 1437.
-
-A script's handler runs in the background, after the shop's erasure is saved. One that fails for good is written to the
-shop's log and does not undo the erasure.

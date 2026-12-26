@@ -73,13 +73,14 @@ final readonly class Jobs
      * The job, unless its type has one with the key already, waiting or running: that one keeps its payload, as a
      * job that walks pages in steps keeps its page. Whether it was added.
      *
-     * @param array<string, mixed> $payload
+     * @param array<string, mixed>    $payload
+     * @param \DateTimeImmutable|null $at      not before then; now when null
      */
-    public function pushUnlessQueued(string $type, array $payload, string $uniqueKey): bool
+    public function pushUnlessQueued(string $type, array $payload, string $uniqueKey, ?\DateTimeImmutable $at = null): bool
     {
         $queue = $this->handlers->get($type)::queue();
         $now = $this->clock->now();
-        if (!$this->queue->add(new NewJob($queue, $type, $payload, $uniqueKey, $now), $now)) {
+        if (!$this->queue->add(new NewJob($queue, $type, $payload, $uniqueKey, $at ?? $now), $now)) {
             return false;
         }
         $this->wake($queue);

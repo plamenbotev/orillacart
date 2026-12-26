@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-26T10:34:25+00:00\n"
+"POT-Creation-Date: 2026-12-26T10:54:40+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: orillacart\n"
@@ -2400,12 +2400,12 @@ msgid "People who can install code in the shop"
 msgstr ""
 
 #. translators: %s: the name of a site of the network.
-#: src/Platform/WordPress/Extensions/AskBeforeAccountsGo.php:53
+#: src/Platform/WordPress/Extensions/AskBeforeAccountsGo.php:54
 #, php-format
 msgid "The shop of the site \"%s\" could not be updated, so what it keeps of this person could not be erased, and nothing was deleted. Open that site's admin, see that its update succeeds, and try again."
 msgstr ""
 
-#: src/Platform/WordPress/Extensions/AskBeforeAccountsGo.php:58
+#: src/Platform/WordPress/Extensions/AskBeforeAccountsGo.php:59
 msgid "The account was not deleted"
 msgstr ""
 
@@ -3002,58 +3002,62 @@ msgstr ""
 msgid "Your cart"
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:34
-#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:61
+#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:35
+#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:62
 msgid "Shop orders and addresses"
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:72
+#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:67
+msgid "The shop goes on trying by itself for several days. This request stays open: erase it again to close it."
+msgstr ""
+
+#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:73
 msgid "Orders were kept for the shop's books, with the customer's details erased from them."
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:93
+#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:94
 msgid "When you place an order we keep your name, email address, billing and shipping addresses, phone number, VAT number if given, and what you bought. We use them to deliver the order, to send you emails about it, and to keep the accounts the law requires."
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:94
+#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:95
 msgid "Payments are taken by the payment provider you choose; we keep its transaction reference, never your card details."
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:95
+#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:96
 msgid "We keep orders and invoices for as long as tax law requires. If you ask us to erase your data, your orders stay in our books with your name, contact details and address removed, and with what you wrote with them (notes, answers, reasons for returns) erased; the VAT number, if given, and the payment provider's transaction reference stay with the order, as tax law and the provider's records need them. Invoices already issued keep the name and address they were issued to, as tax law requires of them."
 msgstr ""
 
 #. translators: %d: number of days
-#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:98
+#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:99
 #, php-format
 msgid "A cookie remembers your cart for %d days."
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:100
+#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:101
 msgid "If you choose another currency, a cookie remembers it for a year."
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:101
+#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:102
 msgid "If you give your email at checkout and do not finish, we may remind you of your cart once, if you agreed to it; you can say no at checkout or in your account."
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:102
+#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:103
 msgid "If you sign up for our newsletter we keep your email address, when you signed up and what you agreed to, and may pass them to the mailing list service we use. You can unsubscribe at any time, from any newsletter or in your account."
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:103
+#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:104
 msgid "If you ask to be told when a product is back in stock, we keep your email address until we have told you, or for half a year."
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:104
+#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:105
 msgid "Files you upload with an order, and tax exemption certificates you send, are kept privately with the order or your account, for as long as the order or the exemption needs them."
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:105
+#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:106
 msgid "Gift cards keep the name, email address and message of the person they are for."
 msgstr ""
 
-#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:106
+#: src/Storefront/Infrastructure/WordPress/Hooks/PrivacyTools.php:107
 msgid "If an AI assistant prepares a checkout for you at this shop, we keep the name, email address, phone number and address it gave us until a day after that checkout ends."
 msgstr ""
 
@@ -6716,7 +6720,7 @@ msgstr ""
 #. translators: the placeholders stand for what the message names, in the order the English gives them
 #: var/i18n/messages.php:1035
 #, php-format
-msgid "The add-on \"%s\" could not erase what it holds of this person, so nothing was erased this time. Try again; if it fails again, tell the add-on's makers. With the add-on switched off the shop erases its own part, but what the add-on holds stays."
+msgid "The add-on \"%s\" could not erase what it holds of this person, so the shop erased nothing of its own. Try again; if it fails again, tell the add-on's makers."
 msgstr ""
 
 #. translators: the placeholders stand for what the message names, in the order the English gives them

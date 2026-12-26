@@ -16,7 +16,7 @@ final class AddOnPrivacyFailed extends RuleViolation
 
     public static function erasing(string $addOn, ?\Throwable $e = null): self
     {
-        return new AddOnPrivacyFailed('The add-on "%s" could not erase what it holds of this person, so nothing was erased this time. Try again; if it fails again, tell the add-on\'s makers. With the add-on switched off the shop erases its own part, but what the add-on holds stays.', 'orillacart_addon_erasure_failed', $e, [$addOn]);
+        return new AddOnPrivacyFailed('The add-on "%s" could not erase what it holds of this person, so the shop erased nothing of its own. Try again; if it fails again, tell the add-on\'s makers.', 'orillacart_addon_erasure_failed', $e, [$addOn]);
     }
 
     /** What is switched off cannot forget: the person stays whole until it is on, or gone with all it keeps. */

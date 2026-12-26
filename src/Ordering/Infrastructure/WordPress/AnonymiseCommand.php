@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Ordering\Infrastructure\WordPress;
 
-use OrillaCart\Customers\Application\PersonalData;
+use OrillaCart\Customers\Application\Erasures;
 use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Shared\Domain\RuleViolation;
@@ -16,7 +16,7 @@ use OrillaCart\Shared\WordPress\CliCommand;
 final readonly class AnonymiseCommand implements CliCommand
 {
     public function __construct(
-        private PersonalData $personalData,
+        private Erasures $erasures,
         private OrderService $orders,
     ) {}
 
@@ -82,7 +82,7 @@ final readonly class AnonymiseCommand implements CliCommand
         $page = 1;
         do {
             try {
-                $result = $this->personalData->erase($email, $page++);
+                $result = $this->erasures->erase($email, $page++);
             } catch (RuleViolation $e) {
                 \WP_CLI::error($e->getMessage());
             }

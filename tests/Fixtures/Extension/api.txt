@@ -1,4 +1,4 @@
-version 54
+version 55
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -1021,11 +1021,16 @@ OrillaCart\Extension\Pricing\PriceQuery::$quantity: int readonly
 OrillaCart\Extension\Pricing\PriceQuery::$regularPrice: string readonly
 OrillaCart\Extension\Pricing\PriceQuery::$variationId: ?int readonly
 OrillaCart\Extension\Pricing\PriceQuery::__construct(int $productId, ?int $variationId, int $quantity, ?int $customerId, string $price, string $regularPrice, string $currency): mixed
+OrillaCart\Extension\Privacy\ErasesFirst is interface extends OrillaCart\Extension\Privacy\HoldsPersonalData
+OrillaCart\Extension\Privacy\ErasesFirst::eraseFirst(string $email, ?int $customerId): void
 OrillaCart\Extension\Privacy\HoldsPersonalData is interface
 OrillaCart\Extension\Privacy\HoldsPersonalData::eraseOrder(int $order, string $email): void
 OrillaCart\Extension\Privacy\HoldsPersonalData::erasePerson(string $email, ?int $customerId): void
 OrillaCart\Extension\Privacy\HoldsPersonalData::export(string $email, ?int $customerId, array $orders): array
 OrillaCart\Extension\Privacy\HoldsPersonalData::id(): string
+OrillaCart\Extension\Privacy\NotErased is final class extends RuntimeException implements Stringable, Throwable
+OrillaCart\Extension\Privacy\NotErased::$name: string readonly
+OrillaCart\Extension\Privacy\NotErased::__construct(string $name): mixed
 OrillaCart\Extension\Privacy\PersonalRecord is final readonly class
 OrillaCart\Extension\Privacy\PersonalRecord::$group: string readonly
 OrillaCart\Extension\Privacy\PersonalRecord::$values: array readonly

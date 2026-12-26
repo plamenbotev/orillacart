@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Packages\Application;
 
-use OrillaCart\Extension\Privacy\HoldsPersonalData;
+use OrillaCart\Extension\Privacy\ErasesFirst;
+use OrillaCart\Extension\Privacy\NotErased;
 use OrillaCart\Extension\Privacy\PersonalRecord;
 use OrillaCart\Extension\Privacy\SwitchedOff;
 use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
@@ -20,7 +21,7 @@ use OrillaCartExtensions\Scripting\Domain\Ops;
  * What this plugin writes down of the extensions' runs is in their words, and nobody can tell whom those name: so it all
  * goes, whoever is erased. The words of the run log, the recordings (kept a day), and what was kept for a while.
  */
-final class PersonalDataInExtensions implements HoldsPersonalData
+final class PersonalDataInExtensions implements ErasesFirst
 {
     /** The records one extension's `personal_data` adds to an export. */
     private const int MOST_TOLD = 200;
@@ -72,6 +73,19 @@ final class PersonalDataInExtensions implements HoldsPersonalData
         return $told;
     }
 
+    /** Every extension forgets first, each in a run of its own, which may ask a service elsewhere to forget too. */
+    public function eraseFirst(string $email, ?int $customerId): void
+    {
+        if (trim($email) === '') {
+            return;
+        }
+        $this->mustAllRun();
+        $failed = $this->notices->tell($email, $customerId);
+        if ($failed !== []) {
+            throw new NotErased(implode('", "', $failed));
+        }
+    }
+
     public function erasePerson(string $email, ?int $customerId): void
     {
         if (trim($email) === '') {
@@ -81,7 +95,6 @@ final class PersonalDataInExtensions implements HoldsPersonalData
         $this->runs->forgetWords();
         $this->recordings->forgetAll();
         $this->cache->forgetAll();
-        $this->notices->tell($email, $customerId);
     }
 
     /** The records that refer to the order are the shop's to forget, and an extension is told of the person. */

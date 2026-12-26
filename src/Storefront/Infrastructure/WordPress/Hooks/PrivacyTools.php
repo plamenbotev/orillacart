@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Storefront\Infrastructure\WordPress\Hooks;
 
 use OrillaCart\Cart\Application\CartRetention;
+use OrillaCart\Customers\Application\Erasures;
 use OrillaCart\Customers\Application\PersonalData;
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\I18n\Translations;
@@ -20,7 +21,7 @@ use OrillaCart\Shared\WordPress\AsHook;
 #[AsHook('admin_init', method: 'policy')]
 final readonly class PrivacyTools
 {
-    public function __construct(private PersonalData $data, private Translations $translations) {}
+    public function __construct(private PersonalData $data, private Erasures $erasures, private Translations $translations) {}
 
     /**
      * @param array<string, mixed> $exporters
@@ -61,9 +62,9 @@ final readonly class PrivacyTools
             'eraser_friendly_name' => __('Shop orders and addresses', 'orillacart'),
             'callback' => function (string $email, int $page = 1): array|\WP_Error {
                 try {
-                    $result = $this->data->erase($email, max(1, $page));
+                    $result = $this->erasures->erase($email, max(1, $page));
                 } catch (RuleViolation $e) {
-                    return $this->notDone($e);
+                    return new \WP_Error($e->errorCode, $this->translations->text($e->text) . ' ' . __('The shop goes on trying by itself for several days. This request stays open: erase it again to close it.', 'orillacart'));
                 }
 
                 return [

@@ -11,10 +11,8 @@ use OrillaCart\Extension\Background\Job;
 use OrillaCart\Extension\Background\Jobs;
 use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
 use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
-use OrillaCartExtensions\Packages\Application\Dto\RunTerms;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
 use OrillaCartExtensions\Scripting\Domain\Ops;
-use OrillaCartExtensions\Scripting\Domain\ScriptError;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -29,8 +27,6 @@ final readonly class ExtensionWork
 {
     /** Runs a handler. */
     public const string RUN = 'extensions_run';
-    /** Tells an extension that a person was erased: it holds their email, and is never kept as failed. */
-    public const string ERASED = 'extensions_tell_erased';
 
     public function __construct(private PackageService $packages, private ScriptRunner $runner, private Jobs $jobs, private ClockInterface $clock) {}
 
@@ -68,18 +64,17 @@ final readonly class ExtensionWork
         }
         $method = self::handlerOf($loaded->manifest, $declared)
             ?? throw new GiveUp(\sprintf('The extension "%s" no longer has the handler this job was for (%s): it was changed since the job was queued.', $extension, $what));
-        $this->ran($loaded, $method, $what, $arguments, static fn(mixed $answer): null => null);
+        $this->ran($loaded, $method, $what, $arguments);
     }
 
     /**
-     * @param array<mixed>           $arguments
-     * @param \Closure(mixed): mixed $read      as ScriptRunner::run() takes it
+     * @param array<mixed> $arguments
      */
-    private function ran(LoadedPackage $loaded, string $method, string $what, array $arguments, \Closure $read, RunTerms $terms = new RunTerms()): void
+    private function ran(LoadedPackage $loaded, string $method, string $what, array $arguments): void
     {
         try {
             // Money a script packed for its job is money again, in its currency.
-            $this->runner->run($loaded, $method, array_map(Ops::unpack(...), array_values($arguments)), $read, $terms);
+            $this->runner->run($loaded, $method, array_map(Ops::unpack(...), array_values($arguments)), static fn(mixed $answer): null => null);
         } catch (HandlerFailed $e) {
             // Who sees the shop's jobs may not see the extensions' runs, where the script's own words are.
             $said = \sprintf('The extension "%s" failed (%s): its runs on the Extensions screen say why.', $loaded->slug, $what);
@@ -90,30 +85,6 @@ final readonly class ExtensionWork
     private function loaded(string $extension): ?LoadedPackage
     {
         return array_find($this->packages->loaded(), static fn(LoadedPackage $loaded): bool => $loaded->slug === $extension);
-    }
-
-    /**
-     * The handler says what it did: "erased" for what it kept of the person, or "nothing" when it keeps nothing; any other
-     * answer is its failure, as nobody would know what became of the person. One switched off since is asked again later.
-     * However it fails, it is not kept: the shop's log says which extension was not told, without the email, which the
-     * run's own log does not say either.
-     *
-     * @param array<mixed> $declared
-     * @param array<mixed> $arguments
-     */
-    #[Job(self::ERASED, shows: ['extension', 'what'], keepFailed: false)]
-    public function tellErased(string $extension, string $what, array $declared, array $arguments): void
-    {
-        $loaded = $this->loaded($extension);
-        if ($loaded === null || !$loaded->package->state()->runs()) {
-            throw new HandlerFailed(HandlerFailed::UNAVAILABLE, \sprintf('The extension "%s" was switched off before it forgot the person.', $extension));
-        }
-        $method = self::handlerOf($loaded->manifest, $declared) ?? throw new GiveUp(\sprintf('The extension "%s" no longer says what it forgets of people.', $extension));
-        $person = \is_array($arguments[0] ?? null) ? ($arguments[0]['person'] ?? null) : null;
-        $this->ran($loaded, $method, $what, $arguments, static fn(mixed $answer): string => match ($answer) {
-            'erased', 'nothing' => $answer,
-            default => throw new ScriptError('on person_erased says what it did: return "erased" once it forgot what it keeps of the person, or "nothing" when it keeps nothing'),
-        }, new RunTerms(secrets: \is_string($person) ? [$person] : []));
     }
 
     /** `every "daily" fn()`: the extensions' schedules that are due. When each last ran is kept on the extension. */

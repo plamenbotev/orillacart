@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Integration;
 
+use OrillaCart\Customers\Application\Erasures;
 use OrillaCart\Customers\Application\PersonalData;
 use OrillaCart\Extension\Registry;
 use OrillaCart\Platform\Kernel;
@@ -159,10 +160,13 @@ final class AddOnPersonalDataTest extends TestCase
 
     private static function tools(): PrivacyTools
     {
-        $data = new Kernel(SiteContext::now())->container()->get(PersonalData::class);
+        $container = new Kernel(SiteContext::now())->container();
+        $data = $container->get(PersonalData::class);
         self::assertInstanceOf(PersonalData::class, $data);
+        $erasures = $container->get(Erasures::class);
+        self::assertInstanceOf(Erasures::class, $erasures);
 
-        return new PrivacyTools($data, SiteWiring::get(Translations::class));
+        return new PrivacyTools($data, $erasures, SiteWiring::get(Translations::class));
     }
 
     /** @param array<string, mixed> $tools */

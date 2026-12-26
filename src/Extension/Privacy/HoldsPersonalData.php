@@ -34,7 +34,7 @@ interface HoldsPersonalData
     /**
      * Forgets what is kept of the person by their email or account: a privacy request erases them, or their account is
      * about to be deleted. Runs in the shop's transaction, with the shop's own erasure: write through Data\Database, and
-     * send nothing. Waiting and failed jobs that were given something of them are taken back here too
+     * send nothing: what a service elsewhere keeps is asked for before that (ErasesFirst). Waiting and failed jobs that were given something of them are taken back here too
      * (Background\Jobs::forget). May be called again for the same person.
      */
     public function erasePerson(string $email, ?int $customerId): void;

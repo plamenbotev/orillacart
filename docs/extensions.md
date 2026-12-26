@@ -2071,9 +2071,12 @@ $registry->personalData(new BookedPeople($db));
 - **`erasePerson()`** is called once for a request, and **`eraseOrder()`** for each of the person's orders, with the email
   that order had. When the shop takes the customer out of a single order, only `eraseOrder()` is called. Find what to
   forget there by the order: its email is what the buyer typed, and may be somebody else's who asked for nothing.
-- Both run in the shop's transaction with its own erasure, all of it or nothing. So write through `$db`, and send
-  nothing: for a service elsewhere, push a job, or use `transactions()->onceSaved()`. A job that carries the email says
-  `keepFailed: false`, so that it is not kept when it fails.
+- Both run in the shop's transaction with its own erasure, all of it or nothing. So write through `$db`, and send nothing.
+- **A service elsewhere** that keeps something of the person is asked before that (version 55): implement `ErasesFirst`, call it in
+  `eraseFirst()`, which runs outside the transaction. The shop erases its own part only once every add-on's returned. Throw
+  when the service did not forget; `NotErased` names the part of yours that did not.
+- **For a privacy request the shop tries again by itself**, over several days, until everybody has forgotten the person, and
+  whoever asked for it reads who did not. So each of these methods may be called for a person already gone from your side.
 - **Jobs you gave something of the person** are yours to take back, waiting and failed ones:
   `$registry->jobs()->forget('bookings_remind', 'email', $email)`, or `forgetWith()` for several values at once.
 - **One that throws** ends the request: the export is not made, or nothing of that step is erased. Whoever handles it is

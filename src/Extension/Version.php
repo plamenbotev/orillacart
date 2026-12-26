@@ -125,6 +125,8 @@ final class Version
      *     is switched off (Privacy\SwitchedOff), and the person is kept until it is on;
      *     taking back jobs, failed ones too, by several of the values they were given (Background\Jobs::forgetWith).
      *     Gone: Privacy\HeldEmail (42). Nobody is looked for in free text any more: each forgets what it knows it kept.
+     * 55: a holder that asks a service elsewhere to forget is asked before the shop erases anything of its own
+     *     (Privacy\ErasesFirst), and says which part of it did not (Privacy\NotErased).
      */
-    public const int CURRENT = 54;
+    public const int CURRENT = 55;
 }
