@@ -495,7 +495,6 @@ test( 'a frame let on the checkout changes the cart, never takes the keyboard, a
 			.click();
 		await expect( page.getByText( /added to/i ).first() ).toBeVisible();
 		await page.goto( shop.urls.checkout );
-		await expect( page.getByText( 'Added by Wraps' ) ).toBeVisible();
 		const total = page.locator( '.orillacart-total' ).last();
 		const before = await total.innerText();
 		const email = page.locator( '[name="email"]' );

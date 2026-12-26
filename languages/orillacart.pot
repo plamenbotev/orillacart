@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-26T00:06:03+00:00\n"
+"POT-Creation-Date: 2026-12-26T01:06:53+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: orillacart\n"
@@ -184,7 +184,7 @@ msgid "This request ran out, or is not yours to answer."
 msgstr ""
 
 #: src/Assistant/Infrastructure/WordPress/Hooks/RegisterAbilities.php:33
-#: src/Platform/WordPress/Admin/AdminPageRegistrar.php:132
+#: src/Platform/WordPress/Admin/AdminPageRegistrar.php:133
 #: src/Platform/WordPress/Admin/SiteHealthRegistrar.php:51
 #: src/Platform/WordPress/Storefront/AddOnBlockPatterns.php:34
 #: src/Reports/Infrastructure/WordPress/Hooks/ShopDashboardWidget.php:34
@@ -332,14 +332,14 @@ msgstr ""
 msgid "Price rules"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:79
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:80
 #: build/admin/emails.js:2
 #: build/admin/emails.js:8
 #: build/admin/product-editor.js:12
 msgid "Image"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:83
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:84
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:68
 #: var/i18n/templates.php:494
 #: build/admin/product-editor.js:12
@@ -347,9 +347,9 @@ msgstr ""
 msgid "SKU"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:84
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:156
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:208
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:85
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:157
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:209
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:69
 #: var/i18n/templates.php:660
 #: build/admin/orders.js:42
@@ -364,8 +364,8 @@ msgstr ""
 msgid "Price"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:85
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:214
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:86
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:215
 #: src/Catalog/Infrastructure/WordPress/Admin/StockPage.php:20
 #: src/Exchange/Infrastructure/WordPress/TranslatedColumnNames.php:73
 #: src/Shared/WordPress/MenuGroup.php:46
@@ -376,7 +376,7 @@ msgstr ""
 msgid "Stock"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:86
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:87
 #: src/Catalog/Infrastructure/WordPress/Hooks/CategoryOrder.php:51
 #: src/Catalog/Infrastructure/WordPress/Hooks/CategoryOrder.php:61
 #: src/Catalog/Infrastructure/WordPress/Hooks/CategoryOrder.php:88
@@ -400,108 +400,108 @@ msgstr ""
 msgid "Order"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:176
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:177
 msgid "The price was not saved: a comma before three digits could be a thousands separator or a decimal comma. Write the price without the separator, such as 1299, or with a decimal point, such as 1.299."
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:180
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:181
 msgid "The price was not saved: use a number such as 19.90."
 msgstr ""
 
 #. translators: %s: why the price was refused
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:188
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:189
 #, php-format
 msgid "The price was not saved: %s"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:202
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:203
 msgid "— Stockroom —"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:209
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:212
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:216
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:210
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:213
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:217
 msgid "— No change —"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:209
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:212
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:216
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:210
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:213
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:217
 msgid "Set to"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:209
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:210
 msgid "Raise by"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:209
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:210
 msgid "Lower by"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:209
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:210
 msgid "Raise by %"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:209
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:210
 msgid "Lower by %"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:211
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:212
 #: src/Storefront/Infrastructure/WordPress/Blocks/ProductImageBlock.php:36
 msgid "Sale"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:212
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:213
 msgid "% off the price"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:212
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:213
 msgid "End the sale"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:216
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:217
 #: build/admin/emails.js:2
 #: build/admin/orders.js:2
 #: build/admin/product-editor.js:10
 msgid "Add"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:218
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:219
 msgid "Products with variations change each variation, from its own price and stock."
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:288
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:289
 msgid "Bulk edit left some products as they were:"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:306
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:323
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:307
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:324
 msgid "Duplicate"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:316
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:317
 msgid "You may not copy this product."
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:352
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:353
 #: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:225
 #: var/i18n/templates.php:495
 #: build/storefront/storefront.js:12
 msgid "Out of stock"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:352
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:353
 #: src/Catalog/Infrastructure/WordPress/Admin/ProductListFilters.php:224
 msgid "Partly out of stock"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:355
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:356
 #: build/admin/product-editor.js:5
 #: build/admin/stock.js:3
 msgid "Always available"
 msgstr ""
 
-#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:396
+#: src/Catalog/Infrastructure/WordPress/Admin/ProductList.php:397
 #: src/Exchange/Infrastructure/WordPress/Admin/ExchangePage.php:23
 #: src/Shared/WordPress/MenuGroup.php:49
 #: build/admin/exchange.js:7

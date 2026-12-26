@@ -118,8 +118,6 @@ final class ExtensionOnTheCheckoutTest extends RestTestCase
         $html = self::frame();
         self::assertSame($shows, str_contains($html, '<iframe'), $html);
         if ($shows) {
-            self::assertStringContainsString('Added by Wraps &amp; co', $html);
-            self::assertLessThan(strpos($html, '<iframe'), strpos($html, 'Added by'), 'outside the frame, above it');
             self::assertMatchesRegularExpression('/<div data-orillacart-stays="[0-9a-f]{16}">/', $html);
             self::assertStringContainsString('data-place="checkout"', $html);
             self::assertStringContainsString('data-embeds=""', $html);
@@ -136,7 +134,6 @@ final class ExtensionOnTheCheckoutTest extends RestTestCase
         self::assertStringContainsString('<iframe', $html);
         self::assertStringContainsString('data-embeds="maps.example"', $html);
         self::assertSame(\in_array('embed_forms:maps.example', $grant, true), str_contains($html, 'data-embed-forms="maps.example"'));
-        self::assertStringContainsString('Added by Wraps &amp; co', $html, 'on every page of the shop');
         self::assertStringNotContainsString('data-cart', $html, 'there the shopper\'s click is enough');
         wp_delete_post($elsewhere, true);
     }

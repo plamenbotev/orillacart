@@ -1285,7 +1285,6 @@ admin screen); past them the render fails.
   }
   ```
 
-  The shop writes *Added by* and the extension's name above it, on every page, so nothing in it reads as the shop's own.
   It is an admin screen's frame (§9): its scripts run in a worker with a `document` that begins as the template, any
   CSS goes, and forms, `<canvas>` and `<dialog>` are drawn. Its template is not cleaned as below. It starts when the
   shopper comes near it, and is as tall as what it shows. `orillacart` there has:

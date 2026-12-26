@@ -47,9 +47,8 @@ its page.
   frame, whatever its worker asks is done with the frame's page `inert`, where the browser can focus nothing, and a modal
   dialog shows as any other.
 - **`needs: { checkout: show }`**, granted by the manager. Without it the server prints no frame there.
-- **It says whose it is.** The shop writes the extension's name above every frame on the checkout, outside the frame, so
-  a form in it is not taken for the shop's. So it does above every other frame of the shop's pages, since no list of
-  fields tells one drawn as a password's from another.
+- **It looks like the shop.** The frame is there against side effects; which extensions to trust is the owner's decision,
+  made when they grant `checkout: show`. So no line on the page says whose the part is.
 - **Never beside the payment.** The check refuses `assets` in the slot before the order button, and `beside` a block
   next to the payment, the terms or the order button. The owner may move blocks, so the page's script looks too: a frame
   whose nearest part of the shop's, before or after it, is the payment or the order button is taken out, and the console
