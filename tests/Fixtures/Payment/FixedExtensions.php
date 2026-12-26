@@ -117,7 +117,8 @@ final class FixedExtensions implements InstalledExtensions
 
     public function cartRules(): array
     {
-        return self::registered($this->cartRules, static fn(object $part): string => $part->id());
+        // Every one: a rule is there to refuse, whatever its id.
+        return array_values($this->cartRules);
     }
 
     public function cartLineTypes(): array
