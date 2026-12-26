@@ -107,6 +107,14 @@ final class ExtensionAssets implements AgreedSites
         return \in_array($permission, $this->granted($extension), true);
     }
 
+    /** Which installation of the extension this is: another one under its id has another. */
+    public function installation(string $extension): string
+    {
+        $package = $this->packages->find($extension);
+
+        return $package === null ? '' : substr(hash('sha256', $package->id() . ' ' . $package->createdAt()->getTimestamp()), 0, 16);
+    }
+
     /** @return list<string> what an extension that runs was granted; nothing for one that does not */
     private function granted(string $extension): array
     {

@@ -56,8 +56,8 @@ export type ShopFrame = {
 	fillsCart: boolean;
 	/** Whether it may read the cart: an extension granted `cart: read` or `cart: change`. */
 	readsCart: boolean;
-	/** Whether it may keep values in the browser: an extension granted `browser: keep`. */
-	keeps: boolean;
+	/** What it keeps values in the browser as, an extension granted `browser: keep`: this installation of it; else null. */
+	keeps: string | null;
 	/** The product whose page it is on. */
 	product: number | null;
 	/** On the checkout it leads to no other site. */
@@ -297,20 +297,17 @@ async function answer(
 			if ( frame.onCheckout ) {
 				return message.kind === 'kept' ? null : false;
 			}
-			if ( ! frame.keeps ) {
+			if ( frame.keeps === null ) {
 				throw new Error(
 					'A frame keeps values only with needs: { browser: keep }.'
 				);
 			}
+			const by = { extension: frame.extension, installed: frame.keeps };
 			if ( message.kind === 'kept' ) {
-				return kept(
-					frame.extension,
-					site.keeps,
-					message.payload?.name
-				);
+				return kept( by, site.keeps, message.payload?.name );
 			}
 			const { name, value } = message.payload ?? {};
-			return keep( frame.extension, site.keeps, name, value );
+			return keep( by, site.keeps, name, value );
 		}
 		case 'copy':
 			return copy( message.payload?.text );

@@ -138,7 +138,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
         // What the page's script tells it of: what the shopper chose of the product, and the cart where that was granted.
         $more .= ($product === null ? '' : ' data-product="' . $product . '"')
             . ($this->assets->allows($extension, CartFunctions::READING) || $this->assets->allows($extension, CartFunctions::PERMISSION) ? ' data-reads-cart' : '')
-            . (!$checkout && $this->assets->allows($extension, self::KEEPS) ? ' data-keeps' : '');
+            . (!$checkout && $this->assets->allows($extension, self::KEEPS) ? ' data-keeps="' . $this->assets->installation($extension) . '"' : '');
         // What stands there meanwhile keeps the place, and the page's script takes it away as the frame shows.
         $meanwhile = $shown->meanwhile === '' ? '' : \sprintf('<div data-orillacart-meanwhile%s>%s</div>', $shown->height === null ? '' : ' style="min-height:' . $shown->height . 'px"', $shown->meanwhile);
         $more .= $this->forms($extension, $embeds);

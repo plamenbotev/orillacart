@@ -434,6 +434,47 @@ describe( 'a frame', () => {
 		expect( page.body.childNodes ).toHaveLength( 0 );
 	} );
 
+	it( 'counts a part once, however often it is taken away', () => {
+		const drawn = take( insert( part( 10, 'p' ) ) );
+		drawn.take(
+			Array.from( { length: 60000 }, (): Step => ( {
+				do: 'remove',
+				id: 10,
+			} ) )
+		);
+		const many = ( from: number ): Drawn =>
+			part(
+				from,
+				'p',
+				{},
+				Array.from( { length: 30000 }, ( _, at ) => ( {
+					id: from + 1 + at,
+					text: '',
+				} ) )
+			);
+		drawn.take( [ insert( many( 100000 ) ) ] );
+		expect( () => drawn.take( [ insert( many( 200000 ) ) ] ) ).toThrow(
+			TooMuch
+		);
+	} );
+
+	it( 'nests no deeper piece by piece than at once', () => {
+		const chain = ( from: number, length: number ): Step[] =>
+			Array.from( { length }, ( _, at ) => ( {
+				do: 'insert',
+				into: at === 0 ? 1 : from + at - 1,
+				at: 0,
+				node: part( from + at, 'i' ),
+			} ) );
+		expect( () => take( ...chain( 10, 600 ) ) ).toThrow( TooMuch );
+		// Nor by putting one piece that is there into another.
+		page.body.innerHTML = '';
+		const drawn = take( ...chain( 1000, 300 ), ...chain( 2000, 300 ) );
+		expect( () =>
+			drawn.take( [ { do: 'insert', into: 1299, at: 0, node: 2000 } ] )
+		).toThrow( TooMuch );
+	} );
+
 	it( 'goes on after a step that makes no sense', () => {
 		take(
 			null as unknown as Step,

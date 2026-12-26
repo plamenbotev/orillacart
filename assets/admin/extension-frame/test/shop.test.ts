@@ -93,7 +93,7 @@ describe( 'a frame of the shop', () => {
 				readsCart: true,
 				product: 7,
 				onCheckout: false,
-				keeps: true,
+				keeps: 'a1',
 			},
 			shop,
 			SITE
@@ -115,7 +115,7 @@ describe( 'a frame of the shop', () => {
 				readsCart: false,
 				product: null,
 				onCheckout: true,
-				keeps: false,
+				keeps: null,
 			},
 			shop,
 			SITE
@@ -313,7 +313,7 @@ describe( 'a frame of the shop', () => {
 				readsCart: false,
 				product: null,
 				onCheckout,
-				keeps: false,
+				keeps: null,
 			},
 			shop,
 			SITE
