@@ -2029,6 +2029,7 @@ sent from a frame stay put off (1290).
 | ⬜ | 1444 | P4 | About 20 texts of the admin and one of the checkout are put together from pieces, which some languages cannot translate well. Make each one text with placeholders | |
 | ⬜ | 1445 | P4 | Move the script tests from Jest to Vitest, which WordPress's tools run now; three of the forced versions of 1443 could then go | |
 | ✅ | 1446 | P2 | No erasure rests on a typo: an extension that keeps nothing of people declares it (`on person_erased nothing`), and a handler that forgets answers true or false, checked before it is enabled | 5ff1506e |
+| ✅ | 1447 | P3 | A wrong word after `on person_erased` was also asked for the permission to read customers, which hid what was wrong. It is only told the right word now | this commit |
 
 ## Deliberately not carried over
 
