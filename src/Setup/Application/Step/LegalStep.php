@@ -20,7 +20,7 @@ use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shared\I18n\Translations;
 
 /**
- * Legal: the pages the law of the shop's country asks for (terms of sale and the right of withdrawal as drafts to
+ * Legal: the pages the law of the shop's country, and of those it names to sell to, asks for (terms of sale and the right of withdrawal as drafts to
  * check; shipping and payment and the legal notice from the shop's own settings, published), what checkout asks
  * before an order, and the rules for consumers (days to return, the lowest price before a
  * discount, downloads started at once).
@@ -65,7 +65,7 @@ final readonly class LegalStep implements SetupStep, AskedByCountry
         if ($legal === null || $country === null) {
             return [];
         }
-        $profile = LegalProfiles::of($country);
+        $profile = LegalProfiles::selling($country, $this->facts->consumersIn($answers));
         $current = $this->legal->current();
         $changes = [];
         if ($legal->pages) {
@@ -112,7 +112,7 @@ final readonly class LegalStep implements SetupStep, AskedByCountry
         if ($country === null) {
             return;
         }
-        $profile = LegalProfiles::of($country);
+        $profile = LegalProfiles::selling($country, $this->facts->consumersIn($answers));
         if (str_starts_with($change->key, self::PAGE)) {
             $part = substr($change->key, \strlen(self::PAGE));
             $title = \is_string($change->data['title'] ?? null) ? $change->data['title'] : '';

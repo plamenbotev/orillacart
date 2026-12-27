@@ -14,6 +14,8 @@ final readonly class LegalProfile
         public string $country,
         /** Days a consumer may withdraw from a distance purchase without a reason; null where the law gives none. */
         public ?int $withdrawalDays = null,
+        /** Whether the shop must have a page to withdraw on (Art. 11a of the Consumer Rights Directive): the EU. */
+        public bool $withdrawalFunction = false,
         /** Whether the seller must be named, with address and registration, on a page of its own. */
         public bool $legalNotice = false,
         /** What that page is called where the law names it ("Impressum"). */

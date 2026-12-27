@@ -18,17 +18,47 @@ final class LegalProfiles
 {
     private const array EU = ['AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'HU', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK'];
 
+    /** Where a consumer may withdraw from a distance purchase. */
+    public const array WITHDRAWAL = [...self::EU, 'GB', 'NO'];
+
     public static function of(string $country): LegalProfile
     {
-        $consumer = \in_array($country, [...self::EU, 'GB', 'NO'], true);
+        $consumer = \in_array($country, self::WITHDRAWAL, true);
 
         return new LegalProfile(
             $country,
             withdrawalDays: $consumer ? 14 : null,
+            withdrawalFunction: \in_array($country, self::EU, true),
             legalNotice: $consumer || $country === 'CH',
             legalNoticeTitle: \in_array($country, ['DE', 'AT'], true) ? 'Impressum' : 'Legal notice',
             consumerCheckout: $consumer,
             eInvoices: self::eInvoices($country),
+        );
+    }
+
+    /**
+     * What the law asks of a shop in the country that names others it sells to: a consumer keeps the protection of the
+     * law where they live from a shop that turns to them there (Regulation (EC) 593/2008, Article 6). The seller's page
+     * and the invoices are as its own country asks.
+     *
+     * @param list<string> $named
+     */
+    public static function selling(string $country, array $named): LegalProfile
+    {
+        $home = self::of($country);
+        $abroad = array_map(self::of(...), array_values(array_intersect($named, self::WITHDRAWAL)));
+        if ($abroad === []) {
+            return $home;
+        }
+
+        return new LegalProfile(
+            $country,
+            withdrawalDays: max($home->withdrawalDays ?? 0, ...array_map(static fn(LegalProfile $profile): int => $profile->withdrawalDays ?? 0, $abroad)),
+            withdrawalFunction: $home->withdrawalFunction || array_any($abroad, static fn(LegalProfile $profile): bool => $profile->withdrawalFunction),
+            legalNotice: $home->legalNotice,
+            legalNoticeTitle: $home->legalNoticeTitle,
+            consumerCheckout: true,
+            eInvoices: $home->eInvoices,
         );
     }
 

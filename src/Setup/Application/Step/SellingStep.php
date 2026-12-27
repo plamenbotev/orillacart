@@ -11,7 +11,6 @@ use OrillaCart\Setup\Application\Dto\PlannedChange;
 use OrillaCart\Setup\Application\Dto\SellingAnswers;
 use OrillaCart\Setup\Application\SetupAnswers;
 use OrillaCart\Setup\Application\SetupStep;
-use OrillaCart\Setup\Domain\Regions;
 use OrillaCart\Shared\Domain\Text;
 
 /**
@@ -49,7 +48,7 @@ final readonly class SellingStep implements SetupStep, AskedByCountry
         if ($selling === null) {
             return [];
         }
-        $countries = $this->countries($selling, $this->facts->country($answers));
+        $countries = $this->facts->countriesOf($selling, $this->facts->country($answers));
         $current = $this->settings->current()->sellTo ?? [];
         $sorted = $countries;
         sort($sorted);
@@ -67,18 +66,6 @@ final readonly class SellingStep implements SetupStep, AskedByCountry
         $countries = array_values(array_filter(\is_array($countries) ? $countries : [], \is_string(...)));
         // No countries planned is everywhere, which the settings take as none named (PLAN 1141).
         $this->settings->sellTo($countries === [] ? null : $countries);
-    }
-
-    /** @return list<string> empty for everywhere */
-    private function countries(SellingAnswers $selling, ?string $home): array
-    {
-        return match (Regions::from($selling->regions)) {
-            Regions::Home => $home === null ? [] : [$home],
-            Regions::Eu => array_values(array_map(static fn($country): string => $country->code, array_filter($this->geography->countries(), static fn($country): bool => $country->inEu))),
-            Regions::Europe => Regions::EUROPE,
-            Regions::World => [],
-            Regions::Listed => array_values(array_unique([...($home === null ? [] : [$home]), ...$selling->countries])),
-        };
     }
 
     /** @param list<string> $countries */

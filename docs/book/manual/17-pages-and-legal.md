@@ -21,6 +21,12 @@ checkout asks of the customer before an order.
 A draft can be chosen while it is being written. The **Open** step of the setup (Chapter 1) tells you which
 are still unpublished.
 
+It also looks at the countries you sell to. A shop outside the EU that sells there is **advised** of what the law
+there asks: the right of withdrawal, the page to withdraw on, and an order button that says ordering means paying.
+This is advice and does not stop the shop, because the law counts for you when you turn to consumers there, not when
+one happens to order. If you do not, name the countries you sell to in **Settings › General**. When you name such a
+country in the setup, its **Legal** step offers the pages too.
+
 The privacy policy is WordPress's own: WordPress's **Settings › Privacy**. The shop adds a suggested section to
 WordPress's policy guide saying what it keeps (Chapter 8).
 
@@ -92,7 +98,7 @@ now** or **Order with obligation to pay** if you sell to consumers there.
 In the EU, the UK and Norway a consumer may withdraw from a download for 14 days, even after downloading it, unless
 they asked to get it at once **and** accepted that they lose the right, and you confirmed that to them. With the box
 on, the shop does all three: checkout asks, the order keeps the answer, and the email that confirms the order says it.
-The setup turns it on for a shop in such a country.
+The setup turns it on for a shop in such a country, or one that names such a country to sell to.
 
 When someone withdraws from an order with files, the return on the order's page says of each whether it was
 downloaded and whether the right is gone:

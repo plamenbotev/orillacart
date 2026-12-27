@@ -446,6 +446,22 @@ final class SetupPlanTest extends RestTestCase
         self::assertSame('Checkout asks customers to accept the terms of sale, and its button says "Buy now".', self::change($changes, 'legal.checkout')['summary']);
     }
 
+    public function testAUsShopIsOfferedTheRightToWithdrawOnlyWhereItNamesCountriesThatHaveIt(): void
+    {
+        $this->business('US', 'USD', 'CA');
+        $this->request('PUT', '/setup/answers/legal', [], nonce: true);
+        $planned = function (string $customers, string $regions): array {
+            $this->request('PUT', '/setup/answers/selling', ['customers' => $customers, 'regions' => $regions, 'countries' => $regions === 'list' ? ['US', 'DE'] : []], nonce: true);
+
+            return array_column(self::changes($this->data($this->request('POST', '/setup/plan', nonce: true))), 'key');
+        };
+        $abroad = ['legal.page.withdrawal', 'legal.page.withdrawal_form', 'legal.consumers'];
+
+        self::assertSame($abroad, array_values(array_intersect($abroad, $planned('consumers', 'list'))));
+        self::assertSame([], array_intersect($abroad, $planned('consumers', 'world')), 'everywhere says nothing of one country');
+        self::assertSame([], array_intersect($abroad, $planned('businesses', 'list')), 'a business has no such right');
+    }
+
     /** @return list<int> */
     private static function pageIds(): array
     {

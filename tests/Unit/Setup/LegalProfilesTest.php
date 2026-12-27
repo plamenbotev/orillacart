@@ -21,6 +21,16 @@ final class LegalProfilesTest extends TestCase
         self::assertFalse(LegalProfiles::of('US')->consumerCheckout);
     }
 
+    public function testAShopThatNamesCountriesWithTheRightToWithdrawGivesItTheirWay(): void
+    {
+        $us = LegalProfiles::selling('US', ['US', 'DE']);
+        self::assertSame([14, true, true, false], [$us->withdrawalDays, $us->withdrawalFunction, $us->consumerCheckout, $us->legalNotice]);
+        self::assertFalse(LegalProfiles::selling('US', ['US', 'GB'])->withdrawalFunction, 'the page to withdraw on is the law of the EU');
+        self::assertTrue(LegalProfiles::selling('GB', ['GB', 'DE'])->withdrawalFunction);
+        self::assertEquals(LegalProfiles::of('US'), LegalProfiles::selling('US', ['US', 'CA']));
+        self::assertEquals(LegalProfiles::of('US'), LegalProfiles::selling('US', []));
+    }
+
     public function testGermanyAndAustriaCallTheSellersPageAnImpressum(): void
     {
         self::assertSame('Impressum', LegalProfiles::of('DE')->legalNoticeTitle);
