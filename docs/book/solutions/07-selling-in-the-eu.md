@@ -78,9 +78,11 @@ invoice settings.
 A consumer in the EU may withdraw from most online purchases within 14 days of receiving the goods, without
 giving a reason.
 
-- **Right of withdrawal** page: says so, with the exceptions that apply to your goods (made to order,
+- **Right of withdrawal** page: says so and where to withdraw online, as the law asks since 19 June 2026 (the
+  drafted page does; add it to a page you wrote yourself), with the exceptions that apply to your goods (made to order,
   perishable, sealed and opened, digital and downloaded).
-- **Withdraw from contract** page, with its block: the function to actually withdraw. Every page links it.
+- **Withdraw from contract** page, with its block: the function to actually withdraw. Every page links it, and no
+  account is needed.
 - **Settings › General › Customers may return items within (days)**: at least 14. This is your returns
   process, which carries out what the law grants.
 - For digital goods, see Solution 4.

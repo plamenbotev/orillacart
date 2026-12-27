@@ -36,6 +36,7 @@ use OrillaCart\Returns\Domain\ReturnRepository;
 use OrillaCart\Returns\Domain\ReturnRuleViolation;
 use OrillaCart\Returns\Domain\ReturnStatus;
 use OrillaCart\Returns\Domain\WithdrawalOrderNotFound;
+use OrillaCart\Returns\Domain\WithdrawalProof;
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Settings\Domain\FreeItemsOnReturn;
 use OrillaCart\Shared\Domain\Money;
@@ -54,7 +55,9 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  */
 final readonly class Returns
 {
-    private const array CLOSED = ['cancelled', 'failed', 'refunded'];
+    /** What the shop reads of a withdrawal by someone who gave only the order's number and email. */
+    public const string UNPROVEN = 'Not confirmed by email yet: sent with only the order\'s number and email, which others may know. Check with the customer before you stop a shipment or refund, unless the return says it was confirmed.';
+    public const array CLOSED = ['cancelled', 'failed', 'refunded'];
 
     public function __construct(
         private ReturnRepository $returns,
@@ -206,23 +209,72 @@ final readonly class Returns
                 throw new ReturnRuleViolation('Nothing of this order is left to withdraw from.', 'orillacart_nothing_to_withdraw');
             }
             $items = $this->amounts->withCharges($order, $items);
-            // Declared when the consumer asked to withdraw, though confirmed from the emailed link later.
+            // In time by when it was declared, though the items may be named later, from the emailed link.
             $now = $command->declaredAt ?? $this->clock->now();
+            $itemsNamedAt = $command->itemsNamedAt !== null && $command->itemsNamedAt->getTimestamp() > $now->getTimestamp() ? $command->itemsNamedAt->format(DATE_ATOM) : null;
             $name = trim($command->name);
             $confirmation = trim($command->confirmationEmail);
             $return = new ItemReturn($order->number, $items, ReturnReason::Withdrawal, \sprintf('Declared by %s on %s; confirmation to %s.', $name, $now->format(DATE_ATOM), $confirmation), $now);
+            if (!$command->proven) {
+                $return->awaitProof();
+            }
             $this->announced($return);
-            $this->orders->needsAttention($order->number, \sprintf('The customer withdrew from %s (declared by %s on %s).', self::listed($this->orders->order($order->number), $items), $name, $now->format('Y-m-d H:i T')));
+            $this->orders->needsAttention($order->number, \sprintf('The customer withdrew from %s (declared by %s on %s).%s', self::listed($this->orders->order($order->number), $items), $name, $now->format('Y-m-d H:i T'), $command->proven ? '' : ' ' . self::UNPROVEN));
             $listed = [];
             foreach ($items as $line => $quantity) {
                 $listed[] = ['name' => $order->lineAt($line)->name ?? '', 'quantity' => $quantity];
             }
             // The acknowledgement goes out from a job, not from inside the order's lock: a slow mail server holds
             // no order up, and the mail goes only once the withdrawal is saved.
-            $this->jobs->push(SendWithdrawalAcknowledgements::TYPE, ['order' => $order->number, 'return' => $return->id(), 'name' => $name, 'confirmation' => $confirmation, 'declared_at' => $now->format(DATE_ATOM)]);
+            $this->jobs->push(SendWithdrawalAcknowledgements::TYPE, ['order' => $order->number, 'return' => $return->id(), 'name' => $name, 'confirmation' => $confirmation, 'declared_at' => $now->format(DATE_ATOM), 'items_named_at' => $itemsNamedAt]);
 
-            return new WithdrawalView($order->number, $name, $confirmation, $listed, $now->format(DATE_ATOM));
+            return new WithdrawalView($order->number, $name, $confirmation, $listed, $now->format(DATE_ATOM), $itemsNamedAt);
         });
+    }
+
+    /**
+     * The withdrawal filed for the order as declared at that moment, as its customer sees it; null for none.
+     *
+     * @throws OrderNotFound
+     */
+    public function withdrawalOf(int $number, \DateTimeImmutable $declaredAt): ?ReturnView
+    {
+        $return = $this->declaredAt($number, $declaredAt);
+
+        return $return === null ? null : $this->returnView($this->orders->inCustomerWords($number), $return);
+    }
+
+    /**
+     * The order's customer says whether the withdrawal declared at that moment is theirs. The shop is told; nothing is
+     * refused or refunded by it, and a withdrawal not confirmed counts all the same.
+     *
+     * @throws OrderNotFound
+     */
+    public function withdrawalIsTheirs(int $number, \DateTimeImmutable $declaredAt, bool $theirs): void
+    {
+        $this->orders->whileLocked($number, function () use ($number, $declaredAt, $theirs): void {
+            $return = $this->declaredAt($number, $declaredAt, true);
+            if ($return !== null) {
+                if (!$return->said($theirs ? WithdrawalProof::Given : WithdrawalProof::Denied)) {
+                    return;
+                }
+                $this->returns->save($return);
+            }
+            $when = $declaredAt->format('Y-m-d H:i T');
+            if ($theirs) {
+                $this->orders->note($number, \sprintf('The customer confirmed by email that the withdrawal of %s is theirs.', $when), false);
+            } else {
+                $this->orders->needsAttention($number, \sprintf('The customer says they did not send the withdrawal of %s. Ask them before you act on it.', $when));
+            }
+        });
+    }
+
+    private function declaredAt(int $number, \DateTimeImmutable $at, bool $lock = false): ?ItemReturn
+    {
+        return array_find(
+            $this->returns->forOrder($number, $lock),
+            static fn(ItemReturn $return): bool => $return->reason() === ReturnReason::Withdrawal && $return->requestedAt()->getTimestamp() === $at->getTimestamp(),
+        );
     }
 
     /**
@@ -521,6 +573,7 @@ final readonly class Returns
             $return->answeredAt()?->format(\DATE_ATOM),
             $return->receivedAt()?->format(\DATE_ATOM),
             $return->refundedAt()?->format(\DATE_ATOM),
+            $return->proof()?->value,
         );
     }
 

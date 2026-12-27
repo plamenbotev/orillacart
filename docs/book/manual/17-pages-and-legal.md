@@ -46,9 +46,29 @@ which is the usual way a legal page becomes wrong.
 ## Withdrawing from a contract
 
 EU law asks online shops to give consumers a way to withdraw from a purchase as easily as they made it. The
-**Withdraw from contract** block is that way: a consumer names their order and withdraws from all of it or
-from some items. Every item is chosen at first; one set to 0 stays. Setting every item to 0 sends nothing: the
-form asks for at least one.
+**Withdraw from contract** block is that way, without an account and in one step: a consumer gives the order's
+number, the email they ordered with and their name, says whether they withdraw from the whole order or which items,
+and presses **Confirm withdrawal**. The shop confirms it by email, with what was declared and the date and time.
+
+- **The whole order**: a return of everything left of it is made, and the order needs your attention.
+- **Some of the items**: the order needs your attention, with the customer's words for the items. The confirmation
+  also brings a link where they can choose the items from the order; when they do, the return is made.
+- **No order with that number and email**, or a closed one: the page does not say so, as anyone could ask it. The
+  email to the customer does, and the shop gets an email too, so you can look for the order.
+
+A customer who is logged in chooses one of their orders and then its items. Every item is chosen at first; one set to
+0 stays, and at least one must be left.
+
+Whoever knows an order's number and email can declare a withdrawal from it. So the confirmation, which goes to the
+order's own email, has a link where the customer says whether it was them. The return on the order's page shows:
+
+- **Not confirmed by email**: they did not answer. The withdrawal counts all the same, and you may not refuse it for
+  that alone; check with the customer before you stop a shipment or refund.
+- **The customer confirmed it by email**.
+- **The customer says they did not send it**: the order needs your attention. Ask them before you act on it.
+
+Nothing is refunded, refused or stopped by itself. A withdrawal by a logged-in customer, or one whose items were
+chosen through the link, needs no confirming.
 
 Keep this page published and chosen in the settings. Every page of the site then links it at its foot.
 

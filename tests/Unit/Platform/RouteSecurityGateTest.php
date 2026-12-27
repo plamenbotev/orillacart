@@ -111,9 +111,11 @@ final class RouteSecurityGateTest extends TestCase
         'POST /receipts/{receipt}/reorder',
         // Asking to return items: only with the receipt's secret key, for items of that order that can go back.
         'POST /receipts/{receipt}/returns',
-        // The EU's withdrawal function, without logging in, as the law asks: the order's number and email get a link
-        // mailed to the order's address, and only the link shows the order or files the withdrawal.
-        'POST /withdrawals/links',
+        // The EU's withdrawal function, without logging in, as the law asks: a declaration is answered the same
+        // whether or not an order has its number and email. Only the order's customer, or the link mailed to its
+        // address, sees the order's items.
+        'POST /withdrawals/declarations',
+        'POST /withdrawals/answers',
         'POST /withdrawals/orders',
         'POST /withdrawals',
         'POST /accounts',

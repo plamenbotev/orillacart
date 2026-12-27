@@ -8,6 +8,7 @@ use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\ShowsPayload;
+use OrillaCart\Jobs\Application\TriesAsMail;
 use OrillaCart\Notifications\Application\Dto\Email;
 use OrillaCart\Notifications\Application\Dto\EmailRegarding;
 use OrillaCart\Ordering\Application\OrderService;
@@ -16,12 +17,14 @@ use OrillaCart\Returns\Application\WithdrawalLinks;
 use OrillaCart\Returns\Application\WithdrawalRequests;
 
 /**
- * Emails an order's own address the link that opens its withdrawal (WithdrawalRequests::ask()), from
- * templates/emails/withdrawal-link.html.twig, in the order's language. A test order is never emailed; one the mail
+ * Acknowledges a withdrawal from part of an order (FileDeclaredWithdrawal): what the consumer declared and when, and
+ * the link that names the items, to the order's own address, in the order's language. A test order is never emailed; one the mail
  * system refused is tried again.
  */
 final readonly class SendWithdrawalLink implements JobHandler, ShowsPayload
 {
+    use TriesAsMail;
+
     public function __construct(
         private OrderService $orders,
         private WithdrawalLinks $links,
@@ -32,26 +35,6 @@ final readonly class SendWithdrawalLink implements JobHandler, ShowsPayload
     public static function type(): string
     {
         return WithdrawalRequests::LINK_JOB;
-    }
-
-    public static function queue(): string
-    {
-        return 'mail';
-    }
-
-    public function maxAttempts(): int
-    {
-        return 5;
-    }
-
-    public function retryAfter(int $attempt): int
-    {
-        return 60 * 4 ** ($attempt - 1);
-    }
-
-    public function lockSeconds(): int
-    {
-        return 120;
     }
 
     public function handle(array $jobs, JobProgress $progress): array
@@ -73,9 +56,17 @@ final readonly class SendWithdrawalLink implements JobHandler, ShowsPayload
                 $progress->done($job, null);
                 continue;
             }
-            $askedAt = explode('.', $token)[1] ?? '';
-            $write = fn(): Email => $this->writer->write('withdrawal-link', $order->email, $order->locale, ['number' => $order->number, 'link' => $this->links->url($token), 'asked_at' => is_numeric($askedAt) ? gmdate(\DATE_ATOM, (int) $askedAt) : ''], EmailRegarding::order($order->number));
-            $progress->done($job, LetterOutcome::of($write, $this->mailer, 'The withdrawal link was not sent: the mail system refused it.'));
+            $declaredAt = explode('.', $token)[1] ?? '';
+            $write = fn(): Email => $this->writer->write('withdrawal-link', $order->email, $order->locale, [
+                'number' => $order->number,
+                'link' => $this->links->url($token),
+                'name' => $job->payload['name'] ?? '',
+                'described' => $job->payload['part'] ?? null,
+                'items' => [],
+                'declared_at' => is_numeric($declaredAt) ? gmdate(\DATE_ATOM, (int) $declaredAt) : '',
+                'confirmation_email' => $order->email,
+            ], EmailRegarding::order($order->number));
+            $progress->done($job, LetterOutcome::of($write, $this->mailer, 'The acknowledgement of the withdrawal was not sent: the mail system refused it.'));
         }
 
         return [];
@@ -93,6 +84,6 @@ final readonly class SendWithdrawalLink implements JobHandler, ShowsPayload
 
     public function describe(array $payload, ?string $uniqueKey): string
     {
-        return \is_int($payload['order'] ?? null) ? \sprintf('Order #%d: withdrawal link email', $payload['order']) : 'Withdrawal link email';
+        return \is_int($payload['order'] ?? null) ? \sprintf('Order #%d: withdrawal acknowledgement email', $payload['order']) : 'Withdrawal acknowledgement email';
     }
 }

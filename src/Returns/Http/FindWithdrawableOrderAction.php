@@ -13,12 +13,13 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
-/** The withdrawal function, from the link emailed to the order's address: what of the order is left to withdraw from. */
+/** What of an order is left to withdraw from: for its logged-in customer, or from the link emailed to the order's address. */
 #[Route('/withdrawals/orders', methods: ['POST'], capability: Route::PUBLIC, guard: 'withdrawals', changes: false)]
 final readonly class FindWithdrawableOrderAction implements RequestHandlerInterface
 {
     public function __construct(
         private WithdrawalRequests $withdrawals,
+        private PresentedWithdrawal $presented,
         private RequestMapper $input,
         private JsonResponder $responder,
     ) {}
@@ -27,6 +28,6 @@ final readonly class FindWithdrawableOrderAction implements RequestHandlerInterf
     {
         $command = $this->input->body($request, OpenWithdrawal::class);
 
-        return $this->responder->ok($this->withdrawals->withdrawable(new OpenWithdrawal(PresentedWithdrawal::of($request, $command->token))));
+        return $this->responder->ok($this->withdrawals->withdrawable(new OpenWithdrawal($this->presented->of($request, $command->token))));
     }
 }

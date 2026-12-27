@@ -39,6 +39,7 @@ final readonly class WithdrawalLink
         printf(
             '<p class="orillacart-withdrawal-link"><a href="%s">%s</a></p>',
             esc_url($link),
+            /* translators: The law names these words for the link. Use those of the directive in your language (Directive 2011/83/EU, Article 11a), such as "Vertrag widerrufen" in German. */
             esc_html__('Withdraw from contract here', 'orillacart'),
         );
     }

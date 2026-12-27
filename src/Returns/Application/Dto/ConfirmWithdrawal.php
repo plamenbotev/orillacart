@@ -7,7 +7,7 @@ namespace OrillaCart\Returns\Application\Dto;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * "Confirm withdrawal", from the link emailed to the order's address: who withdraws, where the confirmation goes,
+ * "Confirm withdrawal", with the order's items shown: who withdraws, where the confirmation goes,
  * and the items: all of them when the list is left out; an empty list is refused, never taken as all.
  */
 final readonly class ConfirmWithdrawal

@@ -13,6 +13,7 @@ use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Returns\Domain\Event\WithdrawalDeclared;
 use OrillaCart\Returns\Domain\ReturnRepository;
+use OrillaCart\Returns\Domain\WithdrawalProof;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
 
@@ -28,6 +29,7 @@ final readonly class SendWithdrawalAcknowledgements implements JobHandler, Names
     public function __construct(
         private ReturnRepository $returns,
         private OrderService $orders,
+        private WithdrawalRequests $requests,
         private EventDispatcherInterface $events,
         private LoggerInterface $logger,
     ) {}
@@ -97,6 +99,8 @@ final readonly class SendWithdrawalAcknowledgements implements JobHandler, Names
                     $listed,
                     \is_string($job->payload['declared_at'] ?? null) ? $job->payload['declared_at'] : $return->requestedAt()->format(\DATE_ATOM),
                     $order->locale,
+                    \is_string($job->payload['items_named_at'] ?? null) ? $job->payload['items_named_at'] : null,
+                    $return->proof() === WithdrawalProof::Missing ? $this->requests->token($orderId, $order->email, $return->requestedAt()->getTimestamp()) : null,
                 ));
                 $progress->done($job);
             } catch (\Throwable $e) {
@@ -110,7 +114,7 @@ final readonly class SendWithdrawalAcknowledgements implements JobHandler, Names
 
     public function shownPayload(array $payload): array
     {
-        return array_intersect_key($payload, ['order' => true, 'return' => true, 'declared_at' => true]);
+        return array_intersect_key($payload, ['order' => true, 'return' => true, 'declared_at' => true, 'items_named_at' => true]);
     }
 
     public function shownKey(string $uniqueKey): string

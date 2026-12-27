@@ -404,23 +404,24 @@ test( 'sets up a German shop for consumers in the EU, opens it, and a visitor bu
 	await visit
 		.getByLabel( 'Email you ordered with' )
 		.fill( 'e2e-visitor@example.com' );
-	const asked = visit.waitForResponse(
-		( response ) =>
-			response.url().includes( 'withdrawals' ) &&
-			response.request().method() === 'POST'
-	);
+	await visit.getByLabel( 'Your name' ).fill( 'Ada Lovelace' );
+	await visit.getByLabel( 'Some of the items' ).check();
 	await visit
-		.getByRole( 'button', { name: 'Withdraw from contract' } )
-		.click();
-	expect( ( await asked ).status() ).toBe( 202 );
+		.getByLabel( 'Which items, and how many' )
+		.fill( 'the one lamp' );
+	await visit.getByRole( 'button', { name: 'Confirm withdrawal' } ).click();
+	await expect(
+		visit.getByRole( 'heading', { name: 'We received your withdrawal' } )
+	).toBeVisible();
+	await expect( visit.getByText( 'the one lamp' ) ).toBeVisible();
 
-	// The link that opens the order's withdrawal goes to the order's address.
+	// Received already. The email that confirms it brings a link to name the items exactly.
 	runJobs();
 	await visit.goto(
 		mailedLink(
 			'e2e-visitor@example.com',
 			/href="([^"]*orillacart_withdrawal=[^"]+)"/,
-			'Withdraw from order'
+			'We received your withdrawal from order'
 		)
 	);
 	await visit.getByLabel( 'Your name' ).fill( 'Ada Lovelace' );

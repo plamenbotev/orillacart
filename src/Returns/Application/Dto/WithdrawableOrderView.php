@@ -22,5 +22,9 @@ final readonly class WithdrawableOrderView
         public int $number,
         public string $placedAt,
         public array $lines,
+        /** @var list<array{name: string, quantity: int}>|null what the withdrawal of this link is filed for already */
+        public ?array $filed = null,
+        /** Whether the customer said it is theirs: "missing", "given" or "denied"; null when nobody asks. */
+        public ?string $proof = null,
     ) {}
 }

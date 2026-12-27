@@ -32,5 +32,7 @@ final readonly class ReturnView
         public ?string $answeredAt,
         public ?string $receivedAt,
         public ?string $refundedAt,
+        /** For a withdrawal declared with only the order's number and email: "missing", "given" or "denied"; else null. */
+        public ?string $proof = null,
     ) {}
 }

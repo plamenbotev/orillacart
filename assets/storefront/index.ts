@@ -41,7 +41,7 @@ import {
 } from './shop-blocks';
 import { startWishlist } from './wishlist';
 import { bindEmailConfirmation } from './email-confirmation';
-import { bindWithdrawal, bindWithdrawalAsk } from './withdrawal';
+import { bindWithdrawal, bindWithdrawalDeclare } from './withdrawal';
 
 declare global {
 	interface Window {
@@ -113,9 +113,9 @@ function start(): void {
 		.forEach( bindWithdrawal );
 	document
 		.querySelectorAll< HTMLFormElement >(
-			'form[data-orillacart-withdrawal-ask]'
+			'form[data-orillacart-withdrawal-declare]'
 		)
-		.forEach( bindWithdrawalAsk );
+		.forEach( bindWithdrawalDeclare );
 	document
 		.querySelectorAll< HTMLFormElement >(
 			'form[data-orillacart-email-confirmation]'

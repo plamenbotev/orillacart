@@ -460,16 +460,16 @@ final class StorefrontTest extends RestTestCase
         self::assertStringContainsString('The cart is empty.', do_blocks('<!-- wp:orillacart/checkout /-->'));
         self::assertMatchesRegularExpression('#<div[^>]+data-orillacart-cart-full hidden>#', do_blocks('<!-- wp:orillacart/mini-cart {"showButtons":true} /-->'));
 
-        // The withdrawal page. A plain visit asks for the order; opened from the link emailed to the order's
+        // The withdrawal page. A plain visit declares by the order's number and email; opened from the link emailed to the order's
         // address (KeptTokens), its form names the order and the token stays in the cookies.
         $withdrawals = self::kernel()->container()->get(WithdrawalRequests::class);
         self::assertInstanceOf(WithdrawalRequests::class, $withdrawals);
         $link = $withdrawals->token($number, 'ada@example.com', time());
         $plain = do_blocks('<!-- wp:orillacart/withdrawal /-->');
-        self::assertStringContainsString('data-orillacart-withdrawal-ask', $plain);
-        self::assertStringNotContainsString('The link no longer works here', $plain, 'a plain visit followed no link');
+        self::assertStringContainsString('data-orillacart-withdrawal-declare', $plain);
+        self::assertStringNotContainsString('This page was open for too long', $plain, 'a plain visit followed no link');
         $_GET = ['orillacart_withdrawal' => 'kept'];
-        self::assertStringContainsString('The link no longer works here', do_blocks('<!-- wp:orillacart/withdrawal /-->'), 'kept for an hour');
+        self::assertStringContainsString('This page was open for too long', do_blocks('<!-- wp:orillacart/withdrawal /-->'), 'kept for an hour');
         $_COOKIE['orillacart_withdrawal'] = $link;
         $opened = do_blocks('<!-- wp:orillacart/withdrawal /-->');
         self::assertStringContainsString('data-orillacart-withdrawal="kept-' . $number . '"', $opened);
@@ -484,6 +484,15 @@ final class StorefrontTest extends RestTestCase
         self::assertSame(201, $withdrawn->get_status(), (string) wp_json_encode($withdrawn->get_data()));
         self::assertSame(200, $this->request('POST', '/withdrawals/orders', ['token' => $link], nonce: true)->get_status(), 'the token itself, as a client without the page sends it');
         unset($_COOKIE['orillacart_withdrawal'], $_COOKIE[WithdrawalHandles::COOKIE]);
+        // Without a link, anyone declares in one step, answered the same for an order and for none.
+        foreach ([$number, 987654321] as $declared) {
+            $sent = $this->request('POST', '/withdrawals/declarations', ['number' => $declared, 'email' => 'ada@example.com', 'name' => 'Ada Lovelace'], nonce: true);
+            self::assertSame(202, $sent->get_status(), (string) wp_json_encode($sent->get_data()));
+            self::assertSame(['number', 'name', 'confirmation_email', 'part', 'declared_at'], array_keys($this->data($sent)));
+        }
+        // An order's page by its number is its logged-in customer's alone.
+        $_GET = ['orillacart_withdrawal_order' => (string) $number];
+        self::assertStringContainsString('data-orillacart-withdrawal-declare', do_blocks('<!-- wp:orillacart/withdrawal /-->'), 'a visitor sees no order');
         $_GET = [];
     }
 

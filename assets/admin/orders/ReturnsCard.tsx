@@ -37,6 +37,19 @@ const STATUS: Record< ItemReturn[ 'status' ], string > = {
 	refunded: __( 'Refunded', 'orillacart' ),
 };
 
+/** What the customer said of a withdrawal declared with only the order's number and email. */
+const PROOF: Record< NonNullable< ItemReturn[ 'proof' ] >, string > = {
+	missing: __(
+		'Not confirmed by email: anyone who knows the order’s number and email could have sent it. It counts all the same; check with the customer before you stop a shipment or refund.',
+		'orillacart'
+	),
+	given: __( 'The customer confirmed it by email.', 'orillacart' ),
+	denied: __(
+		'The customer says they did not send it. Ask them before you act on it.',
+		'orillacart'
+	),
+};
+
 /**
  * The items customers asked to send back: approve or refuse each with an answer they read, say when the items came
  * back, and refund them: through the payment provider, as made outside the shop, or as store credit, the items back
@@ -144,6 +157,9 @@ function ReturnRow( {
 				— { STATUS[ itemReturn.status ] }. { itemReturn.reason_label }
 				{ itemReturn.comment !== '' && `: “${ itemReturn.comment }”` }
 			</p>
+			{ itemReturn.proof !== null && (
+				<p>{ PROOF[ itemReturn.proof ] }</p>
+			) }
 			{ itemReturn.answer !== '' && (
 				<p className="description">{ itemReturn.answer }</p>
 			) }

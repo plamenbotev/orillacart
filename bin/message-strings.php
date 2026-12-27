@@ -12,6 +12,9 @@ declare(strict_types=1);
  *   closures that translate;
  * - the validation messages of the #[Assert\…] attributes on DTOs: those given, and Symfony's defaults.
  *
+ * A note for translators is a comment on the line before the call, as "// translators: …"; without one, words with
+ * placeholders get a general note.
+ *
  * Warns on stderr of a message with several placeholders that are not numbered (%1$s), which translators cannot
  * reorder.
  *
@@ -38,6 +41,10 @@ $collector = new class extends NodeVisitorAbstract {
     /** @var array<string, true> constraint classes used */
     public array $constraints = [];
     public string $file = '';
+    /** @var array<string, string> message => the note for its translators */
+    public array $notes = [];
+    /** @var list<string> the lines of the file */
+    public array $lines = [];
     private ?string $parent = null;
 
     public function enterNode(Node $node)
@@ -90,6 +97,9 @@ $collector = new class extends NodeVisitorAbstract {
     {
         if ($expression instanceof Node\Scalar\String_) {
             $this->messages[$expression->value] ??= "{$this->file}:{$at->getStartLine()}";
+            if (preg_match('~^\s*// (translators: .+)$~', $this->lines[$at->getStartLine() - 2] ?? '', $note) === 1) {
+                $this->notes[$expression->value] ??= str_replace('*/', '* /', trim($note[1]));
+            }
         } elseif ($expression instanceof Node\Expr\Ternary) {
             $this->literals($expression->if, $at);
             $this->literals($expression->else, $at);
@@ -150,7 +160,9 @@ foreach ($files as $file) {
 sort($paths);
 foreach ($paths as $path) {
     $collector->file = $path;
-    $traverser->traverse($parser->parse((string) file_get_contents($path)) ?? []);
+    $code = (string) file_get_contents($path);
+    $collector->lines = explode("\n", $code);
+    $traverser->traverse($parser->parse($code) ?? []);
 }
 
 // Symfony's own messages, for the constraints the DTOs use.
@@ -183,7 +195,9 @@ foreach ($messages as $message => $where) {
     if ($placeholders > 1 && preg_match('/%\d+\$/', $message) !== 1) {
         fwrite(STDERR, "Number the placeholders of \"{$message}\" ({$where}).\n");
     }
-    if (($placeholders > 0 || str_contains($message, '{{')) && !str_contains($elsewhere, "'" . $message . "'")) {
+    if (isset($collector->notes[$message])) {
+        echo "/* {$collector->notes[$message]} */\n";
+    } elseif (($placeholders > 0 || str_contains($message, '{{')) && !str_contains($elsewhere, "'" . $message . "'")) {
         echo "/* translators: the placeholders stand for what the message names, in the order the English gives them */\n";
     }
     $forms = explode('|', $message);

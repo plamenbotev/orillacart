@@ -11,6 +11,8 @@ use OrillaCart\Settings\Application\LegalSettingsService;
 final readonly class StorefrontWithdrawalLinks implements WithdrawalLinks
 {
     public const string QUERY = 'orillacart_withdrawal';
+    /** Names an order of the logged-in customer's, for the page to show its items (?orillacart_withdrawal_order=NUMBER). */
+    public const string ORDER_QUERY = 'orillacart_withdrawal_order';
 
     public function __construct(
         private LegalSettingsService $legal,

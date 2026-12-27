@@ -1173,6 +1173,8 @@ export interface ItemReturn {
 	answered_at: string | null;
 	received_at: string | null;
 	refunded_at: string | null;
+	/** Whether the customer said that a withdrawal declared without logging in is theirs; null when nobody asks. */
+	proof: 'missing' | 'given' | 'denied' | null;
 }
 
 export interface OrderReturns {

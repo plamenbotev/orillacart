@@ -774,8 +774,9 @@ final class TestShop
         $this->reorder = new Reorder($this->orders, $this->cartAdding, $this->cartReads);
         $this->returns = new Returns($this->returnRecords = new InMemoryReturnRepository($this->transactions), $this->orders, $this->orderRefunds, $this->refunds, $settings, $this->clock, new GettextTranslations(), $this->jobs->jobs, $returnAmounts = new ReturnAmounts($this->returnRecords, $this->refunds, $settings, new EarnedItems($this->couponRecords, $this->content, $giftCardProducts)), $this->events);
         $this->itemRefunds = new ItemRefunds($this->orders, $returnAmounts, $this->refunds);
-        $this->jobs->with(new SendWithdrawalAcknowledgements($this->returnRecords, $this->orders, $this->events, $this->logger));
         $this->withdrawals = new \OrillaCart\Returns\Application\WithdrawalRequests($this->returns, $this->orders, $this->signatures, $this->jobs->jobs, $this->clock);
+        $this->jobs->with(new SendWithdrawalAcknowledgements($this->returnRecords, $this->orders, $this->withdrawals, $this->events, $this->logger));
+        $this->jobs->with(new \OrillaCart\Returns\Application\FileDeclaredWithdrawal($this->returns, $this->orders, $this->withdrawals, $this->jobs->jobs, $this->logger));
         $this->payNow = new PayNow($this->orders, $this->orderPayments, $paymentOptions, $payments, $links, $fees, $this->currencies, $this->pricing, $settings, new CallerKeys($this->signatures), $this->shopperLocks, $checkoutFields);
         $this->invoiceRecords = new InMemoryInvoices($this->transactions);
         $this->invoiceSettings = new MemoryInvoiceSettings();
@@ -823,6 +824,7 @@ final class TestShop
         $this->jobs->with(new SendNewsletterConfirmation($this->newsletter, new RecordingConfirmations(), $this->writer, $this->mail));
         $this->jobs->with(new \OrillaCart\Notifications\Application\SendEmailConfirmation(new FakeEmailConfirmationLinks(), $this->writer, $this->mail));
         $this->jobs->with(new \OrillaCart\Notifications\Application\SendWithdrawalLink($this->orders, new \OrillaCart\Tests\Fixtures\Returns\FakeWithdrawalLinks(), $this->writer, $this->mail));
+        $this->jobs->with(new \OrillaCart\Notifications\Application\SendUnmatchedWithdrawal($this->writer, $this->mail));
         $this->eInvoices = new EInvoices($this->invoiceSettings, $settings, $geography, $this->writer, new SofiaCalendar());
         $this->sendEInvoices = new SendEInvoices($this->invoices, $this->eInvoices, $this->extensions, $this->jobs->jobs);
         $this->jobs->with($this->sendEInvoices);
@@ -830,7 +832,7 @@ final class TestShop
         $this->events->addListener(OrderPaid::class, $issuing->paid(...));
         $this->events->addListener(OrderRefunded::class, $issuing->refunded(...));
         $this->emails = new OrderEmails($this->orders, $links, $this->emailSettings, $this->writer, $this->mail, $this->logger, new ShipmentTracking($this->consignmentRecords, $this->orders), $this->jobs->jobs, $this->invoices, $this->receipts, $this->invoiceAttachments = new InvoiceAttachments($this->invoices, $this->invoiceSettings, $this->invoicePdfs = new FakeInvoicePdfs(), $this->languages, $this->logger, $this->eInvoices), $this->legal);
-        $this->events->addListener(WithdrawalDeclared::class, new AcknowledgeWithdrawal(new WithdrawalEmails($this->writer, $this->mail, $this->logger))->declared(...));
+        $this->events->addListener(WithdrawalDeclared::class, new AcknowledgeWithdrawal(new WithdrawalEmails($this->writer, $this->mail, new \OrillaCart\Tests\Fixtures\Returns\FakeWithdrawalLinks(), $this->logger))->declared(...));
         $this->cartReminders = new CartReminders($this->abandonedCarts, new FakeCartLinks(), $this->coupons, $this->emailSettings, $settings, $this->writer, $this->mail, $this->jobs->jobs, $this->clock);
         $this->jobs->with(new SendCartReminder($this->cartReminders));
         $this->jobs->with(new SendOrderEmails($this->emails, $this->sentEmails, $this->clock, $this->logger, $this->transactions), new TrackConsignments($this->consignments), new GiveBackLatePayments($this->refunds));

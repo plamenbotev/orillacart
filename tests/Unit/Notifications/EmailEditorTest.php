@@ -81,7 +81,7 @@ final class EmailEditorTest extends TestCase
     {
         $this->place();
         $emails = $this->editor->all();
-        self::assertCount(34, $emails);
+        self::assertCount(37, $emails);
 
         foreach ($emails as $email) {
             $preview = $this->editor->preview($email->name, new PreviewEmail());

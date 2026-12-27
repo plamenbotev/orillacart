@@ -23,5 +23,10 @@ final readonly class WithdrawalDeclared
         /** When it was sent, ISO 8601: the withdrawal is in time if this is within the period. */
         public string $declaredAt,
         public ?string $locale,
+        /** When the items were named, ISO 8601, where that was later than the declaration. */
+        public ?string $itemsNamedAt = null,
+        /** The token of the link where the order's customer says whether it is theirs, for the order's own email alone. */
+        #[\SensitiveParameter]
+        public ?string $proofToken = null,
     ) {}
 }

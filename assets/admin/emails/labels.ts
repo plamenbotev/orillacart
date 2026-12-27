@@ -25,8 +25,23 @@ const LABELS: Record< string, string > = {
 		'Link to confirm a newsletter sign-up',
 		'orillacart'
 	),
-	'withdrawal-link': __( 'Link to withdraw from an order', 'orillacart' ),
+	'withdrawal-link': __(
+		'Withdrawal from part of an order received',
+		'orillacart'
+	),
+	'withdrawal-not-found': __(
+		'Withdrawal whose order was not found',
+		'orillacart'
+	),
+	'withdrawal-unmatched': __(
+		'Withdrawal without an order, to the shop',
+		'orillacart'
+	),
 	'withdrawal-received': __( 'Withdrawal received', 'orillacart' ),
+	'withdrawal-to-confirm': __(
+		'Withdrawal received, asking whether it was them',
+		'orillacart'
+	),
 };
 
 /**

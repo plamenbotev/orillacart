@@ -75,6 +75,10 @@ class ItemReturn
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $lineValues = null;
 
+    /** Whether the customer said a withdrawal is theirs; null where nobody has to ask, as for one made logged in. */
+    #[ORM\Column(length: 10, nullable: true, enumType: WithdrawalProof::class)]
+    private ?WithdrawalProof $proof = null;
+
     /**
      * @param array<int, int> $items quantities by line position
      *
@@ -129,6 +133,26 @@ class ItemReturn
     public function reason(): ReturnReason
     {
         return $this->reason;
+    }
+
+    public function proof(): ?WithdrawalProof
+    {
+        return $this->proof;
+    }
+
+    /** Declared by someone who gave only the order's number and email: its customer is asked whether it is theirs. */
+    public function awaitProof(): void
+    {
+        $this->proof = WithdrawalProof::Missing;
+    }
+
+    /** @return bool whether that is news */
+    public function said(WithdrawalProof $proof): bool
+    {
+        $before = $this->proof;
+        $this->proof = $proof;
+
+        return $before !== $proof;
     }
 
     public function comment(): string

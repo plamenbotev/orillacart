@@ -10,7 +10,8 @@ use OrillaCart\Shared\I18n\Translations;
 /**
  * The texts of the legal pages the setup drafts, as blocks the owner edits in the page editor, in the shop's
  * language. They are a start, not legal advice: each begins by saying so, for the owner to check and remove.
- * The right of withdrawal follows the EU's model (Directive 2011/83/EU, Annex I), with its model form.
+ * The right of withdrawal follows the EU's model (Directive 2011/83/EU, Annex I, as Directive (EU) 2023/2673 changed
+ * it), with its model form and where the withdrawal function is.
  */
 final readonly class LegalTexts
 {
@@ -57,12 +58,16 @@ final readonly class LegalTexts
     {
         $t = fn(string $template, string|int ...$values): string => $this->translations->text(Text::of($template, ...$values));
         $contact = implode(', ', array_filter([$seller['name'], $seller['address'], $seller['phone'], $seller['email']], static fn(string $part): bool => $part !== ''));
+        // translators: The law names these words for the link. Use those of the directive in your language (Directive 2011/83/EU, Article 11a), such as "Vertrag widerrufen" in German.
+        $link = $t('Withdraw from contract here');
 
         return $this->draftNote() . implode('', [
             self::heading($t('Right of withdrawal')),
             self::paragraph($t('You have the right to withdraw from this contract within %d days without giving any reason.', $days)),
             self::paragraph($t('The withdrawal period will expire after %d days from the day on which you acquire, or a third party other than the carrier and indicated by you acquires, physical possession of the goods.', $days)),
             self::paragraph($t('To exercise the right of withdrawal, you must inform us (%s) of your decision to withdraw from this contract by an unequivocal statement (e.g. a letter sent by post or email). You may use the model withdrawal form below, but it is not obligatory.', $contact)),
+            // translators: The law gives these words. Use those of Annex I of Directive 2011/83/EU in your language.
+            self::paragraph($t('You can also exercise your right of withdrawal online: every page of this website has the link "%s" at its foot. If you use this online feature, we will send you an acknowledgement of receipt of the withdrawal on a durable medium (e.g. by email), including its content and the date and time of its submission, without undue delay.', $link)),
             self::paragraph($t('To meet the withdrawal deadline, it is sufficient for you to send your communication concerning your exercise of the right of withdrawal before the withdrawal period has expired.')),
             self::heading($t('Effects of withdrawal')),
             self::paragraph($t('If you withdraw from this contract, we shall reimburse to you all payments received from you, including the costs of delivery (with the exception of the supplementary costs resulting from your choice of a type of delivery other than the least expensive type of standard delivery offered by us), without undue delay and in any event not later than 14 days from the day on which we are informed about your decision to withdraw from this contract. We will carry out such reimbursement using the same means of payment as you used for the initial transaction, unless you have expressly agreed otherwise; in any event, you will not incur any fees as a result of such reimbursement.')),

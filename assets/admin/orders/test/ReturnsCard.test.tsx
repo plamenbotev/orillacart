@@ -29,6 +29,7 @@ const asked: ItemReturn = {
 	answered_at: null,
 	received_at: null,
 	refunded_at: null,
+	proof: null,
 };
 
 type Request = { path: string; method?: string; data?: unknown };

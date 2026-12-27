@@ -9,12 +9,14 @@ use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Checkout\Application\Dto\PlaceOrder;
 use OrillaCart\Geography\Application\Dto\AddressData;
+use OrillaCart\Notifications\Application\Dto\Email;
 use OrillaCart\Ordering\Application\Dto\ChangeOrderStatus;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
-use OrillaCart\Returns\Application\Dto\AskToWithdraw;
+use OrillaCart\Returns\Application\Dto\AnswerWithdrawal;
 use OrillaCart\Returns\Application\Dto\ConfirmWithdrawal;
 use OrillaCart\Returns\Application\Dto\OpenWithdrawal;
 use OrillaCart\Returns\Application\Dto\ReturnItem;
+use OrillaCart\Returns\Application\Dto\SendWithdrawal;
 use OrillaCart\Returns\Application\WithdrawalHandles;
 use OrillaCart\Settings\Domain\DimensionUnit;
 use OrillaCart\Settings\Domain\StoreSettings;
@@ -22,11 +24,13 @@ use OrillaCart\Settings\Domain\WeightUnit;
 use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Domain\NotFound;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Validator\Validation;
 
 /**
- * The withdrawal function as anyone reaches it: the order's number and email get a link mailed to the order's own
- * address, and the answer is the same whatever they are; only the link shows the items and files the withdrawal.
+ * The withdrawal function as anyone reaches it: declared by the order's number and email in one step, and answered the
+ * same whatever they are; only the order's customer, or the link mailed to its address, sees the items.
  */
 final class WithdrawalLinksTest extends TestCase
 {
@@ -47,45 +51,172 @@ final class WithdrawalLinksTest extends TestCase
         $this->shop->mail->emails = [];
     }
 
-    public function testTheLinkGoesToTheOrdersOwnAddressAndAWithdrawalCountsAsDeclaredWhenAsked(): void
+    public function testAWithdrawalFromTheWholeOrderIsFiledAndConfirmedWithoutALink(): void
     {
-        $asked = $this->shop->clock->now();
-        $counted = [];
-        $once = static function (int $order) use (&$counted): bool {
-            $counted[] = $order;
-
-            return \count($counted) <= 1;
-        };
-        $this->shop->withdrawals->ask(new AskToWithdraw($this->order, 'ADA@example.com'), $once);
-        $this->shop->withdrawals->ask(new AskToWithdraw($this->order, 'ada@example.com'), $once);
+        $sentAt = $this->shop->clock->now()->format(\DATE_ATOM);
+        $sent = $this->shop->withdrawals->declare(new SendWithdrawal($this->order, 'ADA@example.com', 'Ada Lovelace'));
+        self::assertSame($sentAt, $sent->declaredAt);
         $this->shop->jobs->runAll();
 
+        $filed = $this->shop->returns->forOrder($this->order)->returns;
+        self::assertCount(1, $filed);
+        self::assertSame('withdrawal', $filed[0]->reason);
+        self::assertSame('missing', $filed[0]->proof, 'the number and email prove nobody');
+        self::assertStringContainsString('Not confirmed by email', (string) $this->shop->orders->order($this->order)->attention);
+        self::assertSame($sentAt, $filed[0]->requestedAt, 'in time by when it was sent');
+        $mail = $this->shop->mail->ofKind('withdrawal_received');
+        self::assertSame(['ada@example.com'], array_map(static fn(Email $email): string => $email->to, $mail));
+        self::assertStringContainsString('2 × Lamp', $mail[0]->html);
+        self::assertStringContainsString('12:00:00', $mail[0]->html, 'the date and time it was sent');
+        self::assertStringNotContainsString('Items chosen on', $mail[0]->html);
+    }
+
+    public function testAWithdrawalFromPartIsConfirmedAtOnceAndItsLinkNamesTheItemsLater(): void
+    {
+        $declared = $this->shop->clock->now();
+        $this->shop->withdrawals->declare(new SendWithdrawal($this->order, 'ada@example.com', 'Ada Lovelace', 'one of the lamps'));
+        $this->shop->jobs->runAll();
+
+        $order = $this->shop->orders->order($this->order);
+        self::assertStringContainsString('one of the lamps', (string) $order->attention, 'the shop knows, whether or not the link is followed');
+        self::assertStringContainsString('Not confirmed by email', (string) $order->attention);
         $sent = $this->shop->mail->ofKind('withdrawal_link');
-        self::assertSame(['ada@example.com'], array_map(static fn($email): string => $email->to, $sent), 'to the order\'s address, as often as the cap lets');
-        self::assertSame([$this->order, $this->order], $counted);
-        self::assertSame(1, preg_match('/orillacart_withdrawal=([0-9.a-f%]+)/', $sent[0]->html ?? '', $link));
+        self::assertSame(['ada@example.com'], array_map(static fn(Email $email): string => $email->to, $sent));
+        foreach (['We received your withdrawal', 'one of the lamps', 'Ada Lovelace', $declared->format('H:i:s')] as $said) {
+            self::assertStringContainsString($said, $sent[0]->html);
+        }
+        self::assertSame(1, preg_match('/orillacart_withdrawal=([0-9.a-f%]+)/', $sent[0]->html, $link));
         $token = rawurldecode($link[1]);
 
         $this->shop->clock->modify('+2 days');
         self::assertSame([['line' => 0, 'name' => 'Lamp', 'quantity' => 2]], $this->shop->withdrawals->withdrawable(new OpenWithdrawal($token))->lines);
         $withdrawn = $this->shop->withdrawals->withdraw(new ConfirmWithdrawal($token, 'Ada Lovelace', 'ada@example.com', [new ReturnItem(0, 1)]));
-        self::assertSame($asked->format(\DATE_ATOM), $withdrawn->declaredAt, 'declared when asked for, not when the link was followed');
+        self::assertSame($declared->format(\DATE_ATOM), $withdrawn->declaredAt, 'declared when it was sent, not when the link was followed');
+        self::assertSame($this->shop->clock->now()->format(\DATE_ATOM), $withdrawn->itemsNamedAt);
+        self::assertNull($this->shop->returns->forOrder($this->order)->returns[0]->proof, 'the link shows they read the order\'s mail');
+        $this->shop->jobs->runAll();
+        self::assertStringContainsString('Items chosen on', $this->shop->mail->ofKind('withdrawal_received')[0]->html);
         self::assertSame([['line' => 0, 'name' => 'Lamp', 'quantity' => 1]], $this->shop->withdrawals->withdrawable(new OpenWithdrawal($token))->lines, 'the link works while items are left');
     }
 
-    public function testTheAnswerIsTheSameForNoOrderAnotherEmailAndAClosedOrderAndNothingIsMailed(): void
+    #[DataProvider('answers')]
+    public function testTheAcknowledgementAsksWhetherItWasThemAndTheAnswerIsForTheShopAlone(bool $mine, string $proof, string $said): void
     {
-        $this->shop->withdrawals->ask(new AskToWithdraw($this->order, 'eve@example.com'));
-        $this->shop->withdrawals->ask(new AskToWithdraw(987654, 'ada@example.com'));
-        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10))->newToken);
-        $unpaid = $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'))->number;
+        $this->shop->withdrawals->declare(new SendWithdrawal($this->order, 'ada@example.com', 'Ada'));
+        $this->shop->jobs->runAll();
+        self::assertSame(1, preg_match('/orillacart_withdrawal=([0-9.a-f%]+)/', $this->shop->mail->ofKind('withdrawal_received')[0]->html, $link));
+        $token = rawurldecode($link[1]);
+        $opened = $this->shop->withdrawals->withdrawable(new OpenWithdrawal($token));
+        self::assertSame([[['name' => 'Lamp', 'quantity' => 2]], 'missing'], [$opened->filed, $opened->proof], 'opening the link answers nothing: mail scanners open links');
+
+        $this->shop->withdrawals->answer(new AnswerWithdrawal($token, $mine));
+        $this->shop->withdrawals->answer(new AnswerWithdrawal($token, $mine));
+
+        $return = $this->shop->returns->forOrder($this->order)->returns[0];
+        self::assertSame([$proof, 'requested'], [$return->proof, $return->status], 'the withdrawal stands as it was');
+        $notes = array_filter($this->shop->orders->order($this->order)->notes, static fn($note): bool => str_contains($note->text, $said));
+        self::assertCount(1, $notes, 'told once');
+    }
+
+    /** @return iterable<string, array{bool, string, string}> */
+    public static function answers(): iterable
+    {
+        yield 'theirs' => [true, 'given', 'confirmed by email that the withdrawal'];
+        yield 'not theirs' => [false, 'denied', 'says they did not send the withdrawal'];
+    }
+
+    public function testADeclarationWithoutAnOpenOrderIsAnsweredTheSameAndToldToBothSides(): void
+    {
+        $unpaid = $this->anotherOrder();
         $this->shop->orders->changeStatus($unpaid, new ChangeOrderStatus('cancelled'), 7);
         $this->shop->jobs->runAll();
-        $this->shop->mail->emails = [];
-        $this->shop->withdrawals->ask(new AskToWithdraw($unpaid, 'ada@example.com'));
+
+        foreach ([[$this->order, 'eve@example.com', null], [987654, 'ada@example.com', 'my secret words'], [$unpaid, 'ada@example.com', null]] as [$number, $email, $part]) {
+            $this->shop->mail->emails = [];
+            $sent = $this->shop->withdrawals->declare(new SendWithdrawal($number, $email, 'Typed Name', $part));
+            self::assertSame([$number, 'Typed Name', $email, $part], [$sent->number, $sent->name, $sent->confirmationEmail, $sent->part]);
+            $this->shop->jobs->runAll();
+
+            $told = $this->shop->mail->ofKind('withdrawal_not_found');
+            self::assertSame([$email], array_map(static fn(Email $mail): string => $mail->to, $told));
+            self::assertStringNotContainsString('Typed Name', $told[0]->html, 'anyone can type any address: it repeats no words typed');
+            self::assertStringNotContainsString('my secret words', $told[0]->html);
+            $shop = $this->shop->mail->ofKind('withdrawal_unmatched');
+            self::assertCount(1, $shop);
+            self::assertStringContainsString('Typed Name', $shop[0]->html);
+            self::assertStringContainsString($part ?? 'The whole order', $shop[0]->html);
+            self::assertSame($email, $shop[0]->replyTo);
+            self::assertCount(2, $this->shop->mail->emails, 'nobody else hears of it');
+        }
+        self::assertSame([], $this->shop->returns->forOrder($this->order)->returns);
+    }
+
+    public function testAnAddressThatHadItsEmailsForTheDayStillWithdraws(): void
+    {
+        $this->shop->withdrawals->declare(new SendWithdrawal($this->order, 'ada@example.com', 'Ada', 'one lamp'), mayMail: false);
+        $this->shop->withdrawals->declare(new SendWithdrawal(987654, 'ada@example.com', 'Ada'), mayMail: false);
         $this->shop->jobs->runAll();
 
-        self::assertSame([], $this->shop->mail->ofKind('withdrawal_link'), 'ask() returns nothing either way, and only an open order\'s address hears');
+        self::assertStringContainsString('one lamp', (string) $this->shop->orders->order($this->order)->attention);
+        self::assertSame([], $this->shop->mail->ofKind('withdrawal_link'));
+        self::assertSame([], $this->shop->mail->ofKind('withdrawal_not_found'));
+        self::assertCount(1, $this->shop->mail->ofKind('withdrawal_unmatched'));
+    }
+
+    public function testAnAcknowledgementTheMailSystemRefusedIsSentAgain(): void
+    {
+        $this->shop->mail->accepts = false;
+        $this->shop->withdrawals->declare(new SendWithdrawal($this->order, 'ada@example.com', 'Ada'));
+        $this->shop->jobs->runAll();
+        self::assertSame([], $this->shop->mail->ofKind('withdrawal_received'));
+
+        $this->shop->mail->accepts = true;
+        $this->shop->clock->modify('+1 hour');
+        $this->shop->jobs->runAll();
+        self::assertCount(1, $this->shop->mail->ofKind('withdrawal_received'));
+    }
+
+    public function testOnlyTheOrdersOwnCustomerGetsATokenWithoutALink(): void
+    {
+        self::assertNull($this->shop->withdrawals->tokenFor(7, $this->order), 'a guest\'s order is no customer\'s');
+        self::assertSame([], $this->shop->withdrawals->ordersOf(7));
+        $this->shop->orders->giveTo($this->order, 7);
+        $cancelled = $this->anotherOrder();
+        $this->shop->orders->giveTo($cancelled, 7);
+        $this->shop->orders->changeStatus($cancelled, new ChangeOrderStatus('cancelled'), 7);
+
+        self::assertSame([$this->order], array_column($this->shop->withdrawals->ordersOf(7), 'number'), 'a closed order is not offered');
+        self::assertNull($this->shop->withdrawals->tokenFor(8, $this->order));
+        $token = $this->shop->withdrawals->tokenFor(7, $this->order);
+        self::assertNotNull($token);
+        $withdrawn = $this->shop->withdrawals->withdraw(new ConfirmWithdrawal($token, 'Ada', 'ada@example.com'));
+        self::assertNull($withdrawn->itemsNamedAt, 'declared and named in one step');
+    }
+
+    #[DataProvider('typed')]
+    public function testWhatIsRepeatedInAnEmailHoldsNoLinks(string $typed, bool $taken): void
+    {
+        $validator = Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator();
+
+        self::assertCount($taken ? 0 : 2, $validator->validate(new SendWithdrawal(1, 'ada@example.com', $typed, $typed)), $typed);
+    }
+
+    /** @return iterable<array{string, bool}> */
+    public static function typed(): iterable
+    {
+        foreach (["Ada O'Neil-Šimůnek", 'J.R.R. Tolkien', "2 × lamp, 2.5 m (blue)\nand 1 shade: M/L", '李小龍', 'Lamp™ no. 5 & bulb'] as $plain) {
+            yield [$plain, true];
+        }
+        foreach (['evil.com', 'see https://evil.example', 'mail me@evil', '<b>x</b>', '//evil', 'www.evil.example'] as $linked) {
+            yield [$linked, false];
+        }
+    }
+
+    private function anotherOrder(): int
+    {
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10))->newToken);
+
+        return $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'))->number;
     }
 
     public function testAPagesHandleStandsForTheTokenTheBrowserKeepsForThatOrder(): void
@@ -99,6 +230,7 @@ final class WithdrawalLinksTest extends TestCase
         self::assertNull(WithdrawalHandles::token('kept-' . ($this->order + 1), $token), 'another order\'s link was opened since');
         self::assertSame($token, WithdrawalHandles::token($token, null), 'a token is itself');
         self::assertNull(WithdrawalHandles::of('kept'));
+        self::assertSame($handle, WithdrawalHandles::ofOrder($this->order));
     }
 
     public function testALinkOpensOnlyItsOwnOrderAndNotForever(): void

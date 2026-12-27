@@ -30,8 +30,9 @@ foreach ($paths as $path) {
         if (preg_match_all($call, $line, $matches, PREG_SET_ORDER) > 0) {
             $note = preg_match('/\{#-?\s*(translators:.*?)\s*-?#\}/', $previous . $line, $found) === 1 ? str_replace('*/', '* /', $found[1]) : null;
             foreach ($matches as $match) {
-                // The note is about the placeholders, so it goes with every string on the line that has some.
-                if ($note !== null && str_contains($match[2] . ($match[3] ?? ''), '%')) {
+                // A note about placeholders goes with every string on the line that has some; one on a line
+                // without any is about its words.
+                if ($note !== null && (str_contains($match[2] . ($match[3] ?? ''), '%') || !str_contains(implode('', array_column($matches, 2)), '%'))) {
                     printf("/* %s */\n", $note);
                 }
                 // Twig and PHP read these quoted strings alike.

@@ -7,8 +7,8 @@ namespace OrillaCart\Notifications\Application\Messages;
 use OrillaCart\Shared\Domain\Text;
 
 /**
- * The emails that bring a link someone asked for, always sent. Anyone can type any address, so none of them names what
- * was typed beside it.
+ * The emails that answer what someone typed on a page, always sent. Anyone can type any address, so none of them names
+ * what was typed beside it, but the acknowledgements of a withdrawal: they go to the address of an order that was found.
  */
 final class LinkMessages
 {
@@ -56,18 +56,36 @@ final class LinkMessages
                 ->text(Text::of('Someone, we hope you, signed this address up for our newsletter. Confirm it, and the newsletter comes to you.'))
                 ->button(Text::of('Confirm my sign-up'), 'link')
                 ->small(Text::of('If you did not sign up, ignore this email: you will not hear from us.')), needs: new EmailNeeds(places: ['link'])),
-            new EmailMessage('withdrawal-link', 'withdrawal_link', [...$site, ...$order, 'asked_at' => Text::of('When it was asked for')], $link(Text::of('Where the withdrawal is made')), [], static fn(EmailDraft $email): EmailDraft => $email
-                ->subject(Text::of('[%1$s] Withdraw from order #%2$s', self::SITE, '{order_number}'))
-                ->title(Text::of('Withdraw from your order'))
-                ->text(Text::of('Someone, we hope you, asked on %1$s to withdraw from order #%2$s. Follow the link to choose what you withdraw from and confirm it: the withdrawal counts as sent when it was asked for.', '{asked_at}', '{order_number}'))
-                ->button(Text::of('Withdraw from the order'), 'link')
-                ->small(Text::of('The link works for 7 days. If you did not ask, ignore this email: nothing changes.')), needs: new EmailNeeds(places: ['link'])),
+            new EmailMessage('withdrawal-link', 'withdrawal_link', [...$site, ...$order], $link(Text::of('Where the items are named')), [EmailParts::WITHDRAWAL], static fn(EmailDraft $email): EmailDraft => $email
+                ->subject(Text::of('[%1$s] We received your withdrawal from order #%2$s', self::SITE, '{order_number}'))
+                ->title(Text::of('We received your withdrawal'))
+                ->text(Text::of('This confirms the withdrawal you sent us. Keep it: it says what you declared and when.'))
+                ->parts(EmailParts::WITHDRAWAL)
+                ->text(Text::of('You need do nothing more to withdraw. To help us find the right items, you can choose them from the order.'))
+                ->button(Text::of('Choose the items'), 'link')
+                ->small(Text::of('The link works for 7 days. If you did not send this withdrawal, it lets you tell us so.')), needs: new EmailNeeds([EmailParts::WITHDRAWAL], ['link'])),
+            new EmailMessage('withdrawal-to-confirm', 'withdrawal_received', [...$site, ...$order], $link(Text::of('Where the customer says it was them')), [EmailParts::WITHDRAWAL], static fn(EmailDraft $email): EmailDraft => $email
+                ->subject(Text::of('[%1$s] We received your withdrawal from order #%2$s', self::SITE, '{order_number}'))
+                ->title(Text::of('We received your withdrawal'))
+                ->text(Text::of('This confirms the withdrawal you sent us. Keep it: it says what you declared and when.'))
+                ->parts(EmailParts::WITHDRAWAL)
+                ->text(Text::of('We refund you within 14 days of today, once the goods are back with us or you show they are on their way. Send them back within 14 days.'))
+                ->text(Text::of('You need do nothing more to withdraw. It helps us to handle it faster if you tell us that it was you.'))
+                ->button(Text::of('Tell us whether it was you'), 'link')
+                ->small(Text::of('The link works for 7 days. If you did not send this withdrawal, it lets you tell us so.')), needs: new EmailNeeds([EmailParts::WITHDRAWAL], ['link'])),
+            new EmailMessage('withdrawal-not-found', 'withdrawal_not_found', [...$site, ...$order, 'asked_at' => Text::of('When it was sent')], ['shop' => Text::of('The shop')], [], static fn(EmailDraft $email): EmailDraft => $email
+                ->subject(Text::of('[%s] We could not find the order you withdraw from', self::SITE))
+                ->title(Text::of('We could not find the order'))
+                ->text(Text::of('We received a withdrawal from order #%1$s on %2$s, sent with this email address. No open order has this number and this address.', '{order_number}', '{asked_at}'))
+                ->text(Text::of('Check the number, and that you ordered with this address, then send the withdrawal again. If you cannot find them, answer this email with your name and what you ordered: we were told of your withdrawal and when you sent it.'))
+                ->small(Text::of('If the order was cancelled or refunded, or you withdrew from it before, there is nothing left to do. If you did not send this, ignore this email.')), needs: new EmailNeeds(values: ['order_number', 'asked_at'])),
             new EmailMessage('withdrawal-received', 'withdrawal_received', [...$site, ...$order], ['shop' => Text::of('The shop')], [EmailParts::WITHDRAWAL], static fn(EmailDraft $email): EmailDraft => $email
                 ->subject(Text::of('[%1$s] We received your withdrawal from order #%2$s', self::SITE, '{order_number}'))
                 ->title(Text::of('We received your withdrawal'))
                 ->text(Text::of('This confirms the withdrawal you sent us. Keep it: it says what you declared and when.'))
                 ->parts(EmailParts::WITHDRAWAL)
-                ->text(Text::of('We refund you within 14 days of today, once the goods are back with us or you show they are on their way. Send them back within 14 days.')), needs: new EmailNeeds([EmailParts::WITHDRAWAL])),
+                ->text(Text::of('We refund you within 14 days of today, once the goods are back with us or you show they are on their way. Send them back within 14 days.'))
+                ->small(Text::of('If you did not send this withdrawal, answer this email.')), needs: new EmailNeeds([EmailParts::WITHDRAWAL])),
         ];
     }
 }

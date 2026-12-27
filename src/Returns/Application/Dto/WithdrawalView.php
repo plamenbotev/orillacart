@@ -22,5 +22,7 @@ final readonly class WithdrawalView
         public string $confirmationEmail,
         public array $items,
         public string $declaredAt,
+        /** When the items were named, where that was later than the declaration. */
+        public ?string $itemsNamedAt = null,
     ) {}
 }

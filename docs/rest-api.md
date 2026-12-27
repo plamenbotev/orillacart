@@ -3403,7 +3403,7 @@ A webhook's test (POST …/ping: a webhook.ping event, sent by the background jo
 
 ### `POST /withdrawals`
 
-"Confirm withdrawal", from the link emailed to the order's address: the consumer's declaration, acknowledged at once by email. `items` names the items withdrawn from; left out, the whole order. An empty list is refused, never taken as all.
+"Confirm withdrawal" with the items named, by the order's logged-in customer or from the link emailed to the order's address: the consumer's declaration, acknowledged at once by email. `items` names the items withdrawn from; left out, the whole order. An empty list is refused, never taken as all.
 
 - Who: anyone; needs a nonce (not with an API key); at most 20 an hour from each address
 - Body (JSON):
@@ -3412,18 +3412,29 @@ A webhook's test (POST …/ping: a webhook.ping event, sent by the background jo
   - `confirmation_email` (string): required; not empty; an email
   - `items` (list<ReturnItem>|null): 1 to 200 items
 
-### `POST /withdrawals/links`
+### `POST /withdrawals/answers`
 
-The withdrawal function's first step: an order's number and email. The answer is the same whatever they are; the order's own address is sent the link that opens its withdrawal.
+Whether a withdrawal declared by the order's number and email is the customer's, from the link in its acknowledgement. Nothing is refunded, refused or cancelled by the answer: the shop reads it.
+
+- Who: anyone; needs a nonce (not with an API key); at most 20 an hour from each address
+- Body (JSON):
+  - `token` (string): required; not empty; at most 200 characters
+  - `mine` (bool): required
+
+### `POST /withdrawals/declarations`
+
+"Confirm withdrawal" without an account or a link: the consumer's declaration, by the order's number and email. The answer is the same whether or not an order has them; the email that confirms the declaration says which.
 
 - Who: anyone; needs a nonce (not with an API key); at most 20 an hour from each address
 - Body (JSON):
   - `number` (int): required; more than 0
   - `email` (string): required; not empty; an email
+  - `name` (string): required; not empty; at most 200 characters; matches `~\A(?:[\p{L}\p{M}\p{N}\s,;()#&+'"’%*\-–!?_]|(?![<>])\p{S}|/(?!/)|:(?!/)|\.(?!\p{L}{2}))+\z~u`
+  - `part` (string|null): not empty; at most 500 characters; matches `~\A(?:[\p{L}\p{M}\p{N}\s,;()#&+'"’%*\-–!?_]|(?![<>])\p{S}|/(?!/)|:(?!/)|\.(?!\p{L}{2}))+\z~u`
 
 ### `POST /withdrawals/orders`
 
-The withdrawal function, from the link emailed to the order's address: what of the order is left to withdraw from.
+What of an order is left to withdraw from: for its logged-in customer, or from the link emailed to the order's address.
 
 - Who: anyone; needs a nonce (not with an API key); at most 20 an hour from each address
 - Body (JSON):
