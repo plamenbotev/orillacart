@@ -16,5 +16,9 @@ final readonly class ReturnedItemView
         public int $line,
         public string $name,
         public int $quantity,
+        /** How many times its files were downloaded; null when it gives none. */
+        public ?int $downloads = null,
+        /** A download the customer lost the right to withdraw from (OrderView::withdrawalLostAt()). */
+        public bool $withdrawalLost = false,
     ) {}
 }

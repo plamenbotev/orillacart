@@ -130,6 +130,8 @@ final readonly class OrderView
         public ?string $source = null,
         /** The person bought what it holds (Order::isPurchase()): paid, not called off, no test. */
         public bool $purchase = false,
+        /** The customer asked for its downloads at once, and accepted that they lose the right to withdraw from one they start. */
+        public bool $downloadsNow = false,
     ) {}
 
     /**
@@ -139,6 +141,23 @@ final readonly class OrderView
     public function lineAt(int $position): ?OrderLineView
     {
         return $this->lines[$position] ?? array_find($this->charges, static fn(OrderLineView $line): bool => $line->type === 'charge' && $line->position === $position);
+    }
+
+    /** How many times the files of the item at a place were downloaded, in all; null when it gives none. */
+    public function downloadsAt(int $position): ?int
+    {
+        $files = array_filter($this->downloads, static fn(OrderDownloadView $file): bool => $file->line === $position);
+
+        return $files === [] ? null : array_sum(array_map(static fn(OrderDownloadView $file): int => $file->downloads, $files));
+    }
+
+    /**
+     * Whether the customer lost the right to withdraw from the item at a place: a download they asked for at once,
+     * accepting it, and then started. Goods with files beside them keep it.
+     */
+    public function withdrawalLostAt(int $position): bool
+    {
+        return $this->downloadsNow && $this->lineAt($position)?->ships === false && ($this->downloadsAt($position) ?? 0) > 0;
     }
 
     /**
@@ -241,6 +260,7 @@ final readonly class OrderView
             payBy: $order->status() === OrderStatus::PendingPayment ? $order->awaitingPaymentSince()->add(new \DateInterval(Order::PAYMENT_WINDOW))->format(\DATE_ATOM) : null,
             source: $forShop ? $order->source() : null,
             purchase: $order->isPurchase(),
+            downloadsNow: $order->downloadsNow(),
         );
     }
 }

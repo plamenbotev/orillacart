@@ -40,6 +40,7 @@ export const legal = {
 	legal_notice: null,
 	withdrawal_form: null,
 	accept_terms: false,
+	ask_downloads_now: false,
 	order_button: 'place_order',
 	order_buttons: [ 'place_order', 'buy_now', 'order_and_pay' ],
 };

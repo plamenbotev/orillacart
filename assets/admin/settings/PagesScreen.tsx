@@ -284,6 +284,26 @@ export function PagesScreen() {
 								} )
 							}
 						/>
+						<CheckboxControl
+							label={ __(
+								'Buyers of downloads agree to lose the right to withdraw once they start one',
+								'orillacart'
+							) }
+							help={ __(
+								'For shops that sell to consumers in the EU, the UK or Norway. Without this box a customer may withdraw for 14 days from a file they have downloaded.',
+								'orillacart'
+							) }
+							checked={ form.legal.ask_downloads_now }
+							onChange={ ( ask ) =>
+								setForm( {
+									...form,
+									legal: {
+										...form.legal,
+										ask_downloads_now: ask,
+									},
+								} )
+							}
+						/>
 						<Field size="m">
 							<SelectControl
 								__next40pxDefaultSize

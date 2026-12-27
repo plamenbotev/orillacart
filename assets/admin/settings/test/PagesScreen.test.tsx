@@ -65,6 +65,11 @@ describe( 'PagesScreen', () => {
 				name: 'Checkout asks customers to accept the terms of sale',
 			} )
 		);
+		await user.click(
+			screen.getByRole( 'checkbox', {
+				name: 'Buyers of downloads agree to lose the right to withdraw once they start one',
+			} )
+		);
 		await user.selectOptions(
 			screen.getByRole( 'combobox', { name: 'The order button says' } ),
 			'buy_now'
@@ -86,6 +91,7 @@ describe( 'PagesScreen', () => {
 				legal_notice: null,
 				withdrawal_form: null,
 				accept_terms: true,
+				ask_downloads_now: true,
 				order_button: 'buy_now',
 			},
 		} );

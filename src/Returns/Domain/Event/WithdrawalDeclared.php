@@ -28,5 +28,7 @@ final readonly class WithdrawalDeclared
         /** The token of the link where the order's customer says whether it is theirs, for the order's own email alone. */
         #[\SensitiveParameter]
         public ?string $proofToken = null,
+        /** Some of the items are downloads: nothing to send back, and perhaps no right left to withdraw from. */
+        public bool $downloads = false,
     ) {}
 }

@@ -30,8 +30,10 @@ final readonly class NewOrders
     /**
      * @param bool        $test      placed by a customer made to try the shop out (design 62)
      * @param string|null $callerKey the key of the guest the order is counted for while it waits for a payment
+     * @param bool        $downloadsNow checkout asked the customer to get the downloads at once and lose the right to
+     *                                  withdraw from them, and they accepted
      */
-    public function of(CheckedOrder $checked, CartOwner $owner, PlaceOrder $command, bool $test, ?string $callerKey): NewOrder
+    public function of(CheckedOrder $checked, CartOwner $owner, PlaceOrder $command, bool $test, ?string $callerKey, bool $downloadsNow): NewOrder
     {
         $priced = $checked->priced;
         $gateway = $checked->gateway;
@@ -70,6 +72,7 @@ final readonly class NewOrders
             $checked->shopAnswers,
             test: $test,
             callerKey: $callerKey,
+            downloadsNow: $downloadsNow,
         );
     }
 }

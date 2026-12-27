@@ -61,9 +61,10 @@ No shop can stop a buyer from copying a file they have legitimately downloaded. 
 ## A refund
 
 Refund the order as usual (Chapter 6). The law on withdrawing from digital purchases is particular: in the EU
-a consumer usually loses the right of withdrawal once the download has begun, *if* they agreed to that before
-buying. Have your terms say so, and consider a tick box at checkout (a form of the kind **Tick box**, *Has to
-be ticked*; Chapter 16).
+a consumer loses the right of withdrawal once the download has begun only *if* they agreed to that before
+buying. Turn on **Settings › Pages and legal › At checkout › Buyers of downloads agree to lose the right to withdraw
+once they start one**: checkout then asks for it, and the shop keeps the answer and confirms it by email (Manual,
+Chapter 17).
 
 ## Licence keys
 

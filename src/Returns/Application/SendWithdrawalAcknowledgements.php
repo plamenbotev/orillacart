@@ -101,6 +101,7 @@ final readonly class SendWithdrawalAcknowledgements implements JobHandler, Names
                     $order->locale,
                     \is_string($job->payload['items_named_at'] ?? null) ? $job->payload['items_named_at'] : null,
                     $return->proof() === WithdrawalProof::Missing ? $this->requests->token($orderId, $order->email, $return->requestedAt()->getTimestamp()) : null,
+                    array_any(array_keys($return->items()), static fn(int $line): bool => $order->downloadsAt($line) !== null && $order->lineAt($line)?->ships === false),
                 ));
                 $progress->done($job);
             } catch (\Throwable $e) {

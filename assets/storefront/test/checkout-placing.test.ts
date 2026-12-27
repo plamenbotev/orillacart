@@ -461,6 +461,46 @@ describe( 'placing the order', () => {
 		);
 	} );
 
+	it( 'keeps the tick about downloads when the totals are drawn anew, and says its refusal beside it', async () => {
+		const box =
+			'<p class="orillacart-field"><input type="checkbox" name="downloads_now" value="1" data-orillacart-field="downloads_now"></p>';
+		const drawn = ( total: string ) =>
+			page( total ).replace( '<button type="submit"', `${ box }$&` );
+		serve( {
+			page: () =>
+				Promise.resolve( { status: 200, text: drawn( '41.00' ) } ),
+			checkout: () =>
+				Promise.resolve( {
+					status: 422,
+					json: {
+						code: 'orillacart_downloads_not_accepted',
+						message: 'Tick the box about your downloads to order.',
+					},
+				} ),
+		} );
+		document.body.innerHTML = drawn( '40.00' );
+		const form = document.querySelector( 'form' ) as HTMLFormElement;
+		bindCheckout( form );
+		const ticked = () =>
+			form.querySelector( '[name="downloads_now"]' ) as HTMLInputElement;
+		const before = ticked();
+		before.click();
+		form.querySelector( '[name="billing.postcode"]' )?.dispatchEvent(
+			new Event( 'change', { bubbles: true } )
+		);
+		await settle();
+
+		expect( ticked() ).not.toBe( before );
+		expect( ticked().checked ).toBe( true );
+
+		ticked().click();
+		form.requestSubmit();
+		await settle();
+		expect( ticked().parentElement?.textContent ).toContain(
+			'Tick the box about your downloads'
+		);
+	} );
+
 	it( 'turns the button back on and prices again when the browser shows the kept page', async () => {
 		serve( {
 			page: () =>

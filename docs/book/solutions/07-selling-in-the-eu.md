@@ -64,6 +64,8 @@ and the VAT inside it is their country's. Your margin, not their price, moves wi
 - **The order button says**: **Buy now** or **Order with obligation to pay**. The button must make clear that
   ordering means paying. *Place order* does not.
 - **Checkout asks customers to accept the terms of sale**: common, and required in some countries.
+- **Buyers of downloads agree to lose the right to withdraw once they start one**: on, if you sell files. Without it a
+  customer may download a file and withdraw all the same (Manual, Chapter 17).
 
 Checkout links the terms and the right of withdrawal by itself.
 

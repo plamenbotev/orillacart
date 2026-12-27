@@ -190,6 +190,8 @@ export interface Order {
 		expires_at: string | null;
 		downloads: number;
 	}[];
+	/** The customer asked for the downloads at once, and accepted losing the right to withdraw from one they start. */
+	downloads_now?: boolean;
 	/** How it ships: "rate:12", or "carrier:5:express" for a carrier's own service. */
 	shipping_option: string | null;
 	pickup_point_id: string | null;
@@ -1161,7 +1163,15 @@ export interface ItemReturn {
 		| 'received'
 		| 'refunding'
 		| 'refunded';
-	items: { line: number; name: string; quantity: number }[];
+	items: {
+		line: number;
+		name: string;
+		quantity: number;
+		/** How many times its files were downloaded; null when it gives none. */
+		downloads: number | null;
+		/** A download the customer lost the right to withdraw from. */
+		withdrawal_lost: boolean;
+	}[];
 	reason: string;
 	reason_label: string;
 	comment: string;

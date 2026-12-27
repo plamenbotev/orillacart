@@ -563,7 +563,7 @@ final readonly class Returns
         return new ReturnView(
             $return->id(),
             $return->status()->value,
-            array_map(static fn(int $line, int $quantity): ReturnedItemView => new ReturnedItemView($line, $order->lineAt($line)->name ?? '', $quantity), array_keys($items), $items),
+            array_map(static fn(int $line, int $quantity): ReturnedItemView => new ReturnedItemView($line, $order->lineAt($line)->name ?? '', $quantity, $order->downloadsAt($line), $order->withdrawalLostAt($line)), array_keys($items), $items),
             $return->reason()->value,
             $return->reason()->label(),
             $return->comment(),

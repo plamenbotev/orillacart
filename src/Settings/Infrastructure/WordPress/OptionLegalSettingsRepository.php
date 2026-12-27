@@ -26,11 +26,12 @@ final readonly class OptionLegalSettingsRepository implements LegalSettingsRepos
         }
         $page = static fn(string $key): ?int => \is_int($stored[$key] ?? null) && $stored[$key] > 0 ? $stored[$key] : null;
         $button = \is_string($stored['order_button'] ?? null) ? OrderButton::tryFrom($stored['order_button']) : null;
+        $downloads = ($stored['ask_downloads_now'] ?? false) === true;
         try {
-            return new LegalSettings($page('terms'), $page('withdrawal'), $page('delivery'), $page('legal_notice'), ($stored['accept_terms'] ?? false) === true, $button ?? OrderButton::PlaceOrder, $page('withdrawal_form'));
+            return new LegalSettings($page('terms'), $page('withdrawal'), $page('delivery'), $page('legal_notice'), ($stored['accept_terms'] ?? false) === true, $button ?? OrderButton::PlaceOrder, $page('withdrawal_form'), $downloads);
         } catch (RuleViolation) {
             // The terms page went: checkout no longer asks for it.
-            return new LegalSettings(null, $page('withdrawal'), $page('delivery'), $page('legal_notice'), false, $button ?? OrderButton::PlaceOrder, $page('withdrawal_form'));
+            return new LegalSettings(null, $page('withdrawal'), $page('delivery'), $page('legal_notice'), false, $button ?? OrderButton::PlaceOrder, $page('withdrawal_form'), $downloads);
         }
     }
 
@@ -44,6 +45,7 @@ final readonly class OptionLegalSettingsRepository implements LegalSettingsRepos
             'accept_terms' => $settings->acceptTerms,
             'order_button' => $settings->orderButton->value,
             'withdrawal_form' => $settings->withdrawalForm,
+            'ask_downloads_now' => $settings->askDownloadsNow,
         ], true);
     }
 

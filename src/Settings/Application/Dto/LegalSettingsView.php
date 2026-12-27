@@ -21,10 +21,12 @@ final readonly class LegalSettingsView
         public string $orderButton,
         public array $orderButtons,
         public ?int $withdrawalForm = null,
+        /** Checkout asks buyers of downloads to get them at once and accept that they lose the right to withdraw. */
+        public bool $askDownloadsNow = false,
     ) {}
 
     public static function fromSettings(LegalSettings $settings): self
     {
-        return new self($settings->terms, $settings->withdrawal, $settings->delivery, $settings->legalNotice, $settings->acceptTerms, $settings->orderButton->value, OrderButton::values(), $settings->withdrawalForm);
+        return new self($settings->terms, $settings->withdrawal, $settings->delivery, $settings->legalNotice, $settings->acceptTerms, $settings->orderButton->value, OrderButton::values(), $settings->withdrawalForm, $settings->askDownloadsNow);
     }
 }

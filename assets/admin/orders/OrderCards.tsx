@@ -181,6 +181,14 @@ export function DownloadsCard( { order, onSaved, onError }: CardProps ) {
 				<h2>{ __( 'Downloads', 'orillacart' ) }</h2>
 			</CardHeader>
 			<CardBody>
+				{ order.downloads_now && (
+					<p>
+						{ __(
+							'The customer asked for the downloads at once, and accepted that they lose the right to withdraw from one they start.',
+							'orillacart'
+						) }
+					</p>
+				) }
 				{ order.downloads.map( ( download ) => (
 					<DownloadRow
 						key={ download.id }

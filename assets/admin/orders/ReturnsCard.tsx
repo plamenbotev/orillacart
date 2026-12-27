@@ -10,7 +10,7 @@ import {
 	TextareaControl,
 } from '@wordpress/components';
 import { useState } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 
 import {
 	fetchReturns,
@@ -111,6 +111,50 @@ export function ReturnsCard( {
 	);
 }
 
+/**
+ * What the shop is to know of a download someone withdraws from: whether they have it, and whether the right to
+ * withdraw from it is gone.
+ *
+ * @param name  The item's name.
+ * @param times How many times its files were downloaded.
+ * @param lost  Whether the customer lost the right.
+ */
+function downloaded( name: string, times: number, lost: boolean ): string {
+	if ( times === 0 ) {
+		return sprintf(
+			/* translators: %s: the item's name */
+			__(
+				'“%s” was not downloaded: the customer may withdraw from it.',
+				'orillacart'
+			),
+			name
+		);
+	}
+	return lost
+		? sprintf(
+				/* translators: 1: the item's name, 2: how many times */
+				_n(
+					'“%1$s” was downloaded %2$d time. The customer asked for it at once and accepted that they lose the right to withdraw once they start it, so you need not refund it.',
+					'“%1$s” was downloaded %2$d times. The customer asked for it at once and accepted that they lose the right to withdraw once they start it, so you need not refund it.',
+					times,
+					'orillacart'
+				),
+				name,
+				times
+			)
+		: sprintf(
+				/* translators: 1: the item's name, 2: how many times */
+				_n(
+					'“%1$s” was downloaded %2$d time. The right to withdraw from it stands all the same.',
+					'“%1$s” was downloaded %2$d times. The right to withdraw from it stands all the same.',
+					times,
+					'orillacart'
+				),
+				name,
+				times
+			);
+}
+
 function ReturnRow( {
 	itemReturn,
 	order,
@@ -160,6 +204,19 @@ function ReturnRow( {
 			{ itemReturn.proof !== null && (
 				<p>{ PROOF[ itemReturn.proof ] }</p>
 			) }
+			{ itemReturn.reason === 'withdrawal' &&
+				itemReturn.items.map(
+					( item ) =>
+						item.downloads !== null && (
+							<p key={ item.line }>
+								{ downloaded(
+									item.name,
+									item.downloads,
+									item.withdrawal_lost
+								) }
+							</p>
+						)
+				) }
 			{ itemReturn.answer !== '' && (
 				<p className="description">{ itemReturn.answer }</p>
 			) }

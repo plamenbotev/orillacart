@@ -206,7 +206,7 @@ final readonly class CheckoutFormBlock implements HoldsBlocks
      * What checkout says of the law: the box accepting the terms, the pages it links (published ones only), the
      * order button's words.
      *
-     * @return array{accept_terms: bool, terms: ?string, withdrawal: ?string, delivery: ?string, button: string}
+     * @return array{accept_terms: bool, ask_downloads_now: bool, terms: ?string, withdrawal: ?string, delivery: ?string, button: string}
      */
     private function legal(): array
     {
@@ -216,6 +216,7 @@ final readonly class CheckoutFormBlock implements HoldsBlocks
 
         return [
             'accept_terms' => $legal->acceptTerms,
+            'ask_downloads_now' => $legal->askDownloadsNow,
             'terms' => $url($legal->terms),
             'withdrawal' => $url($legal->withdrawal),
             'delivery' => $url($legal->delivery),

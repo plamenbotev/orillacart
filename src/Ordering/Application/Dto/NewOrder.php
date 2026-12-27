@@ -65,5 +65,7 @@ final readonly class NewOrder
         public bool $test = false,
         /** Where a guest places an order that waits for a transfer from, or the mailbox they confirmed, as a key of the caller (CallerKeys). */
         public ?string $callerKey = null,
+        /** The customer asked for its downloads at once, and accepted that they lose the right to withdraw from one they start. */
+        public bool $downloadsNow = false,
     ) {}
 }

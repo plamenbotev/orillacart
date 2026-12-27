@@ -22,7 +22,8 @@ use OrillaCart\Shared\I18n\Translations;
 /**
  * Legal: the pages the law of the shop's country asks for (terms of sale and the right of withdrawal as drafts to
  * check; shipping and payment and the legal notice from the shop's own settings, published), what checkout asks
- * before an order, and the rules for consumers (days to return, the lowest price before a discount).
+ * before an order, and the rules for consumers (days to return, the lowest price before a
+ * discount, downloads started at once).
  */
 final readonly class LegalStep implements SetupStep, AskedByCountry
 {
@@ -93,10 +94,11 @@ final readonly class LegalStep implements SetupStep, AskedByCountry
         if ($profile->withdrawalDays !== null) {
             $shop = $this->settings->current();
             $days = max(self::RETURN_DAYS, $shop->returnDays ?? 0);
-            if ($shop->returnDays !== $days || !$shop->showLowestPrice) {
+            if ($shop->returnDays !== $days || !$shop->showLowestPrice || !$current->askDownloadsNow) {
                 $changes[] = new PlannedChange(self::CONSUMERS, self::KEY, Text::of('The rules for consumers:'), data: ['days' => $days], details: [
                     Text::of('Customers can ask to return goods for %d days after delivery.', $days),
                     Text::of('A discounted price shows the lowest price of the last 30 days beside it.'),
+                    Text::of('Buyers of downloads agree at checkout to lose the right to withdraw from a download once they start it.'),
                 ]);
             }
         }
@@ -130,6 +132,7 @@ final readonly class LegalStep implements SetupStep, AskedByCountry
             $this->legal->checkout(($change->data['accept'] ?? false) === true, OrderButton::from($button));
         } elseif ($change->key === self::CONSUMERS) {
             $this->settings->consumerRules(\is_int($change->data['days'] ?? null) ? $change->data['days'] : self::RETURN_DAYS, true);
+            $this->legal->askDownloadsNow();
         }
     }
 

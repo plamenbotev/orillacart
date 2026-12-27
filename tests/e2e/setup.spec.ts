@@ -434,6 +434,53 @@ test( 'sets up a German shop for consumers in the EU, opens it, and a visitor bu
 		visit.getByRole( 'heading', { name: 'We received your withdrawal' } )
 	).toBeVisible();
 	await expect( visit.getByText( '1 × E2E Lamp' ) ).toBeVisible();
+
+	// A withdrawal from a whole order counts at once; its email asks whether it was them, and the shop sees the answer.
+	const second = await requestUtils.rest< { number: number } >( {
+		path: '/orillacart/v1/orders',
+		method: 'POST',
+		data: {
+			email: 'e2e-visitor@example.com',
+			billing: {
+				first_name: 'Ada',
+				last_name: 'Lovelace',
+				street: '1 Vitosha Blvd',
+				city: 'Sofia',
+				postcode: '1000',
+				country: 'BG',
+				phone: '+359 2 000 0000',
+			},
+			items: [ { product_id: shop.lamp, quantity: 1 } ],
+			payment: 'bank_transfer',
+			shipping_option: `rate:${ shop.rate }`,
+		},
+	} );
+	await visit.goto( new URL( visit.url() ).pathname );
+	await visit.getByLabel( 'Order number' ).fill( String( second.number ) );
+	await visit
+		.getByLabel( 'Email you ordered with' )
+		.fill( 'e2e-visitor@example.com' );
+	await visit.getByLabel( 'Your name' ).fill( 'Ada Lovelace' );
+	await visit.getByRole( 'button', { name: 'Confirm withdrawal' } ).click();
+	await expect(
+		visit.getByRole( 'heading', { name: 'We received your withdrawal' } )
+	).toBeVisible();
+	runJobs();
+	await visit.goto(
+		mailedLink(
+			'e2e-visitor@example.com',
+			/href="([^"]*orillacart_withdrawal=[^"]+)"/,
+			`We received your withdrawal from order #${ second.number }`
+		)
+	);
+	await visit.getByRole( 'button', { name: 'Yes, it was me' } ).click();
+	await expect(
+		visit.getByText( 'We know now that the withdrawal is yours.' )
+	).toBeVisible();
+	const answered = await requestUtils.rest< {
+		returns: { proof: string | null }[];
+	} >( { path: `/orillacart/v1/orders/${ second.number }/returns` } );
+	expect( answered.returns[ 0 ]?.proof ).toBe( 'given' );
 	await visitor.close();
 } );
 

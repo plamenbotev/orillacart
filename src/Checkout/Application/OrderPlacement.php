@@ -77,10 +77,14 @@ final readonly class OrderPlacement
             throw new CheckoutRuleViolation('Your cart now also holds what you had left in it before. Look it over, then order.', 'orillacart_cart_joined');
         }
         $checked = $this->checks->check($owner, $command, $failed);
+        $downloadsNow = $this->legal->asksDownloadsNow() && $checked->hasDownloads();
+        if ($downloadsNow && !$command->downloadsNow) {
+            throw new CheckoutRuleViolation('Tick the box about your downloads to order.', 'orillacart_downloads_not_accepted');
+        }
         $registering = $this->accounts->registering($owner, $command);
         $test = $this->accounts->tests($owner);
         $callerKey = $this->limit->room($owner, $command, $checked->gateway, $test, $caller, $mayMail);
-        $order = $this->recording->record($checked->contents, fn() => $this->newOrders->of($checked, $owner, $command, $test, $callerKey), $checked->priced['discounts'], $checked->plan);
+        $order = $this->recording->record($checked->contents, fn() => $this->newOrders->of($checked, $owner, $command, $test, $callerKey, $downloadsNow), $checked->priced['discounts'], $checked->plan);
 
         return $this->payment->start($order, $checked, $command, $this->failures->since($failed), $acceptsTerms, function () use ($owner, $command, $registering, $order, $checked): void {
             $this->accounts->remember($owner, $command, $registering, $order->number, $checked->billing, $checked->shipping);

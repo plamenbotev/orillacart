@@ -62,5 +62,10 @@ final readonly class PlaceOrder
         public bool $newsletter = false,
         /** The customer ticked the box accepting the terms of sale, where checkout asks for it. */
         public bool $acceptsTerms = false,
+        /**
+         * The customer ticked the box asking for the downloads at once and accepting that they lose the right to
+         * withdraw from one they start, where checkout asks for it.
+         */
+        public bool $downloadsNow = false,
     ) {}
 }

@@ -830,6 +830,7 @@ Places the order. A guest ordering by transfer from an address where as many ord
   - `delivery_slot` (string|null): at most 40 characters
   - `newsletter` (bool): default false
   - `accepts_terms` (bool): default false
+  - `downloads_now` (bool): default false
 
 ### `POST /checkout/addresses`
 
@@ -1653,6 +1654,7 @@ Sets the shop's legal pages, whether checkout asks to accept the terms, and what
   - `accept_terms` (bool): default false
   - `order_button` (string): one of place_order, buy_now, order_and_pay; default 'place_order'
   - `withdrawal_form` (int|null): more than 0
+  - `ask_downloads_now` (bool): default false
 
 ## /mcp
 

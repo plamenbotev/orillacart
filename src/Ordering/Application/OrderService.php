@@ -142,8 +142,12 @@ final readonly class OrderService
             $command->buyerReference,
             $command->shopPaymentName,
             $command->shopFields,
+            $command->downloadsNow,
         ));
         $order->addNote('Order placed.', NoteAuthor::System, false, $this->clock->now());
+        if ($command->downloadsNow) {
+            $order->addNote('The customer asked for the downloads at once, and accepted that they lose the right to withdraw from a download once they start it.', NoteAuthor::System, false, $this->clock->now());
+        }
         if ($command->test) {
             $order->markAsTest();
             $order->addNote('A test order: it is not emailed and not counted.', NoteAuthor::System, false, $this->clock->now());

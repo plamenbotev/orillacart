@@ -65,6 +65,9 @@ final readonly class LegalTexts
             self::heading($t('Right of withdrawal')),
             self::paragraph($t('You have the right to withdraw from this contract within %d days without giving any reason.', $days)),
             self::paragraph($t('The withdrawal period will expire after %d days from the day on which you acquire, or a third party other than the carrier and indicated by you acquires, physical possession of the goods.', $days)),
+            self::paragraph($t('For a download, the withdrawal period will expire after %d days from the day of the conclusion of the contract.', $days)),
+            // translators: Directive 2011/83/EU, Article 16(m). Use its words in your language.
+            self::paragraph($t('You lose the right of withdrawal from a download (digital content which is not supplied on a tangible medium) once you start it, if you asked us before to supply it at once and acknowledged that you thereby lose your right of withdrawal.')),
             self::paragraph($t('To exercise the right of withdrawal, you must inform us (%s) of your decision to withdraw from this contract by an unequivocal statement (e.g. a letter sent by post or email). You may use the model withdrawal form below, but it is not obligatory.', $contact)),
             // translators: The law gives these words. Use those of Annex I of Directive 2011/83/EU in your language.
             self::paragraph($t('You can also exercise your right of withdrawal online: every page of this website has the link "%s" at its foot. If you use this online feature, we will send you an acknowledgement of receipt of the withdrawal on a durable medium (e.g. by email), including its content and the date and time of its submission, without undue delay.', $link)),

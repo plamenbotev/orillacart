@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Cart\Http\CartCookie;
+use OrillaCart\Catalog\Application\DownloadService;
+use OrillaCart\Catalog\Application\Dto\UploadDownload;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Checkout\Application\Dto\ShippingChoiceView;
+use OrillaCart\Settings\Infrastructure\WordPress\OptionLegalSettingsRepository;
 use OrillaCart\Shared\View\TemplateRenderer;
+use OrillaCart\Tests\Fixtures\TemporaryPrivateFiles;
 
 /**
  * The checkout form made of blocks (design 86): the owner's arrangement shows, and none keeps the shop from orders.
@@ -173,6 +177,35 @@ final class CheckoutInBlocksTest extends RestTestCase
         }
     }
 
+    public function testBuyersOfDownloadsAreAskedForThemAtOnceWhereTheShopAsks(): void
+    {
+        $kernel = self::kernel()->container();
+        $files = $kernel->get(DownloadService::class);
+        self::assertInstanceOf(DownloadService::class, $files);
+        $before = get_option(OptionLegalSettingsRepository::OPTION);
+        $this->actAs('administrator');
+        $guide = wp_insert_post(['post_type' => ProductPostType::NAME, 'post_title' => 'Guide', 'post_status' => 'publish']);
+        self::assertIsInt($guide);
+        self::assertSame(200, $this->request('PUT', "/products/{$guide}", ['price' => '8', 'type' => 'virtual', 'stock_mode' => 'always_available'], nonce: true)->get_status());
+        wp_set_current_user(0);
+        $file = $files->add($guide, new UploadDownload(TemporaryPrivateFiles::upload('the guide'), 'guide.pdf'));
+        try {
+            $this->fill($guide);
+            update_option(OptionLegalSettingsRepository::OPTION, []);
+            self::assertStringNotContainsString('name="downloads_now"', do_blocks('<!-- wp:orillacart/checkout /-->'));
+            update_option(OptionLegalSettingsRepository::OPTION, ['ask_downloads_now' => true]);
+
+            $checkout = do_blocks('<!-- wp:orillacart/checkout /-->');
+
+            self::assertMatchesRegularExpression('#data-orillacart-part="checkout-place-order".*<input[^>]+name="downloads_now"[^>]*>.*type="submit"#s', $checkout, 'beside the button, and drawn anew with it');
+            self::assertDoesNotMatchRegularExpression('#name="downloads_now"[^>]*checked#', $checkout, 'the customer ticks it');
+        } finally {
+            $before === false ? delete_option(OptionLegalSettingsRepository::OPTION) : update_option(OptionLegalSettingsRepository::OPTION, $before);
+            $files->remove($guide, $file->id);
+            wp_delete_post($guide, true);
+        }
+    }
+
     private static function arranged(string $blocks): string
     {
         return do_blocks("<!-- wp:orillacart/checkout --><!-- wp:orillacart/checkout-form -->{$blocks}<!-- /wp:orillacart/checkout-form --><!-- /wp:orillacart/checkout -->");
@@ -190,9 +223,9 @@ final class CheckoutInBlocksTest extends RestTestCase
         }
     }
 
-    private function fill(): void
+    private function fill(?int $product = null): void
     {
-        $added = $this->request('POST', '/cart/items', ['product_id' => $this->lamp, 'quantity' => 1], nonce: true);
+        $added = $this->request('POST', '/cart/items', ['product_id' => $product ?? $this->lamp, 'quantity' => 1], nonce: true);
         self::assertSame(201, $added->get_status(), (string) wp_json_encode($added->get_data()));
         $header = $added->get_headers()['Set-Cookie'] ?? '';
         self::assertIsString($header);

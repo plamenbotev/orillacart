@@ -29,6 +29,12 @@ final readonly class LegalSettingsService
         return $this->settings->load()->acceptTerms;
     }
 
+    /** Whether checkout asks buyers of downloads to get them at once and accept that they lose the right to withdraw. */
+    public function asksDownloadsNow(): bool
+    {
+        return $this->settings->load()->askDownloadsNow;
+    }
+
     /** @return list<int> the legal pages that are published */
     public function publishedPages(): array
     {
@@ -67,7 +73,7 @@ final readonly class LegalSettingsService
                 throw new RuleViolation('Page %d is not a page of the site.', 'orillacart_unknown_page', values: [$id]);
             }
         }
-        $settings = new LegalSettings($command->terms, $command->withdrawal, $command->delivery, $command->legalNotice, $command->acceptTerms, OrderButton::from($command->orderButton), $command->withdrawalForm);
+        $settings = new LegalSettings($command->terms, $command->withdrawal, $command->delivery, $command->legalNotice, $command->acceptTerms, OrderButton::from($command->orderButton), $command->withdrawalForm, $command->askDownloadsNow);
         $this->settings->save($settings);
 
         return LegalSettingsView::fromSettings($settings);
@@ -82,7 +88,7 @@ final readonly class LegalSettingsService
         $id = $this->settings->makePage($title, $content, $publish);
         $now = $this->settings->load();
         $page = static fn(string $which, ?int $current): ?int => $which === $part ? $id : $current;
-        $settings = new LegalSettings($page('terms', $now->terms), $page('withdrawal', $now->withdrawal), $page('delivery', $now->delivery), $page('legal_notice', $now->legalNotice), $now->acceptTerms, $now->orderButton, $page('withdrawal_form', $now->withdrawalForm));
+        $settings = new LegalSettings($page('terms', $now->terms), $page('withdrawal', $now->withdrawal), $page('delivery', $now->delivery), $page('legal_notice', $now->legalNotice), $now->acceptTerms, $now->orderButton, $page('withdrawal_form', $now->withdrawalForm), $now->askDownloadsNow);
         $this->settings->save($settings);
 
         return LegalSettingsView::fromSettings($settings);
@@ -96,9 +102,16 @@ final readonly class LegalSettingsService
     public function checkout(bool $acceptTerms, OrderButton $button): LegalSettingsView
     {
         $now = $this->settings->load();
-        $settings = new LegalSettings($now->terms, $now->withdrawal, $now->delivery, $now->legalNotice, $acceptTerms, $button, $now->withdrawalForm);
+        $settings = new LegalSettings($now->terms, $now->withdrawal, $now->delivery, $now->legalNotice, $acceptTerms, $button, $now->withdrawalForm, $now->askDownloadsNow);
         $this->settings->save($settings);
 
         return LegalSettingsView::fromSettings($settings);
+    }
+
+    /** Checkout asks buyers of downloads to get them at once and accept that they lose the right to withdraw; the rest as it is. */
+    public function askDownloadsNow(): void
+    {
+        $now = $this->settings->load();
+        $this->settings->save(new LegalSettings($now->terms, $now->withdrawal, $now->delivery, $now->legalNotice, $now->acceptTerms, $now->orderButton, $now->withdrawalForm, true));
     }
 }

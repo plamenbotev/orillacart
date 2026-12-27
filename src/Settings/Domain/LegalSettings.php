@@ -24,6 +24,8 @@ final readonly class LegalSettings
         public OrderButton $orderButton = OrderButton::PlaceOrder,
         /** The page of the withdrawal function, which every page links at its foot. */
         public ?int $withdrawalForm = null,
+        /** Checkout asks buyers of downloads to get them at once and accept that they lose the right to withdraw. */
+        public bool $askDownloadsNow = false,
     ) {
         foreach ([$terms, $withdrawal, $delivery, $legalNotice, $withdrawalForm] as $page) {
             if ($page !== null && $page <= 0) {

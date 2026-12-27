@@ -246,6 +246,10 @@ class Order
     #[ORM\Column(length: 100, nullable: true)]
     private ?string $buyerReference = null;
 
+    /** The customer asked for the downloads at once, and accepted that they lose the right to withdraw from one they start. */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $downloadsNow = false;
+
     /** The tax service's own reference of the sale, once it recorded it. */
     #[ORM\Column(length: 100, nullable: true)]
     private ?string $taxReference = null;
@@ -335,6 +339,7 @@ class Order
             $this->shopCurrency = $draft->shopCurrency;
             $this->exchangeRate = $draft->exchangeRate;
         }
+        $this->downloadsNow = $draft->downloadsNow;
         $this->currency = $draft->currency;
         $this->paymentGateway = $draft->paymentGateway;
         $this->paymentName = mb_substr($draft->paymentName, 0, 100);
@@ -605,6 +610,16 @@ class Order
     public function taxExemption(): ?array
     {
         return $this->taxExemption;
+    }
+
+    /**
+     * Whether the customer asked for the downloads at once, and accepted that they lose the right to withdraw from one
+     * they start: with the shop's confirmation, what the law asks for that right to end (Directive 2011/83/EU,
+     * Article 16(m)).
+     */
+    public function downloadsNow(): bool
+    {
+        return $this->downloadsNow;
     }
 
     public function buyerReference(): ?string
@@ -1091,6 +1106,19 @@ class Order
         return array_values($this->grants->toArray());
     }
 
+    /** @return list<string> the stored files its items give, by key */
+    private function files(): array
+    {
+        $files = [];
+        foreach ($this->lines as $line) {
+            foreach ($line->downloads() as $file) {
+                $files[] = $file->storageKey;
+            }
+        }
+
+        return $files;
+    }
+
     /**
      * Gives the buyer their downloads, once the order is paid: one secret link per file of each line, with the
      * product's limit and expiry counted from now.
@@ -1182,10 +1210,13 @@ class Order
             || (array_filter($lines, static fn(LineDraft $line): bool => $line->type === LineType::Shipping) === []) !== ($shipping === null)) {
             throw new \LogicException('An order that ships has a shipping address, a way to ship and a shipping line; one that does not has none.');
         }
+        $files = $this->files();
         $this->lines->clear();
         foreach (self::ordered($lines) as $position => $line) {
             $this->lines->add(OrderLine::of($this, $line, $position));
         }
+        // A file the shop added is one the customer never agreed about.
+        $this->downloadsNow = $this->downloadsNow && array_diff($this->files(), $files) === [];
         $this->shippingAddress = $shippingAddress ?? Address::none();
         $this->shippingOption = $shipping?->option;
         $this->shippingName = $shipping === null ? null : mb_substr(ShippingChoice::named($shipping->carrier, $shipping->rate), 0, 200);

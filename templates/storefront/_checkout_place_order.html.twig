@@ -8,6 +8,14 @@
     <p class="orillacart-notice">{{ summary.vat_message }}</p>
 {% endif %}
 
+{% if summary.has_downloads and (legal.ask_downloads_now ?? false) %}
+    {# Drawn anew with the totals, as the cart may have downloads only now; the script keeps the tick. #}
+    <p class="orillacart-field orillacart-field--check orillacart-checkout__downloads-now">
+        <input id="orillacart-downloads-now" type="checkbox" name="downloads_now" value="1" required data-orillacart-field="downloads_now">
+        {# translators: The law asks for this consent (Directive 2011/83/EU, Article 16(m)). Use its words in your language. -#}
+        <label for="orillacart-downloads-now">{{ __('I want my downloads at once, and I know that I lose the right to withdraw from a download once I start it.') }}</label>
+    </p>
+{% endif %}
 <input type="hidden" name="expected_total" value="{{ summary.total }}">
 <p class="orillacart-message" role="alert" data-orillacart-message></p>
 {% if not (example ?? false) %}{{ slot('checkout_before_place_order') }}{% endif %}

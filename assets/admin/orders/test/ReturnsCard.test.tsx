@@ -19,7 +19,15 @@ const order = {
 const asked: ItemReturn = {
 	id: 3,
 	status: 'requested',
-	items: [ { line: 0, name: 'Lamp', quantity: 1 } ],
+	items: [
+		{
+			line: 0,
+			name: 'Lamp',
+			quantity: 1,
+			downloads: null,
+			withdrawal_lost: false,
+		},
+	],
 	reason: 'damaged',
 	reason_label: 'It arrived damaged',
 	comment: 'The shade is cracked.',
@@ -125,4 +133,43 @@ describe( 'ReturnsCard', () => {
 			data: { outside: false, store_credit: true, restock: false },
 		} );
 	} );
+
+	it.each( [
+		[ 0, false, /was not downloaded: the customer may withdraw/ ],
+		[ 2, true, /was downloaded 2 times.*you need not refund it/ ],
+		[ 1, false, /was downloaded 1 time\. The right to withdraw.*stands/ ],
+	] )(
+		'says of a download withdrawn from, downloaded %d times, whether the right is lost: %s',
+		async ( downloads, lost, says ) => {
+			mockedFetch.mockResolvedValue( {
+				accepting: true,
+				until: null,
+				returnable: [],
+				returns: [
+					{
+						...asked,
+						reason: 'withdrawal',
+						items: [
+							{
+								line: 0,
+								name: 'Guide',
+								quantity: 1,
+								downloads,
+								withdrawal_lost: lost,
+							},
+						],
+					},
+				],
+			} );
+			render(
+				<ReturnsCard
+					order={ order }
+					onChanged={ jest.fn() }
+					onError={ jest.fn() }
+				/>
+			);
+
+			expect( await screen.findByText( says ) ).toBeVisible();
+		}
+	);
 } );

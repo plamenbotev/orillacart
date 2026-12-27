@@ -82,6 +82,12 @@ export function bindCheckout( form: HTMLFormElement ): void {
 			showShipping();
 		}
 		if (
+			target instanceof HTMLInputElement &&
+			target.name === 'downloads_now'
+		) {
+			form.dataset.orillacartDownloadsNow = String( target.checked );
+		}
+		if (
 			( target instanceof HTMLInputElement ||
 				target instanceof HTMLSelectElement ) &&
 			target.name in CHOSEN
@@ -207,9 +213,13 @@ export function bindCheckout( form: HTMLFormElement ): void {
 			return;
 		}
 		const violations =
-			result.code === 'orillacart_terms_not_accepted' &&
-			result.violations.length === 0
-				? [ { field: 'accepts_terms', message: result.message } ]
+			result.code in BOXES && result.violations.length === 0
+				? [
+						{
+							field: BOXES[ result.code as keyof typeof BOXES ],
+							message: result.message,
+						},
+					]
 				: result.violations;
 		say( form, failure( result, showErrors( form, violations ) ) );
 	} );
@@ -361,6 +371,12 @@ function bindContact( form: HTMLFormElement ): void {
 	email?.addEventListener( 'change', sendContact );
 	remind?.addEventListener( 'change', sendContact );
 }
+
+/** The box each refusal is about. */
+const BOXES = {
+	orillacart_terms_not_accepted: 'accepts_terms',
+	orillacart_downloads_not_accepted: 'downloads_now',
+} as const;
 
 /** Where the form keeps the customer's last choice of each. */
 const CHOSEN = {
@@ -516,6 +532,13 @@ async function refreshSummary( form: HTMLFormElement ): Promise< void > {
 		saying !== '' && ( said?.textContent ?? '' ).indexOf( saying ) !== 0;
 	if ( said && ( totalChanged || refused.length > 0 ) ) {
 		said.textContent = [ saying, ...refused ].filter( Boolean ).join( ' ' );
+	}
+	// The box about downloads is beside the order button, drawn anew with it: what the customer ticked stays.
+	const downloads = form.querySelector< HTMLInputElement >(
+		'[name="downloads_now"]'
+	);
+	if ( downloads ) {
+		downloads.checked = form.dataset.orillacartDownloadsNow === 'true';
 	}
 	// A choice made while this refresh was on its way stands, where the new summary still offers it.
 	for ( const name of Object.keys( CHOSEN ) as ( keyof typeof CHOSEN )[] ) {

@@ -69,6 +69,15 @@ final readonly class ItemQuote
     public const string PRICE_HIDDEN = 'price_hidden';
     public const string BUNDLE_ITEM = 'bundle_item';
 
+    /**
+     * Sold as a download: files and nothing to send. What is sent with files beside it is goods, which the right to
+     * withdraw stays for.
+     */
+    public function isDownload(): bool
+    {
+        return $this->downloads !== [] && $this->type !== 'physical';
+    }
+
     /** How many of this quantity the customer is told are on backorder: none unless the product says so. */
     public function shownBackorder(int $quantity): int
     {

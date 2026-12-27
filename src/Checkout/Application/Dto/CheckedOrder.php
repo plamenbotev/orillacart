@@ -47,4 +47,10 @@ final readonly class CheckedOrder
         public array $shopAnswers,
         public array $addressNotes,
     ) {}
+
+    /** Whether something in it is sold as a download. */
+    public function hasDownloads(): bool
+    {
+        return array_any($this->priced['lines'], static fn(array $line): bool => $line['quote']->isDownload());
+    }
 }

@@ -53,5 +53,7 @@ final readonly class OrderDraft
          * @var array<string, array{label: string, answer: string}>
          */
         public array $shopFields = [],
+        /** The customer asked for its downloads at once, and accepted that they lose the right to withdraw from one they start. */
+        public bool $downloadsNow = false,
     ) {}
 }

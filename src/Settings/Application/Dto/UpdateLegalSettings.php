@@ -23,5 +23,7 @@ final readonly class UpdateLegalSettings
         public string $orderButton = 'place_order',
         #[Assert\Positive]
         public ?int $withdrawalForm = null,
+        /** Checkout asks buyers of downloads to get them at once and accept that they lose the right to withdraw. */
+        public bool $askDownloadsNow = false,
     ) {}
 }

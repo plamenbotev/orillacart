@@ -89,7 +89,8 @@ final class CheckoutOnPage implements PageData
      * the newsletter's box, when the shop offers one and the customer is not subscribed; newsletter_pending: the
      * customer signed up and has yet to confirm it; login_url; links: the shop's pages; exemption_states: the states
      * a tax exemption may hold in, when the customer may send one; legal: accept_terms, whether the customer must
-     * tick that they accept the terms of sale, the addresses of the terms, withdrawal and delivery pages (null for
+     * tick that they accept the terms of sale, ask_downloads_now, whether buyers of downloads must tick that they get
+     * them at once and lose the right to withdraw, the addresses of the terms, withdrawal and delivery pages (null for
      * none published), and button, the words of the order button (place_order, buy_now, order_and_pay); example:
      * set for the editor's example, where no slot is printed.
      */
@@ -138,7 +139,7 @@ final class CheckoutOnPage implements PageData
             'newsletter' => null,
             'login_url' => '',
             'links' => $this->links->pages(),
-            'legal' => ['accept_terms' => true, 'terms' => null, 'withdrawal' => null, 'delivery' => null, 'button' => 'place_order'],
+            'legal' => ['accept_terms' => true, 'ask_downloads_now' => false, 'terms' => null, 'withdrawal' => null, 'delivery' => null, 'button' => 'place_order'],
         ] + $this->addresses->all();
     }
 }

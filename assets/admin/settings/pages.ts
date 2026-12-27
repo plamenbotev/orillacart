@@ -39,6 +39,8 @@ export interface LegalSettings {
 	legal_notice: number | null;
 	withdrawal_form: number | null;
 	accept_terms: boolean;
+	/** Buyers of downloads agree at checkout to lose the right to withdraw from one they start. */
+	ask_downloads_now: boolean;
 	order_button: string;
 	order_buttons?: string[];
 }

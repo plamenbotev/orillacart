@@ -317,7 +317,7 @@ final class SetupPlanTest extends RestTestCase
         $result = $this->data($this->request('POST', '/setup/apply', ['fingerprint' => $plan['fingerprint']], nonce: true));
         self::assertNull($result['refused']);
         $legal = $this->data($this->request('GET', '/legal-settings'));
-        self::assertSame([true, 'buy_now'], [$legal['accept_terms'], $legal['order_button']]);
+        self::assertSame([true, true, 'buy_now'], [$legal['accept_terms'], $legal['ask_downloads_now'], $legal['order_button']]);
         self::assertIsInt($legal['terms']);
         self::assertIsInt($legal['withdrawal']);
         self::assertSame('draft', get_post_status($legal['terms']), 'for the owner to check');

@@ -34,6 +34,7 @@ final readonly class WithdrawalEmails
             'declared_at' => $withdrawal->declaredAt,
             'items_named_at' => $withdrawal->itemsNamedAt,
             'confirmation_email' => $withdrawal->confirmationEmail,
+            'downloads' => $withdrawal->downloads,
         ];
         $to = array_values(array_unique(array_map(strtolower(...), [$withdrawal->confirmationEmail, $withdrawal->orderEmail])));
         foreach ($to as $address) {

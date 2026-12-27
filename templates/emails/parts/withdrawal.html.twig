@@ -1,7 +1,7 @@
 {#
  # What a withdrawal declares. number; name; items: name, quantity; declared_at; items_named_at: when the items were
  # named, where that was later; confirmation_email. described: what it is from, in the consumer's words, where the items
- # are not named; with neither, the whole order.
+ # are not named; with neither, the whole order. downloads: whether some items are downloads.
  #}
 <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;font-size:14px;">
 <tr><td style="padding:4px 0;color:#71717a;">{{ __('Order') }}</td><td style="padding:4px 0;">#{{ number }}</td></tr>
@@ -17,4 +17,7 @@
 <p style="white-space:pre-line;">{{ described }}</p>
 {% else %}
 <p>{{ __('The whole order') }}</p>
+{% endif %}
+{% if downloads ?? false %}
+<p>{{ __('Downloads need no sending back. If you asked for one at once and have started it, you agreed when you ordered that you could then no longer withdraw from it.') }}</p>
 {% endif %}

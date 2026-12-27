@@ -22,6 +22,8 @@ final readonly class OrderDownloadView
         public ?string $expiresAt,
         public int $downloads,
         public int $id = 0,
+        /** The place of its item in the order. */
+        public int $line = 0,
     ) {}
 
     /**
@@ -29,6 +31,6 @@ final readonly class OrderDownloadView
      */
     public static function fromGrant(DownloadGrant $grant, string $product, \Closure $url): self
     {
-        return new self($grant->order()->id(), $product, $grant->name(), $url($grant->token()), $grant->remaining(), $grant->expiresAt()?->format(\DATE_ATOM), $grant->downloads(), $grant->id());
+        return new self($grant->order()->id(), $product, $grant->name(), $url($grant->token()), $grant->remaining(), $grant->expiresAt()?->format(\DATE_ATOM), $grant->downloads(), $grant->id(), $grant->linePosition());
     }
 }

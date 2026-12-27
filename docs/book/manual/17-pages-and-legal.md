@@ -80,10 +80,28 @@ long you take goods back, and from whom.
 **At checkout**, on the same screen:
 
 - **Checkout asks customers to accept the terms of sale.** A box the customer must tick, linked to the terms.
+- **Buyers of downloads agree to lose the right to withdraw once they start one.** A box, shown only when the cart
+  has a product that is not shipped and has files. See *Downloads* below.
 - **The order button says**: *Place order*, *Buy now*, or *Order with obligation to pay*.
 
-The second is not a matter of taste. In the EU the button must say that ordering means paying. Choose **Buy
+The button is not a matter of taste. In the EU the button must say that ordering means paying. Choose **Buy
 now** or **Order with obligation to pay** if you sell to consumers there.
+
+### Downloads
+
+In the EU, the UK and Norway a consumer may withdraw from a download for 14 days, even after downloading it, unless
+they asked to get it at once **and** accepted that they lose the right, and you confirmed that to them. With the box
+on, the shop does all three: checkout asks, the order keeps the answer, and the email that confirms the order says it.
+The setup turns it on for a shop in such a country.
+
+When someone withdraws from an order with files, the return on the order's page says of each whether it was
+downloaded and whether the right is gone:
+
+- **Not downloaded**: they may withdraw. Refund it; the links stop working with the refund.
+- **Downloaded, and they had agreed**: you need not refund it. When the same withdrawal has goods too, refund those
+  alone from the order's **Refund**.
+- **Downloaded without agreeing**, as in an order you made by hand: the right stands. So it does for goods that only
+  come with a file, such as a book with its e-book.
 
 ## Prices and the law
 
