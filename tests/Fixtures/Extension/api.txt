@@ -1,4 +1,4 @@
-version 56
+version 57
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -954,6 +954,7 @@ OrillaCart\Extension\Payment\PaymentSession::$breakdown: ?OrillaCart\Extension\P
 OrillaCart\Extension\Payment\PaymentSession::$cancelUrl: string readonly
 OrillaCart\Extension\Payment\PaymentSession::$currency: string readonly
 OrillaCart\Extension\Payment\PaymentSession::$email: ?string readonly
+OrillaCart\Extension\Payment\PaymentSession::$includedTax: ?string readonly
 OrillaCart\Extension\Payment\PaymentSession::$items: array readonly
 OrillaCart\Extension\Payment\PaymentSession::$notificationUrl: string readonly
 OrillaCart\Extension\Payment\PaymentSession::$orderNumber: int readonly
@@ -961,7 +962,7 @@ OrillaCart\Extension\Payment\PaymentSession::$payBy: ?DateTimeImmutable readonly
 OrillaCart\Extension\Payment\PaymentSession::$paymentId: int readonly
 OrillaCart\Extension\Payment\PaymentSession::$returnUrl: string readonly
 OrillaCart\Extension\Payment\PaymentSession::$shipTo: ?OrillaCart\Extension\Payment\PaymentAddress readonly
-OrillaCart\Extension\Payment\PaymentSession::__construct(int $paymentId, int $orderNumber, string $amount, string $currency, string $returnUrl, string $cancelUrl, string $notificationUrl = optional, array $items = optional, ?OrillaCart\Extension\Payment\PaymentBreakdown $breakdown = optional, ?OrillaCart\Extension\Payment\PaymentAddress $shipTo = optional, ?string $email = optional, ?DateTimeImmutable $payBy = optional): mixed
+OrillaCart\Extension\Payment\PaymentSession::__construct(int $paymentId, int $orderNumber, string $amount, string $currency, string $returnUrl, string $cancelUrl, string $notificationUrl = optional, array $items = optional, ?OrillaCart\Extension\Payment\PaymentBreakdown $breakdown = optional, ?OrillaCart\Extension\Payment\PaymentAddress $shipTo = optional, ?string $email = optional, ?DateTimeImmutable $payBy = optional, ?string $includedTax = optional): mixed
 OrillaCart\Extension\Payment\PaymentStart is final readonly class
 OrillaCart\Extension\Payment\PaymentStart::$redirectUrl: ?string readonly
 OrillaCart\Extension\Payment\PaymentStart::$reference: ?string readonly

@@ -116,6 +116,26 @@ final readonly class TaxPresets
     }
 
     /**
+     * The groups the setup makes for other countries that still have rates, by kind: what the setup of a country before
+     * left, or a small business had while it charged tax. A group of a name of the shop's own is not one.
+     *
+     * @return array<string, TaxGroupView>
+     */
+    public function leftOver(TaxPreset $preset): array
+    {
+        $made = array_column($preset->groups, 'kind');
+        $left = [];
+        foreach (array_diff(PresetGroup::KINDS, $made) as $kind) {
+            $group = $this->group($kind);
+            if ($group !== null && $group->rates !== []) {
+                $left[$kind] = $group;
+            }
+        }
+
+        return $left;
+    }
+
+    /**
      * Makes the group, or gives one the shop has the preset's rates instead of its own.
      *
      * @throws RuleViolation

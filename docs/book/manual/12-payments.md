@@ -55,7 +55,8 @@ You need a Stripe account. Then:
 3. **Webhook signing secret** (`whsec_…`): in Stripe, add an endpoint at the **Webhook address** the screen
    shows, with the events the screen lists, and paste the signing secret here.
 
-The customer pays on Stripe's own page and comes back to the shop. Card numbers never touch your site.
+The customer pays on Stripe's own page and comes back to the shop. Where your prices include tax, a note beside
+the pay button says how much is inside, unless a gift card paid a part. Card numbers never touch your site.
 
 ### Why the webhook matters
 

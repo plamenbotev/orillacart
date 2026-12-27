@@ -133,11 +133,12 @@ plan as "keep" or "replace", with "keep" chosen. A second run of the setup only 
    - **Stops**:
      - no way to pay;
      - a country sold to with no shipping;
-     - a country sold to with no tax decided;
+     - no tax decided;
      - no seller on invoices;
      - in the EU/UK, terms or withdrawal pages unpublished;
      - no product for sale.
    - **Advised**:
+     - a country sold to with no tax rate;
      - a cookie consent plugin (not the shop's job);
      - a published privacy page;
      - live keys instead of sandbox ones;
@@ -209,6 +210,14 @@ The plan shows each country's "checked on" date. A rate the owner changes stays 
 - **Replace or keep.** What the owner has just answered (who sells, the bank account, how the shop taxes)
   replaces what there is unless they untick it. What the shop may have made its own (a tax group, a carrier)
   is kept unless they tick it.
+- **Rates of the country before.** A setup for another country makes other tax groups: the US has no reduced rate,
+  so Bulgaria's 9% stayed in the shop unseen. The plan lists the setup's own groups that keep rates the new tax does
+  not use and offers to remove the rates; they stay unless the owner ticks it, and the group itself always stays, as
+  products may be in it (PLAN 1459).
+- **Countries without a rate.** The readiness check advises on the countries sold to that the default tax group has
+  no rate for, where sales go by the customer's country: for a shop in the EU the other EU countries, as an export
+  is not taxed; for one elsewhere the countries it names. It is advice and stops nothing, though this design first
+  listed it as a stop: only the shop knows whether it must charge there (PLAN 1458).
 - **"Opening soon"** is part of this work. The review's box starts ticked for a shop that is not set up and open
   yet, and the owner's tick decides. Only shop managers can order while it is on.
 - **Another country asks again.** Changing the business's country drops the answers that depended on the old

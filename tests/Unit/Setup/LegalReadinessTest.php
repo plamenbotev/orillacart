@@ -11,6 +11,7 @@ use OrillaCart\Settings\Application\Dto\UpdateLegalSettings;
 use OrillaCart\Settings\Domain\DimensionUnit;
 use OrillaCart\Settings\Domain\StoreSettings;
 use OrillaCart\Settings\Domain\WeightUnit;
+use OrillaCart\Setup\Application\Check\CountryNames;
 use OrillaCart\Setup\Application\Check\LegalReadiness;
 use OrillaCart\Setup\Application\Dto\Readiness;
 use OrillaCart\Shared\Domain\Currency;
@@ -94,6 +95,6 @@ final class LegalReadinessTest extends TestCase
     /** @return list<Readiness> */
     private function check(TestShop $shop): array
     {
-        return new LegalReadiness($shop->legal, $shop->settingsService, new GeographyService(new InMemoryCountryRepository()), $shop->productRecords, $shop->clock)->check();
+        return new LegalReadiness($shop->legal, $shop->settingsService, new CountryNames(new GeographyService(new InMemoryCountryRepository())), $shop->productRecords, $shop->clock)->check();
     }
 }

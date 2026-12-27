@@ -93,6 +93,8 @@ export interface PlannedChange {
 	warning: string | null;
 	/** Whether replacing what there is is chosen unless unticked. */
 	replace: boolean;
+	/** Whether what there is goes, with nothing in its place. */
+	removes: boolean;
 }
 
 export interface Plan {

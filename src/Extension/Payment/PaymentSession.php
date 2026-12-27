@@ -37,5 +37,11 @@ final readonly class PaymentSession
          * whose sessions can expire ends this one then, so no money comes for an order the shop closed.
          */
         public ?\DateTimeImmutable $payBy = null,
+        /**
+         * The tax inside the amount, in the customer's words, for the provider's page to show as it is: "Including
+         * VAT (20%): €1.72". It is in the prices already: never a line to add. Null when the tax is added on top (it
+         * is the breakdown's), when there is none, or when a gift card paid a part. Since version 57.
+         */
+        public ?string $includedTax = null,
     ) {}
 }

@@ -9,6 +9,7 @@ use OrillaCart\Extension\Payment\PaymentBreakdown;
 use OrillaCart\Extension\Payment\PaymentItem;
 use OrillaCart\Ordering\Application\Dto\OrderLineView;
 use OrillaCart\Ordering\Application\Dto\OrderView;
+use OrillaCart\Ordering\Application\Dto\TaxLineView;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\ShopTime;
 
@@ -19,6 +20,7 @@ final readonly class StartPayment
 {
     /**
      * @param list<PaymentItem> $items
+     * @param list<TaxLineView> $includedTaxes the taxes inside the amount, when it is the whole of an order whose prices include them
      */
     public function __construct(
         public int $orderId,
@@ -32,6 +34,7 @@ final readonly class StartPayment
         public ?string $email = null,
         /** When the order stops waiting for the payment: the end of its payment window. */
         public ?\DateTimeImmutable $payBy = null,
+        public array $includedTaxes = [],
     ) {}
 
     /**
@@ -61,6 +64,7 @@ final readonly class StartPayment
             $address === null || $order->pickupPointId !== null ? null : new PaymentAddress(trim("{$address->firstName} {$address->lastName}"), $address->street, $address->city, $address->postcode, $address->country, $address->state),
             $order->email === '' ? null : $order->email,
             $order->payBy === null ? null : ShopTime::kept($order->payBy),
+            $whole && $order->pricesIncludeTax ? array_values(array_filter($order->taxes, static fn(TaxLineView $tax): bool => !Money::of($tax->amount)->isZero())) : [],
         );
     }
 }

@@ -120,7 +120,7 @@ final readonly class PayPalGateway implements PaymentGateway, NamesAccounts, Han
             "orillacart-{$site}-payment-{$session->paymentId}",
             "orillacart-{$site}-{$session->orderNumber}-{$session->paymentId}",
             (string) $session->orderNumber,
-            "Order #{$session->orderNumber}",
+            self::description($session),
             $amount->format($decimals),
             $session->currency,
             $session->returnUrl,
@@ -142,6 +142,15 @@ final readonly class PayPalGateway implements PaymentGateway, NamesAccounts, Han
         )));
 
         return PaymentStart::redirect($order->approveUrl, $order->id);
+    }
+
+    /** What PayPal's page calls the payment: the order, with the tax inside its amount when that fits PayPal's 127 characters. */
+    private static function description(PaymentSession $session): string
+    {
+        $order = "Order #{$session->orderNumber}";
+        $described = $session->includedTax === null ? $order : "{$order}. {$session->includedTax}";
+
+        return mb_strlen($described) > 127 ? $order : $described;
     }
 
     /** PayPal adds its order id as "token". */

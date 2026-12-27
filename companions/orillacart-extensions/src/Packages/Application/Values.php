@@ -71,6 +71,7 @@ final class Values
                 'discount' => Money::of($session->breakdown->discount),
                 'handling' => Money::of($session->breakdown->handling),
             ],
+            'included_tax' => $session->includedTax,
             'ship_to' => $session->shipTo === null ? null : [
                 'name' => $session->shipTo->name,
                 'street' => $session->shipTo->street,

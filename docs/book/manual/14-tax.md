@@ -52,7 +52,13 @@ Each group has its **rates**: a row for each place.
   exported from WooCommerce imports as it is. Every row is checked before any is saved, and **Replace the
   rates of** the group decides whether the file replaces or adds.
 
-The setup steps (Chapter 1) make the groups and rates of your own country for you.
+The setup steps (Chapter 1) make the groups and rates of your own country for you. Run them again for another
+country and rates of the old one may be left in a group the new one does not have. **Review** lists them: tick
+**Remove it** to take them away. Products in such a group are charged no tax until it has a rate again.
+
+Where the customer's country decides, a country you sell to needs a rate, or its orders are charged no tax. The
+setup's check names those that have none in the default tax group: for a shop in the EU the other EU countries,
+for a shop elsewhere the countries you name under where you sell.
 
 ## Prices with or without tax
 
@@ -61,6 +67,9 @@ inside, as shops in the EU show them. Unticked, tax is added on top, as shops in
 
 With prices that include tax, every customer pays them as entered, and the tax inside is their own
 country's. A customer who owes no tax, such as one abroad, pays the price less your own tax.
+
+The receipt says how much tax is inside: *Including VAT (20%)*. So do Stripe's and PayPal's pages, as a note
+rather than a line, since the tax is in the prices already.
 
 How prices are *shown* is separate:
 

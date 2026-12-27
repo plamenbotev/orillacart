@@ -286,7 +286,10 @@ The session gives the payment id, the order number, the amount and currency, and
 protect them the order's `items`, a `breakdown` (item total, tax, shipping, discount and, since version 5,
 handling: the order's fees) and `shipTo`, the address the goods go to (null for a pickup point or nothing that ships). The items and breakdown come only when they
 add up exactly to the amount; leave them out of the provider's request otherwise. Since version 19 it also gives
-the customer's `email`, for a provider that sends its own receipt or fills in its form.
+the customer's `email`, for a provider that sends its own receipt or fills in its form. Since version 57 it gives
+`includedTax` where the shop's prices include tax: a ready sentence such as "Including VAT (20%): €1.72" for the
+provider's page. The breakdown's `tax` is 0 then, so show the sentence as text and never as a line, which would
+charge the tax twice.
 
 A gateway that sends customers away also implements `HandlesReturns`. The session carries the shop's
 `returnUrl` and `cancelUrl`; the provider sends the customer back there.

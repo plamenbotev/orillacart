@@ -99,6 +99,18 @@ function serve(
 								'The shop has a group "Standard rate" with 1 rates; replacing it gives it these instead.',
 							warning: null,
 							replace: false,
+							removes: false,
+						},
+						{
+							key: 'tax.left_over.reduced',
+							step: 'tax',
+							summary:
+								'The tax group "Reduced rate" loses its rates, which the tax set up here does not use.',
+							details: [],
+							existing: 'It still has BG 9%.',
+							warning: null,
+							replace: false,
+							removes: true,
 						},
 						{
 							key: 'emails.sender',
@@ -246,6 +258,11 @@ describe( 'SetupScreen', () => {
 			)
 		).toBeVisible();
 		expect( answers.opening ).toEqual( { opens_soon: true } );
+		expect(
+			screen.getByRole( 'checkbox', {
+				name: 'It still has BG 9%. Remove it.',
+			} )
+		).not.toBeChecked();
 		await user.click(
 			screen.getByRole( 'checkbox', { name: /Replace it/ } )
 		);

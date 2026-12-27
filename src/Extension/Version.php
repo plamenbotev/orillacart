@@ -128,6 +128,7 @@ final class Version
      * 55: a holder that asks a service elsewhere to forget is asked before the shop erases anything of its own
      *     (Privacy\ErasesFirst), and says which part of it did not (Privacy\NotErased).
      * 56: a holder says which part of it could not give out what it keeps, and no export is made (Privacy\NotExported).
+     * 57: the tax inside a payment's amount in the customer's words, for the provider's page (Payment\PaymentSession::$includedTax).
      */
-    public const int CURRENT = 56;
+    public const int CURRENT = 57;
 }

@@ -174,14 +174,25 @@ export function ReviewStep( { answers, next, fail }: StepProps ) {
 									) }
 									{ change.existing !== null && (
 										<CheckboxControl
-											label={ sprintf(
-												/* translators: %s: what the shop has now */
-												__(
-													'%s Replace it.',
-													'orillacart'
-												),
-												change.existing
-											) }
+											label={
+												change.removes
+													? sprintf(
+															/* translators: %s: what the shop has now, such as "It still has BG 9%." */
+															__(
+																'%s Remove it.',
+																'orillacart'
+															),
+															change.existing
+														)
+													: sprintf(
+															/* translators: %s: what the shop has now */
+															__(
+																'%s Replace it.',
+																'orillacart'
+															),
+															change.existing
+														)
+											}
 											checked={ replace.includes(
 												change.key
 											) }

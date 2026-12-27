@@ -14,6 +14,7 @@ final readonly class PresetGroup
     public const string SECOND_REDUCED = 'second_reduced';
     public const string SUPER_REDUCED = 'super_reduced';
     public const string ZERO = 'zero';
+    public const array KINDS = [self::STANDARD, self::REDUCED, self::SECOND_REDUCED, self::SUPER_REDUCED, self::ZERO];
 
     /**
      * @param list<SaveTaxRate> $rates

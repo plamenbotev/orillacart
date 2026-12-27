@@ -103,6 +103,41 @@ final class PricesIncludingTaxTest extends TestCase
         self::assertStringContainsString('Including VAT (20%)', $html);
     }
 
+    public function testTheProvidersPageSaysTheTaxInsideTheAmountAndNeverAddsIt(): void
+    {
+        $this->shop->paymentMethods->update('stripe', new SavePaymentMethod('Card', true, settings: ['secret_key' => 'sk_live_shop', 'webhook_secret' => 'whsec_shop']));
+        $this->pay('stripe');
+
+        $sent = array_last($this->shop->stripeApi->requests)['params'] ?? [];
+        self::assertSame(['submit' => ['message' => 'Including VAT (20%): 3.00 EUR']], $sent['custom_text'] ?? null);
+        $lines = \is_array($sent['line_items'] ?? null) ? $sent['line_items'] : [];
+        self::assertCount(2, $lines, 'the lamp and its shipping: no line for the tax');
+    }
+
+    public function testPayPalsPageSaysItToo(): void
+    {
+        $this->shop->paymentMethods->update('paypal', new SavePaymentMethod('PayPal', true, settings: ['client_id' => 'id', 'client_secret' => 'secret', 'webhook_id' => 'WH-1']));
+        $this->pay('paypal');
+
+        self::assertSame('Order #1. Including VAT (20%): 3.00 EUR', array_last($this->shop->payPalApi->created)?->description);
+    }
+
+    public function testPricesBeforeTaxHaveNoSuchNote(): void
+    {
+        $this->shop->taxSettings->save(new TaxSettings(TaxBasis::ShippingAddress, $this->shop->taxSettings->load()->defaultGroupId));
+        $this->shop->paymentMethods->update('stripe', new SavePaymentMethod('Card', true, settings: ['secret_key' => 'sk_live_shop', 'webhook_secret' => 'whsec_shop']));
+        $this->pay('stripe');
+
+        $sent = array_last($this->shop->stripeApi->requests)['params'] ?? [];
+        self::assertArrayNotHasKey('custom_text', $sent, 'the tax is a line of its own');
+        self::assertCount(3, \is_array($sent['line_items'] ?? null) ? $sent['line_items'] : []);
+    }
+
+    private function pay(string $gateway): void
+    {
+        $this->shop->placement->placeOrder($this->owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), shippingOption: $this->shop->checkoutSummary->summary($this->owner, new CheckoutDetails('BG'))->shippingOption, payment: $gateway));
+    }
+
     public function testAFlatRateThatDoesNotDivideByTheRateIsChargedInCentsAndTheOrderAddsUp(): void
     {
         // 5 with 20 % in it is 4.1667 without: the customer not charged it pays 4.17, and the order's total is its parts'.

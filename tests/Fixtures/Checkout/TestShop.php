@@ -193,6 +193,7 @@ use OrillaCart\Payment\Infrastructure\Events\FlagOrdersInQuestion;
 use OrillaCart\Payment\Infrastructure\Events\OrdersWithPayments;
 use OrillaCart\Payment\Infrastructure\Events\SettleOrdersByPayment;
 use OrillaCart\Platform\I18n\GettextTranslations;
+use OrillaCart\Platform\I18n\ShopMoneyText;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\Serialization\SerializerFactory;
 use OrillaCart\Platform\Twig\EmailTwig;
@@ -639,7 +640,7 @@ final class TestShop
         $gateways = new Gateways($extensions, new \Psr\Log\NullLogger());
         $this->paymentMethods = new PaymentMethodService($methodRecords, $gateways, $settings, $urls, $this->contentTranslations, $this->transactions, $this->translationPackages);
         $this->packageSources->append(new PaymentMethodPackages($methodRecords));
-        $payments = new Payments($this->paymentRecords, $methodRecords, $gateways, $urls, $this->clock, $this->logger, $this->transactions);
+        $payments = new Payments($this->paymentRecords, $methodRecords, $gateways, $urls, $this->clock, $this->logger, $this->transactions, new GettextTranslations(), new ShopMoneyText($settings));
 
         $this->cartRecords = new InMemoryCartRepository($this->transactions);
         $this->abandonedCartRecords = new InMemoryAbandonedCartRepository($this->cartRecords);

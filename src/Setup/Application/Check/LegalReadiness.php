@@ -6,8 +6,6 @@ namespace OrillaCart\Setup\Application\Check;
 
 use OrillaCart\Catalog\Domain\ProductCriteria;
 use OrillaCart\Catalog\Domain\ProductRepository;
-use OrillaCart\Geography\Application\Dto\CountryView;
-use OrillaCart\Geography\Application\GeographyService;
 use OrillaCart\Settings\Application\LegalSettingsService;
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Setup\Application\Dto\Readiness;
@@ -27,7 +25,7 @@ final readonly class LegalReadiness implements ReadinessCheck
     public function __construct(
         private LegalSettingsService $legal,
         private SettingsService $settings,
-        private GeographyService $geography,
+        private CountryNames $countries,
         private ProductRepository $products,
         private ClockInterface $clock,
     ) {}
@@ -69,33 +67,19 @@ final readonly class LegalReadiness implements ReadinessCheck
         $abroad = array_values(array_filter(LegalProfiles::WITHDRAWAL, static fn(string $code): bool => $code !== $country && $shop->sellsTo($code)));
         $withFunction = array_values(array_filter($abroad, static fn(string $code): bool => LegalProfiles::of($code)->withdrawalFunction));
         if ($profile->withdrawalDays === null && $abroad !== [] && !$page($legal->withdrawal)) {
-            $found[] = Readiness::advice('legal.withdrawal_abroad', Text::of('The shop also sells to %s, where consumers must be told of their right to withdraw before they order. Publish the right of withdrawal, or do not sell to consumers there.', $this->named($abroad)), 'settings');
+            $found[] = Readiness::advice('legal.withdrawal_abroad', Text::of('The shop also sells to %s, where consumers must be told of their right to withdraw before they order. Publish the right of withdrawal, or do not sell to consumers there.', $this->countries->of($abroad)), 'settings');
         }
         if (!$profile->withdrawalFunction && $withFunction !== [] && !$page($legal->withdrawalForm)) {
-            $found[] = Readiness::advice('legal.withdrawal_form_abroad', Text::of('The shop also sells to %s, in the EU, where consumers must have a page to withdraw from a purchase. Publish one with the block "Withdraw from contract", or do not sell to consumers there.', $this->named($withFunction)), 'settings');
+            $found[] = Readiness::advice('legal.withdrawal_form_abroad', Text::of('The shop also sells to %s, in the EU, where consumers must have a page to withdraw from a purchase. Publish one with the block "Withdraw from contract", or do not sell to consumers there.', $this->countries->of($withFunction)), 'settings');
         }
         if (!$profile->consumerCheckout && $abroad !== [] && $legal->orderButton === 'place_order') {
-            $found[] = Readiness::advice('legal.button_abroad', Text::of('The shop also sells to %s, where checkout\'s button must say that ordering means paying, such as "Buy now".', $this->named($abroad)), 'settings');
+            $found[] = Readiness::advice('legal.button_abroad', Text::of('The shop also sells to %s, where checkout\'s button must say that ordering means paying, such as "Buy now".', $this->countries->of($abroad)), 'settings');
         }
         if (($profile->withdrawalDays !== null || $abroad !== []) && !$legal->askDownloadsNow && $this->sellsDownloads()) {
             $found[] = Readiness::advice('legal.downloads', Text::of('The shop sells downloads, and checkout does not ask their buyers to give up the right to withdraw: consumers in the EU, the UK and Norway may withdraw for 14 days from a file they have downloaded.'), 'settings');
         }
 
         return $found;
-    }
-
-    /**
-     * A few countries by name, more by how many.
-     *
-     * @param list<string> $codes
-     */
-    private function named(array $codes): string|Text
-    {
-        if (\count($codes) > 5) {
-            return Text::of('%d countries', \count($codes));
-        }
-
-        return implode(', ', array_map(static fn(CountryView $country): string => $country->name, array_filter($this->geography->countries(), static fn(CountryView $country): bool => \in_array($country->code, $codes, true))));
     }
 
     /** Whether a product is sold as a download: files and nothing to send, as ItemQuote::isDownload() has it. */

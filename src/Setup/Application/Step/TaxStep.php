@@ -13,7 +13,9 @@ use OrillaCart\Setup\Application\SetupStep;
 use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Tax\Application\Dto\PresetGroup;
 use OrillaCart\Tax\Application\Dto\SaveTaxRate;
+use OrillaCart\Tax\Application\Dto\TaxGroupView;
 use OrillaCart\Tax\Application\Dto\TaxPreset;
+use OrillaCart\Tax\Application\Dto\TaxRateView;
 use OrillaCart\Tax\Application\Dto\TaxSetup;
 use OrillaCart\Tax\Application\TaxPresets;
 use OrillaCart\Tax\Application\TaxSettingsService;
@@ -31,6 +33,7 @@ final readonly class TaxStep implements SetupStep, AskedByCountry
     private const string SETTINGS = 'tax.settings';
     private const string NOTE = 'tax.note';
     private const string GROUP = 'tax.group.';
+    private const string LEFT_OVER = 'tax.left_over.';
 
     public function __construct(
         private TaxPresets $presets,
@@ -72,6 +75,9 @@ final readonly class TaxStep implements SetupStep, AskedByCountry
         if ($changes !== [] || !$this->presets->settled($preset)) {
             $changes[] = $this->settings($preset);
         }
+        foreach ($this->presets->leftOver($preset) as $kind => $group) {
+            $changes[] = self::leftOver($kind, $group);
+        }
         if ($preset->smallBusinessNote !== null && !str_contains($this->invoices->settings()->footer, $preset->smallBusinessNote)) {
             $changes[] = new PlannedChange(self::NOTE, self::KEY, Text::of('Invoices say: "%s"', $preset->smallBusinessNote), data: ['note' => $preset->smallBusinessNote]);
         }
@@ -89,6 +95,8 @@ final readonly class TaxStep implements SetupStep, AskedByCountry
             $this->presets->applySettings($preset);
         } elseif ($change->key === self::NOTE && $preset->smallBusinessNote !== null) {
             $this->invoices->addFooterNote($preset->smallBusinessNote);
+        } elseif (str_starts_with($change->key, self::LEFT_OVER)) {
+            $this->presets->applyGroup(new PresetGroup(substr($change->key, \strlen(self::LEFT_OVER)), []));
         } else {
             foreach ($preset->groups as $group) {
                 if ($change->key === self::GROUP . $group->kind) {
@@ -138,6 +146,23 @@ final readonly class TaxStep implements SetupStep, AskedByCountry
             self::describe($name, $group, $preset),
             $existing === null ? null : Text::of('The shop has a group "%1$s" with %2$d rates; replacing it gives it these instead.', $name, \count($existing->rates)),
             ['rates' => $rates],
+        );
+    }
+
+    /** Rates of a group this setup does not make: the shop may use them still, so they stay unless the owner says. */
+    private static function leftOver(string $kind, TaxGroupView $group): PlannedChange
+    {
+        $rates = array_map(static fn(TaxRateView $rate): string => trim("{$rate->country} {$rate->state}") . " {$rate->percent}%", $group->rates);
+        $listed = implode(', ', \array_slice($rates, 0, 6));
+
+        return new PlannedChange(
+            self::LEFT_OVER . $kind,
+            self::KEY,
+            Text::of('The tax group "%s" loses its rates, which the tax set up here does not use.', $group->name),
+            \count($rates) > 6 ? Text::of('It still has %1$s and %2$d more.', $listed, \count($rates) - 6) : Text::of('It still has %s.', $listed),
+            ['rates' => $rates],
+            details: [Text::of('The group stays, and products in it are charged no tax until it has a rate again.')],
+            removes: true,
         );
     }
 

@@ -8,6 +8,7 @@ use OrillaCart\Extension\Payment\ClosesPayments;
 use OrillaCart\Extension\Payment\PaymentSession;
 use OrillaCart\Extension\ProviderUnavailable;
 use OrillaCart\Extension\Settings;
+use OrillaCart\Ordering\Application\Dto\TaxLineView;
 use OrillaCart\Payment\Application\Dto\PaymentStartView;
 use OrillaCart\Payment\Application\Dto\StartPayment;
 use OrillaCart\Payment\Domain\Payment;
@@ -17,7 +18,10 @@ use OrillaCart\Payment\Domain\PaymentProviderUnavailable;
 use OrillaCart\Payment\Domain\PaymentRepository;
 use OrillaCart\Payment\Domain\PaymentRuleViolation;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Domain\Text;
+use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Shared\Persistence\Transactions;
+use OrillaCart\Shared\View\MoneyText;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 
@@ -34,6 +38,8 @@ final readonly class Payments
         private ClockInterface $clock,
         private LoggerInterface $logger,
         private Transactions $transactions,
+        private Translations $translations,
+        private MoneyText $money,
     ) {}
 
     /**
@@ -65,6 +71,7 @@ final readonly class Payments
                 $command->shipTo,
                 $command->email,
                 $command->payBy,
+                $this->includedTax($command),
             ), $settings);
         } catch (ProviderUnavailable $e) {
             $payment->fail(null, $this->clock->now());
@@ -135,6 +142,14 @@ final readonly class Payments
                 throw new PaymentRuleViolation('The payment started before for this order may have gone through. Look at the order in a few minutes: if it still waits for payment, pay it then.', 'orillacart_earlier_payment_open');
             }
         }
+    }
+
+    /** "Including VAT (20%): €1.72", a rate after the other; null when the amount holds no tax to name. */
+    private function includedTax(StartPayment $command): ?string
+    {
+        $words = array_map(fn(TaxLineView $tax): string => $this->translations->text(Text::of('Including %1$s (%2$s%%): %3$s', $tax->name, $tax->percent, $this->money->text(Money::of($tax->amount), $command->currency))), $command->includedTaxes);
+
+        return $words === [] ? null : implode(' · ', $words);
     }
 
     /**

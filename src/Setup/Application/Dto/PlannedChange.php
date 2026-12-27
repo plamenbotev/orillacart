@@ -32,6 +32,8 @@ final readonly class PlannedChange
          * just answered (who sells, the bank account), not for what the shop may have made its own (tax groups).
          */
         public bool $replacesByDefault = false,
+        /** Whether what there is goes with nothing in its place: the owner is asked to remove it, not to replace it. */
+        public bool $removes = false,
     ) {}
 
     /** Whether the owner chooses: keep what there is (the default), or replace it. */

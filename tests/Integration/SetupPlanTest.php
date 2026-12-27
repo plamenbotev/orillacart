@@ -189,6 +189,36 @@ final class SetupPlanTest extends RestTestCase
         self::assertSame('The shop sells from United States. Prices are in USD, written $10; weights in pounds and sizes in inches.', $changes[0]['summary']);
     }
 
+    public function testRatesOfTheCountryBeforeAreShownAndGoOnlyWhenTheOwnerSays(): void
+    {
+        $this->business('DE', 'EUR');
+        $this->request('PUT', '/setup/answers/tax', ['registered' => true], nonce: true);
+        $german = $this->data($this->request('POST', '/setup/plan', nonce: true));
+        self::assertNotContains('tax.left_over.reduced', array_column(self::changes($german), 'key'));
+        $this->request('POST', '/setup/apply', ['fingerprint' => $german['fingerprint']], nonce: true);
+
+        $this->business('US', 'USD', 'CA');
+        $this->request('PUT', '/setup/answers/tax', ['registered' => true, 'regions' => ['CA']], nonce: true);
+        $plan = $this->data($this->request('POST', '/setup/plan', nonce: true));
+        $left = self::change(self::changes($plan), 'tax.left_over.reduced');
+        self::assertSame(['It still has DE 7%.', false, true], [$left['existing'], $left['replace'], $left['removes']]);
+
+        $rates = function (): int {
+            $reduced = array_find($this->data($this->request('GET', '/tax/groups')), static fn(mixed $group): bool => \is_array($group) && ($group['name'] ?? null) === 'Reduced rate');
+            self::assertIsArray($reduced, 'the group stays, as products may be in it');
+            self::assertIsArray($reduced['rates'] ?? null);
+
+            return \count($reduced['rates']);
+        };
+        $this->request('POST', '/setup/apply', ['fingerprint' => $plan['fingerprint']], nonce: true);
+        self::assertSame(1, $rates(), 'kept unless ticked');
+
+        $again = $this->data($this->request('POST', '/setup/plan', nonce: true));
+        $this->request('POST', '/setup/apply', ['fingerprint' => $again['fingerprint'], 'replace' => ['tax.left_over.reduced']], nonce: true);
+        self::assertSame(0, $rates());
+        self::assertNotContains('tax.left_over.reduced', array_column(self::changes($this->data($this->request('POST', '/setup/plan', nonce: true))), 'key'));
+    }
+
     public function testASmallBusinessChargesNoVatAndItsInvoicesSayWhy(): void
     {
         $this->business('DE', 'EUR');
@@ -496,7 +526,7 @@ final class SetupPlanTest extends RestTestCase
     /**
      * @param array<array-key, mixed> $plan
      *
-     * @return list<array{key: string, summary: string, details: list<string>, warning: ?string}>
+     * @return list<array{key: string, summary: string, details: list<string>, warning: ?string, existing: ?string, replace: bool, removes: bool}>
      */
     private static function changes(array $plan): array
     {
@@ -512,15 +542,19 @@ final class SetupPlanTest extends RestTestCase
             $details = $change['details'] ?? null;
             self::assertIsList($details);
             self::assertContainsOnlyString($details);
+            $existing = $change['existing'] ?? null;
+            self::assertTrue($existing === null || \is_string($existing));
+            self::assertIsBool($change['replace'] ?? null);
+            self::assertIsBool($change['removes'] ?? null);
 
-            return ['key' => $change['key'], 'summary' => $change['summary'], 'details' => $details, 'warning' => $warning];
+            return ['key' => $change['key'], 'summary' => $change['summary'], 'details' => $details, 'warning' => $warning, 'existing' => $existing, 'replace' => $change['replace'], 'removes' => $change['removes']];
         }, $changes);
     }
 
     /**
-     * @param list<array{key: string, summary: string, details: list<string>, warning: ?string}> $changes
+     * @param list<array{key: string, summary: string, details: list<string>, warning: ?string, existing: ?string, replace: bool, removes: bool}> $changes
      *
-     * @return array{key: string, summary: string, details: list<string>, warning: ?string}
+     * @return array{key: string, summary: string, details: list<string>, warning: ?string, existing: ?string, replace: bool, removes: bool}
      */
     private static function change(array $changes, string $key): array
     {

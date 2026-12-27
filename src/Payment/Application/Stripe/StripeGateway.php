@@ -46,6 +46,9 @@ final readonly class StripeGateway implements PaymentGateway, NamesAccounts, Han
     /** How old a webhook's signature may be: Stripe's own libraries allow five minutes. */
     private const int TOLERANCE = 300;
 
+    /** The longest text Stripe takes beside its pay button. */
+    private const int CUSTOM_TEXT = 1200;
+
     /** Currencies Stripe takes in whole units. */
     private const array ZERO_DECIMAL = ['BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA', 'PYG', 'RWF', 'VND', 'VUV', 'XAF', 'XOF', 'XPF'];
     /** Currencies Stripe takes in thousandths, the last of them 0. */
@@ -127,6 +130,10 @@ final readonly class StripeGateway implements PaymentGateway, NamesAccounts, Han
         ];
         if ($session->email !== null && filter_var($session->email, FILTER_VALIDATE_EMAIL) !== false) {
             $params['customer_email'] = $session->email;
+        }
+        if ($session->includedTax !== null) {
+            // In the prices already: words beside the pay button, never a line, which Stripe would add to the amount.
+            $params['custom_text'] = ['submit' => ['message' => mb_substr($session->includedTax, 0, self::CUSTOM_TEXT)]];
         }
         if ($session->payBy !== null) {
             // The session ends with the order's payment window, so no money comes for an order the shop cancelled;
