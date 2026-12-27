@@ -34,6 +34,23 @@ const BILLING = {
 export { BILLING };
 
 /**
+ * Fills in who orders and where they live, at checkout.
+ *
+ * @param page  The checkout.
+ * @param email Theirs.
+ */
+export async function fillBilling( page: Page, email: string ) {
+	await page.getByLabel( 'Email' ).fill( email );
+	await page.locator( '#billing-first_name' ).fill( BILLING.first_name );
+	await page.locator( '#billing-last_name' ).fill( BILLING.last_name );
+	await page.locator( '#billing-street' ).fill( BILLING.street );
+	await page.locator( '#billing-city' ).fill( BILLING.city );
+	await page.locator( '#billing-postcode' ).fill( BILLING.postcode );
+	await page.locator( '#billing-phone' ).fill( BILLING.phone );
+	await page.locator( '#billing-country' ).selectOption( 'BG' );
+}
+
+/**
  * What an extension shows on a page: in the frame inside its frame, which keeps it from moving to another site.
  *
  * @param page The page.

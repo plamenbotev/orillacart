@@ -2116,11 +2116,23 @@ Providers send customers here who gave up paying; the customer then sees the ord
 
 - Who: anyone
 
+### `POST /payments/{gateway}/cancel`
+
+Some providers send customers back with a form posted from their own page. The browser is sent on to the same address by a link, where the return is read as any other: its signature is checked there, and the provider's fields, which a customer can write, are not read at all. Nothing is changed here, so a post from another site, which this always is, does no more than that link would.
+
+- Who: the payment provider, signed
+
 ### `GET /payments/{gateway}/return`
 
 Providers send customers back here after they paid; the customer then sees the order's receipt.
 
 - Who: anyone
+
+### `POST /payments/{gateway}/return`
+
+Some providers send customers back with a form posted from their own page. The browser is sent on to the same address by a link, where the return is read as any other: its signature is checked there, and the provider's fields, which a customer can write, are not read at all. Nothing is changed here, so a post from another site, which this always is, does no more than that link would.
+
+- Who: the payment provider, signed
 
 ### `POST /payments/{gateway}/webhook`
 

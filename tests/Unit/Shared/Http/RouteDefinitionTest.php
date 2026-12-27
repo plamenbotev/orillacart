@@ -70,4 +70,19 @@ final class RouteDefinitionTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         new RouteDefinition('A', '/webhook', ['POST'], 'manage_orillacart', 'wp_rest', signed: true);
     }
+
+    public function testARouteTakesPostsFromAnySiteOnlySignedAndChangingNothing(): void
+    {
+        $route = new RouteDefinition('A', '/back', ['POST'], Route::PUBLIC, 'wp_rest', signed: true, changes: false, anyOrigin: true);
+        self::assertTrue(RouteDefinition::fromArray($route->toArray())->anyOrigin, 'kept in the compiled container');
+
+        foreach ([[false, false], [true, true]] as [$signed, $changes]) {
+            try {
+                new RouteDefinition('A', '/back', ['POST'], Route::PUBLIC, 'wp_rest', signed: $signed, changes: $changes, anyOrigin: true);
+                self::fail('refused');
+            } catch (\InvalidArgumentException $e) {
+                self::assertStringContainsString('takes posts from any site', $e->getMessage());
+            }
+        }
+    }
 }

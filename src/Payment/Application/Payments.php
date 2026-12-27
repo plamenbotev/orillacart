@@ -9,6 +9,7 @@ use OrillaCart\Extension\Payment\PaymentSession;
 use OrillaCart\Extension\ProviderUnavailable;
 use OrillaCart\Extension\Settings;
 use OrillaCart\Ordering\Application\Dto\TaxLineView;
+use OrillaCart\Payment\Application\Dto\PaymentForm;
 use OrillaCart\Payment\Application\Dto\PaymentStartView;
 use OrillaCart\Payment\Application\Dto\StartPayment;
 use OrillaCart\Payment\Domain\Payment;
@@ -40,6 +41,7 @@ final readonly class Payments
         private Transactions $transactions,
         private Translations $translations,
         private MoneyText $money,
+        private PaymentForms $forms,
     ) {}
 
     /**
@@ -100,7 +102,9 @@ final readonly class Payments
             $this->keep($payment);
         }
 
-        return new PaymentStartView($payment->id(), $start->redirectUrl);
+        $url = $start->redirectUrl;
+
+        return new PaymentStartView($payment->id(), $url === null || $start->fields === null ? $url : $this->forms->keep(new PaymentForm($url, $start->fields)));
     }
 
     /**

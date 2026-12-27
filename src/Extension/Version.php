@@ -129,6 +129,8 @@ final class Version
      *     (Privacy\ErasesFirst), and says which part of it did not (Privacy\NotErased).
      * 56: a holder says which part of it could not give out what it keeps, and no export is made (Privacy\NotExported).
      * 57: the tax inside a payment's amount in the customer's words, for the provider's page (Payment\PaymentSession::$includedTax).
+     * 58: a customer sent to a provider by a form posted from their browser (Payment\PaymentStart::post), and a provider
+     *     that takes a notification for received only with an answer of its own (Payment\AnswersNotifications).
      */
-    public const int CURRENT = 57;
+    public const int CURRENT = 58;
 }

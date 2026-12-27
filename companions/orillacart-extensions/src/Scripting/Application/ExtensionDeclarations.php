@@ -41,7 +41,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
     private const array KINDS = [
         'extension' => ['name' => true, 'props' => ['name', 'version', 'language', 'needs', 'description']],
         'settings' => ['name' => false, 'props' => ['*']],
-        'payment_gateway' => ['name' => true, 'props' => ['name', 'description', 'headers'], 'functions' => ['start' => 2, 'not_ready' => 3, 'reference' => 1, 'returned' => 3, 'notified' => 2, 'check' => 3, 'refund' => 2], 'required' => ['start'], 'nested' => ['settings']],
+        'payment_gateway' => ['name' => true, 'props' => ['name', 'description', 'headers', 'answers'], 'functions' => ['start' => 2, 'not_ready' => 3, 'reference' => 1, 'returned' => 3, 'notified' => 2, 'check' => 3, 'refund' => 2], 'required' => ['start'], 'nested' => ['settings']],
         'shipping_method' => ['name' => true, 'props' => ['name', 'description'], 'functions' => ['quote' => 2, 'is_ready' => 1, 'pickup_points' => 2, 'create_shipment' => 2, 'label' => 2, 'cancel_shipment' => 2, 'track' => 2], 'required' => ['quote'], 'nested' => ['settings']],
         'cart_rule' => ['name' => true, 'props' => [], 'functions' => ['check' => 1], 'required' => ['check']],
         'order_fee' => ['name' => true, 'props' => [], 'functions' => ['fee' => 1], 'required' => ['fee']],
@@ -484,6 +484,12 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         }
         if (\in_array($declaration->kind, ['route', 'payment_gateway'], true) && isset($declaration->props['headers'])) {
             array_push($findings, ...self::headers($declaration->props['headers']));
+        }
+        if ($declaration->kind === 'payment_gateway' && isset($declaration->props['answers'])) {
+            $answers = $declaration->props['answers'];
+            if (!$answers instanceof Str || preg_match('/\A[\x20-\x7e]{1,200}\z/', $answers->value) !== 1) {
+                $findings[] = self::finding($answers, 'answers is the text the provider wants for a notification received, one line in quotes of up to 200 plain characters: answers: "OK"');
+            }
         }
         if ($declaration->kind === 'extension' && isset($declaration->props['needs'])) {
             array_push($findings, ...self::needs($declaration->props['needs']));

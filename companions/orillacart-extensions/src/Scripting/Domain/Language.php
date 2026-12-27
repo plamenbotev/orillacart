@@ -54,6 +54,8 @@ final class Language
      *     true once it is done, and one that keeps nothing of anybody writes `on person_erased nothing`, which needs no permission.
      *     Nobody is looked for by their email in records and jobs any more: `jobs.forget(name, values)` takes back the jobs
      *     that name them.
+     * 17: a payment provider that takes customers by a form and signs with RSA keys: `payment.post`, `crypto.sign` and
+     *     `crypto.verify`, `answers` on a payment_gateway, and `form` of a notification. A secret setting holds 8000 characters.
      */
-    public const int VERSION = 16;
+    public const int VERSION = 17;
 }

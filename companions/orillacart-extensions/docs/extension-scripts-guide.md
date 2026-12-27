@@ -357,7 +357,8 @@ Kinds: `text`, `secret`, `boolean`, `number`, `choice` (with `of`, a list or a m
 `label`, `required` and `help`. A secret takes `goes_with`, the settings that say where it goes or whose it is
 (an address, a user, live or test): when the manager changes one of them, the saved secret is forgotten unless
 typed again. `goes_with: []` keeps it whatever changes, for a secret that goes to the one host the `needs` name;
-a secret without `goes_with` goes with every other setting, so any change asks for it again (the static check points such a secret out). A value saved as a
+a secret without `goes_with` goes with every other setting, so any change asks for it again (the static check points such a secret out). A secret has up to 8,000 characters, enough
+for a key with its certificate; any other setting up to 2,000. A value saved as a
 secret stays one until it is cleared, also where the files call the setting something else since. The manager fills them on the Extensions screen; a secret is sealed in the
 database and shown as dots. A script reads them with `settings.get("api_key")`. Provider handlers also receive
 the whole map as their last parameter (`fn quote(shipment, settings)`), and a provider's own `settings { … }`
@@ -529,11 +530,11 @@ payment_gateway "payfast" {
 
 | Handler                                      | Receives                                                                                                                                                                                                                                                           | Answers                                                                        |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| `start(session, settings)`                   | `session`: payment_id, order_number, amount, currency, return_url, cancel_url, notification_url, items[{name, sku, quantity, unit_amount}], breakdown{item_total, tax, shipping, discount, handling}, included_tax (the tax inside the amount in the customer's words, to show and never to add; null for none), ship_to{name, street, city, postcode, country, state}, email | `payment.redirect(url, reference)` or `payment.offline()`                      |
+| `start(session, settings)`                   | `session`: payment_id, order_number, amount, currency, return_url, cancel_url, notification_url, items[{name, sku, quantity, unit_amount}], breakdown{item_total, tax, shipping, discount, handling}, included_tax (the tax inside the amount in the customer's words, to show and never to add; null for none), ship_to{name, street, city, postcode, country, state}, email | `payment.redirect(url, reference)`, `payment.post(url, fields, reference)` or `payment.offline()`                      |
 | `not_ready(settings, currency, decimals)`    | the settings, the shop's currency and its decimals                                                                                                                                                                                                                 | a message when the gateway cannot be offered, else null                        |
 | `reference(back)`                            | `back`: query (the return URL's parameters), cancelled                                                                                                                                                                                                             | the payment's reference, or null when the return is not this gateway's         |
 | `returned(reference, back, settings)`        | as above                                                                                                                                                                                                                                                           | a `payment.*` outcome                                                          |
-| `notified(notification, settings)`           | `notification`: headers (lower-case names; the usual ones a route gets, and those `headers` names), body, raw (the body as sent), json (when the body is JSON), query                                                                                                                                                                              | a `payment.*` outcome, or null to ignore it                                    |
+| `notified(notification, settings)`           | `notification`: headers (lower-case names; the usual ones a route gets, and those `headers` names), body, raw (the body as sent), json (when the body is JSON), form (when it is a form: its fields as sent, in their order; null when a field comes twice), query                                                                                                                                                                              | a `payment.*` outcome, or null to ignore it                                    |
 | `check(reference, transaction_id, settings)` | what the shop knows                                                                                                                                                                                                                                                | a `payment.*` outcome                                                          |
 | `refund(request, settings)`                  | `request`: id, order_number, reference, transaction_id, amount, currency, reason                                                                                                                                                                                   | `payment.refund_done(refund_id)`, or `payment.refund_pending(refund_id)` when the provider makes it later. `fail refused(…)` only when the provider says no; anything else is `fail unavailable(…)`, and the shop tries again with the same `id` |
 
@@ -552,6 +553,48 @@ no refund button. `fail unavailable` from `start` tells the shopper to try anoth
 reference)` sends the shopper over https to a host the extension declares under `needs.http` (the provider's
 payment page as well as its API: `http: ["api.payfast.example", "pay.payfast.example"]`); any other URL is an
 error.
+
+**A provider that wants a form.** Many banks take a customer only by a form posted from the customer's browser, signed
+with a key: `payment.post(url, { field: value, … }, reference)`. The shop sends the customer to a page of its own that
+posts the fields, in the order written, to a host under `needs.http`; the page works for an hour. A form has at most 300
+fields and 64 KB. Leave line breaks out of the values: a browser sends them as another text than was signed. A customer
+whom the provider sends back with a form comes to `returned` as any other, but the form's fields are not in
+`back.query`: a customer can write them, and the shop's own address names the payment.
+
+```
+payment_gateway "oldbank" {
+  name: "Old Bank"
+  answers: "OK"
+  settings {
+    store: text { label: "Store number", required: true }
+    private_key: secret { label: "Private key", required: true, goes_with: ["store"] }
+    bank_key: text { label: "The bank's certificate", required: true }
+  }
+
+  fn start(session, settings) {
+    let reference = session.order_number ~ "-" ~ session.payment_id
+    let fields = { store: settings.store, amount: session.amount|amount, order: reference, back: session.return_url, notify: session.notification_url }
+    let signature = crypto.sign("rsa-sha256", fields|values|join("-"), settings.private_key)
+    return payment.post("https://api.payfast.example/pay", fields|merge({ signature: signature }), reference)
+  }
+  fn reference(back) { return null }
+  fn notified(notification, settings) {
+    let told = notification.form
+    if told == null { return null }
+    let signed = told|filter(fn(value, name) { return name != "signature" })|values|join("-")
+    if not crypto.verify("rsa-sha256", signed, told.signature, settings.bank_key) { fail refused("not signed by the bank") }
+    return payment.completed(told.order, told.transaction, money(told.amount), told.currency)
+  }
+}
+```
+
+- `answers: "OK"` is the text the provider wants for a notification it takes as received, sent as plain text: one line
+  of up to 200 plain characters. Without it the shop answers with JSON. A notification `notified` refuses is answered
+  with an error all the same.
+- `reference` that gives null leaves it to the shop's signed address to say which payment the customer comes back from.
+- `crypto.sign` and `crypto.verify` take an RSA key of 1024 to 4096 bits in PEM, with or without its line breaks, and a
+  certificate where a public key is wanted. They look at the key alone, not at a certificate's dates or issuer. Take the
+  provider's certificate from the provider's own site, and never from the message it signs.
 
 ### Shipping methods and couriers
 

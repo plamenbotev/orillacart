@@ -130,7 +130,7 @@ final class EveryValueTest extends TestCase
                         $this->attempt("{$name}({$a}, {$b})", static fn(): mixed => $context->call($name, [$pool[$a], $pool[$b]]));
                     }
                     foreach ($most >= 3 ? $third : [] as $c => $last) {
-                        $this->attempt("{$name}({$a}, {$b}, {$c})", static fn(): mixed => $context->call($name, [$pool[$a], $pool[$b], $last]));
+                        $this->attempt("{$name}({$a}, {$b}, {$c})", static fn(): mixed => $context->call($name, array_pad([$pool[$a], $pool[$b], $last], $least, $last)));
                     }
                 }
             }

@@ -18,6 +18,8 @@ final class SettingValues
 {
     /** The longest text a setting holds. */
     public const int MAX_LENGTH = 2000;
+    /** The longest secret: a provider's key and certificate in one text are longer than any other setting. */
+    public const int MAX_SECRET_LENGTH = 8000;
 
     /**
      * @param list<Setting>              $fields
@@ -150,8 +152,9 @@ final class SettingValues
             throw new RuleViolation('"%s" is text.', 'orillacart_invalid_setting', values: [$field->label]);
         }
         $value = trim($value ?? '');
-        if (mb_strlen($value) > self::MAX_LENGTH) {
-            throw new RuleViolation('"%1$s" has up to %2$d characters.', 'orillacart_invalid_setting', values: [$field->label, self::MAX_LENGTH]);
+        $longest = $field->type === Setting::SECRET ? self::MAX_SECRET_LENGTH : self::MAX_LENGTH;
+        if (mb_strlen($value) > $longest) {
+            throw new RuleViolation('"%1$s" has up to %2$d characters.', 'orillacart_invalid_setting', values: [$field->label, $longest]);
         }
         if ($field->type === Setting::NUMBER && $value !== '' && preg_match('/^-?\d{1,12}(\.\d{1,6})?$/D', $value) !== 1) {
             throw new RuleViolation('"%s" is a number, such as 2.5.', 'orillacart_invalid_setting', values: [$field->label]);

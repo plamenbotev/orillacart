@@ -44,6 +44,9 @@ final readonly class Route
      *                                            its action leaves out of the assistant (#[Tool(leftOut: …)]) is
      *                                            only for a manager logged in, so a route with secrets that is kept
      *                                            from the assistant is kept from keys too, unless it says true
+     * @param bool                  $anyOrigin    a browser may post here from another site's page (a payment provider's),
+     *                                            carrying the visitor's cookies: only for a signed route whose action
+     *                                            changes nothing for whoever is logged in
      */
     public function __construct(
         public string $path,
@@ -56,5 +59,6 @@ final readonly class Route
         public bool $changes = true,
         public ?bool $keys = null,
         public ?string $looking = null,
+        public bool $anyOrigin = false,
     ) {}
 }

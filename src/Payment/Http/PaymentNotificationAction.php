@@ -10,6 +10,7 @@ use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\Http\HttpException;
 use OrillaCart\Shared\Http\Input\PathParameter;
 use OrillaCart\Shared\Http\Input\QueryStrings;
+use OrillaCart\Shared\Http\Output\FileResponder;
 use OrillaCart\Shared\Http\Output\JsonResponder;
 use OrillaCart\Shared\Http\Routing\Route;
 use OrillaCart\Shared\Http\Security\ClientAddress;
@@ -29,6 +30,7 @@ final readonly class PaymentNotificationAction implements RequestHandlerInterfac
         private PaymentOutcomes $outcomes,
         private JsonResponder $responder,
         private RateLimiter $limits,
+        private FileResponder $texts,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -41,8 +43,9 @@ final readonly class PaymentNotificationAction implements RequestHandlerInterfac
         foreach (array_keys($request->getHeaders()) as $name) {
             $headers[strtolower((string) $name)] = $request->getHeaderLine((string) $name);
         }
+        $gateway = PathParameter::string($request, 'gateway');
         try {
-            $this->outcomes->notified(PathParameter::string($request, 'gateway'), new Notification($headers, (string) $request->getBody(), QueryStrings::of($request)));
+            $this->outcomes->notified($gateway, new Notification($headers, (string) $request->getBody(), QueryStrings::of($request)));
         } catch (RuleViolation $e) {
             return match ($e->errorCode) {
                 // The provider sends it again: say when, and that it is not the notification's fault.
@@ -52,6 +55,8 @@ final readonly class PaymentNotificationAction implements RequestHandlerInterfac
             };
         }
 
-        return $this->responder->ok(['received' => true]);
+        $answer = $this->outcomes->notificationAnswer($gateway);
+
+        return $answer === null ? $this->responder->ok(['received' => true]) : $this->texts->text($answer);
     }
 }

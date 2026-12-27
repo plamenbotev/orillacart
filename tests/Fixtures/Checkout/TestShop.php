@@ -314,6 +314,7 @@ use OrillaCart\Tests\Fixtures\Payment\FakePayPalApi;
 use OrillaCart\Tests\Fixtures\Payment\FakeStripeApi;
 use OrillaCart\Tests\Fixtures\Payment\FixedExtensions;
 use OrillaCart\Tests\Fixtures\Payment\InMemoryNotifiedEvents;
+use OrillaCart\Tests\Fixtures\Payment\InMemoryPaymentForms;
 use OrillaCart\Tests\Fixtures\Payment\InMemoryPaymentMethodRepository;
 use OrillaCart\Tests\Fixtures\Payment\InMemoryPaymentRepository;
 use OrillaCart\Tests\Fixtures\Payment\InMemoryRefundRepository;
@@ -520,6 +521,7 @@ final class TestShop
     public readonly Signatures $signatures;
     public readonly InMemoryNotifiedEvents $notifiedEvents;
     public readonly FakePaymentUrls $paymentUrls;
+    public readonly InMemoryPaymentForms $paymentForms;
     public readonly FakeSite $site;
     public readonly InMemoryCustomerSettingsRepository $customerSettings;
     public readonly CustomerService $customers;
@@ -640,7 +642,7 @@ final class TestShop
         $gateways = new Gateways($extensions, new \Psr\Log\NullLogger());
         $this->paymentMethods = new PaymentMethodService($methodRecords, $gateways, $settings, $urls, $this->contentTranslations, $this->transactions, $this->translationPackages);
         $this->packageSources->append(new PaymentMethodPackages($methodRecords));
-        $payments = new Payments($this->paymentRecords, $methodRecords, $gateways, $urls, $this->clock, $this->logger, $this->transactions, new GettextTranslations(), new ShopMoneyText($settings));
+        $payments = new Payments($this->paymentRecords, $methodRecords, $gateways, $urls, $this->clock, $this->logger, $this->transactions, new GettextTranslations(), new ShopMoneyText($settings), $this->paymentForms = new InMemoryPaymentForms());
 
         $this->cartRecords = new InMemoryCartRepository($this->transactions);
         $this->abandonedCartRecords = new InMemoryAbandonedCartRepository($this->cartRecords);

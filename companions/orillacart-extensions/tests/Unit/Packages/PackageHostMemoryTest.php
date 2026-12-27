@@ -205,6 +205,8 @@ final class PackageHostMemoryTest extends TestCase
             'jobs.push of a long key' => ['jobs.push', static fn(int $size): array => ['sync', null, ['key' => $a($size)]]],
             'jobs.cancel of a long id' => ['jobs.cancel', static fn(int $size): array => ['sync:' . $a($size)]],
             'payment.redirect of a long address' => ['payment.redirect', static fn(int $size): array => ['https://api.big.example/' . $a($size), $a(1000)]],
+            'payment.post of a long field' => ['payment.post', static fn(int $size): array => ['https://api.big.example/pay', ['a' => $a($size)], $a(1000)]],
+            'payment.post of many fields' => ['payment.post', static fn(int $size): array => ['https://api.big.example/pay', array_fill(0, intdiv($size, 16), 1), 'x']],
             'payment.completed of long texts' => ['payment.completed', static fn(int $size): array => [$a(intdiv($size, 2)), $a(intdiv($size, 2)), str_repeat('9', 1000)]],
             'payment.held of long texts' => ['payment.held', static fn(int $size): array => [$a(intdiv($size, 2)), $a(intdiv($size, 2))]],
             'payment.failed of long texts' => ['payment.failed', static fn(int $size): array => [$a(intdiv($size, 2)), $a(intdiv($size, 2))]],

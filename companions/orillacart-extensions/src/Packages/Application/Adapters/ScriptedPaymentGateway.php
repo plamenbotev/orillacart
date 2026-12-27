@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Packages\Application\Adapters;
 
+use OrillaCart\Extension\Payment\AnswersNotifications;
 use OrillaCart\Extension\Payment\ConfirmsNotifications;
 use OrillaCart\Extension\Payment\HandlesReturns;
 use OrillaCart\Extension\Payment\InvalidNotification;
@@ -26,9 +27,9 @@ use OrillaCartExtensions\Scripting\Application\RequestHeaders;
  * return, settings)`, `notified(notification, settings)`, `check(reference, transaction_id, settings)`; with a
  * `refund` function it is a ScriptedRefundingGateway. Its notifications are not taken at their word
  * (ConfirmsNotifications): they come to an address with the shop's key, and money they tell of is asked about
- * with `check` before it settles the payment.
+ * with `check` before it settles the payment. `answers` is the text its provider wants for one received.
  */
-class ScriptedPaymentGateway extends ScriptedProvider implements PaymentGateway, HandlesReturns, ConfirmsNotifications, SettingsHolder
+class ScriptedPaymentGateway extends ScriptedProvider implements PaymentGateway, HandlesReturns, ConfirmsNotifications, AnswersNotifications, SettingsHolder
 {
     public function defaultName(): string
     {
@@ -93,6 +94,13 @@ class ScriptedPaymentGateway extends ScriptedProvider implements PaymentGateway,
         } catch (HandlerFailed $e) {
             throw new InvalidNotification($e->getMessage(), 0, $e);
         }
+    }
+
+    public function notificationAnswer(): ?string
+    {
+        $answer = $this->declaration['props']['answers'] ?? null;
+
+        return \is_string($answer) && $answer !== '' ? $answer : null;
     }
 
     public function check(string $reference, ?string $transactionId, Settings $settings): PaymentOutcome

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Payment\Application;
 
+use OrillaCart\Extension\Payment\AnswersNotifications;
 use OrillaCart\Extension\Payment\ChecksPayments;
 use OrillaCart\Extension\Payment\ConfirmsNotifications;
 use OrillaCart\Extension\Payment\HandlesNotifications;
@@ -164,6 +165,23 @@ final readonly class PaymentOutcomes
         }
 
         return $this->links->receiptUrl($payment->orderId());
+    }
+
+    /**
+     * The text the gateway's provider wants for a notification received (AnswersNotifications); null for the shop's
+     * usual answer. One that is no short line of plain text is not sent.
+     */
+    public function notificationAnswer(string $gatewayId): ?string
+    {
+        $gateway = $this->gateways->get($gatewayId);
+        $answer = $gateway instanceof AnswersNotifications ? $gateway->notificationAnswer() : null;
+        if ($answer !== null && preg_match('/\A[\x20-\x7e]{1,200}\z/', $answer) !== 1) {
+            $this->logger->error('Payment method {gateway} answers its notifications with what is no line of plain text of up to 200 characters: the usual answer was sent.', ['gateway' => $gatewayId]);
+
+            return null;
+        }
+
+        return $answer;
     }
 
     /**

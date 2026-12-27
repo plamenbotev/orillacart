@@ -1,4 +1,4 @@
-version 16
+version 17
 beside cart-actions
 beside cart-coupons
 beside cart-cross-sells
@@ -159,6 +159,7 @@ declaration payment_gateway fn refund = given 2
 declaration payment_gateway fn returned = given 3
 declaration payment_gateway fn start = given 2
 declaration payment_gateway holds settings
+declaration payment_gateway option answers
 declaration payment_gateway option description
 declaration payment_gateway option headers
 declaration payment_gateway option name
@@ -324,7 +325,9 @@ function crypto.equals = 2 to 2 arguments, needs nothing
 function crypto.hash = 2 to 3 arguments, needs nothing
 function crypto.hmac = 3 to 4 arguments, needs nothing
 function crypto.random = 0 to 2 arguments, needs nothing
+function crypto.sign = 3 to 4 arguments, needs nothing
 function crypto.uuid = 0 to 0 arguments, needs nothing
+function crypto.verify = 4 to 5 arguments, needs nothing
 function debug = 1 to 1 arguments, needs nothing
 function error = 1 to 2 arguments, needs nothing
 function fee.of = 2 to 5 arguments, needs nothing
@@ -374,6 +377,7 @@ function payment.failed = 1 to 2 arguments, needs nothing
 function payment.held = 1 to 2 arguments, needs nothing
 function payment.offline = 0 to 0 arguments, needs nothing
 function payment.pending = 1 to 1 arguments, needs nothing
+function payment.post = 3 to 3 arguments, needs nothing
 function payment.redirect = 2 to 2 arguments, needs nothing
 function payment.refund_done = 1 to 1 arguments, needs nothing
 function payment.refund_pending = 1 to 1 arguments, needs nothing
@@ -506,6 +510,7 @@ options http.post = query, json, body, form, headers, timeout
 options http.put = query, json, body, form, headers, timeout
 options jobs.forget = key
 options jobs.push = payload, at, key
+options payment.post = field
 options shop.attributes.save_set = id, name, attributes, options, required, active
 options shop.attributes.sets = limit, page
 options shop.cart.add = product_id, quantity, option_ids, bundle_choices

@@ -13,6 +13,7 @@ use OrillaCartExtensions\Scripting\Application\Host\TimeFunctions;
 use OrillaCartExtensions\Scripting\Application\Host\WebhookFunctions;
 use OrillaCartExtensions\Scripting\Application\HostCatalog;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\HostMemory;
+use OrillaCartExtensions\Tests\Fixtures\Scripting\RsaTestKeys;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 
@@ -96,6 +97,9 @@ final class HostMemoryTest extends TestCase
             'base64.decode of a long text' => ['base64.decode', static fn(int $size): array => [$a($size)]],
             'crypto.hash of a long text' => ['crypto.hash', static fn(int $size): array => ['sha256', $a($size)]],
             'crypto.hmac of a long text' => ['crypto.hmac', static fn(int $size): array => ['sha256', $a($size), $a(1000)]],
+            'crypto.sign of a long text' => ['crypto.sign', static fn(int $size): array => ['rsa-sha256', $a($size), RsaTestKeys::made()[0]]],
+            'crypto.sign with a long key' => ['crypto.sign', static fn(int $size): array => ['rsa-sha256', 'a', "-----BEGIN PRIVATE KEY-----\n" . $a($size) . "\n-----END PRIVATE KEY-----"]],
+            'crypto.verify of a long text and signature' => ['crypto.verify', static fn(int $size): array => ['rsa-sha256', $a(intdiv($size, 2)), $a(intdiv($size, 2)), RsaTestKeys::made()[1]]],
             'crypto.equals of long texts' => ['crypto.equals', static fn(int $size): array => [$a($size), $a($size)]],
             'webhook.verify of a long Stripe header' => ['webhook.verify', static fn(int $size): array => [['raw' => '{}', 'headers' => ['stripe-signature' => 't=1,' . str_repeat(',', $size)]], 'whsec_x', 'stripe']],
             'webhook.verify of a long signature list' => ['webhook.verify', static fn(int $size): array => [['raw' => '{}', 'headers' => ['webhook-id' => 'x', 'webhook-timestamp' => '1797660000', 'webhook-signature' => str_repeat('a ', intdiv($size, 2))]], 'whsec_eA==', 'standard']],

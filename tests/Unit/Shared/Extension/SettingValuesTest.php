@@ -23,6 +23,20 @@ final class SettingValuesTest extends TestCase
         ];
     }
 
+    public function testASecretHoldsAKeyAndACertificateAndOtherTextIsShorter(): void
+    {
+        $code = str_repeat('a', SettingValues::MAX_SECRET_LENGTH);
+        self::assertSame($code, SettingValues::accept($this->fields, [], ['api_key' => $code], 'Test Pay')['api_key']);
+        foreach ([['api_key' => $code . 'a'], ['note' => str_repeat('a', SettingValues::MAX_LENGTH + 1)]] as $sent) {
+            try {
+                SettingValues::accept($this->fields, [], $sent, 'Test Pay');
+                self::fail((string) array_key_first($sent));
+            } catch (RuleViolation $e) {
+                self::assertSame('orillacart_invalid_setting', $e->errorCode);
+            }
+        }
+    }
+
     public function testASecretSentEmptyStaysAndSentFalseIsCleared(): void
     {
         $saved = ['api_key' => 'k3y', 'mode' => 'test', 'note' => ''];

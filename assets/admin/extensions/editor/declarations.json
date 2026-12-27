@@ -19,7 +19,8 @@
         "options": [
             "name",
             "description",
-            "headers"
+            "headers",
+            "answers"
         ],
         "blocks": [
             "settings"

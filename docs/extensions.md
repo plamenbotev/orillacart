@@ -64,6 +64,8 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   42 since being asked before a change (`Event\Asked`), the events of shipments, returns, invoices and customers,
   `CustomerSummary::$test`, screens in the Shop menu (`adminScreen()`), tables of the add-on's own (`tables()`),
   saving together with the shop (`transactions()`) and personal data (`personalData()`);
+  58 since customers sent to a provider by a posted form (`PaymentStart::post()`) and notifications answered with the
+  provider's own text (`AnswersNotifications`);
   54 since every add-on says what it keeps of people (`keepsNoPersonalData()`) and takes back jobs by all they were given
   (`Jobs::forgetWith`).
   42 since routes with patterns, files, statuses and redirects (`Rest\Answer`), closed to API keys unless they say `keys: true`,
@@ -159,7 +161,7 @@ add_action('wp_enqueue_scripts', static function () use ($registry): void {
 A gateway lists its settings as `OrillaCart\Extension\Setting`s: text, secret, yes/no, number or choice. The
 shop's admin screen shows them, validates their kind, and keeps the values; the gateway receives them as
 `OrillaCart\Extension\Settings` (`text()`, `flag()`). Secrets never go back to the browser: the screen shows
-only that one is saved, and an empty field keeps it. A required setting must be filled before the method can be
+only that one is saved, and an empty field keeps it. A secret has up to 8,000 characters, any other setting 2,000. A required setting must be filled before the method can be
 turned on.
 
 A secret says which settings tell where it goes or whose it is with `goesWith` (an address, a user name, an
@@ -277,7 +279,7 @@ Implement `OrillaCart\Extension\Payment\PaymentGateway`:
 | `id()`, `defaultName()` | the shop renames the method as it likes |
 | `settings()` | see above |
 | `notReady($settings, $currency, $decimals)` | why checkout may not offer it (credentials missing, currency or its decimals not taken), or null |
-| `start($session, $settings)` | `PaymentStart::offline()` (the order waits on hold for the money), or `PaymentStart::redirect($url, $reference)` to send the customer to the provider (an https URL; any other fails the payment and the customer is told the method is unavailable); `$reference` is the provider's id of the payment. The provider's ids (a payment's reference, a transaction's, a refund's, a notification's) are at most 100 characters: a longer one is refused and nothing is recorded |
+| `start($session, $settings)` | `PaymentStart::offline()` (the order waits on hold for the money), or `PaymentStart::redirect($url, $reference)` to send the customer to the provider (an https URL; any other fails the payment and the customer is told the method is unavailable); `PaymentStart::post($url, $fields, $reference)` (since version 58) is for a provider that takes customers only by a form posted from their browser: the shop shows a page of its own that posts the fields, in their order, and works for an hour. `$reference` is the provider's id of the payment. The provider's ids (a payment's reference, a transaction's, a refund's, a notification's) are at most 100 characters: a longer one is refused and nothing is recorded |
 
 Throw `ProviderUnavailable` when the provider cannot be reached or refuses; the customer sees a general message,
 the order is cancelled (its stock and coupon uses go back), and the customer keeps the cart to try again.
@@ -298,6 +300,8 @@ A gateway that sends customers away also implements `HandlesReturns`. The sessio
 - `returned($reference, $return, $settings)` says how it stands: `PaymentOutcome::completed()`, `held()`,
   `failed()`, `cancelled()` or `pending()` when it cannot tell yet. The shop asks only while the payment is open,
   so a customer coming back twice does not reach the provider twice. The customer then sees the receipt.
+- A provider may also send the customer back with a posted form. The shop sends the browser on to the same address by
+  a link and leaves the form's fields: the address, signed by the shop, says which payment it is.
 
 A gateway whose provider calls back implements `HandlesNotifications`. The admin screen shows the address
 (`/wp-json/orillacart/v1/payments/{id}/webhook`, also in the session as `notificationUrl`).
@@ -318,6 +322,10 @@ A gateway whose provider calls back implements `HandlesNotifications`. The admin
   (`PaymentOutcome::refunded(…, request: $id)`, the `RefundRequest->id` sent): the shop recognises its refund by
   it, never by the amount. A notification the gateway refuses is answered 400; one it cannot confirm because the
   provider is unavailable is answered 503 with `Retry-After`, so the provider sends it again.
+
+- A gateway whose provider takes a notification for received only with a text of its own, such as `OK`, implements
+  `AnswersNotifications` (version 58): `notificationAnswer()` gives that text, one line of up to 200 plain characters,
+  sent as plain text. An error is answered as for any gateway.
 
 The shop settles each payment once; later returns and notifications change nothing. A completed outcome whose
 amount or currency is not the order's is held for the shop to look at instead of completing the order.

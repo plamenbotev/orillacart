@@ -21,7 +21,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  * providers call, verify the provider's signature in their action instead. A browser's request that carries its
  * cookies and says it comes from another site (Origin) is refused before the nonce is looked at, and so is its
  * asking for the visitor's session (which hands out the nonce): a visitor's nonce is the same for every visitor,
- * so it alone does not tell this site's pages from a sibling site's on the same network.
+ * so it alone does not tell this site's pages from a sibling site's on the same network. A route a payment provider's
+ * page posts the customer back to (anyOrigin) changes nothing, and takes a post from any site.
  */
 final readonly class CsrfMiddleware implements MiddlewareInterface
 {
@@ -51,7 +52,7 @@ final readonly class CsrfMiddleware implements MiddlewareInterface
         $route = RouteDefinition::fromRequest($request);
         $origin = $request->getHeaderLine('Origin');
         $unsafe = !\in_array(strtoupper($request->getMethod()), ['GET', 'HEAD', 'OPTIONS'], true);
-        if ($origin !== '' && ($unsafe || $route->path === '/session') && $request->getAttribute(self::CHECKED) !== true && $this->csrf->isRequired() && !$this->csrf->allowsOrigin($origin)) {
+        if ($origin !== '' && !$route->anyOrigin && ($unsafe || $route->path === '/session') && $request->getAttribute(self::CHECKED) !== true && $this->csrf->isRequired() && !$this->csrf->allowsOrigin($origin)) {
             throw new HttpException(403, 'orillacart_foreign_origin', 'This request came from another site.');
         }
 

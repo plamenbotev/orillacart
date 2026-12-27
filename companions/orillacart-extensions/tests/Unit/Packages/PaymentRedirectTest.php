@@ -67,10 +67,50 @@ final class PaymentRedirectTest extends TestCase
         self::assertSame($https, Payments::isHttps($url));
     }
 
+    public function testAFormGoesToADeclaredHostWithItsFieldsAsTextInTheirOrder(): void
+    {
+        $start = self::post('https://pay.example/form', ['Zeta' => 'a b', 'alpha' => 1, 'Empty' => null]);
+
+        self::assertSame(['https://pay.example/form', 'P1'], [$start->redirectUrl, $start->reference]);
+        self::assertSame(['Zeta' => 'a b', 'alpha' => '1', 'Empty' => ''], $start->fields);
+    }
+
+    /** @return iterable<string, array{string, mixed}> */
+    public static function noForms(): iterable
+    {
+        yield 'a host it did not declare' => ['https://other.example/form', ['a' => '1']];
+        yield 'over http' => ['http://pay.example/form', ['a' => '1']];
+        yield 'no fields' => ['https://pay.example/form', []];
+        yield 'text for fields' => ['https://pay.example/form', 'a=1'];
+        yield 'a list in a field' => ['https://pay.example/form', ['a' => ['1']]];
+        yield 'a name that is markup' => ['https://pay.example/form', ['"><script>' => '1']];
+        yield 'a control character' => ['https://pay.example/form', ['a' => "\x00"]];
+        yield 'too much' => ['https://pay.example/form', ['a' => str_repeat('x', PaymentStart::MOST_BYTES)]];
+        yield 'too many' => ['https://pay.example/form', array_fill(0, PaymentStart::MOST_FIELDS + 1, 'x')];
+    }
+
+    #[DataProvider('noForms')]
+    public function testAnyOtherFormIsAnError(string $url, mixed $fields): void
+    {
+        $this->expectException(ScriptError::class);
+        self::post($url, $fields);
+    }
+
+    private static function post(string $url, mixed $fields): PaymentStart
+    {
+        return self::start('payment.post', [$url, $fields, 'P1']);
+    }
+
     private static function redirect(string $url): PaymentStart
     {
+        return self::start('payment.redirect', [$url, 'P1']);
+    }
+
+    /** @param list<mixed> $arguments */
+    private static function start(string $function, array $arguments): PaymentStart
+    {
         $context = new Context(HostCatalog::of(new PaymentFunctions()->functions()), new Budget(), new Grant('pay', ['http'], ['pay.example']));
-        $start = $context->call('payment.redirect', [$url, 'P1']);
+        $start = $context->call($function, $arguments);
         self::assertInstanceOf(PaymentStart::class, $start);
 
         return $start;

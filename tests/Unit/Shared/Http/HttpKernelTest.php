@@ -167,6 +167,16 @@ final class HttpKernelTest extends TestCase
         self::assertSame(200, $this->kernel()->handle($request)->getStatusCode(), 'no Origin: as before');
     }
 
+    public function testAPaymentProvidersPageMayPostTheCustomerBack(): void
+    {
+        foreach ([[true, 200], [false, 403]] as [$anyOrigin, $status]) {
+            $route = new RouteDefinition(RecordingAction::class, '/back', ['POST'], Route::PUBLIC, Route::REST_NONCE, signed: true, changes: false, anyOrigin: $anyOrigin);
+            $request = new ServerRequest('POST', '/wp-json/orillacart/v1/back')->withAttribute(RouteDefinition::ATTRIBUTE, $route)->withHeader('Origin', 'https://pay.example');
+
+            self::assertSame($status, $this->kernel()->handle($request)->getStatusCode());
+        }
+    }
+
     public function testRequestsWithoutCookiesNeedNoNonce(): void
     {
         $this->csrf->required = false;

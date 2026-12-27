@@ -40,6 +40,10 @@ final class RouteSecurityGateTest extends TestCase
         // address may register 20 an hour; public clients prove themselves with PKCE at the token endpoint.
         'POST /oauth/register',
         'POST /oauth/token',
+        // A payment provider's page posting the customer back: it changes nothing, and sends them on to the address
+        // whose signature is checked as they open it.
+        'POST /payments/{gateway}/cancel',
+        'POST /payments/{gateway}/return',
         'POST /payments/{gateway}/webhook',
         // Shoppers' agents (UCP, design 75), server to server: they act for no one (a session is its own cart,
         // never the caller's cookies' or account's), every change names an idempotency key and is counted.
@@ -131,6 +135,9 @@ final class RouteSecurityGateTest extends TestCase
         'GET /session',
         'GET /payments/{gateway}/return',
         'GET /payments/{gateway}/cancel',
+        // A provider's page that posts the customer back: only sent on to the two above.
+        'POST /payments/{gateway}/return',
+        'POST /payments/{gateway}/cancel',
         // Where the MCP endpoint's OAuth server is, and what it offers: addresses, nothing of the shop's.
         'GET /oauth/protected-resource',
         'GET /oauth/.well-known/oauth-authorization-server',
@@ -250,6 +257,8 @@ final class RouteSecurityGateTest extends TestCase
     private const array LIMITED_BY_THE_ACTION = [
         'POST /oauth/register',
         'POST /oauth/token',
+        'POST /payments/{gateway}/cancel',
+        'POST /payments/{gateway}/return',
         'POST /payments/{gateway}/webhook',
         'POST /ucp/carts',
         'POST /ucp/carts/{id}/cancel',

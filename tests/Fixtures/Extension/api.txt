@@ -1,4 +1,4 @@
-version 57
+version 58
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -866,6 +866,8 @@ OrillaCart\Extension\Order\ShippingChoice::$total: string readonly
 OrillaCart\Extension\Order\ShippingChoice::__construct(string $id, string $carrier, string $name, string $price, string $tax, string $total, bool $toPickupPoint = optional): mixed
 OrillaCart\Extension\Parts is final class
 OrillaCart\Extension\Parts::all(): array static
+OrillaCart\Extension\Payment\AnswersNotifications is interface extends OrillaCart\Extension\Payment\HandlesNotifications
+OrillaCart\Extension\Payment\AnswersNotifications::notificationAnswer(): ?string
 OrillaCart\Extension\Payment\ChecksPayments is interface extends OrillaCart\Extension\Payment\PaymentGateway
 OrillaCart\Extension\Payment\ChecksPayments::check(string $reference, ?string $transactionId, OrillaCart\Extension\Settings $settings): OrillaCart\Extension\Payment\PaymentOutcome
 OrillaCart\Extension\Payment\ChecksRefunds is interface extends OrillaCart\Extension\Payment\RefundsPayments
@@ -964,9 +966,13 @@ OrillaCart\Extension\Payment\PaymentSession::$returnUrl: string readonly
 OrillaCart\Extension\Payment\PaymentSession::$shipTo: ?OrillaCart\Extension\Payment\PaymentAddress readonly
 OrillaCart\Extension\Payment\PaymentSession::__construct(int $paymentId, int $orderNumber, string $amount, string $currency, string $returnUrl, string $cancelUrl, string $notificationUrl = optional, array $items = optional, ?OrillaCart\Extension\Payment\PaymentBreakdown $breakdown = optional, ?OrillaCart\Extension\Payment\PaymentAddress $shipTo = optional, ?string $email = optional, ?DateTimeImmutable $payBy = optional, ?string $includedTax = optional): mixed
 OrillaCart\Extension\Payment\PaymentStart is final readonly class
+OrillaCart\Extension\Payment\PaymentStart::$fields: ?array readonly
 OrillaCart\Extension\Payment\PaymentStart::$redirectUrl: ?string readonly
 OrillaCart\Extension\Payment\PaymentStart::$reference: ?string readonly
+OrillaCart\Extension\Payment\PaymentStart::MOST_BYTES const = 65536
+OrillaCart\Extension\Payment\PaymentStart::MOST_FIELDS const = 300
 OrillaCart\Extension\Payment\PaymentStart::offline(): OrillaCart\Extension\Payment\PaymentStart static
+OrillaCart\Extension\Payment\PaymentStart::post(string $url, array $fields, string $reference): OrillaCart\Extension\Payment\PaymentStart static
 OrillaCart\Extension\Payment\PaymentStart::redirect(string $url, string $reference): OrillaCart\Extension\Payment\PaymentStart static
 OrillaCart\Extension\Payment\RefundRefused is final class extends RuntimeException implements Stringable, Throwable
 OrillaCart\Extension\Payment\RefundRequest is final readonly class

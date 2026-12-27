@@ -97,7 +97,44 @@ final class Values
         }
         $json = json_decode($notification->body, true);
 
-        return ['headers' => RequestHeaders::read($headers, $named), 'body' => $notification->body, 'raw' => $notification->body, 'json' => \is_array($json) ? $json : null, 'query' => $notification->query];
+        return ['headers' => RequestHeaders::read($headers, $named), 'body' => $notification->body, 'raw' => $notification->body, 'json' => \is_array($json) ? $json : null, 'form' => self::form($notification), 'query' => $notification->query];
+    }
+
+    /** The most fields read of a form a provider sends. */
+    private const int MOST_FORM_FIELDS = 1000;
+
+    /**
+     * The fields of a notification sent as a form, in the order sent and named as sent: a signature is made over
+     * them so, and PHP's own reading renames some and keeps one of two alike. Null when it is no form, a field comes
+     * twice (which of the two was signed is not known), or there are too many.
+     *
+     * @return array<array-key, string>|null
+     */
+    private static function form(Notification $notification): ?array
+    {
+        $type = strtolower(trim(explode(';', $notification->header('content-type'))[0]));
+        if ($type !== 'application/x-www-form-urlencoded' || $notification->body === '') {
+            return null;
+        }
+        $pairs = explode('&', $notification->body, self::MOST_FORM_FIELDS + 2);
+        if (\count($pairs) > self::MOST_FORM_FIELDS) {
+            return null;
+        }
+        $fields = [];
+        foreach ($pairs as $pair) {
+            if ($pair === '') {
+                continue;
+            }
+            [$name, $value] = explode('=', $pair, 2) + [1 => ''];
+            $name = urldecode($name);
+            $value = urldecode($value);
+            if (\array_key_exists($name, $fields) || !mb_check_encoding($name, 'UTF-8') || !mb_check_encoding($value, 'UTF-8')) {
+                return null;
+            }
+            $fields[$name] = $value;
+        }
+
+        return $fields;
     }
 
     /** @return array<string, mixed> */

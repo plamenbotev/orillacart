@@ -219,6 +219,7 @@ use OrillaCart\Ordering\Infrastructure\TaggedOrderLookups;
 use OrillaCart\Payment\Application\Gateway\BankTransfer;
 use OrillaCart\Payment\Application\Gateway\CashOnDelivery;
 use OrillaCart\Payment\Application\Gateway\Cheque;
+use OrillaCart\Payment\Application\PaymentForms;
 use OrillaCart\Payment\Application\PaymentUrls;
 use OrillaCart\Payment\Application\PayPal\PayPalApi;
 use OrillaCart\Payment\Application\PayPal\PayPalGateway;
@@ -237,6 +238,7 @@ use OrillaCart\Payment\Infrastructure\Doctrine\DoctrineRefundRepository;
 use OrillaCart\Payment\Infrastructure\PayPal\WordPressPayPalApi;
 use OrillaCart\Payment\Infrastructure\Stripe\WordPressStripeApi;
 use OrillaCart\Payment\Infrastructure\WordPress\RestPaymentUrls;
+use OrillaCart\Payment\Infrastructure\WordPress\TransientPaymentForms;
 use OrillaCart\Platform\Doctrine\DatabaseConfig;
 use OrillaCart\Platform\Doctrine\DatabaseMigrator;
 use OrillaCart\Platform\Doctrine\DoctrineKeptClaims;
@@ -527,6 +529,7 @@ return static function (ContainerConfigurator $container): void {
     // Which Stripe account each secret key is of, asked once per key (PLAN 1125).
     $services->alias(\OrillaCart\Payment\Application\Stripe\StripeAccounts::class, \OrillaCart\Payment\Infrastructure\Stripe\WordPressStripeAccounts::class);
     $services->alias(PaymentUrls::class, RestPaymentUrls::class);
+    $services->alias(PaymentForms::class, TransientPaymentForms::class);
 
     // Known only at runtime: set by the Kernel after the container is built.
     $services->set(PluginContext::class)->synthetic();

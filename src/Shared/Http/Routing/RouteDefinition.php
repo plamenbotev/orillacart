@@ -47,6 +47,8 @@ final readonly class RouteDefinition
         public bool $keys = true,
         /** The right for the safe methods of a route that also changes; null: the capability, for every method. */
         public ?string $looking = null,
+        /** Whether another site's page may post here with the visitor's cookies. */
+        public bool $anyOrigin = false,
     ) {
         if (!str_starts_with($path, '/')) {
             throw new \InvalidArgumentException(\sprintf('Route path "%s" of %s must start with "/".', $path, $action));
@@ -75,6 +77,9 @@ final readonly class RouteDefinition
         if ($signed && $capability !== Route::PUBLIC) {
             throw new \InvalidArgumentException(\sprintf('Route %s of %s is signed, so it must be public.', $path, $action));
         }
+        if ($anyOrigin && (!$signed || $changes)) {
+            throw new \InvalidArgumentException(\sprintf('Route %s of %s takes posts from any site, so it must be signed and change nothing.', $path, $action));
+        }
         foreach (array_keys($requirements) as $name) {
             if (!str_contains($path, '{' . $name . '}')) {
                 throw new \InvalidArgumentException(\sprintf('Route %s of %s has a requirement for unknown placeholder "%s".', $path, $action, $name));
@@ -89,7 +94,7 @@ final readonly class RouteDefinition
      */
     public static function fromAttribute(string $action, Route $route, ?bool $keys = null): self
     {
-        return new self($action, $route->path, $route->methods, $route->capability, $route->nonce, $route->requirements, $route->signed, $route->guard, $route->changes, $route->keys ?? $keys ?? true, $route->looking);
+        return new self($action, $route->path, $route->methods, $route->capability, $route->nonce, $route->requirements, $route->signed, $route->guard, $route->changes, $route->keys ?? $keys ?? true, $route->looking, $route->anyOrigin);
     }
 
     /**
@@ -153,7 +158,7 @@ final readonly class RouteDefinition
     }
 
     /**
-     * @return array{action: string, path: string, methods: list<string>, capability: string, nonce: string, requirements: array<string, string>, signed: bool, guard: ?string, changes: bool, keys: bool, looking?: ?string}
+     * @return array{action: string, path: string, methods: list<string>, capability: string, nonce: string, requirements: array<string, string>, signed: bool, guard: ?string, changes: bool, keys: bool, looking?: ?string, anyOrigin?: bool}
      */
     public function toArray(): array
     {
@@ -169,14 +174,15 @@ final readonly class RouteDefinition
             'changes' => $this->changes,
             'keys' => $this->keys,
             'looking' => $this->looking,
+            'anyOrigin' => $this->anyOrigin,
         ];
     }
 
     /**
-     * @param array{action: string, path: string, methods: list<string>, capability: string, nonce: string, requirements: array<string, string>, signed: bool, guard: ?string, changes: bool, keys: bool, looking?: ?string} $data
+     * @param array{action: string, path: string, methods: list<string>, capability: string, nonce: string, requirements: array<string, string>, signed: bool, guard: ?string, changes: bool, keys: bool, looking?: ?string, anyOrigin?: bool} $data
      */
     public static function fromArray(array $data): self
     {
-        return new self($data['action'], $data['path'], $data['methods'], $data['capability'], $data['nonce'], $data['requirements'], $data['signed'], $data['guard'], $data['changes'], $data['keys'], $data['looking'] ?? null);
+        return new self($data['action'], $data['path'], $data['methods'], $data['capability'], $data['nonce'], $data['requirements'], $data['signed'], $data['guard'], $data['changes'], $data['keys'], $data['looking'] ?? null, $data['anyOrigin'] ?? false);
     }
 }

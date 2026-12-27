@@ -124,7 +124,7 @@ page's filters then cost the shop once per choice, not once per visitor.
 ## Declarations
 - `extension "id" { name, version, language, description, needs: { orders: read, customers: [read, create], products: [read, write], email: send, http: ["host"], assets: serve } }`: what the extension is and what it asks for; language is the version of the script language it was written for (1): a shop that reads an older one refuses it
 - `settings { key: text|secret|boolean|number|choice { label, required, help, of } }`: the settings a manager fills in; read with settings.get(key)
-- `payment_gateway "id" { name; headers: ["x-acme-signature"]; settings {…}; fn start(session, settings); fn not_ready(settings, currency, decimals); fn reference(back); fn returned(reference, back, settings); fn notified(notification, settings); fn check(reference, transaction_id, settings); fn refund(request, settings) }`: a payment provider
+- `payment_gateway "id" { name; headers: ["x-acme-signature"]; answers: "OK"; settings {…}; fn start(session, settings); fn not_ready(settings, currency, decimals); fn reference(back); fn returned(reference, back, settings); fn notified(notification, settings); fn check(reference, transaction_id, settings); fn refund(request, settings) }`: a payment provider
 - `shipping_method "id" { name; settings {…}; fn quote(shipment, settings); fn is_ready(settings); fn pickup_points(query, settings); fn create_shipment(request, settings); fn label(number, settings); fn cancel_shipment(number, settings); fn track(number, settings) }`: a shipping provider
 - `cart_rule "id" { fn check(cart) }`: refusals of a cart, with cart.refuse() and cart.refuse_line()
 - `order_fee "id" { fn fee(query) }`: a fee on the order, with fee.of()
@@ -214,7 +214,9 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 - crypto.hash("sha256", data, "hex"?): the digest of the data (sha256, sha384, sha512, or sha1 and md5 where a provider signs with them), written as hex or base64
 - crypto.hmac("sha256", data, key, "hex"?): the HMAC of the data with the key (sha256, sha384 or sha512), written as hex or base64
 - crypto.random(bytes?, "hex"?): that many random bytes (16 when not said, at most 256), written as hex or base64: a nonce, a state to check on return
+- crypto.sign("rsa-sha256", data, private_key, "base64"?): the signature of the data with an RSA private key in PEM (rsa-sha256, rsa-sha384 or rsa-sha512; PKCS #1 v1.5), written as base64 or hex
 - crypto.uuid(): a new random UUID (version 4), as a provider's idempotency key takes one
+- crypto.verify("rsa-sha256", data, signature, public_key, "base64"?): whether the signature of the data is the RSA key's, given as a public key or a certificate in PEM; the certificate's dates and issuer are not looked at. What is no signature is false, a key that is none an error
 
 ### fee
 
@@ -285,6 +287,7 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 - payment.held(reference, transaction_id?): the provider holds it for review
 - payment.offline(): the order is placed and paid outside the shop (a transfer)
 - payment.pending(reference): nothing is known yet; the shop asks again later
+- payment.post(url, { field: value, … }, reference): send the customer to a provider that wants a form posted from their browser, over https to a host declared under needs.http; the fields go in the order written, as text; the reference names the payment from then on
 - payment.redirect(url, reference): send the customer to the provider, over https to a host declared under needs.http; the reference names the payment from then on
 - payment.refund_done(reference): the refund is made
 - payment.refund_pending(reference): the provider will refund; the shop checks later

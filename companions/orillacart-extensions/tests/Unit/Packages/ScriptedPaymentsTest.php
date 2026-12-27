@@ -19,26 +19,15 @@ use OrillaCart\Payment\Domain\Payment;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
-use OrillaCart\Tests\Fixtures\Extension\PlainSettingRules;
-use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedPaymentGateway;
-use OrillaCartExtensions\Packages\Application\Adapters\ScriptedRefundingGateway;
 use OrillaCartExtensions\Packages\Application\Host\PaymentFunctions;
-use OrillaCartExtensions\Packages\Application\PackageService;
-use OrillaCartExtensions\Packages\Application\ScriptRunner;
-use OrillaCartExtensions\Packages\Domain\Package;
-use OrillaCartExtensions\Scripting\Application\Compiler;
 use OrillaCartExtensions\Scripting\Application\Context;
 use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
 use OrillaCartExtensions\Scripting\Application\Host\Builtins;
 use OrillaCartExtensions\Scripting\Application\Host\CryptoFunctions;
 use OrillaCartExtensions\Scripting\Application\HostCatalog;
-use OrillaCartExtensions\Scripting\Application\Scripts;
-use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryPackageRepository;
-use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
+use OrillaCartExtensions\Tests\Fixtures\Packages\ScriptedGateway;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\NullLogger;
-use Symfony\Component\Clock\NativeClock;
 
 /** The guide's payment gateway, run as it is written there against a provider and the shop: what authors copy works. */
 final class ScriptedPaymentsTest extends TestCase
@@ -208,21 +197,8 @@ on person_erased nothing
             new HostFunction('http.get', fn(Context $c, mixed $url, mixed $options = []): array => self::answer(200, ['status' => $this->paid, 'transaction' => 'T1', 'amount' => '8.00', 'currency' => 'EUR']), 1, 2, 'x', 'http', HostFunction::HTTP),
             new HostFunction('http.post', fn(Context $c, mixed $url, mixed $options = []): array => $this->post(\is_string($url) ? $url : '', \is_array($options) ? $options : []), 1, 2, 'x', 'http', HostFunction::HTTP),
         ]);
-        $clock = new NativeClock();
-        $packages = new InMemoryPackageRepository();
-        $transactions = new ImmediateTransactions();
-        $scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
-        $service = new PackageService($packages, $scripts, $clock, new NullLogger(), $transactions, settingRules: PlainSettingRules::make());
-        self::assertSame([], $scripts->compile($script, 'payfast')->findings);
-        $package = new Package('payfast', 'PayFast', $clock->now());
-        $package->write('main.ocs', $script, $clock->now());
-        $package->enable(['http', 'payments:take'], ['http', 'payments:take'], $clock->now());
-        $transactions->run(static fn() => $packages->save($package));
-        $loaded = $service->loaded()[0];
-        $declaration = array_find($loaded->manifest->all(), static fn(array $found): bool => $found['kind'] === 'payment_gateway');
-        self::assertNotNull($declaration);
 
-        return new ScriptedRefundingGateway($loaded, $declaration, new ScriptRunner($scripts, $service, new NullLogger(), $transactions, $clock));
+        return ScriptedGateway::of($script, 'payfast', $catalog);
     }
 
     /**
