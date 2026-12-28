@@ -21,6 +21,7 @@ const TYPES: Record< SuggestionKind, string > = {
 	declaration: 'class',
 	option: 'property',
 	slot: 'constant',
+	event: 'constant',
 	tag: 'keyword',
 	variable: 'variable',
 	'own-function': 'function',

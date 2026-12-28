@@ -46,6 +46,8 @@ const reference = {
 	filters: [ 'upper' ],
 	tests: [],
 	keywords: [ 'let' ],
+	events: { person_erased: 'A person is erased.' },
+	addon_events: {},
 	slots: { cart_after: '[]' },
 	templates: { '{{#items}}…{{/items}}': 'a section' },
 };

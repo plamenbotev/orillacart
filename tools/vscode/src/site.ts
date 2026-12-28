@@ -27,6 +27,8 @@ export interface Reference {
 	filters: string[];
 	tests: string[];
 	keywords: string[];
+	events: Record< string, string >;
+	addon_events: Record< string, string >;
 	slots: Record< string, string >;
 	templates: Record< string, string >;
 }

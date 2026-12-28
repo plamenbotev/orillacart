@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Tests\Fixtures\Scripting;
 
+use OrillaCartExtensions\Packages\Application\DeclaredOptions;
 use OrillaCartExtensions\Scripting\Application\ExtensionDeclarations;
 use OrillaCartExtensions\Scripting\Application\ScriptReference;
 use OrillaCartExtensions\Scripting\Domain\Language;
@@ -20,6 +21,7 @@ final class LanguageSurface
 {
     public const string FILE = __DIR__ . '/language.txt';
     public const string EDITORS = __DIR__ . '/../../../../../assets/admin/extensions/editor/declarations.json';
+    public const string OPTIONS = __DIR__ . '/../../../../../assets/admin/extensions/editor/options.json';
     /**
      * The language as version 1 froze it, never rewritten: `language.txt` follows the code, and is as easy to edit
      * or delete as the code is, so what must not break is measured against this. Frozen anew on 2026-12-22, when
@@ -55,6 +57,12 @@ final class LanguageSurface
         ], ExtensionDeclarations::kinds());
 
         return json_encode($kinds, \JSON_PRETTY_PRINT | \JSON_THROW_ON_ERROR) . "\n";
+    }
+
+    /** The types of setting and field with their options, as the editors offer them: options.json, written and held as declarations.json is. */
+    public static function optionsForEditors(): string
+    {
+        return json_encode(DeclaredOptions::all(), \JSON_PRETTY_PRINT | \JSON_THROW_ON_ERROR) . "\n";
     }
 
     /**

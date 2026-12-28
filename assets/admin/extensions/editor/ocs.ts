@@ -1,6 +1,7 @@
 import { StreamLanguage, type StringStream } from '@codemirror/language';
 
 import declarations from './declarations.json';
+import options from './options.json';
 
 /**
  * Highlighting for the shop's script language (`.ocs`): a stream tokenizer, since the grammar is line-based and
@@ -38,6 +39,20 @@ export const DECLARATIONS: Record<
 	string,
 	{ options: string[]; blocks: string[]; functions: string[] }
 > = declarations;
+
+/** The types of a setting or a field, each with what it may say of itself. */
+export type Types = Record< string, string[] >;
+
+/** By where they are declared; bin/script-docs writes the list. */
+export const TYPES: {
+	settings: Types;
+	/** A site_block's settings. */
+	block: Types;
+	/** An object's fields. */
+	object: Types;
+	/** The fields on each of the shop's records. */
+	fields: Record< string, Types >;
+} = options;
 
 const FAILURES = [ 'unavailable', 'refused', 'error' ];
 const ATOMS = [ 'true', 'false', 'null' ];

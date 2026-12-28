@@ -52,6 +52,7 @@ const KINDS: Record< SuggestionKind, CompletionItemKind > = {
 	declaration: CompletionItemKind.Class,
 	option: CompletionItemKind.Property,
 	slot: CompletionItemKind.Constant,
+	event: CompletionItemKind.Event,
 	tag: CompletionItemKind.Snippet,
 	variable: CompletionItemKind.Variable,
 	'own-function': CompletionItemKind.Method,

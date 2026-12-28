@@ -1,5 +1,5 @@
 import type { Reference } from '../api';
-import { DECLARATIONS, KEYWORDS } from './ocs';
+import { DECLARATIONS, KEYWORDS, TYPES, type Types } from './ocs';
 
 /**
  * What to offer while writing a script, from the site's reference (host functions with arity, summary and
@@ -23,6 +23,7 @@ export type SuggestionKind =
 	| 'declaration'
 	| 'option'
 	| 'slot'
+	| 'event'
 	| 'tag'
 	| 'variable'
 	| 'own-function';
@@ -181,6 +182,194 @@ function optionsAt(
 		: null;
 }
 
+const option = (
+	label: string,
+	insert: string,
+	detail: string
+): Suggestion => ( { label, kind: 'option', detail, insert } );
+
+/**
+ * The blocks open at the end of a script, each by what is written before its brace; null inside a list or a call.
+ *
+ * @param code The script, without its texts and comments.
+ */
+function openBlocks( code: string ): { heads: string[]; tail: string } | null {
+	const open: { mark: string; head: string }[] = [];
+	let from = 0;
+	for ( const { 0: mark, index } of code.matchAll( /[{}()[\],;\n]/g ) ) {
+		if ( '{(['.includes( mark ) ) {
+			open.push( { mark, head: code.slice( from, index ).trim() } );
+		} else if ( '})]'.includes( mark ) ) {
+			open.pop();
+		}
+		from = index + 1;
+	}
+	return open.every( ( { mark } ) => mark === '{' )
+		? { heads: open.map( ( { head } ) => head ), tail: code.slice( from ) }
+		: null;
+}
+
+/**
+ * The types that may be declared in the blocks the cursor is in, and the blocks further in than where they are named.
+ *
+ * @param heads The blocks open there.
+ */
+function typesAt( heads: string[] ): { types: Types; within: string[] } | null {
+	const [ first = '', second = '' ] = heads;
+	const kind = /^[a-z_]*/.exec( first )?.[ 0 ] ?? '';
+	if ( first === 'settings' ) {
+		return { types: TYPES.settings, within: heads.slice( 1 ) };
+	}
+	const owner = /^fields\s+on\s+([a-z]+)$/.exec( first )?.[ 1 ];
+	if ( owner !== undefined && Object.hasOwn( TYPES.fields, owner ) ) {
+		return { types: TYPES.fields[ owner ] ?? {}, within: heads.slice( 1 ) };
+	}
+	const own = Object.hasOwn( DECLARATIONS, kind )
+		? DECLARATIONS[ kind ]
+		: undefined;
+	const within = heads.slice( 2 );
+	if ( second === 'settings' && own?.blocks.includes( second ) ) {
+		return { types: TYPES.settings, within };
+	}
+	if ( kind === 'site_block' && /^settings\s*:$/.test( second ) ) {
+		return { types: TYPES.block, within };
+	}
+	return kind === 'object' && /^fields\s*:$/.test( second )
+		? { types: TYPES.object, within }
+		: null;
+}
+
+/**
+ * Where settings or fields are declared: their types after a name, and what one may say of itself in its braces.
+ * Nothing where the name goes, which is the writer's; null anywhere else.
+ *
+ * @param upTo     The buffer up to the word being typed.
+ * @param typed    The word.
+ * @param explicit Whether the writer asked.
+ */
+function suggestDeclared(
+	upTo: string,
+	typed: string,
+	explicit: boolean
+): Suggestions | null {
+	const replace = typed.length;
+	const line = upTo.slice( upTo.lastIndexOf( '\n' ) + 1 );
+	if ( /^fields\s+$/.test( line ) ) {
+		return { replace, items: [ { label: 'on', kind: 'keyword' } ] };
+	}
+	if ( /^fields\s+on\s+$/.test( line ) ) {
+		return {
+			replace,
+			items: Object.keys( TYPES.fields ).map( ( label ) =>
+				option( label, `${ label } {`, 'fields' )
+			),
+		};
+	}
+	const code = upTo.replace( QUOTED, '' );
+	const start = [ ...code.matchAll( /^[a-z_]+\b(?!\s*:)/gm ) ].at(
+		-1
+	)?.index;
+	// A quote left open: the cursor is in a text.
+	if ( start === undefined || /["']/.test( code.slice( start ) ) ) {
+		return null;
+	}
+	const open = openBlocks( code.slice( start ) );
+	const place = open && typesAt( open.heads );
+	if ( ! place ) {
+		return null;
+	}
+	let { types } = place;
+	let within = [ ...place.within ];
+	// The items of a block's list have fields of their own, none a list.
+	while ( /:\s*list$/.test( within[ 0 ] ?? '' ) && within.length > 1 ) {
+		if ( ! types.list?.includes( 'fields' ) || within[ 1 ] !== 'fields:' ) {
+			return null;
+		}
+		const { list, ...others } = types;
+		types = others;
+		within = within.slice( 2 );
+	}
+	const tail = open.tail.trim();
+	if ( within.length === 0 ) {
+		if ( tail === '' ) {
+			return { replace, items: [] };
+		}
+		return /^[a-z][a-z0-9_]*\s*:$/.test( tail )
+			? {
+					replace,
+					items: Object.keys( types ).map( ( label ) => ( {
+						label,
+						kind: 'keyword',
+						detail: 'type',
+					} ) ),
+				}
+			: null;
+	}
+	const type = /:\s*([a-z_]+)$/.exec( within[ 0 ] ?? '' )?.[ 1 ] ?? '';
+	if (
+		within.length > 1 ||
+		tail !== '' ||
+		! Object.hasOwn( types, type ) ||
+		( typed === '' && ! explicit )
+	) {
+		return null;
+	}
+	return {
+		replace,
+		items: ( types[ type ] ?? [] ).map( ( name ) =>
+			option( name, `${ name }: `, type )
+		),
+	};
+}
+
+/** The event an extension that keeps nothing of people answers with a word in place of a handler. */
+const ERASED = 'person_erased';
+
+/**
+ * What follows `on`: an event, and after it its handler.
+ *
+ * @param reference The site's reference.
+ * @param before    The line up to the cursor.
+ */
+function suggestEvent(
+	reference: Reference,
+	before: string
+): Suggestions | null {
+	const event = /^\s*on\s+([a-z0-9_]*)$/.exec( before );
+	if ( event ) {
+		return {
+			replace: event[ 1 ]?.length ?? 0,
+			items: Object.entries( {
+				...reference.events,
+				...reference.addon_events,
+			} ).map( ( [ label, info ] ) => ( {
+				label,
+				kind: 'event',
+				info,
+			} ) ),
+		};
+	}
+	const handler = /^\s*on\s+([a-z0-9_]+)\s+([a-z]*)$/.exec( before );
+	if ( ! handler ) {
+		return null;
+	}
+	return {
+		replace: handler[ 2 ]?.length ?? 0,
+		items: [
+			...( handler[ 1 ] === ERASED
+				? [
+						{
+							label: 'nothing',
+							kind: 'keyword' as const,
+							info: 'The extension keeps nothing of people, so there is nothing to forget.',
+						},
+					]
+				: [] ),
+			{ label: 'fn(event)', kind: 'keyword', insert: 'fn(event) {' },
+		],
+	};
+}
+
 /**
  * The suggestions at a cursor.
  *
@@ -204,6 +393,10 @@ export function suggest(
 				( [ label, info ] ) => ( { label, kind: 'slot', info } )
 			),
 		};
+	}
+	const event = suggestEvent( reference, before );
+	if ( event ) {
+		return event;
 	}
 	const filter = /\|\s*([A-Za-z_][A-Za-z0-9_]*)?$/.exec( before );
 	if ( filter ) {
@@ -229,21 +422,21 @@ export function suggest(
 	}
 	const word = /([A-Za-z_][A-Za-z0-9_.]*)$/.exec( before );
 	const typed = word?.[ 1 ] ?? '';
+	const written = upTo.slice( 0, upTo.length - typed.length );
+	const names = suggestDeclared( written, typed, explicit );
+	if ( names ) {
+		return names;
+	}
 	if ( typed === '' && ! explicit ) {
 		return null;
 	}
-	const within = optionsAt( upTo.slice( 0, upTo.length - typed.length ) );
+	const within = optionsAt( written );
 	const own = within ? DECLARATIONS[ within.kind ] : undefined;
 	if (
 		within &&
 		own &&
 		own.options.length + own.blocks.length + own.functions.length > 0
 	) {
-		const option = (
-			label: string,
-			insert: string,
-			detail: string
-		): Suggestion => ( { label, kind: 'option', detail, insert } );
 		return {
 			replace: typed.length,
 			items: [

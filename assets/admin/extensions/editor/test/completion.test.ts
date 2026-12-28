@@ -48,6 +48,11 @@ const reference: Reference = {
 	filters: [ 'upper', 'lower' ],
 	tests: [ 'defined', 'empty' ],
 	keywords: [ 'let', 'fn', 'return' ],
+	events: {
+		order_paid: 'the money came',
+		person_erased: 'a person is erased',
+	},
+	addon_events: { addon_points_earned: "an add-on's" },
 	slots: { cart_after: '[]', product_after_details: '[product id]' },
 	templates: {
 		'{{ name }}, {{ order.total }}': 'a value',
@@ -152,6 +157,108 @@ describe( 'declarations', () => {
 			expect.arrayContaining( [ 'admin_page', 'site_block', 'pattern' ] )
 		);
 		expect( complete( 't' ) ).not.toContain( 'template_data' );
+	} );
+
+	it( 'offers the events after on, and what may follow one', () => {
+		const events = [ 'order_paid', 'person_erased', 'addon_points_earned' ];
+		expect( complete( 'on ' ) ).toEqual( events );
+		expect( complete( 'let a = 1\non pers' ) ).toEqual( events );
+		expect( complete( 'on addon_po' ) ).toEqual( events );
+		expect( complete( 'on order_paid ' ) ).toEqual( [ 'fn(event)' ] );
+		// Alone it may say that nothing is kept.
+		for ( const text of [ 'on person_erased ', 'on person_erased no' ] ) {
+			expect( complete( text ) ).toEqual( [ 'nothing', 'fn(event)' ] );
+		}
+		expect( complete( 'on person_erased fn(event) { r' ) ).toContain(
+			'return'
+		);
+		expect( complete( 'let on = pers' ) ).not.toContain( 'person_erased' );
+	} );
+
+	it( 'offers what fields stand on', () => {
+		expect( complete( 'fields ' ) ).toEqual( [ 'on' ] );
+		expect( complete( 'fields o' ) ).toEqual( [ 'on' ] );
+		for ( const text of [ 'fields on ', 'fields on o' ] ) {
+			expect( complete( text ) ).toEqual( [
+				'product',
+				'order',
+				'customer',
+			] );
+		}
+	} );
+
+	it( 'offers the types where settings and fields are declared, and nothing for their names', () => {
+		const setting = [ 'text', 'secret', 'boolean', 'number', 'choice' ];
+		for ( const [ block, types ] of [
+			[ 'settings {\n  ', setting ],
+			[ 'settings {\nkey: text\n', setting ],
+			[ 'payment_gateway "a" {\n  name: "A"\n  settings {\n  ', setting ],
+			[ 'object "a" {\n  fields: { ', [ 'text', 'money', 'datetime' ] ],
+			[ 'fields on order {\n  ', [ 'text', 'money', 'customer' ] ],
+			[ 'site_block "a" {\n  settings: { ', [ 'text', 'image', 'list' ] ],
+			[
+				'site_block "a" {\n  settings: { slides: list { label: "S", fields: { ',
+				[ 'text', 'image' ],
+			],
+		] as Array< [ string, string[] ] > ) {
+			expect( complete( `${ block }g` ) ).toEqual( [] );
+			expect( complete( `${ block }gift: ` ) ).toEqual(
+				expect.arrayContaining( types )
+			);
+			expect(
+				complete( `${ block }a: text { label: "A, {" }, b: t` )
+			).toEqual( expect.arrayContaining( types ) );
+			expect( complete( `${ block }gift: t` ) ).not.toContain( 'let' );
+		}
+		expect( complete( 'site_block "a" { settings: { a: t' ) ).not.toContain(
+			'secret'
+		);
+		expect(
+			complete( 'site_block "a" { settings: { a: list { fields: { b: t' )
+		).not.toContain( 'list' );
+	} );
+
+	it( 'offers what a type may say of itself, in its own braces', () => {
+		expect( complete( 'fields on order {\n  gift: text { l' ) ).toEqual( [
+			'label',
+			'help',
+			'required',
+			'default',
+			'longest',
+			'readonly',
+			'column',
+		] );
+		expect(
+			complete( 'fields on product { a: choice { label: "A", o' )
+		).toEqual( expect.arrayContaining( [ 'of', 'filter' ] ) );
+		expect( complete( 'fields on product { a: map { f' ) ).not.toContain(
+			'filter'
+		);
+		expect( complete( 'object "a" { fields: { b: text { r' ) ).toEqual( [
+			'required',
+			'default',
+			'longest',
+		] );
+		expect( complete( 'settings {\n  key: secret { g' ) ).toContain(
+			'goes_with'
+		);
+		expect( complete( 'settings {\n  key: text { ' ) ).toBeNull();
+		expect( complete( 'settings {\n  key: text { ', true ) ).toContain(
+			'label'
+		);
+	} );
+
+	it( 'leaves the values, the texts and the code around them alone', () => {
+		for ( const elsewhere of [
+			'fields on order { a: boolean { default: t',
+			'fields on order { a: text { label: "Gift, w',
+			'fields on order { a: choice { of: ["b", c',
+			'fields on order { a: text }\nfn f() {\n  l',
+			'test "a" { settings: { a: t',
+			'payment_gateway "a" {\n  settings { a: text }\n  fn start(session, settings) {\n  l',
+		] ) {
+			expect( complete( elsewhere ) ).toContain( 'let' );
+		}
 	} );
 
 	it( 'offers the slots by name', () => {

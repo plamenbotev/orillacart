@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCartExtensions\Packages\Application\Dto;
 
 use OrillaCart\Extension\Setting;
+use OrillaCartExtensions\Packages\Application\DeclaredOptions;
 use OrillaCartExtensions\Packages\Application\KeptOfPeople;
 use OrillaCartExtensions\Scripting\Application\Program;
 use OrillaCartExtensions\Scripting\Application\RequestHeaders;
@@ -122,7 +123,7 @@ final readonly class PackageManifest
                 continue;
             }
             $type = $spec['$spec'];
-            if (!\in_array($type, [Setting::TEXT, Setting::SECRET, Setting::BOOLEAN, Setting::NUMBER, Setting::CHOICE, ...Setting::BLOCK_TYPES], true)) {
+            if (!\in_array($type, [...DeclaredOptions::SETTINGS, ...Setting::BLOCK_TYPES], true)) {
                 continue;
             }
             // A list's items (API 28): `slides: list { fields: { title: text, picture: image } }`; none a list.

@@ -205,6 +205,10 @@ export interface Reference {
 	filters: string[];
 	tests: string[];
 	keywords: string[];
+	/** Each of the shop's events, and what it hands `on`. */
+	events: Record< string, string >;
+	/** Those the shop's add-ons declare. */
+	addon_events: Record< string, string >;
 	/** Each slot, and what the page passes it. */
 	slots: Record< string, string >;
 	/** The tags a template may hold, and what each prints. */

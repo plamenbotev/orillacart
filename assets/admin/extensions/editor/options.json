@@ -1,0 +1,483 @@
+{
+    "settings": {
+        "text": [
+            "label",
+            "required",
+            "help"
+        ],
+        "secret": [
+            "label",
+            "required",
+            "help",
+            "goes_with"
+        ],
+        "boolean": [
+            "label",
+            "required",
+            "help"
+        ],
+        "number": [
+            "label",
+            "required",
+            "help"
+        ],
+        "choice": [
+            "label",
+            "required",
+            "help",
+            "of"
+        ]
+    },
+    "block": {
+        "text": [
+            "label",
+            "required",
+            "help"
+        ],
+        "boolean": [
+            "label",
+            "required",
+            "help"
+        ],
+        "number": [
+            "label",
+            "required",
+            "help"
+        ],
+        "choice": [
+            "label",
+            "required",
+            "help",
+            "of"
+        ],
+        "image": [
+            "label",
+            "required",
+            "help"
+        ],
+        "link": [
+            "label",
+            "required",
+            "help"
+        ],
+        "color": [
+            "label",
+            "required",
+            "help"
+        ],
+        "product": [
+            "label",
+            "required",
+            "help"
+        ],
+        "category": [
+            "label",
+            "required",
+            "help"
+        ],
+        "rich_text": [
+            "label",
+            "required",
+            "help"
+        ],
+        "list": [
+            "label",
+            "required",
+            "help",
+            "fields"
+        ]
+    },
+    "object": {
+        "text": [
+            "required",
+            "default",
+            "longest"
+        ],
+        "number": [
+            "required",
+            "default"
+        ],
+        "money": [
+            "required",
+            "default"
+        ],
+        "boolean": [
+            "required",
+            "default"
+        ],
+        "date": [
+            "required",
+            "default"
+        ],
+        "datetime": [
+            "required",
+            "default"
+        ],
+        "choice": [
+            "required",
+            "default",
+            "of"
+        ],
+        "list": [
+            "required",
+            "default"
+        ],
+        "map": [
+            "required",
+            "default"
+        ],
+        "product": [
+            "required",
+            "default"
+        ],
+        "order": [
+            "required",
+            "default"
+        ],
+        "customer": [
+            "required",
+            "default"
+        ],
+        "object": [
+            "required",
+            "default"
+        ]
+    },
+    "fields": {
+        "product": {
+            "text": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "longest",
+                "readonly",
+                "column",
+                "filter"
+            ],
+            "number": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column",
+                "filter"
+            ],
+            "money": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column",
+                "filter"
+            ],
+            "boolean": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column",
+                "filter"
+            ],
+            "date": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column",
+                "filter"
+            ],
+            "datetime": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column"
+            ],
+            "choice": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "of",
+                "readonly",
+                "column",
+                "filter"
+            ],
+            "list": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column",
+                "filter"
+            ],
+            "map": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column"
+            ],
+            "product": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column",
+                "filter"
+            ],
+            "order": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column",
+                "filter"
+            ],
+            "customer": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column",
+                "filter"
+            ],
+            "object": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column",
+                "filter"
+            ]
+        },
+        "order": {
+            "text": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "longest",
+                "readonly",
+                "column"
+            ],
+            "number": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column"
+            ],
+            "money": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column"
+            ],
+            "boolean": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column"
+            ],
+            "date": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column"
+            ],
+            "datetime": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column"
+            ],
+            "choice": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "of",
+                "readonly",
+                "column"
+            ],
+            "list": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column"
+            ],
+            "map": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column"
+            ],
+            "product": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column"
+            ],
+            "order": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column"
+            ],
+            "customer": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column"
+            ],
+            "object": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column"
+            ]
+        },
+        "customer": {
+            "text": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "longest",
+                "readonly",
+                "column"
+            ],
+            "number": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column"
+            ],
+            "money": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column"
+            ],
+            "boolean": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column"
+            ],
+            "date": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column"
+            ],
+            "datetime": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column"
+            ],
+            "choice": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "of",
+                "readonly",
+                "column"
+            ],
+            "list": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column"
+            ],
+            "map": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column"
+            ],
+            "product": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column"
+            ],
+            "order": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column"
+            ],
+            "customer": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column"
+            ],
+            "object": [
+                "label",
+                "help",
+                "required",
+                "default",
+                "readonly",
+                "column"
+            ]
+        }
+    }
+}
