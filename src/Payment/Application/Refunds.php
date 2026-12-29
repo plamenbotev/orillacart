@@ -217,20 +217,7 @@ final readonly class Refunds
                 throw $why;
             }
             $this->refuseWhileOneWaits($payment->orderId());
-            $refund = new Refund(
-                $payment->orderId(),
-                $payment->id(),
-                $payment->gateway(),
-                RefundMethod::Provider,
-                $this->leftOf($payment),
-                $payment->currency(),
-                [],
-                false,
-                false,
-                'A second payment of the order, given back.',
-                $userId,
-                $this->clock->now(),
-            );
+            $refund = Refund::ofPayment($payment, $this->leftOf($payment), RefundMethod::Provider, 'A second payment of the order, given back.', $userId, $this->clock->now());
             // Saved before the provider is asked: an answer lost on the way leaves it pending, never forgotten.
             $this->refunds->save($refund);
             $this->named($refund);
@@ -356,20 +343,7 @@ final readonly class Refunds
                     return;
                 }
             }
-            $refund = new Refund(
-                $payment->orderId(),
-                $payment->id(),
-                $payment->gateway(),
-                RefundMethod::Provider,
-                $payment->amount(),
-                $payment->currency(),
-                [],
-                false,
-                false,
-                \sprintf('The order was closed when the money came, and could not be opened again: %s.', $why ?? 'its items were no longer in stock, or what it gave back on closing was used since'),
-                null,
-                $this->clock->now(),
-            );
+            $refund = Refund::ofPayment($payment, $payment->amount(), RefundMethod::Provider, \sprintf('The order was closed when the money came, and could not be opened again: %s.', $why ?? 'its items were no longer in stock, or what it gave back on closing was used since'), null, $this->clock->now());
             $this->refunds->save($refund);
             $this->named($refund);
         });
@@ -468,7 +442,7 @@ final readonly class Refunds
 
             return;
         }
-        $refund = new Refund($payment->orderId(), $payment->id(), $payment->gateway(), RefundMethod::External, $amount, $payment->currency(), [], false, false, '', null, $this->clock->now());
+        $refund = Refund::ofPayment($payment, $amount, RefundMethod::External, '', null, $this->clock->now());
         $refund->refer($refundId);
         $command = new RefundOrder((string) $amount, reason: \sprintf('Made at %s.', $this->name($payment->gateway())));
         // A refusal goes up to notified(), rolling back the whole transaction: rolled back to a savepoint, the
@@ -497,7 +471,7 @@ final readonly class Refunds
 
             return;
         }
-        $refund = new Refund($payment->orderId(), $payment->id(), $payment->gateway(), RefundMethod::External, $amount, $payment->currency(), [], false, false, 'A second payment of the order, given back.', null, $this->clock->now());
+        $refund = Refund::ofPayment($payment, $amount, RefundMethod::External, 'A second payment of the order, given back.', null, $this->clock->now());
         $refund->refer($refundId);
         $this->refunds->save($refund);
         $this->surplusNoted($refund, $refundId);

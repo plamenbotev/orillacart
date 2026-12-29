@@ -113,6 +113,12 @@ class Refund
         }
     }
 
+    /** Money of a payment given back, for no items, shipping or stock in particular. */
+    public static function ofPayment(Payment $payment, Money $amount, RefundMethod $method, string $reason, ?int $userId, \DateTimeImmutable $at): self
+    {
+        return new self($payment->orderId(), $payment->id(), $payment->gateway(), $method, $amount, $payment->currency(), [], false, false, $reason, $userId, $at);
+    }
+
     public function id(): int
     {
         return $this->id ?? throw new \LogicException('The refund has no id until it is saved.');
