@@ -362,9 +362,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     public function eInvoiceSenders(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->eInvoiceSenders);
+        return array_values($this->filled()->eInvoiceSenders);
     }
 
     public function taxProvider(TaxProvider $provider): void
@@ -390,9 +388,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     public function assistantTools(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->assistantTools);
+        return array_values($this->filled()->assistantTools);
     }
 
     public function productBlock(ProductBlock $block): void
@@ -405,9 +401,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     public function productBlocks(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->productBlocks);
+        return array_values($this->filled()->productBlocks);
     }
 
     public function siteBlock(SiteBlock $block): void
@@ -419,9 +413,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     public function siteBlocks(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->siteBlocks);
+        return array_values($this->filled()->siteBlocks);
     }
 
     public function blockPattern(BlockPattern $pattern): void
@@ -433,9 +425,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     public function blockPatterns(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->blockPatterns);
+        return array_values($this->filled()->blockPatterns);
     }
 
     public function untrustedTemplates(UntrustedTemplateFolders $folders): void
@@ -448,9 +438,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     public function untrustedTemplateFolders(): array
     {
-        $this->collect();
-
-        return $this->parts->untrustedFolders;
+        return $this->filled()->untrustedFolders;
     }
 
     public function templateFilter(TemplateFilter $filter): void
@@ -462,17 +450,12 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     public function templateFilters(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->templateFilters);
+        return array_values($this->filled()->templateFilters);
     }
 
     public function templates(): Templates
     {
-        $templates = ($this->templates)();
-        \assert($templates instanceof Templates);
-
-        return $templates;
+        return self::given($this->templates, Templates::class);
     }
 
     public function emailPart(EmailPart $part): void
@@ -484,9 +467,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     public function emailParts(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->emailParts);
+        return array_values($this->filled()->emailParts);
     }
 
     public function homeContributor(HomeContributor $contributor): void
@@ -498,9 +479,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     public function homeContributors(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->homeContributors);
+        return array_values($this->filled()->homeContributors);
     }
 
     public function orders(): Orders
@@ -515,58 +494,37 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     public function customers(): Customers
     {
-        $customers = ($this->customers)();
-        \assert($customers instanceof Customers);
-
-        return $customers;
+        return self::given($this->customers, Customers::class);
     }
 
     public function emails(): Emails
     {
-        $emails = ($this->emails)();
-        \assert($emails instanceof Emails);
-
-        return $emails;
+        return self::given($this->emails, Emails::class);
     }
 
     public function orderCreation(): CreatesOrders
     {
-        $orders = ($this->orderCreation)();
-        \assert($orders instanceof CreatesOrders);
-
-        return $orders;
+        return self::given($this->orderCreation, CreatesOrders::class);
     }
 
     public function productWriting(): WritesProducts
     {
-        $writing = ($this->productWriting)();
-        \assert($writing instanceof WritesProducts);
-
-        return $writing;
+        return self::given($this->productWriting, WritesProducts::class);
     }
 
     public function attributeSets(): AttributeSets
     {
-        $sets = ($this->attributeSets)();
-        \assert($sets instanceof AttributeSets);
-
-        return $sets;
+        return self::given($this->attributeSets, AttributeSets::class);
     }
 
     public function catalog(): Catalog
     {
-        $catalog = ($this->catalog)();
-        \assert($catalog instanceof Catalog);
-
-        return $catalog;
+        return self::given($this->catalog, Catalog::class);
     }
 
     public function categories(): Categories
     {
-        $categories = ($this->categories)();
-        \assert($categories instanceof Categories);
-
-        return $categories;
+        return self::given($this->categories, Categories::class);
     }
 
     public function productLanguages(): ProductLanguages
@@ -597,18 +555,13 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     public function events(): Events
     {
-        $events = ($this->events)();
-        \assert($events instanceof Events);
-
-        return $events;
+        return self::given($this->events, Events::class);
     }
 
     /** @return list<EventDeclaration> the events the add-ons declare */
     public function addOnEvents(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->events);
+        return array_values($this->filled()->events);
     }
 
     /**
@@ -621,9 +574,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         if ($this->collecting) {
             throw new \LogicException(\sprintf('The event "%s" was announced while add-ons register: announce it when it happens.', $name));
         }
-        $this->collect();
-
-        return $this->parts->events[$name] ?? null;
+        return $this->filled()->events[$name] ?? null;
     }
 
     public function staffRight(StaffRight $right): void
@@ -643,9 +594,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     public function staffRights(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->staffRights);
+        return array_values($this->filled()->staffRights);
     }
 
     public function adminScreen(AdminScreen $screen): void
@@ -658,9 +607,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     /** @return list<AddedScreen> */
     public function adminScreens(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->screens);
+        return array_values($this->filled()->screens);
     }
 
     /**
@@ -689,9 +636,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     /** @return list<AddedRoute> */
     public function routes(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->routes);
+        return array_values($this->filled()->routes);
     }
 
     public function assistantText(AssistantText $text): void
@@ -709,9 +654,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     public function assistantTexts(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->assistantTexts);
+        return array_values($this->filled()->assistantTexts);
     }
 
     public function jobs(): Jobs
@@ -753,17 +696,12 @@ final class WordPressExtensions implements Registry, InstalledExtensions
             throw new \LogicException(\sprintf('The name "%s" of who holds words to translate is another\'s, or is not lowercase letters, digits and underscores, up to 32.', $name));
         }
         $this->parts->words[$name] = new HeldWords($holder, $ownScreen);
-        $lists = ($this->words)();
-        \assert($lists instanceof WordLists);
-
-        return $lists->open($holder);
+        return self::given($this->words, WordLists::class)->open($holder);
     }
 
     public function heldWords(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->words);
+        return array_values($this->filled()->words);
     }
 
     public function store(StoreDeclaration $declaration): Store
@@ -775,9 +713,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
             // Not one left out: the second would read and write the first's.
             throw new \LogicException(\sprintf('Another add-on\'s store is called "%s" already.', $declaration->name));
         }
-        $stores = ($this->stores)();
-        \assert($stores instanceof AddOnStores);
-        $store = $stores->open($declaration);
+        $store = self::given($this->stores, AddOnStores::class)->open($declaration);
         $this->parts->stores[$declaration->name] = $declaration;
 
         return $store;
@@ -785,9 +721,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     public function stores(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->stores);
+        return array_values($this->filled()->stores);
     }
 
     public function personalData(HoldsPersonalData $holder): void
@@ -815,9 +749,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     /** @return list<HoldsPersonalData> */
     public function personalDataHolders(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->personalData);
+        return array_values($this->filled()->personalData);
     }
 
     /** @return list<string> the add-ons left out of this request because their tables are not ready */
@@ -856,50 +788,36 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     private function addOnTables(): AddOnTables
     {
-        $tables = ($this->tables)();
-        \assert($tables instanceof AddOnTables);
-
-        return $tables;
+        return self::given($this->tables, AddOnTables::class);
     }
 
     /** What an add-on's job runs, by the name the job gives it; null when no active add-on has it. */
     public function call(string $call): ?AddedMethod
     {
-        $this->collect();
-
-        return $this->parts->calls[$call] ?? null;
+        return $this->filled()->calls[$call] ?? null;
     }
 
     /** What the call's job says of itself; null for a call that is no job's. */
     public function job(string $call): ?Job
     {
-        $this->collect();
-
-        return $this->parts->jobs[$call] ?? null;
+        return $this->filled()->jobs[$call] ?? null;
     }
 
     /** @return list<AddedMethod> the add-ons' methods to ask before a change */
     public function asked(Question $question): array
     {
-        $this->collect();
-
-        return $this->parts->asked[$question->value] ?? [];
+        return $this->filled()->asked[$question->value] ?? [];
     }
 
     /** @return array<string, Interval> the calls that run on a schedule */
     public function schedules(): array
     {
-        $this->collect();
-
-        return $this->parts->schedules;
+        return $this->filled()->schedules;
     }
 
     private function backgroundJobs(): AddOnJobs
     {
-        $jobs = ($this->jobs)();
-        \assert($jobs instanceof AddOnJobs);
-
-        return $jobs;
+        return self::given($this->jobs, AddOnJobs::class);
     }
 
     public function shop(): Shop
@@ -979,9 +897,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     public function limitNamed(string $name): ?RateLimit
     {
-        $this->collect();
-
-        return $this->parts->limits[$name] ?? null;
+        return $this->filled()->limits[$name] ?? null;
     }
 
     public function holdsSecrets(HoldsSecrets $holder): void
@@ -999,9 +915,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     /** @return list<HoldsSecrets> */
     public function secretHolders(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->secretHolders);
+        return array_values($this->filled()->secretHolders);
     }
 
     public function log(): Log
@@ -1011,128 +925,92 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     public function paymentGateways(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->gateways);
+        return array_values($this->filled()->gateways);
     }
 
     public function shippingMethods(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->methods);
+        return array_values($this->filled()->methods);
     }
 
     public function priceAdjusters(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->adjusters);
+        return array_values($this->filled()->adjusters);
     }
 
     public function cartRules(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->cartRules);
+        return array_values($this->filled()->cartRules);
     }
 
     public function cartLineTypes(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->cartLineTypes);
+        return array_values($this->filled()->cartLineTypes);
     }
 
     public function checkoutFields(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->fields);
+        return array_values($this->filled()->fields);
     }
 
     public function addressChecks(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->addressChecks);
+        return array_values($this->filled()->addressChecks);
     }
 
     public function orderFees(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->fees);
+        return array_values($this->filled()->fees);
     }
 
     public function mailingLists(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->mailingLists);
+        return array_values($this->filled()->mailingLists);
     }
 
     public function orderActions(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->actions);
+        return array_values($this->filled()->actions);
     }
 
     public function orderColumns(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->orderColumns);
+        return array_values($this->filled()->orderColumns);
     }
 
     public function productColumns(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->productColumns);
+        return array_values($this->filled()->productColumns);
     }
 
     public function orderFilters(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->orderFilters);
+        return array_values($this->filled()->orderFilters);
     }
 
     public function orderSearches(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->orderSearches);
+        return array_values($this->filled()->orderSearches);
     }
 
     public function productFilters(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->productFilters);
+        return array_values($this->filled()->productFilters);
     }
 
     public function productSearches(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->productSearches);
+        return array_values($this->filled()->productSearches);
     }
 
     public function taxProviders(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->taxProviders);
+        return array_values($this->filled()->taxProviders);
     }
 
     public function orderAdjusters(): array
     {
-        $this->collect();
-
-        return array_values($this->parts->orderAdjusters);
+        return array_values($this->filled()->orderAdjusters);
     }
 
     /** Whether an add-on's part may have this id: lowercase letters, digits and underscores, up to 40, from a letter. */
@@ -1169,6 +1047,14 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         }
 
         return isset($this->parts->of($part)[$id]);
+    }
+
+    /** What the add-ons registered, once they were read: reading them may put another object in $parts. */
+    private function filled(): RegisteredParts
+    {
+        $this->collect();
+
+        return $this->parts;
     }
 
     private function collect(): void
@@ -1229,10 +1115,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     private function registrar(): HookRegistrar
     {
-        $registrar = ($this->hooks)();
-        \assert($registrar instanceof HookRegistrar);
-
-        return $registrar;
+        return self::given($this->hooks, HookRegistrar::class);
     }
 
     /** Reads what the add-ons register, if nothing asked for it yet. */
