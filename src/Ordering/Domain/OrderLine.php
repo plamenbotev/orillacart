@@ -214,6 +214,8 @@ abstract class OrderLine
         if ($this->personalisation !== null) {
             $this->personalisation = array_map(static fn(array $answer): array => ['answer' => '', 'value' => '', 'upload_id' => null] + $answer, $this->personalisation);
         }
+        // The shop's own wording of them holds the answers too.
+        unset($this->shopWords['personalisation']);
     }
 
     public function order(): Order

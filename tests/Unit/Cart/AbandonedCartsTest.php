@@ -9,10 +9,12 @@ use OrillaCart\Cart\Application\Dto\AddToCart;
 use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Cart\Application\Dto\CheckoutContact;
 use OrillaCart\Cart\Domain\Event\LeftCartOrdered;
+use OrillaCart\Cart\Infrastructure\Events\ForgetDeletedCustomers;
 use OrillaCart\Cart\Infrastructure\Events\RecoverPaidCarts;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Checkout\Application\Dto\PlaceOrder;
 use OrillaCart\Coupons\Application\Dto\SaveCoupon;
+use OrillaCart\Customers\Domain\Event\CustomerErased;
 use OrillaCart\Customers\Domain\Event\PersonErased;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Notifications\Domain\EmailKind;
@@ -257,6 +259,20 @@ final class AbandonedCartsTest extends TestCase
 
         $this->shop->clock->modify('+31 days');
         self::assertSame(1, $this->shop->abandonedCarts->forgetOld());
+    }
+
+    public function testACartLeftForgetsTheAccountOfAnErasedCustomer(): void
+    {
+        $this->shop->events->addListener(CustomerErased::class, new ForgetDeletedCustomers($this->shop->cartRecords, $this->shop->abandonedCarts, $this->shop->uploads)->erased(...));
+        $this->atCheckout('ada@example.com', true, 7);
+        $this->shop->clock->modify('+5 hours');
+        $this->shop->cartReminders->run();
+        [$from, $until] = $this->today();
+        self::assertSame(7, $this->shop->abandonedCarts->report($from, $until, 'EUR', 10)['latest'][0]->customerId);
+
+        $this->shop->transactions->run(fn() => $this->shop->events->dispatch(new CustomerErased(7)));
+
+        self::assertNull($this->shop->abandonedCarts->report($from, $until, 'EUR', 10)['latest'][0]->customerId);
     }
 
     private function atCheckout(string $email, bool $remind, ?int $customerId = null): CartOwner

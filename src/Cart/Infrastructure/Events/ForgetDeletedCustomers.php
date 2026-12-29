@@ -28,7 +28,6 @@ final readonly class ForgetDeletedCustomers
     public function __invoke(CustomerDeleted $event): void
     {
         $this->forget($event->customerId);
-        $this->abandoned->forgetCustomer($event->customerId);
     }
 
     /** Erased, as a privacy request asked: their cart goes too. */
@@ -45,6 +44,7 @@ final readonly class ForgetDeletedCustomers
             $this->uploads->forgetNamed($cart->fileHashes());
         }
         $this->carts->removeOfCustomer($customerId);
+        $this->abandoned->forgetCustomer($customerId);
     }
 
     /** A privacy request erased an email: the carts left at checkout forget it. */

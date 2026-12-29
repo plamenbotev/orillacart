@@ -23,9 +23,12 @@ use OrillaCart\Forms\Application\Dto\SaveFormField;
 use OrillaCart\Forms\Application\Dto\SendUpload;
 use OrillaCart\Forms\Application\FormUploads;
 use OrillaCart\Geography\Application\Dto\AddressData;
+use OrillaCart\Ordering\Domain\Order;
+use OrillaCart\Ordering\Domain\OrderLine;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Payment\Domain\PaymentProviderUnavailable;
 use OrillaCart\Shared\Domain\InvalidFields;
+use OrillaCart\Shared\I18n\Language;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use PHPUnit\Framework\TestCase;
 
@@ -133,6 +136,30 @@ final class PersonalisedItemsTest extends TestCase
         $order = $this->shop->orders->anonymise($number, 7);
         self::assertSame(['', ''], array_column($order->lines[0]->personalisation, 'answer'));
         self::assertSame(['Engrave it', 'Text'], array_column(self::sorted($order->lines[0]->personalisation), 'label'), 'the questions and their prices stay');
+    }
+
+    public function testAnonymisingBlanksTheAnswersInTheShopsOwnWordingToo(): void
+    {
+        $this->shop->contentLanguages->languages = [new Language('en', 'en_US', 'English'), new Language('de', 'de_DE', 'Deutsch')];
+        $card = $this->shop->forms->create(new SaveForm('Card text', scope: 'products', productIds: [30], fields: [new SaveFormField('Text', key: 'text', required: true, translations: ['label' => ['de_DE' => 'Kartentext']])]))->id;
+        $gift = $this->shop->forms->create(new SaveForm('Gift', 'checkout', fields: [new SaveFormField('Greeting', key: 'greeting', translations: ['label' => ['de_DE' => 'Gruss']])]))->id;
+        $this->shop->languageOfRequest->locale = 'de_DE';
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(30, personalisation: ["f{$card}_text" => 'For Ada']))->newToken);
+        $number = $this->place($owner, ["f{$gift}_greeting" => 'Dear Ada']);
+        $record = $this->shop->orderRecords->find($number);
+        self::assertNotNull($record);
+        self::assertSame(['Text', 'For Ada'], [$record->lines()[0]->shopPersonalisation()[0]['label'], $record->lines()[0]->shopPersonalisation()[0]['answer']], 'staff read it in the shop\'s language');
+        self::assertStringContainsString('Dear Ada', self::everythingIn($record));
+
+        $this->shop->orders->anonymise($number, 7);
+
+        self::assertStringNotContainsString('Ada', self::everythingIn($record));
+    }
+
+    /** All the order and its lines hold, shown or not. */
+    private static function everythingIn(Order $order): string
+    {
+        return print_r([new \ReflectionProperty(Order::class, 'shopWords')->getValue($order), $order->fields(), array_map(static fn(OrderLine $line): array => [$line->personalisation(), $line->shopPersonalisation()], $order->lines())], true);
     }
 
     public function testAFileIsNamedByItsTokenAndHeldByTheCart(): void
@@ -286,9 +313,10 @@ final class PersonalisedItemsTest extends TestCase
         return new CartOwner($result->newToken ?? $owner?->token);
     }
 
-    private function place(CartOwner $owner): int
+    /** @param array<string, string|bool> $fields */
+    private function place(CartOwner $owner, array $fields = []): int
     {
-        return $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'))->number;
+        return $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer', fields: $fields))->number;
     }
 
     /**

@@ -1624,6 +1624,7 @@ class Order
         $this->callerKey = null;
         $this->note = '';
         $this->fields = [];
+        unset($this->shopWords['fields']);
         foreach ($this->lines as $line) {
             $line->forgetPersonalisation();
         }
