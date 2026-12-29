@@ -131,7 +131,7 @@ final readonly class GivenItems
             $same = array_values(array_filter($own, static fn(array $line): bool => $line['product_id'] === $gift['productId']));
             // One of a product ordered is as the shopper chose it there, unless they chose what costs more: the
             // gift is the product as the shop sells it, and what they made dearer is theirs to pay.
-            $chosen = array_values(array_filter($priced['lines'], static fn(array $line): bool => $line['given'] === null && $line['quote']->productId === $gift['productId'] && OrderPricing::plain($line)))[0] ?? null;
+            $chosen = array_values(array_filter($priced['lines'], static fn(array $line): bool => $line['given'] === null && $line['quote']->productId === $gift['productId'] && $line['plain']))[0] ?? null;
             $options = $chosen['option_ids'] ?? [];
             $choices = $chosen['bundle_choices'] ?? [];
             $quantity = $gift['quantity'] + array_sum(array_map(static fn(array $line): int => $line['quantity'], $same));

@@ -2055,7 +2055,7 @@ sent from a frame stay put off (1290).
 | ✅ | 1472 | P4 | Four decisions were written as conditions three deep on one line, what a payment becomes among them. Each reads as steps now and does the same | this commit |
 | ✅ | 1473 | P3 | Which file and line of an extension an error is in was worked out twice, once for the check and once for the debugger, so a change to one could make them point to different places. One place tells it now, for errors, the debugger and the words to translate | this commit |
 | ✅ | 1474 | P2 | The two files of texts to translate were in the repository, a fifth of all changed lines, and every build changed them. They are made by the build and are in the release zip | this commit |
-| ⬜ | 1475 | P3 | Some code is used by tests alone or by nothing: setting stock levels by a list, a settings field no screen reads, methods that hand back what the caller has. Delete it |  |
+| ✅ | 1475 | P3 | Some code is used by tests alone or by nothing: setting stock levels by a list, a settings field no screen reads, methods that hand back what the caller has. Delete it |  |
 | ✅ | 1476 | P2 | An agent is told the chosen payment fee twice, beside a right total, and the discount without its minus |  |
 | ✅ | 1477 | P2 | The list of an order's refunds leaves out refunded deposits and other charges |  |
 | ✅ | 1478 | P2 | "Spend X more" can name a wrong amount when a gift product has an option that costs more |  |

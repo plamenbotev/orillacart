@@ -102,15 +102,15 @@ final class ReturnsTest extends TestCase
 
     public function testAnOrderIsReturnedOnlyOnceItLeftAndWithinTheWindow(): void
     {
-        self::assertFalse($this->shop->returns->forReceipt($this->receipt)->accepting, 'it has not left');
+        self::assertFalse($this->shop->returns->forCustomer($this->order)->accepting, 'it has not left');
 
         $this->shop->orders->changeStatus($this->order, new ChangeOrderStatus('shipped'), 7);
-        $returns = $this->shop->returns->forReceipt($this->receipt);
+        $returns = $this->shop->returns->forCustomer($this->order);
         self::assertSame([true, '2026-11-16'], [$returns->accepting, $returns->until]);
         self::assertSame([['Lamp', 2]], array_map(static fn(ReturnedItemView $item): array => [$item->name, $item->quantity], $returns->returnable));
 
         $this->shop->clock->modify('+31 days');
-        self::assertFalse($this->shop->returns->forReceipt($this->receipt)->accepting);
+        self::assertFalse($this->shop->returns->forCustomer($this->order)->accepting);
         $this->expectException(ReturnRuleViolation::class);
         $this->shop->returns->request($this->receipt, new RequestReturn([new ReturnItem(0, 1)], 'damaged'));
     }
@@ -219,7 +219,7 @@ final class ReturnsTest extends TestCase
         $this->shop->orders->changeStatus($placed->number, new ChangeOrderStatus('processing'), 7);
         $this->shop->orders->changeStatus($placed->number, new ChangeOrderStatus('shipped'), 7);
 
-        self::assertFalse($this->shop->returns->forReceipt($this->shop->receipts->issue($placed->number))->accepting);
+        self::assertFalse($this->shop->returns->forCustomer($placed->number)->accepting);
     }
 
     public function testARefusalSaysWhyAndLeavesTheItemsReturnable(): void
@@ -242,7 +242,7 @@ final class ReturnsTest extends TestCase
         $this->shop->settings->save(new StoreSettings(new Currency('EUR'), 2, WeightUnit::Kilogram, DimensionUnit::Centimetre, 'BG'));
         $this->shop->orders->changeStatus($this->order, new ChangeOrderStatus('shipped'), 7);
 
-        self::assertSame([false, null], [$this->shop->returns->forReceipt($this->receipt)->accepting, $this->shop->returns->forReceipt($this->receipt)->until]);
+        self::assertSame([false, null], [$this->shop->returns->forCustomer($this->order)->accepting, $this->shop->returns->forCustomer($this->order)->until]);
     }
 
     public function testASecondRefundOfTheReturnSentAtTheSameTimeIsRefused(): void

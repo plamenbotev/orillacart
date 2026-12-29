@@ -6,7 +6,6 @@ namespace OrillaCart\Settings\Application\Dto;
 
 use OrillaCart\Settings\Domain\CurrencyPosition;
 use OrillaCart\Settings\Domain\DimensionUnit;
-use OrillaCart\Settings\Domain\ReportDay;
 use OrillaCart\Settings\Domain\StoreSettings;
 use OrillaCart\Settings\Domain\WeightUnit;
 use OrillaCart\Shared\Domain\Currency;
@@ -54,8 +53,6 @@ final readonly class SettingsView
         public ?string $minimumOrder = null,
         /** The day the reports count an order on: paid or placed. */
         public string $reportDay = 'paid',
-        /** @var list<string> */
-        public array $reportDays = [],
         /** What a deal that gave free items refunds when some of its items go back. */
         public string $freeItemsOnReturn = 'spread',
         /** How many days the shop keeps its history: stock movements, past prices, carts left at checkout. */
@@ -104,7 +101,6 @@ final readonly class SettingsView
             $settings->returnDays,
             $settings->minimumOrder === null ? null : (string) $settings->minimumOrder,
             $settings->reportDay->value,
-            ReportDay::values(),
             $settings->freeItemsOnReturn->value,
             $settings->historyDays,
             $settings->unpaidOrdersEach,

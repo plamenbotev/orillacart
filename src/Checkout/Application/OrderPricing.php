@@ -240,18 +240,6 @@ final readonly class OrderPricing
     }
 
     /**
-     * Whether the line is its product with nothing chosen that costs more: no option at a price, no dearer
-     * variation, no paid item of a bundle, no paid personalisation. What a coupon gives free is the product so
-     * (Coupon::giftLines()).
-     *
-     * @param PricedLine $line
-     */
-    public static function plain(array $line): bool
-    {
-        return $line['plain'];
-    }
-
-    /**
      * Whether what was chosen for an item costs no more than the product with nothing chosen. Judged by the price:
      * an option, a variation, a bundle's item and an answer all end there. A product sold by variation is so
      * at its cheapest one.
@@ -279,7 +267,7 @@ final readonly class OrderPricing
     {
         $giftCards = $this->giftCards->ids();
 
-        return array_map(static fn(array $line): DiscountItem => new DiscountItem($line['quote']->productId, $line['quantity'], $line['total']->toFixed(), $line['quote']->onSale, $line['quote']->categoryIds, $line['quote']->brandIds, $line['quote']->coupons, ($line['given'] === null || $line['own']) && !\in_array($line['quote']->productId, $giftCards, true), $line['given'], self::plain($line), $line['own']), $lines);
+        return array_map(static fn(array $line): DiscountItem => new DiscountItem($line['quote']->productId, $line['quantity'], $line['total']->toFixed(), $line['quote']->onSale, $line['quote']->categoryIds, $line['quote']->brandIds, $line['quote']->coupons, ($line['given'] === null || $line['own']) && !\in_array($line['quote']->productId, $giftCards, true), $line['given'], $line['plain'], $line['own']), $lines);
     }
 
     /**
@@ -642,18 +630,6 @@ final readonly class OrderPricing
             Money::of($tax->taxable),
             Money::of($tax->amount)->rounded($decimals),
         ), $line->taxCode === 'none' ? [] : $result->lines[$line->id] ?? []), $lines));
-    }
-
-    /**
-     * The customer's exemption from tax that covered the order, as it keeps it.
-     *
-     * @param Priced $priced
-     *
-     * @return array{reason: string, certificate: string}|null
-     */
-    public function exemption(array $priced): ?array
-    {
-        return $priced['exemption'];
     }
 
     /**

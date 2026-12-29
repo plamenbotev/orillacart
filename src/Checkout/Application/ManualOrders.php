@@ -210,7 +210,7 @@ final readonly class ManualOrders
                 reverseCharge: $reverse->applies,
                 // The site's language, which the order was taken in: what its emails and invoices are written in.
                 locale: $this->languages->current(),
-                taxExemption: $this->pricing->exemption($priced),
+                taxExemption: $priced['exemption'],
                 taxProvider: $this->pricing->taxProvider($priced),
                 importScheme: $priced['import']->scheme,
                 importNumber: $priced['import']->charges ? $priced['import']->number : null,

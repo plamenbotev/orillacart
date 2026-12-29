@@ -280,13 +280,6 @@ final readonly class DoctrineObjectStore implements ObjectStore
         return \count($done);
     }
 
-    public function fieldValue(RecordOwner $owner, string $kind, int $recordId, string $field): mixed
-    {
-        $value = $this->entityManager->getRepository(AddOnField::class)->findOneBy(['owner' => $owner->key(), 'kind' => $kind, 'recordId' => $recordId, 'field' => $field]);
-
-        return $value?->value();
-    }
-
     public function lockedField(RecordOwner $owner, string $kind, int $recordId, string $field): mixed
     {
         Contract::holds($this->transactions->isOpen(), 'A field is held inside the shop\'s transaction: run it in Transactions::run().');

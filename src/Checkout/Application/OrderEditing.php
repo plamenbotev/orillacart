@@ -255,7 +255,7 @@ final readonly class OrderEditing
                 $priced['needs_shipping'] ? $shippingAddress : null,
                 (string) $bill->total(),
                 $bill->includesTax(),
-                $this->pricing->exemption($priced),
+                $priced['exemption'],
                 $this->pricing->taxProvider($priced),
                 $priced['import']->scheme,
                 $priced['import']->charges ? $priced['import']->number : null,

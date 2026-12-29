@@ -63,7 +63,7 @@ final class ObjectStoreTransactionsTest extends TestCase
             $transactions->run(static fn() => $store->forgetCustomer($customer));
 
             self::assertFalse($entities->contains($loaded), 'the deleted field is no longer held by the request');
-            self::assertNull($store->fieldValue(RecordOwner::plugin('extensions', 'reread_test'), 'customer', $customer, 'tier'));
+            self::assertSame([], $store->fieldsOf(RecordOwner::plugin('extensions', 'reread_test'), 'customer', $customer));
         } finally {
             $transactions->run(static fn() => $store->forgetOwner(RecordOwner::plugin('extensions', 'reread_test')));
         }

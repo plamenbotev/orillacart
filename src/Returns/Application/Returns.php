@@ -98,17 +98,6 @@ final readonly class Returns
     }
 
     /**
-     * The order's returns as the customer holding its receipt sees them.
-     *
-     * @throws OrderNotFound
-     * @throws RuleViolation for a link that expired
-     */
-    public function forReceipt(string $receipt): OrderReturnsView
-    {
-        return $this->view($this->orders->byReceipt($receipt));
-    }
-
-    /**
      * @throws OrderNotFound
      * @throws RuleViolation       for a link that expired
      * @throws ReturnRuleViolation for an order not to return now, or items that cannot go back

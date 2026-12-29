@@ -145,11 +145,6 @@ final class InMemoryObjectStore implements ObjectStore
         return \count($missing);
     }
 
-    public function fieldValue(RecordOwner $owner, string $kind, int $recordId, string $field): mixed
-    {
-        return $this->field($owner, $kind, $recordId, $field)?->value();
-    }
-
     public function lockedField(RecordOwner $owner, string $kind, int $recordId, string $field): mixed
     {
         $this->written('An add-on\'s field, held');

@@ -292,14 +292,6 @@ function shownTotal( form: HTMLFormElement ): string | null {
 
 /** A saved address as the page has it, keyed as the address fields are named. */
 type SavedAddress = Record< string, string | null >;
-const SAVED_FIELDS = [
-	'first_name',
-	'last_name',
-	'street',
-	'city',
-	'postcode',
-	'phone',
-] as const;
 
 /**
  * Choosing one of the customer's saved addresses fills in the address's fields; a new country refills the
@@ -324,22 +316,24 @@ function bindSavedAddresses( form: HTMLFormElement ): void {
 			if ( ! address ) {
 				return;
 			}
-			for ( const name of SAVED_FIELDS ) {
+			// The country and the state have an order of their own, below.
+			const { country: code, state: region, ...rest } = address;
+			for ( const [ name, value ] of Object.entries( rest ) ) {
 				const input = field( name );
 				if ( input ) {
-					input.value = address[ name ] ?? '';
+					input.value = value ?? '';
 				}
 			}
 			const country = field( 'country' );
 			if ( country ) {
-				country.value = address.country ?? '';
+				country.value = code ?? '';
 				country.dispatchEvent(
 					new Event( 'change', { bubbles: true } )
 				);
 			}
 			const state = field( 'state' );
 			if ( state ) {
-				state.value = address.state ?? '';
+				state.value = region ?? '';
 			}
 		} );
 	} );

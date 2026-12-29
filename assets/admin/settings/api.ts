@@ -43,7 +43,6 @@ export interface Settings {
 	history_days: number;
 	/** The day the reports count an order on: paid or placed; a change counts every order again. */
 	report_day: 'paid' | 'placed';
-	report_days: ( 'paid' | 'placed' )[];
 	/** A deal that gave free items, when some of its items go back: each refunds its share of the deal, or, once what is kept no longer earns a free item, its price is kept from the refund, it comes back, or it stays free. */
 	free_items_on_return: 'spread' | 'charged' | 'come_back' | 'stay_free';
 	weight_units: string[];

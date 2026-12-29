@@ -75,7 +75,7 @@ final readonly class PricingRequest
     /** A cart's lines, codes and charges, as checkout and the cart price them. */
     public static function forCart(CartContents $contents, ?int $customerId, string $currency): self
     {
-        return new self(array_map(self::cartItem(...), $contents->lines), $contents->coupons, $customerId, $currency, charges: $contents->charges);
+        return new self($contents->lines, $contents->coupons, $customerId, $currency, charges: $contents->charges);
     }
 
     /**
@@ -331,16 +331,6 @@ final readonly class PricingRequest
     private static function newItem(EditedItem $item): array
     {
         return ['product_id' => $item->productId, 'option_ids' => $item->optionIds, 'bundle_choices' => $item->bundleChoices, 'quantity' => $item->quantity, 'unit_price' => $item->unitPrice, 'set' => $item->unitPrice !== null];
-    }
-
-    /**
-     * @param array{line: int, product_id: int, option_ids: list<int>, bundle_choices: list<int>, quantity: int, extra: string, personalisation: list<array{id: string, label: string, answer: string, value: string, price: ?string, upload_id: ?int}>, given: ?string, add_on: array{type: string, label: string}|null} $line
-     *
-     * @return PricingItem
-     */
-    private static function cartItem(array $line): array
-    {
-        return ['product_id' => $line['product_id'], 'option_ids' => $line['option_ids'], 'bundle_choices' => $line['bundle_choices'], 'quantity' => $line['quantity'], 'extra' => $line['extra'], 'personalisation' => $line['personalisation'], 'given' => $line['given'], 'add_on' => $line['add_on']];
     }
 
     /**

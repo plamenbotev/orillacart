@@ -164,7 +164,6 @@ abstract class ObjectStoreContract extends TestCase
         });
         $this->forget();
 
-        self::assertSame('B2', $this->store()->fieldValue(self::plugin(), 'order', $one, 'gate'));
         self::assertEquals([$one => ['gate' => 'B2', 'seats' => [1, 2]], $two => ['gate' => 'C3']], $this->store()->fieldsOfMany(self::plugin(), 'order', [$one, $two]));
         $this->inTransaction(fn() => $this->store()->setField(self::plugin(), 'order', $one, 'gate', null));
         self::assertSame(['seats' => [1, 2]], $this->store()->fieldsOf(self::plugin(), 'order', $one));

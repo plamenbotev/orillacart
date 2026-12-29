@@ -61,7 +61,7 @@ final readonly class NewOrders
             $delivery?->date,
             $delivery?->slot,
             $delivery?->key,
-            $this->pricing->exemption($priced),
+            $priced['exemption'],
             $this->pricing->taxProvider($priced),
             $priced['import']->scheme,
             $priced['import']->charges ? $priced['import']->number : null,

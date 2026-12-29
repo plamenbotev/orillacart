@@ -76,9 +76,6 @@ interface ObjectStore
      */
     public function reindex(RecordOwner $owner, string $type, array $indexed, int $most = 5000): int;
 
-    /** A field of the owner's on one of the shop's records. */
-    public function fieldValue(RecordOwner $owner, string $kind, int $recordId, string $field): mixed;
-
     /** The field as it is kept now, held until the transaction ends: another that would change it waits. */
     public function lockedField(RecordOwner $owner, string $kind, int $recordId, string $field): mixed;
 
