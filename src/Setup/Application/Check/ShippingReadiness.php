@@ -10,15 +10,17 @@ use OrillaCart\Setup\Application\Dto\Readiness;
 use OrillaCart\Setup\Application\ReadinessCheck;
 use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shipping\Application\CarrierService;
+use OrillaCart\Shipping\Application\ShippingQuotes;
 
 /**
- * Shipping to every country the shop sells to: a rate that goes there, a courier's method, or a place to
+ * Shipping to every country the shop sells to: a rate that goes there, a courier checkout can offer, or a place to
  * collect from. Without one, customers there cannot order goods that ship.
  */
 final readonly class ShippingReadiness implements ReadinessCheck
 {
     public function __construct(
         private CarrierService $carriers,
+        private ShippingQuotes $quotes,
         private SettingsService $settings,
         private GeographyService $geography,
     ) {}
@@ -28,11 +30,12 @@ final readonly class ShippingReadiness implements ReadinessCheck
         $shop = $this->settings->current();
         $everywhere = false;
         $reached = [];
+        $couriers = $this->quotes->couriersInUse();
         foreach ($this->carriers->carriers() as $carrier) {
             if (!$carrier->active) {
                 continue;
             }
-            if ($carrier->method !== null || $carrier->pickupLocations !== []) {
+            if (\in_array($carrier->id, $couriers, true) || $carrier->pickupLocations !== []) {
                 $everywhere = true;
                 continue;
             }

@@ -367,6 +367,20 @@ final class ShippingQuotesTest extends TestCase
         $this->classes->create(new SaveShippingClass(' Bulky '));
     }
 
+    /** The product page's delivery date and the setup check count only what checkout offers. */
+    public function testACourierCheckoutLeavesOutDeliversNothingElsewhereEither(): void
+    {
+        $courier = $this->carriers->create(new SaveCarrier('Courier', method: TestShipMethod::ID, methodSettings: ['account' => 'A-1', 'per_kg' => '2']));
+        $query = new ShippingQuery('BG', null, [new ParcelItem(1, '1')], '10');
+        self::assertSame([$courier->id], $this->quotes->couriersInUse());
+        self::assertCount(1, $this->quotes->delivering($query));
+
+        $this->method->broken = true;
+
+        self::assertSame([], $this->quotes->couriersInUse());
+        self::assertSame([], $this->quotes->delivering($query));
+    }
+
     public function testACarrierWhoseAddOnBreaksWhenAskedIfItIsReadyLeavesTheOthers(): void
     {
         $this->carriers->create(new SaveCarrier('Courier', method: TestShipMethod::ID, methodSettings: ['account' => 'A-1', 'per_kg' => '2']));

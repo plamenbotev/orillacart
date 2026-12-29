@@ -16,8 +16,8 @@ use OrillaCart\Translations\Application\ContentTranslations;
 
 /**
  * Shipping and payment as the shop has them now: each way to ship, where it goes and what it costs (by weight,
- * free from an amount), the places to collect, and the ways to pay with their fees. It follows the shop's
- * settings, so the page never says other than checkout does.
+ * for which orders), the places to collect, and the ways to pay with their fees. A rate with
+ * limits the page does not spell out (postcodes, kinds of goods, sizes) says that it has some.
  */
 final readonly class ShippingPaymentBlock implements BlockDefinition
 {
@@ -41,7 +41,18 @@ final readonly class ShippingPaymentBlock implements BlockDefinition
         foreach ($this->geography->countries() as $country) {
             $names[$country->code] = $country->name;
         }
-        $place = static fn(string $region): string => $names[explode('-', $region)[0]] ?? $region;
+        // A state with its country, as rates to one state of it are not rates to the country: "United States (Hawaii)".
+        $place = function (string $region) use ($names): string {
+            $parts = explode('-', $region, 2);
+            $name = $names[$parts[0]] ?? $parts[0];
+            foreach (isset($parts[1]) ? $this->geography->states($parts[0]) : [] as $state) {
+                if ($state->code === $parts[1]) {
+                    return "{$name} ({$state->name})";
+                }
+            }
+
+            return $name;
+        };
         $shop = $this->settings->current();
         // The shop's words in the page's language, where the shop translated them.
         $locale = $this->translations->shownLocale();
@@ -61,6 +72,7 @@ final readonly class ShippingPaymentBlock implements BlockDefinition
                     'except' => array_map($place, $rate->excludedRegions),
                     'weight' => self::range($rate->weight),
                     'subtotal' => self::range($rate->subtotal),
+                    'limited' => [...$rate->postcodes, ...$rate->excludedPostcodes, ...$rate->shippingClasses] !== [] || array_filter([$rate->volume, $rate->length, $rate->width, $rate->height, $rate->items], static fn(?RangeView $range): bool => self::range($range) !== null) !== [],
                 ], $carrier->rates),
                 'pickup' => array_map(static fn($place): array => ['name' => self::in($locale, $place->translations['name'] ?? [], $place->name), 'address' => self::in($locale, $place->translations['address'] ?? [], $place->address), 'hours' => self::in($locale, $place->translations['hours'] ?? [], $place->hours), 'fee' => $place->fee], $carrier->pickupLocations),
             ];

@@ -130,11 +130,17 @@ final readonly class ShippingQuotes
         $destination = self::destination($query);
         $parcel = $this->parcel($query, Money::of($query->subtotal));
 
-        return array_values(array_filter($this->carriers->all(), static fn(Carrier $carrier): bool => $carrier->isActive() && !$carrier->isPickup() && (
+        return array_values(array_filter($this->carriers->all(), fn(Carrier $carrier): bool => $carrier->isActive() && !$carrier->isPickup() && (
             $carrier->method() !== null
-                ? $query->country !== null
+                ? $query->country !== null && $this->usable($carrier) !== null
                 : array_filter($carrier->rates(), static fn(ShippingRate $rate): bool => $rate->accepts($destination, $parcel)) !== []
         )));
+    }
+
+    /** @return list<int> the active carriers a shipping method prices that checkout can offer: its add-on is on and set up */
+    public function couriersInUse(): array
+    {
+        return array_values(array_map(static fn(Carrier $carrier): int => $carrier->id(), array_filter($this->carriers->all(), fn(Carrier $carrier): bool => $carrier->isActive() && $this->usable($carrier) !== null)));
     }
 
     /**
@@ -217,12 +223,12 @@ final readonly class ShippingQuotes
      */
     private function quoted(Carrier $carrier, ShippingQuery $query): array
     {
-        $method = $carrier->method() === null ? null : $this->methods->find($carrier->method());
-        $settings = $method === null ? null : ShippingMethods::settings($method, $carrier);
         if ($carrier->method() === null || $query->country === null) {
             return [];
         }
-        if ($method === null || $settings === null || !$this->ready($method, $settings, $carrier)) {
+        $usable = $this->usable($carrier);
+        if ($usable === null) {
+            $method = $this->methods->find($carrier->method());
             // The shop sees it among its problems: a carrier quietly gone from checkout reads as "cannot be shipped".
             $this->logger->warning($method === null
                 ? 'Carrier {carrier} uses the shipping method {method}, whose add-on is not on: checkout leaves the carrier out. Turn the add-on on, or choose another way to price it.'
@@ -230,6 +236,7 @@ final readonly class ShippingQuotes
 
             return [];
         }
+        [$method, $settings] = $usable;
         $shop = $this->settings->current();
         $shipment = new Shipment(
             $query->country,
@@ -264,6 +271,20 @@ final readonly class ShippingQuotes
         $this->cache->put($key, array_map(static fn(Rate $rate): array => ['code' => $rate->code, 'name' => $rate->name, 'price' => $rate->price, 'days' => $rate->deliveryDays, 'pickup' => $rate->toPickupPoint], $rates), self::KEEP_SECONDS);
 
         return $rates;
+    }
+
+    /**
+     * The carrier's method with its settings; null when checkout leaves the carrier out: the method's add-on is off,
+     * or it is not set up.
+     *
+     * @return array{ShippingMethod, Settings}|null
+     */
+    private function usable(Carrier $carrier): ?array
+    {
+        $method = $carrier->method() === null ? null : $this->methods->find($carrier->method());
+        $settings = $method === null ? null : ShippingMethods::settings($method, $carrier);
+
+        return $method === null || $settings === null || !$this->ready($method, $settings, $carrier) ? null : [$method, $settings];
     }
 
     /** Whether the method can quote with its settings; one that breaks on the question cannot, and the other carriers can. */

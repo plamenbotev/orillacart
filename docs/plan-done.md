@@ -2041,3 +2041,4 @@ sent from a frame stay put off (1290).
 | ✅ | 1495 | P2 | A courier is told each parcel of a split order is worth the whole order, before discounts; and in a shop that measures in metres many tiny items have no volume. The declared value is what the customer paid for the items sent, tax included (decided 2026-12-29) |  |
 | ✅ | 1497 | P2 | With a courier that finds its offices by city, the pickup points differ between checkout, the order screen and the check of the order. The city goes along everywhere |  |
 | ✅ | 1499 | P2 | Tracking stops for newer parcels once 1000 older ones never report anything new: one asked about without news goes to the end of the line |  |
+| ✅ | 1498 | P2 | The delivery page, a product's delivery date and the setup check promise what checkout does not give: rates to one state read as the whole country, and couriers that are switched off count |  |
