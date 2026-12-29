@@ -11,7 +11,6 @@ use OrillaCart\Inventory\Application\StockService;
 use OrillaCart\Inventory\Domain\InsufficientStock;
 use OrillaCart\Inventory\Domain\StockReason;
 use OrillaCart\Ordering\Application\Dto\OrderView;
-use OrillaCart\Ordering\Domain\Event\OrderChanged;
 use OrillaCart\Ordering\Domain\Event\OrderMarkingPaid;
 use OrillaCart\Ordering\Domain\Event\OrderNeedsAttention;
 use OrillaCart\Ordering\Domain\Order;
@@ -141,9 +140,7 @@ final readonly class OrderPayments
         if ($order->grantDownloads(static fn(): string => bin2hex(random_bytes(32)), $this->clock->now())) {
             $order->record('The downloads were granted.', $this->clock->now());
         }
-        $order->record(trim('Paid. ' . trim($note)), $this->clock->now(), $userId);
-        $this->orders->save($order);
-        $this->events->dispatch(new OrderChanged($order->id()));
+        $this->changes->noted($order, trim('Paid. ' . trim($note)), $userId);
     }
 
     /**
@@ -220,9 +217,7 @@ final readonly class OrderPayments
             if ($order->status() !== $previous) {
                 $this->changes->changed($order, $previous, [], $text);
             } else {
-                $order->record($text, $this->clock->now());
-                $this->orders->save($order);
-                $this->events->dispatch(new OrderChanged($order->id()));
+                $this->changes->noted($order, $text);
             }
 
             return $this->changes->view($order);

@@ -12,7 +12,6 @@ use OrillaCart\Ordering\Application\Dto\RefundLine;
 use OrillaCart\Ordering\Application\Dto\RefundOrder;
 use OrillaCart\Ordering\Application\Dto\RestockItems;
 use OrillaCart\Ordering\Application\Dto\TaxLineView;
-use OrillaCart\Ordering\Domain\Event\OrderChanged;
 use OrillaCart\Ordering\Domain\Event\OrderRefunded;
 use OrillaCart\Ordering\Domain\Event\OrderStatusChanged;
 use OrillaCart\Ordering\Domain\Order;
@@ -108,9 +107,7 @@ final readonly class OrderRefunds
                 $quantities[$line->line] = ($quantities[$line->line] ?? 0) + $line->quantity;
             }
             $this->changes->giveBack($order->restock($quantities), new StockNote(StockReason::Return, $order->id(), $userId));
-            $order->record(\sprintf('%d items came back and went back in stock.', array_sum($quantities)), $this->clock->now(), $userId);
-            $this->orders->save($order);
-            $this->events->dispatch(new OrderChanged($order->id()));
+            $this->changes->noted($order, \sprintf('%d items came back and went back in stock.', array_sum($quantities)), $userId);
 
             return $this->changes->view($order, true);
         });

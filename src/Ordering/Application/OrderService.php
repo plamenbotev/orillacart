@@ -484,9 +484,7 @@ final readonly class OrderService
         return $this->changes->changing($id, function (Order $order) use ($userId): OrderView {
             $reason = $order->attention();
             if ($order->attended()) {
-                $order->record('Marked as handled.', $this->clock->now(), $userId, (string) $reason);
-                $this->orders->save($order);
-                $this->events->dispatch(new OrderChanged($order->id()));
+                $this->changes->noted($order, 'Marked as handled.', $userId, (string) $reason);
             }
 
             return $this->changes->view($order, true);
@@ -584,9 +582,7 @@ final readonly class OrderService
             }
             $order->changeContact($command->email, OrderAddresses::address($command->billing), $shippingAddress);
             $order->answer($command->fields);
-            $order->record('The customer\'s details were changed.', $this->clock->now(), $userId);
-            $this->orders->save($order);
-            $this->events->dispatch(new OrderChanged($order->id()));
+            $this->changes->noted($order, 'The customer\'s details were changed.', $userId);
 
             return $this->changes->view($order, true);
         });
@@ -618,13 +614,11 @@ final readonly class OrderService
         return $this->changes->changing($id, function (Order $order) use ($customerId, $userId): OrderView {
             if ($order->customerId() !== $customerId) {
                 $order->changeCustomer($customerId);
-                $order->record(
+                $this->changes->noted(
+                    $order,
                     $customerId === null ? 'Made a guest order.' : \sprintf('Moved to the account of customer #%d.', $customerId),
-                    $this->clock->now(),
                     $userId,
                 );
-                $this->orders->save($order);
-                $this->events->dispatch(new OrderChanged($order->id()));
             }
 
             return $this->changes->view($order, true);
@@ -645,9 +639,7 @@ final readonly class OrderService
             foreach ($orders as $orderId) {
                 $this->changes->changing($orderId, function (Order $order) use ($customerId): void {
                     $order->changeCustomer(null);
-                    $order->record(\sprintf('Made a guest order: the account of customer #%d was deleted.', $customerId), $this->clock->now());
-                    $this->orders->save($order);
-                    $this->events->dispatch(new OrderChanged($order->id()));
+                    $this->changes->noted($order, \sprintf('Made a guest order: the account of customer #%d was deleted.', $customerId));
                 });
                 ++$changed;
             }

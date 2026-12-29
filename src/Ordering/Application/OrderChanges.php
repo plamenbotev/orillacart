@@ -9,6 +9,7 @@ use OrillaCart\Inventory\Application\Dto\TakenStock;
 use OrillaCart\Inventory\Application\StockService;
 use OrillaCart\Inventory\Domain\StockReason;
 use OrillaCart\Ordering\Application\Dto\OrderView;
+use OrillaCart\Ordering\Domain\Event\OrderChanged;
 use OrillaCart\Ordering\Domain\Event\OrderPaid;
 use OrillaCart\Ordering\Domain\Event\OrderStatusChanged;
 use OrillaCart\Ordering\Domain\Order;
@@ -55,6 +56,18 @@ final readonly class OrderChanges
         $order->record(trim($text . ' ' . trim($sentence)), $this->clock->now(), $userId);
         $this->orders->save($order);
         $this->events->dispatch(new OrderStatusChanged($order->id(), $order->status(), $previous, $told->customer(), $told->shop()));
+    }
+
+    /**
+     * Saves a change that left the status as it was: notes it in the order's history and announces it.
+     *
+     * @param string $sentence the shop's own, naming nobody; $words what somebody wrote with it (Order::record())
+     */
+    public function noted(Order $order, string $sentence, ?int $userId = null, string $words = ''): void
+    {
+        $order->record($sentence, $this->clock->now(), $userId, $words);
+        $this->orders->save($order);
+        $this->events->dispatch(new OrderChanged($order->id()));
     }
 
     /**
