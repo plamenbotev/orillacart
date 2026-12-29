@@ -733,13 +733,12 @@ function RefundRow( {
 	order: Order;
 	provider: string | null;
 } ) {
-	const items = refund.lines
-		.map( ( { line, quantity } ) =>
-			order.lines[ line ]
-				? `${ order.lines[ line ].name } × ${ quantity }`
-				: ''
-		)
-		.filter( ( text ) => text !== '' );
+	const named = byQuantity( order );
+	const items = refund.lines.flatMap( ( { line: place, quantity } ) =>
+		named
+			.filter( ( { position } ) => position === place )
+			.map( ( { line } ) => `${ line.name } × ${ quantity }` )
+	);
 	if ( refund.shipping ) {
 		items.push( __( 'shipping', 'orillacart' ) );
 	}

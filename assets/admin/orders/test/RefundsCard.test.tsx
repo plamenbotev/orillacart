@@ -284,6 +284,47 @@ describe( 'RefundsCard', () => {
 		} );
 	} );
 
+	it( 'names a refunded deposit in the list of refunds', async () => {
+		mockedFetch.mockResolvedValue( {
+			...refunds,
+			refunds: [
+				{
+					...refunds.refunds[ 0 ],
+					lines: [
+						{ line: 0, quantity: 1 },
+						{ line: 1, quantity: 1 },
+					],
+				},
+			],
+		} );
+		render(
+			<RefundsCard
+				order={
+					{
+						...order,
+						charges: [
+							{
+								type: 'charge',
+								position: 1,
+								name: 'Lamp deposit',
+								quantity: 3,
+								total: '3',
+								tax: '0',
+								refunded_quantity: 1,
+							},
+						],
+					} as unknown as Order
+				}
+				onRefunded={ jest.fn() }
+				onError={ jest.fn() }
+			/>
+		);
+
+		expect(
+			await screen.findByText( /Lamp × 1.*Lamp deposit × 1/ )
+		).toBeVisible();
+	} );
+
 	it( 'lists the refunds and refunds two items through PayPal', async () => {
 		const requests: Request[] = [];
 		mockedFetch.mockImplementation( ( options ) => {
