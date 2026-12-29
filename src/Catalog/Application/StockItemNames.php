@@ -65,7 +65,7 @@ final readonly class StockItemNames
             $variation = $product->variation($item->id);
             $label = implode(' / ', array_map(static fn(AttributeOption $option): string => $option->name(), $variation->options()));
 
-            return ['name' => $this->content->name($product->id()) . ' – ' . $label, 'sku' => $variation->sku(), 'productId' => $product->id(), 'threshold' => $variation->lowStockThreshold() ?? $product->details()->lowStockThreshold, 'counted' => $variation->stockMode() === StockMode::Tracked];
+            return ['name' => $this->content->name($product->id()) . ' – ' . $label, 'sku' => $variation->sku(), 'productId' => $product->id(), 'threshold' => $variation->lowStockThreshold() ?? $product->details()->lowStockThreshold, 'counted' => $variation->sellingMode() === StockMode::Tracked];
         }
         $product = $this->products->find($item->id);
         if ($product === null) {

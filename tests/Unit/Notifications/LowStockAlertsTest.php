@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Unit\Notifications;
 
 use OrillaCart\Catalog\Application\Dto\LowStockView;
+use OrillaCart\Catalog\Application\Dto\SaveAttribute;
+use OrillaCart\Catalog\Application\Dto\SaveOption;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
+use OrillaCart\Catalog\Application\Dto\SaveVariation;
 use OrillaCart\Catalog\Application\LowStock;
 use OrillaCart\Catalog\Application\StockItemNames;
 use OrillaCart\Inventory\Application\Dto\SaveStockroom;
@@ -55,6 +58,21 @@ final class LowStockAlertsTest extends TestCase
             ['Lamp', 'Plovdiv', 8, 10],
             ['Lamp', 'Sofia', 2, 2],
         ], array_map(static fn(LowStockView $item): array => [$item->name, $item->stockroom, $item->quantity, $item->threshold], $this->low->items()), 'the bulb wants to hear only when it is out; the poster is always available');
+    }
+
+    public function testAVariationOfAProductNoLongerSoldIsLeftOut(): void
+    {
+        $sizes = static fn(string $mode): SaveProduct => new SaveProduct('40', stockMode: $mode, attributes: [new SaveAttribute('Size', [new SaveOption('S')])]);
+        $this->shop->content->add(13, 'Hoodie');
+        $hoodie = $this->shop->products->save(13, $sizes('tracked'));
+        $small = $this->shop->products->addVariation(13, new SaveVariation([$hoodie->attributes[0]->options[0]->id], '41'));
+        TestStock::set($this->shop->stock, StockItemRef::variation($small->id), new SetStockLevels([new SetStockLevel($this->sofia, 1)]));
+        $names = fn(): array => array_map(static fn(LowStockView $item): string => $item->name, $this->low->items());
+        self::assertContains('Hoodie – S', $names());
+
+        $this->shop->products->save(13, SaveProduct::unchanged($hoodie, ['stockMode' => 'unavailable']));
+
+        self::assertNotContains('Hoodie – S', $names());
     }
 
     public function testTheShopHearsOnceADayOfWhatRanLowSince(): void

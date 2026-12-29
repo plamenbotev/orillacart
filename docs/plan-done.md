@@ -2045,3 +2045,4 @@ sent from a frame stay put off (1290).
 | ✅ | 1496 | P2 | A customer's data file leaves out store credit, linked assistants, invoices, groups and parts of their orders; the manager can read "nothing found" after something was erased; and nothing tells who adds a table with personal data that it needs both |  |
 | ✅ | 1500 | P2 | An invitation goes out in the staff member's language, and the answer to a withdrawal whose order is not found in the site's, not the customer's |  |
 | ✅ | 1501 | P2 | "Send me a test" and "Send again" say sent for a test order whose email is held back; four emails the server can send again are not offered; the staff's welcome lacks the link to set a password it is said to have |  |
+| ✅ | 1503 | P3 | Variations of a product that is no longer sold are listed as low in stock |  |
