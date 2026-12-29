@@ -1,12 +1,12 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 
 import { ImportSchemesCard } from '../ImportSchemesCard';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 type Request = { path: string; method?: string; data?: unknown };
 
@@ -30,7 +30,9 @@ const known = [
 ];
 
 describe( 'ImportSchemesCard', () => {
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'lists a scheme with the law’s limit in the shop’s currency and saves its number', async () => {
 		const saved: Request[] = [];
@@ -45,9 +47,7 @@ describe( 'ImportSchemesCard', () => {
 				schemes: [],
 			} );
 		} );
-		render(
-			<ImportSchemesCard onSaved={ jest.fn() } onError={ jest.fn() } />
-		);
+		render( <ImportSchemesCard onSaved={ vi.fn() } onError={ vi.fn() } /> );
 
 		await userEvent.click(
 			await screen.findByLabelText( 'EU Import One-Stop-Shop (IOSS)' )

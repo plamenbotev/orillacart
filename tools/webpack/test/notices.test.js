@@ -23,13 +23,15 @@ const webpack = require(
 const { Notices, isAllowed, noticesFor } = require( '../notices' );
 
 // Webpack builds here, on a machine that may be busy.
-jest.setTimeout( 60_000 );
+vi.setConfig( { testTimeout: 60_000 } );
 
 let root;
 beforeEach( () => {
 	root = mkdtempSync( path.join( tmpdir(), 'notices-' ) );
 } );
-afterEach( () => rmSync( root, { recursive: true } ) );
+afterEach( () => {
+	rmSync( root, { recursive: true } );
+} );
 
 function library( name, licence, files = { LICENSE: `Copyright ${ name }` } ) {
 	const folder = path.join( root, 'node_modules', name );

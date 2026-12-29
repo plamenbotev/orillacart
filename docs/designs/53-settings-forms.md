@@ -37,5 +37,5 @@ button like every other setting, so a change can be undone before it is kept.
 ## What was checked
 
 The look spec (`tests/e2e/admin-look.spec.ts`) opens the five new tabs in their frame. Each screen has its own
-Jest tests over a shared mock of the settings API (`assets/admin/settings/testing.ts`); the Storefront tests
+script tests over a shared mock of the settings API (`assets/admin/settings/testing.ts`); the Storefront tests
 show that a click sends nothing until the button. The menu's tab order is asserted in `SettingsRestTest`.

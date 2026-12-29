@@ -1,8 +1,9 @@
+import type { MockedFunction } from 'vitest';
 import { api } from '../api';
 import { bindCoupons } from '../coupons';
 
-jest.mock( '../api' );
-const mockedApi = api as jest.MockedFunction< typeof api >;
+vi.mock( '../api' );
+const mockedApi = api as MockedFunction< typeof api >;
 
 const flush = () => new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
 
@@ -17,15 +18,17 @@ const page = () => `
 	</form>`;
 
 describe( 'coupon codes', () => {
-	afterEach( () => mockedApi.mockReset() );
+	afterEach( () => {
+		mockedApi.mockReset();
+	} );
 
 	it( 'applies a code on Enter without placing the order, and shows the prices anew', async () => {
 		document.body.innerHTML = page();
 		const form = document.querySelector( 'form' ) as HTMLFormElement;
-		const submitted = jest.fn( ( event: Event ) => event.preventDefault() );
+		const submitted = vi.fn( ( event: Event ) => event.preventDefault() );
 		form.addEventListener( 'submit', submitted );
 		mockedApi.mockResolvedValue( { ok: true, status: 200, data: {} } );
-		const refresh = jest.fn( () => Promise.resolve() );
+		const refresh = vi.fn( () => Promise.resolve() );
 		bindCoupons( form, refresh );
 
 		const field = form.querySelector( 'input' ) as HTMLInputElement;
@@ -56,7 +59,7 @@ describe( 'coupon codes', () => {
 			message: 'This code has expired.',
 			violations: [],
 		} );
-		const refresh = jest.fn( () => Promise.resolve() );
+		const refresh = vi.fn( () => Promise.resolve() );
 		bindCoupons( form, refresh );
 
 		( form.querySelector( 'input' ) as HTMLInputElement ).value = 'OLD';

@@ -1,5 +1,5 @@
 /**
- * @jest-environment node
+ * @vitest-environment node
  *
  * The orillacart/latest-answer rule (tools/eslint/latest-answer.cjs): what it refuses, and what it leaves alone. A
  * screen that put an answer into state in a way the rule did not see would show an older answer that came late.

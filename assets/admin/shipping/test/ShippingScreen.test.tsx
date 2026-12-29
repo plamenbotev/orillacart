@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -7,8 +7,8 @@ import { ShippingScreen } from '../ShippingScreen';
 import { lastWrite, fill } from '../../shared/testing';
 import { forgetContentLanguages } from '../../shared/Translations';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const NOTICE = { selector: '.components-notice__content' };
 
@@ -94,7 +94,9 @@ function serve( languages: unknown[] = [] ) {
 }
 
 describe( 'ShippingScreen', () => {
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'saves a carrier with its rates, regions and limits', async () => {
 		serve();

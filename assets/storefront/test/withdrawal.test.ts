@@ -16,7 +16,7 @@ function serve(
 	filed: { name: string; quantity: number }[] | null = null
 ): Call[] {
 	const calls: Call[] = [];
-	window.fetch = jest.fn( ( url: RequestInfo | URL, init?: RequestInit ) => {
+	window.fetch = vi.fn( ( url: RequestInfo | URL, init?: RequestInit ) => {
 		calls.push( {
 			url: String( url ),
 			body: JSON.parse( String( init?.body ?? 'null' ) ),
@@ -53,7 +53,7 @@ function serve(
 						),
 				} ) as Response
 		);
-	} ) as typeof fetch;
+	} );
 	return calls;
 }
 

@@ -1,7 +1,8 @@
 import { attachToShop } from '../shop';
+import { warnedInConsole } from '../../../../tools/vitest/console';
 
-jest.mock( '../shop', () => ( { attachToShop: jest.fn() } ) );
-jest.mock( '../scripts', () => ( {
+vi.mock( '../shop', () => ( { attachToShop: vi.fn() } ) );
+vi.mock( '../scripts', () => ( {
 	withScripts: ( page: string ) => Promise.resolve( page ),
 } ) );
 
@@ -27,13 +28,13 @@ const started = async (): Promise< string[] > => {
 	document.dispatchEvent( new CustomEvent( 'orillacart:drawn' ) );
 	await Promise.resolve();
 	await Promise.resolve();
-	return jest
+	return vi
 		.mocked( attachToShop )
 		.mock.calls.map( ( [ { extension } ] ) => extension );
 };
 
 describe( 'the frames of a page that takes orders', () => {
-	const release = jest.fn();
+	const release = vi.fn();
 	beforeAll( async () => {
 		window.orillacart = {} as NonNullable< Window[ 'orillacart' ] >;
 		(
@@ -43,7 +44,7 @@ describe( 'the frames of a page that takes orders', () => {
 		await import( '../storefront' );
 	} );
 	beforeEach( () => {
-		jest.mocked( attachToShop ).mockReset().mockReturnValue( release );
+		vi.mocked( attachToShop ).mockReset().mockReturnValue( release );
 		release.mockReset();
 	} );
 
@@ -64,7 +65,7 @@ describe( 'the frames of a page that takes orders', () => {
 
 		expect( await started() ).toEqual( [ 'inside', 'between', 'items' ] );
 		expect( document.querySelectorAll( 'iframe' ) ).toHaveLength( 4 );
-		expect( console ).toHaveWarned();
+		warnedInConsole();
 	} );
 
 	it( 'start nowhere where an order is paid later', async () => {

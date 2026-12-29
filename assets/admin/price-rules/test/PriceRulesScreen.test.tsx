@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -6,13 +6,15 @@ import apiFetch from '@wordpress/api-fetch';
 import { NEW_RULE } from '../api';
 import { PriceRulesScreen, tiersLabel } from '../PriceRulesScreen';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 type Request = { path: string; method?: string; data?: unknown };
 
 describe( 'PriceRulesScreen', () => {
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'says what a rule charges', () => {
 		expect(

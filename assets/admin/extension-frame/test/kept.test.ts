@@ -64,7 +64,7 @@ it( 'waits for the visitor’s yes where the owner said so', () => {
 	page.wp_fallback_consent_type = false;
 	expect( keep( gifts, 'agreed', 'size', 'L' ) ).toBe( false );
 	page.wp_consent_type = 'optin';
-	const asked = jest.fn( () => true );
+	const asked = vi.fn( () => true );
 	page.wp_has_consent = asked;
 	expect( keep( gifts, 'agreed', 'size', 'L' ) ).toBe( true );
 	expect( asked ).toHaveBeenCalledWith( 'preferences' );

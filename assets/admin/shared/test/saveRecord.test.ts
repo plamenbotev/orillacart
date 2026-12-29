@@ -2,9 +2,9 @@ import apiFetch from '@wordpress/api-fetch';
 
 import { saveRecord } from '../api';
 
-jest.mock( '@wordpress/api-fetch', () =>
-	jest.fn( () => Promise.resolve( {} ) )
-);
+vi.mock( '@wordpress/api-fetch', () => ( {
+	default: vi.fn( () => Promise.resolve( {} ) ),
+} ) );
 
 describe( 'saving a record of a list', () => {
 	it( "sends a new one to the list's address", async () => {

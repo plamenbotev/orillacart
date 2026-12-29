@@ -1,6 +1,7 @@
 /**
  * Design 73: what the admin lets an extension's frame do.
  */
+import type { Mock } from 'vitest';
 import { MessageChannel as NodeChannel } from 'worker_threads';
 
 import apiFetch from '@wordpress/api-fetch';
@@ -9,7 +10,7 @@ import { enclosed, isOwnRoute, withKey } from '../channel';
 import { adminUrl, attach } from '../host';
 import { FROM_FRAME, KEY_META } from '../protocol';
 
-jest.mock( '@wordpress/api-fetch', () => jest.fn() );
+vi.mock( '@wordpress/api-fetch', () => ( { default: vi.fn() } ) );
 
 describe( 'a frame', () => {
 	it( "calls only its own extension's routes", () => {
@@ -129,7 +130,7 @@ describe( 'a frame', () => {
 	} );
 
 	it( 'tells the manager when its extension was asked too much', async () => {
-		( apiFetch as unknown as jest.Mock ).mockRejectedValueOnce( {
+		( apiFetch as unknown as Mock ).mockRejectedValueOnce( {
 			status: 429,
 			json: async () => ( {
 				code: 'orillacart_too_many_requests',
@@ -394,14 +395,14 @@ describe( 'a page the frame moves to (PLAN 968, 974)', () => {
 
 	it( 'gets no answer the page before it asked for', async () => {
 		let answer: ( value: unknown ) => void = () => undefined;
-		( apiFetch as unknown as jest.Mock ).mockReturnValueOnce(
+		( apiFetch as unknown as Mock ).mockReturnValueOnce(
 			new Promise( ( resolve ) => {
 				answer = resolve;
 			} )
 		);
 		const { element } = framed();
 		const detach = attach( { element, extension: 'loyalty', page: PAGE } );
-		const asked = ( apiFetch as unknown as jest.Mock ).mock.calls.length;
+		const asked = ( apiFetch as unknown as Mock ).mock.calls.length;
 		const before = hello( element );
 		await until( () => before.received.length > 0 );
 		before.port.postMessage( {
@@ -411,12 +412,12 @@ describe( 'a page the frame moves to (PLAN 968, 974)', () => {
 			payload: { method: 'GET', path: '/addons/x/loyalty/points' },
 		} );
 		await until(
-			() => ( apiFetch as unknown as jest.Mock ).mock.calls.length > asked
+			() => ( apiFetch as unknown as Mock ).mock.calls.length > asked
 		);
 		// The page goes, its end of the channel with it; another holds the frame's window.
 		before.port.close();
 		const window = element.contentWindow as Window;
-		const posted = jest.spyOn( window, 'postMessage' );
+		const posted = vi.spyOn( window, 'postMessage' );
 
 		answer( { status: 200, json: async () => ( { points: 3 } ) } );
 		await settle();

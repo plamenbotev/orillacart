@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -7,8 +7,8 @@ import { JobsScreen, since } from '../JobsScreen';
 import type { FailedJobPage, Overview } from '../api';
 import { lastWrite } from '../../shared/testing';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const NOW = '2030-01-01T12:30:00+00:00';
 
@@ -90,7 +90,9 @@ const failed: FailedJobPage = {
 type Request = { path: string; method?: string; data?: unknown };
 
 describe( 'JobsScreen', () => {
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'warns when nothing runs the jobs and retries a failed one', async () => {
 		const requests: Request[] = [];

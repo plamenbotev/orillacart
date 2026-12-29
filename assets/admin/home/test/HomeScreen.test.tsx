@@ -1,12 +1,12 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import apiFetch from '@wordpress/api-fetch';
 
 import { HomeScreen, lineText } from '../HomeScreen';
 import { adminUrl, type Home } from '../api';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const figures = { orders: 3, net: '120.00', average_order: '40.00', items: 5 };
 const home: Home = {
@@ -147,7 +147,7 @@ describe( 'HomeScreen', () => {
 			screen.getByRole( 'link', { name: 'Continue the setup' } )
 		).toBeVisible();
 		expect(
-			screen.getByRole( 'link', { name: 'Returns 3 open' } )
+			screen.getByRole( 'link', { name: /^Returns\s*3\s*open$/ } )
 		).toBeVisible();
 		expect( screen.getByRole( 'link', { name: '#165' } ) ).toHaveAttribute(
 			'href',

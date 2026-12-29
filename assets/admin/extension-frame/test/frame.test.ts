@@ -83,7 +83,9 @@ describe( "an extension's document", () => {
 		await settled();
 	};
 
-	beforeEach( () => begin() );
+	beforeEach( async () => {
+		await begin();
+	} );
 
 	it( 'begins as the screen, and is drawn as it changes', async () => {
 		await begin( [
@@ -228,7 +230,7 @@ describe( "an extension's document", () => {
 	} );
 
 	it( 'hears at its window what bubbles to it', async () => {
-		const pressed = jest.fn();
+		const pressed = vi.fn();
 		( own.listeners.addEventListener as any )( 'keydown', pressed );
 		await settled();
 		document.body.dispatchEvent(
@@ -327,7 +329,7 @@ describe( "an extension's document", () => {
 	} );
 
 	it( 'opens a link through the bridge, unless a listener stops it', async () => {
-		const navigate = jest.fn( () => Promise.resolve() );
+		const navigate = vi.fn( () => Promise.resolve() );
 		( globalThis as any ).orillacart = { navigate };
 		theirs.body.innerHTML =
 			'<a href="edit.php"><b>1</b></a><a href="post.php" class="stop">2</a>';
@@ -437,7 +439,7 @@ describe( "an extension's document", () => {
 		expect( steps.at( -1 ) ).toEqual( { do: 'unwatch', by: 1, id: null } );
 
 		const dark = matchMedia( '(prefers-color-scheme: dark)' );
-		const heard = jest.fn();
+		const heard = vi.fn();
 		dark.addEventListener( 'change', ( { matches }: any ) =>
 			heard( matches )
 		);

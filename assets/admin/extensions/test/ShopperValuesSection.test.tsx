@@ -1,12 +1,12 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 
 import { ShopperValuesSection } from '../ShopperValuesSection';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 it( 'shows what is kept in browsers, says what it needs, and saves the choice', async () => {
 	mockedFetch.mockImplementation( ( options ) =>
@@ -14,7 +14,7 @@ it( 'shows what is kept in browsers, says what it needs, and saves the choice', 
 			( options as { data?: unknown } ).data ?? { keep: 'agreed' }
 		)
 	);
-	render( <ShopperValuesSection onError={ jest.fn() } /> );
+	render( <ShopperValuesSection onError={ vi.fn() } /> );
 	const choice = await screen.findByLabelText( 'Keep them' );
 	expect( choice ).toHaveValue( 'agreed' );
 	expect( screen.getByText( /Consent API/ ) ).toBeVisible();

@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -8,8 +8,8 @@ import { forgetContentLanguages } from '../../shared/Translations';
 import type { AttributeInput } from '../api';
 import { AttributesEditor } from '../AttributesEditor';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const colour: AttributeInput = {
 	id: 3,

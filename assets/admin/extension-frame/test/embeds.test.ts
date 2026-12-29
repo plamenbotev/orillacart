@@ -3,6 +3,7 @@
  * stays over its place, is the browser test's.
  */
 import { around, embedUrl, placing, type Embed } from '../embeds';
+import { warnedInConsole } from '../../../../tools/vitest/console';
 
 const HOSTS = [ 'player.example' ];
 
@@ -23,7 +24,9 @@ beforeEach( () => {
 	element = document.querySelector( 'iframe' )!;
 } );
 
-afterEach( () => jest.restoreAllMocks() );
+afterEach( () => {
+	vi.restoreAllMocks();
+} );
 
 const others = () =>
 	Array.from( document.querySelectorAll( 'iframe' ) ).slice( 1 );
@@ -44,7 +47,7 @@ it.each( [
 	expect( embedUrl( src, HOSTS ) ).toBeNull();
 	placing( element, HOSTS ).take( [ { ...FILM, src } ] );
 	expect( others() ).toHaveLength( 0 );
-	expect( console ).toHaveWarned();
+	warnedInConsole();
 } );
 
 it( "never shows the shop's own site", () => {
@@ -116,7 +119,7 @@ it( 'moves a film without loading it again, hides it, and takes it away', () => 
 	const films = placing( element, HOSTS );
 	films.take( [ FILM ] );
 	const [ film ] = others();
-	const set = jest.spyOn( film!, 'setAttribute' );
+	const set = vi.spyOn( film!, 'setAttribute' );
 	films.take( [ { ...FILM, y: 50 } ] );
 	expect( film?.style.top ).toBe( '50px' );
 	films.take( [ { ...FILM, width: 0, height: 0 } ] );

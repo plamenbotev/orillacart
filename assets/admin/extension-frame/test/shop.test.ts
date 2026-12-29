@@ -1,15 +1,16 @@
 /**
  * Design 83: what the shop's pages let an extension's frame do.
  */
+import type { Mock } from 'vitest';
 import { attach, tell } from '../channel';
 import { acts } from '../events';
 import type { FrameMessage } from '../protocol';
 import { attachToShop, OPEN_MINI_CART, siteUrl, type Site } from '../shop';
 
-jest.mock( '../channel', () => ( {
-	...jest.requireActual( '../channel' ),
-	attach: jest.fn( () => () => undefined ),
-	tell: jest.fn(),
+vi.mock( '../channel', async ( original ) => ( {
+	...( await original< typeof import( '../channel' ) >() ),
+	attach: vi.fn( () => () => undefined ),
+	tell: vi.fn(),
 } ) );
 
 const SITE: Site = {
@@ -70,15 +71,15 @@ describe( 'a page a frame opens', () => {
 } );
 
 describe( 'a frame of the shop', () => {
-	let shop: { api: jest.Mock; addToCart: jest.Mock; choiceOf: jest.Mock };
+	let shop: { api: Mock; addToCart: Mock; choiceOf: Mock };
 	let ask: ( kind: string, payload?: unknown ) => Promise< any >;
 	let element: HTMLIFrameElement;
 
 	beforeEach( () => {
 		shop = {
-			api: jest.fn(),
-			addToCart: jest.fn(),
-			choiceOf: jest.fn( () => null ),
+			api: vi.fn(),
+			addToCart: vi.fn(),
+			choiceOf: vi.fn( () => null ),
 		};
 		element = document.createElement( 'iframe' );
 		document.body.replaceChildren( element );
@@ -98,7 +99,7 @@ describe( 'a frame of the shop', () => {
 			shop,
 			SITE
 		);
-		const { answer } = jest.mocked( attach ).mock.lastCall![ 0 ];
+		const { answer } = vi.mocked( attach ).mock.lastCall![ 0 ];
 		ask = ( kind, payload = null ) =>
 			answer( { kind, payload } as unknown as FrameMessage );
 	} );
@@ -120,7 +121,7 @@ describe( 'a frame of the shop', () => {
 			shop,
 			SITE
 		);
-		const framed = jest.mocked( attach ).mock.lastCall![ 0 ];
+		const framed = vi.mocked( attach ).mock.lastCall![ 0 ];
 		await expect(
 			framed.answer( {
 				kind: 'cart.add',
@@ -136,14 +137,14 @@ describe( 'a frame of the shop', () => {
 		expect( shop.api ).not.toHaveBeenCalled();
 		expect( shop.addToCart ).not.toHaveBeenCalled();
 
-		jest.mocked( tell ).mockClear();
+		vi.mocked( tell ).mockClear();
 		const change = () =>
 			document.dispatchEvent(
 				new CustomEvent( 'orillacart:cart-changed' )
 			);
 		change();
 		expect( tell ).toHaveBeenCalledWith( framed, { cartChanged: true } );
-		jest.mocked( tell ).mockClear();
+		vi.mocked( tell ).mockClear();
 		release();
 		change();
 		expect( tell ).not.toHaveBeenCalledWith( framed, expect.anything() );
@@ -191,12 +192,12 @@ describe( 'a frame of the shop', () => {
 	} );
 
 	it( 'hears what the shopper chose, first and each time it changes', () => {
-		const framed = jest.mocked( attach ).mock.lastCall![ 0 ];
+		const framed = vi.mocked( attach ).mock.lastCall![ 0 ];
 		const choice = { product_id: 7, quantity: 3 };
 		shop.choiceOf.mockReturnValue( choice );
 		expect( framed.greet?.() ).toEqual( { choice } );
 		expect( shop.choiceOf ).toHaveBeenCalledWith( 7 );
-		jest.mocked( tell ).mockClear();
+		vi.mocked( tell ).mockClear();
 		document.dispatchEvent(
 			new CustomEvent( 'orillacart:choice-changed' )
 		);
@@ -318,11 +319,11 @@ describe( 'a frame of the shop', () => {
 			shop,
 			SITE
 		);
-		return jest.mocked( attach ).mock.lastCall![ 0 ];
+		return vi.mocked( attach ).mock.lastCall![ 0 ];
 	};
 
 	it( 'takes away what stood in its place once it shows, and nothing else', () => {
-		const { fitted } = jest.mocked( attach ).mock.lastCall![ 0 ];
+		const { fitted } = vi.mocked( attach ).mock.lastCall![ 0 ];
 		element.insertAdjacentHTML( 'beforebegin', '<p>Another part</p>' );
 		fitted?.();
 		expect( document.querySelector( 'p' ) ).not.toBeNull();
@@ -344,7 +345,7 @@ describe( 'a frame of the shop', () => {
 		await expect( go( 'https://elsewhere.example/' ) ).rejects.toThrow(
 			'only pages of this site'
 		);
-		HTMLDialogElement.prototype.showModal = jest.fn();
+		HTMLDialogElement.prototype.showModal = vi.fn();
 		await go( 'tel:+359888123456' );
 		expect( document.querySelector( 'dialog' )?.textContent ).toContain(
 			'tel:+359888123456'
@@ -379,7 +380,7 @@ describe( 'a frame of the shop', () => {
 				kind: 'frames.tell',
 				payload: { data },
 			} as unknown as FrameMessage );
-		jest.mocked( tell ).mockClear();
+		vi.mocked( tell ).mockClear();
 		expect( await say( { size: 'L' } ) ).toBe( 1 );
 		expect( tell ).toHaveBeenCalledTimes( 1 );
 		expect( tell ).toHaveBeenCalledWith( other, {

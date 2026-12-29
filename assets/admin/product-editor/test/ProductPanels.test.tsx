@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -15,15 +15,14 @@ import {
 } from '../host';
 import { ProductPanels } from '../ProductPanels';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 type MockState = { saving: boolean; autosaving: boolean };
 
 // A stand-in for the block editor's store: the post id and whether a save is running.
-jest.mock( '@wordpress/editor', () => {
-	const { createReduxStore, register } =
-		jest.requireActual( '@wordpress/data' );
+vi.mock( '@wordpress/editor', async () => {
+	const { createReduxStore, register } = await import( '@wordpress/data' );
 	const store = createReduxStore( 'test/editor', {
 		reducer: (
 			state: MockState = { saving: false, autosaving: false },
@@ -775,7 +774,9 @@ describe( 'ProductPanels', () => {
 			forgetClassicPost();
 		} );
 
-		afterEach( () => form.remove() );
+		afterEach( () => {
+			form.remove();
+		} );
 
 		const classic = () =>
 			render(

@@ -221,7 +221,7 @@ describe( 'delivery estimate', () => {
 	} );
 
 	it( 'shows what holds when the page is read, and nothing once the page is older than it knows', () => {
-		jest.useFakeTimers().setSystemTime( ( cutoff + 60 ) * 1000 );
+		vi.useFakeTimers().setSystemTime( ( cutoff + 60 ) * 1000 );
 		document.body.innerHTML = `<p data-orillacart-delivery='${ JSON.stringify(
 			estimates
 		) }'><span data-orillacart-delivery-text>Order within 3 h 20 min to get it by Friday</span></p>`;
@@ -234,10 +234,10 @@ describe( 'delivery estimate', () => {
 			'Get it between Monday and Wednesday'
 		);
 
-		jest.setSystemTime( ( cutoff + 86400 * 5 ) * 1000 );
-		jest.advanceTimersByTime( 30000 );
+		vi.setSystemTime( ( cutoff + 86400 * 5 ) * 1000 );
+		vi.advanceTimersByTime( 30000 );
 		expect( element.hidden ).toBe( true );
-		jest.useRealTimers();
+		vi.useRealTimers();
 	} );
 } );
 
@@ -278,8 +278,8 @@ describe( 'share', () => {
 	} );
 
 	it( 'shares with the browser, and copies the link', async () => {
-		const share = jest.fn( () => Promise.resolve() );
-		const writeText = jest.fn( () => Promise.resolve() );
+		const share = vi.fn( () => Promise.resolve() );
+		const writeText = vi.fn( () => Promise.resolve() );
 		Object.assign( navigator, { share, clipboard: { writeText } } );
 		const element = box();
 		bindShare( element );

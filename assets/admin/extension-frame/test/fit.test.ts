@@ -5,7 +5,7 @@ import { fitting } from '../fit';
 
 let shown = 100;
 const screen = { innerWidth: 300 };
-const tell = jest.fn();
+const tell = vi.fn();
 const fit = () => fitting( document, screen, tell, () => shown );
 
 beforeEach( () => {

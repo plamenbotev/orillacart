@@ -15,13 +15,13 @@ describe( 'analytics events', () => {
 	} );
 
 	it( 'fires orillacart events, and fills the dataLayer only when the shop says so', () => {
-		const heard = jest.fn();
+		const heard = vi.fn();
 		document.addEventListener( 'orillacart:view_item', heard );
 		window.orillacartStorefront = { api: '/api' };
 
 		track( 'view_item', { currency: 'EUR', value: 40, items: [] } );
 		expect( heard ).toHaveBeenCalledTimes( 1 );
-		expect( heard.mock.calls[ 0 ][ 0 ].detail.value ).toBe( 40 );
+		expect( heard.mock.calls[ 0 ]?.[ 0 ].detail.value ).toBe( 40 );
 		expect( ( window as Page ).dataLayer ).toBeUndefined();
 
 		window.orillacartStorefront = { api: '/api', dataLayer: true };
@@ -37,7 +37,7 @@ describe( 'analytics events', () => {
 	} );
 
 	it( 'reads the page’s events, and a purchase once however often its receipt opens', () => {
-		const purchases = jest.fn();
+		const purchases = vi.fn();
 		document.addEventListener( 'orillacart:purchase', purchases );
 		document.body.innerHTML =
 			event( 'purchase', {
@@ -56,7 +56,7 @@ describe( 'analytics events', () => {
 	} );
 
 	it( 'adds to the cart with the line the shop answered with', () => {
-		const added = jest.fn();
+		const added = vi.fn();
 		document.addEventListener( 'orillacart:add_to_cart', added );
 		window.orillacartStorefront = { api: '/api', currency: 'EUR' };
 
@@ -85,7 +85,7 @@ describe( 'analytics events', () => {
 		trackAdded( undefined, 20, 1 );
 
 		expect( added ).toHaveBeenCalledTimes( 1 );
-		expect( added.mock.calls[ 0 ][ 0 ].detail ).toEqual( {
+		expect( added.mock.calls[ 0 ]?.[ 0 ].detail ).toEqual( {
 			currency: 'EUR',
 			value: 60,
 			items: [

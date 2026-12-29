@@ -1,4 +1,3 @@
-import '@testing-library/jest-dom';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -47,8 +46,8 @@ describe( 'The design system', () => {
 	} );
 
 	it( 'frames a page: title, description, actions, tabs and an error', async () => {
-		const onSelectTab = jest.fn();
-		const onDismissError = jest.fn();
+		const onSelectTab = vi.fn();
+		const onDismissError = vi.fn();
 		const user = userEvent.setup( { delay: null } );
 		render(
 			<Page
@@ -281,9 +280,9 @@ describe( 'The design system', () => {
 	} );
 
 	it( 'saves once however often the button is pressed, says so, and hands an error back', async () => {
-		const onError = jest.fn();
+		const onError = vi.fn();
 		let resolve: ( value: string ) => void = () => {};
-		const work = jest.fn(
+		const work = vi.fn(
 			() =>
 				new Promise< string >( ( done ) => {
 					resolve = done;

@@ -34,14 +34,14 @@ describe( 'the shop page', () => {
 		// The filters change the products on this very page.
 		window.history.replaceState( {}, '', '/shop/' );
 		const fetched: string[] = [];
-		window.fetch = jest.fn( ( url: RequestInfo | URL ) => {
+		window.fetch = vi.fn( ( url: RequestInfo | URL ) => {
 			fetched.push( String( url ) );
 			return Promise.resolve( {
 				ok: true,
 				text: () => Promise.resolve( page( '<li>After</li>' ) ),
 			} as Response );
-		} ) as typeof fetch;
-		const pushState = jest
+		} );
+		const pushState = vi
 			.spyOn( window.history, 'pushState' )
 			.mockImplementation( () => undefined );
 		bindShop();
@@ -70,13 +70,13 @@ describe( 'the shop page', () => {
 	it( 'keeps the filters open when a choice draws them anew', async () => {
 		document.body.innerHTML = page( '' ) + FOLDED;
 		window.history.replaceState( {}, '', '/shop/' );
-		window.fetch = jest.fn( () =>
+		window.fetch = vi.fn( () =>
 			Promise.resolve( {
 				ok: true,
 				text: () => Promise.resolve( page( '' ) + FOLDED ),
 			} as Response )
-		) as typeof fetch;
-		const pushState = jest
+		);
+		const pushState = vi
 			.spyOn( window.history, 'pushState' )
 			.mockImplementation( () => undefined );
 		// The page listens since the test before.
@@ -100,18 +100,18 @@ describe( 'the shop page', () => {
 		document.body.innerHTML = page( '<li>Before</li>' );
 		window.history.replaceState( {}, '', '/shop/' );
 		const pending: ( ( html: string ) => void )[] = [];
-		window.fetch = jest.fn(
+		window.fetch = vi.fn(
 			() =>
 				new Promise( ( resolve ) => {
 					pending.push( ( html ) =>
 						resolve( {
 							ok: true,
 							text: () => Promise.resolve( html ),
-						} as Response )
+						} )
 					);
 				} )
 		) as typeof fetch;
-		jest.spyOn( window.history, 'pushState' ).mockImplementation(
+		vi.spyOn( window.history, 'pushState' ).mockImplementation(
 			() => undefined
 		);
 		bindShop();
@@ -157,7 +157,7 @@ describe( 'the shop page', () => {
 		);
 		window.history.replaceState( {}, '', '/shop/?in_stock=1' );
 		const fetched: string[] = [];
-		window.fetch = jest.fn( ( url: RequestInfo | URL ) => {
+		window.fetch = vi.fn( ( url: RequestInfo | URL ) => {
 			fetched.push( String( url ) );
 			return Promise.resolve( {
 				ok: true,
@@ -168,8 +168,8 @@ describe( 'the shop page', () => {
 							: listing( '9 products', '', '<li>After</li>' )
 					),
 			} as Response );
-		} ) as typeof fetch;
-		jest.spyOn( window.history, 'pushState' ).mockImplementation(
+		} );
+		vi.spyOn( window.history, 'pushState' ).mockImplementation(
 			() => undefined
 		);
 		bindShop();
@@ -231,14 +231,14 @@ describe( 'the shop page', () => {
 			'<a href="https://elsewhere.test/shop/" data-orillacart-shop-link>Elsewhere</a>';
 		window.history.replaceState( {}, '', '/shop/' );
 		const fetched: string[] = [];
-		window.fetch = jest.fn( ( url: RequestInfo | URL ) => {
+		window.fetch = vi.fn( ( url: RequestInfo | URL ) => {
 			fetched.push( String( url ) );
 			return Promise.resolve( {
 				ok: true,
 				text: () => Promise.resolve( page( '<li>After</li>' ) ),
 			} as Response );
-		} ) as typeof fetch;
-		const pushState = jest
+		} );
+		const pushState = vi
 			.spyOn( window.history, 'pushState' )
 			.mockImplementation( () => undefined );
 		// Each test before spied on it too.

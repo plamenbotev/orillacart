@@ -50,7 +50,7 @@ one file. Fix what it found, or change the rule for everyone and say why in the 
 | `tests/Unit`, `tests/Integration`, `tests/e2e`, `tests/Fixtures` | Tests without WordPress, with it, in a browser, and the fakes they share |
 | `docs/` | The architecture, the add-on and script guides, the REST reference, the designs (`docs/designs`) |
 | `bin/` | The build, the checks and the generators of the docs |
-| `tools/` | The checks' own rules (`phpstan`, `eslint`, `jest`), the code graph's pinned tools (`code-graph`), the VS Code extension (`vscode`) |
+| `tools/` | The checks' own rules (`phpstan`, `eslint`, `vitest`), the code graph's pinned tools (`code-graph`), the VS Code extension (`vscode`) |
 
 ## Rules the checks hold
 

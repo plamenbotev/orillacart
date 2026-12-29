@@ -1,11 +1,12 @@
+import type { MockedFunction } from 'vitest';
 import apiFetch from '@wordpress/api-fetch';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { AssistantModal } from '../AssistantModal';
 import type { ApiKey, AssistantCatalogue } from '../api';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const key: ApiKey = {
 	id: 3,
@@ -89,7 +90,7 @@ describe( 'AssistantModal', () => {
 						}
 			);
 		} );
-		const onClose = jest.fn();
+		const onClose = vi.fn();
 		render(
 			<AssistantModal
 				apiKey={ key }
@@ -155,7 +156,7 @@ describe( 'AssistantModal', () => {
 			<AssistantModal
 				apiKey={ key }
 				catalogue={ catalogue }
-				onClose={ jest.fn() }
+				onClose={ vi.fn() }
 			/>
 		);
 

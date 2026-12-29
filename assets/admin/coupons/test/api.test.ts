@@ -3,9 +3,9 @@ import apiFetch from '@wordpress/api-fetch';
 import { saveRule } from '../../price-rules/api';
 import { saveCoupon, type Coupon } from '../api';
 
-jest.mock( '@wordpress/api-fetch', () =>
-	jest.fn( () => Promise.resolve( {} ) )
-);
+vi.mock( '@wordpress/api-fetch', () => ( {
+	default: vi.fn( () => Promise.resolve( {} ) ),
+} ) );
 
 describe( 'saving what was loaded', () => {
 	it( 'sends a coupon without its id and uses, which the API refuses', async () => {

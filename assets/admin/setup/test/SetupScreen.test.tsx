@@ -1,12 +1,12 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 
 import { SetupScreen } from '../SetupScreen';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const NOTICE = { selector: '.components-notice__content' };
 
@@ -149,9 +149,11 @@ function serve(
 describe( 'SetupScreen', () => {
 	beforeAll( () => {
 		// jsdom draws no page to scroll.
-		window.scrollTo = jest.fn();
+		window.scrollTo = vi.fn();
 	} );
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'asks about the business, keeps the answers and goes on', async () => {
 		const answers: Answers = { business: null, selling: null };

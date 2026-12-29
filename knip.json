@@ -24,8 +24,9 @@
 	"ignoreExportsUsedInFile": true,
 	"ignoreDependencies": [
 		"orillacart-bundled-dataviews",
+		"@typescript-eslint/eslint-plugin",
 		"@typescript-eslint/parser",
-		"jest-environment-jsdom",
+		"eslint",
 		"@wordpress/eslint-plugin",
 		"@wordpress/stylelint-config"
 	],

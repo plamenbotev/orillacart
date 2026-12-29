@@ -1,8 +1,9 @@
+import type { MockedFunction } from 'vitest';
 import { api } from '../api';
 import { bindSubmit } from '../submit';
 
-jest.mock( '../api' );
-const mockedApi = api as jest.MockedFunction< typeof api >;
+vi.mock( '../api' );
+const mockedApi = api as MockedFunction< typeof api >;
 
 // jsdom has no CSS.escape: the names in these tests need none.
 ( globalThis as { CSS?: { escape: ( value: string ) => string } } ).CSS ??= {
@@ -29,12 +30,14 @@ const submit = async ( element: HTMLFormElement ) => {
 };
 
 describe( 'a storefront form sent to the shop', () => {
-	afterEach( () => mockedApi.mockReset() );
+	afterEach( () => {
+		mockedApi.mockReset();
+	} );
 
 	it( 'runs its own step with the answer', async () => {
 		const element = form();
 		mockedApi.mockResolvedValue( { ok: true, status: 200, data: 'made' } );
-		const sent = jest.fn();
+		const sent = vi.fn();
 		bindSubmit( element, () => api( 'POST', '/accounts', {} ), sent );
 
 		await submit( element );
@@ -51,7 +54,7 @@ describe( 'a storefront form sent to the shop', () => {
 			message: 'Some fields are not valid.',
 			violations: [ { field: 'email', message: 'Use an email.' } ],
 		} );
-		const sent = jest.fn();
+		const sent = vi.fn();
 		bindSubmit( element, () => api( 'POST', '/accounts', {} ), sent, {
 			field: ( name ) => `register.${ name }`,
 		} );
@@ -81,7 +84,7 @@ describe( 'a storefront form sent to the shop', () => {
 
 	it( 'sends nothing when its own check refused', async () => {
 		const element = form();
-		const sent = jest.fn();
+		const sent = vi.fn();
 		bindSubmit( element, () => Promise.resolve( null ), sent );
 
 		await submit( element );

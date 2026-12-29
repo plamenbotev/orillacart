@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -6,8 +6,8 @@ import apiFetch from '@wordpress/api-fetch';
 import { NexusCard } from '../NexusCard';
 import { hasUnsavedChanges } from '../../shared/useUnsavedChanges';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 type Request = { path: string; method?: string; data?: unknown };
 
@@ -65,12 +65,14 @@ function serve( saved: ( request: Request ) => void ) {
 }
 
 describe( 'NexusCard', () => {
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'puts the states the shop may owe and collects nothing in first', async () => {
 		serve( () => undefined );
 
-		render( <NexusCard onSaved={ jest.fn() } onError={ jest.fn() } /> );
+		render( <NexusCard onSaved={ vi.fn() } onError={ vi.fn() } /> );
 
 		expect(
 			await screen.findByText( 'Crossed: register and collect' )
@@ -82,11 +84,11 @@ describe( 'NexusCard', () => {
 	} );
 
 	it( 'saves a state with its own threshold', async () => {
-		const saved = jest.fn();
+		const saved = vi.fn();
 		serve( saved );
-		const onSaved = jest.fn();
+		const onSaved = vi.fn();
 
-		render( <NexusCard onSaved={ onSaved } onError={ jest.fn() } /> );
+		render( <NexusCard onSaved={ onSaved } onError={ vi.fn() } /> );
 		await screen.findByText( 'Crossed: register and collect' );
 		await userEvent.selectOptions(
 			screen.getByLabelText( 'A state with its own threshold' ),

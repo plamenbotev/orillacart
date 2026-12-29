@@ -1,7 +1,7 @@
 import { clearErrors, DRAWN, reloadRegions, showErrors } from '../dom';
 
 const answering = ( html: string ) =>
-	jest.fn( () =>
+	vi.fn( () =>
 		Promise.resolve( {
 			ok: true,
 			text: () => Promise.resolve( html ),
@@ -200,7 +200,7 @@ describe( 'what stays while the page is drawn around it', () => {
 		);
 		watching.observe( document.body, { childList: true, subtree: true } );
 		window.fetch = answering( cart( '2', 'a', '<b>new</b>' ) );
-		const drawn = jest.fn();
+		const drawn = vi.fn();
 		document.addEventListener( DRAWN, drawn );
 
 		await reloadRegions( [ 'cart' ] );

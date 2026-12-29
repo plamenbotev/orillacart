@@ -1,16 +1,16 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 
 import { ProductChooser } from '../ProductChooser';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 // The suggestions scroll to the one chosen; jsdom has no scrolling.
 beforeAll( () => {
-	Element.prototype.scrollIntoView = jest.fn();
+	Element.prototype.scrollIntoView = vi.fn();
 } );
 
 describe( 'ProductChooser', () => {

@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -8,8 +8,8 @@ import { lastWrite } from '../../shared/testing';
 import { hasUnsavedChanges } from '../../shared/useUnsavedChanges';
 import { serve } from '../testing';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const TOAST = { selector: '.components-snackbar__content' };
 
@@ -20,7 +20,9 @@ const writes = () =>
 		.map( ( request ) => request.path );
 
 describe( 'PagesScreen', () => {
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'saves the page each part of the shop is on, and only that', async () => {
 		serve( mockedFetch );

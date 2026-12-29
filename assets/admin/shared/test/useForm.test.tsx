@@ -1,4 +1,3 @@
-import '@testing-library/jest-dom';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -49,7 +48,7 @@ function NameForm( {
 describe( 'useForm', () => {
 	it( 'keeps what was typed while a save ran', async () => {
 		let answer: ( names: Names ) => void = () => undefined;
-		const send = jest.fn(
+		const send = vi.fn(
 			( names: Names ) =>
 				new Promise< Names >( ( resolve ) => {
 					answer = () => resolve( { ...names, first: 'ADA' } );

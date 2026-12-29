@@ -1,12 +1,12 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import apiFetch from '@wordpress/api-fetch';
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import { reportText, type Status } from '../api';
 import { StatusScreen } from '../StatusScreen';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const status: Status = {
 	checks: [

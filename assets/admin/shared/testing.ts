@@ -1,3 +1,4 @@
+import type { MockedFunction } from 'vitest';
 import type apiFetch from '@wordpress/api-fetch';
 
 type Request = Parameters< typeof apiFetch >[ 0 ];
@@ -9,7 +10,7 @@ type Request = Parameters< typeof apiFetch >[ 0 ];
  * @param mock The mocked apiFetch.
  */
 export function lastWrite(
-	mock: jest.MockedFunction< typeof apiFetch >
+	mock: MockedFunction< typeof apiFetch >
 ): Request | undefined {
 	return mock.mock.calls
 		.map( ( [ request ] ) => request )

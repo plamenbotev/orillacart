@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -9,13 +9,15 @@ import { forgetContentLanguages } from '../../shared/Translations';
 import { hasUnsavedChanges } from '../../shared/useUnsavedChanges';
 import { serve, staffRoles } from '../testing';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const NOTICE = { selector: '.components-notice__content' };
 
 describe( 'AdvancedScreen', () => {
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'keeps the way downloads are sent only when the test file went through', async () => {
 		serve( mockedFetch );

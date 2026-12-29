@@ -1,12 +1,12 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 
 import { TaxScreen } from '../TaxScreen';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const NOTICE = { selector: '.components-notice__content' };
 
@@ -121,7 +121,9 @@ function serve( write: ( request: Request ) => Promise< unknown > ) {
 }
 
 describe( 'TaxScreen', () => {
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'lists the rates of the first group', async () => {
 		serve( () => Promise.resolve( {} ) );
@@ -139,7 +141,7 @@ describe( 'TaxScreen', () => {
 	} );
 
 	it( 'saves the basis and the default group', async () => {
-		const write = jest.fn( ( request: Request ) =>
+		const write = vi.fn( ( request: Request ) =>
 			Promise.resolve( {
 				...( request.data as object ),
 				bases: [],
@@ -192,7 +194,7 @@ describe( 'TaxScreen', () => {
 	} );
 
 	it( 'adds a rate and shows what the server refused', async () => {
-		const write = jest.fn().mockRejectedValueOnce( {
+		const write = vi.fn().mockRejectedValueOnce( {
 			code: 'orillacart_invalid_input',
 			message: 'Some fields are not valid.',
 			data: {
@@ -245,7 +247,7 @@ describe( 'TaxScreen', () => {
 	} );
 
 	it( 'asks before deleting a group', async () => {
-		const write = jest.fn( () => Promise.resolve( null ) );
+		const write = vi.fn( () => Promise.resolve( null ) );
 		serve( write );
 		const user = userEvent.setup( { delay: null } );
 		render( <TaxScreen /> );

@@ -45,7 +45,7 @@ describe( 'an address elsewhere', () => {
 } );
 
 describe( 'the question before one opens', () => {
-	const showModal = jest.fn();
+	const showModal = vi.fn();
 
 	beforeEach( () => {
 		document.body.replaceChildren();
@@ -76,7 +76,7 @@ describe( 'the question before one opens', () => {
 	} );
 
 	it( 'takes no yes from the click that opened it', () => {
-		const now = jest.spyOn( Date, 'now' ).mockReturnValue( 1000 );
+		const now = vi.spyOn( Date, 'now' ).mockReturnValue( 1000 );
 		leave( 'mailto:ada@example.com', 'Gifts' );
 		const link = document.querySelector( 'a' )!;
 		const click = () =>
@@ -124,7 +124,7 @@ describe( 'a file a frame saves', () => {
 		};
 		URL.revokeObjectURL = quiet;
 		let saved = '';
-		const click = jest
+		const click = vi
 			.spyOn( HTMLAnchorElement.prototype, 'click' )
 			.mockImplementation( function ( this: HTMLAnchorElement ) {
 				saved = this.download;
@@ -146,7 +146,7 @@ describe( 'a file a frame saves', () => {
 } );
 
 it( 'copies a text, and nothing else', async () => {
-	const writeText = jest.fn( async () => undefined );
+	const writeText = vi.fn( async () => undefined );
 	Object.defineProperty( navigator, 'clipboard', {
 		value: { writeText },
 		configurable: true,

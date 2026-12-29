@@ -11,7 +11,7 @@
     "isolatedModules": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["jest"]
+    "types": ["vitest/globals", "@testing-library/jest-dom"]
   },
-  "include": ["assets/**/*.ts", "assets/**/*.tsx", "tests/e2e/**/*.ts", "tools/jest/*.ts"]
+  "include": ["assets/**/*.ts", "assets/**/*.tsx", "tests/e2e/**/*.ts", "tools/vitest/*.ts"]
 }

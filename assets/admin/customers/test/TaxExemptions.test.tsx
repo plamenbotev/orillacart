@@ -1,12 +1,12 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 
 import { TaxExemptions } from '../TaxExemptions';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const sent = {
 	id: 5,
@@ -24,7 +24,9 @@ const sent = {
 };
 
 describe( 'TaxExemptions', () => {
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'refuses a certificate the customer sent, telling them why', async () => {
 		mockedFetch.mockImplementation( ( options ) => {
@@ -43,7 +45,7 @@ describe( 'TaxExemptions', () => {
 			return Promise.resolve( [ sent ] );
 		} );
 
-		render( <TaxExemptions customerId={ 7 } onError={ jest.fn() } /> );
+		render( <TaxExemptions customerId={ 7 } onError={ vi.fn() } /> );
 
 		expect(
 			await screen.findByText( 'Sent by the customer: check it' )

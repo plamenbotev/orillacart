@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -6,8 +6,8 @@ import apiFetch from '@wordpress/api-fetch';
 import type { Order, OrderRefunds } from '../api';
 import { RefundsCard } from '../RefundsCard';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const order = {
 	number: 7,
@@ -62,7 +62,9 @@ const refunds: OrderRefunds = {
 type Request = { path: string; method?: string; data?: unknown };
 
 describe( 'RefundsCard', () => {
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'asks the server what the chosen bottles are worth, and shows their deposits going with them', async () => {
 		const bottles = {
@@ -116,8 +118,8 @@ describe( 'RefundsCard', () => {
 		render(
 			<RefundsCard
 				order={ bottles }
-				onRefunded={ jest.fn() }
-				onError={ jest.fn() }
+				onRefunded={ vi.fn() }
+				onError={ vi.fn() }
 			/>
 		);
 
@@ -199,8 +201,8 @@ describe( 'RefundsCard', () => {
 		render(
 			<RefundsCard
 				order={ bottles }
-				onRefunded={ jest.fn() }
-				onError={ jest.fn() }
+				onRefunded={ vi.fn() }
+				onError={ vi.fn() }
 			/>
 		);
 
@@ -263,8 +265,8 @@ describe( 'RefundsCard', () => {
 		render(
 			<RefundsCard
 				order={ order }
-				onRefunded={ jest.fn() }
-				onError={ jest.fn() }
+				onRefunded={ vi.fn() }
+				onError={ vi.fn() }
 			/>
 		);
 
@@ -315,8 +317,8 @@ describe( 'RefundsCard', () => {
 						],
 					} as unknown as Order
 				}
-				onRefunded={ jest.fn() }
-				onError={ jest.fn() }
+				onRefunded={ vi.fn() }
+				onError={ vi.fn() }
 			/>
 		);
 
@@ -344,13 +346,13 @@ describe( 'RefundsCard', () => {
 					: refunds
 			);
 		} );
-		const refunded = jest.fn();
+		const refunded = vi.fn();
 		const user = userEvent.setup( { delay: null } );
 		render(
 			<RefundsCard
 				order={ order }
 				onRefunded={ refunded }
-				onError={ jest.fn() }
+				onError={ vi.fn() }
 			/>
 		);
 
@@ -410,8 +412,8 @@ describe( 'RefundsCard', () => {
 		render(
 			<RefundsCard
 				order={ order }
-				onRefunded={ jest.fn() }
-				onError={ jest.fn() }
+				onRefunded={ vi.fn() }
+				onError={ vi.fn() }
 			/>
 		);
 

@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -6,13 +6,15 @@ import apiFetch from '@wordpress/api-fetch';
 import { NewsletterCard } from '../NewsletterCard';
 import { hasUnsavedChanges } from '../../shared/useUnsavedChanges';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 type Request = { path: string; method?: string; data?: unknown };
 
 describe( 'NewsletterCard', () => {
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'offers the newsletter and sends the sign-ups to an add-on’s list', async () => {
 		mockedFetch.mockImplementation( ( options ) => {
@@ -39,7 +41,7 @@ describe( 'NewsletterCard', () => {
 				confirm_new: saved?.confirm_new ?? true,
 			} );
 		} );
-		const onSaved = jest.fn();
+		const onSaved = vi.fn();
 		const user = userEvent.setup( { delay: null } );
 		render(
 			<NewsletterCard

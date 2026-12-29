@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -6,13 +6,15 @@ import apiFetch from '@wordpress/api-fetch';
 import { CustomersScreen } from '../CustomersScreen';
 import { CustomerSettingsScreen } from '../CustomerSettingsScreen';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 type Request = { path: string; method?: string; data?: unknown };
 
 describe( 'CustomersScreen', () => {
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'shows the invitations waiting, sends one again and withdraws another', async () => {
 		const invitation = {
@@ -260,7 +262,9 @@ describe( 'CustomersScreen', () => {
 } );
 
 describe( 'CustomerSettingsScreen', () => {
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'requires accounts', async () => {
 		mockedFetch.mockImplementation( ( options ) => {

@@ -1,4 +1,3 @@
-import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -42,7 +41,7 @@ describe( 'AssistantCard', () => {
 	} );
 
 	it( 'checks the connection, and says what the check found', async () => {
-		const fetched = jest.fn( () =>
+		const fetched = vi.fn( () =>
 			Promise.resolve( {
 				status: 401,
 				json: () => Promise.resolve( {} ),

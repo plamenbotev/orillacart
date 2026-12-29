@@ -28,7 +28,7 @@ describe( 'sending a storefront form', () => {
 	it( 'locks the form while it sends, and sends once', async () => {
 		const sending = form();
 		const first = deferred();
-		const request = jest.fn( () => first.promise );
+		const request = vi.fn( () => first.promise );
 
 		const answer = send( sending, request );
 		expect( button( 'Pay' ).disabled ).toBe( true );

@@ -1,20 +1,21 @@
 /**
  * Design 93: a preview's frame draws and shows a notice; what it asks of the shop is not done, and is said.
  */
+import type { Mock } from 'vitest';
 import apiFetch from '@wordpress/api-fetch';
 
 import { attach } from '../channel';
 import { preview, type Said } from '../preview';
 
-jest.mock( '@wordpress/api-fetch' );
-jest.mock( '../channel', () => ( {
-	attach: jest.fn( () => () => undefined ),
+vi.mock( '@wordpress/api-fetch' );
+vi.mock( '../channel', () => ( {
+	attach: vi.fn( () => () => undefined ),
 } ) );
 
 describe( "a preview's frame", () => {
 	let said: Said[];
 	const ask = ( kind: string, payload: unknown = null ) =>
-		( attach as jest.Mock ).mock.lastCall[ 0 ].answer( {
+		( attach as Mock ).mock.lastCall?.[ 0 ].answer( {
 			kind,
 			payload,
 		} satisfies { kind: string; payload: unknown } ) as Promise< unknown >;
@@ -27,14 +28,14 @@ describe( "a preview's frame", () => {
 	} );
 
 	it( 'passes Escape on to the dialog around it', () => {
-		const closed = jest.fn();
+		const closed = vi.fn();
 		preview(
 			document.createElement( 'iframe' ),
 			'',
 			() => undefined,
 			closed
 		);
-		( attach as jest.Mock ).mock.lastCall[ 0 ].escaped();
+		( attach as Mock ).mock.lastCall?.[ 0 ].escaped();
 		expect( closed ).toHaveBeenCalledTimes( 1 );
 	} );
 

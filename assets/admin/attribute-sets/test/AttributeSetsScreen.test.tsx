@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -6,8 +6,8 @@ import apiFetch from '@wordpress/api-fetch';
 import { AttributeSetsScreen } from '../AttributeSetsScreen';
 import { lastWrite } from '../../shared/testing';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const NOTICE = { selector: '.components-notice__content' };
 
@@ -73,7 +73,9 @@ function serve(
 }
 
 describe( 'AttributeSetsScreen', () => {
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'shows the first set with its attributes and options, folded until opened', async () => {
 		serve( [ clothing ] );

@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -6,8 +6,8 @@ import { useState } from '@wordpress/element';
 
 import { ProductTokens, TermTokens } from '../CatalogTokens';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const TERMS = [
 	{ id: 4, name: 'Shoes' },
@@ -46,11 +46,13 @@ function deferred< T >() {
 }
 
 describe( 'the catalog pickers', () => {
-	beforeEach( () => mockedFetch.mockReset() );
+	beforeEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'keep two categories with one name apart', async () => {
 		const user = userEvent.setup( { delay: null } );
-		const onChange = jest.fn();
+		const onChange = vi.fn();
 		render( <Terms onChange={ onChange } /> );
 
 		await user.click( removeOf( 'Hats' ) );
@@ -63,7 +65,7 @@ describe( 'the catalog pickers', () => {
 	it( 'keep a product whose name is not loaded', async () => {
 		const user = userEvent.setup( { delay: null } );
 		mockedFetch.mockResolvedValue( [ { id: 3, name: 'Cap' } ] );
-		const onChange = jest.fn();
+		const onChange = vi.fn();
 		render(
 			<ProductTokens
 				label="Products"

@@ -1,4 +1,3 @@
-import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readdirSync, readFileSync } from 'fs';
@@ -23,7 +22,7 @@ const FOLDERS: Record< string, string > = {
 
 describe( 'SettingsNav', () => {
 	beforeAll( () => {
-		Element.prototype.scrollIntoView = jest.fn();
+		Element.prototype.scrollIntoView = vi.fn();
 	} );
 
 	it( 'lists the screens by area, an added one in the last, and marks the one shown', () => {

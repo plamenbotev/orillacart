@@ -46,7 +46,7 @@ function Nested( { onLeave }: { onLeave: () => void } ) {
 
 describe( 'useLeaveGuard', () => {
 	it( 'asks about a form in a part inside its own', () => {
-		const leave = jest.fn();
+		const leave = vi.fn();
 		render( <Nested onLeave={ leave } /> );
 
 		act( () => screen.getByText( 'Leave the screen' ).click() );
@@ -55,7 +55,7 @@ describe( 'useLeaveGuard', () => {
 	} );
 
 	it( 'goes straight on without changes', () => {
-		const leave = jest.fn();
+		const leave = vi.fn();
 		render( <Screen dirty={ false } onLeave={ leave } /> );
 
 		act( () => screen.getByText( 'Close' ).click() );
@@ -64,7 +64,7 @@ describe( 'useLeaveGuard', () => {
 	} );
 
 	it( 'asks first while a form has changes, and leaves once the shop agrees', () => {
-		const leave = jest.fn();
+		const leave = vi.fn();
 		render( <Screen dirty onLeave={ leave } /> );
 
 		act( () => screen.getByText( 'Close' ).click() );
@@ -80,7 +80,7 @@ describe( 'useLeaveGuard', () => {
 	} );
 
 	it( 'does not ask about a form in another part of the page', () => {
-		const leave = jest.fn();
+		const leave = vi.fn();
 		render( <Screen dirty={ false } elsewhere onLeave={ leave } /> );
 
 		act( () => screen.getByText( 'Close' ).click() );

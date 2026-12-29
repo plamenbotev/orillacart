@@ -1,13 +1,16 @@
+import type { MockedFunction } from 'vitest';
 import apiFetch from '@wordpress/api-fetch';
 
 import { saveSettings, settingsInput, type Settings } from '../api';
 import { stored } from '../testing';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 describe( 'saveSettings', () => {
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	// PLAN 1141: an empty list of countries meant every country; it is refused now, and every country is the
 	// field left out.

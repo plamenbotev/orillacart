@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -6,8 +6,8 @@ import apiFetch from '@wordpress/api-fetch';
 import type { Order, OrderShipments, Shipment } from '../api';
 import { ShipmentsCard } from '../OrderCards';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const order = { number: 7 } as unknown as Order;
 
@@ -43,7 +43,9 @@ const waiting: OrderShipments = {
 type Request = { path: string; method?: string; data?: unknown };
 
 describe( 'ShipmentsCard', () => {
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'records a shipment of some of the items, in two parcels with their tracking numbers', async () => {
 		let state = waiting;
@@ -63,7 +65,7 @@ describe( 'ShipmentsCard', () => {
 			return Promise.resolve( state );
 		} );
 		const user = userEvent.setup( { delay: null } );
-		render( <ShipmentsCard order={ order } onError={ jest.fn() } /> );
+		render( <ShipmentsCard order={ order } onError={ vi.fn() } /> );
 
 		const lamps = await screen.findByLabelText( 'Lamp (3 left)' );
 		await user.clear( lamps );

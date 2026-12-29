@@ -51,7 +51,7 @@ it( 'stops typing and a press', () => {
 } );
 
 it( 'stops the wheel only for who is in the frame', () => {
-	const inside = jest.spyOn( document, 'hasFocus' ).mockReturnValue( false );
+	const inside = vi.spyOn( document, 'hasFocus' ).mockReturnValue( false );
 	expect( fire( 'map', 'wheel' ) ).toBe( false );
 	drawn();
 	expect( fire( 'map', 'wheel' ) ).toBe( false );

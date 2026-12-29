@@ -13,13 +13,13 @@ const shown = ( selector: string ) =>
 beforeEach( () => {
 	forgetNonce();
 	window.localStorage.clear();
-	window.fetch = jest.fn( () =>
+	window.fetch = vi.fn( () =>
 		Promise.resolve( {
 			status: 200,
 			ok: true,
 			json: () => Promise.resolve( { html: '', ids: [] } ),
 		} as Response )
-	) as typeof fetch;
+	);
 	document.body.innerHTML = LIST;
 } );
 

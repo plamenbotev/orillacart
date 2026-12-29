@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -7,8 +7,8 @@ import { PaymentsScreen } from '../PaymentsScreen';
 import { lastWrite } from '../../shared/testing';
 import { hasUnsavedChanges } from '../../shared/useUnsavedChanges';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const NOTICE = { selector: '.components-snackbar__content' };
 
@@ -84,7 +84,9 @@ const COUNTRIES = [
 type Request = { path: string; method?: string; data?: unknown };
 
 describe( 'PaymentsScreen', () => {
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'sets up a method without ever showing a saved secret', async () => {
 		mockedFetch.mockImplementation( ( options ) => {

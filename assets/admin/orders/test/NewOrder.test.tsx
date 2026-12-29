@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -6,8 +6,8 @@ import apiFetch from '@wordpress/api-fetch';
 import { NewOrder } from '../NewOrder';
 import { fill } from '../../shared/testing';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const address = {
 	first_name: 'Ada',
@@ -66,7 +66,7 @@ type Request = { path: string; method?: string; data?: unknown };
 describe( 'NewOrder', () => {
 	// The combobox scrolls its highlighted option into view, which jsdom does not do.
 	beforeAll( () => {
-		Element.prototype.scrollIntoView = jest.fn();
+		Element.prototype.scrollIntoView = vi.fn();
 	} );
 	afterEach( () => {
 		// The form is gone before its mock is: a quote it still asks for would get no answer.
@@ -112,9 +112,9 @@ describe( 'NewOrder', () => {
 			}
 			return Promise.resolve( { number: 12 } );
 		} );
-		const onCreated = jest.fn();
+		const onCreated = vi.fn();
 		const user = userEvent.setup( { delay: null } );
-		render( <NewOrder onCreated={ onCreated } onBack={ jest.fn() } /> );
+		render( <NewOrder onCreated={ onCreated } onBack={ vi.fn() } /> );
 
 		await fill( user, screen.getByLabelText( 'Account' ), 'Ada' );
 		await user.click(
@@ -209,7 +209,7 @@ describe( 'NewOrder', () => {
 			return Promise.resolve( { number: 13 } );
 		} );
 		const user = userEvent.setup( { delay: null } );
-		render( <NewOrder onCreated={ jest.fn() } onBack={ jest.fn() } /> );
+		render( <NewOrder onCreated={ vi.fn() } onBack={ vi.fn() } /> );
 
 		await fill(
 			user,
@@ -282,7 +282,7 @@ describe( 'NewOrder', () => {
 			return Promise.resolve( { number: 13 } );
 		} );
 		const user = userEvent.setup( { delay: null } );
-		render( <NewOrder onCreated={ jest.fn() } onBack={ jest.fn() } /> );
+		render( <NewOrder onCreated={ vi.fn() } onBack={ vi.fn() } /> );
 
 		await fill(
 			user,
@@ -334,9 +334,9 @@ describe( 'NewOrder', () => {
 		mockedFetch.mockImplementation( () =>
 			Promise.resolve( { customers: [], total: 0, page: 1, pages: 1 } )
 		);
-		const onBack = jest.fn();
+		const onBack = vi.fn();
 		const user = userEvent.setup( { delay: null } );
-		render( <NewOrder onCreated={ jest.fn() } onBack={ onBack } /> );
+		render( <NewOrder onCreated={ vi.fn() } onBack={ onBack } /> );
 
 		await fill( user, screen.getByLabelText( 'Email' ), 'ada@example.com' );
 		await user.click(

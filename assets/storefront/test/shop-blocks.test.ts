@@ -16,7 +16,7 @@ type Call = { url: string; init: RequestInit };
  */
 function serve( answers: [ number, unknown ][] ): Call[] {
 	const calls: Call[] = [];
-	window.fetch = jest.fn( ( url: RequestInfo | URL, init?: RequestInit ) => {
+	window.fetch = vi.fn( ( url: RequestInfo | URL, init?: RequestInit ) => {
 		calls.push( { url: String( url ), init: init ?? {} } );
 		const [ status, body ] = answers.shift() ?? [ 500, null ];
 		return Promise.resolve( {
@@ -25,7 +25,7 @@ function serve( answers: [ number, unknown ][] ): Call[] {
 			ok: status >= 200 && status < 300,
 			json: () => Promise.resolve( body ),
 		} as Response );
-	} ) as typeof fetch;
+	} );
 	return calls;
 }
 
@@ -262,7 +262,7 @@ describe( 'store notice', () => {
 	} );
 
 	it( 'closes for the page where the browser keeps nothing', () => {
-		const setItem = jest
+		const setItem = vi
 			.spyOn( Storage.prototype, 'setItem' )
 			.mockImplementation( () => {
 				throw new DOMException( 'Storage is off.', 'SecurityError' );

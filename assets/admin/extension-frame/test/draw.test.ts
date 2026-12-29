@@ -2,11 +2,13 @@
  * Design 83: what a frame draws of what an extension's worker asks. The worker is not trusted: each of these steps is
  * one it could send whatever its document allows.
  */
+import type { Mock } from 'vitest';
 import { drawing, TooMuch } from '../draw';
 import { BODY, HEAD, ROOT, type Drawn, type Step } from '../wire';
+import { warnedInConsole } from '../../../../tools/vitest/console';
 
 /** What is refused is said in the console, for who writes the extension. */
-const said = () => expect( console ).toHaveWarned();
+const said = () => warnedInConsole();
 
 const part = (
 	id: number,
@@ -32,9 +34,9 @@ const insert = ( node: Drawn, into = BODY, at = 0 ): Step => ( {
 
 describe( 'a frame', () => {
 	let page: Document;
-	let submitted: jest.Mock;
+	let submitted: Mock;
 	const take = ( ...steps: Step[] ) => {
-		const drawn = drawing( page, jest.fn(), submitted );
+		const drawn = drawing( page, vi.fn(), submitted );
 		drawn.take( steps );
 		return drawn;
 	};
@@ -48,12 +50,14 @@ describe( 'a frame', () => {
 		document.head.innerHTML = '<style>.shop{}</style>';
 		document.body.innerHTML = '';
 		page = document;
-		submitted = jest.fn();
+		submitted = vi.fn();
 		// The shopper is in the frame, unless a test says otherwise.
-		jest.spyOn( page, 'hasFocus' ).mockReturnValue( true );
+		vi.spyOn( page, 'hasFocus' ).mockReturnValue( true );
 	} );
 
-	afterEach( () => jest.restoreAllMocks() );
+	afterEach( () => {
+		vi.restoreAllMocks();
+	} );
 
 	it( 'draws what the list names, its places kept', () => {
 		const drawn = take(
@@ -277,12 +281,12 @@ describe( 'a frame', () => {
 	] )(
 		'lets a call focus nothing while the shopper is %s: %s',
 		( _where, inert ) => {
-			jest.spyOn( page, 'hasFocus' ).mockReturnValue( ! inert );
+			vi.spyOn( page, 'hasFocus' ).mockReturnValue( ! inert );
 			const during: boolean[] = [];
 			const left = page.createElement( 'dialog' );
 			left.setAttribute( 'open', '' );
 			page.body.append( left );
-			jest.spyOn( HTMLElement.prototype, 'focus' ).mockImplementation(
+			vi.spyOn( HTMLElement.prototype, 'focus' ).mockImplementation(
 				() => {
 					during.push(
 						Boolean( page.documentElement.inert ),
@@ -306,7 +310,7 @@ describe( 'a frame', () => {
 	);
 
 	it( 'shows a modal dialog as any other while the shopper is elsewhere', () => {
-		jest.spyOn( page, 'hasFocus' ).mockReturnValue( false );
+		vi.spyOn( page, 'hasFocus' ).mockReturnValue( false );
 		take( insert( part( 10, 'dialog' ) ), {
 			do: 'call',
 			id: 10,
@@ -366,17 +370,17 @@ describe( 'a frame', () => {
 			const asked = [
 				insert( part( 10, name, { [ attribute ]: value } ) ),
 			];
-			drawing( page, jest.fn(), submitted, true ).take( asked );
+			drawing( page, vi.fn(), submitted, true ).take( asked );
 			expect( page.body.innerHTML ).toBe( '<input>' );
 			said();
 			page.body.innerHTML = '';
-			drawing( page, jest.fn(), submitted ).take( asked );
+			drawing( page, vi.fn(), submitted ).take( asked );
 			expect( page.body.innerHTML ).not.toBe( '<input>' );
 		}
 	);
 
 	it( 'fills in an address on the shop', () => {
-		drawing( page, jest.fn(), submitted, true ).take( [
+		drawing( page, vi.fn(), submitted, true ).take( [
 			insert(
 				part( 10, 'input', {
 					autocomplete: 'section-gift shipping postal-code',
@@ -493,22 +497,22 @@ describe( 'a frame', () => {
 			name,
 			with: given,
 		} );
-		const moves = jest.fn();
-		const turned = jest.fn();
-		const reports = jest.fn();
+		const moves = vi.fn();
+		const turned = vi.fn();
+		const reports = vi.fn();
 		Object.assign( Element.prototype, {
 			scrollIntoView: moves,
 			scrollBy: turned,
 		} );
-		jest.spyOn(
+		vi.spyOn(
 			HTMLInputElement.prototype,
 			'reportValidity'
 		).mockImplementation( reports );
-		const focus = jest.spyOn( HTMLElement.prototype, 'focus' );
+		const focus = vi.spyOn( HTMLElement.prototype, 'focus' );
 		let acted = false;
 		const drawn = drawing(
 			page,
-			jest.fn(),
+			vi.fn(),
 			submitted,
 			true,
 			undefined,

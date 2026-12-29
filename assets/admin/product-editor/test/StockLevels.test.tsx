@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -6,8 +6,8 @@ import apiFetch from '@wordpress/api-fetch';
 import type { Stockroom } from '../../inventory/api';
 import { StockLevels } from '../StockLevels';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const room = ( id: number, name: string ): Stockroom => ( {
 	id,
@@ -23,7 +23,9 @@ const room = ( id: number, name: string ): Stockroom => ( {
 type Request = { path: string; method?: string; data?: unknown };
 
 describe( 'StockLevels', () => {
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'saves only the stockroom changed, leaving what another owes', async () => {
 		mockedFetch.mockImplementation( ( options ) => {
@@ -47,7 +49,7 @@ describe( 'StockLevels', () => {
 				kind="product"
 				id={ 10 }
 				stockrooms={ [ room( 1, 'Sofia' ), room( 2, 'Berlin' ) ] }
-				onError={ jest.fn() }
+				onError={ vi.fn() }
 			/>
 		);
 
@@ -106,7 +108,7 @@ describe( 'StockLevels', () => {
 				available: 2,
 			} );
 		} );
-		const onError = jest.fn();
+		const onError = vi.fn();
 		const user = userEvent.setup( { delay: null } );
 		render(
 			<StockLevels

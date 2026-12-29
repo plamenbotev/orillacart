@@ -524,7 +524,7 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   | `js` | Types, and what `tsc` leaves: a promise nobody waits for, a switch that misses a case | `tsc`, ESLint with typescript-eslint's typed rules (`eslint.config.cjs`) |
   | | Which script may import which | dependency-cruiser |
   | | Files, exports and packages nothing uses | Knip (`knip.json`) |
-  | | Styles, known vulnerabilities, the unit tests | stylelint, `npm audit`, Jest |
+  | | Styles, known vulnerabilities, the unit tests | stylelint, `npm audit`, Vitest |
   | `repo` | The workflows, and what an attacker could use in them; the shell scripts | actionlint, zizmor, shellcheck, at the versions `bin/check` pins |
 
   `overrides` in `package.json` forces a fixed version where a development tool still asks for one with a known

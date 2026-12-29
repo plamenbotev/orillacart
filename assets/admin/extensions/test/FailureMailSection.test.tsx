@@ -1,12 +1,12 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 
 import { FailureMailSection } from '../FailureMailSection';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 it( 'shows whether the owner is written to, and saves the choice', async () => {
 	mockedFetch.mockImplementation( ( options ) =>
@@ -14,7 +14,7 @@ it( 'shows whether the owner is written to, and saves the choice', async () => {
 			( options as { data?: unknown } ).data ?? { send: true }
 		)
 	);
-	render( <FailureMailSection onError={ jest.fn() } /> );
+	render( <FailureMailSection onError={ vi.fn() } /> );
 	const choice = await screen.findByLabelText( 'Write to me' );
 	expect( choice ).toBeChecked();
 

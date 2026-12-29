@@ -1,4 +1,3 @@
-import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -8,7 +7,7 @@ import type { Recording } from '../replay';
 
 // CodeMirror needs a layout engine jsdom has not: the source is a list of its lines, each a button that toggles
 // a breakpoint, the current one marked.
-jest.mock( '../SourceView', () => ( {
+vi.mock( '../SourceView', () => ( {
 	SourceView: ( {
 		value,
 		label,
@@ -111,7 +110,7 @@ describe( 'Debugger', () => {
 	} );
 
 	it( 'says when the recording is cut short and closes', async () => {
-		const onClose = jest.fn();
+		const onClose = vi.fn();
 		const user = userEvent.setup( { delay: null } );
 		render(
 			<Debugger

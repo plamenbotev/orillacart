@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -11,8 +11,8 @@ import { lastWrite } from '../../shared/testing';
 import { hasUnsavedChanges } from '../../shared/useUnsavedChanges';
 import { forgetContentLanguages } from '../../shared/Translations';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const settings = {
 	from_name: null,
@@ -64,8 +64,12 @@ describe( 'EmailsScreen', () => {
 		).toEqual( [] );
 	} );
 
-	afterEach( () => mockedFetch.mockReset() );
-	beforeEach( () => forgetContentLanguages() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
+	beforeEach( () => {
+		forgetContentLanguages();
+	} );
 
 	it( 'offers the codes for the words typed last, not an older answer that came late', async () => {
 		let older: ( value: unknown ) => void = () => undefined;
@@ -92,7 +96,7 @@ describe( 'EmailsScreen', () => {
 		} );
 		const user = userEvent.setup( { delay: null } );
 		render( <EmailsScreen /> );
-		Element.prototype.scrollIntoView = jest.fn();
+		Element.prototype.scrollIntoView = vi.fn();
 
 		const field = await screen.findByLabelText(
 			'Coupon in the cart reminder'
@@ -142,7 +146,7 @@ describe( 'EmailsScreen', () => {
 		);
 		await user.click( screen.getByLabelText( 'New order (to the shop)' ) );
 		// A search box over all the codes, not the newest hundred. jsdom does not scroll lists.
-		Element.prototype.scrollIntoView = jest.fn();
+		Element.prototype.scrollIntoView = vi.fn();
 		await user.type(
 			screen.getByLabelText( 'Coupon in the cart reminder' ),
 			'COME'

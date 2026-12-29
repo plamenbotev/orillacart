@@ -2,6 +2,7 @@
  * Design 83, PLAN 1291: the shop's page fetches a frame's scripts, only the site's own and only as the page named
  * them, and gives the frame their text.
  */
+import type { Mock, MockInstance } from 'vitest';
 import {
 	broughtScripts,
 	inOne,
@@ -28,21 +29,21 @@ const own = ( integrity?: string ) =>
 const read = ( page: string ) =>
 	broughtScripts( new DOMParser().parseFromString( page, 'text/html' ) );
 
-let fetched: jest.Mock;
-let warned: jest.SpyInstance;
+let fetched: Mock;
+let warned: MockInstance;
 
 beforeEach( () => {
-	fetched = jest.fn( async () => ( {
+	fetched = vi.fn( async () => ( {
 		ok: true,
 		text: async () => 'let a = "</script><!--$&";',
 	} ) );
 	Object.assign( window, { fetch: fetched } );
-	warned = jest
-		.spyOn( console, 'warn' )
-		.mockImplementation( () => undefined );
+	warned = vi.spyOn( console, 'warn' ).mockImplementation( () => undefined );
 } );
 
-afterEach( () => warned.mockRestore() );
+afterEach( () => {
+	warned.mockRestore();
+} );
 
 it( 'are fetched once, held to their hash, and handed over as they are', async () => {
 	const script = own();

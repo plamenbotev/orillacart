@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -7,8 +7,8 @@ import { hasUnsavedChanges } from '../../shared/useUnsavedChanges';
 import { AgentsCard } from '../AgentsCard';
 import type { AgentCommerce } from '../api';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const commerce = (
 	changes: Partial< AgentCommerce > = {}
@@ -29,7 +29,9 @@ const commerce = (
 } );
 
 describe( 'AgentsCard', () => {
-	beforeEach( () => mockedFetch.mockReset() );
+	beforeEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'asks for signed requests only when the owner says so, and changes nothing else', async () => {
 		mockedFetch.mockResolvedValueOnce( commerce() );

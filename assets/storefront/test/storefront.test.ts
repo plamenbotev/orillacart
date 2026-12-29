@@ -13,7 +13,7 @@ type Call = { url: string; init: RequestInit };
 function serve( answers: [ number, unknown ][] ): Call[] {
 	const calls: Call[] = [];
 	// jsdom has no fetch or Response: the parts the script reads are enough.
-	window.fetch = jest.fn( ( url: RequestInfo | URL, init?: RequestInit ) => {
+	window.fetch = vi.fn( ( url: RequestInfo | URL, init?: RequestInit ) => {
 		calls.push( { url: String( url ), init: init ?? {} } );
 		const [ status, body ] = answers.shift() ?? [ 500, null ];
 		return Promise.resolve( {
@@ -22,7 +22,7 @@ function serve( answers: [ number, unknown ][] ): Call[] {
 			ok: status >= 200 && status < 300,
 			json: () => Promise.resolve( body ),
 		} as Response );
-	} ) as typeof fetch;
+	} );
 	return calls;
 }
 
@@ -180,9 +180,9 @@ describe( 'api', () => {
 			api: 'https://shop.test/wp-json/orillacart/v1',
 			nonce: 'n1',
 		};
-		window.fetch = jest.fn( () =>
+		window.fetch = vi.fn( () =>
 			Promise.reject( new TypeError( 'Failed to fetch' ) )
-		) as typeof fetch;
+		);
 
 		const result = await api( 'POST', '/checkout', {} );
 
@@ -486,7 +486,7 @@ describe( 'add to cart', () => {
 		};
 		// The first file's answer comes after the second's.
 		const answers: ( ( token: string ) => void )[] = [];
-		window.fetch = jest.fn(
+		window.fetch = vi.fn(
 			() =>
 				new Promise< Response >( ( resolve ) => {
 					answers.push( ( token ) =>
@@ -502,7 +502,7 @@ describe( 'add to cart', () => {
 						} as Response )
 					);
 				} )
-		) as typeof fetch;
+		);
 		const upload = form.querySelector(
 			'[data-orillacart-upload]'
 		) as HTMLInputElement;
@@ -578,9 +578,9 @@ describe( 'add to cart without a network', () => {
 			api: 'https://shop.test/wp-json/orillacart/v1',
 			nonce: 'n1',
 		};
-		window.fetch = jest.fn( () =>
+		window.fetch = vi.fn( () =>
 			Promise.reject( new TypeError( 'Failed to fetch' ) )
-		) as typeof fetch;
+		);
 
 		form.dispatchEvent( new Event( 'submit', { cancelable: true } ) );
 		await flush();
@@ -656,14 +656,14 @@ describe( 'an answer that is not JSON', () => {
 			api: 'https://shop.test/wp-json/orillacart/v1',
 			nonce: 'n',
 		};
-		window.fetch = jest.fn( () =>
+		window.fetch = vi.fn( () =>
 			Promise.resolve( {
 				headers: NO_HEADERS,
 				status: 200,
 				ok: true,
 				json: () => Promise.reject( new SyntaxError( 'Unexpected <' ) ),
 			} as Response )
-		) as typeof fetch;
+		);
 
 		const result = await api( 'POST', '/checkout', {} );
 

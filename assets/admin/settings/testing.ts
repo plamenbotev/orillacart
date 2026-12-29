@@ -1,6 +1,7 @@
+import type { MockedFunction } from 'vitest';
 import type apiFetch from '@wordpress/api-fetch';
 
-type Mocked = jest.MockedFunction< typeof apiFetch >;
+type Mocked = MockedFunction< typeof apiFetch >;
 type Request = { path: string; method?: string; data?: unknown };
 
 /** The general settings as GET /settings returns them. */

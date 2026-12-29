@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -6,8 +6,8 @@ import apiFetch from '@wordpress/api-fetch';
 import { OrderDetail } from '../OrderDetail';
 import { OrdersScreen } from '../OrdersScreen';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const NOTICE = { selector: '.components-notice__content' };
 
@@ -97,7 +97,9 @@ const FACETS = {
 };
 
 describe( 'OrdersScreen', () => {
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'says how many orders each quick view holds', async () => {
 		mockedFetch.mockImplementation( ( options ) => {
@@ -620,7 +622,7 @@ describe( 'OrdersScreen', () => {
 
 	it( 'asks before leaving the order with a price change half typed', async () => {
 		answerDetail( () => undefined );
-		const onBack = jest.fn();
+		const onBack = vi.fn();
 		const user = userEvent.setup( { delay: null } );
 		render( <OrderDetail id={ 7 } onBack={ onBack } /> );
 		await user.click(

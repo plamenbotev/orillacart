@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -7,9 +7,9 @@ import { ExtensionsScreen } from '../ExtensionsScreen';
 import type { Extension } from '../api';
 import recorded from '../editor/test/recording.json';
 
-jest.mock( '@wordpress/api-fetch' );
+vi.mock( '@wordpress/api-fetch' );
 // CodeMirror needs a layout engine jsdom has not; the screen's tests see a plain textarea in its place.
-jest.mock( '../editor/CodeEditor', () => ( {
+vi.mock( '../editor/CodeEditor', () => ( {
 	CodeEditor: ( {
 		label,
 		value,
@@ -30,12 +30,12 @@ jest.mock( '../editor/CodeEditor', () => ( {
 	),
 } ) );
 // The debugger's source view is CodeMirror too: its tests are the debugger's own.
-jest.mock( '../editor/SourceView', () => ( {
+vi.mock( '../editor/SourceView', () => ( {
 	SourceView: ( { label, value }: { label: string; value: string } ) => (
 		<pre aria-label={ label }>{ value }</pre>
 	),
 } ) );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const TOAST = { selector: '.components-snackbar__content' };
 const NOTICE = { selector: '.components-notice__content' };
@@ -200,10 +200,12 @@ function serve(
 	} );
 }
 
-jest.setTimeout( 15000 );
+vi.setConfig( { testTimeout: 15000 } );
 
 describe( 'ExtensionsScreen', () => {
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'lists the extensions with their state and opens one into the editor', async () => {
 		serve();

@@ -2,14 +2,14 @@ import { bindCheckout } from '../checkout';
 
 describe( 'the checkout', () => {
 	it( 'fills in a saved address, names and all, when the customer chooses it', () => {
-		window.fetch = jest.fn( () =>
+		window.fetch = vi.fn( () =>
 			Promise.resolve( {
 				ok: true,
 				status: 204,
 				json: () => Promise.resolve( null ),
 				text: () => Promise.resolve( '' ),
 			} as Response )
-		) as typeof fetch;
+		);
 		document.body.innerHTML = `
 			<form data-orillacart-checkout>
 				<select id="billing-saved" data-orillacart-saved-address="billing">
@@ -69,7 +69,7 @@ describe( 'the checkout', () => {
 				<table><tr class="orillacart-total"><td>€40.00</td></tr></table>
 				${ refused }
 			</div>`;
-		window.fetch = jest.fn( () =>
+		window.fetch = vi.fn( () =>
 			Promise.resolve( {
 				ok: true,
 				status: 200,
@@ -82,7 +82,7 @@ describe( 'the checkout', () => {
 							'</form>'
 					),
 			} as Response )
-		) as typeof fetch;
+		);
 		document.body.innerHTML = `
 			<form data-orillacart-checkout data-orillacart-region="checkout">
 				<input name="billing.postcode" value="1000">

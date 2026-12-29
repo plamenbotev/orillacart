@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -9,8 +9,8 @@ import { forgetContentLanguages } from '../../shared/Translations';
 import { hasUnsavedChanges } from '../../shared/useUnsavedChanges';
 import { fill } from '../../shared/testing';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 type Request = { path: string; method?: string; data?: unknown };
 
@@ -68,7 +68,9 @@ function serve(
 }
 
 describe( 'FormsScreen', () => {
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'lists the forms with where they are asked', async () => {
 		serve( [ engraving ] );
@@ -80,7 +82,7 @@ describe( 'FormsScreen', () => {
 	} );
 
 	it( 'saves a new form whose condition names a question by the key its label made', async () => {
-		const write = jest.fn( ( request: Request ) =>
+		const write = vi.fn( ( request: Request ) =>
 			Promise.resolve( { ...( request.data as object ), id: 9 } )
 		);
 		serve( [], write );
@@ -139,7 +141,7 @@ describe( 'FormsScreen', () => {
 	} );
 
 	it( 'takes a price added with a decimal comma', async () => {
-		const write = jest.fn( ( request: Request ) =>
+		const write = vi.fn( ( request: Request ) =>
 			Promise.resolve( { ...( request.data as object ), id: 9 } )
 		);
 		serve( [], write );
@@ -172,7 +174,7 @@ describe( 'FormsScreen', () => {
 	} );
 
 	it( 'saves a question’s words in the site’s other languages', async () => {
-		const write = jest.fn( ( request: Request ) =>
+		const write = vi.fn( ( request: Request ) =>
 			Promise.resolve( { ...( request.data as object ), id: 4 } )
 		);
 		serve( [ engraving ], write, [

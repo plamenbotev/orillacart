@@ -47,12 +47,10 @@ describe( 'shop dates', () => {
 describe( 'when', () => {
 	beforeEach( () => {
 		window.orillacartTimeZone = 'UTC';
-		jest.useFakeTimers().setSystemTime(
-			new Date( '2026-11-06T09:00:00Z' )
-		);
+		vi.useFakeTimers().setSystemTime( new Date( '2026-11-06T09:00:00Z' ) );
 	} );
 	afterEach( () => {
-		jest.useRealTimers();
+		vi.useRealTimers();
 		delete window.orillacartTimeZone;
 	} );
 

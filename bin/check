@@ -128,7 +128,7 @@ js_group() {
         step 'What the look-alikes check finds (its own tests)' bin/look-alikes --test
         step 'One rule written in several files (bin/look-alikes, tools/code-graph/look-alikes.toml)' bin/look-alikes --check
     fi
-    step 'Unit tests (Jest)' npm run --silent test:js
+    step 'Unit tests (Vitest)' npm run --silent test:js
 }
 
 repo_group() {
@@ -155,7 +155,7 @@ site_group() {
 files_of() {
     case "$1" in
         php) echo 'src companions examples tests docs config migrations templates tools/phpstan bin orillacart.php uninstall.php network.php composer.json composer.lock phpstan.neon.dist deptrac.yaml deptrac.modules.yaml deptrac.extensions.yaml phpunit.xml.dist .php-cs-fixer.dist.php .twig-cs-fixer.dist.php composer-dependency-analyser.php' ;;
-        js) echo 'assets blocks tests/e2e src companions examples tools/eslint tools/webpack tools/jest tools/code-graph .jscpd.json package.json package-lock.json tsconfig.json eslint.config.cjs jest.config.js webpack.config.js webpack.extensions.config.js playwright.config.js knip.json .dependency-cruiser.cjs stylelint.config.cjs .nvmrc' ;;
+        js) echo 'assets blocks tests/e2e src companions examples tools/eslint tools/webpack tools/vitest tools/code-graph .jscpd.json package.json package-lock.json tsconfig.json eslint.config.cjs vitest.config.mjs webpack.config.js webpack.extensions.config.js playwright.config.js knip.json .dependency-cruiser.cjs stylelint.config.cjs .nvmrc' ;;
         repo) echo '.github bin' ;;
     esac
 }

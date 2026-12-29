@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -8,8 +8,8 @@ import type { RankingReport, ProductRow, SalesReport, Totals } from '../api';
 import { splitsCsv, toCsv } from '../csv';
 import { change, day, presetOf } from '../periods';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 // Charts measure their box; jsdom has none.
 globalThis.ResizeObserver = class {

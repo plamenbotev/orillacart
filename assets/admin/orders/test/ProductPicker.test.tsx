@@ -1,12 +1,12 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 
 import { ProductPicker } from '../ProductPicker';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 type Request = { path: string };
 
@@ -21,9 +21,11 @@ const product = ( id: number, name: string, variation: string ) => ( {
 describe( 'ProductPicker', () => {
 	beforeAll( () => {
 		// The combobox scrolls its list, which jsdom cannot.
-		Element.prototype.scrollIntoView = jest.fn();
+		Element.prototype.scrollIntoView = vi.fn();
 	} );
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( "never shows an earlier product's choices under the one chosen after it", async () => {
 		const answers = new Map< string, ( value: unknown ) => void >();
@@ -38,7 +40,7 @@ describe( 'ProductPicker', () => {
 			return new Promise( ( resolve ) => answers.set( path, resolve ) );
 		} );
 		const user = userEvent.setup( { delay: null } );
-		render( <ProductPicker onPick={ jest.fn() } /> );
+		render( <ProductPicker onPick={ vi.fn() } /> );
 
 		const picker = screen.getByLabelText( 'Add a product' );
 		await user.type( picker, 'L' );

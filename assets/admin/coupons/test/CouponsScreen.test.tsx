@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -9,8 +9,8 @@ import { CouponForm, discountLabel } from '../../discounts/CouponForm';
 import { forgetContentLanguages } from '../../shared/Translations';
 import { fill } from '../../shared/testing';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 type Request = { path: string; method?: string; data?: unknown };
 
@@ -143,13 +143,13 @@ describe( 'CouponsScreen', () => {
 			return Promise.resolve( [] );
 		} );
 		const user = userEvent.setup( { delay: null } );
-		const onSaved = jest.fn();
+		const onSaved = vi.fn();
 		const { unmount } = render(
 			<CouponForm
 				coupon={ null }
-				onClose={ jest.fn() }
+				onClose={ vi.fn() }
 				onSaved={ onSaved }
-				onError={ jest.fn() }
+				onError={ vi.fn() }
 			/>
 		);
 
@@ -171,9 +171,9 @@ describe( 'CouponsScreen', () => {
 			<CouponForm
 				automatic
 				coupon={ null }
-				onClose={ jest.fn() }
-				onSaved={ jest.fn() }
-				onError={ jest.fn() }
+				onClose={ vi.fn() }
+				onSaved={ vi.fn() }
+				onError={ vi.fn() }
 			/>
 		);
 		// The categories and brands it reads first.
@@ -211,9 +211,9 @@ describe( 'CouponsScreen', () => {
 		render(
 			<CouponForm
 				coupon={ { ...spring, translations: [] } }
-				onClose={ jest.fn() }
-				onSaved={ jest.fn() }
-				onError={ jest.fn() }
+				onClose={ vi.fn() }
+				onSaved={ vi.fn() }
+				onError={ vi.fn() }
 			/>
 		);
 

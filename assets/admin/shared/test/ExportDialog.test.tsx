@@ -1,12 +1,12 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 
 import { ExportDialog } from '../ExportDialog';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const columns = [
 	{
@@ -49,11 +49,13 @@ describe( 'ExportDialog', () => {
 			)
 		);
 	} );
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'exports the chosen columns in their order, with the list’s filters', async () => {
-		const download = jest.fn();
-		const onClose = jest.fn();
+		const download = vi.fn();
+		const onClose = vi.fn();
 		const user = userEvent.setup( { delay: null } );
 		render(
 			<ExportDialog

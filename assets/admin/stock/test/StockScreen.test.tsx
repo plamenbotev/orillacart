@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -6,8 +6,8 @@ import apiFetch from '@wordpress/api-fetch';
 import { StockPage } from '../StockPage';
 import { StockScreen } from '../StockScreen';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const sheet = {
 	stockrooms: [
@@ -56,7 +56,9 @@ describe( 'StockScreen', () => {
 			);
 		} )
 	);
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'shows each item with its SKU and the amount in every stockroom', async () => {
 		render( <StockScreen /> );
@@ -209,7 +211,7 @@ describe( 'StockScreen', () => {
 			return new Promise( ( resolve ) => answers.set( search, resolve ) );
 		} );
 		// The suggestions scroll the chosen one into view, which jsdom does not do.
-		Element.prototype.scrollIntoView = jest.fn();
+		Element.prototype.scrollIntoView = vi.fn();
 		const user = userEvent.setup( { delay: null } );
 		render( <StockScreen /> );
 

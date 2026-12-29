@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -6,8 +6,8 @@ import apiFetch from '@wordpress/api-fetch';
 import type { ItemReturn, Order, OrderReturns } from '../api';
 import { ReturnsCard } from '../ReturnsCard';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const order = {
 	number: 7,
@@ -43,7 +43,9 @@ const asked: ItemReturn = {
 type Request = { path: string; method?: string; data?: unknown };
 
 describe( 'ReturnsCard', () => {
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'approves a return with an answer, then refunds it once the items came back', async () => {
 		let current = asked;
@@ -65,13 +67,13 @@ describe( 'ReturnsCard', () => {
 				returns: [ current ],
 			} satisfies OrderReturns );
 		} );
-		const onChanged = jest.fn();
+		const onChanged = vi.fn();
 		const user = userEvent.setup( { delay: null } );
 		render(
 			<ReturnsCard
 				order={ order }
 				onChanged={ onChanged }
-				onError={ jest.fn() }
+				onError={ vi.fn() }
 			/>
 		);
 
@@ -164,8 +166,8 @@ describe( 'ReturnsCard', () => {
 			render(
 				<ReturnsCard
 					order={ order }
-					onChanged={ jest.fn() }
-					onError={ jest.fn() }
+					onChanged={ vi.fn() }
+					onError={ vi.fn() }
 				/>
 			);
 

@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -6,8 +6,8 @@ import apiFetch from '@wordpress/api-fetch';
 import { WebhooksCard } from '../WebhooksCard';
 import type { Webhook } from '../api';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const webhook = ( changes: Partial< Webhook > = {} ): Webhook => ( {
 	id: 3,
@@ -28,7 +28,9 @@ const webhook = ( changes: Partial< Webhook > = {} ): Webhook => ( {
 } );
 
 describe( 'WebhooksCard', () => {
-	beforeEach( () => mockedFetch.mockReset() );
+	beforeEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'shows who a webhook is saved by, and why the shop switched one off', async () => {
 		mockedFetch.mockResolvedValue( {

@@ -6,7 +6,7 @@ const answering = (
 	status = 200,
 	html = ''
 ): typeof fetch =>
-	jest.fn( () =>
+	vi.fn( () =>
 		Promise.resolve( {
 			ok: status < 300,
 			status,
@@ -17,7 +17,7 @@ const answering = (
 			json: () => Promise.resolve( {} ),
 			text: () => Promise.resolve( html ),
 		} as unknown as Response )
-	) as typeof fetch;
+	);
 
 const settle = () => new Promise( ( resolve ) => setTimeout( resolve, 5 ) );
 
@@ -28,7 +28,7 @@ describe( 'the cart changed by something else on the page', () => {
 
 	it( 'is told of an item added and of an add-on, whatever its route answered, not of what the page does itself', async () => {
 		const said: string[] = [];
-		const all = jest.fn();
+		const all = vi.fn();
 		onCartChanged( ( by ) => said.push( by ) );
 		document.addEventListener( CART_CHANGED, all );
 
@@ -59,7 +59,7 @@ describe( 'the cart changed by something else on the page', () => {
 
 		expect( document.querySelector( 'b' )?.textContent ).toBe( '2' );
 		expect(
-			jest
+			vi
 				.mocked( window.fetch )
 				.mock.calls.map( ( [ , init ] ) => init?.method ?? 'GET' )
 		).toEqual( [ 'DELETE', 'GET' ] );

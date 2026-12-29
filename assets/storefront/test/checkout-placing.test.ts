@@ -2,9 +2,9 @@ import { bindCheckout } from '../checkout';
 import { navigate, reloadPage } from '../navigation';
 import { NO_HEADERS } from './support/no-headers';
 
-jest.mock( '../navigation', () => ( {
-	navigate: jest.fn(),
-	reloadPage: jest.fn(),
+vi.mock( '../navigation', () => ( {
+	navigate: vi.fn(),
+	reloadPage: vi.fn(),
 } ) );
 
 // jsdom has no CSS.escape: the names in these tests need none.
@@ -23,7 +23,7 @@ type Route = ( call: { url: string; body: unknown } ) => Promise< Answer >;
 const sent: { method: string; url: string; body: unknown }[] = [];
 
 function serve( routes: { page: Route; checkout?: Route } ): void {
-	window.fetch = jest.fn( ( url: RequestInfo | URL, init?: RequestInit ) => {
+	window.fetch = vi.fn( ( url: RequestInfo | URL, init?: RequestInit ) => {
 		const method = init?.method ?? 'GET';
 		const body =
 			typeof init?.body === 'string' ? JSON.parse( init.body ) : null;
@@ -53,7 +53,7 @@ function serve( routes: { page: Route; checkout?: Route } ): void {
 					text: () => Promise.resolve( text ?? '' ),
 				} ) as Response
 		);
-	} ) as typeof fetch;
+	} );
 }
 
 const never = () => new Promise< Answer >( () => undefined );
@@ -104,8 +104,8 @@ const orders = () =>
 beforeEach( async () => {
 	await settle();
 	sent.length = 0;
-	jest.mocked( navigate ).mockClear();
-	jest.mocked( reloadPage ).mockClear();
+	vi.mocked( navigate ).mockClear();
+	vi.mocked( reloadPage ).mockClear();
 	window.orillacartStorefront = {
 		api: 'https://shop.test/wp-json/orillacart/v1',
 		nonce: 'n',
@@ -227,7 +227,7 @@ describe( 'placing the order', () => {
 
 	it( 'leaves the page alone when the cart changed on the way to the receipt', async () => {
 		const form = open();
-		const shown = jest.fn( async () => ( {
+		const shown = vi.fn( async () => ( {
 			status: 200,
 			text: page( '52.00' ),
 		} ) );
@@ -275,7 +275,7 @@ describe( 'placing the order', () => {
 	} );
 
 	it( 'draws the summary anew when the cart was joined with the one the account held', async () => {
-		const summaryPage = jest.fn( () =>
+		const summaryPage = vi.fn( () =>
 			Promise.resolve( {
 				status: 200,
 				text: '<p class="orillacart-notice">An item is no longer sold.</p>',
@@ -369,7 +369,7 @@ describe( 'placing the order', () => {
 			],
 			[ 'javascript:alert(document.cookie)', '/receipt/' ],
 		] ) {
-			jest.mocked( navigate ).mockClear();
+			vi.mocked( navigate ).mockClear();
 			serve( {
 				page: () =>
 					Promise.resolve( { status: 200, text: page( '40.00' ) } ),

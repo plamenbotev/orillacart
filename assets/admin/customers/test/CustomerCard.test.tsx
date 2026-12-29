@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -6,8 +6,8 @@ import apiFetch from '@wordpress/api-fetch';
 import { CustomerCard } from '../CustomerCard';
 import type { Customer } from '../api';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 type Request = { path: string; method?: string; data?: unknown };
 
@@ -80,7 +80,9 @@ const CREDIT = {
 const NO_ORDERS = { orders: [], total: 0, page: 1, pages: 1 };
 
 describe( 'CustomerCard', () => {
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'shows their orders first, a page at a time, and the credit form only when asked', async () => {
 		const asked: string[] = [];
@@ -169,7 +171,7 @@ describe( 'CustomerCard', () => {
 			}
 			return Promise.resolve( ADA );
 		} );
-		const onSaved = jest.fn();
+		const onSaved = vi.fn();
 		const user = userEvent.setup( { delay: null } );
 		render(
 			<CustomerCard

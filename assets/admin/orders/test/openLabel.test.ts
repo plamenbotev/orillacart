@@ -1,20 +1,21 @@
+import type { Mock } from 'vitest';
 import apiFetch from '@wordpress/api-fetch';
 
 import { fetchLabel, openLabel } from '../api';
 
-jest.mock( '@wordpress/api-fetch' );
+vi.mock( '@wordpress/api-fetch' );
 
 describe( 'shipping labels', () => {
-	const open = jest.fn();
-	const click = jest.fn();
+	const open = vi.fn();
+	const click = vi.fn();
 
 	beforeEach( () => {
 		open.mockReset();
 		click.mockReset();
 		window.open = open;
-		URL.createObjectURL = jest.fn( () => 'blob:label' );
-		URL.revokeObjectURL = jest.fn();
-		jest.spyOn( HTMLAnchorElement.prototype, 'click' ).mockImplementation(
+		URL.createObjectURL = vi.fn( () => 'blob:label' );
+		URL.revokeObjectURL = vi.fn();
+		vi.spyOn( HTMLAnchorElement.prototype, 'click' ).mockImplementation(
 			click
 		);
 	} );
@@ -39,7 +40,7 @@ describe( 'shipping labels', () => {
 
 	it( 'takes a type it would run, such as HTML or SVG, as a file', async () => {
 		for ( const type of [ 'text/html', 'image/svg+xml' ] ) {
-			( apiFetch as unknown as jest.Mock ).mockResolvedValueOnce( {
+			( apiFetch as unknown as Mock ).mockResolvedValueOnce( {
 				filename: 'label-1.bin',
 				mime_type: type,
 				content: window.btoa( '<script>1</script>' ),

@@ -1,4 +1,3 @@
-import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -16,7 +15,7 @@ function Send( { send }: { send: () => Promise< void > } ) {
 describe( 'useBusy', () => {
 	it( 'starts one request however often the button is pressed', async () => {
 		let finish = (): void => undefined;
-		const send = jest.fn(
+		const send = vi.fn(
 			() =>
 				new Promise< void >( ( resolve ) => {
 					finish = resolve;

@@ -9,7 +9,7 @@ describe( 'Pay now', () => {
 			api: 'https://shop.test/wp-json/orillacart/v1',
 			nonce: 'n',
 		};
-		window.fetch = jest.fn( () =>
+		window.fetch = vi.fn( () =>
 			Promise.resolve( {
 				headers: NO_HEADERS,
 				status: 200,
@@ -21,7 +21,7 @@ describe( 'Pay now', () => {
 						redirect_url: null,
 					} ),
 			} as Response )
-		) as typeof fetch;
+		);
 		document.body.innerHTML = `
 			<form data-orillacart-pay-now="r1">
 				<input type="radio" name="payment" value="card" checked>
@@ -42,7 +42,5 @@ describe( 'Pay now', () => {
 		window.dispatchEvent( back );
 
 		expect( button.disabled ).toBe( false );
-		// jsdom cannot reload the page, and says so.
-		expect( console ).toHaveErrored();
 	} );
 } );

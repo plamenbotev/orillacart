@@ -1,12 +1,12 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 
 import { EuSalesCard } from '../EuSalesCard';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 type Request = { path: string; method?: string; data?: unknown };
 
@@ -55,12 +55,14 @@ function serve( applies: boolean, saved: ( request: Request ) => void ) {
 }
 
 describe( 'EuSalesCard', () => {
-	afterEach( () => mockedFetch.mockReset() );
+	afterEach( () => {
+		mockedFetch.mockReset();
+	} );
 
 	it( 'warns a shop past the threshold that still taxes at its own address', async () => {
 		const saved: Request[] = [];
 		serve( true, ( request ) => saved.push( request ) );
-		render( <EuSalesCard onSaved={ jest.fn() } onError={ jest.fn() } /> );
+		render( <EuSalesCard onSaved={ vi.fn() } onError={ vi.fn() } /> );
 
 		expect(
 			await screen.findByText( /Your sales passed the threshold/, {
@@ -86,9 +88,9 @@ describe( 'EuSalesCard', () => {
 	} );
 
 	it( 'shows nothing to a shop outside the EU', async () => {
-		serve( false, jest.fn() );
+		serve( false, vi.fn() );
 		const { container } = render(
-			<EuSalesCard onSaved={ jest.fn() } onError={ jest.fn() } />
+			<EuSalesCard onSaved={ vi.fn() } onError={ vi.fn() } />
 		);
 
 		await waitFor( () => expect( mockedFetch ).toHaveBeenCalled() );

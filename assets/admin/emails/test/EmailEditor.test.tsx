@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import type { MockedFunction } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Block } from '@wordpress/blocks';
@@ -11,15 +11,15 @@ import { lastWrite } from '../../shared/testing';
 import { forgetContentLanguages } from '../../shared/Translations';
 import { hasUnsavedChanges } from '../../shared/useUnsavedChanges';
 
-jest.mock( '@wordpress/api-fetch' );
-const mockedFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+vi.mock( '@wordpress/api-fetch' );
+const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 // The canvas is a document of its own, which jsdom does not load: what it holds, and what is written in it.
 let canvas: {
 	blocks: Block[];
 	onChange: ( blocks: Block[], staged: boolean ) => void;
 };
-jest.mock( '../Canvas', () => ( {
+vi.mock( '../Canvas', () => ( {
 	Canvas: ( props: typeof canvas & { layout?: ( c: null ) => unknown } ) => {
 		canvas = props;
 		return null;
@@ -101,14 +101,18 @@ const open = async () => {
 		<EmailEditor
 			name="account-welcome"
 			siteName="Lamps"
-			onClose={ jest.fn() }
+			onClose={ vi.fn() }
 		/>
 	);
 	return screen.findByLabelText( 'Subject' );
 };
 
-afterEach( () => mockedFetch.mockReset() );
-beforeEach( () => forgetContentLanguages() );
+afterEach( () => {
+	mockedFetch.mockReset();
+} );
+beforeEach( () => {
+	forgetContentLanguages();
+} );
 
 it( 'saves the email as it was written, and shows it as the shop kept it', async () => {
 	const kept: EmailPiece[] = [
