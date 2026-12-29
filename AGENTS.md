@@ -1,8 +1,8 @@
 # Working on OrillaCart
 
 For whoever changes this repository, person or agent. It says what to run and which rules the checks hold you
-to; how the plugin is built is in [docs/architecture.md](docs/architecture.md), and what is planned and done is
-in [PLAN.md](PLAN.md).
+to; how the plugin is built is in [docs/architecture.md](docs/architecture.md), what is planned is in
+[PLAN.md](PLAN.md), and what was done is in [docs/plan-done.md](docs/plan-done.md).
 
 OrillaCart is a WordPress shop plugin: PHP 8.5 on Doctrine, Symfony's container and Twig; the admin screens are
 React and TypeScript on WordPress's components; the storefront is blocks, Twig templates and one script.
@@ -173,8 +173,9 @@ Most bugs found in this code were a rule written out again, or a safeguard one p
 
 - **Docs in the same commit.** What changes behaviour changes its page in `docs/`. The generated ones have a
   command, and a unit test fails when they are stale: `bin/script-docs`, `bin/rest-docs`, `bin/extension-api`.
-- **PLAN.md.** A piece of work is a numbered row there, marked done with its commit; the commit's subject ends
-  with the numbers, as in `… (PLAN 790–798)`.
+- **PLAN.md.** A piece of work is a numbered row there. Done, the row moves to the end of `docs/plan-done.md`, marked ✅,
+  in the same commit, without the commit's hash: the commit's subject ends with the numbers, as in `… (PLAN 790–798)`,
+  and `git log --grep` finds it. What a number in a comment or a design was is looked up there.
 - **Say what is left, plainly.** An agent's report on finished work ends with the PLAN rows still open in that
   area: a table of number, priority and one plain sentence each on what is wrong and what the fix would do, with
   no class names or jargon, then the suggested order and what waits for the user. Whoever reads it may not

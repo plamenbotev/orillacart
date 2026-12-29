@@ -1,6 +1,6 @@
 # 75 · Shoppers' agents: the Universal Commerce Protocol
 
-Status: built (2026-11-13). PLAN items 658–665. The guide for owners and agents' developers is `docs/shoppers-agents.md`; what comes after, phase by phase, is `docs/plans/shoppers-agents.md`.
+Status: built (2026-11-13). PLAN items 658–665. The guide for owners and agents' developers is `docs/shoppers-agents.md`; what is still to come is under "Later" below. Built since (666–684, 693, 695, 696): the handover that keeps the browser's cart, signatures, carts, a buyer's own account ([design 76](76-buyers-link-their-account.md)), the order and its webhooks, and the owner's figures.
 
 A manager's agent works the shop through its MCP server (design 49), and can extend it (design 56). A shopper's
 agent could not: it read the storefront's HTML. Agents that shop for people (Google's, and any agent that speaks
@@ -88,14 +88,41 @@ again while its buyer pays), each before anything is read or kept; a request abo
 nothing (PLAN 1331). A session's buyer and address are sealed, and forgotten
 a day after it ends. An agent's cart sends no cart reminder: the buyer asked for none.
 
+## What every phase keeps
+
+1. **The shop decides, the agent asks.** Prices, taxes, stock, rules and shipping are the shop's own code paths
+   (`CartService`, `CheckoutService`), never a second implementation for agents.
+2. **The buyer consents, provably.** Nothing is paid without either the buyer at the shop's checkout or a
+   mandate the shop verifies (686–690). An agent's word is never consent.
+3. **Act for no one by default.** An unauthenticated agent request reaches only what a visitor could, and its
+   own sessions. A buyer's account needs identity linking ([design 76](76-buyers-link-their-account.md)).
+4. **Off until the owner says.** Each capability that changes what the shop risks (payment handlers, identity) is
+   its own switch, with what it risks said beside it.
+5. **The spec's words.** Codes, statuses and field names are UCP's; where the shop adds meaning it uses UCP's
+   extension mechanism, not new fields.
+
 ## Later
 
-Each is a phase of [the implementation plan](../plans/shoppers-agents.md), with its PLAN items.
+PLAN items, with what each is.
 
+**Agents that pay: not now** (the owner, 2026-12-24). They do not pay at all until OrillaCart has a userbase and a
+community: the secure choice. The profile offers no payment handler, and completing a session answers with the shop's own
+checkout. Each handler is a switch of its own.
 
-- Payment handlers: Google Pay and AP2 mandates, so an agent completes with the buyer's consent proven; Stripe's
-  delegated token for ACP's checkout.
-- Identity linking (`dev.ucp.common.identity_linking`): the shop's OAuth (design 49) for a customer's account,
-  their saved addresses and group prices.
-- Order capability and webhooks to the agent: status, shipments, returns.
-- The cart capability, and extensions' own capabilities.
+- **685** **Design.** Proposed in [design 77](77-agents-that-pay.md), put off by the owner. What the shop accepts as the buyer's consent (an AP2 mandate it verifies, a wallet's token the buyer approved in the wallet), what it never does without (the shop's terms accepted, the exact total), limits (an order total above the owner's limit escalates to the buyer), 3-D Secure and other challenges (escalation with `continue_url`, the session resumed), fraud signals (`dev.ucp.buyer_ip`, `user_agent`) to the gateway, and how a refund or a dispute reaches the agent 
+- **686** **Payment handlers in the profile.** The `payment_handlers` registry from the gateways the owner switched on for agents, filtered by the cart (currency, country, amount), each with its id, version and config; `complete_checkout` takes an instrument only of an advertised handler
+- **687** **Placing the order from the session.** `complete_checkout` with a valid instrument: `complete_in_progress`, `CheckoutService::placeOrder` with the session's cart, buyer and address (as the shop's checkout places one, with its terms and emails), the credential passed to the gateway and never echoed or logged; `completed` with the order, or `requires_escalation` when the gateway asks for the buyer (3-D Secure), or a recoverable message when it declines
+- **688** **Google Pay** (`com.google.pay`) through the shop's Stripe gateway: the handler's config (gateway `stripe`, the publishable key, the merchant's name and country), the token confirmed as a Stripe PaymentMethod
+- **689** **AP2 mandates** (`dev.ucp.common.payment.ap2_mandate`): the mandate verified against the agent's keys, its amount, currency, merchant and expiry checked against the session before anything is charged
+- **690** **More handlers** as gateways offer agent tokens: PayPal's, and Shop Pay's where it opens to other merchants
+
+**The other protocol (ACP): only if a platform needs it.** OpenAI and Stripe's Agentic Commerce Protocol (spec 2026-04-17): its checkout sessions, product feed and Stripe's
+Shared Payment Token. Since March 2026 ChatGPT takes merchants' feeds and sends buyers to the merchant's checkout,
+which this design already offers; the checkout API matters again only where a platform completes payment in ACP.
+
+- **691** **The product feed** in ACP's format, pushed to the platforms the owner connects (the catalogue of 660)
+- **692** **ACP's checkout endpoints** as a second binding over the same sessions (`AgentCheckouts`), with Stripe's Shared Payment Token as a handler
+
+**Extensions and agents.** Needs a design first.
+
+- **694** **Extensions add capabilities.** An extension declares a UCP extension of its own (`capability "dev.example.gift_wrap" { extends: checkout, schema: "…" } fn …`), listed in the profile and run in the sandbox like a route, so a shop's add-ons are agents' too
