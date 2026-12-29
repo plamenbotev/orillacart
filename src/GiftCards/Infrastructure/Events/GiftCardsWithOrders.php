@@ -12,7 +12,6 @@ use OrillaCart\Ordering\Domain\Event\OrderDeleting;
 use OrillaCart\Ordering\Domain\Event\OrderPaid;
 use OrillaCart\Ordering\Domain\Event\OrderRefunded;
 use OrillaCart\Ordering\Domain\Event\OrderStatusChanged;
-use OrillaCart\Ordering\Domain\OrderStatus;
 use OrillaCart\Payment\Domain\Event\PaymentInQuestion;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 
@@ -39,10 +38,9 @@ final readonly class GiftCardsWithOrders
     #[AsEventListener]
     public function statusChanged(OrderStatusChanged $event): void
     {
-        $closed = [OrderStatus::Cancelled, OrderStatus::Failed];
-        if (\in_array($event->status, $closed, true)) {
+        if ($event->status->isCalledOff()) {
             $this->payments->giveBack($event->orderId);
-        } elseif (\in_array($event->previous, $closed, true)) {
+        } elseif ($event->previous->isCalledOff()) {
             $short = $this->payments->reclaim($event->orderId);
             if (!$short->isZero()) {
                 // What the cards no longer pay is asked of the customer's way to pay, as Pay now does.

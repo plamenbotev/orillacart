@@ -1254,6 +1254,18 @@ class Order
         return true;
     }
 
+    /** Its money can still come: it is not paid, and not over. */
+    public function canBePaid(): bool
+    {
+        return $this->paidAt === null && !$this->status->isClosed();
+    }
+
+    /** It closed before its money came: only that money opens it again (reopenPaid()). */
+    public function closedUnpaid(): bool
+    {
+        return $this->paidAt === null && $this->status->isCalledOff();
+    }
+
     /**
      * Paid in full, or nothing to pay. An order that waited for the payment is fulfilled now; one already being
      * fulfilled unpaid, such as cash on delivery, keeps its status.
@@ -1268,7 +1280,7 @@ class Order
         if ($this->paidAt !== null) {
             return false;
         }
-        if ($this->status->isClosed()) {
+        if (!$this->canBePaid()) {
             throw new OrderRuleViolation('Order #%1$d is %2$s and cannot be marked paid.', 'orillacart_order_closed', values: [$this->id(), $this->status->phrase()]);
         }
         if ($this->status->isOpen()) {
@@ -1291,19 +1303,13 @@ class Order
     }
 
     /**
-     * The statuses of a paid order that is no purchase: called off. The one list a query of purchases narrows by
-     * (isPurchase()).
-     */
-    public const array NOT_PURCHASED = [OrderStatus::Cancelled, OrderStatus::Failed];
-
-    /**
      * The person bought what the order holds: it was paid, is not called off, and is no test (design 62). The one
      * owner of "this person bought it" (PLAN 1135): a verified buyer's review, the links to review an order's items.
      * An order refunded in full still counts: the customer had the product, and may say why it went back.
      */
     public function isPurchase(): bool
     {
-        return $this->paidAt !== null && !\in_array($this->status, self::NOT_PURCHASED, true) && !$this->test;
+        return $this->paidAt !== null && !$this->status->isCalledOff() && !$this->test;
     }
 
     /**
@@ -1316,11 +1322,17 @@ class Order
     public function nextStatuses(): array
     {
         $next = $this->status->next();
-        if ($this->paidAt === null && \in_array($this->status, [OrderStatus::Processing, OrderStatus::Shipped], true)) {
+        if ($this->isCancellable()) {
             $next[] = OrderStatus::Cancelled;
         }
 
-        return $this->paidAt === null ? $next : array_values(array_filter($next, static fn(OrderStatus $status): bool => $status !== OrderStatus::Cancelled));
+        return $next;
+    }
+
+    /** Neither paid, over nor completed. */
+    private function isCancellable(): bool
+    {
+        return $this->canBePaid() && $this->status !== OrderStatus::Completed;
     }
 
     /** What moving the order to the status would do (moveTo() does it so): told before it is made. */
@@ -1397,7 +1409,7 @@ class Order
      */
     public function cancel(): array
     {
-        return $this->status->isOpen() || ($this->paidAt === null && $this->status->isFulfilling() && $this->status !== OrderStatus::Completed) ? $this->close(OrderStatus::Cancelled) : [];
+        return $this->isCancellable() ? $this->close(OrderStatus::Cancelled) : [];
     }
 
     /**
@@ -1563,7 +1575,7 @@ class Order
     public function reopenPaid(?string $transactionId, \DateTimeImmutable $at, \Closure $take, ?Money $amount = null): void
     {
         $transactionId = ProviderId::keptOrNull($transactionId);
-        if (!\in_array($this->status, [OrderStatus::Cancelled, OrderStatus::Failed], true) || $this->paidAt !== null) {
+        if (!$this->closedUnpaid()) {
             throw new OrderRuleViolation('Order #%1$d is %2$s and cannot be opened again.', 'orillacart_order_not_reopenable', values: [$this->id(), $this->status->phrase()]);
         }
         $lines = array_values($this->lines->toArray());
@@ -1674,7 +1686,7 @@ class Order
      */
     public function placedByCaller(string $caller): void
     {
-        $this->callerKey = $this->paidAt === null && !$this->status->isClosed() ? mb_substr($caller, 0, 32) : null;
+        $this->callerKey = $this->canBePaid() ? mb_substr($caller, 0, 32) : null;
     }
 
     public function callerKey(): ?string

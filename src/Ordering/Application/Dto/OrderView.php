@@ -132,6 +132,8 @@ final readonly class OrderView
         public bool $purchase = false,
         /** The customer asked for its downloads at once, and accepted that they lose the right to withdraw from one they start. */
         public bool $downloadsNow = false,
+        /** Its money can still come, so the shop may mark it paid (Order::canBePaid()); for the shop only. */
+        public bool $unpaid = false,
     ) {}
 
     /**
@@ -287,6 +289,7 @@ final readonly class OrderView
             source: $forShop ? $order->source() : null,
             purchase: $order->isPurchase(),
             downloadsNow: $order->downloadsNow(),
+            unpaid: $forShop && $order->canBePaid(),
         );
     }
 }

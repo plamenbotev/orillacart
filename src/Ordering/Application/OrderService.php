@@ -720,7 +720,7 @@ final readonly class OrderService
             if ($order->paidAt() !== null) {
                 throw new OrderRuleViolation('Order #%d was paid: it stays, with its invoice, for the books.', 'orillacart_order_paid', values: [$id]);
             }
-            if (!\in_array($order->status(), [OrderStatus::Cancelled, OrderStatus::Failed], true)) {
+            if (!$order->status()->isCalledOff()) {
                 throw new OrderRuleViolation('Order #%d is still open: cancel it first, then delete it.', 'orillacart_order_open', values: [$id]);
             }
             $this->events->dispatch(new OrderDeleting($id));

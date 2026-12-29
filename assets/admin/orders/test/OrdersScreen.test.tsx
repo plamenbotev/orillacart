@@ -73,6 +73,7 @@ const order = {
 		},
 	],
 	next_statuses: [ 'processing', 'cancelled' ],
+	unpaid: true,
 	downloads: [],
 	shipping_option: null,
 	pickup_point_id: null,
@@ -491,6 +492,7 @@ describe( 'OrdersScreen', () => {
 			status: 'refunded',
 			paid_at: '2026-10-17T12:00:00+00:00',
 			next_statuses: [],
+			unpaid: false,
 			lines: [ { ...order.lines[ 0 ], quantity: 2, restockable: 2 } ],
 		};
 		mockedFetch.mockImplementation( ( options ) => {

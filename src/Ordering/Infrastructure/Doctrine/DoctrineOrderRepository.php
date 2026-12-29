@@ -449,7 +449,7 @@ final readonly class DoctrineOrderRepository implements OrderRepository
             ->addSelect('SUM(CASE WHEN o.paidAt IS NOT NULL AND o.currency = :currency THEN o.refundedTotal ELSE 0 END) AS refunded')
             ->from(Order::class, 'o')
             ->where('o.customerId IN (:customers)')->setParameter('customers', $customerIds)
-            ->andWhere('o.status NOT IN (:unplaced)')->setParameter('unplaced', [OrderStatus::Cancelled, OrderStatus::Failed])
+            ->andWhere('o.status NOT IN (:unplaced)')->setParameter('unplaced', OrderStatus::CALLED_OFF)
             // A test order is not a sale (design 62).
             ->andWhere('o.test = false')
             ->setParameter('currency', $currency)
@@ -477,7 +477,7 @@ final readonly class DoctrineOrderRepository implements OrderRepository
         $standing = function (string $who, string $name, int|string $value) use ($exceptOrderId, $current): bool {
             $query = $this->entityManager->createQueryBuilder()->select('o.id')->from(Order::class, 'o')
                 ->where($who)->setParameter($name, $value)
-                ->andWhere('o.status NOT IN (:closed)')->setParameter('closed', [OrderStatus::Cancelled, OrderStatus::Failed])
+                ->andWhere('o.status NOT IN (:closed)')->setParameter('closed', OrderStatus::CALLED_OFF)
                 ->andWhere('o.test = false') // a test order makes no customer of anyone (design 62)
                 ->setMaxResults(1);
             if ($exceptOrderId !== null) {
@@ -535,7 +535,7 @@ final readonly class DoctrineOrderRepository implements OrderRepository
             ->where('l.productId IN (:products)')->setParameter('products', $productIds)
             ->andWhere($person)->setParameter('email', EmailAddress::key($email))
             ->andWhere('o.paidAt IS NOT NULL')
-            ->andWhere('o.status NOT IN (:closed)')->setParameter('closed', Order::NOT_PURCHASED)
+            ->andWhere('o.status NOT IN (:closed)')->setParameter('closed', OrderStatus::CALLED_OFF)
             ->andWhere('o.test = false');
         if ($customerId !== null) {
             $query->setParameter('customer', $customerId);

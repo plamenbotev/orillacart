@@ -12,6 +12,7 @@ use OrillaCart\Ordering\Application\Dto\RefundOrder;
 use OrillaCart\Ordering\Application\OrderRefunds;
 use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Domain\OrderNotFound;
+use OrillaCart\Ordering\Domain\OrderStatus;
 use OrillaCart\Payment\Application\Dto\MakeRefund;
 use OrillaCart\Payment\Application\Dto\RefundView;
 use OrillaCart\Payment\Application\Refunds;
@@ -56,7 +57,6 @@ final readonly class Returns
 {
     /** What the shop reads of a withdrawal by someone who gave only the order's number and email. */
     public const string UNPROVEN = 'Not confirmed by email yet: sent with only the order\'s number and email, which others may know. Check with the customer before you stop a shipment or refund, unless the return says it was confirmed.';
-    public const array CLOSED = ['cancelled', 'failed', 'refunded'];
 
     public function __construct(
         private ReturnRepository $returns,
@@ -279,7 +279,7 @@ final readonly class Returns
         if ($order === null || strcasecmp($order->email, trim($email)) !== 0) {
             throw new WithdrawalOrderNotFound();
         }
-        if (\in_array($order->status, self::CLOSED, true)) {
+        if (OrderStatus::from($order->status)->isClosed()) {
             throw new ReturnRuleViolation('This order is closed: there is nothing to withdraw from.', 'orillacart_order_closed');
         }
 
@@ -503,7 +503,7 @@ final readonly class Returns
         $until = $this->until($order);
 
         // Paid: an order paid on delivery that never was has no money to give back.
-        return $until !== null && $order->paidAt !== null && !\in_array($order->status, self::CLOSED, true) && $this->clock->now() <= $until;
+        return $until !== null && $order->paidAt !== null && !OrderStatus::from($order->status)->isClosed() && $this->clock->now() <= $until;
     }
 
     /**

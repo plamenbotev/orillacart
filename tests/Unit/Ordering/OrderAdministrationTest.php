@@ -87,6 +87,18 @@ final class OrderAdministrationTest extends TestCase
         self::assertNotNull($view->paidAt, 'the courier handed over the cash');
     }
 
+    public function testTheShopIsToldWhichOrdersMayBeMarkedPaid(): void
+    {
+        [$waiting, $delivered, $cancelled] = [$this->place()->number, $this->place()->number, $this->place()->number];
+        self::assertTrue($this->shop->orders->order($waiting)->unpaid);
+        self::assertFalse($this->shop->orderPayments->markPaidByShop($waiting, '', 7)->unpaid);
+
+        $this->shop->orders->changeStatus($delivered, new ChangeOrderStatus('processing'), 7);
+        self::assertTrue($this->shop->orders->changeStatus($delivered, new ChangeOrderStatus('shipped'), 7)->unpaid, 'cash on delivery');
+        self::assertFalse($this->shop->orders->changeStatus($delivered, new ChangeOrderStatus('cancelled'), 7)->unpaid);
+        self::assertSame(['processing', 'cancelled'], $this->shop->orders->order($cancelled)->nextStatuses, 'cancelling comes last');
+    }
+
     public function testAnUnpaidOrderRefusedAtTheDoorIsCancelledWithItsStockBack(): void
     {
         $order = $this->place(2);

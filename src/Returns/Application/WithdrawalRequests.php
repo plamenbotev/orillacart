@@ -80,7 +80,7 @@ final readonly class WithdrawalRequests
      */
     public function ordersOf(int $customerId): array
     {
-        $open = implode(',', array_values(array_diff(array_column(OrderStatus::cases(), 'value'), Returns::CLOSED)));
+        $open = implode(',', array_column(array_filter(OrderStatus::cases(), static fn(OrderStatus $status): bool => !$status->isClosed()), 'value'));
         $orders = $this->orders->orders(new OrderQuery(status: $open, customerId: $customerId, perPage: self::OFFERED))->orders;
 
         return array_map(static fn(OrderSummaryView $order): CustomerOrderView => new CustomerOrderView($order->number, $order->placedAt), $orders);

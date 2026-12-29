@@ -40,30 +40,31 @@ enum OrderStatus: string
         return $this->isOpen() || $this === self::Processing;
     }
 
-    /** Being fulfilled or fulfilled. Whether it is paid is another matter: see Order::isPaid(). */
-    public function isFulfilling(): bool
+    /** Given up, or never paid: a refunded order is not, it was a purchase. */
+    public const array CALLED_OFF = [self::Cancelled, self::Failed];
+
+    public function isCalledOff(): bool
     {
-        return \in_array($this, [self::Processing, self::Shipped, self::Completed], true);
+        return \in_array($this, self::CALLED_OFF, true);
     }
 
-    /** Over: cancelled, failed or refunded. */
+    /** Over: called off or refunded. */
     public function isClosed(): bool
     {
-        return \in_array($this, [self::Cancelled, self::Failed, self::Refunded], true);
+        return $this->isCalledOff() || $this === self::Refunded;
     }
 
     /**
-     * The statuses the shop may move an order to from this one, whatever its payment. Cancelled, failed and
-     * refunded orders are final. Order::nextStatuses() adds cancelling an unpaid order being fulfilled, such as
-     * cash on delivery the customer did not take.
+     * The statuses the shop may move an order to from this one, whatever its payment; Order::nextStatuses() adds
+     * cancelling, which depends on it. A closed order is final.
      *
      * @return list<self>
      */
     public function next(): array
     {
         return match ($this) {
-            self::PendingPayment => [self::OnHold, self::Processing, self::Cancelled],
-            self::OnHold => [self::Processing, self::Cancelled],
+            self::PendingPayment => [self::OnHold, self::Processing],
+            self::OnHold => [self::Processing],
             self::Processing => [self::Shipped, self::Completed],
             self::Shipped => [self::Completed],
             self::Completed => [],

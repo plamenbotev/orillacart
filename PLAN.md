@@ -2060,7 +2060,7 @@ sent from a frame stay put off (1290).
 | ✅ | 1477 | P2 | The list of an order's refunds leaves out refunded deposits and other charges |  |
 | ✅ | 1478 | P2 | "Spend X more" can name a wrong amount when a gift product has an option that costs more |  |
 | ✅ | 1479 | P3 | Adding a shop setting means repeating the whole list in several places, and a forgotten one is reset without a word. Each place names only what it changes |  |
-| ⬜ | 1480 | P3 | Which orders are over, and which may be cancelled or marked paid, is written out in many places, and once more in the admin. One named answer for each |  |
+| ✅ | 1480 | P3 | Which orders are over, and which may be cancelled or marked paid, is written out in many places, and once more in the admin. One named answer for each |  |
 | ⬜ | 1481 | P2 | An order becoming paid is recorded in three places, and completing an unpaid order leaves the payment its provider holds pending. One place records it, and completing settles the held payment as "Mark as paid" does (agreed 2026-12-29) |  |
 | ⬜ | 1482 | P3 | Comments that stand over the wrong method, name codes nobody can look up, or tell of generated PHP that is gone |  |
 | ⬜ | 1483 | P3 | The class that collects what add-ons register repeats the same few statements in 35 methods |  |
@@ -2071,6 +2071,7 @@ sent from a frame stay put off (1290).
 | ⬜ | 1488 | P3 | Refunds and addresses are made with long lists of arguments by position, where two can be swapped unseen |  |
 | ⬜ | 1489 | P3 | Finished rows of this plan move to an archive, and rows no longer carry commit hashes (agreed 2026-12-29) |  |
 | ⬜ | 1490 | P4 | 172 database migrations become one, once, when the tables are settled and before the first shop goes live |  |
+| ⬜ | 1491 | P2 | Where prices already include tax, an agent is sent the tax as an amount of its own, in a checkout and in an order, so the parts come to more than the (right) total: 6.00 and 1.00 tax beside a total of 6.00. Waits for the owner: send no amount for tax already in the prices, and say it in the total's words instead? |  |
 
 ## Deliberately not carried over
 

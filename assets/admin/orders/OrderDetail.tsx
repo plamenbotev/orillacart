@@ -57,7 +57,6 @@ import {
 	type Order,
 	type PickupPoint,
 	type OrderAction,
-	CLOSED_STATUSES,
 	runOrderAction,
 	sendEmail,
 	type ShippingOption,
@@ -233,8 +232,6 @@ export function OrderDetail( { id, onBack }: OrderDetailProps ) {
 		);
 	}
 
-	const unpaid =
-		order.paid_at === null && ! CLOSED_STATUSES.includes( order.status );
 	const reload = () => void reloadOrder( order.number );
 	// Its items and prices can change while it waits for its payment.
 	const changeable = order.status === 'on_hold' && may( 'orillacart_orders' );
@@ -265,7 +262,7 @@ export function OrderDetail( { id, onBack }: OrderDetailProps ) {
 				may( 'orillacart_orders' ) && (
 					<HeaderActions
 						order={ order }
-						unpaid={ unpaid && may( 'orillacart_refunds' ) }
+						unpaid={ order.unpaid && may( 'orillacart_refunds' ) }
 						onSaved={ done }
 						onErased={ ( text ) => {
 							say( text );

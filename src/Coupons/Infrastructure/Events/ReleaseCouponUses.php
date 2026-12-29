@@ -7,7 +7,6 @@ namespace OrillaCart\Coupons\Infrastructure\Events;
 use OrillaCart\Coupons\Application\Discounts;
 use OrillaCart\Ordering\Domain\Event\OrderDeleted;
 use OrillaCart\Ordering\Domain\Event\OrderStatusChanged;
-use OrillaCart\Ordering\Domain\OrderStatus;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 
 /**
@@ -21,10 +20,9 @@ final readonly class ReleaseCouponUses
     #[AsEventListener]
     public function statusChanged(OrderStatusChanged $event): void
     {
-        $closed = [OrderStatus::Cancelled, OrderStatus::Failed];
-        if (\in_array($event->status, $closed, true)) {
+        if ($event->status->isCalledOff()) {
             $this->discounts->release($event->orderId);
-        } elseif (\in_array($event->previous, $closed, true)) {
+        } elseif ($event->previous->isCalledOff()) {
             // Opened again, paid after all.
             $this->discounts->reclaim($event->orderId);
         }

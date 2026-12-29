@@ -23,6 +23,7 @@ use OrillaCart\Ordering\Application\Dto\OrderView;
 use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Ordering\Domain\OrderRepository;
+use OrillaCart\Ordering\Domain\OrderStatus;
 use OrillaCart\Payment\Application\PaymentOptions;
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\Domain\RuleViolation;
@@ -60,7 +61,6 @@ use Psr\Log\LoggerInterface;
 final readonly class Consignments
 {
     private const string CASH_ON_DELIVERY = 'cash_on_delivery';
-    private const array CLOSED = ['cancelled', 'failed', 'refunded'];
     private const int TRACKED_PER_RUN = 1000;
     /** How long a courier is given to answer a booking before the shipment waiting for it may be let go. */
     private const string BOOKING_ANSWERED_IN = '-10 minutes';
@@ -98,7 +98,7 @@ final readonly class Consignments
         $consignments = $this->consignments->forOrder($orderId);
         $left = self::left($order, $consignments);
         $pickup = self::isPickup($order);
-        $ships = !\in_array($order->status, self::CLOSED, true) && $order->shippingAddress !== null && $left !== [] && !$pickup;
+        $ships = !OrderStatus::from($order->status)->isClosed() && $order->shippingAddress !== null && $left !== [] && !$pickup;
 
         return new OrderShipmentsView(
             $booking !== null && $ships,
@@ -527,7 +527,7 @@ final readonly class Consignments
      */
     private function sending(OrderView $order, ?array $asked): array
     {
-        if (\in_array($order->status, self::CLOSED, true)) {
+        if (OrderStatus::from($order->status)->isClosed()) {
             throw new ShippingRuleViolation('Order #%1$d is %2$s; it does not ship.', 'orillacart_shipment_not_bookable', values: [$order->number, $order->status]);
         }
         if ($asked === []) {

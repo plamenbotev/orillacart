@@ -26,6 +26,7 @@ use OrillaCart\Inventory\Application\Dto\SetStockLevel;
 use OrillaCart\Inventory\Application\Dto\SetStockLevels;
 use OrillaCart\Inventory\Application\Dto\StockItemRef;
 use OrillaCart\Ordering\Application\Dto\ChangeOrderStatus;
+use OrillaCart\Payment\Application\Dto\MakeRefund;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Settings\Domain\StoreSettings;
 use OrillaCart\Shared\Domain\Money;
@@ -138,6 +139,19 @@ final class CouponsAtCheckoutTest extends TestCase
         $this->shop->orders->changeStatus($placed->number, new ChangeOrderStatus('cancelled'), 1);
         self::assertSame(0, $this->shop->coupons->coupon(1)->uses);
         self::assertSame('on_hold', $this->shop->placement->placeOrder($second, $this->order())->status);
+    }
+
+    public function testARefundedOrderKeepsItsUseOfTheCode(): void
+    {
+        $this->coupon('ONCE', 'percent', '10', usageLimit: 1);
+        $owner = $this->cart([10, 1]);
+        $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('ONCE'));
+        $placed = $this->shop->placement->placeOrder($owner, $this->order());
+        $this->shop->orderPayments->markPaidByShop($placed->number, '', 1);
+
+        $this->shop->refunds->refund($placed->number, new MakeRefund($this->shop->orders->order($placed->number)->refundable), 1);
+
+        self::assertSame(['refunded', 1], [$this->shop->orders->order($placed->number)->status, $this->shop->coupons->coupon(1)->uses]);
     }
 
     public function testPayNowOnAFailedOrderWhoseCodeWasUsedUpSinceIsRefused(): void

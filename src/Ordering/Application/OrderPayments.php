@@ -164,7 +164,7 @@ final readonly class OrderPayments
     {
         try {
             return $this->changes->changing($id, function (Order $order) use ($id, $transactionId, $note, $amount): ?string {
-                $closedUnpaid = \in_array($order->status(), [OrderStatus::Cancelled, OrderStatus::Failed], true) && $order->paidAt() === null;
+                $closedUnpaid = $order->closedUnpaid();
                 // The stock it takes again is locked before what the questions lock (its coupons), as every order
                 // takes its locks: the order, its stock sorted, the first-order turn, the coupons (PLAN 1155).
                 if ($closedUnpaid) {

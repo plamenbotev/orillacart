@@ -13,6 +13,7 @@ use OrillaCart\Ordering\Application\Dto\OrderView;
 use OrillaCart\Ordering\Application\OrderLinks;
 use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Domain\OrderNotFound;
+use OrillaCart\Ordering\Domain\OrderStatus;
 use OrillaCart\Payment\Application\Dto\RefundView;
 use OrillaCart\Payment\Application\Refunds;
 use OrillaCart\Shared\Domain\MinorUnits;
@@ -137,7 +138,7 @@ final readonly class AgentOrders
     {
         $whole = \count($lines) === \count(self::items($order));
         $shipments = $this->shipments->forOrder($order->number);
-        $gone = \in_array($order->status, ['cancelled', 'failed'], true);
+        $gone = OrderStatus::from($order->status)->isCalledOff();
         $sent = \in_array($order->status, ['shipped', 'completed'], true);
         $items = [];
         foreach ($lines as $line) {

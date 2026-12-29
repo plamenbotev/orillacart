@@ -19,13 +19,6 @@ export const STATUSES = [
 ] as const;
 export type Status = ( typeof STATUSES )[ number ];
 
-/** Cancelled, failed and refunded orders are over. */
-export const CLOSED_STATUSES: readonly Status[] = [
-	'cancelled',
-	'failed',
-	'refunded',
-];
-
 export interface OrderSummary {
 	number: number;
 	status: Status;
@@ -182,6 +175,8 @@ export interface Order {
 	transaction_id: string | null;
 	notes: OrderNote[];
 	next_statuses: Status[];
+	/** Its money can still come: it may be marked paid. */
+	unpaid: boolean;
 	downloads: {
 		id: number;
 		name: string;

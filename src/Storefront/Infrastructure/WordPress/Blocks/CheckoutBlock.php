@@ -8,6 +8,7 @@ use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Application\ReceiptHandles;
 use OrillaCart\Ordering\Application\ReceiptLinkExpired;
 use OrillaCart\Ordering\Domain\OrderNotFound;
+use OrillaCart\Ordering\Domain\OrderStatus;
 use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Shared\WordPress\BlockContext;
 use OrillaCart\Shared\WordPress\BlockMarkup;
@@ -73,7 +74,7 @@ final readonly class CheckoutBlock implements HoldsBlocks
         }
 
         return $this->orderPage->during($order, self::handle($receipt, $order->number), true, fn(): string => $context->state(OrderBlock::name(), $this->layout()))
-            . (\in_array($order->status, ['cancelled', 'failed'], true) ? '' : $this->analytics->purchase($order));
+            . (OrderStatus::from($order->status)->isCalledOff() ? '' : $this->analytics->purchase($order));
     }
 
     private function none(string $why): string
