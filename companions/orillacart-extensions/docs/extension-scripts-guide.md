@@ -357,7 +357,7 @@ Kinds: `text`, `secret`, `boolean`, `number`, `choice` (with `of`, a list or a m
 `label`, `required` and `help`. A secret takes `goes_with`, the settings that say where it goes or whose it is
 (an address, a user, live or test): when the manager changes one of them, the saved secret is forgotten unless
 typed again. `goes_with: []` keeps it whatever changes, for a secret that goes to the one host the `needs` name;
-a secret without `goes_with` goes with every other setting, so any change asks for it again (the static check points such a secret out). A secret has up to 8,000 characters, enough
+a secret without `goes_with` goes with every other setting, so any change asks for it again: beside other settings the static check points such a secret out, and the extension is not enabled until it says. A secret has up to 8,000 characters, enough
 for a key with its certificate; any other setting up to 2,000. A value saved as a
 secret stays one until it is cleared, also where the files call the setting something else since. The manager fills them on the Extensions screen; a secret is sealed in the
 database and shown as dots. A script reads them with `settings.get("api_key")`. Provider handlers also receive
@@ -481,8 +481,8 @@ payment_gateway "payfast" {
   headers: ["payfast-timestamp", "payfast-signature"]
   settings {
     merchant: text { label: "Merchant id", required: true }
-    api_key: secret { label: "API key", required: true }
-    webhook_secret: secret { label: "Webhook signing secret", required: true }
+    api_key: secret { label: "API key", required: true, goes_with: ["merchant"] }
+    webhook_secret: secret { label: "Webhook signing secret", required: true, goes_with: ["merchant"] }
   }
 
   fn start(session, settings) {
@@ -2046,7 +2046,9 @@ fn posted() {
   and the extension's routes. As you type, the static check runs over the files
   as edited and underlines each finding where it is; the notice says whether the scripts compile as edited.
 - **Check.** Saving a file runs the static check; the findings show beside the editor with line and column, and
-  the extension cannot be enabled until they are gone. The check refuses unknown names and functions, wrong
+  the extension cannot be enabled until they are gone, by whoever asks (the screen, the REST API, the assistant): the
+  refusal names each with its file and line. Files with findings are saved and installed all the same, and an
+  extension that runs stays on with the files it was enabled with. The check refuses unknown names and functions, wrong
   argument counts, unknown filters and tests, a host function the `needs` do not cover, a handler a contract
   requires that is missing, and templates that do not read (§10).
 - **Console.** The Extensions screen runs any top-level function with arguments you type and shows the result or

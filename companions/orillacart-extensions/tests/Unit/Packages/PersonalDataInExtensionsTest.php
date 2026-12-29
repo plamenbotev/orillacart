@@ -63,6 +63,53 @@ final class PersonalDataInExtensionsTest extends TestCase
         $this->service->enable('calls', new EnablePackage($view->filesDigest ?? ''));
     }
 
+    /** PLAN 1484: what keeps the screen's button grey is refused to the REST API and the assistant too. */
+    #[TestWith(['needs: { assets: serve }', 'admin_page "/report" { title: "Report", template: "report.html", assets: ["report.js"] } fn(request) { return {} }', 'a file the extension does not have: add assets/report.js'])]
+    #[TestWith(['needs: { }', 'route GET "/a b" { who: public } fn(request) { return 1 }', 'cannot answer the path'])]
+    #[TestWith(['needs: { }', 'settings { key: secret { label: "Key" }, mode: text { label: "Mode" } }', 'names no goes_with'])]
+    public function testOneWithAProblemIsKeptAndNotEnabled(string $needs, string $declared, string $problem): void
+    {
+        $this->service->install(new InstallPackage('calls', 'Calls', ['main.ocs' => "extension \"calls\" { name: \"Calls\", {$needs} }\non person_erased nothing\n{$declared}\n", 'templates/report.html' => '<p>Report</p>']));
+        $view = $this->service->package('calls');
+        $findings = $view->findings ?? [];
+        self::assertCount(1, $findings, print_r($findings, true));
+        self::assertStringContainsString($problem, $findings[0]);
+
+        try {
+            $this->service->enable('calls', new EnablePackage($view->filesDigest ?? '', $view->needs), true);
+            self::fail('It was enabled.');
+        } catch (PackageRuleViolation $e) {
+            self::assertSame('orillacart_extension_has_problems', $e->errorCode);
+            self::assertStringContainsString($view->findings[0], $e->getMessage(), 'which file and line');
+        }
+        self::assertSame('draft', $this->service->package('calls')->state);
+    }
+
+    /** PLAN 1484: a change with a problem is saved, and what was enabled before runs on. */
+    public function testOneThatRunsStaysOnWhileItsChangeHasAProblem(): void
+    {
+        $this->enabled(self::NOTHING);
+        $view = $this->service->writeFile('calls', 'main.ocs', self::NOTHING . "settings { key: secret { label: \"Key\" }, mode: text { label: \"Mode\" } }\n");
+        self::assertNotSame([], $view->findings);
+
+        try {
+            $this->service->enable('calls', new EnablePackage($view->filesDigest ?? ''));
+            self::fail('It was enabled.');
+        } catch (PackageRuleViolation) {
+            self::assertSame('enabled', $this->service->package('calls')->state);
+        }
+    }
+
+    /** PLAN 1484: the editor says while one types all that the saved files are told, but for files it did not send. */
+    public function testTheEditorsCheckIsTheSavedFilesCheck(): void
+    {
+        $main = "extension \"calls\" { name: \"Calls\", needs: { assets: serve } }\non person_erased nothing\nsettings { key: secret { label: \"Key\" }, mode: text { label: \"Mode\" } }\nadmin_page \"/report\" { title: \"Report\", template: \"report.html\", assets: [\"report.js\"] } fn(request) { return {} }\n";
+
+        self::assertStringContainsString('names no goes_with', $this->said(['main.ocs' => $main]));
+        self::assertStringNotContainsString('report.js', $this->said(['main.ocs' => $main]), 'VS Code sends no assets');
+        self::assertStringContainsString('add assets/report.js', $this->said(['main.ocs' => $main, 'assets/other.js' => '']));
+    }
+
     public function testEachIsToldAndOneThatKeepsNothingIsNotAsked(): void
     {
         $this->enabled(str_replace('return true', 'return event.person == "ada@example.com" and event.arguments == ["ada@example.com", 7]', self::KEEPS));
@@ -179,6 +226,12 @@ final class PersonalDataInExtensionsTest extends TestCase
     private function asked(string $extension = 'calls'): array
     {
         return array_values(array_filter(array_map(static fn(ExtensionRun $run): string => $run->what() . ' ' . $run->outcome(), $this->runs->recent($extension)), static fn(string $run): bool => str_starts_with($run, 'on person_erased')));
+    }
+
+    /** @param array<string, string> $files what the editor's check says of them */
+    private function said(array $files): string
+    {
+        return implode(' ', array_column($this->service->checkFiles($files), 'message'));
     }
 
     private function assertHeldUp(): void

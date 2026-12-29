@@ -211,7 +211,7 @@ When something does not work, look here, in this order:
 
 | Place | Tells you |
 | --- | --- |
-| The findings beside the editor | what does not compile, and what will be taken out of a template. A script that does not compile cannot be enabled. |
+| The findings beside the editor | what does not compile, what will be taken out of a template, and what would not work once it runs. An extension with a finding cannot be enabled. |
 | **Recent runs** | every run of every handler: what ran, when, how it ended, how much of the budget it used, and its `log` lines |
 | **System › Background jobs** | whether a job is waiting, failed, or was never pushed |
 

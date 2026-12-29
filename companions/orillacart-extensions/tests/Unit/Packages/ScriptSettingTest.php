@@ -32,7 +32,7 @@ final class ScriptSettingTest extends TestCase
         extension "sync" { name: "Sync", needs: { } }
         on person_erased nothing
         settings {
-          api_key: secret { label: "API key", required: true }
+          api_key: secret { label: "API key", required: true, goes_with: [] }
           shop_name: text { label: "Shop name", required: true }
           last_sync: text { label: "Last synchronised" }
         }

@@ -215,7 +215,7 @@ final readonly class PackageService
     }
 
     /**
-     * Switches the extension on: it must compile, and the manager's grant must cover what it declares it needs.
+     * Switches the extension on: the check must find no problem in its files, and the manager's grant must cover what it declares it needs.
      * The compiled program is made now, so the first request that needs it finds it.
      *
      * @param bool $mayPublishHtml whether whoever enables it may publish HTML that runs as script for others
@@ -275,12 +275,17 @@ final readonly class PackageService
         if (!$compiled->ok()) {
             throw new PackageRuleViolation('The extension does not compile: %s', 'orillacart_extension_does_not_compile', values: [implode('; ', $this->findings($package, $compiled))]);
         }
-        $manifest = $this->manifest($package);
-        $package->mustBeGranted($manifest->needs(), $command->grant);
-        $this->names?->mustBeFree($package->slug(), $manifest, $this->loaded());
         if (KeptOfPeople::in($package->source()) === KeptOfPeople::NotSaid) {
             throw new PackageRuleViolation(self::NOT_SAID, 'orillacart_extension_does_not_say_what_it_keeps');
         }
+        // Whatever else the check finds, as the screen has it: a file that is missing, a path the shop cannot answer.
+        $problems = $this->findings($package, $compiled);
+        if ($problems !== []) {
+            throw new PackageRuleViolation('The extension has problems to mend before it is enabled: %s', 'orillacart_extension_has_problems', values: [implode('; ', $problems)]);
+        }
+        $manifest = $this->manifest($package);
+        $package->mustBeGranted($manifest->needs(), $command->grant);
+        $this->names?->mustBeFree($package->slug(), $manifest, $this->loaded());
 
         return $compiled;
     }
@@ -1294,15 +1299,37 @@ final readonly class PackageService
      */
     public function checkFiles(array $files, string $scope = 'draft'): array
     {
-        $scripts = [];
-        foreach ($files as $path => $content) {
-            if (str_ends_with($path, '.ocs')) {
-                $scripts[$path] = $content;
-            }
-        }
-        $compiled = $this->scripts->compile(implode("\n", $scripts), 'check/' . $scope);
+        $scripts = array_filter($files, static fn(string $path): bool => str_ends_with($path, '.ocs'), \ARRAY_FILTER_USE_KEY);
 
-        return [...self::locate($scripts, $compiled->findings), ...$this->templateFindings($files, $scope, $compiled), ...($compiled->ok() ? self::peopleFindings($scripts) : [])];
+        return $this->problems($files, $scope, $this->scripts->compile(implode("\n", $scripts), 'check/' . $scope), array_any(array_keys($files), static fn(string $path): bool => str_starts_with($path, ExtensionAssets::FOLDER)));
+    }
+
+    /**
+     * All that keeps an extension with these files from being enabled, each placed in its file: the one list, for the
+     * editor as its user types, for the saved files and for enabling them.
+     *
+     * @param array<string, string> $files  path → content
+     * @param bool                  $assets whether the files under assets/ are among them, so one that is missing is
+     *                                      a problem: an editor may send the scripts and templates alone
+     *
+     * @return list<array{file: string, line: int, column: int, message: string}>
+     */
+    private function problems(array $files, string $extension, Compiled $compiled, bool $assets = true): array
+    {
+        $scripts = array_filter($files, static fn(string $path): bool => str_ends_with($path, '.ocs'), \ARRAY_FILTER_USE_KEY);
+        $problems = [...self::locate($scripts, $compiled->findings), ...$this->templateFindings($files, $extension, $compiled)];
+        if ($compiled->program === null) {
+            return $problems;
+        }
+        $manifest = PackageManifest::of(Engine::program($compiled->program));
+
+        return [
+            ...$problems,
+            ...self::peopleFindings($scripts),
+            ...self::secretFindings($scripts, $manifest->settings()),
+            ...self::routeFindings($scripts, $manifest->ofKind('route')),
+            ...($assets ? self::fileFindings($scripts, $manifest, $files) : []),
+        ];
     }
 
     /**
@@ -1383,19 +1410,14 @@ final readonly class PackageService
      */
     private function findings(Package $package, Compiled $compiled): array
     {
-        $scripts = [];
-        foreach ($package->scripts() as $file) {
-            $scripts[$file->path()] = $file->content();
-        }
-
-        $templates = [];
+        $files = [];
         foreach ($package->files() as $file) {
-            $templates[$file->path()] = $file->content();
+            $files[$file->path()] = $file->content();
         }
 
         return array_map(
             static fn(array $finding): string => \sprintf('%s%s (line %d, column %d)', $finding['file'] === '' ? '' : $finding['file'] . ': ', $finding['message'], $finding['line'], $finding['column']),
-            [...self::locate($scripts, $compiled->findings), ...$this->templateFindings($templates, $package->slug(), $compiled), ...($compiled->ok() ? self::peopleFindings($scripts) : []), ...($compiled->ok() ? self::secretFindings($scripts, $this->manifest($package)->settings()) : []), ...($compiled->ok() ? self::routeFindings($scripts, $this->manifest($package)->ofKind('route')) : []), ...($compiled->ok() ? self::fileFindings($scripts, $this->manifest($package), $templates) : [])],
+            $this->problems($files, $package->slug(), $compiled),
         );
     }
 
@@ -1441,16 +1463,8 @@ final readonly class PackageService
             if ($setting->type !== Setting::SECRET || $setting->goesWith !== null) {
                 continue;
             }
-            $file = '';
-            $line = 1;
-            foreach ($scripts as $path => $content) {
-                if (preg_match('/^[ \t]*' . preg_quote($setting->key, '/') . '[ \t]*:[ \t]*secret\b/m', $content, $match, PREG_OFFSET_CAPTURE) === 1) {
-                    $file = $path;
-                    $line = substr_count(substr($content, 0, $match[0][1]), "\n") + 1;
-                    break;
-                }
-            }
-            $findings[] = ['file' => $file, 'line' => $line, 'column' => 1, 'message' => \sprintf('The secret "%s" names no goes_with, so it goes with every other setting: saving any of them forgets it until it is typed again. Name the settings that say where it goes or whose it is (goes_with: ["mode"]), or goes_with: [] for one sent only to the hosts the needs name', $setting->key)];
+            $at = self::place($scripts, '/^[ \t]*' . preg_quote($setting->key, '/') . '[ \t]*:[ \t]*secret\b/m');
+            $findings[] = $at + ['column' => 1, 'message' => \sprintf('The secret "%s" names no goes_with, so it goes with every other setting: saving any of them forgets it until it is typed again. Name the settings that say where it goes or whose it is (goes_with: ["mode"]), or goes_with: [] for one sent only to the hosts the needs name', $setting->key)];
         }
 
         return $findings;
@@ -1486,17 +1500,9 @@ final readonly class PackageService
             if ($problems === []) {
                 continue;
             }
-            $file = '';
-            $line = 1;
-            foreach ($scripts as $path => $content) {
-                if (preg_match('/\broute\s+' . preg_quote($method, '/') . '\s+"' . preg_quote((string) ($route['name'] ?? ''), '/') . '"/i', $content, $match, \PREG_OFFSET_CAPTURE) === 1) {
-                    $file = $path;
-                    $line = substr_count(substr($content, 0, $match[0][1]), "\n") + 1;
-                    break;
-                }
-            }
+            $at = self::place($scripts, '/\broute\s+' . preg_quote($method, '/') . '\s+"' . preg_quote((string) ($route['name'] ?? ''), '/') . '"/i');
             foreach ($problems as $problem) {
-                $findings[] = ['file' => $file, 'line' => $line, 'column' => 1, 'message' => $problem];
+                $findings[] = $at + ['column' => 1, 'message' => $problem];
             }
         }
 
@@ -1525,16 +1531,8 @@ final readonly class PackageService
                     if ($fits && isset($files[ExtensionAssets::FOLDER . $name])) {
                         continue;
                     }
-                    $file = '';
-                    $line = 1;
-                    foreach ($scripts as $path => $content) {
-                        if (preg_match('/\b' . $kind . '\s+"' . preg_quote((string) ($declaration['name'] ?? ''), '/') . '"/', $content, $match, \PREG_OFFSET_CAPTURE) === 1) {
-                            $file = $path;
-                            $line = substr_count(substr($content, 0, $match[0][1]), "\n") + 1;
-                            break;
-                        }
-                    }
-                    $findings[] = ['file' => $file, 'line' => $line, 'column' => 1, 'message' => $fits
+                    $at = self::place($scripts, '/\b' . $kind . '\s+"' . preg_quote((string) ($declaration['name'] ?? ''), '/') . '"/');
+                    $findings[] = $at + ['column' => 1, 'message' => $fits
                         ? \sprintf('%s "%s" names %s "%s", a file the extension does not have: add %s%s', $kind, $declaration['name'] ?? '', $prop, $name, ExtensionAssets::FOLDER, $name)
                         : \sprintf('%s "%s": %s names a file under assets/ ending in %s, not "%s"', $kind, $declaration['name'] ?? '', $prop, implode(' or ', $kinds), $name)];
                 }
@@ -1542,6 +1540,24 @@ final readonly class PackageService
         }
 
         return $findings;
+    }
+
+    /**
+     * Where the scripts first write what the pattern matches; no file where none does.
+     *
+     * @param array<string, string> $scripts path → content
+     *
+     * @return array{file: string, line: int}
+     */
+    private static function place(array $scripts, string $pattern): array
+    {
+        foreach ($scripts as $path => $content) {
+            if (preg_match($pattern, $content, $match, \PREG_OFFSET_CAPTURE) === 1) {
+                return ['file' => $path, 'line' => substr_count(substr($content, 0, $match[0][1]), "\n") + 1];
+            }
+        }
+
+        return ['file' => '', 'line' => 1];
     }
 
     /**
