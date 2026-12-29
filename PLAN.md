@@ -2055,6 +2055,12 @@ sent from a frame stay put off (1290).
 | ✅ | 1465 | P3 | Writing a script, the editors (the admin's and VS Code) offered nothing after `on`: not the shop's events, not its add-ons', and not `nothing`, which every extension that keeps nothing of people writes. They offer the events with what each hands over, and after one its handler, with `nothing` where it may stand | this commit |
 | ✅ | 1466 | P3 | Where a script declares settings and fields (`settings`, an object's `fields`, `fields on order`), the editors offered general words, or whole declarations, in place of what may stand there. They offer the shop's records after `fields on`, the types after a name, and in a type's braces what that type takes, from one list the shop's own code writes for them | this commit |
 
+## Invoice PDF dependency (2026-12-29)
+
+| | # | P | What | Commit |
+|---|---|---|---|---|
+| ✅ | 1467 | P1 | Update the HTML parser used by Dompdf for invoice PDFs (`masterminds/html5` 2.13.0 to 2.15.1) to clear the three advisories reported by Composer | this commit |
+
 ## Deliberately not carried over
 
 Per-file prices and choosing which files to buy; download limits multiplied by quantity; editing the country list (ISO
