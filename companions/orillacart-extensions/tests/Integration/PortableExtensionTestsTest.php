@@ -318,7 +318,7 @@ final class PortableExtensionTestsTest extends RestTestCase
         $script = <<<'OCS'
             extension "probe" { name: "Probe", needs: { http: ["api.carrier.example"], orders: read } }
             on person_erased nothing
-            settings { api_key: secret { label: "Key" }, count: number { label: "Count" } }
+            settings { api_key: secret { label: "Key", goes_with: [] }, count: number { label: "Count" } }
             fn parcels(number) {
               let order = shop.orders.find(number)
               return http.get("https://api.carrier.example/parcels", { query: { order: order.number }, headers: { "X-Key": settings.get("api_key") } }).json.parcels

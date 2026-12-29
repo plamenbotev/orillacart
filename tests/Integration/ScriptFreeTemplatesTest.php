@@ -35,7 +35,7 @@ final class ScriptFreeTemplatesTest extends RestTestCase
             'main.ocs' => self::SCRIPT,
             'templates/raw.html' => '<p>{{ html }}</p>',
             'templates/text.html' => '<p>{{ text }}</p>',
-            'templates/data.html' => '<p>{{ text }}</p><script type="application/json" data-x-clean-n>{"n": 41}</script><script>alert(1)</script>',
+            'templates/data.html' => '<p>{{ text }}</p><script type="application/json" data-x-clean-n>{"n": 41}</script>',
             'templates/link.html' => '<a href="{{ url }}">go</a>',
             'templates/page.html' => '<main>{{> parts/link.html }}</main>',
             'templates/parts/link.html' => '<a href="{{ url }}">go</a>',
@@ -50,11 +50,24 @@ final class ScriptFreeTemplatesTest extends RestTestCase
     {
         self::assertSame('<p><img src="x"></p>', $this->shown('raw.html', ['html' => '<img src="x" onerror="alert(1)">']), 'HTML the script cleaned loses its handlers');
         self::assertSame('<p>&lt;img src=&quot;x&quot;&gt;</p>', $this->shown('text.html', ['html' => '<img src="x">']), 'text is escaped');
-        self::assertSame('<p>a</p><script type="application/json" data-x-clean-n>{"n":41}</script>', $this->shown('data.html', ['html' => 'a']), 'a data script stays, written anew; no other script does');
+        self::assertSame('<p>a</p><script type="application/json" data-x-clean-n>{"n":41}</script>', $this->shown('data.html', ['html' => 'a']), 'a data script stays, written anew');
         self::assertSame('<a>go</a>', $this->shown('link.html', ['url' => 'javascript:alert(1)']), 'escaping keeps a javascript: URL working; cleaning takes it out');
         self::assertSame('<a href="/cart">go</a>', $this->shown('link.html', ['url' => '/cart']));
         self::assertSame('<main><a>go</a></main>', $this->shown('page.html', ['url' => ' JaVa script:alert(1)']), 'a partial is cleaned with the template');
         self::assertSame('<p>&lt;a href=&quot;x</p>', $this->shown('text.html', ['html' => '<a href="x']), 'a piece ending inside a tag is text');
+    }
+
+    /** PLAN 1484: saved all the same, and what runs is what was enabled before. */
+    public function testATemplateWithAScriptIsSavedAndNotEnabled(): void
+    {
+        $saved = $this->data($this->request('PUT', '/addons/extensions/clean/files/templates/text.html', ['content' => '<p>New {{ text }}</p><script>alert(1)</script>'], nonce: true));
+        self::assertStringContainsString('templates/text.html: A script is taken out', (string) wp_json_encode($saved['findings'] ?? null, JSON_UNESCAPED_SLASHES));
+
+        $refused = $this->enableExtension('clean', []);
+        self::assertSame(422, $refused->get_status());
+        self::assertSame('orillacart_extension_has_problems', $this->data($refused)['code'] ?? null);
+        self::readScriptedRoutes();
+        self::assertSame('<p>a</p>', $this->shown('text.html', ['html' => 'a']));
     }
 
     public function testTheCheckSaysWhatWouldNotRun(): void

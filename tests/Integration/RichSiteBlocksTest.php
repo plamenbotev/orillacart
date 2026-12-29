@@ -85,7 +85,7 @@ final class RichSiteBlocksTest extends RestTestCase
         $this->request('DELETE', '/addons/extensions/blocks', nonce: true);
         $installed = $this->request('POST', '/addons/extensions', ['id' => 'blocks', 'name' => 'Blocks', 'files' => [
             'main.ocs' => self::SCRIPT,
-            'templates/plain.html' => '<p onclick="alert(1)"><b>{{ start }}</b></p>',
+            'templates/plain.html' => '<p><a href="{{ start }}">{{ start }}</a></p>',
             'templates/counter.html' => '<form id="f"><b>{{ start }}</b></form>',
             'assets/counter.js' => 'orillacart.page',
             'assets/counter.css' => 'b { color: green }',
@@ -252,9 +252,8 @@ final class RichSiteBlocksTest extends RestTestCase
 
         $wrap = $this->provider('wrap');
         self::assertInstanceOf(ScriptedSiteBlock::class, $wrap);
-        $html = $wrap->render(['start' => 'Blue']);
-        self::assertStringContainsString('<div data-orillacart-meanwhile style="min-height:320px"><p><b>Blue</b></p></div><iframe ', $html, 'plain HTML of the page, cleaned, until the frame shows (PLAN 1424)');
-        self::assertStringNotContainsString('onclick', $html);
+        $html = $wrap->render(['start' => 'javascript:alert(1)']);
+        self::assertStringContainsString('<div data-orillacart-meanwhile style="min-height:320px"><p><a>javascript:alert(1)</a></p></div><iframe ', $html, 'plain HTML of the page, cleaned, until the frame shows (PLAN 1424)');
         self::assertStringContainsString('border:0;height:0px"', $html);
         self::assertStringContainsString('&quot;waits&quot;:true', $html);
 
