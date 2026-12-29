@@ -393,7 +393,12 @@ const lies = layout(
 	( id ) => drawn.node( id ),
 	( node ) => drawn.idOf( node as Node ),
 	( brought ?? [] ).map( ( { code } ) => code ).join( '\n' ),
-	( measured ) => tell( { told: { measured } } ),
+	( measured ) => {
+		// Not kept for a worker to come: older than what it starts with, it would undo that.
+		if ( worker ) {
+			tell( { told: { measured } } );
+		}
+	},
 	( by: number, entries: Sight[] ) => {
 		tellLayout();
 		tell( { told: { observed: { by, entries } } } );

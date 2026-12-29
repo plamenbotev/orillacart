@@ -405,6 +405,42 @@ test( 'a script reads sizes and styles at once, hears them change, and sorts a l
 	await page.mouse.up();
 } );
 
+// PLAN 1464: Firefox at times starts a frame before the page has given it its size. Here every browser does.
+test( 'a script in a frame that began without a size knows the size it has now', async ( {
+	admin,
+	page,
+} ) => {
+	await page.addInitScript( () => {
+		if ( window === window.top ) {
+			return;
+		}
+		let painted = false;
+		const wait = window.setTimeout.bind( window );
+		window.requestAnimationFrame = ( paint ) =>
+			wait( () => {
+				painted = true;
+				paint( performance.now() );
+			}, 50 );
+		const width = Object.getOwnPropertyDescriptor(
+			HTMLElement.prototype,
+			'offsetWidth'
+		)?.get;
+		Object.defineProperty( HTMLElement.prototype, 'offsetWidth', {
+			configurable: true,
+			get() {
+				return painted ? width?.call( this ) : 0;
+			},
+		} );
+	} );
+	await admin.visitAdminPage(
+		'admin.php',
+		'page=orillacart-x-laid&view=screen'
+	);
+	await expect( framed( page ).locator( '#x-laid-seen' ) ).toHaveText(
+		'200 true'
+	);
+} );
+
 test( 'a worker finds no way out of its frame', async ( { admin, page } ) => {
 	// What reached the network. A request the page's policy stopped, Chromium tells of as failed for "csp", and
 	// WebKit and Firefox in their consoles, with the address.
