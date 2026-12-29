@@ -216,6 +216,109 @@ test.describe( 'A visitor', () => {
 		await expect( page.getByText( 'Your cart is empty.' ) ).toBeVisible();
 	} );
 
+	test( 'asks again when the last download leaves checkout and another is added', async ( {
+		page,
+		requestUtils,
+	} ) => {
+		const path = '/orillacart/v1/legal-settings';
+		const { order_buttons: buttons, ...legal } = await requestUtils.rest<
+			Record< string, unknown >
+		>( { path } );
+		const askForDownloads = ( ask: boolean ) =>
+			requestUtils.rest( {
+				method: 'PUT',
+				path,
+				data: { ...legal, ask_downloads_now: ask },
+			} );
+		const downloads: number[] = [];
+		const download = async ( title: string ) => {
+			const item = await product( requestUtils, title, {
+				type: 'virtual',
+				price: '8',
+				stock_mode: 'always_available',
+			} );
+			downloads.push( item.id );
+			const uploaded = await requestUtils.request.post(
+				`${ requestUtils.storageState?.rootURL }orillacart/v1/products/${ item.id }/downloads`,
+				{
+					headers: {
+						'X-WP-Nonce': requestUtils.storageState?.nonce ?? '',
+					},
+					multipart: {
+						file: {
+							name: 'guide.txt',
+							mimeType: 'text/plain',
+							buffer: Buffer.from( title ),
+						},
+					},
+				}
+			);
+			expect( uploaded.status() ).toBe( 201 );
+			return item.link;
+		};
+		// Change the same visitor's cart in another tab without leaving checkout.
+		const cart = await page.context().newPage();
+		const add = async ( url: string ) => {
+			await cart.goto( url );
+			await cart
+				.getByRole( 'button', { name: /Add to cart/ } )
+				.first()
+				.click();
+			await expect(
+				cart.getByText( 'Added to your cart.' ).first()
+			).toBeVisible();
+		};
+		try {
+			await askForDownloads( false );
+			await add( shop.lampUrl );
+			await add( await download( 'E2E Guide A' ) );
+			await page.goto( shop.urls.checkout );
+			const box = page.locator( '[name="downloads_now"]' );
+			await expect( box ).toHaveCount( 0 );
+
+			await askForDownloads( true );
+			const city = page.locator( '#billing-city' );
+			await city.dispatchEvent( 'change' );
+			await box.check();
+
+			await cart.goto( shop.urls.cart );
+			const removeGuide = cart.getByRole( 'button', {
+				name: 'Remove E2E Guide A',
+			} );
+			await removeGuide.click();
+			await expect( removeGuide ).toHaveCount( 0 );
+			await city.dispatchEvent( 'change' );
+			await expect( box ).toHaveCount( 0 );
+
+			await add( await download( 'E2E Guide B' ) );
+			await city.dispatchEvent( 'change' );
+			await expect( box ).toBeVisible();
+			await expect( box ).not.toBeChecked();
+			await fillBilling( page, 'downloads@example.com' );
+			await page.getByRole( 'radio', { name: 'Bank transfer' } ).check();
+			const place = page.getByRole( 'button', { name: 'Place order' } );
+			await place.click();
+			await expect(
+				page.locator( '.orillacart-checkout__downloads-now' )
+			).toContainText( 'Tick the box about your downloads to order.' );
+			await box.check();
+			await place.click();
+			await expect(
+				page.getByRole( 'heading', {
+					name: 'Thank you for your order',
+				} )
+			).toBeVisible();
+		} finally {
+			await requestUtils.rest( { method: 'PUT', path, data: legal } );
+			for ( const id of downloads ) {
+				await remove(
+					requestUtils,
+					`/wp/v2/orillacart_product/${ id }?force=true`
+				);
+			}
+		}
+	} );
+
 	test( 'is shown a total that changed while the order was being placed, and orders for it', async ( {
 		page,
 		requestUtils,

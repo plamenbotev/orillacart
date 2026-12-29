@@ -87,7 +87,9 @@ long you take goods back, and from whom.
 
 - **Checkout asks customers to accept the terms of sale.** A box the customer must tick, linked to the terms.
 - **Buyers of downloads agree to lose the right to withdraw once they start one.** A box, shown only when the cart
-  has a product that is not shipped and has files. See *Downloads* below.
+  has a product that is not shipped and has files. Recalculating the total keeps the customer's choice. If the
+  last download leaves the cart and the box disappears, adding a download brings back an unticked box.
+  See *Downloads* below.
 - **The order button says**: *Place order*, *Buy now*, or *Order with obligation to pay*.
 
 The button is not a matter of taste. In the EU the button must say that ordering means paying. Choose **Buy
