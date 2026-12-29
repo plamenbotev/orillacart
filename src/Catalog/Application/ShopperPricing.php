@@ -6,7 +6,6 @@ namespace OrillaCart\Catalog\Application;
 
 use OrillaCart\Catalog\Domain\PricedItem;
 use OrillaCart\Catalog\Domain\ShopperPrices;
-use OrillaCart\Extension\FailsClosed;
 use OrillaCart\Extension\Pricing\PriceAdjuster;
 use OrillaCart\Extension\Pricing\PriceQuery;
 use OrillaCart\Shared\Domain\Money;
@@ -19,6 +18,10 @@ use Psr\Log\LoggerInterface;
  */
 final readonly class ShopperPricing
 {
+    /** What a failure stops, and how an order goes on without the answer (ExtensionFailures). */
+    private const string STOPS = 'no order with a product it cannot price can be placed';
+    private const string WITHOUT = 'it was priced without it';
+
     /**
      * @param list<PriceAdjuster> $adjusters
      */
@@ -87,7 +90,7 @@ final readonly class ShopperPricing
                 $answer = $adjuster->adjust(new PriceQuery($productId, $variationId, $quantity, $this->customerId, (string) $price, (string) $regular, $this->currency));
             } catch (\Throwable $e) {
                 $this->logger->error('The price adjuster {adjuster} failed for product {product}: {message}', ['adjuster' => $adjuster->id(), 'product' => $productId, 'message' => $e->getMessage(), 'exception' => $e]);
-                $this->failed($adjuster, \sprintf('failed for product %d', $productId));
+                $this->failures->failed($adjuster, 'price_adjuster:' . $adjuster->id(), \sprintf('The price adjuster %s failed for product %d', $adjuster->id(), $productId), self::STOPS, self::WITHOUT);
 
                 continue;
             }
@@ -96,7 +99,7 @@ final readonly class ShopperPricing
             }
             if (preg_match('/^-?\d{1,11}(\.\d{1,' . Money::DECIMALS . '})?$/D', $answer) !== 1) {
                 $this->logger->error('The price adjuster {adjuster} answered "{answer}" for product {product}, which is not a price; it is ignored.', ['adjuster' => $adjuster->id(), 'answer' => $answer, 'product' => $productId]);
-                $this->failed($adjuster, \sprintf('answered "%s" for product %d, which is not a price', mb_substr($answer, 0, 40), $productId));
+                $this->failures->failed($adjuster, 'price_adjuster:' . $adjuster->id(), \sprintf('The price adjuster %s answered "%s" for product %d, which is not a price', $adjuster->id(), mb_substr($answer, 0, 40), $productId), self::STOPS, self::WITHOUT);
 
                 continue;
             }
@@ -104,16 +107,5 @@ final readonly class ShopperPricing
         }
 
         return $price;
-    }
-
-    /** @param string $how what it did wrong, and for which product */
-    private function failed(PriceAdjuster $adjuster, string $how): void
-    {
-        if ($adjuster instanceof FailsClosed) {
-            $this->failures->refusing('price_adjuster:' . $adjuster->id(), \sprintf('The price adjuster %s %s: no order with a product it cannot price can be placed. The log says why.', $adjuster->id(), $how));
-
-            return;
-        }
-        $this->failures->record(\sprintf('The price adjuster %s %s; it was priced without it.', $adjuster->id(), $how));
     }
 }

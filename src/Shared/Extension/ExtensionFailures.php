@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Shared\Extension;
 
+use OrillaCart\Extension\FailsClosed;
+
 /**
  * What add-ons failed to do in this request, besides the log: the order being placed notes it for the shop, and
  * refuses when one that fails closed did. One that refuses orders is told to the shop manager here too
@@ -20,6 +22,24 @@ final class ExtensionFailures
     public function record(string $what): void
     {
         $this->failures[] = ['what' => $what, 'closed' => false];
+    }
+
+    /**
+     * An add-on's part failed: orders are refused for one that fails closed, and go on without another.
+     *
+     * @param object $part    what the add-on registered
+     * @param string $what    what failed: "The order fee deposit failed"
+     * @param string $stops   what waits for one that fails closed: "no order can be placed until it answers"
+     * @param string $without how an order goes on without another: "the order was priced without it"
+     */
+    public function failed(object $part, string $id, string $what, string $stops, string $without): void
+    {
+        if ($part instanceof FailsClosed) {
+            $this->refusing($id, "{$what}: {$stops}. The log says why.");
+
+            return;
+        }
+        $this->record("{$what}; {$without}.");
     }
 
     /**
