@@ -19,6 +19,7 @@ use OrillaCart\Inventory\Application\Dto\SetStockLevels;
 use OrillaCart\Inventory\Application\Dto\StockItemRef;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
+use OrillaCart\Tests\Fixtures\Inventory\TestStock;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -43,8 +44,8 @@ final class OrderLockOrderTest extends TestCase
         $this->shop->content->add(20, 'Shade');
         $this->shop->products->save(20, new SaveProduct('10', 'virtual'));
         $room = $this->shop->stockrooms->create(new SaveStockroom('Sofia'))->id;
-        $this->shop->stock->setLevels(StockItemRef::product(10), new SetStockLevels([new SetStockLevel($room, 50)]));
-        $this->shop->stock->setLevels(StockItemRef::product(20), new SetStockLevels([new SetStockLevel($room, 50)]));
+        TestStock::set($this->shop->stock, StockItemRef::product(10), new SetStockLevels([new SetStockLevel($room, 50)]));
+        TestStock::set($this->shop->stock, StockItemRef::product(20), new SetStockLevels([new SetStockLevel($room, 50)]));
         $this->shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));
         $this->shop->coupons->create(new SaveCoupon('', 'percent', '10', 'Welcome', firstOrderOnly: true, automatic: true));
         $this->sofia = new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000');

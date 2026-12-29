@@ -20,6 +20,7 @@ use OrillaCart\Payment\Domain\PaymentStatus;
 use OrillaCart\Shared\Domain\ProviderId;
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
+use OrillaCart\Tests\Fixtures\Inventory\TestStock;
 use OrillaCart\Tests\Fixtures\Payment\PayPalNotifications;
 use PHPUnit\Framework\TestCase;
 
@@ -39,7 +40,7 @@ final class LateMoneyTest extends TestCase
         $this->shop->content->add(20, 'E-book');
         $this->shop->products->save(20, new SaveProduct('8', 'virtual'));
         $room = $this->shop->stockrooms->create(new SaveStockroom('Sofia'))->id;
-        $this->shop->stock->setLevels(StockItemRef::product(20), new SetStockLevels([new SetStockLevel($room, 2)]));
+        TestStock::set($this->shop->stock, StockItemRef::product(20), new SetStockLevels([new SetStockLevel($room, 2)]));
         $this->shop->paymentMethods->update('paypal', new SavePaymentMethod('PayPal', true, settings: ['client_id' => 'id', 'client_secret' => 'secret', 'webhook_id' => 'WH-1']));
         $this->shop->paymentMethods->update('stripe', new SavePaymentMethod('Card', true, 2, settings: ['secret_key' => 'sk_live_shop', 'webhook_secret' => self::STRIPE_SECRET]));
     }

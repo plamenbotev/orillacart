@@ -21,6 +21,7 @@ use OrillaCart\Tax\Application\Dto\SaveTaxGroup;
 use OrillaCart\Tax\Application\Dto\SaveTaxRate;
 use OrillaCart\Tax\Domain\TaxBasis;
 use OrillaCart\Tax\Domain\TaxSettings;
+use OrillaCart\Tests\Fixtures\Inventory\TestStock;
 
 /**
  * A shop in Bulgaria for checkout's tests: a lamp in stock (three), an e-book and a free sticker, 20 % VAT, a courier
@@ -47,7 +48,7 @@ trait LampShopCheckout
         $this->shop->content->add(30, 'Sticker');
         $this->shop->products->save(30, new SaveProduct('0', 'virtual'));
         $this->room = $this->shop->stockrooms->create(new SaveStockroom('Sofia'))->id;
-        $this->shop->stock->setLevels(StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->room, 3)]));
+        TestStock::set($this->shop->stock, StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->room, 3)]));
 
         $this->courier = $this->shop->carriers->create(new SaveCarrier('Courier', rates: [new SaveShippingRate('Bulgaria', '5', regions: ['BG'])]))->rates[0]->id;
         $this->shop->paymentMethods->update('cash_on_delivery', new SavePaymentMethod('Cash on delivery', true, countries: ['BG'], instructions: 'Pay the courier.', receiptNote: 'Have the cash ready.'));

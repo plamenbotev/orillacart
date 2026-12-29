@@ -20,6 +20,7 @@ use OrillaCart\Inventory\Domain\InventoryRuleViolation;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Inventory\InMemoryStockLevelRepository;
 use OrillaCart\Tests\Fixtures\Inventory\InMemoryStockroomRepository;
+use OrillaCart\Tests\Fixtures\Inventory\TestStock;
 use OrillaCart\Tests\Fixtures\RecordingDispatcher;
 use PHPUnit\Framework\TestCase;
 
@@ -47,7 +48,7 @@ final class StockServiceTest extends TestCase
 
     public function testTheSheetChangesSingleCellsOfManyItems(): void
     {
-        $this->stock->setLevels(StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->sofia, 4), new SetStockLevel($this->berlin, 2)]));
+        TestStock::set($this->stock, StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->sofia, 4), new SetStockLevel($this->berlin, 2)]));
         $this->events->events = [];
 
         $this->stock->changeLevels([
@@ -66,7 +67,7 @@ final class StockServiceTest extends TestCase
 
     public function testASheetWithOneBadCellChangesNothing(): void
     {
-        $this->stock->setLevels(StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->sofia, 4)]));
+        TestStock::set($this->stock, StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->sofia, 4)]));
 
         foreach ([
             [[new ChangeStockLevel('product', 10, $this->sofia, 9), new ChangeStockLevel('product', 10, 999, 1)], 'orillacart_unknown_stockroom'],
@@ -84,7 +85,7 @@ final class StockServiceTest extends TestCase
 
     public function testALevelSoldFromSinceItWasLoadedRefusesTheWholeSave(): void
     {
-        $this->stock->setLevels(StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->sofia, 5), new SetStockLevel($this->berlin, 2)]));
+        TestStock::set($this->stock, StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->sofia, 5), new SetStockLevel($this->berlin, 2)]));
         // The sheet loads 5 and 2; a sale takes one meanwhile.
         $this->stock->take([StockItemRef::product(10)], 1);
         self::assertSame(['product:10' => [$this->sofia => 4, $this->berlin => 2]], $this->stock->levelsOf([StockItemRef::product(10)]), 'the fastest stockroom sold it');
@@ -108,7 +109,7 @@ final class StockServiceTest extends TestCase
 
     public function testAChangeIsAddedToTheLevelAsItIsAndNeverTakesBelowZero(): void
     {
-        $this->stock->setLevels(StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->sofia, 1)]));
+        TestStock::set($this->stock, StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->sofia, 1)]));
         $this->stock->take([StockItemRef::product(10)], 3, backorders: true);
 
         $this->stock->changeLevels([new ChangeStockLevel('product', 10, $this->sofia, change: 5), new ChangeStockLevel('product', 10, $this->berlin, change: 2)]);
@@ -138,14 +139,14 @@ final class StockServiceTest extends TestCase
     {
         $mug = StockItemRef::product(5);
 
-        $this->stock->setLevels($mug, new SetStockLevels([new SetStockLevel($this->sofia, 4), new SetStockLevel($this->berlin, 2)]));
-        $view = $this->stock->setLevels($mug, new SetStockLevels([new SetStockLevel($this->berlin, 3)]));
+        TestStock::set($this->stock, $mug, new SetStockLevels([new SetStockLevel($this->sofia, 4), new SetStockLevel($this->berlin, 2)]));
+        $view = TestStock::set($this->stock, $mug, new SetStockLevels([new SetStockLevel($this->berlin, 3)]));
 
         self::assertSame('product:5', $view->item);
         self::assertSame(3, $view->available);
         self::assertCount(1, $view->levels);
         self::assertSame([$this->berlin, 3], [$view->levels[0]->stockroomId, $view->levels[0]->quantity]);
-        self::assertSame(0, $this->stock->setLevels($mug, new SetStockLevels([]))->available, 'cleared: held at 0, not sold without limit (that is "Always available")');
+        self::assertSame(0, TestStock::set($this->stock, $mug, new SetStockLevels([]))->available, 'cleared: held at 0, not sold without limit (that is "Always available")');
         self::assertEquals(
             [new StockChanged('product:5', null, 6), new StockChanged('product:5', 6, 3), new StockChanged('product:5', 3, 0)],
             $this->events->events,
@@ -167,7 +168,7 @@ final class StockServiceTest extends TestCase
     {
         foreach ([[new SetStockLevel(99, 1)], [new SetStockLevel($this->sofia, 1), new SetStockLevel($this->sofia, 2)]] as $levels) {
             try {
-                $this->stock->setLevels(StockItemRef::product(5), new SetStockLevels($levels));
+                TestStock::set($this->stock, StockItemRef::product(5), new SetStockLevels($levels));
                 self::fail('The levels were accepted.');
             } catch (InventoryRuleViolation) {
                 self::assertNull($this->stock->stock(StockItemRef::product(5))->available);
@@ -177,8 +178,8 @@ final class StockServiceTest extends TestCase
 
     public function testItemsSoldTogetherAreLimitedByTheScarcest(): void
     {
-        $this->stock->setLevels(StockItemRef::product(5), new SetStockLevels([new SetStockLevel($this->sofia, 9)]));
-        $this->stock->setLevels(StockItemRef::option(3), new SetStockLevels([new SetStockLevel($this->berlin, 2)]));
+        TestStock::set($this->stock, StockItemRef::product(5), new SetStockLevels([new SetStockLevel($this->sofia, 9)]));
+        TestStock::set($this->stock, StockItemRef::option(3), new SetStockLevels([new SetStockLevel($this->berlin, 2)]));
 
         self::assertSame(2, $this->stock->available([StockItemRef::product(5), StockItemRef::option(3), StockItemRef::option(4)]));
         self::assertSame(9, $this->stock->available([StockItemRef::product(5)]));
@@ -187,8 +188,8 @@ final class StockServiceTest extends TestCase
 
     public function testTakingIsAllOrNothing(): void
     {
-        $this->stock->setLevels(StockItemRef::product(5), new SetStockLevels([new SetStockLevel($this->sofia, 9)]));
-        $this->stock->setLevels(StockItemRef::option(3), new SetStockLevels([new SetStockLevel($this->berlin, 2)]));
+        TestStock::set($this->stock, StockItemRef::product(5), new SetStockLevels([new SetStockLevel($this->sofia, 9)]));
+        TestStock::set($this->stock, StockItemRef::option(3), new SetStockLevels([new SetStockLevel($this->berlin, 2)]));
 
         try {
             $this->stock->take([StockItemRef::product(5), StockItemRef::option(3)], 3);
@@ -206,8 +207,8 @@ final class StockServiceTest extends TestCase
 
     public function testBackordersTakeWhatIsInStockAndOweTheRest(): void
     {
-        $this->stock->setLevels(StockItemRef::product(5), new SetStockLevels([new SetStockLevel($this->sofia, 1)]));
-        $this->stock->setLevels(StockItemRef::option(3), new SetStockLevels([new SetStockLevel($this->berlin, 5)]));
+        TestStock::set($this->stock, StockItemRef::product(5), new SetStockLevels([new SetStockLevel($this->sofia, 1)]));
+        TestStock::set($this->stock, StockItemRef::option(3), new SetStockLevels([new SetStockLevel($this->berlin, 5)]));
 
         $taken = $this->stock->take([StockItemRef::product(5), StockItemRef::option(3)], 3, backorders: true);
 
@@ -221,7 +222,7 @@ final class StockServiceTest extends TestCase
 
     public function testDeletingAStockroomDeletesItsStock(): void
     {
-        $this->stock->setLevels(StockItemRef::product(5), new SetStockLevels([new SetStockLevel($this->sofia, 9), new SetStockLevel($this->berlin, 1)]));
+        TestStock::set($this->stock, StockItemRef::product(5), new SetStockLevels([new SetStockLevel($this->sofia, 9), new SetStockLevel($this->berlin, 1)]));
 
         $this->stockrooms->delete($this->sofia);
         $this->stock->removeItems([StockItemRef::option(3)]);
@@ -235,7 +236,7 @@ final class StockServiceTest extends TestCase
     public function testTurningAStockroomOffOrDeletingItAnnouncesTheStockItTookAway(): void
     {
         $mug = StockItemRef::product(5);
-        $this->stock->setLevels($mug, new SetStockLevels([new SetStockLevel($this->sofia, 9), new SetStockLevel($this->berlin, 1)]));
+        TestStock::set($this->stock, $mug, new SetStockLevels([new SetStockLevel($this->sofia, 9), new SetStockLevel($this->berlin, 1)]));
         $this->events->events = [];
 
         $this->stockrooms->update($this->sofia, new SaveStockroom('Sofia', 1, 2, active: false));
@@ -253,7 +254,7 @@ final class StockServiceTest extends TestCase
     public function testAStockroomThatOwesIsNotDeletedAndTurningOneOffSaysWhichItemsItHeld(): void
     {
         $mug = StockItemRef::product(5);
-        $this->stock->setLevels($mug, new SetStockLevels([new SetStockLevel($this->sofia, 0), new SetStockLevel($this->berlin, 5)]));
+        TestStock::set($this->stock, $mug, new SetStockLevels([new SetStockLevel($this->sofia, 0), new SetStockLevel($this->berlin, 5)]));
         $this->stock->take([$mug], 8, backorders: true);
         try {
             $this->stockrooms->delete($this->sofia);
@@ -270,7 +271,7 @@ final class StockServiceTest extends TestCase
     public function testBackordersNeedAnActiveStockroomToOweThem(): void
     {
         $mug = StockItemRef::product(5);
-        $this->stock->setLevels($mug, new SetStockLevels([new SetStockLevel($this->berlin, 0)]));
+        TestStock::set($this->stock, $mug, new SetStockLevels([new SetStockLevel($this->berlin, 0)]));
         self::assertSame(['product:5' => true, 'product:6' => true], $this->stock->owableEach([$mug, StockItemRef::product(6)]), 'one not counted can be');
 
         $this->stockrooms->update($this->berlin, new SaveStockroom('Berlin', 3, 7, active: false));
@@ -280,12 +281,12 @@ final class StockServiceTest extends TestCase
     public function testStockOfACancelledOrderGoesBackWhereItCameFrom(): void
     {
         $mug = StockItemRef::product(5);
-        $this->stock->setLevels($mug, new SetStockLevels([new SetStockLevel($this->sofia, 2), new SetStockLevel($this->berlin, 5)]));
+        TestStock::set($this->stock, $mug, new SetStockLevels([new SetStockLevel($this->sofia, 2), new SetStockLevel($this->berlin, 5)]));
         $taken = $this->stock->take([$mug], 4);
         self::assertSame(3, $this->stock->stock($mug)->available);
 
         // Berlin's level was removed meanwhile: it comes back as a new level.
-        $this->stock->setLevels($mug, new SetStockLevels([new SetStockLevel($this->sofia, 0)]));
+        TestStock::set($this->stock, $mug, new SetStockLevels([new SetStockLevel($this->sofia, 0)]));
         $this->stock->giveBack($taken);
 
         self::assertSame([[$this->sofia, 2], [$this->berlin, 2]], array_map(static fn($level): array => [$level->stockroomId, $level->quantity], $this->stock->stock($mug)->levels));
@@ -295,10 +296,10 @@ final class StockServiceTest extends TestCase
     public function testTwoPartsOfOneItemGoBackToOneNewLevel(): void
     {
         $mug = StockItemRef::product(5);
-        $this->stock->setLevels($mug, new SetStockLevels([new SetStockLevel($this->berlin, 5)]));
+        TestStock::set($this->stock, $mug, new SetStockLevels([new SetStockLevel($this->berlin, 5)]));
         $first = $this->stock->take([$mug], 1);
         $second = $this->stock->take([$mug], 1);
-        $this->stock->setLevels($mug, new SetStockLevels([new SetStockLevel($this->sofia, 0)]));
+        TestStock::set($this->stock, $mug, new SetStockLevels([new SetStockLevel($this->sofia, 0)]));
 
         $this->stock->giveBack([...$first, ...$second]);
 
@@ -308,7 +309,7 @@ final class StockServiceTest extends TestCase
     public function testStockOfADeletedStockroomIsNotPutBack(): void
     {
         $mug = StockItemRef::product(5);
-        $this->stock->setLevels($mug, new SetStockLevels([new SetStockLevel($this->berlin, 5), new SetStockLevel($this->sofia, 0)]));
+        TestStock::set($this->stock, $mug, new SetStockLevels([new SetStockLevel($this->berlin, 5), new SetStockLevel($this->sofia, 0)]));
         $taken = $this->stock->take([$mug], 2);
         $this->stockrooms->delete($this->berlin);
 
@@ -319,8 +320,8 @@ final class StockServiceTest extends TestCase
 
     public function testAStockroomThatAloneHoldsItemsIsTurnedOffNotDeleted(): void
     {
-        $this->stock->setLevels(StockItemRef::product(5), new SetStockLevels([new SetStockLevel($this->berlin, 3)]));
-        $this->stock->setLevels(StockItemRef::product(6), new SetStockLevels([new SetStockLevel($this->berlin, 1), new SetStockLevel($this->sofia, 1)]));
+        TestStock::set($this->stock, StockItemRef::product(5), new SetStockLevels([new SetStockLevel($this->berlin, 3)]));
+        TestStock::set($this->stock, StockItemRef::product(6), new SetStockLevels([new SetStockLevel($this->berlin, 1), new SetStockLevel($this->sofia, 1)]));
 
         try {
             $this->stockrooms->delete($this->berlin);
@@ -334,7 +335,7 @@ final class StockServiceTest extends TestCase
 
     public function testCountedItemsNoStockroomHoldsStartAtNothing(): void
     {
-        $this->stock->setLevels(StockItemRef::product(6), new SetStockLevels([new SetStockLevel($this->berlin, 4)]));
+        TestStock::set($this->stock, StockItemRef::product(6), new SetStockLevels([new SetStockLevel($this->berlin, 4)]));
         $this->events->events = [];
 
         $this->stock->countFromNothing([StockItemRef::product(5), StockItemRef::product(6)]);
@@ -359,7 +360,7 @@ final class StockServiceTest extends TestCase
 
     public function testWhatASlowerStockroomCoversWhileTheFastOneOwesIsStillOwed(): void
     {
-        $this->stock->setLevels(StockItemRef::product(5), new SetStockLevels([new SetStockLevel($this->sofia, 1)]));
+        TestStock::set($this->stock, StockItemRef::product(5), new SetStockLevels([new SetStockLevel($this->sofia, 1)]));
         $this->stock->take([StockItemRef::product(5)], 3, backorders: true);
         $this->stock->changeLevels([new ChangeStockLevel('product', 5, $this->berlin, change: 5)]);
         self::assertSame(3, $this->stock->available([StockItemRef::product(5)]), 'Sofia owes two of Berlin\'s five');

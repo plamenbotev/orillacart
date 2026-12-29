@@ -16,6 +16,7 @@ use OrillaCart\Notifications\Application\LowStockAlerts;
 use OrillaCart\Notifications\Domain\EmailKind;
 use OrillaCart\Notifications\Domain\EmailSettings;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
+use OrillaCart\Tests\Fixtures\Inventory\TestStock;
 use OrillaCart\Tests\Fixtures\Notifications\InMemoryAlertedStock;
 use PHPUnit\Framework\TestCase;
 
@@ -86,6 +87,6 @@ final class LowStockAlertsTest extends TestCase
     {
         $levels = $this->shop->stock->levelsOf([StockItemRef::product($product)])["product:{$product}"] ?? [];
         $levels[$stockroom] = $quantity;
-        $this->shop->stock->setLevels(StockItemRef::product($product), new SetStockLevels(array_map(static fn(int $room, int $count): SetStockLevel => new SetStockLevel($room, $count), array_keys($levels), array_values($levels))));
+        TestStock::set($this->shop->stock, StockItemRef::product($product), new SetStockLevels(array_map(static fn(int $room, int $count): SetStockLevel => new SetStockLevel($room, $count), array_keys($levels), array_values($levels))));
     }
 }

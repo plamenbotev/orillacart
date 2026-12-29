@@ -22,6 +22,7 @@ use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Settings\Application\Dto\UpdateSettings;
 use OrillaCart\Shared\Http\Security\CallerKeys;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
+use OrillaCart\Tests\Fixtures\Inventory\TestStock;
 use PHPUnit\Framework\TestCase;
 
 final class UnpaidOrdersTest extends TestCase
@@ -36,7 +37,7 @@ final class UnpaidOrdersTest extends TestCase
         $this->room = $room = $this->shop->stockrooms->create(new SaveStockroom('Sofia'))->id;
         $this->shop->content->add(20, 'E-book');
         $this->shop->products->save(20, new SaveProduct('8', 'virtual'));
-        $this->shop->stock->setLevels(StockItemRef::product(20), new SetStockLevels([new SetStockLevel($room, 5)]));
+        TestStock::set($this->shop->stock, StockItemRef::product(20), new SetStockLevels([new SetStockLevel($room, 5)]));
         $this->shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));
         $this->unpaid = new UnpaidOrders($this->shop->orders, $this->shop->orderPayments, $this->shop->paymentOptions, $this->shop->settingsService, $this->shop->clock);
     }
@@ -345,7 +346,7 @@ final class UnpaidOrdersTest extends TestCase
 
     private function stocked(): void
     {
-        $this->shop->stock->setLevels(StockItemRef::product(20), new SetStockLevels([new SetStockLevel($this->room, 50)]));
+        TestStock::set($this->shop->stock, StockItemRef::product(20), new SetStockLevels([new SetStockLevel($this->room, 50)]));
     }
 
     private function place(string $email = 'ada@example.com', ?int $customer = null, string $caller = '', string $payment = 'bank_transfer', string $postcode = '1000', ?\Closure $mayMail = null, ?string $cart = null): PlacedOrderView

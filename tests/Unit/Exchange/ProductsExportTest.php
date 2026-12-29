@@ -26,6 +26,7 @@ use OrillaCart\Tests\Fixtures\CountedForgets;
 use OrillaCart\Tests\Fixtures\Exchange\EnglishColumnNames;
 use OrillaCart\Tests\Fixtures\Exchange\InMemoryExportChoices;
 use OrillaCart\Tests\Fixtures\Exchange\InMemoryProductPosts;
+use OrillaCart\Tests\Fixtures\Inventory\TestStock;
 use PHPUnit\Framework\TestCase;
 
 final class ProductsExportTest extends TestCase
@@ -56,12 +57,12 @@ final class ProductsExportTest extends TestCase
     {
         $this->shop->content->add(10, 'Lamp');
         $this->shop->products->save(10, new SaveProduct('30', sku: 'LAMP', weight: '2'));
-        $this->shop->stock->setLevels(StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->room, 4)]));
+        TestStock::set($this->shop->stock, StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->room, 4)]));
         $this->posts->posts[10] = new ProductPost('draft', '<p>Brass</p>', 'Bright', ['Lighting > Desk lamps'], ['Orilla'], ['brass', 'gift']);
         $this->shop->content->add(11, 'Hoodie');
         $hoodie = $this->shop->products->save(11, new SaveProduct('40', attributes: [new SaveAttribute('Size', [new SaveOption('S'), new SaveOption('M')])]));
         $small = $this->shop->products->addVariation(11, new SaveVariation([$hoodie->attributes[0]->options[0]->id], '41', sku: 'HOOD-S'));
-        $this->shop->stock->setLevels(StockItemRef::variation($small->id), new SetStockLevels([new SetStockLevel($this->room, 2)]));
+        TestStock::set($this->shop->stock, StockItemRef::variation($small->id), new SetStockLevels([new SetStockLevel($this->room, 2)]));
         $this->shop->extensions->productColumns[] = new class implements ProductColumn {
             public function id(): string
             {

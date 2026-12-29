@@ -27,6 +27,7 @@ use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Tax\Application\Dto\SaveTaxGroup;
 use OrillaCart\Tax\Application\Dto\SaveTaxRate;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
+use OrillaCart\Tests\Fixtures\Inventory\TestStock;
 use PHPUnit\Framework\TestCase;
 
 final class BundlesTest extends TestCase
@@ -40,7 +41,7 @@ final class BundlesTest extends TestCase
         foreach ([10 => ['Camera', '300', 5], 20 => ['Battery', '20', 7]] as $id => [$name, $price, $stock]) {
             $this->shop->content->add($id, $name);
             $this->shop->products->save($id, new SaveProduct($price, 'virtual'));
-            $this->shop->stock->setLevels(StockItemRef::product($id), new SetStockLevels([new SetStockLevel($room, $stock)]));
+            TestStock::set($this->shop->stock, StockItemRef::product($id), new SetStockLevels([new SetStockLevel($room, $stock)]));
         }
         $this->shop->content->add(30, 'Camera kit');
         $this->shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));

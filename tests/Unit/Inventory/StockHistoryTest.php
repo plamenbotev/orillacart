@@ -21,6 +21,7 @@ use OrillaCart\Inventory\Application\Dto\StockNote;
 use OrillaCart\Ordering\Application\Dto\ChangeOrderStatus;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
+use OrillaCart\Tests\Fixtures\Inventory\TestStock;
 use OrillaCart\Tests\Fixtures\Invoicing\SofiaCalendar;
 use OrillaCart\Tests\Fixtures\Shared\FixedUserNames;
 use PHPUnit\Framework\TestCase;
@@ -34,7 +35,7 @@ final class StockHistoryTest extends TestCase
         $shop->content->add(20, 'E-book');
         $shop->products->save(20, new SaveProduct('8', 'virtual', sku: 'BOOK'));
         $shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));
-        $shop->stock->setLevels(StockItemRef::product(20), new SetStockLevels([new SetStockLevel($room, 5)]), new StockNote(userId: 7));
+        TestStock::set($shop->stock, StockItemRef::product(20), new SetStockLevels([new SetStockLevel($room, 5)]), new StockNote(userId: 7));
 
         $owner = new CartOwner($shop->cartAdding->add(new CartOwner(null), new AddToCart(20, quantity: 2))->newToken);
         $order = $shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'));
@@ -62,7 +63,7 @@ final class StockHistoryTest extends TestCase
         $room = $shop->stockrooms->create(new SaveStockroom('Sofia'))->id;
         $shop->content->add(20, 'E-book');
         $shop->products->save(20, new SaveProduct('8', 'virtual'));
-        $shop->stock->setLevels(StockItemRef::product(20), new SetStockLevels([new SetStockLevel($room, 5)]));
+        TestStock::set($shop->stock, StockItemRef::product(20), new SetStockLevels([new SetStockLevel($room, 5)]));
         // A bundle holding the item twice takes it in two parts.
         // As an order is placed: taken, then recorded once it has its number, in its transaction.
         $shop->transactions->run(static function () use ($shop): void {
@@ -80,7 +81,7 @@ final class StockHistoryTest extends TestCase
         $room = $shop->stockrooms->create(new SaveStockroom('Sofia'))->id;
         $shop->content->add(20, 'E-book');
         $shop->products->save(20, new SaveProduct('8', 'virtual'));
-        $shop->stock->setLevels(StockItemRef::product(20), new SetStockLevels([new SetStockLevel($room, 5)]));
+        TestStock::set($shop->stock, StockItemRef::product(20), new SetStockLevels([new SetStockLevel($room, 5)]));
         $shop->stock->take([StockItemRef::product(20)], 2);
 
         $shop->stock->changeLevels([new ChangeStockLevel('product', 20, $room, change: 4)], new StockNote(userId: 7));

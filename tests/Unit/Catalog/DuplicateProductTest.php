@@ -15,6 +15,7 @@ use OrillaCart\Inventory\Application\Dto\SetStockLevel;
 use OrillaCart\Inventory\Application\Dto\SetStockLevels;
 use OrillaCart\Inventory\Application\Dto\StockItemRef;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
+use OrillaCart\Tests\Fixtures\Inventory\TestStock;
 use PHPUnit\Framework\TestCase;
 
 final class DuplicateProductTest extends TestCase
@@ -26,7 +27,7 @@ final class DuplicateProductTest extends TestCase
         $shop->content->add(11, 'Hoodie');
         $hoodie = $shop->products->save(11, new SaveProduct('40', sku: 'HOOD', sale: new SaveSale('35'), weight: '0.4', attributes: [new SaveAttribute('Size', [new SaveOption('S'), new SaveOption('M', '2')], required: true)]));
         $medium = $shop->products->addVariation(11, new SaveVariation([$hoodie->attributes[0]->options[1]->id], '44', sku: 'HOOD-M'));
-        $shop->stock->setLevels(StockItemRef::variation($medium->id), new SetStockLevels([new SetStockLevel($room, 5)]));
+        TestStock::set($shop->stock, StockItemRef::variation($medium->id), new SetStockLevels([new SetStockLevel($room, 5)]));
 
         $copy = $shop->products->duplicate(11);
 

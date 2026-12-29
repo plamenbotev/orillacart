@@ -37,6 +37,7 @@ use OrillaCart\Tax\Application\Dto\SaveTaxRate;
 use OrillaCart\Tax\Domain\TaxBasis;
 use OrillaCart\Tax\Domain\TaxSettings;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
+use OrillaCart\Tests\Fixtures\Inventory\TestStock;
 use PHPUnit\Framework\TestCase;
 
 final class CouponsAtCheckoutTest extends TestCase
@@ -419,7 +420,7 @@ final class CouponsAtCheckoutTest extends TestCase
     public function testAnItemGivenIsAddedOnlyWhenThereIsStockForAll(): void
     {
         $room = $this->shop->stockrooms->create(new SaveStockroom('Sofia'))->id;
-        $this->shop->stock->setLevels(StockItemRef::product(10), new SetStockLevels([new SetStockLevel($room, 2)]));
+        TestStock::set($this->shop->stock, StockItemRef::product(10), new SetStockLevels([new SetStockLevel($room, 2)]));
         $this->shop->coupons->create(new SaveCoupon('THREE', 'buy_get', '100', buyQuantity: 2, getQuantity: 1));
 
         self::assertCount(1, $this->shop->checkoutCodes->applyCoupon($this->cart([10, 2]), new CouponCode('THREE'))->lines, 'two in stock, both in the cart');

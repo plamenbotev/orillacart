@@ -15,6 +15,7 @@ use OrillaCart\Inventory\Application\Dto\SetStockLevel;
 use OrillaCart\Inventory\Application\Dto\SetStockLevels;
 use OrillaCart\Inventory\Application\Dto\StockItemRef;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
+use OrillaCart\Tests\Fixtures\Inventory\TestStock;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -48,7 +49,7 @@ final class ShopCatalogTest extends TestCase
     {
         $this->shop->content->add(10, 'Lamp');
         $this->shop->products->save(10, new SaveProduct('40'));
-        $this->shop->stock->setLevels(StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->room, 0)]));
+        TestStock::set($this->shop->stock, StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->room, 0)]));
         $this->shop->content->add(11, 'Draft', false);
         $this->shop->products->save(11, new SaveProduct('5', stockMode: 'always_available'));
         $this->shop->content->add(12, 'Poster');

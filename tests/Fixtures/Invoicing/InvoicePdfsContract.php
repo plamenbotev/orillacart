@@ -19,6 +19,7 @@ use OrillaCart\Invoicing\Application\InvoicePdfs;
 use OrillaCart\Invoicing\Domain\InvoiceKind;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
+use OrillaCart\Tests\Fixtures\Inventory\TestStock;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -44,7 +45,7 @@ abstract class InvoicePdfsContract extends TestCase
         $shop->content->add(20, 'E-book');
         $shop->products->save(20, new SaveProduct('8', 'virtual'));
         $room = $shop->stockrooms->create(new SaveStockroom('Sofia'))->id;
-        $shop->stock->setLevels(StockItemRef::product(20), new SetStockLevels([new SetStockLevel($room, 10)]));
+        TestStock::set($shop->stock, StockItemRef::product(20), new SetStockLevels([new SetStockLevel($room, 10)]));
         $shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));
         $shop->invoices->updateSettings(new UpdateInvoiceSettings('Lamps Ltd', "1 Vitosha Blvd\nSofia", 'BG123456789'));
         $owner = new CartOwner($shop->cartAdding->add(new CartOwner(null), new AddToCart(20))->newToken);

@@ -7,7 +7,6 @@ namespace OrillaCart\Inventory\Application;
 use OrillaCart\Inventory\Application\Dto\ChangeStockLevel;
 use OrillaCart\Inventory\Application\Dto\ItemLevelView;
 use OrillaCart\Inventory\Application\Dto\MovementView;
-use OrillaCart\Inventory\Application\Dto\SetStockLevels;
 use OrillaCart\Inventory\Application\Dto\StockItemRef;
 use OrillaCart\Inventory\Application\Dto\StockNote;
 use OrillaCart\Inventory\Application\Dto\StockView;
@@ -254,34 +253,6 @@ final readonly class StockService
         });
         // Levels made anew are not in the locked copies: ask again.
         $this->announce($before, self::availableOf($this->levels->stockOf($items)));
-    }
-
-    /**
-     * Replaces an item's levels with the ones given, as an import does, under the levels' lock: stockrooms not
-     * listed hold none of it afterwards (one is held at 0 when none would be left). The quantities are set whatever
-     * the levels are now; a change in place of one is added to the level as it is.
-     *
-     * @throws InventoryRuleViolation for a stockroom that does not exist, or one listed twice
-     */
-    public function setLevels(StockItemRef $ref, SetStockLevels $command, StockNote $note = new StockNote()): StockView
-    {
-        $item = $ref->toItem();
-        $listed = [];
-        foreach ($command->levels as $level) {
-            if (isset($listed[$level->stockroomId])) {
-                throw new InventoryRuleViolation('Stockroom %d is listed twice.', 'orillacart_duplicate_stockroom', values: [$level->stockroomId]);
-            }
-            $listed[$level->stockroomId] = new ChangeStockLevel($ref->kind, $ref->id, $level->stockroomId, $level->change === null ? ($level->quantity ?? 0) : null, change: $level->change);
-        }
-        $changes = array_values($listed);
-        foreach ($this->levels->stockOf([$item])[0]->levels() as $level) {
-            if (!isset($listed[$level->stockroom()->id()])) {
-                $changes[] = new ChangeStockLevel($ref->kind, $ref->id, $level->stockroom()->id(), null);
-            }
-        }
-        $this->changeLevels($changes, $note, overwrite: true);
-
-        return $this->stock($ref);
     }
 
     /**

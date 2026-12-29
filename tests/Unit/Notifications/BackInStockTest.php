@@ -22,6 +22,7 @@ use OrillaCart\Notifications\Domain\EmailRuleViolation;
 use OrillaCart\Notifications\Domain\EmailSettings;
 use OrillaCart\Notifications\Infrastructure\Events\EmailWhenBackInStock;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
+use OrillaCart\Tests\Fixtures\Inventory\TestStock;
 use OrillaCart\Tests\Fixtures\Notifications\InMemoryBackInStockRequests;
 use PHPUnit\Framework\TestCase;
 
@@ -39,11 +40,11 @@ final class BackInStockTest extends TestCase
         $this->room = $this->shop->stockrooms->create(new SaveStockroom('Sofia'))->id;
         $this->shop->content->add(10, 'Lamp');
         $this->shop->products->save(10, new SaveProduct('30'));
-        $this->shop->stock->setLevels(StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->room, 0)]));
+        TestStock::set($this->shop->stock, StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->room, 0)]));
         $this->shop->content->add(11, 'Hoodie');
         $hoodie = $this->shop->products->save(11, new SaveProduct('40', attributes: [new SaveAttribute('Size', [new SaveOption('S'), new SaveOption('M')])]));
         $this->small = $this->shop->products->addVariation(11, new SaveVariation([$hoodie->attributes[0]->options[0]->id], '41'))->id;
-        $this->shop->stock->setLevels(StockItemRef::variation($this->small), new SetStockLevels([new SetStockLevel($this->room, 0)]));
+        TestStock::set($this->shop->stock, StockItemRef::variation($this->small), new SetStockLevels([new SetStockLevel($this->room, 0)]));
         $this->requests = new InMemoryBackInStockRequests();
         // As strict as MySQL's: a request is written in one of the shop's transactions only (PLAN 1160).
         $this->requests->transactions = $this->shop->transactions;
@@ -59,14 +60,14 @@ final class BackInStockTest extends TestCase
         $this->backInStock->ask(new AskBackInStock(11, 'grace@example.com', $this->small), null);
         self::assertCount(2, $this->requests->requests, 'asked twice, kept once');
 
-        $this->shop->stock->setLevels(StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->room, 3)]));
-        $this->shop->stock->setLevels(StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->room, 5)]));
+        TestStock::set($this->shop->stock, StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->room, 3)]));
+        TestStock::set($this->shop->stock, StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->room, 5)]));
 
         self::assertSame(['ada@example.com: [Lamp Shop] Lamp is back in stock'], $this->shop->mail->summary(), 'once');
         self::assertStringContainsString('href="https://shop.test/?p=10"', $this->shop->mail->emails[0]->html);
         self::assertContains('de_DE', $this->shop->languages->switched);
 
-        $this->shop->stock->setLevels(StockItemRef::variation($this->small), new SetStockLevels([new SetStockLevel($this->room, 1)]));
+        TestStock::set($this->shop->stock, StockItemRef::variation($this->small), new SetStockLevels([new SetStockLevel($this->room, 1)]));
         self::assertSame('grace@example.com: [Lamp Shop] Hoodie – S is back in stock', $this->shop->mail->summary()[1]);
         self::assertStringContainsString('Hoodie – S is back', $this->shop->mail->emails[1]->html);
         self::assertSame([], $this->requests->requests, 'forgotten once written to');
@@ -74,7 +75,7 @@ final class BackInStockTest extends TestCase
 
     public function testOnlyWhatIsSoldOutCanBeAskedForAndTheShopCanTurnItOff(): void
     {
-        $this->shop->stock->setLevels(StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->room, 2)]));
+        TestStock::set($this->shop->stock, StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->room, 2)]));
         try {
             $this->backInStock->ask(new AskBackInStock(10, 'ada@example.com'), null);
             self::fail('in stock');
@@ -93,7 +94,7 @@ final class BackInStockTest extends TestCase
         $this->backInStock->ask(new AskBackInStock(10, 'ada@example.com'), null);
         $this->shop->mail->refusesFor = 'bounced@example.com';
         $this->shop->jobs->immediate = false;
-        $this->shop->stock->setLevels(StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->room, 3)]));
+        TestStock::set($this->shop->stock, StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->room, 3)]));
 
         for ($try = 1; $try <= BackInStock::MAX_REFUSALS; ++$try) {
             try {
@@ -113,12 +114,12 @@ final class BackInStockTest extends TestCase
     {
         $this->backInStock->ask(new AskBackInStock(10, 'ada@example.com'), null);
         $this->shop->jobs->immediate = false;
-        $this->shop->stock->setLevels(StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->room, 3)]));
+        TestStock::set($this->shop->stock, StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->room, 3)]));
 
         $this->shop->emailSettings->save(new EmailSettings(disabled: [EmailKind::BackInStock]));
         self::assertFalse($this->backInStock->send('product:10'));
         $this->shop->emailSettings->save(new EmailSettings());
-        $this->shop->stock->setLevels(StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->room, 0)]));
+        TestStock::set($this->shop->stock, StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->room, 0)]));
         self::assertFalse($this->backInStock->send('product:10'));
 
         self::assertSame([], $this->shop->mail->emails);

@@ -7,8 +7,8 @@ namespace OrillaCart\Inventory\Application\Dto;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Command: an item's stock levels, at most one per stockroom. Saved through the stock route, the stockrooms listed
- * change and the others keep their levels; an import (StockService::setLevels()) replaces them all.
+ * Command: an item's stock levels, at most one per stockroom. The stockrooms listed change and the others
+ * keep their levels.
  */
 final readonly class SetStockLevels
 {

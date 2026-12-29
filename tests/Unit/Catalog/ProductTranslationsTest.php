@@ -15,6 +15,7 @@ use OrillaCart\Inventory\Application\Dto\StockItemRef;
 use OrillaCart\Shared\I18n\Language;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
+use OrillaCart\Tests\Fixtures\Inventory\TestStock;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -57,7 +58,7 @@ final class ProductTranslationsTest extends TestCase
         foreach ([[40, 'Hemd', '10', 3], [41, 'Shirt', '25', 8]] as [$id, $name, $price, $stock]) {
             $this->shop->content->add($id, $name);
             $this->shop->products->save($id, new SaveProduct($price));
-            $this->shop->stock->setLevels(StockItemRef::product($id), new SetStockLevels([new SetStockLevel($room, $stock)]));
+            TestStock::set($this->shop->stock, StockItemRef::product($id), new SetStockLevels([new SetStockLevel($room, $stock)]));
         }
         $this->shop->contentLanguages->languages = $this->languages->languages;
         $this->shop->contentLanguages->translate(['en' => 41, 'de' => 40]);

@@ -47,6 +47,7 @@ use OrillaCart\Tests\Fixtures\I18n\FakeTranslationService;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Inventory\InMemoryStockLevelRepository;
 use OrillaCart\Tests\Fixtures\Inventory\InMemoryStockroomRepository;
+use OrillaCart\Tests\Fixtures\Inventory\TestStock;
 use OrillaCart\Tests\Fixtures\Payment\FixedExtensions;
 use OrillaCart\Tests\Fixtures\RecordingDispatcher;
 use OrillaCart\Tests\Fixtures\Settings\InMemorySettingsRepository;
@@ -98,8 +99,8 @@ final class ProductQuotesTest extends TestCase
     {
         $mug = $this->products->save(10, new SaveProduct('10', sku: 'MUG', weight: '0.3', attributes: [new SaveAttribute('Colour', [new SaveOption('Red'), new SaveOption('Gold', '25')])]));
         $gold = $mug->attributes[0]->options[1]->id;
-        $this->stock->setLevels(StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->stockroom, 7)]));
-        $this->stock->setLevels(StockItemRef::option($gold), new SetStockLevels([new SetStockLevel($this->stockroom, 2)]));
+        TestStock::set($this->stock, StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->stockroom, 7)]));
+        TestStock::set($this->stock, StockItemRef::option($gold), new SetStockLevels([new SetStockLevel($this->stockroom, 2)]));
 
         $quote = $this->quotes->quote(new QuoteRequest(10, [$gold]));
 
@@ -114,7 +115,7 @@ final class ProductQuotesTest extends TestCase
         [$small, $medium] = array_map(static fn($option): int => $option->id, $hoodie->attributes[0]->options);
         $variation = $this->products->addVariation(20, new SaveVariation([$medium], '42', sku: 'HOOD-M', weight: '1.25'));
         $this->products->addVariation(20, new SaveVariation([$small], '38', stockMode: 'unavailable'));
-        $this->stock->setLevels(StockItemRef::variation($variation->id), new SetStockLevels([new SetStockLevel($this->stockroom, 0)]));
+        TestStock::set($this->stock, StockItemRef::variation($variation->id), new SetStockLevels([new SetStockLevel($this->stockroom, 0)]));
 
         $quote = $this->quotes->quote(new QuoteRequest(20, [$medium]));
 
@@ -138,7 +139,7 @@ final class ProductQuotesTest extends TestCase
     public function testStockModesAndPublishingDecideWhatIsForSale(): void
     {
         $this->products->save(10, new SaveProduct('1', stockMode: 'always_available'));
-        $this->stock->setLevels(StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->stockroom, 0)]));
+        TestStock::set($this->stock, StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->stockroom, 0)]));
         $this->products->save(30, new SaveProduct('1'));
 
         self::assertNull($this->quotes->quote(new QuoteRequest(10))->available);

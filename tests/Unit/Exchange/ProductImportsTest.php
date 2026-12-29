@@ -36,6 +36,7 @@ use OrillaCart\Tests\Fixtures\Exchange\EnglishColumnNames;
 use OrillaCart\Tests\Fixtures\Exchange\InMemoryExportChoices;
 use OrillaCart\Tests\Fixtures\Exchange\InMemoryProductImports;
 use OrillaCart\Tests\Fixtures\Exchange\InMemoryProductPosts;
+use OrillaCart\Tests\Fixtures\Inventory\TestStock;
 use OrillaCart\Tests\Fixtures\Jobs\RecordedProgress;
 use PHPUnit\Framework\TestCase;
 
@@ -118,7 +119,7 @@ final class ProductImportsTest extends TestCase
     {
         $this->shop->content->add(10, 'Lamp');
         $this->shop->products->save(10, new SaveProduct('30', sku: 'LAMP', weight: '2'));
-        $this->shop->stock->setLevels(StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->sofia, 4), new SetStockLevel($this->plovdiv, 9)]));
+        TestStock::set($this->shop->stock, StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->sofia, 4), new SetStockLevel($this->plovdiv, 9)]));
         $this->shop->content->add(11, 'Hoodie');
         $hoodie = $this->shop->products->save(11, new SaveProduct('40', attributes: [new SaveAttribute('Size', [new SaveOption('S')])]));
         $small = $this->shop->products->addVariation(11, new SaveVariation([$hoodie->attributes[0]->options[0]->id], '41', sku: 'HOOD-S'));
@@ -202,7 +203,7 @@ final class ProductImportsTest extends TestCase
     {
         $this->shop->content->add(10, 'Lamp');
         $this->shop->products->save(10, new SaveProduct('30', sku: 'LAMP', backorders: 'notify'));
-        $this->shop->stock->setLevels(StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->sofia, 2), new SetStockLevel($this->plovdiv, 0)]));
+        TestStock::set($this->shop->stock, StockItemRef::product(10), new SetStockLevels([new SetStockLevel($this->sofia, 2), new SetStockLevel($this->plovdiv, 0)]));
         $this->shop->stock->take([StockItemRef::product(10)], 5, backorders: true);
         $levels = $this->shop->stock->levelsOf([StockItemRef::product(10)])['product:10'];
         self::assertNotEmpty($levels);

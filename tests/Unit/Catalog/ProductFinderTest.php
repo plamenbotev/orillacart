@@ -22,6 +22,7 @@ use OrillaCart\Inventory\Application\Dto\SetStockLevel;
 use OrillaCart\Inventory\Application\Dto\SetStockLevels;
 use OrillaCart\Inventory\Application\Dto\StockItemRef;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
+use OrillaCart\Tests\Fixtures\Inventory\TestStock;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -55,7 +56,7 @@ final class ProductFinderTest extends TestCase
             $this->shop->products->addVariation(self::SHIRT, new SaveVariation([$options[0]->id()], '25', sku: 'SHIRT-S'))->id,
             $this->shop->products->addVariation(self::SHIRT, new SaveVariation([$options[1]->id()], '45'))->id,
         ];
-        $this->shop->stock->setLevels(StockItemRef::variation($this->sizes[0]), new SetStockLevels([new SetStockLevel($this->plovdiv, 4)]));
+        TestStock::set($this->shop->stock, StockItemRef::variation($this->sizes[0]), new SetStockLevels([new SetStockLevel($this->plovdiv, 4)]));
         // As the shop starts a new counted variation (StartCountingStock): at 0, not without limit.
         $this->shop->stock->countFromNothing([StockItemRef::variation($this->sizes[1])]);
         $this->product(self::POSTER, new SaveProduct('0', priceVisibility: 'hidden', purchasable: false), [$this->sofia => 0]);
@@ -183,7 +184,7 @@ final class ProductFinderTest extends TestCase
         $this->product(90, new SaveProduct('25', attributes: [new SaveAttribute('Size', [new SaveOption('S')], required: true)], stockMode: 'unavailable'), []);
         $small = $this->shop->productRecords->find(90)?->attributes()[0]->options()[0]->id() ?? 0;
         $variation = $this->shop->products->addVariation(90, new SaveVariation([$small], '25'))->id;
-        $this->shop->stock->setLevels(StockItemRef::variation($variation), new SetStockLevels([new SetStockLevel($this->sofia, 3)]));
+        TestStock::set($this->shop->stock, StockItemRef::variation($variation), new SetStockLevels([new SetStockLevel($this->sofia, 3)]));
 
         self::assertContains(90, $this->shop->productFinder->ids(new ProductFilter(stock: ProductFinder::NOT_FOR_SALE)) ?? []);
         self::assertNotContains(90, $this->shop->productFinder->ids(new ProductFilter(stock: ProductFinder::IN_STOCK)) ?? []);
@@ -213,7 +214,7 @@ final class ProductFinderTest extends TestCase
         $this->shop->content->add($id, 'Product ' . $id);
         $this->shop->products->save($id, $product);
         if ($stock !== []) {
-            $this->shop->stock->setLevels(StockItemRef::product($id), new SetStockLevels(array_map(static fn(int $room, int $quantity): SetStockLevel => new SetStockLevel($room, $quantity), array_keys($stock), $stock)));
+            TestStock::set($this->shop->stock, StockItemRef::product($id), new SetStockLevels(array_map(static fn(int $room, int $quantity): SetStockLevel => new SetStockLevel($room, $quantity), array_keys($stock), $stock)));
         }
     }
 }
