@@ -31,7 +31,7 @@ final readonly class WordPressProductContent implements ProductContent
     public function name(int $productId): string
     {
         // The name as stored, never as shown: get_the_title() adds "Private: " or "Protected: " outside the admin
-        // (REST, jobs, WP-CLI), and an export or a new variation's name kept it (F40). Plain text: templates and
+        // (REST, jobs, WP-CLI), and an export or a new variation's name kept it. Plain text: templates and
         // emails escape names themselves.
         $title = $this->exists($productId) ? get_post_field('post_title', $productId, 'raw') : '';
 

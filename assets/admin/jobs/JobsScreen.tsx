@@ -36,12 +36,6 @@ type Message = { status: 'success' | 'error'; text: string } | null;
 const REFRESH = 5000;
 
 /**
- * How long ago a moment was, or how long until it, in words.
- *
- * @param at  The moment, ISO 8601.
- * @param now The server's now, ISO 8601, so a wrong clock in the browser does not matter.
- */
-/**
  * A span of time in its largest whole unit, such as "3 minutes".
  *
  * @param span The span in seconds.
@@ -75,6 +69,12 @@ function spanWords( span: number ): string {
 	return sprintf( _n( '%d day', '%d days', days, 'orillacart' ), days );
 }
 
+/**
+ * How long ago a moment was, or how long until it, in words.
+ *
+ * @param at  The moment, ISO 8601.
+ * @param now The server's now, ISO 8601, so a wrong clock in the browser does not matter.
+ */
 export function since( at: string, now: string ): string {
 	const seconds = Math.round(
 		( new Date( now ).getTime() - new Date( at ).getTime() ) / 1000

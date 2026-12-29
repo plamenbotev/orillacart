@@ -338,7 +338,7 @@ final readonly class PaymentOutcomes
         $now = $this->clock->now();
         $asked = 0;
         foreach ($this->payments->openBetween($now->sub(new \DateInterval(self::CHECK_FOR)), $now->sub(new \DateInterval(self::CHECK_AFTER)), $limit) as $payment) {
-            // Every payment taken goes behind the others first, whatever comes of it (F35): fifty that cannot be
+            // Every payment taken goes behind the others first, whatever comes of it: fifty that cannot be
             // asked about (their gateway switched off, or one that cannot check) would be taken first every hour,
             // and newer ones never. Kept before its provider is asked, in a transaction of its own: none is open
             // while it answers.

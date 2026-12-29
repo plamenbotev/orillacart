@@ -157,7 +157,7 @@ final readonly class Payments
     }
 
     /**
-     * Cancels a payment its provider closed, read again under its lock (F34): the copy read before the provider was
+     * Cancels a payment its provider closed, read again under its lock: the copy read before the provider was
      * asked may be older than the row, as when the customer's return completed it meanwhile.
      *
      * @return bool false when it was paid meanwhile, so another must not start; true when it is cancelled, or ended

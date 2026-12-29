@@ -83,8 +83,7 @@ final readonly class PricingRequest
      * own automatic discounts, the shop's and add-ons' changes, its charges, the answers to checkout's questions, its
      * currency, way to pay, addresses and way to ship, its reverse charge and the import decision it was made on.
      * Priced unchanged, it comes to what the order says.
-     */
-    /**
+     *
      * @param array<string, string> $fields the order's answers as the form sent them (CheckoutFields::keptValues())
      */
     public static function forOrder(OrderView $order, array $fields): self

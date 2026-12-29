@@ -83,9 +83,9 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'site_block' => 'siteBlock', 'pattern' => 'blockPattern', 'email_part' => 'emailPart', 'mailing_list' => 'mailingList',
     ];
 
-    /** The slots a frame may show in: not the one before the order button, the account's or the receipt's (design 83). */
     /** The tallest place a frame may keep (assets/admin/extension-frame/channel.ts lets one that shows grow further). */
     private const int TALLEST = 4000;
+    /** The slots a frame may show in: not the one before the order button, the account's or the receipt's (design 83). */
     private const array FRAMED_SLOTS = ['product_before_form', 'product_after_form', 'product_after_details', 'cart_before', 'cart_after_totals', 'cart_after', 'checkout_before_details', 'checkout_after_details', 'checkout_after_billing', 'checkout_after_shipping'];
 
     /**
@@ -117,6 +117,11 @@ final readonly class ExtensionDeclarations implements DeclarationRules
     private const string PEOPLE = 'An extension that keeps nothing of people says on person_erased nothing. One that keeps something forgets it in on person_erased fn(event) { … return true }';
 
     public const array SCHEDULES = ['hourly', 'twicedaily', 'daily', 'weekly'];
+    /** Before the name of an add-on's event in `on`, so none is ever one of the shop's. */
+    public const string ADD_ON_EVENT = 'addon_';
+    private const array METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+    /** The shop's records an extension adds fields to. */
+    public const array OWNERS = ['product', 'order', 'customer'];
 
     /** The name a part is registered under: a pattern's and an email part's has the extension's id before it. */
     public static function registeredName(string $extension, string $kind, string $name): string
@@ -143,11 +148,6 @@ final readonly class ExtensionDeclarations implements DeclarationRules
     {
         return self::NEEDS;
     }
-    /** Before the name of an add-on's event in `on`, so none is ever one of the shop's. */
-    public const string ADD_ON_EVENT = 'addon_';
-    private const array METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
-    /** The shop's records an extension adds fields to. */
-    public const array OWNERS = ['product', 'order', 'customer'];
 
     public function check(Program $program): array
     {

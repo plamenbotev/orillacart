@@ -71,13 +71,13 @@ class OAuthToken
         return $this->tokens->refreshExpiresAt();
     }
 
-    /** Whether the refresh token with this hash is the one the token holds now. */
     /** Whether the access token with this hash is the one held now, compared exactly. */
     public function grants(string $accessHash): bool
     {
         return $this->tokens->grants($accessHash);
     }
 
+    /** Whether the refresh token with this hash is the one the token holds now. */
     public function refreshes(string $refreshHash): bool
     {
         return $this->tokens->refreshes($refreshHash);

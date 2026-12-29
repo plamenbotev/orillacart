@@ -339,15 +339,6 @@ final readonly class CustomerService
     }
 
     /**
-     * The visitor followed the link and chose a password: the account is made (on a network, a user of another of
-     * its shops joins this one instead, keeping their password), with the orders placed while
-     * asking for it (and, as the shop chooses, the earlier guest orders of the email) and the addresses of the
-     * latest placed while asking, or else of the latest guest order; and the browser is logged in to it.
-     *
-     * @throws RuleViolation for a link that does not work (any more), a password that is too short, or an email
-     *                       that has an account since
-     */
-    /**
      * The shop makes a customer's account itself, without the sign-up emails and without telling the customer
      * (welcome() does). On a network only someone who sees every user of the network ($seesNetwork: the network's
      * administrators) does so, a user of another of its sites joining this one as they are; the shop's other staff
@@ -519,6 +510,15 @@ final readonly class CustomerService
         return $customer;
     }
 
+    /**
+     * The visitor followed the link and chose a password: the account is made (on a network, a user of another of
+     * its shops joins this one instead, keeping their password), with the orders placed while
+     * asking for it (and, as the shop chooses, the earlier guest orders of the email) and the addresses of the
+     * latest placed while asking, or else of the latest guest order; and the browser is logged in to a new account.
+     *
+     * @throws RuleViolation for a link that does not work (any more), a password that is too short, or an email
+     *                       that has an account since
+     */
     public function confirmAccount(ConfirmAccount $command): CustomerView
     {
         // The account, its orders and groups, and the link used up are one change; the browser is logged in and

@@ -34,8 +34,11 @@ interface FailedJobs
      */
     public function forget(?array $ids): int;
 
-    /** Deletes the failed jobs older than $before. */
-    /** @param list<string> $keep types whose failed jobs stay */
+    /**
+     * Deletes the failed jobs older than $before.
+     *
+     * @param list<string> $keep types whose failed jobs stay
+     */
     public function prune(\DateTimeImmutable $before, array $keep = []): void;
 
     /**

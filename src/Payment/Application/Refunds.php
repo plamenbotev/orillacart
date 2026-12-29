@@ -57,7 +57,7 @@ use Psr\Log\LoggerInterface;
 final readonly class Refunds
 {
     /**
-     * A refund sent this long ago is looked up at its provider before it is sent again (F7): a provider keeps the id
+     * A refund sent this long ago is looked up at its provider before it is sent again: a provider keeps the id
      * it refunds once under for a while only, Stripe a day.
      */
     private const string LOOK_UP_AFTER = 'PT20H';
@@ -484,7 +484,7 @@ final readonly class Refunds
     }
 
     /**
-     * A refund made at the provider's site of a surplus payment (F3): the money the order never asked for went back,
+     * A refund made at the provider's site of a surplus payment: the money the order never asked for went back,
      * so the order stays as it is, its refunds, status, downloads and credit notes with it. The refund is recorded
      * against the payment, up to what is left of it.
      */
@@ -524,7 +524,7 @@ final readonly class Refunds
         $request = self::request($refund, $payment);
         $settings = $this->settings($gateway);
         try {
-            // One sent a day ago is looked up first (F7): what the provider made under its id is recorded, not made again.
+            // One sent a day ago is looked up first: what the provider made under its id is recorded, not made again.
             $found = $old && $gateway instanceof FindsRefunds ? $gateway->findRefund($request, $settings) : null;
             $result = $found ?? $gateway->refund($request, $settings);
         } catch (RefundRefused $e) {
@@ -610,10 +610,10 @@ final readonly class Refunds
 
     /**
      * Asks the providers how refunds stand that the shop heard nothing final of: those they accepted to finish
-     * later, and those whose answer never came (F7), looked up by the shop's id for them. A done one is recorded on
+     * later, and those whose answer never came, looked up by the shop's id for them. A done one is recorded on
      * its order, one the provider gave up on is failed and its order flagged for the shop; one the provider never
      * got waits for the shop to send it again or give it up. The least recently asked are taken first, and every
-     * one taken goes behind the others (F35), so fifty that cannot be asked about never keep the rest waiting.
+     * one taken goes behind the others, so fifty that cannot be asked about never keep the rest waiting.
      *
      * @return int how many were settled
      */
@@ -715,7 +715,7 @@ final readonly class Refunds
                 }
                 $payment = $refund->paymentId() === null ? null : $this->payments->find($refund->paymentId());
                 if ($payment !== null && $this->isSurplus($payment)) {
-                    // Money of a payment the order did not need: the order stays as it is (F3).
+                    // Money of a payment the order did not need: the order stays as it is.
                     $this->surplusNoted($refund, $reference);
 
                     return;
@@ -840,7 +840,7 @@ final readonly class Refunds
         }
     }
 
-    /** Whether the payment is surplus: completed for a paid order that another payment paid (F3). */
+    /** Whether the payment is surplus: completed for a paid order that another payment paid. */
     private function isSurplus(Payment $payment): bool
     {
         try {

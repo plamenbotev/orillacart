@@ -199,8 +199,6 @@ final readonly class OrderPayments
      * @throws OrderNotFound
      * @throws OrderRuleViolation for an order that cannot be paid now
      * @throws InsufficientStock  when a failed order's items sold out since
-     */
-    /**
      * @param string|null $shopName  the way to pay in the shop's own language, where the customer's differs
      * @param string|null $callerKey for a guest's order that now waits for a transfer: a key of where they are, as
      *                               an order placed that way keeps (NewOrder::$callerKey)

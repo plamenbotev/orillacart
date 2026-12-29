@@ -627,8 +627,7 @@ final readonly class Consignments
 
     /**
      * What the shipment carries, measured as the catalog measures it now.
-     */
-    /**
+     *
      * @param array<int, int> $sending quantities by line position
      */
     private function contents(OrderView $order, array $sending): Shipment

@@ -119,7 +119,6 @@ abstract class OrderLine
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $personalisation = null;
 
-    /** How many of the items were refunded. */
     /**
      * Its words in the shop's own language where the shopper read others (design 51): what the shop reads.
      *

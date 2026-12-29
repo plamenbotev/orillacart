@@ -65,6 +65,11 @@ use Psr\Clock\ClockInterface;
  * (every way, when the coupon says so).
  * The items coupons give (GivenItems) are items like any other: the coupon that gives one takes its price off.
  *
+ * How a discount reaches the tax, in order: the coupons' shares of each line are made whole cents that add up to what
+ * each coupon takes (PriceShares::roundedCoupons()); the shop's and add-ons' price changes join them, and no line goes
+ * below zero; a bundle's discount is shared among its items by what they cost (PriceShares::shares()), as each has
+ * its own rates; the Bill takes each part's discount off before its tax.
+ *
  * @phpstan-type PricedLine array{quote: ItemQuote, option_ids: list<int>, bundle_choices: list<int>, quantity: int, unit_price: string, total: Money, discount: Money, tax: Money, places: list<int>, given: ?string, own: bool, set: bool, plain: bool, add_on: array{type: string, label: string}|null, personalisation: list<array{id: string, label: string, answer: string, value: string, price: ?string, upload_id: ?int}>}
  * @phpstan-type FeeLine array{type: string, quantity: int, unit: Money, source: ?string, taxable: bool, tax_group_id: ?int, as_line: bool, for_product_ids?: list<int>}
  * @phpstan-type Charge array{label: string, amount: string, quantity: int, taxable: bool, tax_group_id: ?int, source: string, given?: bool, for_product_ids?: list<int>}
@@ -338,7 +343,7 @@ final readonly class OrderPricing
             $plain[$index] = $this->costsNoMore($line, $quote, max(1, $ofProduct[$line['product_id']]), $customerId, $this->moment($request));
         }
         // The order's own decision while its goods are the same: its kept prices are what the customer paid, not
-        // what the goods were worth when it was made (F4).
+        // what the goods were worth when it was made.
         $import = $goodsReverse ? new ImportDecision() : $request->import ?? $this->importDecision($request, $quoted, $taxAt, $currency, $inclusive);
         foreach ($items as $index => $line) {
             $quote = $quoted[$index];

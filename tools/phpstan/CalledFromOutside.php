@@ -11,15 +11,13 @@ use ShipMonk\PHPStan\DeadCode\Provider\VirtualUsageData;
 
 /**
  * What the dead-code detector cannot see being used, because no PHP of ours calls it by name: the extension API
- * (add-ons call it), the methods an attribute of it names, those WordPress calls through #[AsHook], WP-CLI's commands, what compiled scripts call
- * on Ops, and what the Twig templates read.
+ * (add-ons call it), the methods an attribute of it names, those WordPress calls
+ * through #[AsHook], WP-CLI's commands, and what the Twig templates call and read.
  */
 final class CalledFromOutside extends ReflectionBasedMemberUsageProvider
 {
-    /** What the PHP that scripts and templates compile to calls. */
-    private const array CALLED_BY_COMPILED_CODE = [
-        'OrillaCartExtensions\\Scripting\\Domain\\Ops',
-        'OrillaCartExtensions\\Scripting\\Application\\Context',
+    /** What the PHP that Twig templates compile to calls. */
+    private const array CALLED_BY_COMPILED_TEMPLATES = [
         'OrillaCart\\Platform\\Twig\\TemplateBudgetExtension',
         'OrillaCart\\Platform\\Twig\\ShortcodeFreeVisitor',
     ];
@@ -68,8 +66,8 @@ final class CalledFromOutside extends ReflectionBasedMemberUsageProvider
         if (str_ends_with($class->getShortName(), 'Command')) {
             return VirtualUsageData::withNote('a WP-CLI subcommand');
         }
-        if (\in_array($class->getName(), self::CALLED_BY_COMPILED_CODE, true)) {
-            return VirtualUsageData::withNote('compiled scripts and templates call it');
+        if (\in_array($class->getName(), self::CALLED_BY_COMPILED_TEMPLATES, true)) {
+            return VirtualUsageData::withNote('compiled templates call it');
         }
         if (str_starts_with($class->getName(), 'OrillaCart\\Tests\\')) {
             return VirtualUsageData::withNote('a test double, called by the name a test gives');

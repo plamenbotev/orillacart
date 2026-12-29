@@ -9,7 +9,7 @@ namespace OrillaCart\Shared\Domain;
  * kept and compared in UTC.
  *
  * PHP reads text without a zone in its default zone, which WordPress sets to UTC, so a moment an owner typed in
- * the shop's own time was off by the shop's offset (F23). Text that names its zone or offset keeps it.
+ * the shop's own time was off by the shop's offset. Text that names its zone or offset keeps it.
  */
 final class ShopTime
 {

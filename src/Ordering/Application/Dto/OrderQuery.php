@@ -86,7 +86,6 @@ final readonly class OrderQuery
         public ?int $before = null,
     ) {}
 
-    /** The same query for another page: an export walks every page of it. */
     /** The same, with its test orders as asked: "yes" for those only, "no" for none of them (design 62). */
     public function withTest(string $test): self
     {

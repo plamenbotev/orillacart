@@ -395,7 +395,6 @@ const NEW_PLACE: Omit< PickupLocation, 'id' > = {
 /** "Prices from" the shop's own pickup places. */
 const PICKUP = '__pickup';
 
-/** A new place's id: stays the same while it is edited. */
 /**
  * The fields the API takes, of a form or of a carrier as loaded, which also has its id.
  *
@@ -420,6 +419,7 @@ const inputOf = ( sent: CarrierInput, pickup: boolean ): CarrierInput => ( {
 	} ),
 } );
 
+/** A new place's id: stays the same while it is edited. */
 const placeId = (): string =>
 	`place-${ Date.now().toString( 36 ) }${ Math.floor(
 		Math.random() * 1296

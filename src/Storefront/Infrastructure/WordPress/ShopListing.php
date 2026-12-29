@@ -41,8 +41,11 @@ final readonly class ShopListing
     public const string PAGE_ARGUMENT = 'product-page';
     /** The highest page number a listing takes. */
     public const int MAX_PAGE = 10000;
-    /** Results shared by the requests of a site with a persistent object cache; this request's without one, where a transient shares those of the listings every visitor meets. */
-    /** A number with what is kept: a result kept by an earlier version is not read as this one's. */
+    /**
+     * Results shared by the requests of a site with a persistent object cache; this request's without one, where a
+     * transient shares those of the listings every visitor meets.
+     * A number with what is kept: a result kept by an earlier version is not read as this one's.
+     */
     private const string CACHE_GROUP = 'orillacart_listing_2';
     /** How long a listing's total and counts are reused: the index's generation ends it sooner. */
     private const int RESULTS_FOR = 60;

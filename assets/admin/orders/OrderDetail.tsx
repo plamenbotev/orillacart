@@ -671,6 +671,15 @@ interface ModalProps {
 	onError: ( error: unknown ) => void;
 }
 
+/**
+ * The shop says the money came, apart from moving the order along: a bank transfer that arrived, or the cash of
+ * an order paid on delivery.
+ * @param props
+ * @param props.order
+ * @param props.onClose
+ * @param props.onSaved
+ * @param props.onError
+ */
 function MarkPaidModal( { order, onClose, onSaved, onError }: ModalProps ) {
 	const [ note, setNote ] = useState( '' );
 	const [ busy, run ] = useBusy();
@@ -1297,25 +1306,18 @@ function CloseButton( { onClose }: { onClose: () => void } ) {
 	);
 }
 
-/**
- * The shop's and add-ons' changes to the price of an order on hold, and a form to add one, for the whole order
- * (spread over its items) or one item: taxes are worked out again.
- * @param props
- * @param props.order
- * @param props.onSaved
- * @param props.onError
- */
+/** A charge not typed yet. tax: '' for the shop's default tax group, 'none' for no tax, else a group's id. */
+const NEW_CHARGE = { label: '', amount: '', quantity: '1', tax: '' };
+
 /**
  * Prices of their own on an order on hold, with no product: the shop's (gift wrapping) to add and take off, and
  * those an add-on kept in the cart.
  * @param props
  * @param props.order
+ * @param props.onClose
  * @param props.onSaved
  * @param props.onError
  */
-/** A charge not typed yet. tax: '' for the shop's default tax group, 'none' for no tax, else a group's id. */
-const NEW_CHARGE = { label: '', amount: '', quantity: '1', tax: '' };
-
 function ChargesCard( {
 	order,
 	onSaved,
@@ -1486,6 +1488,15 @@ function ChargesCard( {
 /** A price change not typed yet. line: '' for the whole order, else the item's place. */
 const NEW_PRICE_CHANGE = { amount: '', label: '', line: '', reason: '' };
 
+/**
+ * The shop's and add-ons' changes to the price of an order on hold, and a form to add one, for the whole order
+ * (spread over its items) or one item: taxes are worked out again.
+ * @param props
+ * @param props.order
+ * @param props.onClose
+ * @param props.onSaved
+ * @param props.onError
+ */
 function PriceChangesCard( {
 	order,
 	onSaved,
@@ -1650,14 +1661,6 @@ function PriceChangesCard( {
 	);
 }
 
-/**
- * The shop says the money came, apart from moving the order along: a bank transfer that arrived, or the cash of
- * an order paid on delivery.
- * @param props
- * @param props.order
- * @param props.onSaved
- * @param props.onError
- */
 /**
  * Items of an order refunded by amount, which kept their stock: once they come back, they go back in stock.
  * @param props

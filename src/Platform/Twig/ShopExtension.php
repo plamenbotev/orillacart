@@ -155,10 +155,6 @@ final class ShopExtension extends AbstractExtension
     }
 
     /**
-     * An amount in the shop's number format, with the currency's sign (or code) where the shop puts it. An amount
-     * in another currency, such as an old order's, shows that currency's code.
-     */
-    /**
      * An amount in its currency: {{ order.total|money(order.currency) }}. Without a currency it is one of the shop's
      * prices, shown in the currency the shopper chose, converted as the shop set: {{ product.price|money }}. The decimals are
      * the currency's, or those given, as an issued invoice keeps its own.

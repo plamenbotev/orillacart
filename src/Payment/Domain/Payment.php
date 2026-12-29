@@ -186,13 +186,13 @@ class Payment
         return $this->status === PaymentStatus::Failed || $this->status === PaymentStatus::Cancelled;
     }
 
-    /** The provider holds the money for review; the payment stays pending with its transaction known. */
     /** Whether it waits for the shop: the provider holds it for review, or it did not match the order. */
     public function isHeld(): bool
     {
         return $this->status === PaymentStatus::Pending && $this->transactionId !== null;
     }
 
+    /** The provider holds the money for review; the payment stays pending with its transaction known. */
     public function hold(string $transactionId): void
     {
         if (!$this->isSettled()) {

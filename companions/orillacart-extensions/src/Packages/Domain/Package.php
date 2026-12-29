@@ -426,7 +426,6 @@ final class Package
         return $this->enabledFiles === null ? null : implode("\n", array_column(array_filter($this->enabledFiles, static fn(array $file): bool => str_ends_with($file[0], '.ocs')), 1));
     }
 
-    /** One file as it runs: a template or an asset. */
     /**
      * What its published files stand for: its state, what it was granted and the files it was enabled with. Any of
      * them changed, a file written for it before is no longer what it serves (PLAN 978).

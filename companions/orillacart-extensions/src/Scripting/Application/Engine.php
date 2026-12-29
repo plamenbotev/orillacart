@@ -49,9 +49,9 @@ use OrillaCartExtensions\Scripting\Domain\Ops;
  * language's, an operator one of OPERATORS, a name one the language allows; anything else is refused, so data that
  * is not a program the Compiler made gives a refusal, never code.
  *
- * What a script does is where it was: Ops for values and operators, the Context for the budget, the debugger and
- * the host. The nodes call them at the points the compiled PHP did: a step at each call and each pass of a loop,
- * the line at each statement, a host function through the context by the name the checked script wrote.
+ * What a script does is in Ops for values and operators, and in the Context for the budget, the debugger and the
+ * host. The nodes call them: a step at each call and each pass of a loop, the line at each statement, a host
+ * function through the context by the name the checked script wrote.
  *
  * The nodes are made once for a program and take the run's context when they run: a program is made once a
  * request and run as often as the shop asks.

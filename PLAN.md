@@ -2062,7 +2062,7 @@ sent from a frame stay put off (1290).
 | ✅ | 1479 | P3 | Adding a shop setting means repeating the whole list in several places, and a forgotten one is reset without a word. Each place names only what it changes |  |
 | ✅ | 1480 | P3 | Which orders are over, and which may be cancelled or marked paid, is written out in many places, and once more in the admin. One named answer for each |  |
 | ✅ | 1481 | P2 | An order becoming paid is recorded in three places, and completing an unpaid order leaves the payment its provider holds pending. One place records it, and completing settles the held payment as "Mark as paid" does (agreed 2026-12-29) |  |
-| ⬜ | 1482 | P3 | Comments that stand over the wrong method, name codes nobody can look up, or tell of generated PHP that is gone |  |
+| ✅ | 1482 | P3 | Comments that stand over the wrong method, name codes nobody can look up, or tell of generated PHP that is gone |  |
 | ⬜ | 1483 | P3 | The class that collects what add-ons register repeats the same few statements in 35 methods |  |
 | ⬜ | 1484 | P3 | An extension is checked in two ways, so an author sees new problems after saving; and the server enables some extensions the screen does not. Waits for the owner: may the server refuse any extension with a problem? |  |
 | ⬜ | 1485 | P3 | The steps of an order's price: who gets the odd cent is decided twice, and a fee's shop name travels apart from the fee |  |

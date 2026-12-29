@@ -216,9 +216,8 @@ final readonly class PackageService
 
     /**
      * Switches the extension on: it must compile, and the manager's grant must cover what it declares it needs.
-     * The compiled class is made now, so the first request that needs it finds it.
-     */
-    /**
+     * The compiled program is made now, so the first request that needs it finds it.
+     *
      * @param bool $mayPublishHtml whether whoever enables it may publish HTML that runs as script for others
      *                             (WordPress's `unfiltered_html`): an extension with templates or browser files
      *                             does exactly that, so a shop manager without it drafts and tests such an

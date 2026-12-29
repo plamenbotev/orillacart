@@ -1054,11 +1054,6 @@ class Order
         return $fields === [] ? null : array_map(static fn(FieldAnswer $field): array => ['id' => $field->id, 'label' => $field->label, 'answer' => $field->answer] + ($field->value === null ? [] : ['value' => $field->value]), $fields);
     }
 
-    /**
-     * The customer's details as the shop corrected them. The shipping address stays only on orders that ship.
-     *
-     * @throws OrderRuleViolation for an invalid email, or a shipping address on an order that ships nothing
-     */
     /** Whether the address is another place than where the order ships now. */
     public function shipsElsewhere(?Address $shippingAddress): bool
     {
@@ -1066,8 +1061,11 @@ class Order
     }
 
     /**
+     * The customer's details as the shop corrected them. The shipping address stays only on orders that ship.
+     *
      * @return bool whether it now ships somewhere else
      *
+     * @throws OrderRuleViolation for an invalid email, or a shipping address on an order that ships nothing
      * @throws OrderRuleViolation for a shipped order sent somewhere else: its parcel left; the email and phones stay
      *                            the customer's to change
      */

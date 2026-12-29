@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace OrillaCartExtensions\Scripting\Domain;
 
 /**
- * What the generated PHP does with values: every operator, member read, filter and test of the language is one of
- * these, so a script can do nothing PHP can that the language cannot. Values are null, bool, int, float, string,
+ * What a script's operations do with values, called by the Engine's nodes: every operator, member
+ * read, filter and test of the language is one of these, so a script can do nothing PHP can that the language cannot. Values are null, bool, int, float, string,
  * Money, arrays (lists and maps alike, as PHP has them) and the empty map `{}` (EmptyMap); nothing else reaches a
  * script.
  *
@@ -604,8 +604,9 @@ final class Ops
     /** @var (\Closure(): int)|null says how many bytes the running script's values take at most; null outside a run */
     private static ?\Closure $holding = null;
 
-    /** Sets who says what the run's values take at most, and gives who did: set and put back as watched() is. */
     /**
+     * Sets who says what the run's values take at most, and gives who did: set and put back as watched() is.
+     *
      * @param (\Closure(): int)|null $holding
      *
      * @return (\Closure(): int)|null
@@ -1080,7 +1081,6 @@ final class Ops
         throw new ScriptError(\is_float($value) ? \sprintf('A key is a string or a whole number, not %s', self::text($value)) : \sprintf('A key is a string or a number, not %s', self::kind($value)));
     }
 
-    /** `fail x`: x an error value from unavailable(), refused() or error(), or a message. */
     /** `assert test, message`: a failure of kind `assertion`, naming the line, when the test is false. */
     public static function assert(mixed $test, mixed $message, int $line): void
     {
@@ -1089,6 +1089,7 @@ final class Ops
         }
     }
 
+    /** `fail x`: x an error value from unavailable(), refused() or error(), or a message. */
     public static function failure(mixed $value): ScriptFailure
     {
         if (\is_array($value) && \is_string($value['kind'] ?? null) && \is_string($value['message'] ?? null)) {

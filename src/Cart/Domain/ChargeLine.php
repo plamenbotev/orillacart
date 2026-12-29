@@ -100,8 +100,8 @@ class ChargeLine extends CartLine
         return false;
     }
 
-    /** @internal for Cart */
     /**
+     * @internal for Cart
      * @param list<int> $forProductIds
      */
     public function keepAs(int $quantity, Money $amount, bool $taxable, ?int $taxGroupId, bool $removable, array $forProductIds = []): void

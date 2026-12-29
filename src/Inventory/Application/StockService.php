@@ -530,7 +530,7 @@ final readonly class StockService
                 $byItem[(string) $stock->item] = $stock;
             }
             // Levels made here, by item and stockroom: two parts of one item (two lines of one product) go back to
-            // one new level, never two, which the database refuses (F8).
+            // one new level, never two, which the database refuses.
             $made = [];
             foreach ($taken as $part) {
                 $stock = $byItem[$part->item];

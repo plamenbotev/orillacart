@@ -1,6 +1,7 @@
 # 56. Extension scripts
 
-Status: built (2026-11-08). PLAN items 317–340 all done.
+Status: built (2026-11-08). PLAN items 317–340 all done. Compiling a script to PHP, described below, was replaced by
+[design 82](82-scripts-without-generated-code.md): a script now runs as data.
 
 Each tenant of a SaaS, or the owner of one shop, extends and edits their own shop without a PHP plugin: new
 payment and shipping providers, new endpoints and pages, new kinds of records and new fields on the shop's own,

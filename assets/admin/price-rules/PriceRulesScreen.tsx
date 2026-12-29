@@ -59,11 +59,6 @@ const KIND_LABELS: Record< TierKind, string > = {
 };
 
 /**
- * A rule's prices in a few words: "10 % off", "from 10: 9.00".
- *
- * @param tiers The rule's tiers, by quantity.
- */
-/**
  * What one tier gives, such as "10 % off".
  *
  * @param tier The tier.
@@ -86,6 +81,11 @@ function tierWhat( tier: Tier ): string {
 	return tier.value;
 }
 
+/**
+ * A rule's prices in a few words: "10 % off", "from 10: 9.00".
+ *
+ * @param tiers The rule's tiers, by quantity.
+ */
 export function tiersLabel( tiers: Tier[] ): string {
 	return tiers
 		.map( ( tier ) => {
