@@ -216,7 +216,7 @@ test.describe( 'A visitor', () => {
 		await expect( page.getByText( 'Your cart is empty.' ) ).toBeVisible();
 	} );
 
-	test( 'asks again when the last download leaves checkout and another is added', async ( {
+	test( 'asks again when a download leaves checkout and another is added', async ( {
 		page,
 		requestUtils,
 	} ) => {
@@ -268,6 +268,14 @@ test.describe( 'A visitor', () => {
 				cart.getByText( 'Added to your cart.' ).first()
 			).toBeVisible();
 		};
+		const takeOut = async ( title: string ) => {
+			await cart.goto( shop.urls.cart );
+			const removing = cart.getByRole( 'button', {
+				name: `Remove ${ title }`,
+			} );
+			await removing.click();
+			await expect( removing ).toHaveCount( 0 );
+		};
 		try {
 			await askForDownloads( false );
 			await add( shop.lampUrl );
@@ -281,12 +289,7 @@ test.describe( 'A visitor', () => {
 			await city.dispatchEvent( 'change' );
 			await box.check();
 
-			await cart.goto( shop.urls.cart );
-			const removeGuide = cart.getByRole( 'button', {
-				name: 'Remove E2E Guide A',
-			} );
-			await removeGuide.click();
-			await expect( removeGuide ).toHaveCount( 0 );
+			await takeOut( 'E2E Guide A' );
 			await city.dispatchEvent( 'change' );
 			await expect( box ).toHaveCount( 0 );
 
@@ -301,6 +304,16 @@ test.describe( 'A visitor', () => {
 			await expect(
 				page.locator( '.orillacart-checkout__downloads-now' )
 			).toContainText( 'Tick the box about your downloads to order.' );
+
+			// Swapped for another at the same price, and ordered before the page knows of it.
+			await box.check();
+			await takeOut( 'E2E Guide B' );
+			await add( await download( 'E2E Guide C' ) );
+			await place.click();
+			await expect(
+				page.locator( '.orillacart-checkout__downloads-now' )
+			).toContainText( 'Tick the box about your downloads to order.' );
+			await expect( box ).not.toBeChecked();
 			await box.check();
 			await place.click();
 			await expect(

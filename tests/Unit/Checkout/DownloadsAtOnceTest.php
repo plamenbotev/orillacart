@@ -46,7 +46,7 @@ final class DownloadsAtOnceTest extends TestCase
     public function testAnOrderWithDownloadsNeedsTheCustomersWordAndKeepsAndConfirmsIt(): void
     {
         $cart = $this->cart(self::GUIDE);
-        self::assertTrue($this->shop->checkoutSummary->summary($cart, new CheckoutDetails())->hasDownloads);
+        self::assertCount(1, $this->shop->checkoutSummary->summary($cart, new CheckoutDetails())->downloads);
         try {
             $this->place($cart, false);
             self::fail('ordered without the word');
@@ -61,9 +61,25 @@ final class DownloadsAtOnceTest extends TestCase
         self::assertStringContainsString('you lose the right to withdraw from a download once you start it', $this->shop->mail->ofKind('order_received')[0]->html, 'confirmed on a durable medium');
     }
 
+    public function testTheWordHoldsOnlyForTheFilesItWasGivenFor(): void
+    {
+        $asked = $this->asked($this->cart(self::GUIDE));
+        $this->shop->downloadFiles->add(self::COURSE, new UploadDownload(TemporaryPrivateFiles::upload('the course'), 'course.pdf'));
+        $swapped = $this->cart(self::COURSE);
+        try {
+            $this->placeFor($swapped, $asked);
+            self::fail('ordered on the word given for another file');
+        } catch (CheckoutRuleViolation $e) {
+            self::assertSame('orillacart_downloads_not_accepted', $e->errorCode);
+        }
+
+        $both = [...$asked, ...$this->asked($swapped)];
+        self::assertTrue($this->shop->orders->order($this->placeFor($swapped, $both))->downloadsNow, 'one of two left the cart: the word for the other stands');
+    }
+
     public function testNothingIsAskedOfAnOrderWithoutDownloadsOrWhereTheShopDoesNotAsk(): void
     {
-        self::assertFalse($this->shop->checkoutSummary->summary($this->cart(self::COURSE), new CheckoutDetails())->hasDownloads);
+        self::assertSame([], $this->shop->checkoutSummary->summary($this->cart(self::COURSE), new CheckoutDetails())->downloads);
         self::assertFalse($this->shop->orders->order($this->place($this->cart(self::COURSE), true))->downloadsNow, 'nothing it could be about');
 
         $this->shop->legal->update(new UpdateLegalSettings());
@@ -103,7 +119,19 @@ final class DownloadsAtOnceTest extends TestCase
         return new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart($product))->newToken);
     }
 
-    private function place(CartOwner $cart, bool $downloadsNow): int
+    /** @return list<int> the files checkout's box is about */
+    private function asked(CartOwner $cart): array
+    {
+        return $this->shop->checkoutSummary->summary($cart, new CheckoutDetails())->downloads;
+    }
+
+    private function place(CartOwner $cart, bool $ticked): int
+    {
+        return $this->placeFor($cart, $ticked ? $this->asked($cart) : []);
+    }
+
+    /** @param list<int> $downloadsNow */
+    private function placeFor(CartOwner $cart, array $downloadsNow): int
     {
         return $this->shop->placement->placeOrder($cart, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer', downloadsNow: $downloadsNow))->number;
     }

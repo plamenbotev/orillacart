@@ -93,7 +93,7 @@ final readonly class CheckoutView
         public bool $importCharges = false,
         /** The order value, after discounts and before tax, from which one of the shop's rates ships it free; with freeShippingShort. */
         public ?string $freeShippingFrom = null,
-        /** Something in it is sold as a download (ItemQuote::isDownload()). */
-        public bool $hasDownloads = false,
+        /** @var list<int> the files in it sold as downloads, by id (ItemQuote::downloadsOf()) */
+        public array $downloads = [],
     ) {}
 }

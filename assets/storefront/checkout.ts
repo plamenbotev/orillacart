@@ -121,6 +121,9 @@ export function bindCheckout( form: HTMLFormElement ): void {
 				delete body.ship_elsewhere;
 				delete body.remind_cart;
 				body.remember_addresses = body.remember_addresses === true;
+				if ( body.downloads_now ) {
+					body.downloads_now = downloadsAsked( form );
+				}
 				confirmAddresses( form, body );
 				const now = expectedTotal( form );
 				if ( seen !== null && now !== null && seen !== now ) {
@@ -150,6 +153,8 @@ export function bindCheckout( form: HTMLFormElement ): void {
 				if (
 					! answer.ok &&
 					( answer.code === 'orillacart_cart_changed' ||
+						// The box may be about files the cart no longer holds: the new one is about those it does.
+						answer.code === 'orillacart_downloads_not_accepted' ||
 						answer.code === 'orillacart_cart_joined' )
 				) {
 					// The summary shows what the order costs now; the message goes in after it is drawn. A page that
@@ -258,6 +263,22 @@ function say(
 		'error',
 		link
 	);
+}
+
+/**
+ * The box asking for the downloads at once, where the checkout has one.
+ * @param form The checkout form.
+ */
+function downloadsBox( form: HTMLFormElement ): HTMLInputElement | null {
+	return form.querySelector( '[name="downloads_now"]' );
+}
+
+/**
+ * The files that box is about, by id.
+ * @param form The checkout form.
+ */
+function downloadsAsked( form: HTMLFormElement ): number[] {
+	return ( downloadsBox( form )?.value.split( ',' ) ?? [] ).map( Number );
 }
 
 /**
@@ -479,19 +500,22 @@ async function refreshSummary( form: HTMLFormElement ): Promise< void > {
 	// eslint-disable-next-line @wordpress/no-unused-vars-before-return -- a page reloaded needs it not
 	const refusedBefore = refusals( form );
 	// Keep the box itself so a change while the new totals are on their way counts too.
-	const downloadsBox = () =>
-		form.querySelector< HTMLInputElement >( '[name="downloads_now"]' );
-	const previousBox = downloadsBox();
+	const previousBox = downloadsBox( form );
+	const askedBefore = downloadsAsked( form );
 	partsDrawnAnew( form ).forEach( ( part ) =>
 		part.setAttribute( 'aria-busy', 'true' )
 	);
 	try {
 		const missing = await reloadRegions( [ 'checkout' ], url.toString() );
 		if ( missing.length === 0 ) {
-			// Once the question leaves checkout, the next download needs a fresh answer.
-			const box = downloadsBox();
+			// The tick holds for the files it was given for: another one needs a fresh answer.
+			const box = downloadsBox( form );
 			if ( box ) {
-				box.checked = previousBox?.checked ?? false;
+				box.checked =
+					previousBox?.checked === true &&
+					downloadsAsked( form ).every( ( file ) =>
+						askedBefore.includes( file )
+					);
 			}
 		} else {
 			// The page renders the checkout no more (the cart emptied, an item no longer sold): it is loaded

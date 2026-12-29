@@ -830,7 +830,7 @@ Places the order. A guest ordering by transfer from an address where as many ord
   - `delivery_slot` (string|null): at most 40 characters
   - `newsletter` (bool): default false
   - `accepts_terms` (bool): default false
-  - `downloads_now` (bool): default false
+  - `downloads_now` (array): each more than 0
 
 ### `POST /checkout/addresses`
 

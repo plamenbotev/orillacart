@@ -87,8 +87,8 @@ long you take goods back, and from whom.
 
 - **Checkout asks customers to accept the terms of sale.** A box the customer must tick, linked to the terms.
 - **Buyers of downloads agree to lose the right to withdraw once they start one.** A box, shown only when the cart
-  has a product that is not shipped and has files. Recalculating the total keeps the customer's choice. If the
-  last download leaves the cart and the box disappears, adding a download brings back an unticked box.
+  has a product that is not shipped and has files. The tick holds for the downloads it was given for:
+  recalculating the total or removing one of them keeps it, and a download added later asks the customer again.
   See *Downloads* below.
 - **The order button says**: *Place order*, *Buy now*, or *Order with obligation to pay*.
 

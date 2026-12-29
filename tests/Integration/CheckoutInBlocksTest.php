@@ -198,6 +198,7 @@ final class CheckoutInBlocksTest extends RestTestCase
             $checkout = do_blocks('<!-- wp:orillacart/checkout /-->');
 
             self::assertMatchesRegularExpression('#data-orillacart-part="checkout-place-order".*<input[^>]+name="downloads_now"[^>]*>.*type="submit"#s', $checkout, 'beside the button, and drawn anew with it');
+            self::assertStringContainsString("name=\"downloads_now\" value=\"{$file->id}\"", $checkout, 'it says which files it is about');
             self::assertDoesNotMatchRegularExpression('#name="downloads_now"[^>]*checked#', $checkout, 'the customer ticks it');
         } finally {
             $before === false ? delete_option(OptionLegalSettingsRepository::OPTION) : update_option(OptionLegalSettingsRepository::OPTION, $before);

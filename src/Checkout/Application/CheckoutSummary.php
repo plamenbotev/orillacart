@@ -152,7 +152,7 @@ final readonly class CheckoutSummary
             importScheme: $priced['import']->scheme,
             importCharges: $priced['import']->applies() && !$priced['import']->charges,
             freeShippingFrom: $priced['free_from'],
-            hasDownloads: array_any($priced['lines'], static fn(array $line): bool => $line['quote']->isDownload()),
+            downloads: ItemQuote::downloadsOf(array_column($priced['lines'], 'quote')),
         );
     }
 

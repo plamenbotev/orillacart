@@ -70,12 +70,23 @@ final readonly class ItemQuote
     public const string BUNDLE_ITEM = 'bundle_item';
 
     /**
-     * Sold as a download: files and nothing to send. What is sent with files beside it is goods, which the right to
-     * withdraw stays for.
+     * The files of those sold as downloads: files and nothing to send. What is sent with files beside it is goods,
+     * which the right to withdraw stays for.
+     *
+     * @param list<self> $quotes
+     *
+     * @return list<int> their ids
      */
-    public function isDownload(): bool
+    public static function downloadsOf(array $quotes): array
     {
-        return $this->downloads !== [] && $this->type !== 'physical';
+        $files = [];
+        foreach ($quotes as $quote) {
+            if ($quote->type !== 'physical') {
+                array_push($files, ...array_column($quote->downloads, 'fileId'));
+            }
+        }
+
+        return array_values(array_unique($files));
     }
 
     /** How many of this quantity the customer is told are on backorder: none unless the product says so. */

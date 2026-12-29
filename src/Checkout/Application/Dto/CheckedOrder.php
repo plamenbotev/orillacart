@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Checkout\Application\Dto;
 
 use OrillaCart\Cart\Application\Dto\CartContents;
+use OrillaCart\Catalog\Application\Dto\ItemQuote;
 use OrillaCart\Checkout\Application\OrderPricing;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\GiftCards\Application\Dto\GiftCardPlan;
@@ -48,9 +49,9 @@ final readonly class CheckedOrder
         public array $addressNotes,
     ) {}
 
-    /** Whether something in it is sold as a download. */
-    public function hasDownloads(): bool
+    /** @return list<int> the files in it sold as downloads, by id */
+    public function downloads(): array
     {
-        return array_any($this->priced['lines'], static fn(array $line): bool => $line['quote']->isDownload());
+        return ItemQuote::downloadsOf(array_column($this->priced['lines'], 'quote'));
     }
 }

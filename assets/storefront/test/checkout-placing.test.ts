@@ -461,10 +461,10 @@ describe( 'placing the order', () => {
 		);
 	} );
 
-	const withDownload = ( total: string ) =>
+	const withDownload = ( total: string, files = '7' ) =>
 		page( total ).replace(
 			'<button type="submit"',
-			'<p class="orillacart-field"><input type="checkbox" name="downloads_now" value="1" data-orillacart-field="downloads_now"></p>$&'
+			`<p class="orillacart-field"><input type="checkbox" name="downloads_now" value="${ files }" data-orillacart-field="downloads_now"></p>$&`
 		);
 
 	it( 'asks again after the last download leaves the cart and another is added', async () => {
@@ -497,6 +497,47 @@ describe( 'placing the order', () => {
 		await settle();
 		expect( orders() ).toHaveLength( 1 );
 		expect( orders()[ 0 ]?.body ).not.toHaveProperty( 'downloads_now' );
+	} );
+
+	it( 'keeps the tick about downloads only for the files it was given for', async () => {
+		let text = withDownload( '48.00', '7,8' );
+		serve( {
+			page: async () => ( { status: 200, text } ),
+			checkout: async () => ( {
+				status: 422,
+				json: {
+					code: 'orillacart_downloads_not_accepted',
+					message: 'Tick the box about your downloads to order.',
+				},
+			} ),
+		} );
+		const form = open();
+		const box = () =>
+			form.querySelector( '[name="downloads_now"]' ) as HTMLInputElement;
+		const drawn = async ( files: string ) => {
+			text = withDownload( '48.00', files );
+			changedByAnAddOn();
+			await settle();
+		};
+		await drawn( '7,8' );
+		box().click();
+
+		await drawn( '8' );
+		expect( box().checked ).toBe( true );
+		await drawn( '9' );
+		expect( box().checked ).toBe( false );
+
+		// Swapped in another tab, and ordered before the page knows: the shop refuses, and the box is about the new file.
+		box().click();
+		text = withDownload( '48.00', '10' );
+		form.requestSubmit();
+		await settle();
+		expect( orders()[ 0 ]?.body ).toMatchObject( { downloads_now: [ 9 ] } );
+		expect( box().value ).toBe( '10' );
+		expect( box().checked ).toBe( false );
+		expect( box().parentElement?.textContent ).toContain(
+			'Tick the box about your downloads'
+		);
 	} );
 
 	it( 'keeps the tick about downloads when the totals are drawn anew, and says its refusal beside it', async () => {
