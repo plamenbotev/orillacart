@@ -21,7 +21,6 @@ export interface Settings {
 	catalog_only: boolean;
 	/** Prices are not shown and products not sold online, unless a product says otherwise. */
 	hide_prices: boolean;
-	/** Countries the shop sells to; empty for everywhere. */
 	/** The countries the shop sells to; null for everywhere. */
 	sell_to: string[] | null;
 	/** Sales show the lowest price of the 30 days before them (EU Omnibus). */
@@ -50,67 +49,35 @@ export interface Settings {
 	currency_positions: string[];
 }
 
-/** The fields PUT /orillacart/v1/settings accepts; every one is required. */
-export type SettingsInput = Pick<
-	Settings,
-	| 'currency'
-	| 'fewer_decimals'
-	| 'weight_unit'
-	| 'dimension_unit'
-	| 'shop_country'
-	| 'shop_state'
-	| 'shop_postcode'
-	| 'currency_sign'
-	| 'currency_position'
-	| 'catalog_only'
-	| 'hide_prices'
-	| 'show_lowest_price'
-	| 'remove_data_on_uninstall'
-	| 'low_stock_threshold'
-	| 'unpaid_hold_days'
-	| 'unpaid_orders_each'
-	| 'guests_at_unpaid_limit'
-	| 'return_days'
-	| 'history_days'
-	| 'minimum_order'
-	| 'report_day'
-	| 'free_items_on_return'
-> & {
+/** What the answer tells beside the settings: a save does not take it back. */
+type ReadOnly =
+	| 'price_decimals'
+	| 'currency_decimals'
+	| 'weight_units'
+	| 'dimension_units'
+	| 'currency_positions';
+
+/** The fields PUT /orillacart/v1/settings accepts; one left out goes back to its default. */
+export type SettingsInput = Omit< Settings, ReadOnly | 'sell_to' > & {
 	/** The countries chosen; none for everywhere. */
 	sell_to: string[];
 };
 
 /**
- * What of the settings a save takes back: the read-only fields (units, decimals) left out.
+ * What of the settings a save takes back: all but the read-only fields.
  *
  * @param settings The settings as read.
  */
 export function settingsInput( settings: Settings ): SettingsInput {
-	return {
-		currency: settings.currency,
-		fewer_decimals: settings.fewer_decimals,
-		weight_unit: settings.weight_unit,
-		dimension_unit: settings.dimension_unit,
-		shop_country: settings.shop_country,
-		shop_state: settings.shop_state,
-		shop_postcode: settings.shop_postcode,
-		currency_sign: settings.currency_sign,
-		currency_position: settings.currency_position,
-		catalog_only: settings.catalog_only,
-		hide_prices: settings.hide_prices,
-		show_lowest_price: settings.show_lowest_price,
-		remove_data_on_uninstall: settings.remove_data_on_uninstall,
-		low_stock_threshold: settings.low_stock_threshold,
-		unpaid_hold_days: settings.unpaid_hold_days,
-		unpaid_orders_each: settings.unpaid_orders_each,
-		guests_at_unpaid_limit: settings.guests_at_unpaid_limit,
-		return_days: settings.return_days,
-		history_days: settings.history_days,
-		minimum_order: settings.minimum_order,
-		report_day: settings.report_day,
-		free_items_on_return: settings.free_items_on_return,
-		sell_to: settings.sell_to ?? [],
-	};
+	const {
+		price_decimals: priceDecimals,
+		currency_decimals: currencyDecimals,
+		weight_units: weightUnits,
+		dimension_units: dimensionUnits,
+		currency_positions: currencyPositions,
+		...input
+	} = settings;
+	return { ...input, sell_to: settings.sell_to ?? [] };
 }
 
 const PATH = '/orillacart/v1/settings';

@@ -14,8 +14,8 @@ use OrillaCart\Settings\Domain\WeightUnit;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Command: replace the shop settings. Every field is required, so a request states the whole configuration;
- * the shop address fields take null for "not set".
+ * Command: replace the shop settings. A field left out goes back to its default, so a request states the whole
+ * configuration; the shop address fields take null for "not set".
  */
 final readonly class UpdateSettings
 {
@@ -82,4 +82,64 @@ final readonly class UpdateSettings
         #[Assert\Choice(callback: [GuestsAtUnpaidLimit::class, 'values'])]
         public string $guestsAtUnpaidLimit = 'confirm_email',
     ) {}
+
+    /**
+     * The settings as they are, for a change of one part of them: the one place that copies the view's fields, so a
+     * setting added later is kept by every such change (SettingsChangesTest compares every field).
+     */
+    public static function keeping(SettingsView $current): self
+    {
+        return new self(
+            currency: $current->currency,
+            fewerDecimals: $current->fewerDecimals,
+            weightUnit: $current->weightUnit,
+            dimensionUnit: $current->dimensionUnit,
+            shopCountry: $current->shopCountry,
+            shopState: $current->shopState,
+            shopPostcode: $current->shopPostcode,
+            currencySign: $current->currencySign,
+            currencyPosition: $current->currencyPosition,
+            catalogOnly: $current->catalogOnly,
+            hidePrices: $current->hidePrices,
+            sellTo: $current->sellTo,
+            showLowestPrice: $current->showLowestPrice,
+            removeDataOnUninstall: $current->removeDataOnUninstall,
+            lowStockThreshold: $current->lowStockThreshold,
+            unpaidHoldDays: $current->unpaidHoldDays,
+            returnDays: $current->returnDays,
+            minimumOrder: $current->minimumOrder,
+            reportDay: $current->reportDay,
+            freeItemsOnReturn: $current->freeItemsOnReturn,
+            historyDays: $current->historyDays,
+            unpaidOrdersEach: $current->unpaidOrdersEach,
+            guestsAtUnpaidLimit: $current->guestsAtUnpaidLimit,
+        );
+    }
+
+    /** Where the shop sells from, its currency and units. A new currency starts with its own decimals. */
+    public function locatedAt(ShopLocation $location): self
+    {
+        return clone($this, [
+            'currency' => $location->currency,
+            'fewerDecimals' => $location->currency === $this->currency ? $this->fewerDecimals : null,
+            'weightUnit' => $location->weightUnit,
+            'dimensionUnit' => $location->dimensionUnit,
+            'shopCountry' => $location->country,
+            'shopState' => $location->state,
+            'shopPostcode' => $location->postcode,
+            'currencySign' => $location->currencySign,
+            'currencyPosition' => $location->currencyPosition,
+        ]);
+    }
+
+    /** @param list<string>|null $countries null for every country */
+    public function sellingTo(?array $countries): self
+    {
+        return clone($this, ['sellTo' => $countries]);
+    }
+
+    public function withConsumerRules(?int $returnDays, bool $showLowestPrice): self
+    {
+        return clone($this, ['returnDays' => $returnDays, 'showLowestPrice' => $showLowestPrice]);
+    }
 }

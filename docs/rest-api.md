@@ -2702,7 +2702,7 @@ Shows the shop's settings: currency, units, address, where it sells, stock and o
 
 ### `PUT /settings`
 
-Replaces all the shop's settings in one go, so every field must be sent. It can make the shop a catalog without checkout, hide prices, or change where it sells.
+Replaces all the shop's settings in one go: a field left out goes back to its default, so send every one. It can make the shop a catalog without checkout, hide prices, or change where it sells.
 
 - Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):

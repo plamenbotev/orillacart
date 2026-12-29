@@ -16,7 +16,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * Replaces all the shop's settings in one go, so every field must be sent. It can make the shop a catalog without
+ * Replaces all the shop's settings in one go: a field left out goes back to its default, so send every one. It can make the shop a catalog without
  * checkout, hide prices, or change where it sells.
  */
 #[Tool(risk: Tool::OPENING)]

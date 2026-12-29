@@ -106,33 +106,7 @@ final readonly class SettingsService
      */
     public function locate(ShopLocation $location): SettingsView
     {
-        $current = $this->current();
-
-        return $this->update(new UpdateSettings(
-            $location->currency,
-            $location->currency === $current->currency ? $current->fewerDecimals : null,
-            $location->weightUnit,
-            $location->dimensionUnit,
-            $location->country,
-            $location->state,
-            $location->postcode,
-            $location->currencySign,
-            $location->currencyPosition,
-            $current->catalogOnly,
-            $current->hidePrices,
-            $current->sellTo,
-            $current->showLowestPrice,
-            $current->removeDataOnUninstall,
-            $current->lowStockThreshold,
-            $current->unpaidHoldDays,
-            $current->returnDays,
-            $current->minimumOrder,
-            $current->reportDay,
-            $current->freeItemsOnReturn,
-            $current->historyDays,
-            $current->unpaidOrdersEach,
-            $current->guestsAtUnpaidLimit,
-        ));
+        return $this->update(UpdateSettings::keeping($this->current())->locatedAt($location));
     }
 
     /**
@@ -145,35 +119,8 @@ final readonly class SettingsService
      */
     public function sellTo(?array $countries): SettingsView
     {
-        $current = $this->current();
-
-        return $this->update(new UpdateSettings(
-            $current->currency,
-            $current->fewerDecimals,
-            $current->weightUnit,
-            $current->dimensionUnit,
-            $current->shopCountry,
-            $current->shopState,
-            $current->shopPostcode,
-            $current->currencySign,
-            $current->currencyPosition,
-            $current->catalogOnly,
-            $current->hidePrices,
-            $countries,
-            $current->showLowestPrice,
-            $current->removeDataOnUninstall,
-            $current->lowStockThreshold,
-            $current->unpaidHoldDays,
-            $current->returnDays,
-            $current->minimumOrder,
-            $current->reportDay,
-            $current->freeItemsOnReturn,
-            $current->historyDays,
-            $current->unpaidOrdersEach,
-            $current->guestsAtUnpaidLimit,
-        ));
+        return $this->update(UpdateSettings::keeping($this->current())->sellingTo($countries));
     }
-
 
     /**
      * The rules for selling to consumers: days to return, and showing a discount's lowest price of the last 30
@@ -183,32 +130,6 @@ final readonly class SettingsService
      */
     public function consumerRules(?int $returnDays, bool $showLowestPrice): SettingsView
     {
-        $current = $this->current();
-
-        return $this->update(new UpdateSettings(
-            $current->currency,
-            $current->fewerDecimals,
-            $current->weightUnit,
-            $current->dimensionUnit,
-            $current->shopCountry,
-            $current->shopState,
-            $current->shopPostcode,
-            $current->currencySign,
-            $current->currencyPosition,
-            $current->catalogOnly,
-            $current->hidePrices,
-            $current->sellTo,
-            $showLowestPrice,
-            $current->removeDataOnUninstall,
-            $current->lowStockThreshold,
-            $current->unpaidHoldDays,
-            $returnDays,
-            $current->minimumOrder,
-            $current->reportDay,
-            $current->freeItemsOnReturn,
-            $current->historyDays,
-            $current->unpaidOrdersEach,
-            $current->guestsAtUnpaidLimit,
-        ));
+        return $this->update(UpdateSettings::keeping($this->current())->withConsumerRules($returnDays, $showLowestPrice));
     }
 }
