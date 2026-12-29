@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Replaces an attribute set's name, state and whole list of attributes; it is refused when it would remove an option a
  * variation uses.
  */
-#[Tool(unasked: 'catalog setup')]
+#[Tool(risk: Tool::CHANGES)]
 #[Route('/attribute-sets/{id}', methods: ['PUT'], capability: Capability::CATALOG, requirements: ['id' => '\d+'])]
 final readonly class UpdateAttributeSetAction implements RequestHandlerInterface
 {

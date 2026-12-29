@@ -161,7 +161,7 @@ site's header, footer and menus are not the assistant's.
 Changing who issues the invoices and the bank details printed on them, or which customers are in a group (and so pay its
 prices), asks as money does; pointing the shop at another search server asks as a change. So do the tools that change what the
 shop charges or where it sends: a tax rate, group, setting or exemption, a carrier and its rates, a product's or a
-variation's price, a customer's address, the settings of customers, gift cards, reviews and the newsletter, a
+variation's price, an attribute set (what each choice adds to the price of every product using it), a customer's address, the settings of customers, gift cards, reviews and the newsletter, a
 checkout form, a product's download file, an extension's settings, and starting a product import (its rows set
 prices and publish). Stock counts ask too (a wrong count sells what is not there, a nought stops a product
 selling), and so does adding the sample products and orders to the shop. Uploading an import's file does not:

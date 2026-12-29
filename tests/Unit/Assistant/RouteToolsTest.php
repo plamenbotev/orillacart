@@ -164,7 +164,6 @@ final class RouteToolsTest extends TestCase
         'restart_workers',
         'save_record_fields',
         'send_test_email',
-        'update_attribute_set',
         'update_search_filter',
         'upload_product_import',
     ];
@@ -233,7 +232,7 @@ final class RouteToolsTest extends TestCase
             'anonymise_order' => Tool::DELETING, 'update_legal_settings' => Tool::PUBLISHING, 'update_storefront_settings' => Tool::PUBLISHING,
             'edit_order_items' => Tool::MONEY, 'change_gift_card' => Tool::MONEY, 'update_currencies' => Tool::MONEY, 'add_tax_exemption' => Tool::MONEY,
             'update_shop_pages' => Tool::PUBLISHING, 'run_order_action' => Tool::CODE, 'change_download_allowance' => Tool::CHANGES,
-            'change_download_delivery' => Tool::CHANGES, 'mark_order_handled' => null, 'clear_problems' => null,
+            'change_download_delivery' => Tool::CHANGES, 'update_attribute_set' => Tool::CHANGES, 'mark_order_handled' => null, 'clear_problems' => null,
         ];
         foreach ($risks as $name => $risk) {
             $tool = self::catalogue()->get($name);
