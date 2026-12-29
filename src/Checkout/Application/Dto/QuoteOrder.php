@@ -54,5 +54,8 @@ final readonly class QuoteOrder
         #[Assert\Count(max: 100)]
         #[Assert\All([new Assert\Type(['string', 'bool', 'int'])])]
         public array $fields = [],
+        /** Couriers may find their offices and lockers by it. */
+        #[Assert\Length(max: 100)]
+        public ?string $shippingCity = null,
     ) {}
 }

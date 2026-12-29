@@ -209,7 +209,7 @@ final readonly class OrderEditing
         $answers = OutsideAnswers::gathering();
         $request = $request->answeredBy($answers);
         $first = $this->pricing->price($request);
-        $this->pricing->pickupPoint($first, $shippingAddress->country, $shippingAddress->postcode, $point);
+        $this->pricing->pickupPoint($first, $shippingAddress->country, $shippingAddress->postcode, $shippingAddress->city, $point);
         $answers->seal();
         $taking = $this->orderLines->stockOf($first);
 
@@ -235,7 +235,7 @@ final readonly class OrderEditing
             }
             $bill = $priced['bill'];
             // The order keeps its office or locker unless the shop chose another.
-            $chosenPoint = $this->pricing->pickupPoint($priced, $shippingAddress->country, $shippingAddress->postcode, $point);
+            $chosenPoint = $this->pricing->pickupPoint($priced, $shippingAddress->country, $shippingAddress->postcode, $shippingAddress->city, $point);
             // The new items' stock taken, then the coupons counted again.
             $lines = $this->orderLines->orderLines($priced);
             $this->discounts->redeemAgain($orderId, $priced['discounts']->coupons, $order->customerId, $order->email);

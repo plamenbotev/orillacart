@@ -12,6 +12,7 @@ use OrillaCart\Checkout\Application\Dto\CouponCode;
 use OrillaCart\Checkout\Application\Dto\EditedItem;
 use OrillaCart\Checkout\Application\Dto\EditOrderItems;
 use OrillaCart\Checkout\Application\Dto\PlaceOrder;
+use OrillaCart\Checkout\Application\Dto\QuoteOrder;
 use OrillaCart\Checkout\Domain\CheckoutRuleViolation;
 use OrillaCart\Coupons\Application\Dto\SaveCoupon;
 use OrillaCart\Extension\Shipping\Tracking;
@@ -89,6 +90,60 @@ final class ConsignmentsTest extends TestCase
         $placed = $this->shop->placement->placeOrder($owner, $this->order('office', 'cash_on_delivery', 'SOF-2'));
         $order = $this->shop->orders->order($placed->number);
         self::assertSame(['SOF-2', 'Locker Mall, 101 Bulgaria Blvd, 1404 Sofia'], [$order->pickupPointId, $order->pickupPoint]);
+    }
+
+    public function testAnOfficeFoundByTheCityIsOfferedAndTakenAtCheckoutAndOnTheOrder(): void
+    {
+        $varna = new AddressData('Ada', 'Lovelace', '1 Primorski Blvd', 'Varna', '9000', 'BG', '+359 2 000 0000');
+        $owner = $this->cart();
+        $summary = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', null, 'BG', shippingOption: $this->option('office'), shippingPostcode: '9000', shippingCity: 'Varna'));
+        self::assertContains('VAR-1', array_column($summary->pickupPoints, 'id'));
+
+        $placed = $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', $varna, shippingOption: $this->option('office'), payment: 'bank_transfer', pickupPoint: 'VAR-1'));
+
+        self::assertSame('VAR-1', $this->shop->orders->order($placed->number)->pickupPointId);
+        self::assertSame('VAR-1', $this->shop->editing->edit($placed->number, new EditOrderItems([new EditedItem(10, 2)], $this->option('office'), 'VAR-1'), 7)->pickupPointId, 'the one the order screen lists');
+        self::assertContains('VAR-1', array_column($this->shop->manualOrders->quote(new QuoteOrder([new EditedItem(10, 1)], 'BG', shippingCountry: 'BG', shippingPostcode: '9000', shippingOption: $this->option('office'), shippingCity: 'Varna'))->pickupPoints, 'id'));
+    }
+
+    public function testACourierIsToldWhatTheItemsOfTheShipmentCostAfterDiscounts(): void
+    {
+        $this->shop->content->add(20, 'Shade');
+        $this->shop->products->save(20, new SaveProduct('10', weight: '0.5', stockMode: 'always_available'));
+        $this->shop->coupons->create(new SaveCoupon('TENTH', 'percent', '10'));
+        $owner = $this->cart(2);
+        $this->shop->cartAdding->add($owner, new AddToCart(20));
+        $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('TENTH'));
+        $placed = $this->shop->placement->placeOrder($owner, $this->order('express', 'bank_transfer'));
+        $this->shop->orders->changeStatus($placed->number, new ChangeOrderStatus('processing'), 7);
+
+        $this->shop->consignments->book($placed->number, new BookShipment(1, [new ShipItem(0, 1)]), 7);
+        $this->shop->consignments->book($placed->number, new BookShipment(), 7);
+
+        self::assertSame(['27', '36'], array_column($this->courier->booked, 'declaredValue'), 'one lamp of two, then the other with the shade');
+        self::assertSame(['27', '36'], array_map(static fn($request): string => $request->contents->subtotal, $this->courier->booked));
+    }
+
+    public function testAShipmentWithNoNewsHadItsTurnToBeAskedAbout(): void
+    {
+        $numbers = [];
+        foreach ([1, 2] as $ignored) {
+            $placed = $this->shop->placement->placeOrder($this->cart(), $this->order('express', 'bank_transfer'));
+            $this->shop->orders->changeStatus($placed->number, new ChangeOrderStatus('processing'), 7);
+            $numbers[] = $this->shop->consignments->book($placed->number, new BookShipment(), 7)->id;
+            $this->shop->clock->modify('+1 minute');
+        }
+        [$first, $second] = $numbers;
+        $this->courier->tracking = ['TS1' => new Tracking(Tracking::BOOKED), 'TS2' => new Tracking(Tracking::BOOKED)];
+        self::assertSame([$first, $second], $this->shop->consignments->onTheWay());
+
+        self::assertFalse($this->shop->consignments->track($first), 'nothing new');
+
+        self::assertSame([$second, $first], $this->shop->consignments->onTheWay(), 'the other is asked about next');
+        $this->shop->clock->modify('+1 minute');
+        $this->shop->carriers->delete($this->carrier);
+        self::assertFalse($this->shop->consignments->track($second), 'nobody to ask');
+        self::assertSame([$first, $second], $this->shop->consignments->onTheWay());
     }
 
     public function testAnOrderOnHoldMovedToAnOfficeServiceNeedsAnOfficeAndKeepsIt(): void

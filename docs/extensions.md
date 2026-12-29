@@ -438,7 +438,8 @@ orders shipped by the carrier's services:
 
 - `createShipment($request, $settings)` books it. The `ShipmentRequest` has the reference ("Order #1042"),
   the service, the recipient and address, the pickup point, the contents as a `Shipment`, the number of
-  parcels, the declared value and, for an unpaid cash-on-delivery order, the amount the courier collects.
+  parcels, the declared value (what the customer paid for the items in this shipment, tax included) and, for an
+  unpaid cash-on-delivery order, the amount the courier collects.
   Return a `BookedShipment` with the courier's number and the tracking link, and since version 5 each parcel's
   own number when the courier gives them (`parcels`). Throw `ShipmentRefused` (since version 37) with the
   courier's reason when it answered that it will not book it: the shop manager sees it, and the items are free

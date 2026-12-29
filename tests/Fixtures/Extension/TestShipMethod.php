@@ -100,6 +100,8 @@ final class TestShipMethod implements ShippingMethod, OffersPickupPoints, Create
         return $query->country !== 'BG' ? [] : [
             new PickupPoint('SOF-1', 'Office Vitosha', '12 Vitosha Blvd, 1000 Sofia', 'Mon–Fri 9–18'),
             new PickupPoint('SOF-2', 'Locker Mall', '101 Bulgaria Blvd, 1404 Sofia'),
+            // Found by the city alone, as some couriers do.
+            ...($query->city === 'Varna' ? [new PickupPoint('VAR-1', 'Office Port', '1 Primorski Blvd, 9000 Varna')] : []),
         ];
     }
 

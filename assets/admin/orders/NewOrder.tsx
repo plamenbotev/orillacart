@@ -125,6 +125,7 @@ export function NewOrder( { onCreated, onBack }: NewOrderProps ) {
 		shipping_country: shipsTo.country || null,
 		shipping_state: shipsTo.state,
 		shipping_postcode: shipsTo.postcode || null,
+		shipping_city: shipsTo.city || null,
 		shipping_option: shippingOption,
 		customer_id: customerId,
 		email: email || null,

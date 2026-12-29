@@ -267,11 +267,20 @@ class Consignment
         $this->updatedAt = $at;
     }
 
+    /** Its turn to be asked about has passed, whatever came of it: the others are asked about before it. */
+    public function checked(\DateTimeImmutable $at): void
+    {
+        if ($this->status->isOpen()) {
+            $this->updatedAt = $at;
+        }
+    }
+
     /**
      * What the courier says now; whether it changed anything.
      */
     public function track(ConsignmentStatus $status, string $description, \DateTimeImmutable $at): bool
     {
+        $this->checked($at);
         $description = mb_substr(trim($description), 0, 255);
         // A courier still saying "booked" of one it collected does not take it back.
         if ($status === ConsignmentStatus::Booked && $this->status !== ConsignmentStatus::Booked) {
@@ -282,7 +291,6 @@ class Consignment
         }
         $this->status = $status;
         $this->tracking = $description;
-        $this->updatedAt = $at;
 
         return true;
     }

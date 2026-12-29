@@ -96,9 +96,9 @@ final class OutsideAnswers
      *
      * @return list<PickupPointView>
      */
-    public function pickupPoints(string $option, string $country, ?string $postcode, \Closure $ask): array
+    public function pickupPoints(string $option, string $country, ?string $postcode, ?string $city, \Closure $ask): array
     {
-        $key = serialize([$option, $country, $postcode]);
+        $key = serialize([$option, $country, $postcode, $city]);
         if (!\array_key_exists($key, $this->points)) {
             $this->refuseIfSealed('the offices and lockers');
             $this->points[$key] = $ask();

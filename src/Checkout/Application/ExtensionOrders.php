@@ -77,6 +77,7 @@ final readonly class ExtensionOrders implements CreatesOrders
             $request->email === '' ? null : $request->email,
             $request->payment,
             fields: $request->fields,
+            shippingCity: $shipping->city,
         );
         $this->checks->check($command);
         try {

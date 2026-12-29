@@ -891,6 +891,7 @@ export interface QuoteQuery {
 	shipping_country: string | null;
 	shipping_state: string | null;
 	shipping_postcode: string | null;
+	shipping_city: string | null;
 	shipping_option: string | null;
 	/** Whose order: automatic discounts for groups or first orders depend on it. */
 	customer_id: number | null;

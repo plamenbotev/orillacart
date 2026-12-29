@@ -124,6 +124,13 @@ final class ShippingQuotesTest extends TestCase
         self::assertSame(['Small', 'Bulky', 'Per item', 'Big orders'], $this->offered('BG', [new ParcelItem(2, '2.5', '30', '30', '50')], '100'), 'two lamps stacked are 50 long');
     }
 
+    public function testManySmallItemsMeasuredInMetresHaveAVolumeTogether(): void
+    {
+        $this->carriers->create(new SaveCarrier('Post', rates: [new SaveShippingRate('Letter', '1', volume: new SaveRange('0', '0.01')), new SaveShippingRate('Box', '9', volume: new SaveRange('0.0101'))]));
+
+        self::assertSame(['Box'], $this->offered('BG', [new ParcelItem(1000, '0.01', '0.15', '0.01', '0.01')]), '0.015 cubic metres');
+    }
+
     public function testATableOfRatesByItemCountCountsEveryUnit(): void
     {
         $this->carriers->create(new SaveCarrier('Post', rates: [

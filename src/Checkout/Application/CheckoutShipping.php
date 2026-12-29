@@ -42,7 +42,7 @@ final readonly class CheckoutShipping
      */
     public function offered(array $priced, CheckoutDetails $details): array
     {
-        $pickupPoints = $this->pricing->pickupPoints($priced, $details->shippingCountry, $details->shippingPostcode);
+        $pickupPoints = $this->pricing->pickupPoints($priced, $details->shippingCountry, $details->shippingPostcode, $details->shippingCity);
         $delivery = $priced['needs_shipping'] ? $this->deliveryDays->forOption($priced['chosen']?->id) : null;
         [$date, $slot] = self::deliveryChosen($delivery, $details->deliveryDate, $details->deliverySlot);
 
@@ -85,7 +85,7 @@ final readonly class CheckoutShipping
             }
             throw new CheckoutRuleViolation($priced['options'] === [] ? 'The order cannot be shipped to this address.' : 'Choose how to ship the order.', 'orillacart_shipping_required');
         }
-        $pickupPoint = $this->pricing->pickupPoint($priced, $shippingAddress->country, $shippingAddress->postcode, $command->pickupPoint);
+        $pickupPoint = $this->pricing->pickupPoint($priced, $shippingAddress->country, $shippingAddress->postcode, $shippingAddress->city, $command->pickupPoint);
         try {
             $delivery = $priced['needs_shipping'] ? $this->deliveryDays->pick($chosen?->id, $command->deliveryDate, $command->deliverySlot) : null;
         } catch (ShippingRuleViolation $e) {

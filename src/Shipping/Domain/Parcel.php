@@ -30,7 +30,8 @@ final readonly class Parcel
             $classes[$unit['class'] ?? ShippingClass::NONE] = true;
             $quantity = $unit['quantity'];
             $weight = $weight->add($unit['weight']->times($quantity));
-            $volume = $volume->add($unit['length']->multiply($unit['width'])->multiply($unit['height'])->times($quantity));
+            // The quantity first: a small item measured in metres has a volume that rounds to nothing by itself.
+            $volume = $volume->add($unit['length']->times($quantity)->multiply($unit['width'])->multiply($unit['height']));
             $sides = [$unit['length'], $unit['width'], $unit['height']];
             usort($sides, static fn(Measure $a, Measure $b): int => $b->compare($a));
             $length = $sides[0]->compare($length) > 0 ? $sides[0] : $length;

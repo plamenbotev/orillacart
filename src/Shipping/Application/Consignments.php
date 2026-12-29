@@ -26,6 +26,7 @@ use OrillaCart\Ordering\Domain\OrderRepository;
 use OrillaCart\Ordering\Domain\OrderStatus;
 use OrillaCart\Payment\Application\PaymentOptions;
 use OrillaCart\Settings\Application\SettingsService;
+use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shipping\Application\Dto\BookShipment;
@@ -283,7 +284,7 @@ final readonly class Consignments
             $order->pickupPointId,
             $this->contents($order, $items),
             $order->paymentGateway === self::CASH_ON_DELIVERY && $order->paidAt === null && !$this->hasShipments($orderId) ? $order->amountDue : null,
-            $order->subtotal,
+            $this->worth($order, $items, true),
             $command->parcels,
         );
         $reserved = Consignment::booking($orderId, $booking['carrier']->id(), $booking['carrier']->name(), $booking['method']->id(), $this->clock->now(), $items);
@@ -450,9 +451,12 @@ final readonly class Consignments
             [$method, $settings] = $this->methodOf($consignment);
         } catch (ShippingRuleViolation) {
             // Its add-on is gone: nobody to ask.
-            return false;
+            $method = $settings = null;
         }
-        if (!$method instanceof TracksShipments) {
+        if ($settings === null || !$method instanceof TracksShipments) {
+            $consignment->checked($this->clock->now());
+            $this->transactions->run(fn() => $this->consignments->save($consignment));
+
             return false;
         }
         $tracking = $method->track($consignment->number(), $settings);
@@ -462,16 +466,16 @@ final readonly class Consignments
             Tracking::RETURNED => ConsignmentStatus::Returned,
             default => ConsignmentStatus::OnTheWay,
         };
-        if (!$consignment->track($status, $tracking->description, $this->clock->now())) {
-            return false;
-        }
+        $changed = $consignment->track($status, $tracking->description, $this->clock->now());
         // The courier was asked outside the transaction; the shipment and the order following it are kept together.
-        $this->transactions->run(function () use ($consignment, $status): void {
+        $this->transactions->run(function () use ($consignment, $status, $changed): void {
             $this->consignments->save($consignment);
-            $this->orderFollows($consignment, $status);
+            if ($changed) {
+                $this->orderFollows($consignment, $status);
+            }
         });
 
-        return true;
+        return $changed;
     }
 
     /**
@@ -652,7 +656,29 @@ final readonly class Consignments
             }
         }
 
-        return new Shipment($address->country, $address->state, $address->postcode, $items, $order->subtotal, $order->currency, $shop->weightUnit, $shop->dimensionUnit);
+        return new Shipment($address->country, $address->state, $address->postcode, $items, $this->worth($order, $sending, false), $order->currency, $shop->weightUnit, $shop->dimensionUnit);
+    }
+
+    /**
+     * What the items sent cost after what came off their price, each a share of its line.
+     *
+     * @param array<int, int> $sending quantities by line position
+     * @param bool            $withTax as the customer pays for them, which is what the shop owes them for a lost
+     *                                 parcel; otherwise before tax
+     */
+    private function worth(OrderView $order, array $sending, bool $withTax): string
+    {
+        $worth = Money::zero();
+        foreach ($sending as $position => $quantity) {
+            $line = $order->lines[$position];
+            $paid = Money::of($line->total)->subtract(Money::of($line->discount));
+            if ($withTax !== $order->pricesIncludeTax) {
+                $paid = $withTax ? $paid->add(Money::of($line->tax)) : $paid->subtract(Money::of($line->tax));
+            }
+            $worth = $worth->add($paid->proportion(Money::of((string) $quantity), Money::of((string) $line->quantity)));
+        }
+
+        return (string) $worth->rounded($this->settings->current()->decimalsOf($order->currency));
     }
 
     private function get(int $id): Consignment

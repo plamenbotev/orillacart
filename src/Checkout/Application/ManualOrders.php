@@ -102,7 +102,7 @@ final readonly class ManualOrders
             (string) $bill->shippingTax(),
             (string) $bill->total(),
             $currency,
-            $this->pricing->pickupPoints($priced, $query->shippingCountry ?? $query->billingCountry, $query->shippingPostcode),
+            $this->pricing->pickupPoints($priced, $query->shippingCountry ?? $query->billingCountry, $query->shippingPostcode, $query->shippingCity),
             (string) $bill->discount(),
             $this->pricing->discounts($priced),
             array_map(static fn(array $fee): CheckoutFeeView => new CheckoutFeeView($fee['label'], (string) $fee['amount']), $bill->fees()),
@@ -152,7 +152,7 @@ final readonly class ManualOrders
             ->underReverseCharge($this->vatNumbers->reverseCharge($billingAddress->country, $command->vatNumber))
             ->answeredBy($answers);
         $first = $this->pricing->price($request);
-        $this->pricing->pickupPoint($first, $shippingAddress->country, $shippingAddress->postcode, $command->pickupPoint);
+        $this->pricing->pickupPoint($first, $shippingAddress->country, $shippingAddress->postcode, $shippingAddress->city, $command->pickupPoint);
         $answers->seal();
         // Asked of the products as priced, whichever language's the caller named.
         $refusal = $command->paid && !$test ? $this->paidOnWord->refusal(array_map(static fn(array $line): int => $line['quote']->productId, $first['lines']), $userId) : null;
@@ -189,7 +189,7 @@ final readonly class ManualOrders
                 throw new CheckoutRuleViolation($priced['options'] === [] ? 'The order cannot be shipped to this address.' : 'Choose how the order ships.', 'orillacart_shipping_required');
             }
             $bill = $priced['bill'];
-            $pickupPoint = $this->pricing->pickupPoint($priced, $shippingAddress->country, $shippingAddress->postcode, $command->pickupPoint);
+            $pickupPoint = $this->pricing->pickupPoint($priced, $shippingAddress->country, $shippingAddress->postcode, $shippingAddress->city, $command->pickupPoint);
 
             $order = $this->orders->place(new NewOrder(
                 $command->customerId,

@@ -1822,6 +1822,7 @@ Prices an order the shop is taking, before it creates it. POST, since the items 
   - `payment` (string|null): matches `/^[a-z][a-z0-9_]{0,39}$/`
   - `vat_number` (string|null): at most 20 characters; matches `/^[A-Za-z0-9 .\-]*$/`
   - `fields` (array): at most 100 items
+  - `shipping_city` (string|null): at most 100 characters
 
 ### `GET /orders/{id}`
 

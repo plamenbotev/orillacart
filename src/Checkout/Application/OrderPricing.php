@@ -683,16 +683,16 @@ final readonly class OrderPricing
      *
      * @return list<PickupPointView>
      */
-    public function pickupPoints(array $priced, ?string $country, ?string $postcode): array
+    public function pickupPoints(array $priced, ?string $country, ?string $postcode, ?string $city): array
     {
         $chosen = $priced['chosen'];
 
         if ($chosen === null || !$chosen->toPickupPoint || $country === null) {
             return [];
         }
-        $ask = fn(): array => $this->shipping->pickupPoints($chosen->id, $country, $postcode, null);
+        $ask = fn(): array => $this->shipping->pickupPoints($chosen->id, $country, $postcode, $city);
 
-        return $priced['answers'] === null ? $ask() : $priced['answers']->pickupPoints($chosen->id, $country, $postcode, $ask);
+        return $priced['answers'] === null ? $ask() : $priced['answers']->pickupPoints($chosen->id, $country, $postcode, $city, $ask);
     }
 
     /**
@@ -702,12 +702,12 @@ final readonly class OrderPricing
      *
      * @throws CheckoutRuleViolation when the service needs a point and none, or an unknown one, was chosen
      */
-    public function pickupPoint(array $priced, string $country, ?string $postcode, ?string $pointId): ?PickupPointView
+    public function pickupPoint(array $priced, string $country, ?string $postcode, ?string $city, ?string $pointId): ?PickupPointView
     {
         if ($priced['chosen'] === null || !$priced['chosen']->toPickupPoint || !$priced['needs_shipping']) {
             return null;
         }
-        foreach ($this->pickupPoints($priced, $country, $postcode) as $point) {
+        foreach ($this->pickupPoints($priced, $country, $postcode, $city) as $point) {
             if ($point->id === $pointId) {
                 return $point;
             }
