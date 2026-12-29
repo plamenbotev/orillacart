@@ -1476,7 +1476,7 @@ events that throws is logged with where it is; the change stays, and the other p
 | `orillacart_stock_changed` | item (`product:12`, `variation:30`, `option:7`), how many could be sold before and after (null: unlimited) |
 | `orillacart_price_rules_changed` | the rule's scopes before and after: each its `groups`, `products`, `categories` and `brands` ids (none: everyone, or the whole catalog) |
 | `orillacart_tax_rates_changed` | tax group id |
-| `orillacart_settings_changed` | the settings now and before |
+| `orillacart_settings_changed` | the shop's settings now and before, each a map of all of them by name, with `price_decimals` |
 | `orillacart_cart_item_added` | product id, variation id (null for none), how many were added, customer id (null for a guest) |
 | `orillacart_cart_item_changed` | product id, variation id, the new quantity, the previous one, customer id |
 | `orillacart_cart_item_removed` | product id, variation id, the quantity it had, customer id |

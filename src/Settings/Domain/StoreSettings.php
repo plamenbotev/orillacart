@@ -140,28 +140,40 @@ final readonly class StoreSettings
 
     public function equals(self $other): bool
     {
-        return $this->currency->equals($other->currency)
-            && $this->fewerDecimals === $other->fewerDecimals
-            && $this->weightUnit === $other->weightUnit
-            && $this->dimensionUnit === $other->dimensionUnit
-            && $this->shopCountry === $other->shopCountry
-            && $this->shopState === $other->shopState
-            && $this->shopPostcode === $other->shopPostcode
-            && $this->currencySign === $other->currencySign
-            && $this->currencyPosition === $other->currencyPosition
-            && $this->catalogOnly === $other->catalogOnly
-            && $this->hidePrices === $other->hidePrices
-            && $this->sellTo === $other->sellTo
-            && $this->showLowestPrice === $other->showLowestPrice
-            && $this->removeDataOnUninstall === $other->removeDataOnUninstall
-            && $this->lowStockThreshold === $other->lowStockThreshold
-            && $this->unpaidHoldDays === $other->unpaidHoldDays
-            && $this->returnDays === $other->returnDays
-            && $this->minimumOrder?->toFixed() === $other->minimumOrder?->toFixed()
-            && $this->reportDay === $other->reportDay
-            && $this->freeItemsOnReturn === $other->freeItemsOnReturn
-            && $this->historyDays === $other->historyDays
-            && $this->unpaidOrdersEach === $other->unpaidOrdersEach
-            && $this->guestsAtUnpaidLimit === $other->guestsAtUnpaidLimit;
+        return $this->values() === $other->values();
+    }
+
+    /**
+     * Every setting by its name, as plain values: what the shop keeps, and what add-ons hear of a change.
+     *
+     * @return array{currency: string, fewer_decimals: ?int, weight_unit: string, dimension_unit: string, shop_country: ?string, shop_state: ?string, shop_postcode: ?string, currency_sign: string, currency_position: string, catalog_only: bool, hide_prices: bool, sell_to: list<string>, show_lowest_price: bool, remove_data_on_uninstall: bool, low_stock_threshold: int, unpaid_hold_days: ?int, return_days: ?int, minimum_order: ?string, report_day: string, free_items_on_return: string, history_days: int, unpaid_orders_each: ?int, guests_at_unpaid_limit: string}
+     */
+    public function values(): array
+    {
+        return [
+            'currency' => $this->currency->code,
+            'fewer_decimals' => $this->fewerDecimals,
+            'weight_unit' => $this->weightUnit->value,
+            'dimension_unit' => $this->dimensionUnit->value,
+            'shop_country' => $this->shopCountry,
+            'shop_state' => $this->shopState,
+            'shop_postcode' => $this->shopPostcode,
+            'currency_sign' => $this->currencySign,
+            'currency_position' => $this->currencyPosition->value,
+            'catalog_only' => $this->catalogOnly,
+            'hide_prices' => $this->hidePrices,
+            'sell_to' => $this->sellTo,
+            'show_lowest_price' => $this->showLowestPrice,
+            'remove_data_on_uninstall' => $this->removeDataOnUninstall,
+            'low_stock_threshold' => $this->lowStockThreshold,
+            'unpaid_hold_days' => $this->unpaidHoldDays,
+            'return_days' => $this->returnDays,
+            'minimum_order' => $this->minimumOrder === null ? null : (string) $this->minimumOrder,
+            'report_day' => $this->reportDay->value,
+            'free_items_on_return' => $this->freeItemsOnReturn->value,
+            'history_days' => $this->historyDays,
+            'unpaid_orders_each' => $this->unpaidOrdersEach,
+            'guests_at_unpaid_limit' => $this->guestsAtUnpaidLimit->value,
+        ];
     }
 }

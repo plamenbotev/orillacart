@@ -22,32 +22,12 @@ final readonly class SettingsChanged implements PublicEvent
     }
 
     /**
-     * @return list<array{currency: string, price_decimals: int, weight_unit: string, dimension_unit: string, shop_country: ?string, shop_state: ?string, shop_postcode: ?string, currency_sign: string, currency_position: string, catalog_only: bool, hide_prices: bool, sell_to: list<string>}> current, then previous values
+     * Each with the decimals prices have, which the shop may have left to the currency.
+     *
+     * @return array{array<string, mixed>, array<string, mixed>} the values now, then those before (StoreSettings::values())
      */
     public function hookArguments(): array
     {
-        return [self::values($this->current), self::values($this->previous)];
-    }
-
-    /**
-     * @return array{currency: string, price_decimals: int, weight_unit: string, dimension_unit: string, shop_country: ?string, shop_state: ?string, shop_postcode: ?string, currency_sign: string, currency_position: string, catalog_only: bool, hide_prices: bool, sell_to: list<string>}
-     */
-    private static function values(StoreSettings $settings): array
-    {
-        return [
-            'currency' => $settings->currency->code,
-            'price_decimals' => $settings->priceDecimals,
-            'weight_unit' => $settings->weightUnit->value,
-            'dimension_unit' => $settings->dimensionUnit->value,
-            'shop_country' => $settings->shopCountry,
-            'shop_state' => $settings->shopState,
-            'shop_postcode' => $settings->shopPostcode,
-            'currency_sign' => $settings->currencySign,
-            'currency_position' => $settings->currencyPosition->value,
-            'catalog_only' => $settings->catalogOnly,
-            'hide_prices' => $settings->hidePrices,
-            'sell_to' => $settings->sellTo,
-            'show_lowest_price' => $settings->showLowestPrice,
-        ];
+        return array_map(static fn(StoreSettings $settings): array => $settings->values() + ['price_decimals' => $settings->priceDecimals], [$this->current, $this->previous]);
     }
 }

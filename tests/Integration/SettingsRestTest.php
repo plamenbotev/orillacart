@@ -131,8 +131,10 @@ final class SettingsRestTest extends RestTestCase
 
         self::assertSame(200, $response->get_status());
         self::assertSame('USD', $this->data($response)['currency']);
-        self::assertSame(self::VALID + self::UNSAID + ['remove_data_on_uninstall' => false, 'low_stock_threshold' => 2, 'unpaid_hold_days' => 7, 'return_days' => null, 'minimum_order' => null, 'report_day' => 'paid', 'free_items_on_return' => 'spread', 'history_days' => 365, 'unpaid_orders_each' => 3, 'guests_at_unpaid_limit' => 'confirm_email'], get_option(OptionSettingsRepository::OPTION));
-        self::assertSame([[['currency' => 'USD', 'price_decimals' => 0, 'weight_unit' => 'lb', 'dimension_unit' => 'in', 'shop_country' => 'US', 'shop_state' => 'NY'] + self::UNSAID, ['currency' => 'EUR', 'price_decimals' => 2, 'weight_unit' => 'kg', 'dimension_unit' => 'cm', 'shop_country' => null, 'shop_state' => null] + self::UNSAID]], $this->announced);
+        $rest = ['remove_data_on_uninstall' => false, 'low_stock_threshold' => 2, 'unpaid_hold_days' => 7, 'return_days' => null, 'minimum_order' => null, 'report_day' => 'paid', 'free_items_on_return' => 'spread', 'history_days' => 365, 'unpaid_orders_each' => 3, 'guests_at_unpaid_limit' => 'confirm_email'];
+        self::assertSame(self::VALID + self::UNSAID + $rest, get_option(OptionSettingsRepository::OPTION));
+        $before = ['currency' => 'EUR', 'fewer_decimals' => null, 'weight_unit' => 'kg', 'dimension_unit' => 'cm', 'shop_country' => null, 'shop_state' => null];
+        self::assertSame([[self::VALID + self::UNSAID + $rest + ['price_decimals' => 0], $before + self::UNSAID + $rest + ['price_decimals' => 2]]], $this->announced, 'add-ons hear every setting');
         self::assertSame('USD', $this->data($this->request('GET', self::ROUTE))['currency']);
     }
 

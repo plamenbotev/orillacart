@@ -20,9 +20,6 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 
 final class SettingsServiceTest extends TestCase
 {
-    /** The values of the settings a shop leaves alone. */
-    private const array UNSAID = ['shop_postcode' => null, 'currency_sign' => '', 'currency_position' => 'after_space', 'catalog_only' => false, 'hide_prices' => false, 'sell_to' => [], 'show_lowest_price' => false];
-
     private SettingsRepository $repository;
 
     /** @var object{events: list<object>}&EventDispatcherInterface */
@@ -74,13 +71,9 @@ final class SettingsServiceTest extends TestCase
         $event = $this->dispatcher->events[0];
         self::assertInstanceOf(SettingsChanged::class, $event);
         self::assertSame('settings_changed', $event->hookName());
-        self::assertSame(
-            [
-                ['currency' => 'USD', 'price_decimals' => 0, 'weight_unit' => 'lb', 'dimension_unit' => 'in', 'shop_country' => 'US', 'shop_state' => 'NY'] + self::UNSAID,
-                ['currency' => 'EUR', 'price_decimals' => 2, 'weight_unit' => 'kg', 'dimension_unit' => 'cm', 'shop_country' => null, 'shop_state' => null] + self::UNSAID,
-            ],
-            $event->hookArguments(),
-        );
+        [$now, $before] = $event->hookArguments();
+        self::assertSame($this->repository->load()->values() + ['price_decimals' => 0], $now, 'every setting');
+        self::assertSame(StoreSettings::defaults()->values() + ['price_decimals' => 2], $before);
     }
 
     public function testSavingTheSameValuesAnnouncesNothing(): void

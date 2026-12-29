@@ -72,31 +72,7 @@ final readonly class OptionSettingsRepository implements SettingsRepository, Lif
 
     public function save(StoreSettings $settings): void
     {
-        update_option(self::OPTION, [
-            'currency' => $settings->currency->code,
-            'fewer_decimals' => $settings->fewerDecimals,
-            'weight_unit' => $settings->weightUnit->value,
-            'dimension_unit' => $settings->dimensionUnit->value,
-            'shop_country' => $settings->shopCountry,
-            'shop_state' => $settings->shopState,
-            'shop_postcode' => $settings->shopPostcode,
-            'currency_sign' => $settings->currencySign,
-            'currency_position' => $settings->currencyPosition->value,
-            'catalog_only' => $settings->catalogOnly,
-            'hide_prices' => $settings->hidePrices,
-            'sell_to' => $settings->sellTo,
-            'show_lowest_price' => $settings->showLowestPrice,
-            'remove_data_on_uninstall' => $settings->removeDataOnUninstall,
-            'low_stock_threshold' => $settings->lowStockThreshold,
-            'unpaid_hold_days' => $settings->unpaidHoldDays,
-            'return_days' => $settings->returnDays,
-            'minimum_order' => $settings->minimumOrder === null ? null : (string) $settings->minimumOrder,
-            'report_day' => $settings->reportDay->value,
-            'free_items_on_return' => $settings->freeItemsOnReturn->value,
-            'history_days' => $settings->historyDays,
-            'unpaid_orders_each' => $settings->unpaidOrdersEach,
-            'guests_at_unpaid_limit' => $settings->guestsAtUnpaidLimit->value,
-        ], true);
+        update_option(self::OPTION, $settings->values(), true);
     }
 
     public function activate(): void {}

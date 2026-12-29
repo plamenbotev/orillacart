@@ -42,11 +42,6 @@ final readonly class Currency implements \Stringable
         return self::DECIMALS[$this->code] ?? 2;
     }
 
-    public function equals(self $other): bool
-    {
-        return $this->code === $other->code;
-    }
-
     public function __toString(): string
     {
         return $this->code;
