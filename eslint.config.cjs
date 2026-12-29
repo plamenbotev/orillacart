@@ -19,6 +19,12 @@ const typescript = require(
 module.exports = [
 	...wordpress,
 	{
+		// A text put together from pieces cannot be translated well: the words move from language to language. The words
+		// go into one text with placeholders; separate facts (a list with · between) are separate texts.
+		files: [ 'assets/**/*.{ts,tsx}' ],
+		rules: { '@wordpress/i18n-no-concatenation': 'error' },
+	},
+	{
 		...jest.configs[ 'flat/recommended' ],
 		files: [ '**/test/**/*.{js,ts,tsx}' ],
 	},

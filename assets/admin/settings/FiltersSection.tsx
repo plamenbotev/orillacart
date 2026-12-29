@@ -1,5 +1,5 @@
 import { Button, Notice } from '@wordpress/components';
-import { useState } from '@wordpress/element';
+import { createInterpolateElement, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { useLeaveGuard } from '../shared/useLeaveGuard';
@@ -56,18 +56,21 @@ export function FiltersSection() {
 	return (
 		<Section
 			title={ __( 'Shop filters', 'orillacart' ) }
-			description={
-				<>
-					{ __(
-						'Shoppers narrow the shop page by these, with how many products each choice leaves. A filter shows only where the products in view have values for it. Every category offers these, in this order, unless it chooses its own on its edit screen:',
-						'orillacart'
-					) }{ ' ' }
-					<a href="edit-tags.php?taxonomy=orillacart_category&post_type=orillacart_product">
-						{ __( 'Products → Categories', 'orillacart' ) }
-					</a>
-					.
-				</>
-			}
+			description={ createInterpolateElement(
+				/* translators: <a>: a link to the categories */
+				__(
+					'Shoppers narrow the shop page by these, with how many products each choice leaves. A filter shows only where the products in view have values for it. Every category offers these, in this order, unless it chooses its own on its edit screen: <a>Products → Categories</a>.',
+					'orillacart'
+				),
+				{
+					a: (
+						<Button
+							variant="link"
+							href="edit-tags.php?taxonomy=orillacart_category&post_type=orillacart_product"
+						/>
+					),
+				}
+			) }
 			action={
 				<Button
 					variant="secondary"

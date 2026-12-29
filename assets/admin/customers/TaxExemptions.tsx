@@ -1,6 +1,6 @@
 import { Button, SelectControl, TextControl } from '@wordpress/components';
 import { useState } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 import { exemptionFileUrl } from '../shared/exports';
 import { useConfirm } from '../shared/useConfirm';
@@ -50,6 +50,27 @@ const EMPTY: ExemptionForm = {
 };
 
 const NONE: TaxExemption[] = [];
+
+/**
+ * Where an exemption holds, and until when where it ends.
+ *
+ * @param exemption The exemption.
+ */
+function heldWhere( exemption: TaxExemption ): string {
+	const where =
+		exemption.regions.length === 0
+			? __( 'Everywhere', 'orillacart' )
+			: exemption.regions.join( ', ' );
+
+	return exemption.expires_on === null
+		? where
+		: sprintf(
+				/* translators: 1: where a tax exemption holds, such as "Everywhere" or states, 2: a date */
+				__( '%1$s, until %2$s', 'orillacart' ),
+				where,
+				exemption.expires_on
+			);
+}
 
 /**
  * A customer's exemptions from tax: the certificates they gave the shop, where and until when each holds. Their
@@ -117,13 +138,7 @@ export function TaxExemptions( {
 							</Badge>
 						</p>
 						<p>
-							{ exemption.regions.length === 0
-								? __( 'Everywhere', 'orillacart' )
-								: exemption.regions.join( ', ' ) }
-							{ exemption.expires_on !== null &&
-								`, ${ __( 'until', 'orillacart' ) } ${
-									exemption.expires_on
-								}` }
+							{ heldWhere( exemption ) }
 							{ exemption.refusal !== null &&
 								`. ${ exemption.refusal }` }
 							{ exemption.file !== null && (

@@ -50,7 +50,7 @@ import { download, splitsCsv, toCsv } from './csv';
 import { sourceLabel } from '../orders/source';
 import { change, day, PRESETS, presetOf } from './periods';
 import './reports.css';
-import { Page } from '../shared/ui';
+import { Dot, Page } from '../shared/ui';
 
 const TABS: { name: Tab; title: string }[] = [
 	{ name: 'sales', title: __( 'Overview', 'orillacart' ) },
@@ -830,7 +830,8 @@ function Shares( {
 										{ label( share.key ) }
 									</span>
 									<span className="orillacart-reports__share-figure">
-										{ money( share.total, currency ) } ·{ ' ' }
+										{ money( share.total, currency ) }
+										<Dot />
 										{ sprintf(
 											/* translators: %d: number of orders */
 											_n(
@@ -1429,7 +1430,11 @@ function CustomersTab( { report }: { report: CustomersReport } ) {
 							key: `${ row.customer_id ?? 'guest' }-${ index }`,
 							cells: [
 								row.customer_id === null ? (
-									`${ row.name } (${ __( 'guest', 'orillacart' ) })`
+									sprintf(
+										/* translators: %s: the name of a customer who has no account */
+										__( '%s (guest)', 'orillacart' ),
+										row.name
+									)
 								) : (
 									<a
 										key="name"

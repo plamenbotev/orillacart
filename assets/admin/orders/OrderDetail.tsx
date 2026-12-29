@@ -73,7 +73,7 @@ import { type ItemRow, ItemRows } from './ItemRows';
 import { RefundsCard } from './RefundsCard';
 import { fetchGroups, type TaxGroup } from '../tax/api';
 import { useOtherLanguages } from '../shared/Translations';
-import { Badge, Columns, Page, Section, Skeleton } from '../shared/ui';
+import { Badge, Columns, Dot, Page, Section, Skeleton } from '../shared/ui';
 import { AddressText } from '../shared/AddressText';
 import { ExtensionFieldsSection } from '../shared/ExtensionFields';
 import { may } from '../shared/rights';
@@ -919,13 +919,19 @@ function Summary( { order, action }: { order: Order; action?: ReactNode } ) {
 									{ ( line.contents ?? [] ).length > 0 && (
 										<div>
 											<small>
-												{ __( 'Holds', 'orillacart' ) }:{ ' ' }
-												{ ( line.contents ?? [] )
-													.map(
-														( item ) =>
-															`${ item.quantity } × ${ item.name }`
-													)
-													.join( ', ' ) }
+												{ sprintf(
+													/* translators: %s: the items in a bundle, such as "2 × Mug, 1 × Lamp" */
+													__(
+														'Holds: %s',
+														'orillacart'
+													),
+													( line.contents ?? [] )
+														.map(
+															( item ) =>
+																`${ item.quantity } × ${ item.name }`
+														)
+														.join( ', ' )
+												) }
 											</small>
 										</div>
 									) }
@@ -1788,8 +1794,15 @@ function NotesCard( { order, onSaved, onError }: CardProps ) {
 						>
 							<span className="oc-timeline__when">
 								{ when( note.created_at ) }
-								{ note.for_customer &&
-									` · ${ __( 'to the customer', 'orillacart' ) }` }
+								{ note.for_customer && (
+									<>
+										<Dot />
+										{ __(
+											'to the customer',
+											'orillacart'
+										) }
+									</>
+								) }
 							</span>
 							<p className="oc-timeline__text">{ note.text }</p>
 						</li>

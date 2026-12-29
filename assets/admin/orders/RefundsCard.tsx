@@ -33,7 +33,7 @@ import { useConfirm } from '../shared/useConfirm';
 import { reload, remember, useServer } from '../shared/query';
 import { useUnsavedChanges } from '../shared/useUnsavedChanges';
 import { MoneyControl } from '../shared/MoneyControl';
-import { Skeleton } from '../shared/ui';
+import { Dot, Skeleton } from '../shared/ui';
 import { may } from '../shared/rights';
 
 interface RefundsCardProps {
@@ -757,11 +757,15 @@ function RefundRow( {
 			<FlexItem isBlock>
 				<strong>{ money( refund.amount, refund.currency ) }</strong>{ ' ' }
 				{ how }
-				{ refund.surplus === true &&
-					` · ${ __(
-						'a second payment given back; the order is as it was',
-						'orillacart'
-					) }` }
+				{ refund.surplus === true && (
+					<>
+						<Dot />
+						{ __(
+							'a second payment given back; the order is as it was',
+							'orillacart'
+						) }
+					</>
+				) }
 				{ refund.status === 'pending' && (
 					<strong className="orillacart-refunds__pending">
 						{ ' ' }
@@ -787,8 +791,12 @@ function RefundRow( {
 				<small>
 					{ when( refund.created_at ) }
 					{ items.length > 0 && ` · ${ items.join( ', ' ) }` }
-					{ refund.restock &&
-						` · ${ __( 'back in stock', 'orillacart' ) }` }
+					{ refund.restock && (
+						<>
+							<Dot />
+							{ __( 'back in stock', 'orillacart' ) }
+						</>
+					) }
 					{ refund.provider_reference !== null &&
 						` · ${ refund.provider_reference }` }
 				</small>

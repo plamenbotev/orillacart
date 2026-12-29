@@ -9,7 +9,7 @@ import {
 	Spinner,
 } from '@wordpress/components';
 import { useState } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 import { errorMessage } from './api';
 import {
@@ -109,10 +109,14 @@ export function ExportDialog( {
 									<CheckboxControl
 										label={
 											column.add_on
-												? `${ column.label } (${ __(
-														'add-on',
-														'orillacart'
-													) })`
+												? sprintf(
+														/* translators: %s: a column that an add-on gives */
+														__(
+															'%s (add-on)',
+															'orillacart'
+														),
+														column.label
+													)
 												: column.label
 										}
 										checked={ column.chosen }

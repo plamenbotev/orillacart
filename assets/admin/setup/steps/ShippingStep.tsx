@@ -6,7 +6,7 @@ import {
 	TextControl,
 } from '@wordpress/components';
 import { useState } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 import { SettingFields, type SettingValues } from '../../shared/SettingFields';
 import { errorMessage } from '../../shared/api';
@@ -216,10 +216,11 @@ export function ShippingStep( { answers, profile, save, fail }: StepProps ) {
 									className="orillacart-setup__row"
 								>
 									<DecimalControl
-										label={ `${ __(
-											'Up to',
-											'orillacart'
-										) } (${ unit })` }
+										label={ sprintf(
+											/* translators: %s: the unit weights are in, such as kg */
+											__( 'Up to (%s)', 'orillacart' ),
+											unit
+										) }
 										value={ band.up_to }
 										onChange={ ( value ) =>
 											change( row.zone, {

@@ -199,9 +199,16 @@ export function WebhooksCard() {
 							{ webhooks.map( ( webhook ) => (
 								<tr key={ webhook.id }>
 									<td>
-										{ webhook.name }
-										{ ! webhook.active &&
-											` (${ __( 'off', 'orillacart' ) })` }
+										{ webhook.active
+											? webhook.name
+											: sprintf(
+													/* translators: %s: the name of a webhook that is switched off */
+													__(
+														'%s (off)',
+														'orillacart'
+													),
+													webhook.name
+												) }
 										{ offReason( webhook ) !== null && (
 											<Notice
 												status="warning"

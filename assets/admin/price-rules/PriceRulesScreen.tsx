@@ -44,7 +44,7 @@ import { DecimalControl, MoneyControl } from '../shared/MoneyControl';
 import { reload, useServer } from '../shared/query';
 import { useForm } from '../shared/useForm';
 import { customerKeys } from '../customers/api';
-import { Badge, EmptyState, Page } from '../shared/ui';
+import { Badge, Dot, EmptyState, Page } from '../shared/ui';
 import { termsKey } from '../shared/catalogChoices';
 
 type Message = { status: 'success' | 'error'; text: string } | null;
@@ -417,10 +417,14 @@ function AutomaticDiscounts( {
 					{ ( discounts ?? [] ).map( ( discount ) => (
 						<li key={ discount.id }>
 							<strong>{ discount.description }</strong>
-							{ ' · ' }
+							<Dot />
 							{ discountLabel( discount ) }
-							{ ! discount.active &&
-								` · ${ __( 'Off', 'orillacart' ) }` }{ ' ' }
+							{ ! discount.active && (
+								<>
+									<Dot />
+									{ __( 'Off', 'orillacart' ) }
+								</>
+							) }{ ' ' }
 							<Button
 								variant="link"
 								onClick={ () => setEditing( discount ) }

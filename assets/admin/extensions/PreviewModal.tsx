@@ -86,10 +86,11 @@ function choicesOf( data: PreviewableViews ): Choice[] {
 			} ) )
 		),
 		...data.views.map( ( view ) => ( {
-			label: `${ titled( view.kind, view.name ) }: ${ __(
-				'without an example',
-				'orillacart'
-			) }`,
+			label: sprintf(
+				/* translators: %s: a view of an extension, such as "Tiles (block)" */
+				__( '%s: without an example', 'orillacart' ),
+				titled( view.kind, view.name )
+			),
 			asked: { kind: view.kind, name: view.name },
 		} ) ),
 	];

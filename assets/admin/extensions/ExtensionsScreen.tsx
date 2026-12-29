@@ -29,6 +29,7 @@ import {
 	Skeleton,
 	notify,
 	type Tone,
+	Dot,
 } from '../shared/ui';
 import { useForm } from '../shared/useForm';
 import { useLeaveGuard } from '../shared/useLeaveGuard';
@@ -747,11 +748,14 @@ function ExtensionEditor( {
 				<Badge tone={ state.tone }>{ state.label }</Badge>
 				{ extension.state === 'enabled' && (
 					<>
-						{ ' ' }
-						· { __( 'Granted:', 'orillacart' ) }{ ' ' }
+						<Dot />
 						{ extension.granted.length > 0
-							? extension.granted.join( ', ' )
-							: __( 'nothing', 'orillacart' ) }
+							? sprintf(
+									/* translators: %s: the permissions an extension has */
+									__( 'Granted: %s', 'orillacart' ),
+									extension.granted.join( ', ' )
+								)
+							: __( 'Granted: nothing', 'orillacart' ) }
 					</>
 				) }
 			</p>
@@ -1651,15 +1655,25 @@ function TestResults( {
 								: __( 'failed', 'orillacart' ) }
 						</Badge>{ ' ' }
 						<strong>{ t.name }</strong>
-						{ t.message && (
+						{ t.message && <span>{ ': ' + t.message }</span> }
+						{ t.message && t.line !== null && (
 							<span>
-								{ ': ' + t.message }
-								{ t.line !== null &&
-									` (${ t.file ? t.file + ' ' : '' }${ sprintf(
-										/* translators: %d: a line number */
-										__( 'line %d', 'orillacart' ),
-										t.line
-									) })` }
+								{ ' ' }
+								{ t.file
+									? sprintf(
+											/* translators: 1: a file's name, 2: a line number */
+											__(
+												'(%1$s line %2$d)',
+												'orillacart'
+											),
+											t.file,
+											t.line
+										)
+									: sprintf(
+											/* translators: %d: a line number */
+											__( '(line %d)', 'orillacart' ),
+											t.line
+										) }
 							</span>
 						) }
 						{ t.http.length > 0 && (

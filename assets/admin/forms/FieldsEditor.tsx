@@ -10,6 +10,7 @@ import {
 import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
+import { Dot } from '../shared/ui';
 import { MoneyControl } from '../shared/MoneyControl';
 import { TranslationFields, useOtherLanguages } from '../shared/Translations';
 import {
@@ -163,12 +164,18 @@ export function FieldsEditor( { placement, drafts, onChange }: Props ) {
 								{ KINDS.find(
 									( kind ) => kind.value === draft.field.kind
 								)?.label ?? draft.field.kind }
-								{ draft.field.required
-									? ` · ${ __( 'required', 'orillacart' ) }`
-									: '' }
-								{ draft.field.condition !== null
-									? ` · ${ __( 'conditional', 'orillacart' ) }`
-									: '' }
+								{ draft.field.required && (
+									<>
+										<Dot />
+										{ __( 'required', 'orillacart' ) }
+									</>
+								) }
+								{ draft.field.condition !== null && (
+									<>
+										<Dot />
+										{ __( 'conditional', 'orillacart' ) }
+									</>
+								) }
 							</span>
 						</FlexItem>
 						<FlexItem>

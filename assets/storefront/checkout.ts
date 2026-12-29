@@ -200,9 +200,11 @@ export function bindCheckout( form: HTMLFormElement ): void {
 			const orders = form.dataset.orillacartAccountUrl;
 			say(
 				form,
-				result.message +
-					' ' +
-					__( 'Your order may have been placed.', 'orillacart' ),
+				sprintf(
+					/* translators: %s: what went wrong, a sentence */
+					__( '%s Your order may have been placed.', 'orillacart' ),
+					result.message
+				),
 				orders
 					? {
 							url: orders,

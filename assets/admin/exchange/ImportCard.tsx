@@ -106,10 +106,16 @@ export function ImportCard( { interval = POLL }: { interval?: number } ) {
 						<ul className="orillacart-import-columns">
 							{ current.columns.map( ( column ) => (
 								<li key={ column.id }>
-									{ column.label }
 									{ column.importable
-										? ''
-										: ` (${ __( 'finds the row', 'orillacart' ) })` }
+										? column.label
+										: sprintf(
+												/* translators: %s: a column of the file, by which a product is found */
+												__(
+													'%s (finds the row)',
+													'orillacart'
+												),
+												column.label
+											) }
 								</li>
 							) ) }
 						</ul>

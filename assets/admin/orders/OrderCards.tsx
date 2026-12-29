@@ -34,7 +34,7 @@ import {
 	type ShipItems,
 } from './api';
 import { may } from '../shared/rights';
-import { Section, Skeleton } from '../shared/ui';
+import { Dot, Section, Skeleton } from '../shared/ui';
 
 interface CardProps {
 	order: Order;
@@ -459,15 +459,18 @@ function ShipmentRow( {
 							( item ) => `${ item.quantity } × ${ item.name }`
 						)
 						.join( ', ' ) }
-					{ parcels.length > 0 &&
-						' · ' +
-							sprintf(
+					{ parcels.length > 0 && (
+						<>
+							<Dot />
+							{ sprintf(
 								/* translators: %s: tracking numbers */
 								__( 'Parcels: %s', 'orillacart' ),
 								parcels
 									.map( ( parcel ) => parcel.number )
 									.join( ', ' )
 							) }
+						</>
+					) }
 				</small>
 			</FlexItem>
 			{ ! shipment.sent_by_shop &&

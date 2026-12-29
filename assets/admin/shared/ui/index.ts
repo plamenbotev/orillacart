@@ -7,6 +7,7 @@ export { Section, type SectionProps } from './Section';
 export { Field, Row, type FieldSize } from './Field';
 export { Hint, More } from './Help';
 export { Badge, OrderBadges, StatusBadge, toneOf, type Tone } from './Badge';
+export { Dot } from './Dot';
 export { EmptyState } from './EmptyState';
 export { Skeleton } from './Skeleton';
 export { DataTable, type Column } from './DataTable';
