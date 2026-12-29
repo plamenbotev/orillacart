@@ -28,6 +28,11 @@ is one of the node kinds, a filter or a test one of the language's, an operator 
 one the language allows. Anything else in the data is refused whole (`\UnexpectedValueException`), so a stored
 program edited past its signature, or a bug, gives a refusal, never code.
 
+The tree is made when a function of the program is first called, all of its functions together. Every request reads
+what each enabled extension declares, and most run none or one of them: an extension that only declares costs the
+reading of its data. All together, because a program is refused before any of it runs, not as far as it goes
+(PLAN 1448).
+
 - *Planned as closures, built as objects.* A PHP closure took about 780 bytes and a tree of them three times the
   memory of the compiled classes; a small readonly object with a `value()` or `run()` method takes a tenth of
   that, is as quick to call, and its class says what it is. A program now keeps less memory than the compiled

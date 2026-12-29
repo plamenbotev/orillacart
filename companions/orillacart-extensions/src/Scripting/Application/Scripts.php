@@ -12,7 +12,7 @@ use OrillaCartExtensions\Scripting\Domain\SyntaxError;
 /**
  * The language's door: checks a source, prepares its program (design 82), keeps the program in the store under the
  * source's checksum and gives back a script ready to run with a budget and permissions. A program is plain data;
- * the Engine makes it into closures once a request. No PHP is made from a script, written or evaluated.
+ * the Engine makes it into objects when it first runs. No PHP is made from a script, written or evaluated.
  */
 final class Scripts
 {
@@ -56,7 +56,12 @@ final class Scripts
         $run ??= RunSetup::plain();
         $debug = $run->recorder !== null;
         $key = self::key($this->store->site(), self::scoped($scope, $debug), $source);
-        $program = self::$programs[$key] ?? $this->kept($key);
+        try {
+            $program = (self::$programs[$key] ?? $this->kept($key))?->ready();
+        } catch (\UnexpectedValueException) {
+            // Sealed by this site yet no program the Compiler makes: prepared again from the source.
+            $program = null;
+        }
         if ($program === null) {
             $compiled = $this->compile($source, $scope, $debug);
             if (!$compiled->ok() || $compiled->program === null) {
@@ -91,7 +96,7 @@ final class Scripts
         return self::$programs[$key] ?? $this->kept($key);
     }
 
-    /** The store's program of a key, made ready and kept for the request; null when it has none it vouches for. */
+    /** The store's program of a key, kept for the request; null when it has none it vouches for. */
     private function kept(string $key): ?Program
     {
         $prepared = $this->store->load($key);
@@ -101,7 +106,6 @@ final class Scripts
         try {
             return self::$programs[$key] = Engine::program($prepared);
         } catch (\UnexpectedValueException) {
-            // Signed by this site yet no program the Compiler makes: prepared again from the source.
             return null;
         }
     }

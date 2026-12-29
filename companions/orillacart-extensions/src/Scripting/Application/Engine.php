@@ -53,8 +53,8 @@ use OrillaCartExtensions\Scripting\Domain\Ops;
  * host. The nodes call them: a step at each call and each pass of a loop, the line at each statement, a host
  * function through the context by the name the checked script wrote.
  *
- * The nodes are made once for a program and take the run's context when they run: a program is made once a
- * request and run as often as the shop asks.
+ * The nodes are made once for a program and take the run's context when they run: a program is made at most once a
+ * request, when a function of it is first called, and run as often as the shop asks.
  */
 final class Engine
 {
@@ -76,25 +76,36 @@ final class Engine
     /**
      * @param array<mixed> $prepared what the Compiler made: `manifest` and `functions`
      *
-     * @throws \UnexpectedValueException when it is not a program the Compiler makes
+     * @throws \UnexpectedValueException when it is not a program the Compiler makes; for its functions, when they are
+     *                                   first asked for (Program::ready())
      */
     public static function program(array $prepared): Program
     {
-        $engine = new self();
         $manifest = $prepared['manifest'] ?? null;
         $functions = $prepared['functions'] ?? null;
         if (!\is_array($manifest) || !array_is_list($manifest) || !\is_array($functions)) {
             throw new \UnexpectedValueException('Not a prepared program');
         }
+
+        /** @var list<array{kind: string, words: list<string>, name: ?string, props: array<string, mixed>, functions: array<string, string>, nested: list<array<string, mixed>>, handler: ?string}> $manifest */
+        return new Program($manifest, static fn(): array => new self()->functions($functions));
+    }
+
+    /**
+     * @param array<mixed> $functions
+     *
+     * @return array<string, Body>
+     */
+    private function functions(array $functions): array
+    {
         foreach ($functions as $name => $function) {
             if (!\is_string($name) || preg_match('/^(?:fn_[A-Za-z_][A-Za-z0-9_]*|m_[0-9]+)\z/', $name) !== 1) {
                 throw new \UnexpectedValueException('Not a function of a prepared program');
             }
-            $engine->functions->add($name, $engine->body(self::map($function)));
+            $this->functions->add($name, $this->body(self::map($function)));
         }
 
-        /** @var list<array{kind: string, words: list<string>, name: ?string, props: array<string, mixed>, functions: array<string, string>, nested: list<array<string, mixed>>, handler: ?string}> $manifest */
-        return new Program($manifest, $engine->functions->all());
+        return $this->functions->all();
     }
 
     /** @param array<mixed> $function */

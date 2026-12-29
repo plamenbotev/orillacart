@@ -58,7 +58,16 @@ final class EngineTest extends TestCase
         self::assertNotSame(self::prepared(), $changed, 'the change found what it changes');
 
         $this->expectException(\UnexpectedValueException::class);
-        Engine::program($changed);
+        Engine::program($changed)->ready();
+    }
+
+    public function testWhatAProgramDeclaresIsReadWithoutMakingItsFunctions(): void
+    {
+        $broken = Engine::program(self::replace(self::prepared(), '"functions":{', '"functions":{"fn_g":"no function",'));
+
+        self::assertSame([], $broken->manifest());
+        $this->expectException(\UnexpectedValueException::class);
+        new CompiledScript($broken, self::context())->run('fn_f', 1);
     }
 
     /**
