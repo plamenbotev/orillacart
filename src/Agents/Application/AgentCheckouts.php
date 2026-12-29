@@ -1127,7 +1127,7 @@ final readonly class AgentCheckouts
         ];
     }
 
-    /** @return list<array{type: string, amount: int}> */
+    /** @return list<array{type: string, amount: int}> the chosen way to pay's fee is among the fees, and a discount is below zero */
     private function totals(CheckoutView $view): array
     {
         $tax = Money::of($view->itemsTax)->add(Money::of($view->shippingTax))->add(Money::of($view->feesTax));
@@ -1135,14 +1135,9 @@ final readonly class AgentCheckouts
         foreach ($view->fees as $fee) {
             $fees = $fees->add(Money::of($fee->amount));
         }
-        foreach ($view->paymentFees as $gateway => $fee) {
-            if ($gateway === $view->paymentMethod) {
-                $fees = $fees->add(Money::of($fee));
-            }
-        }
         $totals = [['type' => 'subtotal', 'amount' => MinorUnits::of(Money::of($view->subtotal), $view->currency)]];
         if (!Money::of($view->discount)->isZero()) {
-            $totals[] = ['type' => 'discount', 'amount' => MinorUnits::of(Money::of($view->discount), $view->currency)];
+            $totals[] = ['type' => 'discount', 'amount' => -MinorUnits::of(Money::of($view->discount), $view->currency)];
         }
         if ($view->needsShipping) {
             $totals[] = ['type' => 'fulfillment', 'amount' => MinorUnits::of(Money::of($view->shipping), $view->currency)];

@@ -13,6 +13,8 @@ use OrillaCart\Agents\Domain\Event\AgentCheckoutCompleted;
 use OrillaCart\Cart\Application\Dto\AddToCart;
 use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
+use OrillaCart\Coupons\Application\Dto\SaveCoupon;
+use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Shipping\Application\Dto\SaveCarrier;
 use OrillaCart\Tests\Fixtures\Agents\AgentShop;
 use OrillaCart\Tests\Fixtures\Agents\CountingAgentActivityLog;
@@ -126,6 +128,21 @@ final class AgentCheckoutsTest extends TestCase
     }
 
     /** PLAN 1153: a test order (design 62) ends the agent's session, but is no agent's sale: not counted, not told. */
+    public function testTheTotalsAddUpToTheTotalWithAPaymentFeeAndADiscount(): void
+    {
+        $this->shop->paymentMethods->update('cash_on_delivery', new SavePaymentMethod('Cash on delivery', true, fee: '2', feeLabel: 'Cash on delivery fee'));
+        $this->shop->coupons->create(new SaveCoupon('', 'order_amount', '1', 'One off', automatic: true));
+
+        $answer = $this->checkouts->get($this->started(), $this->caller);
+
+        self::assertIsArray($answer['totals'] ?? null);
+        $totals = array_column($answer['totals'], 'amount', 'type');
+        self::assertSame([600, -100, 200], [$totals['subtotal'] ?? null, $totals['discount'] ?? null, $totals['fee'] ?? null]);
+        $total = $totals['total'] ?? null;
+        unset($totals['total']);
+        self::assertSame($total, array_sum($totals));
+    }
+
     public function testATestOrderEndsTheSessionButIsNoAgentsSale(): void
     {
         $told = [];
