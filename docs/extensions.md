@@ -1487,6 +1487,9 @@ events that throws is logged with where it is; the change stays, and the other p
 | `orillacart_order_paid` | order number |
 | `orillacart_product_viewed` | product id, customer id (null for a guest); not for pages a page cache serves: count those in the browser (below) |
 
+A note an add-on or a script writes on an order is deleted when the order's customer is erased, as everything anybody
+wrote on it is: keep nothing there that must stay.
+
 Those of shipments, returns, invoices and customers came with version 42:
 
 - A withdrawal is a return too: `requested`. A refund on its way says nothing until it is done.

@@ -135,7 +135,7 @@ final class OrderMoneyTest extends TestCase
         self::assertSame(['-20', '-30'], array_map(static fn($adjustment): string => $adjustment->amount, $lamp->adjustments), 'the coupon, then the shop\'s');
         self::assertSame(['manual', '7', 'Loyal customer', 'order', 'Tenth order'], [$lamp->adjustments[1]->kind, $lamp->adjustments[1]->source, $lamp->adjustments[1]->label, $lamp->adjustments[1]->scope, $lamp->adjustments[1]->reason]);
         self::assertSame(['150', '12.75', '177.94'], [(string) Money::of($lamp->total)->subtract(Money::of($lamp->discount)), $lamp->tax, $order->total], 'tax on 150 now');
-        self::assertContains('Loyal customer: -30 EUR on the whole order (Tenth order).', array_column($order->notes, 'text'));
+        self::assertSame(['Tenth order', 'Loyal customer: -30 EUR on the whole order.'], \array_slice(array_column($order->notes, 'text'), -2));
 
         $order = $this->shop->editing->adjust($number, new AdjustOrderPrice('5', 'Engraving by hand', 0), 7);
         self::assertSame('155', (string) Money::of($order->lines[0]->total)->subtract(Money::of($order->lines[0]->discount)));

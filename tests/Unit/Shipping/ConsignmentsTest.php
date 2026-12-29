@@ -414,7 +414,7 @@ final class ConsignmentsTest extends TestCase
         $back = $this->shop->consignments->book($returned->number, new BookShipment(), 7);
         $this->courier->tracking[$back->number] = new Tracking(Tracking::RETURNED, 'Refused by the recipient');
         $this->shop->consignments->track($back->id);
-        self::assertContains("The courier is bringing shipment {$back->number} back: Refused by the recipient", array_column($this->shop->orders->order($returned->number)->notes, 'text'));
+        self::assertSame(['Refused by the recipient', "The courier is bringing shipment {$back->number} back."], \array_slice(array_column($this->shop->orders->order($returned->number)->notes, 'text'), -2));
     }
 
     public function testAnOrderForAnOfficeKeepsItsPostcodeUntilItShipsAnotherWay(): void

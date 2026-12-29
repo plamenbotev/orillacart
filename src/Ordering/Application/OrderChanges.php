@@ -11,7 +11,6 @@ use OrillaCart\Inventory\Domain\StockReason;
 use OrillaCart\Ordering\Application\Dto\OrderView;
 use OrillaCart\Ordering\Domain\Event\OrderPaid;
 use OrillaCart\Ordering\Domain\Event\OrderStatusChanged;
-use OrillaCart\Ordering\Domain\NoteAuthor;
 use OrillaCart\Ordering\Domain\Order;
 use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Ordering\Domain\OrderRepository;
@@ -43,17 +42,17 @@ final readonly class OrderChanges
      *
      * @param list<TakenItem> $taken
      */
-    public function changed(Order $order, OrderStatus $previous, array $taken, string $note, ?int $userId = null, WhoIsTold $told = WhoIsTold::Everyone): void
+    public function changed(Order $order, OrderStatus $previous, array $taken, string $sentence, ?int $userId = null, WhoIsTold $told = WhoIsTold::Everyone): void
     {
         if ($order->status() === $previous) {
             return;
         }
         $this->giveBack($taken, new StockNote(StockReason::Release, $order->id(), $userId));
         if ($order->grantDownloads(static fn(): string => bin2hex(random_bytes(32)), $this->clock->now())) {
-            $order->addNote('The downloads were granted.', NoteAuthor::System, false, $this->clock->now());
+            $order->record('The downloads were granted.', $this->clock->now());
         }
         $text = \sprintf('Status changed from %s to %s.', strtolower($previous->label()), strtolower($order->status()->label()));
-        $order->addNote(trim($note) === '' ? $text : $text . ' ' . trim($note), $userId === null ? NoteAuthor::System : NoteAuthor::Shop, false, $this->clock->now(), $userId);
+        $order->record(trim($text . ' ' . trim($sentence)), $this->clock->now(), $userId);
         $this->orders->save($order);
         $this->events->dispatch(new OrderStatusChanged($order->id(), $order->status(), $previous, $told->customer(), $told->shop()));
     }

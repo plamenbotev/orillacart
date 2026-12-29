@@ -205,6 +205,8 @@ Money, personal data and other people's code pass through this plugin.
 - What is kept of a person is given to their export (`PersonalDataSource`) and goes with their erasure
   (`ErasesPersonalData`, or a listener of `PersonErased`). `TablesWithPeopleTest` fails for a new column that names a
   customer, an email or a buyer and says neither; it cannot see free text, so think of notes and answers yourself.
+  On an order's history, `Order::record()` is for a sentence of the shop's own that names nobody and stays at an erasure;
+  what anybody typed or answered is its `$words`, or `addNote()`, and is deleted ([design 95](docs/designs/95-order-notes-at-an-erasure.md)).
 - Secrets are sealed (`Shared\Security\Secrets`) and never logged; outbound requests go through
   `Shared\WordPress\OutboundRequests`.
 - A PHP file the release ships does nothing when a browser opens it: it only declares, returns literals, or starts

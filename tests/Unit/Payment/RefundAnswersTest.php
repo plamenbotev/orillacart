@@ -71,6 +71,26 @@ final class RefundAnswersTest extends TestCase
         self::assertSame(["orillacart-{$site}-refund-1"], array_keys($this->shop->payPalApi->refunds));
     }
 
+    /**
+     * An erased customer's refund keeps its reason while the provider may be asked for it again, in the same words as
+     * the first time, and forgets it once it settles.
+     */
+    public function testAnErasedOrdersOpenRefundForgetsItsReasonOnceItSettles(): void
+    {
+        $at = new \DateTimeImmutable('2027-01-01 12:00:00');
+        $refund = static fn(RefundMethod $method): Refund => new Refund(1, 1, 'paypal', $method, Money::of('3'), 'EUR', [], false, false, 'Ada asked', 7, $at);
+        [$given, $done, $failed] = [$refund(RefundMethod::Manual), $refund(RefundMethod::Provider), $refund(RefundMethod::Provider)];
+        foreach ([$given, $done, $failed] as $each) {
+            $each->forgetWords();
+        }
+        self::assertSame(['', 'Ada asked', 'Ada asked'], [$given->reason(), $done->reason(), $failed->reason()]);
+
+        $done->complete('R-1', $at);
+        $failed->fail('No.', $at);
+
+        self::assertSame(['', ''], [$done->reason(), $failed->reason()]);
+    }
+
     /** A refund first sent before the ids carried the mark keeps the id it was sent with: it is never sent twice. */
     public function testARefundSentBeforeKeepsItsId(): void
     {

@@ -13,7 +13,6 @@ use OrillaCart\Checkout\Application\Dto\ShippingChoiceView;
 use OrillaCart\Checkout\Domain\CheckoutRuleViolation;
 use OrillaCart\Coupons\Application\Discounts;
 use OrillaCart\Coupons\Application\Dto\AppliedCoupon;
-use OrillaCart\Ordering\Application\Dto\AddOrderNote;
 use OrillaCart\Ordering\Application\Dto\NewOrderItems;
 use OrillaCart\Ordering\Application\Dto\OrderDiscountView;
 use OrillaCart\Ordering\Application\Dto\OrderLineView;
@@ -121,14 +120,13 @@ final readonly class OrderEditing
         // The note is the shop's: the item in its own words, not the customer's (design 51).
         $shopWords = $this->orders->order($orderId);
         $this->reprice($order, $request, $userId);
-        $this->orders->addNote($orderId, new AddOrderNote(\sprintf(
-            '%s: %s %s%s%s.',
+        $this->orders->note($orderId, \sprintf(
+            '%s: %s %s%s.',
             trim($command->label),
             $command->amount,
             $order->currency,
             $command->line === null ? ' on the whole order' : \sprintf(' on %s', $shopWords->lines[$command->line]->name),
-            trim($command->reason) === '' ? '' : ' (' . trim($command->reason) . ')',
-        )), $userId);
+        ), $userId, $command->reason);
 
         return $this->orders->order($orderId);
     }
@@ -151,7 +149,7 @@ final readonly class OrderEditing
             throw new CheckoutRuleViolation('The order has no such change to its price; coupons go with their codes.', 'orillacart_unknown_price_change');
         }
         $this->reprice($order, $this->request($order)->withoutChange($change), $userId);
-        $this->orders->addNote($orderId, new AddOrderNote(\sprintf('The change "%s" to the price was taken off.', $removed->label)), $userId);
+        $this->orders->note($orderId, \sprintf('The change "%s" to the price was taken off.', $removed->label), $userId);
 
         return $this->orders->order($orderId);
     }
@@ -167,7 +165,7 @@ final readonly class OrderEditing
     {
         $order = $this->orderOnHold($orderId);
         $this->reprice($order, $this->request($order)->plusCharge(['label' => trim($command->label), 'amount' => $command->amount, 'quantity' => $command->quantity, 'taxable' => $command->taxable, 'tax_group_id' => $command->taxGroupId, 'source' => Charge::SHOP, 'given' => true]), $userId);
-        $this->orders->addNote($orderId, new AddOrderNote(\sprintf('%s added: %d × %s %s.', trim($command->label), $command->quantity, $command->amount, $order->currency)), $userId);
+        $this->orders->note($orderId, \sprintf('%s added: %d × %s %s.', trim($command->label), $command->quantity, $command->amount, $order->currency), $userId);
 
         return $this->orders->order($orderId);
     }
@@ -187,7 +185,7 @@ final readonly class OrderEditing
             throw new CheckoutRuleViolation('The order has no charge of the shop\'s there; an add-on\'s charges go with what they came with.', 'orillacart_unknown_charge');
         }
         $this->reprice($order, $this->request($order)->withoutCharge($position), $userId);
-        $this->orders->addNote($orderId, new AddOrderNote(\sprintf('%s was taken off.', $removed->name)), $userId);
+        $this->orders->note($orderId, \sprintf('%s was taken off.', $removed->name), $userId);
 
         return $this->orders->order($orderId);
     }
@@ -240,12 +238,12 @@ final readonly class OrderEditing
             $lines = $this->orderLines->orderLines($priced);
             $this->discounts->redeemAgain($orderId, $priced['discounts']->coupons, $order->customerId, $order->email);
             foreach ($priced['discounts']->refused as $code => $reason) {
-                $this->orders->addNote($orderId, new AddOrderNote(\sprintf('The code %s no longer applies, so the order lost it: %s', $code, $reason)), $userId);
+                $this->orders->note($orderId, \sprintf('The code %s no longer applies, so the order lost it: %s', $code, $reason), $userId);
             }
             $kept = array_map(static fn(AppliedCoupon $coupon): string => $coupon->code, $priced['discounts']->coupons);
             foreach ($order->discounts as $discount) {
                 if ($discount->automatic && !\in_array($discount->code, $kept, true)) {
-                    $this->orders->addNote($orderId, new AddOrderNote(\sprintf('The automatic discount %s no longer applies to the items, so the order lost it.', $discount->description === '' ? $discount->code : $discount->description)), $userId);
+                    $this->orders->note($orderId, \sprintf('The automatic discount %s no longer applies to the items, so the order lost it.', $discount->description === '' ? $discount->code : $discount->description), $userId);
                 }
             }
 

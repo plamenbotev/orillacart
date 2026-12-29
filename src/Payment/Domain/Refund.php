@@ -74,6 +74,10 @@ class Refund
     #[ORM\Column(type: 'decimal', precision: Money::PRECISION, scale: Money::DECIMALS, options: ['default' => '0.0000'])]
     private string $couponsTaken = '0';
 
+    /** The customer was erased while the refund was open: its reason goes once it settles (forgetWords()). */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $reasonGoes = false;
+
     /**
      * @param array<int, int> $quantities items it covers, by order line position
      */
@@ -213,6 +217,20 @@ class Refund
         return $this->reason;
     }
 
+    /**
+     * The customer was erased: what staff wrote as the reason, and what the provider answered, may name them. The
+     * provider must be asked for an open refund in the same words each time, so that one keeps its reason until it
+     * settles.
+     */
+    public function forgetWords(): void
+    {
+        $this->error = null;
+        $this->reasonGoes = $this->isOpen();
+        if (!$this->reasonGoes) {
+            $this->reason = '';
+        }
+    }
+
     public function status(): RefundStatus
     {
         return $this->status;
@@ -266,7 +284,7 @@ class Refund
         $this->status = RefundStatus::Done;
         $this->providerReference = $reference ?? $this->providerReference;
         $this->error = null;
-        $this->settledAt = $at;
+        $this->settledOn($at);
 
         return true;
     }
@@ -316,9 +334,18 @@ class Refund
         }
         $this->status = RefundStatus::Failed;
         $this->error = $error;
-        $this->settledAt = $at;
+        $this->settledOn($at);
 
         return true;
+    }
+
+    private function settledOn(\DateTimeImmutable $at): void
+    {
+        $this->settledAt = $at;
+        if ($this->reasonGoes) {
+            $this->reason = '';
+            $this->reasonGoes = false;
+        }
     }
 
     /** For a refund made at the provider: its id there. */

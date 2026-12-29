@@ -54,7 +54,7 @@ final class RefundsTest extends TestCase
         $placed = $this->shop->orders->order($order);
         self::assertSame(['processing', '8', 1], [$placed->status, $placed->refundedTotal, $placed->lines[0]->refundedQuantity]);
         self::assertSame(8, $this->available(), 'the refunded lamp is back in stock');
-        self::assertStringContainsString('Refunded 8 EUR through PayPal (refund REFUND-1). The items went back in stock. Arrived broken.', $placed->notes[\count($placed->notes) - 1]->text);
+        self::assertSame(['Arrived broken.', 'Refunded 8 EUR through PayPal (refund REFUND-1). The items went back in stock.'], \array_slice(array_column($placed->notes, 'text'), -2));
         self::assertStringContainsString('We refunded part of your order', $this->lastMail());
 
         $this->shop->refunds->refund($order, new MakeRefund('16', [new RefundLine(0, 2)]), 7);
@@ -421,7 +421,7 @@ final class RefundsTest extends TestCase
         $view = $this->shop->refunds->refund($placed->number, new MakeRefund('3', reason: 'Goodwill.'), 7);
 
         self::assertSame(['manual', 'done', '5'], [$view->refunds[0]->method, $view->refunds[0]->status, $view->refundable]);
-        self::assertStringContainsString('Refunded 3 EUR outside the shop. Goodwill.', $this->shop->orders->order($placed->number)->notes[\count($this->shop->orders->order($placed->number)->notes) - 1]->text);
+        self::assertSame(['Goodwill.', 'Refunded 3 EUR outside the shop.'], \array_slice(array_column($this->shop->orders->order($placed->number)->notes, 'text'), -2));
     }
 
     private function paidWithPayPal(int $quantity): int

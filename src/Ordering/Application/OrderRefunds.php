@@ -15,7 +15,6 @@ use OrillaCart\Ordering\Application\Dto\TaxLineView;
 use OrillaCart\Ordering\Domain\Event\OrderChanged;
 use OrillaCart\Ordering\Domain\Event\OrderRefunded;
 use OrillaCart\Ordering\Domain\Event\OrderStatusChanged;
-use OrillaCart\Ordering\Domain\NoteAuthor;
 use OrillaCart\Ordering\Domain\Order;
 use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Ordering\Domain\OrderRefund;
@@ -80,9 +79,9 @@ final readonly class OrderRefunds
             $text .= ' The items went back in stock.';
         }
         $now = $this->clock->now();
-        $order->addNote(trim($command->reason) === '' ? $text : $text . ' ' . trim($command->reason), $userId === null ? NoteAuthor::System : NoteAuthor::Shop, false, $now, $userId);
+        $order->record($text, $now, $userId, $command->reason);
         if ($order->status() !== $previous) {
-            $order->addNote(\sprintf('Status changed from %s to %s.', strtolower($previous->label()), strtolower($order->status()->label())), NoteAuthor::System, false, $now);
+            $order->record(\sprintf('Status changed from %s to %s.', strtolower($previous->label()), strtolower($order->status()->label())), $now);
         }
         $this->orders->save($order);
         $full = $order->status() === OrderStatus::Refunded;
@@ -109,7 +108,7 @@ final readonly class OrderRefunds
                 $quantities[$line->line] = ($quantities[$line->line] ?? 0) + $line->quantity;
             }
             $this->changes->giveBack($order->restock($quantities), new StockNote(StockReason::Return, $order->id(), $userId));
-            $order->addNote(\sprintf('%d items came back and went back in stock.', array_sum($quantities)), $userId === null ? NoteAuthor::System : NoteAuthor::Shop, false, $this->clock->now(), $userId);
+            $order->record(\sprintf('%d items came back and went back in stock.', array_sum($quantities)), $this->clock->now(), $userId);
             $this->orders->save($order);
             $this->events->dispatch(new OrderChanged($order->id()));
 

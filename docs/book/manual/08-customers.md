@@ -124,7 +124,8 @@ An erasure also empties the extensions' run log, recordings and caches, whomever
 their words name the person.
 
 Orders are anonymised, not deleted. The shop must keep its books, so the order stays with its amounts and its
-invoice number, and the person disappears from it.
+invoice number, and the person disappears from it. Whatever anybody wrote on it goes too: your staff's notes, and the
+reasons typed for a refund or a price change. The history still says what the shop did, such as *Refunded 10 EUR*.
 
 For a single order, **More › Erase the customer's details** on the order's screen does the same for that one.
 

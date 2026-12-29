@@ -87,7 +87,7 @@ final readonly class GiftCardSales
             }
         }
         if ($unsent === []) {
-            $this->orders->note($orderId, \sprintf('%d gift card(s) made and sent to %s.', \count($made), $order->email), false);
+            $this->orders->note($orderId, \sprintf('%d gift card(s) made and sent to the customer.', \count($made)));
         } else {
             // Only the code's hash is kept: a card whose email did not go is one nobody can spend yet.
             $this->orders->needsAttention($orderId, \sprintf('%d gift card(s) made, but the email of %s to %s did not go (the gift card email is off, or the mail failed): give each a new code on the Gift cards screen to send it.', \count($made), implode(', ', $unsent), $order->email));
@@ -176,6 +176,6 @@ final readonly class GiftCardSales
 
             return $spent;
         });
-        $this->orders->note($orderId, \sprintf('%d gift card(s) bought with the order pay no more, as it was refunded.', min($count, \count($cards))) . ($spent === [] ? '' : ' ' . implode('; ', $spent) . \sprintf(' %s: settle that with the customer.', $order->currency)), false);
+        $this->orders->note($orderId, \sprintf('%d gift card(s) bought with the order pay no more, as it was refunded.', min($count, \count($cards))) . ($spent === [] ? '' : ' ' . implode('; ', $spent) . \sprintf(' %s: settle that with the customer.', $order->currency)));
     }
 }

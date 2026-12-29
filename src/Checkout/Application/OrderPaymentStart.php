@@ -10,6 +10,7 @@ use OrillaCart\Checkout\Application\Dto\CheckedOrder;
 use OrillaCart\Checkout\Application\Dto\PlacedOrderView;
 use OrillaCart\Checkout\Application\Dto\PlaceOrder;
 use OrillaCart\Checkout\Domain\CheckoutRuleViolation;
+use OrillaCart\Ordering\Application\Dto\AddOrderNote;
 use OrillaCart\Ordering\Application\Dto\OrderView;
 use OrillaCart\Ordering\Application\OrderLinks;
 use OrillaCart\Ordering\Application\OrderPayments;
@@ -49,10 +50,10 @@ final readonly class OrderPaymentStart
     public function start(OrderView $order, CheckedOrder $checked, PlaceOrder $command, array $notes, bool $acceptedTerms, \Closure $ordered): PlacedOrderView
     {
         foreach ([...$notes, ...$checked->addressNotes] as $failure) {
-            $this->orders->note($order->number, $failure, false);
+            $this->orders->addNote($order->number, new AddOrderNote($failure), null);
         }
         if ($acceptedTerms) {
-            $this->orders->note($order->number, 'The customer accepted the terms of sale.', false);
+            $this->orders->note($order->number, 'The customer accepted the terms of sale.');
         }
         $mismatch = $this->vatNumbers->nameMismatch($checked->reverse, trim($command->billing->firstName . ' ' . $command->billing->lastName), $command->email);
         if ($mismatch !== null) {

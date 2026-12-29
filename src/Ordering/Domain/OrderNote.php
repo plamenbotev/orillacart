@@ -43,6 +43,12 @@ class OrderNote
         /** Who of the shop wrote it: a WordPress user id. */
         #[ORM\Column(nullable: true)]
         private ?int $userId = null,
+        /**
+         * A sentence of the shop's own, naming nobody. Any other note is somebody's words, and goes when the
+         * customer is erased (design 95).
+         */
+        #[ORM\Column(options: ['default' => false])]
+        private bool $kept = false,
     ) {
         $text = trim($text);
         if ($text === '' || mb_strlen($text) > self::MAX_LENGTH) {
@@ -51,14 +57,10 @@ class OrderNote
         $this->text = $text;
     }
 
-    /**
-     * Takes the person's details out of the note, as erasing them asks: their email, names, phone and street.
-     *
-     * @param list<string> $personal
-     */
-    public function redact(array $personal): void
+    /** Whether it stays when the customer is erased from the order. */
+    public function isKept(): bool
     {
-        $this->text = str_ireplace($personal, '[erased]', $this->text);
+        return $this->kept;
     }
 
     public function id(): int

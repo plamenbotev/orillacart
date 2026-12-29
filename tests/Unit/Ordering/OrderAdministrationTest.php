@@ -62,8 +62,8 @@ final class OrderAdministrationTest extends TestCase
         self::assertSame(['completed'], $view->nextStatuses, 'refunding is a refund, not a status');
 
         $notes = $this->shop->orders->order($order->number)->notes;
-        self::assertSame(['system', 'system', 'shop', 'shop'], array_column($notes, 'author'));
-        self::assertSame('Status changed from on hold to processing. Money arrived.', $notes[2]->text);
+        self::assertSame(['system', 'system', 'shop', 'shop', 'shop'], array_column($notes, 'author'));
+        self::assertSame(['Money arrived.', 'Status changed from on hold to processing.'], [$notes[2]->text, $notes[3]->text], 'what was typed is a line of its own');
         self::assertNotNull($this->shop->orderRecords->orders[$order->number]->paidAt());
     }
 

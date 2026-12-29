@@ -14,7 +14,6 @@ use OrillaCart\Ordering\Application\Dto\OrderView;
 use OrillaCart\Ordering\Domain\Event\OrderChanged;
 use OrillaCart\Ordering\Domain\Event\OrderMarkingPaid;
 use OrillaCart\Ordering\Domain\Event\OrderNeedsAttention;
-use OrillaCart\Ordering\Domain\NoteAuthor;
 use OrillaCart\Ordering\Domain\Order;
 use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Ordering\Domain\OrderRepository;
@@ -90,7 +89,7 @@ final readonly class OrderPayments
                 $text = $again
                     ? \sprintf('Another payment came for this order, which was already paid (transaction %s): check whether to give one back.', $transactionId)
                     : \sprintf('The payment came for this order, which was already marked paid. %s', trim($note));
-                $order->addNote(trim($text), NoteAuthor::System, false, $this->clock->now());
+                $order->record(trim($text), $this->clock->now());
                 if ($again) {
                     // Paid twice, as by an earlier payment the customer left open and finished after paying again.
                     $order->needsAttention($text, $this->clock->now());
@@ -117,7 +116,10 @@ final readonly class OrderPayments
             $marking = new OrderMarkingPaid($order->id());
             $this->events->dispatch($marking);
             $order->markPaid($marking->transactionId ?? $order->transactionId(), $this->clock->now());
-            $order->status() === $previous ? $this->paidWhileFulfilled($order, $note, $userId) : $this->changes->changed($order, $previous, [], $note, $userId);
+            if (trim($note) !== '') {
+                $order->addNote($note, false, $this->clock->now(), $userId);
+            }
+            $order->status() === $previous ? $this->paidWhileFulfilled($order, '', $userId) : $this->changes->changed($order, $previous, [], '', $userId);
 
             return $this->changes->view($order, true);
         });
@@ -137,9 +139,9 @@ final readonly class OrderPayments
     private function paidWhileFulfilled(Order $order, string $note, ?int $userId): void
     {
         if ($order->grantDownloads(static fn(): string => bin2hex(random_bytes(32)), $this->clock->now())) {
-            $order->addNote('The downloads were granted.', NoteAuthor::System, false, $this->clock->now());
+            $order->record('The downloads were granted.', $this->clock->now());
         }
-        $order->addNote(trim('Paid. ' . trim($note)), $userId === null ? NoteAuthor::System : NoteAuthor::Shop, false, $this->clock->now(), $userId);
+        $order->record(trim('Paid. ' . trim($note)), $this->clock->now(), $userId);
         $this->orders->save($order);
         $this->events->dispatch(new OrderChanged($order->id()));
     }
@@ -218,7 +220,7 @@ final readonly class OrderPayments
             if ($order->status() !== $previous) {
                 $this->changes->changed($order, $previous, [], $text);
             } else {
-                $order->addNote($text, NoteAuthor::System, false, $this->clock->now());
+                $order->record($text, $this->clock->now());
                 $this->orders->save($order);
                 $this->events->dispatch(new OrderChanged($order->id()));
             }
@@ -240,7 +242,7 @@ final readonly class OrderPayments
             if ($order->giftCardsFellShort($short, $reason, $this->clock->now())->isZero()) {
                 return;
             }
-            $order->addNote($reason, NoteAuthor::System, false, $this->clock->now());
+            $order->record($reason, $this->clock->now());
             $this->orders->save($order);
             $this->events->dispatch(new OrderNeedsAttention($order->id(), $reason));
         });

@@ -250,7 +250,7 @@ final readonly class Returns
             }
             $when = $declaredAt->format('Y-m-d H:i T');
             if ($theirs) {
-                $this->orders->note($number, \sprintf('The customer confirmed by email that the withdrawal of %s is theirs.', $when), false);
+                $this->orders->note($number, \sprintf('The customer confirmed by email that the withdrawal of %s is theirs.', $when));
             } else {
                 $this->orders->needsAttention($number, \sprintf('The customer says they did not send the withdrawal of %s. Ask them before you act on it.', $when));
             }
@@ -332,7 +332,7 @@ final readonly class Returns
         return $this->changing($id, function (ItemReturn $return, OrderView $order) use ($userId): void {
             $return->receive($this->clock->now());
             $this->announced($return);
-            $this->orders->addNote($order->number, new AddOrderNote(\sprintf('The returned %s came back.', self::listed($order, $return->items()))), $userId);
+            $this->orders->note($order->number, \sprintf('The returned %s came back.', self::listed($order, $return->items())), $userId);
         });
     }
 
@@ -466,7 +466,7 @@ final readonly class Returns
                 } elseif ($refund === null || $refund->status === 'failed') {
                     $return->refundFailed();
                     $this->returns->save($return);
-                    $this->orders->addNote($orderId, new AddOrderNote(\sprintf('The refund of return %d did not go through%s: refund it again.', $return->id(), $refund?->error === null ? '' : ' (' . $refund->error . ')')), null);
+                    $this->orders->note($orderId, \sprintf('The refund of return %d did not go through: refund it again.', $return->id()), words: $refund->error ?? '');
                 }
             }
         });

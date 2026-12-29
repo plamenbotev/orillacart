@@ -190,7 +190,7 @@ final readonly class GiftCardService implements StoreCredit
         $this->cards->save($card);
         $this->cards->add(GiftCardEntry::opening($card, $note, $now, $refund->orderId, $refund->userId));
 
-        return new StoreCreditGiven(\sprintf('as gift card ····%s, sent to %s', $card->codeEnd(), $refund->email), fn(): bool => $this->send($card, $code, $refund->locale));
+        return new StoreCreditGiven(\sprintf('as gift card ····%s, sent to the customer', $card->codeEnd()), fn(): bool => $this->send($card, $code, $refund->locale));
     }
 
     /**

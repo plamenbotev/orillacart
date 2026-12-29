@@ -190,6 +190,7 @@ use OrillaCart\Payment\Domain\Event\PaymentFailed;
 use OrillaCart\Payment\Domain\Event\PaymentHeld;
 use OrillaCart\Payment\Domain\Event\PaymentInQuestion;
 use OrillaCart\Payment\Infrastructure\Events\FlagOrdersInQuestion;
+use OrillaCart\Payment\Infrastructure\Events\ForgetErasedRefunds;
 use OrillaCart\Payment\Infrastructure\Events\OrdersWithPayments;
 use OrillaCart\Payment\Infrastructure\Events\SettleOrdersByPayment;
 use OrillaCart\Platform\I18n\GettextTranslations;
@@ -718,6 +719,7 @@ final class TestShop
         $forgetRecipients = new ForgetErasedRecipients($this->giftCards);
         $this->events->addListener(PersonErased::class, $forgetRecipients->personErased(...));
         $this->events->addListener(OrderAnonymised::class, $forgetRecipients->anonymised(...));
+        $this->events->addListener(OrderAnonymised::class, new ForgetErasedRefunds($this->refundRecords, $this->transactions)->anonymised(...));
         $this->events->addListener(OrderAnonymised::class, new ForgetErasedRedemptions($this->redemptions)->anonymised(...));
         $this->coupons = new CouponService($this->couponRecords, $this->productTranslations, $this->contentTranslations, $this->transactions, $this->translationPackages, $this->content, new SofiaCalendar());
         $this->packageSources->append(new CouponPackages($this->couponRecords));

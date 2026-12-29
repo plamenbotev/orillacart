@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Unit\Customers;
 use OrillaCart\Cart\Application\Dto\AddToCart;
 use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
+use OrillaCart\Checkout\Application\Dto\AdjustOrderPrice;
 use OrillaCart\Checkout\Application\Dto\PlacedOrderView;
 use OrillaCart\Checkout\Application\Dto\PlaceOrder;
 use OrillaCart\Customers\Application\Dto\SaveCustomerGroup;
@@ -16,6 +17,8 @@ use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\GiftCards\Application\Dto\AdjustBalance;
 use OrillaCart\GiftCards\Application\Dto\IssueGiftCard;
 use OrillaCart\Ordering\Application\Dto\AddOrderNote;
+use OrillaCart\Ordering\Application\Dto\ChangeOrderStatus;
+use OrillaCart\Payment\Application\Dto\MakeRefund;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use PHPUnit\Framework\TestCase;
@@ -115,18 +118,51 @@ final class PersonalDataTest extends TestCase
         self::assertSame(['removed' => false, 'retained' => false, 'messages' => [], 'done' => true], $this->shop->personalData->erase('ada@example.com', 1), 'nothing is left to erase');
     }
 
-    public function testErasingTakesThePersonOutOfTheOrdersNotesAndForgetsTheirWishlist(): void
+    public function testErasingForgetsTheirWishlist(): void
     {
         $ada = $this->shop->accounts->add('ada@example.com', 'Ada');
-        $ordered = $this->place(new CartOwner(null, $ada));
-        $this->shop->orders->addNote($ordered->number, new AddOrderNote('Called Ada Lovelace on +359 2 000 0000; the parcel goes to 1 Vitosha Blvd, a copy to ada@example.com.'), 7);
         $this->shop->accounts->saveWishlist($ada, [20]);
 
         $this->shop->personalData->erase('ada@example.com', 1);
 
-        $notes = implode(' ', array_map(static fn($note): string => $note->text, $this->shop->orders->order($ordered->number)->notes));
-        self::assertStringContainsString('Called [erased] on [erased]; the parcel goes to [erased], a copy to [erased].', $notes);
         self::assertSame([], $this->shop->accounts->wishlist($ada));
+    }
+
+    /**
+     * What anybody wrote on an order goes, whoever it names and however it is spelt; what the shop noted of its own
+     * work stays (design 95).
+     */
+    public function testErasingDeletesWhatAnybodyWroteOnTheOrderAndKeepsWhatTheShopDid(): void
+    {
+        $number = $this->place(new CartOwner(null))->number;
+        $wrote = 'Mrs. L0velace, the lady on the hill';
+        $this->shop->orders->addNote($number, new AddOrderNote($wrote . ': staff'), 7);
+        $this->shop->orders->addNote($number, new AddOrderNote($wrote . ': to the customer', true), 7);
+        $this->shop->orders->addNote($number, new AddOrderNote($wrote . ': an add-on'), null);
+        $this->shop->editing->adjust($number, new AdjustOrderPrice('2', 'Gift wrap', reason: $wrote . ': price'), 7);
+        $this->shop->orders->needsAttention($number, $wrote . ': attention');
+        $this->shop->orders->attended($number, 7);
+        $this->shop->orderPayments->markPaidByShop($number, $wrote . ': paid', 7);
+        $this->shop->refunds->refund($number, new MakeRefund('3', reason: $wrote . ': refund'), 7);
+        $this->shop->orders->changeStatus($number, new ChangeOrderStatus('completed', $wrote . ': status'), 7);
+        $this->shop->orders->needsAttention($number, $wrote . ': still waiting');
+        $before = $this->shop->orders->order($number);
+        self::assertCount(10, array_filter($before->notes, static fn($note): bool => str_contains($note->text, $wrote)));
+
+        $this->shop->personalData->erase('ada@example.com', 1);
+
+        $order = $this->shop->orders->order($number);
+        $texts = array_column($order->notes, 'text');
+        self::assertSame([
+            ...array_values(array_filter(array_column($before->notes, 'text'), static fn(string $text): bool => !str_contains($text, $wrote))),
+            'The customer\'s details were erased, as a privacy request asked.',
+        ], $texts);
+        foreach (['Gift wrap: 2 EUR on the whole order.', 'Marked as handled.', 'Refunded 3 EUR outside the shop.', 'Status changed from processing to completed.'] as $kept) {
+            self::assertContains($kept, $texts);
+        }
+        self::assertStringNotContainsString($wrote, (string) json_encode([$order, $this->shop->refunds->forOrder($number)], \JSON_THROW_ON_ERROR));
+        self::assertNotNull($order->attention, 'it still waits for the shop');
+        self::assertSame(['3', '10'], [$order->refundedTotal, $order->total]);
     }
 
     public function testAGiftCardMadeOutToThePersonIsInTheirExport(): void

@@ -44,7 +44,7 @@ opens the same way.
 
 Most orders walk this path without you touching the status: paying moves them to *Processing*, a shipment to
 *Shipped*. **Change status** is for the steps that only you know about, and it offers only the moves that make
-sense from where the order stands. You may add a **Note for the history**.
+sense from where the order stands. You may add a **Note for the history**: it shows as a line of its own.
 
 ## One order
 
@@ -189,7 +189,9 @@ with an example.
 ## A person's data
 
 **More › Erase the customer's details** removes the personal details from one order and keeps the order
-itself, which the books need. Chapter 8 covers a customer's right to be forgotten as a whole.
+itself, which the books need. In its history, what the shop did stays: the amounts, the states, the shipments. What
+anybody wrote is deleted, whether it names the person or not: your notes, and the reasons you typed for a refund or a
+price change. Chapter 8 covers a customer's right to be forgotten as a whole.
 
 ## Test orders
 

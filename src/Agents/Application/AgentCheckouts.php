@@ -28,6 +28,7 @@ use OrillaCart\Checkout\Application\Dto\ShippingChoiceView;
 use OrillaCart\Customers\Application\CustomerService;
 use OrillaCart\Customers\Domain\CustomerNotFound;
 use OrillaCart\Forms\Application\Dto\AskedField;
+use OrillaCart\Ordering\Application\Dto\AddOrderNote;
 use OrillaCart\Ordering\Application\OrderLinks;
 use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Domain\OrderNotFound;
@@ -566,7 +567,7 @@ final readonly class AgentCheckouts
                 $this->orders->cameFrom($orderId, OrderSource::AGENT, $platform);
                 if ($session->attribution() !== []) {
                     // What the agent says brought the buyer (PLAN 1016), as it sent it: the shop's to read, not proven.
-                    $this->orders->note($orderId, 'The agent says what brought the buyer: ' . implode(', ', array_map(static fn(string $name, string $value): string => $name . '=' . $value, array_keys($session->attribution()), $session->attribution())) . '.', false);
+                    $this->orders->addNote($orderId, new AddOrderNote('The agent says what brought the buyer: ' . implode(', ', array_map(static fn(string $name, string $value): string => $name . '=' . $value, array_keys($session->attribution()), $session->attribution())) . '.'), null);
                 }
             } catch (\InvalidArgumentException|OrderNotFound) {
                 // A host not written as a name (an address in brackets), or no such order to write it on: the sale

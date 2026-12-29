@@ -11,10 +11,15 @@ use OrillaCart\Shared\Domain\Money;
  * A change to a line's price after its unit price, as the order keeps it: what made it (a coupon's code, an
  * add-on, the shop manager), why, and when. An order-wide one is kept on each line as its share.
  */
-#[ORM\Entity(readOnly: true)]
+#[ORM\Entity]
 #[ORM\Table(name: 'order_adjustments')]
 class OrderAdjustment
 {
+    /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer', options: ['default' => 1])]
+    private int $version = 1;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -58,6 +63,11 @@ class OrderAdjustment
         $this->freeShipping = $adjustment->freeShipping;
         $this->reason = $adjustment->reason === null ? null : mb_substr($adjustment->reason, 0, 200);
         $this->change = $adjustment->change;
+    }
+
+    public function forgetReason(): void
+    {
+        $this->reason = null;
     }
 
     public function id(): ?int

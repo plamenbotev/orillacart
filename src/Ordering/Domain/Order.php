@@ -1009,12 +1009,36 @@ class Order
         return array_values($this->notes->toArray());
     }
 
-    public function addNote(string $text, NoteAuthor $author, bool $forCustomer, \DateTimeImmutable $at, ?int $userId = null): OrderNote
+    /**
+     * Notes what somebody wrote or answered: staff, an add-on, a courier. It goes when the customer is erased.
+     */
+    public function addNote(string $text, bool $forCustomer, \DateTimeImmutable $at, ?int $userId = null): OrderNote
     {
-        $note = new OrderNote($this, $text, $author, $forCustomer, $at, $userId);
+        $note = new OrderNote($this, $text, self::noteAuthor($userId), $forCustomer, $at, $userId);
         $this->notes->add($note);
 
         return $note;
+    }
+
+    /**
+     * Notes what the shop did, in a sentence of its own that names nobody: it stays when the customer is erased.
+     *
+     * @param string $words what somebody wrote with it (a reason, a remark, a provider's answer): a note before it
+     */
+    public function record(string $sentence, \DateTimeImmutable $at, ?int $userId = null, string $words = '', bool $forCustomer = false): OrderNote
+    {
+        if (trim($words) !== '') {
+            $this->addNote($words, false, $at, $userId);
+        }
+        $note = new OrderNote($this, $sentence, self::noteAuthor($userId), $forCustomer, $at, $userId, true);
+        $this->notes->add($note);
+
+        return $note;
+    }
+
+    private static function noteAuthor(?int $userId): NoteAuthor
+    {
+        return $userId === null ? NoteAuthor::System : NoteAuthor::Shop;
     }
 
     /**
@@ -1595,7 +1619,8 @@ class Order
 
     /**
      * Erases the customer from the order, as a privacy request asks: name, email, phone, street, city, postcode,
-     * their note, their answers to checkout questions and the account it belongs to. What the books must keep
+     * their note, their answers to checkout questions, the account it belongs to and what anybody
+     * wrote on it: notes, and the reasons of price changes. What the books must keep
      * stays: the items, amounts, taxes, the country and a business's VAT number. The downloads go: there is
      * nobody to give them to.
      *
@@ -1606,15 +1631,12 @@ class Order
         if ($this->anonymisedAt !== null) {
             return false;
         }
-        // The notes go before the details do: "sent to ada@example.com" keeps nobody's email.
-        $personal = [$this->email];
-        foreach ([$this->billing, $this->shippingAddress] as $address) {
-            array_push($personal, trim($address->firstName() . ' ' . $address->lastName()), $address->lastName(), $address->phone(), $address->street());
+        foreach ($this->notes->filter(static fn(OrderNote $note): bool => !$note->isKept()) as $note) {
+            $this->notes->removeElement($note);
         }
-        $personal = array_values(array_unique(array_filter($personal, static fn(string $part): bool => mb_strlen(trim($part)) >= 3)));
-        usort($personal, static fn(string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
-        foreach ($this->notes as $note) {
-            $note->redact($personal);
+        if ($this->attention !== null) {
+            // Still the shop's to look at; the reasons may quote the customer.
+            $this->attention = 'It waited for the shop when the customer\'s details were erased: look at its payments and returns.';
         }
         $this->email = 'anonymised@invalid';
         $this->emailKey = '';
@@ -1626,7 +1648,7 @@ class Order
         $this->fields = [];
         unset($this->shopWords['fields']);
         foreach ($this->lines as $line) {
-            $line->forgetPersonalisation();
+            $line->forgetWords();
         }
         $this->grants->clear();
         $this->anonymisedAt = $at;

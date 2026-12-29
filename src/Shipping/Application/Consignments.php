@@ -16,7 +16,6 @@ use OrillaCart\Extension\Shipping\ShipmentRequest;
 use OrillaCart\Extension\Shipping\ShippingMethod;
 use OrillaCart\Extension\Shipping\Tracking;
 use OrillaCart\Extension\Shipping\TracksShipments;
-use OrillaCart\Ordering\Application\Dto\AddOrderNote;
 use OrillaCart\Ordering\Application\Dto\ChangeOrderStatus;
 use OrillaCart\Ordering\Application\Dto\OrderLineView;
 use OrillaCart\Ordering\Application\Dto\OrderView;
@@ -123,7 +122,7 @@ final readonly class Consignments
     {
         $order = $this->collected($orderId);
         $this->transactions->run(function () use ($orderId, $order, $userId): void {
-            $this->orders->addNote($orderId, new AddOrderNote(\sprintf('Ready to collect at %s.', $order->pickupPoint ?? '')), $userId);
+            $this->orders->note($orderId, \sprintf('Ready to collect at %s.', $order->pickupPoint ?? ''), $userId);
             $this->events->dispatch(new OrderReadyForPickup($orderId));
         });
     }
@@ -137,7 +136,7 @@ final readonly class Consignments
     public function pickedUp(int $orderId, ?int $userId): void
     {
         $order = $this->collected($orderId);
-        $this->orders->changeStatus($orderId, new ChangeOrderStatus('completed', note: \sprintf('Collected at %s.', $order->pickupPoint ?? '')), $userId);
+        $this->orders->changeStatus($orderId, new ChangeOrderStatus('completed'), $userId, \sprintf('Collected at %s.', $order->pickupPoint ?? ''));
     }
 
     /**
@@ -149,14 +148,14 @@ final readonly class Consignments
     {
         $arrived = \sprintf($consignment->isSentByShop() ? 'Shipment %s arrived.' : 'The courier delivered shipment %s.', $consignment->number());
         if ($order->paidAt !== null || ($this->payments->collectsOnDelivery($order->paymentGateway) && $this->orders->paidOnWordRefusal($order->number, null) === null)) {
-            $this->orders->changeStatus($order->number, new ChangeOrderStatus('completed', note: $arrived), null);
+            $this->orders->changeStatus($order->number, new ChangeOrderStatus('completed'), null, $arrived);
 
             return;
         }
         if ($order->status === 'processing') {
-            $this->orders->changeStatus($order->number, new ChangeOrderStatus('shipped', note: $arrived), null);
+            $this->orders->changeStatus($order->number, new ChangeOrderStatus('shipped'), null, $arrived);
         }
-        $this->orders->addNote($order->number, new AddOrderNote($arrived . ' The order is not paid yet, so it stays shipped: mark it paid, or complete it, when the money comes.'), null);
+        $this->orders->note($order->number, $arrived . ' The order is not paid yet, so it stays shipped: mark it paid, or complete it, when the money comes.');
     }
 
     private function collected(int $orderId): OrderView
@@ -213,7 +212,7 @@ final readonly class Consignments
             $reserved->booked($booked->number, $booked->trackingUrl, $parcels, $this->clock->now());
             $this->consignments->save($reserved);
             $order = $this->orders->order($reserved->orderId());
-            $this->orders->addNote($reserved->orderId(), new AddOrderNote(\sprintf('Shipment %s booked with %s%s.', $booked->number, $reserved->carrier(), self::partly($order, $reserved->items()))), $userId);
+            $this->orders->note($reserved->orderId(), \sprintf('Shipment %s booked with %s%s.', $booked->number, $reserved->carrier(), self::partly($order, $reserved->items())), $userId);
             $this->events->dispatch(new ConsignmentBooked($reserved->orderId(), $reserved->id(), $reserved->carrier(), $reserved->number()));
 
             return ConsignmentView::fromConsignment($reserved, self::names($order));
@@ -229,7 +228,7 @@ final readonly class Consignments
         $this->transactions->run(function () use ($reserved, $userId): void {
             $reserved->unanswered($this->clock->now());
             $this->consignments->save($reserved);
-            $this->orders->addNote($reserved->orderId(), new AddOrderNote(\sprintf('%s was asked to book a shipment and did not answer whether it did. Check with the courier before booking these items again: if it booked them, use its shipment; if not, cancel the unanswered shipment to let them go.', $reserved->carrier())), $userId);
+            $this->orders->note($reserved->orderId(), \sprintf('%s was asked to book a shipment and did not answer whether it did. Check with the courier before booking these items again: if it booked them, use its shipment; if not, cancel the unanswered shipment to let them go.', $reserved->carrier()), $userId);
         });
         if (!$e instanceof ProviderUnavailable) {
             return $this->broken('booking', $e);
@@ -315,7 +314,7 @@ final readonly class Consignments
         $parcels = array_map(static fn(SaveParcel $parcel): ParcelTracking => new ParcelTracking($parcel->number, $parcel->trackingUrl), $command->parcels);
         $consignment = Consignment::sent($orderId, $command->carrier, $parcels, $this->clock->now(), $items);
         $this->consignments->save($consignment);
-        $this->orders->addNote($orderId, new AddOrderNote(\sprintf('Shipment %s sent with %s%s.', $consignment->number(), $consignment->carrier(), self::partly($order, $items))), $userId);
+        $this->orders->note($orderId, \sprintf('Shipment %s sent with %s%s.', $consignment->number(), $consignment->carrier(), self::partly($order, $items)), $userId);
         $this->events->dispatch(new ConsignmentBooked($orderId, $consignment->id(), $consignment->carrier(), $consignment->number()));
         $this->orderFollows($consignment, ConsignmentStatus::OnTheWay);
 
@@ -336,7 +335,7 @@ final readonly class Consignments
             $status = ConsignmentStatus::from($command->status);
             $consignment->arrived($status, $this->clock->now());
             $this->consignments->save($consignment);
-            $this->orders->addNote($consignment->orderId(), new AddOrderNote(\sprintf($status === ConsignmentStatus::Delivered ? 'Shipment %s arrived.' : 'Shipment %s came back.', $consignment->number())), $userId);
+            $this->orders->note($consignment->orderId(), \sprintf($status === ConsignmentStatus::Delivered ? 'Shipment %s arrived.' : 'Shipment %s came back.', $consignment->number()), $userId);
             $this->orderFollows($consignment, $status);
 
             return $consignment;
@@ -415,9 +414,9 @@ final readonly class Consignments
         $this->transactions->run(function () use ($consignment, $userId, $unanswered): void {
             $consignment->cancel($this->clock->now());
             $this->consignments->save($consignment);
-            $this->orders->addNote($consignment->orderId(), new AddOrderNote($unanswered
+            $this->orders->note($consignment->orderId(), $unanswered
                 ? \sprintf('A shipment with %s whose booking the courier never answered was let go: check with the courier that nothing was booked.', $consignment->carrier())
-                : \sprintf('Shipment %s cancelled.', $consignment->number())), $userId);
+                : \sprintf('Shipment %s cancelled.', $consignment->number()), $userId);
         });
 
         return ConsignmentView::fromConsignment($consignment);
@@ -494,9 +493,9 @@ final readonly class Consignments
             $everything = self::left($order, $consignments) === [];
             $all = static fn(ConsignmentStatus ...$statuses): bool => $everything && array_all(array_filter($consignments, static fn(Consignment $shipment): bool => $shipment->carries()), static fn(Consignment $shipment): bool => \in_array($shipment->status(), $statuses, true));
             match (true) {
-                $status === ConsignmentStatus::OnTheWay && $order->status === 'processing' && $all(ConsignmentStatus::OnTheWay, ConsignmentStatus::Delivered) => $this->orders->changeStatus($orderId, new ChangeOrderStatus('shipped', note: \sprintf($consignment->isSentByShop() ? 'Shipment %s sent.' : 'The courier picked up shipment %s.', $consignment->number())), null),
+                $status === ConsignmentStatus::OnTheWay && $order->status === 'processing' && $all(ConsignmentStatus::OnTheWay, ConsignmentStatus::Delivered) => $this->orders->changeStatus($orderId, new ChangeOrderStatus('shipped'), null, \sprintf($consignment->isSentByShop() ? 'Shipment %s sent.' : 'The courier picked up shipment %s.', $consignment->number())),
                 $status === ConsignmentStatus::Delivered && \in_array($order->status, ['processing', 'shipped'], true) && $all(ConsignmentStatus::Delivered) => $this->delivered($order, $consignment),
-                $status === ConsignmentStatus::Returned && !$consignment->isSentByShop() => $this->orders->addNote($orderId, new AddOrderNote(\sprintf('The courier is bringing shipment %s back: %s', $consignment->number(), $consignment->tracking() === '' ? 'no reason given.' : $consignment->tracking())), null),
+                $status === ConsignmentStatus::Returned && !$consignment->isSentByShop() => $this->orders->note($orderId, \sprintf('The courier is bringing shipment %s back.', $consignment->number()), words: $consignment->tracking()),
                 default => null,
             };
         } catch (RuleViolation $e) {

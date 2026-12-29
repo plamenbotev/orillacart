@@ -220,9 +220,9 @@ final readonly class ManualOrders
             // The shop's automatic discounts count their uses as at checkout; the shop enters no codes.
             $this->discounts->redeem($order->number, $priced['discounts']->coupons, $command->customerId, $command->email);
             // With the order, all or nothing: an order taken is never left without its note and its status.
-            $this->orders->addNote($order->number, new AddOrderNote('Taken by the shop.'), $userId);
+            $this->orders->note($order->number, 'Taken by the shop.', $userId);
             foreach ($this->failures->since($failed) as $failure) {
-                $this->orders->note($order->number, $failure, false);
+                $this->orders->addNote($order->number, new AddOrderNote($failure), null);
             }
             if ($command->paid || Money::of($order->total)->isZero()) {
                 $this->payments->markPaid($order->number, null, 'Paid when the shop took the order.', told: WhoIsTold::customerIf($command->emailCustomer));

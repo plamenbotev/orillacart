@@ -356,7 +356,7 @@ final readonly class Refunds
         } catch (PaymentRuleViolation $e) {
             // Refused, unanswered (the shop can try it again from the order) or not refundable through the provider.
             $this->logger->error('Payment {payment} came for order {order} after it closed and could not be given back: {message}', ['payment' => $payment->id(), 'order' => $payment->orderId(), 'message' => $e->getMessage()]);
-            $this->orders->note($payment->orderId(), \sprintf('%s %s came after the order closed and must be given back: %s', $payment->amount()->toFixed(), $payment->currency(), $e->getMessage()), false);
+            $this->orders->note($payment->orderId(), \sprintf('%s %s came after the order closed and must be given back.', $payment->amount()->toFixed(), $payment->currency()), words: $e->getMessage());
         }
     }
 
@@ -480,7 +480,7 @@ final readonly class Refunds
     /** The order's history says a surplus payment's money went back, and that the order is as it was. */
     private function surplusNoted(Refund $refund, string $reference): void
     {
-        $this->orders->note($refund->orderId(), \sprintf('%s %s of a second payment of this order went back through %s (refund %s). The order was paid once and stays as it is.', $refund->amount()->toFixed(), $refund->currency(), $this->name((string) $refund->gateway()), $reference), false);
+        $this->orders->note($refund->orderId(), \sprintf('%s %s of a second payment of this order went back through %s (refund %s). The order was paid once and stays as it is.', $refund->amount()->toFixed(), $refund->currency(), $this->name((string) $refund->gateway()), $reference));
     }
 
     private function send(Refund $refund, Payment $payment, ?int $userId): void
@@ -578,7 +578,7 @@ final readonly class Refunds
                 return;
             }
             $this->refunds->save($refund);
-            $this->orders->note($refund->orderId(), \sprintf('A refund of %s %s was sent through %s, which sends the money later (refund %s).', $refund->amount()->toFixed(), $refund->currency(), $this->name((string) $refund->gateway()), $reference), false);
+            $this->orders->note($refund->orderId(), \sprintf('A refund of %s %s was sent through %s, which sends the money later (refund %s).', $refund->amount()->toFixed(), $refund->currency(), $this->name((string) $refund->gateway()), $reference));
         });
     }
 
@@ -683,7 +683,7 @@ final readonly class Refunds
             try {
                 if ($this->orders->order($refund->orderId())->paidAt === null) {
                     // Money that came after the order closed: it stays closed, and says so.
-                    $this->orders->note($refund->orderId(), \sprintf('%s The %s %s were given back in full through %s.', $refund->reason(), $refund->amount()->toFixed(), $refund->currency(), $this->name((string) $refund->gateway())), true);
+                    $this->orders->note($refund->orderId(), \sprintf('%s The %s %s were given back in full through %s.', $refund->reason(), $refund->amount()->toFixed(), $refund->currency(), $this->name((string) $refund->gateway())), forCustomer: true);
 
                     return;
                 }

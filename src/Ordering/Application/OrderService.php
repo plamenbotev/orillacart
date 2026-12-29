@@ -50,7 +50,6 @@ use OrillaCart\Ordering\Domain\LineDownload;
 use OrillaCart\Ordering\Domain\LineDraft;
 use OrillaCart\Ordering\Domain\LineTax;
 use OrillaCart\Ordering\Domain\LineType;
-use OrillaCart\Ordering\Domain\NoteAuthor;
 use OrillaCart\Ordering\Domain\Order;
 use OrillaCart\Ordering\Domain\OrderDraft;
 use OrillaCart\Ordering\Domain\OrderNote;
@@ -145,13 +144,13 @@ final readonly class OrderService
             $command->shopFields,
             $command->downloadsNow,
         ));
-        $order->addNote('Order placed.', NoteAuthor::System, false, $this->clock->now());
+        $order->record('Order placed.', $this->clock->now());
         if ($command->downloadsNow) {
-            $order->addNote('The customer asked for the downloads at once, and accepted that they lose the right to withdraw from a download once they start it.', NoteAuthor::System, false, $this->clock->now());
+            $order->record('The customer asked for the downloads at once, and accepted that they lose the right to withdraw from a download once they start it.', $this->clock->now());
         }
         if ($command->test) {
             $order->markAsTest();
-            $order->addNote('A test order: it is not emailed and not counted.', NoteAuthor::System, false, $this->clock->now());
+            $order->record('A test order: it is not emailed and not counted.', $this->clock->now());
         }
         if ($command->callerKey !== null) {
             $order->placedByCaller($command->callerKey);
@@ -276,7 +275,7 @@ final readonly class OrderService
         $this->transactions->run(function () use ($number, $provider, $reference): void {
             $order = $this->orders->find($number, true) ?? throw new OrderNotFound();
             $order->taxRecorded($provider, $reference);
-            $order->addNote(\sprintf('The tax service %s recorded the sale as %s.', $provider, $reference), NoteAuthor::System, false, $this->clock->now());
+            $order->record(\sprintf('The tax service %s recorded the sale as %s.', $provider, $reference), $this->clock->now());
             $this->orders->save($order);
         });
     }
@@ -424,7 +423,7 @@ final readonly class OrderService
             }
             $email = $order->email();
             if ($order->anonymise($this->clock->now())) {
-                $order->addNote('The customer\'s details were erased, as a privacy request asked.', $userId === null ? NoteAuthor::System : NoteAuthor::Shop, false, $this->clock->now(), $userId);
+                $order->record('The customer\'s details were erased, as a privacy request asked.', $this->clock->now(), $userId);
                 $this->orders->save($order);
                 $this->erasers->erasedFromOrder($order->id(), $email);
                 $this->events->dispatch(new OrderAnonymised($order->id(), $email));
@@ -466,7 +465,8 @@ final readonly class OrderService
         $this->changes->changing($id, function (Order $order) use ($reason): void {
             // Flagged already for something else: the shop still reads this in the history.
             $flagged = $order->needsAttention($reason, $this->clock->now());
-            $order->addNote($reason, NoteAuthor::System, false, $this->clock->now());
+            // It may quote the customer: what they ask, whose address an email could not reach.
+            $order->addNote($reason, false, $this->clock->now());
             $this->orders->save($order);
             if ($flagged) {
                 $this->events->dispatch(new OrderNeedsAttention($order->id(), trim($reason)));
@@ -484,7 +484,7 @@ final readonly class OrderService
         return $this->changes->changing($id, function (Order $order) use ($userId): OrderView {
             $reason = $order->attention();
             if ($order->attended()) {
-                $order->addNote(\sprintf('Marked as handled: %s', str_replace("\n", ' ', (string) $reason)), NoteAuthor::Shop, false, $this->clock->now(), $userId);
+                $order->record('Marked as handled.', $this->clock->now(), $userId, (string) $reason);
                 $this->orders->save($order);
                 $this->events->dispatch(new OrderChanged($order->id()));
             }
@@ -494,16 +494,17 @@ final readonly class OrderService
     }
 
     /**
-     * A note from the shop's own workings, for the customer to see too when they should.
+     * A note of the shop's own workings, for the customer to see too when they should: a sentence that names nobody,
+     * with what somebody else said of it apart (Order::record()).
      *
      * @throws OrderNotFound
      */
-    public function note(int $id, string $text, bool $forCustomer): void
+    public function note(int $id, string $sentence, ?int $userId = null, string $words = '', bool $forCustomer = false): void
     {
-        $this->changes->changing($id, function (Order $order) use ($text, $forCustomer): void {
-            $note = $order->addNote($text, NoteAuthor::System, $forCustomer, $this->clock->now());
+        $this->changes->changing($id, function (Order $order) use ($sentence, $userId, $words, $forCustomer): void {
+            $note = $order->record($sentence, $this->clock->now(), $userId, $words, $forCustomer);
             $this->orders->save($order);
-            $this->events->dispatch(new OrderNoteAdded($order->id(), trim($text), $forCustomer, $note->id()));
+            $this->events->dispatch(new OrderNoteAdded($order->id(), $note->text(), $forCustomer, $note->id()));
         });
     }
 
@@ -534,12 +535,14 @@ final readonly class OrderService
     /**
      * The shop moves an order along from its admin screen.
      *
+     * @param string $sentence the shop's own, of what brought it; the command's note is what somebody wrote
+     *
      * @throws OrderNotFound
      * @throws RuleViolation for a move the order's status does not allow, or a cancelling refused (OrderCancelling)
      */
-    public function changeStatus(int $id, ChangeOrderStatus $command, ?int $userId): OrderView
+    public function changeStatus(int $id, ChangeOrderStatus $command, ?int $userId, string $sentence = ''): OrderView
     {
-        return $this->changes->changing($id, function (Order $order) use ($command, $userId): OrderView {
+        return $this->changes->changing($id, function (Order $order) use ($command, $userId, $sentence): OrderView {
             $previous = $order->status();
             $to = OrderStatus::from($command->status);
             // Asked before anything changes, and only of a move the order allows.
@@ -558,7 +561,10 @@ final readonly class OrderService
                 $transactionId = $paying->transactionId;
             }
             $taken = $order->moveTo($to, $this->clock->now(), $transactionId);
-            $this->changes->changed($order, $previous, $taken, $command->note, $userId);
+            if (trim($command->note) !== '') {
+                $order->addNote($command->note, false, $this->clock->now(), $userId);
+            }
+            $this->changes->changed($order, $previous, $taken, $sentence, $userId);
 
             return $this->changes->view($order, true);
         });
@@ -578,7 +584,7 @@ final readonly class OrderService
             }
             $order->changeContact($command->email, OrderAddresses::address($command->billing), $shippingAddress);
             $order->answer($command->fields);
-            $order->addNote('The customer\'s details were changed.', NoteAuthor::System, false, $this->clock->now(), $userId);
+            $order->record('The customer\'s details were changed.', $this->clock->now(), $userId);
             $this->orders->save($order);
             $this->events->dispatch(new OrderChanged($order->id()));
 
@@ -587,12 +593,14 @@ final readonly class OrderService
     }
 
     /**
+     * A note somebody wrote: it goes when the customer is erased (design 95).
+     *
      * @throws OrderNotFound
      */
     public function addNote(int $id, AddOrderNote $command, ?int $userId): OrderView
     {
         return $this->changes->changing($id, function (Order $order) use ($command, $userId): OrderView {
-            $note = $order->addNote($command->text, NoteAuthor::Shop, $command->forCustomer, $this->clock->now(), $userId);
+            $note = $order->addNote($command->text, $command->forCustomer, $this->clock->now(), $userId);
             $this->orders->save($order);
             $this->events->dispatch(new OrderNoteAdded($order->id(), trim($command->text), $command->forCustomer, $note->id()));
 
@@ -610,10 +618,8 @@ final readonly class OrderService
         return $this->changes->changing($id, function (Order $order) use ($customerId, $userId): OrderView {
             if ($order->customerId() !== $customerId) {
                 $order->changeCustomer($customerId);
-                $order->addNote(
+                $order->record(
                     $customerId === null ? 'Made a guest order.' : \sprintf('Moved to the account of customer #%d.', $customerId),
-                    NoteAuthor::Shop,
-                    false,
                     $this->clock->now(),
                     $userId,
                 );
@@ -639,7 +645,7 @@ final readonly class OrderService
             foreach ($orders as $orderId) {
                 $this->changes->changing($orderId, function (Order $order) use ($customerId): void {
                     $order->changeCustomer(null);
-                    $order->addNote(\sprintf('Made a guest order: the account of customer #%d was deleted.', $customerId), NoteAuthor::System, false, $this->clock->now());
+                    $order->record(\sprintf('Made a guest order: the account of customer #%d was deleted.', $customerId), $this->clock->now());
                     $this->orders->save($order);
                     $this->events->dispatch(new OrderChanged($order->id()));
                 });
@@ -664,10 +670,8 @@ final readonly class OrderService
                     // The last day the buyer may download, in the shop's calendar: until the end of that day there.
                     $expires = $command->expiresAt === null ? null : ShopTime::moment($command->expiresAt . ' 23:59:59', $this->zone());
                     $grant->allow($command->remaining, $expires);
-                    $order->addNote(
+                    $order->record(
                         \sprintf('Downloads of %s: %s left, %s.', $grant->name(), $command->remaining ?? 'no limit', $command->expiresAt === null ? 'no end' : 'until ' . $command->expiresAt),
-                        NoteAuthor::Shop,
-                        false,
                         $this->clock->now(),
                         $userId,
                     );
@@ -907,7 +911,7 @@ final readonly class OrderService
             ($command->shippingAddress === null ? null : OrderAddresses::address($command->shippingAddress)),
             new ItemsPriced(Money::of($command->total), $command->pricesIncludeTax, $command->taxExemption, $command->taxProvider, $command->importScheme, $command->importNumber),
         );
-        $order->addNote(\sprintf('The items were changed; the total went from %s to %s %s.', $before, (string) $order->total(), $order->currency()), $userId === null ? NoteAuthor::System : NoteAuthor::Shop, false, $this->clock->now(), $userId);
+        $order->record(\sprintf('The items were changed; the total went from %s to %s %s.', $before, (string) $order->total(), $order->currency()), $this->clock->now(), $userId);
         $this->orders->save($order);
         $this->stock->record(self::takenOf($command->lines), new StockNote(StockReason::Sale, $order->id(), $userId));
         $this->events->dispatch(new OrderChanged($order->id()));

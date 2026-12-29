@@ -208,9 +208,15 @@ abstract class OrderLine
         return $this->personalisation ?? [];
     }
 
-    /** The answers may name people: anonymising keeps the questions and what they cost, not the answers. */
-    public function forgetPersonalisation(): void
+    /**
+     * The answers and the reasons typed for a price change may name people: anonymising keeps the questions and the
+     * amounts, not the words.
+     */
+    public function forgetWords(): void
     {
+        foreach ($this->adjustments as $adjustment) {
+            $adjustment->forgetReason();
+        }
         if ($this->personalisation !== null) {
             $this->personalisation = array_map(static fn(array $answer): array => ['answer' => '', 'value' => '', 'upload_id' => null] + $answer, $this->personalisation);
         }
