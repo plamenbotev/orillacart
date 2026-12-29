@@ -170,7 +170,7 @@ final readonly class ScriptedRegistrant
             $provider instanceof ScriptedBlockPattern => $registry->blockPattern($provider),
             $provider instanceof ScriptedEmailPart => $registry->emailPart($provider),
             $provider instanceof ScriptedMailingList => $registry->mailingList($provider),
-            default => null,
+            default => throw new \LogicException(\sprintf('Nothing registers a "%s" with the shop.', $kind)),
         };
     }
 

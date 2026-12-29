@@ -24,6 +24,7 @@ use OrillaCartExtensions\Packages\Application\Adapters\ScriptedRefundingGateway;
 use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Application\ScriptedRegistrant;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\OptionRunningExtensions;
+use OrillaCartExtensions\Scripting\Application\ExtensionDeclarations;
 use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
 
 /**
@@ -205,6 +206,32 @@ final class ScriptedProvidersTest extends RestTestCase
 
         $enabled = $this->data($this->enableExtension('scripted', ['http', 'cart:read', 'orders:read', 'customers:read', 'prices:change', 'payments:take']));
         self::assertSame(['enabled', []], [$enabled['state'], $enabled['failures']], 'a manager enables it again after mending it');
+    }
+
+    /** Written from the kinds the language has: one added later and registered nowhere fails here, not in a shop. */
+    public function testEveryKindTheShopRegistersReachesItsRegistry(): void
+    {
+        $source = 'extension "scripted" { name: "Scripted", needs: { cart: read, orders: read, customers: read, prices: change, payments: take } }' . "\non person_erased nothing\n";
+        foreach (array_keys(ExtensionDeclarations::REGISTERED) as $kind) {
+            $functions = ExtensionDeclarations::kinds()[$kind]['functions'] ?? [];
+            $source .= $kind . ' "scripted_' . $kind . '" {' . ($kind === 'email_part' ? ' about: "order";' : '') . implode('', array_map(static fn(string $name, int $given): string => ' fn ' . $name . '(' . implode(', ', \array_slice(['a', 'b', 'c'], 0, $given)) . ') { return null }', array_keys($functions), $functions)) . " }\n";
+        }
+        $this->request('PUT', '/addons/extensions/scripted/files/' . rawurlencode('main.ocs'), ['content' => $source], nonce: true);
+        $enabled = $this->enableExtension('scripted', ['cart:read', 'orders:read', 'customers:read', 'prices:change', 'payments:take']);
+        self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
+
+        $reached = [];
+        $registry = self::createStub(Registry::class);
+        // A product_block shares the names of the site_blocks, but not their method.
+        $methods = [...array_values(array_unique(ExtensionDeclarations::REGISTERED)), 'productBlock'];
+        foreach ($methods as $method) {
+            $registry->method($method)->willReturnCallback(static function () use (&$reached, $method): void {
+                $reached[] = $method;
+            });
+        }
+        $this->registrant->register($registry);
+
+        self::assertSame([], array_diff($methods, $reached));
     }
 
     /** Enabled by an older version of the shop, with a function this one does not have. */

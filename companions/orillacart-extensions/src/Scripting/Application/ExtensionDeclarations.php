@@ -73,7 +73,10 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'test' => ['name' => true, 'props' => ['example', 'http', 'now', 'settings', 'shop'], 'handler' => 0, 'handler_required' => true],
     ];
 
-    /** What the shop registers by a name every add-on shares: each kind, and the method of its registry that takes it. */
+    /**
+     * What the shop registers by a name every add-on shares: each kind, and the method of its registry whose names it
+     * is given among. Kinds of one method share their names: a product_block and a site_block are both blocks.
+     */
     public const array REGISTERED = [
         'payment_gateway' => 'paymentGateway', 'shipping_method' => 'shippingMethod', 'cart_rule' => 'cartRule',
         'order_fee' => 'orderFee', 'price_adjuster' => 'priceAdjuster', 'order_adjuster' => 'orderAdjuster',
@@ -175,7 +178,8 @@ final readonly class ExtensionDeclarations implements DeclarationRules
             array_push($findings, ...$this->declaration($declaration, null));
         }
         array_push($findings, ...self::names($program));
-        $needs = self::needed($program);
+        $extension = array_find($program->declarations, static fn(Declaration $declaration): bool => $declaration->kind === 'extension');
+        $needs = $extension === null ? [] : Compiler::declaredNeeds($extension);
         // A handler that is given an order or a customer reads them as shop.orders.find would: the manager who
         // enables the extension is told, by the permission it asks for.
         foreach ($program->declarations as $declaration) {
@@ -351,33 +355,6 @@ final readonly class ExtensionDeclarations implements DeclarationRules
 
         return ($declaration->kind === 'slot' && str_starts_with((string) $declaration->name, 'checkout_'))
             || ($beside instanceof MapLit && array_any($beside->pairs, static fn(array $pair): bool => $pair[0] instanceof Str && str_starts_with($pair[0]->value, 'checkout-')));
-    }
-
-    /**
-     * The permissions the extension asks for, as a grant names them: `orders:read`.
-     *
-     * @return list<string>
-     */
-    private static function needed(Program $program): array
-    {
-        $needs = [];
-        foreach ($program->declarations as $declaration) {
-            $map = $declaration->kind === 'extension' ? ($declaration->props['needs'] ?? null) : null;
-            foreach ($map instanceof MapLit ? $map->pairs : [] as [$key, $value]) {
-                if (!$key instanceof Str) {
-                    continue;
-                }
-                foreach ($value instanceof ListLit ? $value->items : [$value] as $item) {
-                    if ($item instanceof Spec) {
-                        $needs[] = $key->value . ':' . $item->name;
-                    } elseif ($item instanceof Str) {
-                        $needs[] = $key->value . ':' . $item->value;
-                    }
-                }
-            }
-        }
-
-        return $needs;
     }
 
     /**

@@ -2066,7 +2066,7 @@ sent from a frame stay put off (1290).
 | ✅ | 1483 | P3 | The class that collects what add-ons register repeats the same few statements in 35 methods |  |
 | ⬜ | 1484 | P3 | An extension is checked in two ways, so an author sees new problems after saving; and the server enables some extensions the screen does not. Waits for the owner: may the server refuse any extension with a problem? |  |
 | ✅ | 1485 | P3 | The steps of an order's price: who gets the odd cent is decided twice, and a fee's shop name travels apart from the fee |  |
-| ⬜ | 1486 | P3 | A step forgotten when the script language gets a new kind of declaration stays silent. It should be an error, or a failing test that names it |  |
+| ✅ | 1486 | P3 | A step forgotten when the script language gets a new kind of declaration stays silent. It should be an error, or a failing test that names it |  |
 | ⬜ | 1487 | P3 | About ten shop settings never reach the add-ons that ask to hear of changes |  |
 | ⬜ | 1488 | P3 | Refunds and addresses are made with long lists of arguments by position, where two can be swapped unseen |  |
 | ⬜ | 1489 | P3 | Finished rows of this plan move to an archive, and rows no longer carry commit hashes (agreed 2026-12-29) |  |

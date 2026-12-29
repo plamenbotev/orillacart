@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCartExtensions\Tests\Unit\Scripting;
 
 use OrillaCartExtensions\Scripting\Application\ExtensionDeclarations;
+use OrillaCartExtensions\Scripting\Application\ScriptReference;
 use OrillaCartExtensions\Scripting\Domain\Parser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -144,5 +145,33 @@ final class ExtensionDeclarationsTest extends TestCase
             OCS;
 
         self::assertSame([], array_map(strval(...), new ExtensionDeclarations()->check(Parser::parse($source . "\n"))));
+    }
+
+    /** The reference is written by hand, for whoever writes an extension: what the shop takes, it names. */
+    public function testTheReferenceNamesWhatTheShopTakes(): void
+    {
+        $missing = [];
+        foreach (ExtensionDeclarations::kinds() as $kind => $rules) {
+            $text = implode("\n", array_filter(array_keys(ScriptReference::DECLARATIONS), static fn(string $head): bool => preg_match('/(?:^|, )' . $kind . '\b/', $head) === 1));
+            foreach (array_diff($rules['props'], ['*']) as $option) {
+                if (preg_match('/\b' . $option . '\b/', $text) !== 1) {
+                    $missing[] = "{$kind}: {$option}";
+                }
+            }
+            foreach ($rules['functions'] ?? [] as $function => $given) {
+                if (preg_match('/fn ' . $function . '\(([^)]*)\)/', $text, $found) !== 1 || ($found[1] === '' ? 0 : substr_count($found[1], ',') + 1) !== $given) {
+                    $missing[] = "{$kind}: fn {$function} with {$given}";
+                }
+            }
+        }
+        foreach (ExtensionDeclarations::permissions() as $area => $levels) {
+            foreach ($levels ?? ['['] as $level) {
+                if (array_filter(array_keys(ScriptReference::PERMISSIONS), static fn(string $permission): bool => str_starts_with($permission, "{$area}: {$level}")) === []) {
+                    $missing[] = "needs {$area}: {$level}";
+                }
+            }
+        }
+
+        self::assertSame([], $missing);
     }
 }

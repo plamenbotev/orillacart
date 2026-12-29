@@ -129,7 +129,7 @@ final class Compiler
                     $this->finding($declaration, \sprintf('The extension is declared twice: once is enough (the first is at line %d)', $extension->line));
                 }
                 $extension ??= $declaration;
-                $this->needs = $this->declaredNeeds($declaration);
+                $this->needs = self::declaredNeeds($declaration);
             }
         }
         foreach ($this->rules?->check($program) ?? [] as $finding) {
@@ -177,11 +177,11 @@ final class Compiler
 
     /**
      * `extension { needs: { orders: read, customers: [read, create], http: ["api.example"] } }` → orders:read,
-     * customers:read, customers:write, http.
+     * customers:read, customers:create, http.
      *
      * @return list<string>
      */
-    private function declaredNeeds(Declaration $declaration): array
+    public static function declaredNeeds(Declaration $declaration): array
     {
         $needs = [];
         $map = $declaration->props['needs'] ?? null;

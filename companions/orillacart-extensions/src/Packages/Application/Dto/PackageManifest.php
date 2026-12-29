@@ -42,7 +42,7 @@ final readonly class PackageManifest
 
     /**
      * `needs: { orders: read, customers: [read, create], http: ["api.example"], assets: serve }` →
-     * orders:read, customers:read, customers:write, http, assets.
+     * orders:read, customers:read, customers:create, http, assets.
      *
      * @return list<string>
      */
