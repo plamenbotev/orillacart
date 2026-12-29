@@ -43,7 +43,7 @@ final readonly class CheckoutEstimates
      * an estimate for their saved address or the shop's. The billing address is the shipping one when none is
      * entered, and in the same country takes its postcode and city when it leaves them out.
      *
-     * @return array{details: CheckoutDetails, estimatedFor: ?string, shipping: ?TaxAddress, billing: ?TaxAddress} the details with the estimate's address in them, and the country estimated for
+     * @return array{details: CheckoutDetails, estimatedFor: ?string, shipping: ?TaxAddress, billing: ?TaxAddress} for an estimate, details of its address and the ways to ship and pay alone, and the country estimated for
      */
     public function addresses(CartOwner $owner, CheckoutDetails $details): array
     {

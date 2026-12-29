@@ -2068,7 +2068,7 @@ sent from a frame stay put off (1290).
 | ✅ | 1485 | P3 | The steps of an order's price: who gets the odd cent is decided twice, and a fee's shop name travels apart from the fee |  |
 | ✅ | 1486 | P3 | A step forgotten when the script language gets a new kind of declaration stays silent. It should be an error, or a failing test that names it |  |
 | ⬜ | 1487 | P3 | About ten shop settings never reach the add-ons that ask to hear of changes |  |
-| ⬜ | 1488 | P3 | Refunds and addresses are made with long lists of arguments by position, where two can be swapped unseen |  |
+| ✅ | 1488 | P3 | Refunds and addresses are made with long lists of arguments by position, where two can be swapped unseen |  |
 | ⬜ | 1489 | P3 | Finished rows of this plan move to an archive, and rows no longer carry commit hashes (agreed 2026-12-29) |  |
 | ⬜ | 1490 | P4 | 172 database migrations become one, once, when the tables are settled and before the first shop goes live |  |
 | ⬜ | 1491 | P2 | Where prices already include tax, an agent is sent the tax as an amount of its own, in a checkout and in an order, so the parts come to more than the (right) total: 6.00 and 1.00 tax beside a total of 6.00. Waits for the owner: send no amount for tax already in the prices, and say it in the total's words instead? |  |

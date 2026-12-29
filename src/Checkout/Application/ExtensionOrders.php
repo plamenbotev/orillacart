@@ -11,7 +11,6 @@ use OrillaCart\Checkout\Application\Dto\ShippingChoiceView;
 use OrillaCart\Extension\Order\CreatesOrders;
 use OrillaCart\Extension\Order\NewOrderItem;
 use OrillaCart\Extension\Order\NewOrderRequest;
-use OrillaCart\Extension\Order\OrderAddress;
 use OrillaCart\Extension\Order\OrderQuote;
 use OrillaCart\Extension\Order\OrderSummary;
 use OrillaCart\Extension\Order\ShippingChoice;
@@ -39,9 +38,9 @@ final readonly class ExtensionOrders implements CreatesOrders
         }
         $command = new CreateOrder(
             $request->email,
-            self::address($request->billing),
+            AddressData::fromAddOn($request->billing),
             array_map(static fn(NewOrderItem $item): EditedItem => new EditedItem($item->productId, $item->quantity, $item->optionIds, $item->unitPrice), $request->items),
-            $request->shippingAddress === null ? null : self::address($request->shippingAddress),
+            $request->shippingAddress === null ? null : AddressData::fromAddOn($request->shippingAddress),
             $request->customerId,
             $request->shippingOption,
             $request->payment,
@@ -97,10 +96,5 @@ final readonly class ExtensionOrders implements CreatesOrders
             $quote->total,
             $quote->currency,
         );
-    }
-
-    private static function address(OrderAddress $address): AddressData
-    {
-        return new AddressData($address->firstName, $address->lastName, $address->street, $address->city, $address->postcode, $address->country, $address->phone, $address->state);
     }
 }

@@ -38,8 +38,8 @@ final readonly class PlacedAddresses
         return [
             'billing' => $billing,
             'shipping' => $shipping,
-            'billingTax' => new TaxAddress($billing->country, $billing->state, $billing->postcode, $billing->city, $billing->street),
-            'shippingTax' => new TaxAddress($shipping->country, $shipping->state, $shipping->postcode, $shipping->city, $shipping->street),
+            'billingTax' => TaxAddress::of($billing),
+            'shippingTax' => TaxAddress::of($shipping),
             'reverse' => $this->vatNumbers->reverseCharge($billing->country, $command->vatNumber),
         ];
     }

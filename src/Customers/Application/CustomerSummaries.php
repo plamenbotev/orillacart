@@ -12,7 +12,6 @@ use OrillaCart\Extension\Customer\Customers;
 use OrillaCart\Extension\Customer\CustomersFound;
 use OrillaCart\Extension\Customer\CustomerSummary;
 use OrillaCart\Extension\Customer\NewCustomer;
-use OrillaCart\Extension\Order\OrderAddress;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\Domain\ShopTime;
@@ -33,10 +32,10 @@ final readonly class CustomerSummaries implements Customers
         $command = new CreateCustomer($customer->email, $customer->firstName, $customer->lastName, test: $customer->test);
         $addresses = [];
         if ($customer->billing !== null) {
-            $addresses[] = new SaveAddress(self::data($customer->billing), true, $customer->shippingAddress === null);
+            $addresses[] = new SaveAddress(AddressData::fromAddOn($customer->billing), true, $customer->shippingAddress === null);
         }
         if ($customer->shippingAddress !== null) {
-            $addresses[] = new SaveAddress(self::data($customer->shippingAddress), $customer->billing === null, true);
+            $addresses[] = new SaveAddress(AddressData::fromAddOn($customer->shippingAddress), $customer->billing === null, true);
         }
         $this->checks->check($command);
         foreach ($addresses as $address) {
@@ -104,22 +103,12 @@ final readonly class CustomerSummaries implements Customers
             $customer->firstName,
             $customer->lastName,
             ShopTime::kept($customer->registeredAt),
-            $billing === null ? null : self::address($billing),
-            $shipping === null ? null : self::address($shipping),
+            $billing?->forAddOns(),
+            $shipping?->forAddOns(),
             $customer->groupIds,
             $customer->orders,
             $fromOrder,
             $customer->test,
         );
-    }
-
-    private static function data(OrderAddress $address): AddressData
-    {
-        return new AddressData($address->firstName, $address->lastName, $address->street, $address->city, $address->postcode, $address->country, $address->phone, $address->state);
-    }
-
-    private static function address(AddressData $address): OrderAddress
-    {
-        return new OrderAddress($address->firstName, $address->lastName, $address->street, $address->city, $address->postcode, $address->country, $address->state, $address->phone);
     }
 }

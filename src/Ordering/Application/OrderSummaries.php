@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace OrillaCart\Ordering\Application;
 
-use OrillaCart\Extension\Order\OrderAddress;
 use OrillaCart\Extension\Order\OrderLine;
 use OrillaCart\Extension\Order\OrderQuery;
 use OrillaCart\Extension\Order\Orders;
 use OrillaCart\Extension\Order\OrderSummary;
-use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Ordering\Application\Dto\AdjustmentView;
 use OrillaCart\Ordering\Application\Dto\NewOrderFee;
 use OrillaCart\Ordering\Application\Dto\OrderFieldView;
@@ -121,8 +119,8 @@ final readonly class OrderSummaries implements Orders
             $order->paidAt === null ? null : ShopTime::kept($order->paidAt),
             $order->email,
             $order->customerId,
-            self::address($order->billing),
-            $order->shippingAddress === null ? null : self::address($order->shippingAddress),
+            $order->billing->forAddOns(),
+            $order->shippingAddress?->forAddOns(),
             array_map(static fn(OrderLineView $line): OrderLine => new OrderLine($line->productId, $line->variationId, $line->sku, $line->name, $line->quantity, $line->unitPrice, $line->total, $line->tax, array_map(static fn(array $answer): array => ['label' => $answer['label'], 'answer' => $answer['answer'], 'price' => $answer['price']], $line->personalisation), $line->type, $line->addOn['type'] ?? null, array_map(static fn(AdjustmentView $adjustment): array => ['kind' => $adjustment->kind, 'source' => $adjustment->source, 'label' => $adjustment->label, 'amount' => $adjustment->amount, 'scope' => $adjustment->scope, 'reason' => $adjustment->reason], $line->adjustments)), $order->lines),
             $order->subtotal,
             $order->discountTotal,
@@ -141,10 +139,5 @@ final readonly class OrderSummaries implements Orders
             $order->shippingOption,
             $order->source,
         );
-    }
-
-    private static function address(AddressData $address): OrderAddress
-    {
-        return new OrderAddress($address->firstName, $address->lastName, $address->street, $address->city, $address->postcode, $address->country, $address->state, $address->phone);
     }
 }

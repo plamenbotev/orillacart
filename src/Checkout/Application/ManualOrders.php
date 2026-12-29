@@ -143,8 +143,8 @@ final readonly class ManualOrders
         $failed = $this->failures->mark();
         $request = PricingRequest::forManual($command->items, $command->customerId, $command->email)
             ->to(
-                new TaxAddress($shippingAddress->country, $shippingAddress->state, $shippingAddress->postcode, $shippingAddress->city, $shippingAddress->street),
-                new TaxAddress($billingAddress->country, $billingAddress->state, $billingAddress->postcode, $billingAddress->city, $billingAddress->street),
+                TaxAddress::of($shippingAddress),
+                TaxAddress::of($billingAddress),
             )
             ->shippedBy($command->shippingOption)
             ->paidBy($command->payment)

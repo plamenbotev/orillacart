@@ -6,7 +6,6 @@ namespace OrillaCart\Checkout\Application\Dto;
 
 use OrillaCart\Cart\Application\Dto\CartContents;
 use OrillaCart\Checkout\Domain\Tax;
-use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Ordering\Application\Dto\LineTaxView;
 use OrillaCart\Ordering\Application\Dto\OrderLineView;
 use OrillaCart\Ordering\Application\Dto\OrderView;
@@ -104,8 +103,8 @@ final readonly class PricingRequest
             $codes,
             $order->customerId,
             $order->currency,
-            self::taxAddress($order->shippingAddress ?? $order->billing),
-            self::taxAddress($order->billing),
+            TaxAddress::of($order->shippingAddress ?? $order->billing),
+            TaxAddress::of($order->billing),
             $order->shippingOption,
             $order->email,
             $order->number,
@@ -370,10 +369,5 @@ final readonly class PricingRequest
         }
 
         return $charges;
-    }
-
-    private static function taxAddress(AddressData $address): TaxAddress
-    {
-        return new TaxAddress($address->country, $address->state, $address->postcode, $address->city, $address->street);
     }
 }
