@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Fixtures\Exchange;
 
 use OrillaCart\Exchange\Application\ColumnNames;
 use OrillaCart\Exchange\Application\Dto\Column;
+use OrillaCart\Exchange\Application\NamedGroups;
 use OrillaCart\Exchange\Application\OrderColumns;
 use OrillaCart\Exchange\Application\ProductColumns;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
@@ -40,6 +41,6 @@ abstract class ColumnNamesContract extends TestCase
     {
         $shop = new TestShop();
 
-        return [...new OrderColumns($shop->extensions, $shop->logger)->own(), ...new ProductColumns($shop->extensions, $shop->stockrooms, $shop->logger)->own()];
+        return [...new OrderColumns($shop->extensions, $shop->logger)->own(), ...new ProductColumns($shop->extensions, $shop->stockrooms, $shop->logger, new NamedGroups($shop->taxGroups, $shop->shippingClasses))->own()];
     }
 }

@@ -11,6 +11,7 @@ use OrillaCart\Catalog\Application\Dto\SaveOption;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Catalog\Application\ProductLookup;
 use OrillaCart\Exchange\Application\AddOnProductWriting;
+use OrillaCart\Exchange\Application\NamedGroups;
 use OrillaCart\Exchange\Application\ProductColumns;
 use OrillaCart\Exchange\Application\ProductRows;
 use OrillaCart\Extension\Catalog\AttributeDraft;
@@ -33,12 +34,12 @@ final class AddOnProductWritingTest extends TestCase
         $this->shop = new TestShop();
         $this->posts = new InMemoryProductPosts($this->shop->content);
         $lookup = new ProductLookup($this->shop->productRecords, $this->shop->content);
-        $rows = new ProductRows($this->shop->products, $lookup, $this->posts, $this->shop->stock, new ProductColumns($this->shop->extensions, $this->shop->stockrooms, $this->shop->logger), new class implements ShopCalendar {
+        $rows = new ProductRows($this->shop->products, $lookup, $this->posts, $this->shop->stock, new ProductColumns($this->shop->extensions, $this->shop->stockrooms, $this->shop->logger, new NamedGroups($this->shop->taxGroups, $this->shop->shippingClasses)), new class implements ShopCalendar {
             public function timezone(): \DateTimeZone
             {
                 return new \DateTimeZone('UTC');
             }
-        }, $this->shop->transactions);
+        }, $this->shop->transactions, new NamedGroups($this->shop->taxGroups, $this->shop->shippingClasses));
         $this->writing = new AddOnProductWriting(
             $rows,
             $this->shop->products,

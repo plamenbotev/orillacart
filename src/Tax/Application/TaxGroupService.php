@@ -60,6 +60,11 @@ final readonly class TaxGroupService implements TaxGroups
         return $this->groups->find($id) !== null;
     }
 
+    public function names(): array
+    {
+        return array_column(array_map(static fn(TaxGroupView $group): array => [$group->id, $group->name], $this->groups()), 1, 0);
+    }
+
     public function create(SaveTaxGroup $command): TaxGroupView
     {
         $group = new TaxGroup($command->name);

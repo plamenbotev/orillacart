@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Catalog\Infrastructure\WordPress\Hooks;
 
+use OrillaCart\Catalog\Application\Dto\ProductPost;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Shared\WordPress\AsHook;
 
@@ -38,7 +39,7 @@ final readonly class ProductIdentifiers
             'type' => 'string',
             'single' => true,
             'default' => '',
-            'show_in_rest' => ['schema' => ['type' => 'string', 'pattern' => '^([0-9]{8}|[0-9]{12,14})?$']],
+            'show_in_rest' => ['schema' => ['type' => 'string', 'pattern' => ProductPost::BARCODE]],
             'auth_callback' => $edit,
             'sanitize_callback' => static fn(mixed $value): string => \is_string($value) ? (string) preg_replace('/\D/', '', $value) : '',
         ]);
@@ -46,9 +47,9 @@ final readonly class ProductIdentifiers
             'type' => 'string',
             'single' => true,
             'default' => '',
-            'show_in_rest' => ['schema' => ['type' => 'string', 'maxLength' => 70]],
+            'show_in_rest' => ['schema' => ['type' => 'string', 'maxLength' => ProductPost::PART_NUMBER_MOST]],
             'auth_callback' => $edit,
-            'sanitize_callback' => static fn(mixed $value): string => \is_string($value) ? mb_substr(sanitize_text_field($value), 0, 70) : '',
+            'sanitize_callback' => static fn(mixed $value): string => \is_string($value) ? mb_substr(sanitize_text_field($value), 0, ProductPost::PART_NUMBER_MOST) : '',
         ]);
     }
 }

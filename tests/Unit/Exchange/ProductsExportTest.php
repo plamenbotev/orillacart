@@ -12,6 +12,7 @@ use OrillaCart\Catalog\Application\Dto\SaveVariation;
 use OrillaCart\Catalog\Application\ProductLookup;
 use OrillaCart\Exchange\Application\ColumnChoice;
 use OrillaCart\Exchange\Application\Dto\ChooseColumns;
+use OrillaCart\Exchange\Application\NamedGroups;
 use OrillaCart\Exchange\Application\ProductColumns;
 use OrillaCart\Exchange\Application\ProductsExport;
 use OrillaCart\Extension\Catalog\ProductColumn;
@@ -42,7 +43,7 @@ final class ProductsExportTest extends TestCase
         $this->room = $this->shop->stockrooms->create(new SaveStockroom('Sofia'))->id;
         $this->posts = new InMemoryProductPosts($this->shop->content);
         $this->export = new ProductsExport(
-            new ProductColumns($this->shop->extensions, $this->shop->stockrooms, $this->shop->logger),
+            new ProductColumns($this->shop->extensions, $this->shop->stockrooms, $this->shop->logger, new NamedGroups($this->shop->taxGroups, $this->shop->shippingClasses)),
             new ColumnChoice(new InMemoryExportChoices(), new EnglishColumnNames()),
             new ProductLookup($this->shop->productRecords, $this->shop->content),
             $this->shop->products,

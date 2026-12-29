@@ -9,6 +9,7 @@ use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\VariationPostType;
+use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\LinkedProducts;
 use OrillaCart\Shared\I18n\ContentLanguages;
 
 final readonly class WordPressProductContent implements ProductContent
@@ -137,7 +138,7 @@ final readonly class WordPressProductContent implements ProductContent
             // Private: WordPress's REST API shows published posts of any type to anyone, which would show the
             // variations of draft products. The storefront reads them on the server.
             'post_status' => 'private',
-            'post_title' => $name,
+            'post_title' => wp_slash($name),
             'comment_status' => 'closed',
         ], true);
         if ($id instanceof \WP_Error) {
@@ -153,7 +154,8 @@ final readonly class WordPressProductContent implements ProductContent
         if (!$post instanceof \WP_Post || $post->post_type !== ProductPostType::NAME) {
             throw new \RuntimeException(\sprintf('There is no product post %d to copy.', $productId));
         }
-        $id = wp_insert_post([
+        // Slashed: WordPress takes one level of slashes off what it is given.
+        $id = wp_insert_post(wp_slash([
             'post_type' => ProductPostType::NAME,
             'post_status' => 'draft',
             /* translators: %s: the product's name */
@@ -161,7 +163,8 @@ final readonly class WordPressProductContent implements ProductContent
             'post_content' => $post->post_content,
             'post_excerpt' => $post->post_excerpt,
             'menu_order' => $post->menu_order,
-        ], true);
+            'comment_status' => $post->comment_status,
+        ]), true);
         if ($id instanceof \WP_Error) {
             throw new \RuntimeException('The copy\'s post could not be made: ' . $id->get_error_message());
         }
@@ -171,7 +174,7 @@ final readonly class WordPressProductContent implements ProductContent
                 wp_set_object_terms($id, array_map(intval(...), $terms), $taxonomy);
             }
         }
-        $this->copyPictures($productId, $id);
+        $this->copyMeta($productId, $id);
 
         return $id;
     }
@@ -183,14 +186,15 @@ final readonly class WordPressProductContent implements ProductContent
             return;
         }
         if ($from->post_excerpt !== '') {
-            wp_update_post(['ID' => $toVariationId, 'post_excerpt' => $from->post_excerpt]);
+            wp_update_post(wp_slash(['ID' => $toVariationId, 'post_excerpt' => $from->post_excerpt]));
         }
-        $this->copyPictures($fromVariationId, $toVariationId);
+        $this->copyMeta($fromVariationId, $toVariationId);
     }
 
-    private function copyPictures(int $from, int $to): void
+    /** The pictures and the linked products. The barcode and part number are the original's alone, as its SKU is. */
+    private function copyMeta(int $from, int $to): void
     {
-        foreach (['_thumbnail_id', 'orillacart_gallery'] as $key) {
+        foreach (['_thumbnail_id', 'orillacart_gallery', LinkedProducts::UPSELLS, LinkedProducts::CROSS_SELLS] as $key) {
             $value = get_post_meta($from, $key, true);
             if ($value !== '' && $value !== false) {
                 update_post_meta($to, $key, $value);

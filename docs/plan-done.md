@@ -2046,3 +2046,4 @@ sent from a frame stay put off (1290).
 | ✅ | 1500 | P2 | An invitation goes out in the staff member's language, and the answer to a withdrawal whose order is not found in the site's, not the customer's |  |
 | ✅ | 1501 | P2 | "Send me a test" and "Send again" say sent for a test order whose email is held back; four emails the server can send again are not offered; the staff's welcome lacks the link to set a password it is said to have |  |
 | ✅ | 1503 | P3 | Variations of a product that is no longer sold are listed as low in stock |  |
+| ✅ | 1502 | P2 | A copied product loses backslashes, its linked products and whether reviews are open; the products file has no tax group, shipping class, price visibility or download limits. A copy keeps them, and the file gets the columns (decided 2026-12-29) |  |

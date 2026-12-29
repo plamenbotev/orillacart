@@ -111,13 +111,13 @@ abstract class ProductContentContract extends TestCase
     {
         $content = $this->content();
         $kitchen = $this->category("Kitchen {$this->tag}");
-        $mug = $this->made($this->post("Mug {$this->tag}"));
+        $mug = $this->made($this->post("Mug \\ {$this->tag}"));
         $this->file($mug, [$kitchen], []);
 
         $copy = $this->made($content->copy($mug));
 
         self::assertNotSame($mug, $copy);
-        self::assertSame("Mug {$this->tag} (copy)", $content->name($copy));
+        self::assertSame("Mug \\ {$this->tag} (copy)", $content->name($copy), 'a backslash stays');
         self::assertTrue($content->exists($copy));
         self::assertFalse($content->isPublished($copy), 'a draft');
         self::assertSame([$kitchen], $content->termIds($copy)['categories']);

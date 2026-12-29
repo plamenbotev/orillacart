@@ -29,6 +29,7 @@ final readonly class ProductColumns
         private InstalledExtensions $extensions,
         private StockroomService $stockrooms,
         private LoggerInterface $logger,
+        private NamedGroups $groups,
     ) {}
 
     /**
@@ -38,6 +39,8 @@ final readonly class ProductColumns
     {
         $bool = static fn(bool $value): string => $value ? 'yes' : 'no';
         $sale = static fn(ProductRow $row): ?SaleView => $row->variation === null ? $row->product->sale : $row->variation->sale;
+        $taxGroup = $this->groups->taxGroupNames();
+        $shippingClass = $this->groups->shippingClassNames();
         $columns = [
             new Column('id', 'Product ID', static fn(ProductRow $row): string => (string) $row->product->id),
             new Column('variation_id', 'Variation ID', static fn(ProductRow $row): string => $row->variation === null ? '' : (string) $row->variation->id),
@@ -59,6 +62,13 @@ final readonly class ProductColumns
             new Column('height', 'Height', self::either(static fn(ProductRow $row): string => $row->product->height ?? '', static fn(ProductRow $row): string => $row->variation->height ?? ''), true),
             new Column('taxable', 'Taxable', self::productOnly(static fn(ProductRow $row): string => $bool($row->product->taxable)), true),
             new Column('tax_code', 'Tax code', self::productOnly(static fn(ProductRow $row): string => $row->product->taxCode ?? ''), true),
+            new Column('tax_group', 'Tax group', self::productOnly(static fn(ProductRow $row): string => $taxGroup($row->product->taxGroupId)), true),
+            new Column('shipping_class', 'Shipping class', self::productOnly(static fn(ProductRow $row): string => $shippingClass($row->product->shippingClassId)), true),
+            new Column('price_visibility', 'Who sees the price', self::productOnly(static fn(ProductRow $row): string => $row->product->priceVisibility), true),
+            new Column('download_limit', 'Download limit', self::productOnly(static fn(ProductRow $row): string => self::number($row->product->downloadLimit)), true),
+            new Column('download_expiry_days', 'Days to download', self::productOnly(static fn(ProductRow $row): string => self::number($row->product->downloadExpiryDays)), true),
+            new Column('gtin', 'Barcode', self::productOnly(static fn(ProductRow $row): string => $row->post->barcode), true),
+            new Column('mpn', 'Part number', self::productOnly(static fn(ProductRow $row): string => $row->post->partNumber), true),
             new Column('purchasable', 'Purchasable', self::productOnly(static fn(ProductRow $row): string => $bool($row->product->purchasable)), true),
             new Column('featured', 'Featured', self::productOnly(static fn(ProductRow $row): string => $bool($row->product->featured)), true),
             new Column('categories', 'Categories', self::productOnly(static fn(ProductRow $row): string => TermNames::paths($row->post->categories)), true),

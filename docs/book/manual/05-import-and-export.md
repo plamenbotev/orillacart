@@ -55,6 +55,9 @@ begins and ends by itself.
 **Set stock after a count.** The stock sheet (Chapter 4) is usually quicker. For a count taken in a
 spreadsheet, export, fill in the stock columns (there is one for each stockroom), and import.
 
+**Move products to another shop.** Tax groups and shipping classes are written by name: make those with the same names in
+the other shop first. A name it does not have is refused, and the row changes nothing.
+
 ### Good practice
 
 - **Give every product and variation a SKU** before you rely on files. A row without one can only be found by

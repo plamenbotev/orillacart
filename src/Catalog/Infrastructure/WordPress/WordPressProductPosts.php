@@ -13,6 +13,7 @@ use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductTagTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\AskBeforeDeletingProducts;
+use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\ProductIdentifiers;
 use OrillaCart\Shared\WordPress\WordPressIds;
 
 /**
@@ -41,6 +42,8 @@ final readonly class WordPressProductPosts implements ProductPosts
                 self::paths($post->ID, ProductCategoryTaxonomy::NAME),
                 self::names($post->ID, ProductBrandTaxonomy::NAME),
                 self::names($post->ID, ProductTagTaxonomy::NAME),
+                ProductIdentifiers::gtinOf($post->ID),
+                ProductIdentifiers::mpnOf($post->ID),
             );
         }
 
@@ -69,6 +72,11 @@ final readonly class WordPressProductPosts implements ProductPosts
             $updated = wp_update_post(wp_slash(['ID' => $id] + $post), true);
             if ($updated instanceof \WP_Error) {
                 throw new \RuntimeException($updated->get_error_message());
+            }
+        }
+        foreach ([ProductIdentifiers::GTIN => $change->barcode, ProductIdentifiers::MPN => $change->partNumber] as $key => $value) {
+            if ($value !== null) {
+                update_post_meta($id, $key, wp_slash($value));
             }
         }
         if ($change->categories !== null) {

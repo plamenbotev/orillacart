@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Integration;
 
+use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\LinkedProducts;
+use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\ProductIdentifiers;
 use OrillaCart\Catalog\Domain\ProductContent;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
@@ -31,6 +33,27 @@ final class WordPressProductContentTest extends ProductContentContract
         }
     }
 
+    public function testACopyKeepsTheLinkedProductsAndWhetherReviewsAreOpenButNotTheBarcode(): void
+    {
+        $lamp = $this->post('Zz lamp');
+        $made = [$lamp];
+        try {
+            wp_update_post(['ID' => $lamp, 'post_content' => wp_slash('A \\\\ path'), 'comment_status' => 'closed']);
+            update_post_meta($lamp, LinkedProducts::UPSELLS, [7]);
+            update_post_meta($lamp, ProductIdentifiers::GTIN, '4006381333931');
+
+            $made[] = $copy = $this->content()->copy($lamp);
+
+            self::assertSame(['A \\\\ path', 'closed'], [get_post($copy)?->post_content, get_post($copy)?->comment_status]);
+            self::assertSame([7], get_post_meta($copy, LinkedProducts::UPSELLS, true));
+            self::assertSame('', ProductIdentifiers::gtinOf($copy), 'its own, as the SKU is');
+        } finally {
+            foreach ($made as $id) {
+                wp_delete_post($id, true);
+            }
+        }
+    }
+
     protected function content(): ProductContent
     {
         return new WordPressProductContent(new WordPressContentLanguages());
@@ -38,7 +61,7 @@ final class WordPressProductContentTest extends ProductContentContract
 
     protected function post(string $title, string $status = 'publish'): int
     {
-        $id = wp_insert_post(['post_type' => ProductPostType::NAME, 'post_status' => $status, 'post_title' => $title], true);
+        $id = wp_insert_post(wp_slash(['post_type' => ProductPostType::NAME, 'post_status' => $status, 'post_title' => $title]), true);
         self::assertIsInt($id);
 
         return $id;

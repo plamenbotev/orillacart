@@ -37,7 +37,9 @@ Shop → Import and export (also beside "Add New" on the products list).
 
 - **Export**: a row for each product and one for each of its variations after it, headed by the columns' ids:
   `id`, `variation_id`, name, type, status, SKU, price, sale (price, from, until), stock mode, backorders and
-  their limit, low stock threshold, measures, taxable, purchasable, featured, categories (with their parents:
+  their limit, low stock threshold, measures, taxable, tax code, tax group and
+  shipping class (by name, as ids differ between shops), who sees the price, download limits, barcode (`gtin`) and
+  part number (`mpn`), purchasable, featured, categories (with their parents:
   "Lighting > Desk lamps"), brands, tags, the texts, options, and `stock_<stockroom id>` for each stockroom.
   Lists are separated by " | ". A product's row leaves the variations' columns empty, and a variation's an empty
   value where it follows its product.
@@ -57,4 +59,5 @@ Shop → Import and export (also beside "Add New" on the products list).
   one stockroom. A product's variations change with it, each from its own price and stock. A product that cannot
   take the change is left as it was and named on the list (`BulkEdits`).
 - "Duplicate" under a product's name makes a draft "(copy)" with its texts, terms, picture and gallery, prices,
-  measures, attributes (with options of its own) and variations, without SKUs, stock or downloads, and opens it.
+  measures, attributes (with options of its own) and variations, linked products and whether
+  reviews are open, without SKUs, barcode, part number, stock or downloads, and opens it.

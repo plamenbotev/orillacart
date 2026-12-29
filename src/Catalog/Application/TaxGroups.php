@@ -10,4 +10,7 @@ namespace OrillaCart\Catalog\Application;
 interface TaxGroups
 {
     public function exists(int $id): bool;
+
+    /** @return array<int, string> each group's name, by id */
+    public function names(): array;
 }

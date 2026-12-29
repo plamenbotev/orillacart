@@ -18,6 +18,7 @@ use OrillaCart\Catalog\Application\ProductPosts;
 use OrillaCart\Catalog\Application\ProductService;
 use OrillaCart\Catalog\Application\TermNames;
 use OrillaCart\Catalog\Domain\Backorders;
+use OrillaCart\Catalog\Domain\PriceVisibility;
 use OrillaCart\Exchange\Application\Dto\Column;
 use OrillaCart\Exchange\Application\Dto\ProductRow;
 use OrillaCart\Exchange\Application\Dto\ReadRow;
@@ -59,6 +60,7 @@ final readonly class ProductRows
         private ProductColumns $columns,
         private ShopCalendar $calendar,
         private Transactions $transactions,
+        private NamedGroups $groups,
     ) {}
 
     /**
@@ -92,18 +94,19 @@ final readonly class ProductRows
         $zone = $this->calendar->timezone();
         [$productId, $variationId] = $this->target($row);
         $status = self::status($row);
+        self::identifiers($row);
         if ($productId === null) {
             $name = $row['name'] ?? '';
             if ($name === '' || ($row['price'] ?? '') === '') {
                 throw new \InvalidArgumentException('A new product needs a name and a price.');
             }
-            $changes = self::productChanges($row, null, $zone);
+            $changes = $this->productChanges($row, null, $zone);
             // Checked now; the levels a new product starts with are read once it is saved.
             $levels = $this->levels(null, $row);
         } else {
             $product = $this->products->product($productId);
             if ($variationId === null) {
-                $changes = self::productChanges($row, $product->sale, $zone);
+                $changes = $this->productChanges($row, $product->sale, $zone);
                 $levels = $this->levels(StockItemRef::product($productId), $row);
             } else {
                 $variation = self::variationChanges($row, self::variation($product, $variationId), $zone);
@@ -134,7 +137,7 @@ final readonly class ProductRows
             $productId = $this->posts->create($row['name'] ?? '', 'draft');
             try {
                 $saved = $this->products->save($productId, SaveProduct::unchanged($this->products->product($productId), $read->changes));
-                $this->posts->change($productId, new ProductPostChange(null, $read->status ?? 'publish', $row['description'] ?? null, $row['short_description'] ?? null, ...$read->lists));
+                $this->posts->change($productId, new ProductPostChange(null, $read->status ?? 'publish', $row['description'] ?? null, $row['short_description'] ?? null, ...[...$read->lists, ...self::identifiers($row)]));
                 // Read again: saved as counted, the product starts at 0 in the active stockroom (StartCountingStock).
                 $this->changeLevels(StockItemRef::product($productId), $this->levels(StockItemRef::product($productId), $row), $userId);
             } catch (\Throwable $e) {
@@ -189,9 +192,9 @@ final readonly class ProductRows
     /**
      * @param array<string, string> $row
      *
-     * @return array{price?: string, type?: string, sale?: ?SaveSale, sku?: ?string, taxable?: bool, stockMode?: string, purchasable?: bool, featured?: bool, weight?: ?string, length?: ?string, width?: ?string, height?: ?string, backorders?: string, backorderLimit?: ?int, lowStockThreshold?: ?int, taxCode?: ?string}
+     * @return array{price?: string, type?: string, sale?: ?SaveSale, sku?: ?string, taxable?: bool, stockMode?: string, purchasable?: bool, featured?: bool, weight?: ?string, length?: ?string, width?: ?string, height?: ?string, backorders?: string, backorderLimit?: ?int, lowStockThreshold?: ?int, taxCode?: ?string, taxGroupId?: ?int, shippingClassId?: ?int, priceVisibility?: string, downloadLimit?: ?int, downloadExpiryDays?: ?int}
      */
-    private static function productChanges(array $row, ?SaleView $sale, \DateTimeZone $zone): array
+    private function productChanges(array $row, ?SaleView $sale, \DateTimeZone $zone): array
     {
         $changes = self::common($row, $sale, $zone);
         if (($row['type'] ?? '') !== '') {
@@ -204,6 +207,22 @@ final readonly class ProductRows
         }
         if (($row['backorders'] ?? '') !== '') {
             $changes['backorders'] = self::choice($row['backorders'], Backorders::values(), 'backorders');
+        }
+        if (($row['price_visibility'] ?? '') !== '') {
+            $changes['priceVisibility'] = self::choice($row['price_visibility'], PriceVisibility::values(), 'price_visibility');
+        }
+        // An empty cell means the shop's default group, no class, and no limit.
+        if (\array_key_exists('tax_group', $row)) {
+            $changes['taxGroupId'] = $this->groups->taxGroup($row['tax_group']);
+        }
+        if (\array_key_exists('shipping_class', $row)) {
+            $changes['shippingClassId'] = $this->groups->shippingClass($row['shipping_class']);
+        }
+        if (\array_key_exists('download_limit', $row)) {
+            $changes['downloadLimit'] = self::number($row['download_limit'], 'download_limit', 1);
+        }
+        if (\array_key_exists('download_expiry_days', $row)) {
+            $changes['downloadExpiryDays'] = self::number($row['download_expiry_days'], 'download_expiry_days', 1);
         }
         // An empty cell takes the code off: the product goes by its tax group's again.
         if (\array_key_exists('tax_code', $row)) {
@@ -292,6 +311,27 @@ final readonly class ProductRows
     }
 
     /**
+     * The barcode and the part number, each null when the file has no such column.
+     *
+     * @param array<string, string> $row
+     *
+     * @return array{barcode: ?string, partNumber: ?string}
+     */
+    private static function identifiers(array $row): array
+    {
+        $barcode = $row['gtin'] ?? null;
+        if ($barcode !== null && preg_match('/' . ProductPost::BARCODE . '/D', $barcode) !== 1) {
+            throw new \InvalidArgumentException(\sprintf('gtin: "%s" is not one. A barcode has 8, 12, 13 or 14 digits.', $barcode));
+        }
+        $partNumber = $row['mpn'] ?? null;
+        if ($partNumber !== null && mb_strlen($partNumber) > ProductPost::PART_NUMBER_MOST) {
+            throw new \InvalidArgumentException(\sprintf('mpn: it has at most %d characters.', ProductPost::PART_NUMBER_MOST));
+        }
+
+        return ['barcode' => $barcode, 'partNumber' => $partNumber];
+    }
+
+    /**
      * What the row changes of an existing product's post: only what differs from it, so texts it leaves as they
      * are go through no filter again.
      *
@@ -303,8 +343,9 @@ final readonly class ProductRows
         $post = $this->posts->of([$productId])[$productId] ?? null;
         $name = ($row['name'] ?? '') === '' || $row['name'] === $product->name ? null : $row['name'];
         if ($post === null) {
-            return new ProductPostChange($name, $status, $row['description'] ?? null, $row['short_description'] ?? null, ...$lists);
+            return new ProductPostChange($name, $status, $row['description'] ?? null, $row['short_description'] ?? null, ...[...$lists, ...self::identifiers($row)]);
         }
+        $identifiers = self::identifiers($row);
         $text = static fn(?string $value, string $was): ?string => $value === null || $value === trim($was) ? null : $value;
 
         return new ProductPostChange(
@@ -315,6 +356,8 @@ final readonly class ProductRows
             self::differing($lists['categories'], $post->categories),
             self::differing($lists['brands'], $post->brands),
             self::differing($lists['tags'], $post->tags),
+            $text($identifiers['barcode'], $post->barcode),
+            $text($identifiers['partNumber'], $post->partNumber),
         );
     }
 
