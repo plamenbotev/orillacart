@@ -35,6 +35,7 @@ use OrillaCart\Ordering\Domain\Event\OrderCancelling;
 use OrillaCart\Ordering\Domain\Event\OrderChanged;
 use OrillaCart\Ordering\Domain\Event\OrderDeleted;
 use OrillaCart\Ordering\Domain\Event\OrderDeleting;
+use OrillaCart\Ordering\Domain\Event\OrderMarkingPaid;
 use OrillaCart\Ordering\Domain\Event\OrderNeedsAttention;
 use OrillaCart\Ordering\Domain\Event\OrderNoteAdded;
 use OrillaCart\Ordering\Domain\Event\OrderPlaced;
@@ -550,7 +551,13 @@ final readonly class OrderService
             if ($refusal !== null) {
                 throw new OrderRuleViolation($refusal, 'orillacart_not_paid_on_word');
             }
-            $taken = $order->moveTo($to, $this->clock->now());
+            $transactionId = null;
+            if ($move->allowed && $move->recordsPayment) {
+                $paying = new OrderMarkingPaid($order->id());
+                $this->events->dispatch($paying);
+                $transactionId = $paying->transactionId;
+            }
+            $taken = $order->moveTo($to, $this->clock->now(), $transactionId);
             $this->changes->changed($order, $previous, $taken, $command->note, $userId);
 
             return $this->changes->view($order, true);

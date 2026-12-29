@@ -1276,7 +1276,6 @@ class Order
      */
     public function markPaid(?string $transactionId, \DateTimeImmutable $at, ?Money $amount = null): bool
     {
-        $transactionId = ProviderId::keptOrNull($transactionId);
         if ($this->paidAt !== null) {
             return false;
         }
@@ -1286,14 +1285,19 @@ class Order
         if ($this->status->isOpen()) {
             $this->status = OrderStatus::Processing;
         }
-        $this->transactionId = $transactionId;
+        $this->recordPayment($transactionId, $at, $amount);
+
+        return true;
+    }
+
+    /** @param Money|null $amount what a provider took, beside what gift cards paid; null for the whole total */
+    private function recordPayment(?string $transactionId, \DateTimeImmutable $at, ?Money $amount): void
+    {
+        $this->transactionId = ProviderId::keptOrNull($transactionId);
         $this->index();
         $this->paidAt = $at;
         $this->callerKey = null;
-        // What a provider took, and what gift cards paid besides.
         $this->paidAmount = ($amount === null ? $this->total() : $amount->add($this->giftCardTotal()))->toFixed();
-
-        return true;
     }
 
     /** The money came, and was not given back in full: what the customer bought is theirs, downloads included. */
@@ -1416,11 +1420,13 @@ class Order
      * The shop moves the order along, as its admin screen allows: see OrderStatus::next(). Cancelling puts the
      * stock back. An order becomes Refunded only by refunding it (refund()), so the money goes back with it.
      *
+     * @param string|null $transactionId of the payment a move that records one settled, where a provider held it
+     *
      * @return list<TakenItem> the stock to put back
      *
      * @throws OrderRuleViolation for a move the order's status does not allow
      */
-    public function moveTo(OrderStatus $status, \DateTimeImmutable $at): array
+    public function moveTo(OrderStatus $status, \DateTimeImmutable $at, ?string $transactionId = null): array
     {
         $move = $this->move($status);
         if (!$move->allowed) {
@@ -1437,9 +1443,7 @@ class Order
                 // came, if nothing came before. Recorded as paid in full, so it can be refunded.
                 $this->status = OrderStatus::Completed;
                 if ($move->recordsPayment) {
-                    $this->paidAt = $at;
-                    $this->callerKey = null;
-                    $this->paidAmount = $this->total()->toFixed();
+                    $this->recordPayment($transactionId ?? $this->transactionId, $at, null);
                 }
                 $this->fulfilledAt ??= $at;
 
@@ -1574,7 +1578,6 @@ class Order
      */
     public function reopenPaid(?string $transactionId, \DateTimeImmutable $at, \Closure $take, ?Money $amount = null): void
     {
-        $transactionId = ProviderId::keptOrNull($transactionId);
         if (!$this->closedUnpaid()) {
             throw new OrderRuleViolation('Order #%1$d is %2$s and cannot be opened again.', 'orillacart_order_not_reopenable', values: [$this->id(), $this->status->phrase()]);
         }
@@ -1584,12 +1587,7 @@ class Order
             $line->retake($taken[$index] ?? []);
         }
         $this->status = OrderStatus::Processing;
-        $this->transactionId = $transactionId;
-        $this->index();
-        $this->paidAt = $at;
-        $this->callerKey = null;
-        // What a provider took, and what gift cards paid besides.
-        $this->paidAmount = ($amount === null ? $this->total() : $amount->add($this->giftCardTotal()))->toFixed();
+        $this->recordPayment($transactionId, $at, $amount);
     }
 
     public function pricesIncludeTax(): bool

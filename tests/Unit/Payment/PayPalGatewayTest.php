@@ -11,6 +11,7 @@ use OrillaCart\Checkout\Application\Dto\PlacedOrderView;
 use OrillaCart\Checkout\Application\Dto\PlaceOrder;
 use OrillaCart\Extension\Payment\Notification;
 use OrillaCart\Geography\Application\Dto\AddressData;
+use OrillaCart\Ordering\Application\Dto\ChangeOrderStatus;
 use OrillaCart\Ordering\Application\Dto\OrderQuery;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Payment\Domain\PaymentNotFound;
@@ -183,6 +184,20 @@ final class PayPalGatewayTest extends TestCase
         $this->shop->payPalApi->captureStatus = 'DECLINED';
         $this->shop->outcomes->notified('paypal', $this->capture('PAYMENT.CAPTURE.DECLINED', 'DECLINED', 'PAYPAL-3', '8.00'));
         self::assertSame('failed', $this->orderStatus($denied));
+    }
+
+    public function testCompletingAnOrderSettlesThePaymentPayPalHolds(): void
+    {
+        $this->shop->payPalApi->captureStatus = 'PENDING';
+        $placed = $this->place();
+        $this->shop->outcomes->notified('paypal', $this->notification('CHECKOUT.ORDER.APPROVED', ['id' => 'PAYPAL-1']));
+        $number = $this->shop->orders->order($placed->number)->number;
+        $this->shop->orders->changeStatus($number, new ChangeOrderStatus('processing'), 7);
+
+        $done = $this->shop->orders->changeStatus($number, new ChangeOrderStatus('completed'), 7);
+
+        self::assertSame(['completed', 'CAPTURE-PAYPAL-1'], [$done->status, $done->transactionId]);
+        self::assertSame('PayPal', $this->shop->refunds->forOrder($number)->provider, 'it is refunded through PayPal');
     }
 
     public function testMarkingAHeldPaymentPaidCompletesItWithItsTransaction(): void

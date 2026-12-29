@@ -116,9 +116,7 @@ final readonly class OrderPayments
             }
             $marking = new OrderMarkingPaid($order->id());
             $this->events->dispatch($marking);
-            if (!$order->markPaid($marking->transactionId ?? $order->transactionId(), $this->clock->now())) {
-                throw new OrderRuleViolation('Order #%d is paid already.', 'orillacart_order_paid', values: [$order->id()]);
-            }
+            $order->markPaid($marking->transactionId ?? $order->transactionId(), $this->clock->now());
             $order->status() === $previous ? $this->paidWhileFulfilled($order, $note, $userId) : $this->changes->changed($order, $previous, [], $note, $userId);
 
             return $this->changes->view($order, true);

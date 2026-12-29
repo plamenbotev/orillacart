@@ -64,7 +64,7 @@ final readonly class OrdersWithPayments
     #[AsEventListener]
     public function markingPaid(OrderMarkingPaid $event): void
     {
-        $held = array_filter($this->payments->ofOrder($event->orderId), static fn(Payment $payment): bool => $payment->status() === PaymentStatus::Pending && $payment->transactionId() !== null);
+        $held = array_filter($this->payments->ofOrder($event->orderId), static fn(Payment $payment): bool => $payment->isHeld());
         $payment = end($held);
         if ($payment === false) {
             return;
