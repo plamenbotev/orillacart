@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Integration;
 
-use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\LinkedProducts;
-use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\ProductIdentifiers;
 use OrillaCart\Catalog\Domain\ProductContent;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
+use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\LinkedProducts;
+use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\ProductIdentifiers;
 use OrillaCart\Catalog\Infrastructure\WordPress\WordPressProductContent;
 use OrillaCart\Platform\WordPress\Languages\WordPressContentLanguages;
 use OrillaCart\Tests\Fixtures\Catalog\ProductContentContract;
