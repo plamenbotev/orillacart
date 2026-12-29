@@ -15,6 +15,8 @@ use OrillaCart\Extension\Checkout\Fee;
 use OrillaCart\Extension\Checkout\FeeQuery;
 use OrillaCart\Extension\Checkout\OrderFee;
 use OrillaCart\Extension\FailsClosed;
+use OrillaCart\Extension\Pricing\AdjustmentQuery;
+use OrillaCart\Extension\Pricing\OrderAdjuster;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Ordering\Application\Dto\NewOrderFee;
 use OrillaCart\Ordering\Application\OrderSummaries;
@@ -129,9 +131,36 @@ final class OrderFeesTest extends TestCase
             }
         };
 
-        $this->expectException(CheckoutRuleViolation::class);
-        $this->expectExceptionMessage('Some prices cannot be worked out right now.');
-        $this->shop->placement->placeOrder($this->cart(10), $this->order('bank_transfer'));
+        try {
+            $this->shop->placement->placeOrder($this->cart(10), $this->order('bank_transfer'));
+            self::fail('a fee the shop cannot do without');
+        } catch (CheckoutRuleViolation $e) {
+            self::assertStringStartsWith('Some prices cannot be worked out right now.', $e->getMessage());
+        }
+        self::assertSame(['order_fee:insurance'], array_keys($this->shop->closedFailures->failed), 'the shop manager hears that orders wait for it');
+    }
+
+    public function testAnOrderAdjusterTheShopCannotDoWithoutRefusesTheOrderAndTheShopManagerHearsOfIt(): void
+    {
+        $this->shop->extensions->orderAdjusters[] = new class implements OrderAdjuster, FailsClosed {
+            public function id(): string
+            {
+                return 'contract_prices';
+            }
+
+            public function adjust(AdjustmentQuery $query): array
+            {
+                throw new \RuntimeException('down');
+            }
+        };
+
+        try {
+            $this->shop->placement->placeOrder($this->cart(10), $this->order('bank_transfer'));
+            self::fail('prices the shop cannot do without');
+        } catch (CheckoutRuleViolation $e) {
+            self::assertSame('orillacart_adjuster_failed', $e->errorCode);
+        }
+        self::assertSame(['order_adjuster:contract_prices'], array_keys($this->shop->closedFailures->failed));
     }
 
     public function testPayPalIsToldTheFeesAsHandling(): void

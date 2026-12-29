@@ -106,19 +106,30 @@ final readonly class OrderFees
             $fee = $orderFee->fee($query);
         } catch (\Throwable $e) {
             $this->logger->error('The order fee {fee} failed: {message}', ['fee' => $orderFee->id(), 'message' => $e->getMessage(), 'exception' => $e]);
-            $this->failures->record(\sprintf('The order fee %s failed; the order was priced without it.', $orderFee->id()), $orderFee instanceof FailsClosed);
+            $this->failed($orderFee, 'failed');
 
             return null;
         }
         $label = $fee === null ? '' : trim($fee->label);
         if ($fee !== null && (preg_match('/^-?\d{1,11}(\.\d{1,' . Money::DECIMALS . '})?\z/', $fee->amount) !== 1 || $label === '' || mb_strlen($label) > self::MAX_LABEL_LENGTH)) {
             $this->logger->error('The order fee {fee} answered "{label}: {amount}", which is not a label of up to {longest} characters and an amount; it is left out.', ['fee' => $orderFee->id(), 'label' => $fee->label, 'amount' => $fee->amount, 'longest' => self::MAX_LABEL_LENGTH]);
-            $this->failures->record(\sprintf('The order fee %s gave no fee the shop can charge; the order was priced without it.', $orderFee->id()), $orderFee instanceof FailsClosed);
+            $this->failed($orderFee, 'gave no fee the shop can charge');
 
             return null;
         }
 
         return $fee;
+    }
+
+    /** @param string $how "failed", or what was wrong with its answer */
+    private function failed(OrderFee $orderFee, string $how): void
+    {
+        if ($orderFee instanceof FailsClosed) {
+            $this->failures->refusing('order_fee:' . $orderFee->id(), \sprintf('The order fee %s %s: no order can be placed until it answers with one. The log says why.', $orderFee->id(), $how));
+
+            return;
+        }
+        $this->failures->record(\sprintf('The order fee %s %s; the order was priced without it.', $orderFee->id(), $how));
     }
 
     /**

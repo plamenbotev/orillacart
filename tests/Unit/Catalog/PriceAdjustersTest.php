@@ -119,6 +119,7 @@ final class PriceAdjustersTest extends TestCase
                 throw new \RuntimeException('ERP down');
             }
         }];
+        self::assertSame([], $this->shop->closedFailures->failed, 'an order went through: a note on it is enough');
         $orders = \count($this->shop->orderRecords->orders);
         try {
             $this->shop->placement->placeOrder($this->cart(), $this->order());
@@ -127,6 +128,7 @@ final class PriceAdjustersTest extends TestCase
             self::assertSame('orillacart_prices_unavailable', $e->errorCode);
         }
         self::assertCount($orders, $this->shop->orderRecords->orders);
+        self::assertSame(['price_adjuster:price_list'], array_keys($this->shop->closedFailures->failed), 'the shop manager hears that orders wait for it');
     }
 
     private function cart(): CartOwner

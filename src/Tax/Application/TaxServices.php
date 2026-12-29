@@ -104,9 +104,11 @@ final class TaxServices
             // The shop's own rates stand in only when it has some: with none, falling back would charge no tax at all.
             $refuse = $this->settings->load()->whenProviderFails === TaxSettings::REFUSE || $provider instanceof FailsClosed || !$this->hasOwnRates();
             if ($refuse) {
+                $this->failures->refusing('tax_service:' . $provider->id(), \sprintf('The tax service %s failed: no order can be placed until it answers. The log says why.', $provider->id()));
+
                 throw new TaxServiceUnavailable();
             }
-            $this->failures->record(\sprintf('The tax service %s failed; the order was taxed at the shop\'s own rates.', $provider->id()), false);
+            $this->failures->record(\sprintf('The tax service %s failed; the order was taxed at the shop\'s own rates.', $provider->id()));
 
             return null;
         }

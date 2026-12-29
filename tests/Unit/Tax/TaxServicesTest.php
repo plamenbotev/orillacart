@@ -141,8 +141,13 @@ final class TaxServicesTest extends TestCase
         self::assertContains('The tax service fake_tax failed; the order was taxed at the shop\'s own rates.', array_column($this->shop->orders->order($order->number)->notes, 'text'));
 
         $this->shop->taxSettings->save(new TaxSettings(TaxBasis::ShippingAddress, $this->group, provider: 'fake_tax', whenProviderFails: TaxSettings::REFUSE));
-        $this->expectException(TaxServiceUnavailable::class);
-        $this->shop->checkoutSummary->summary($this->cart(), new CheckoutDetails('US', 'CA', '90012'));
+        self::assertSame([], $this->shop->closedFailures->failed);
+        try {
+            $this->shop->checkoutSummary->summary($this->cart(), new CheckoutDetails('US', 'CA', '90012'));
+            self::fail('no order without the service');
+        } catch (TaxServiceUnavailable) {
+            self::assertSame(['tax_service:fake_tax'], array_keys($this->shop->closedFailures->failed), 'the shop manager hears that orders wait for it');
+        }
     }
 
     public function testTheServicesAmountsAreInTheCurrencysCents(): void

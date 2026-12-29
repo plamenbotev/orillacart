@@ -628,7 +628,7 @@ final class TestShop
         $this->stock = new StockService($levelRecords, $stockroomRecords, $this->events, $this->clock, $this->stockMovements = new InMemoryStockMovements());
         $this->priceRuleRecords = new InMemoryPriceRuleRepository($this->transactions);
         $this->customerGroupRecords = new InMemoryCustomerGroupRepository();
-        $prices = new PriceResolver($this->priceRuleRecords, new GroupsOfShoppers($this->customerGroupRecords), $this->clock, $extensions, $settings, $this->logger, $this->failures = new ExtensionFailures());
+        $prices = new PriceResolver($this->priceRuleRecords, new GroupsOfShoppers($this->customerGroupRecords), $this->clock, $extensions, $settings, $this->logger, $this->failures = new ExtensionFailures($this->closedFailures = new MemoryClosedFailures($this->clock)));
         $this->priceRules = new PriceRules($this->priceRuleRecords, $this->events, $this->productTranslations, $this->content, $this->transactions, new SofiaCalendar());
         $quotes = new ProductQuotes($productRecords, $this->content, $this->stock, $this->clock, $settings, $prices, $this->productTranslations, $this->attributeNames);
         $this->quotes = $quotes;
@@ -652,7 +652,7 @@ final class TestShop
         $this->currencies = new Currencies($this->currencySettings, $settings, $this->chosenCurrency);
         $this->files = new TemporaryPrivateFiles();
         $this->uploads = new FormUploads($this->shopForms, $this->content, new SafeUploadInspector(), $this->files, $this->uploadRecords, $this->clock, $settings, $this->productTranslations, $this->transactions, $this->transactions);
-        $cartViews = new CartViews($quotes, $settings, $extensions, $this->logger, $this->currencies, $this->shopForms, $this->content, $this->closedFailures = new MemoryClosedFailures($this->clock));
+        $cartViews = new CartViews($quotes, $settings, $extensions, $this->logger, $this->currencies, $this->shopForms, $this->content, $this->closedFailures);
         $addOnLines = new CartAddOnLines($quotes, $extensions, $settings, $this->logger, $this->clock);
         $cartRules = new CartRules($extensions, $quotes, $cartViews, $settings);
         $this->cartChanges = new CartChanges($this->cartRecords, $this->clock, $this->transactions, $this->uploads, $this->events, $addOnLines);

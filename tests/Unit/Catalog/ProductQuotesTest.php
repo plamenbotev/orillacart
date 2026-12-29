@@ -38,6 +38,7 @@ use OrillaCart\Tests\Fixtures\Catalog\InMemoryPriceRuleRepository;
 use OrillaCart\Tests\Fixtures\Catalog\InMemoryProductContent;
 use OrillaCart\Tests\Fixtures\Catalog\InMemoryProductRepository;
 use OrillaCart\Tests\Fixtures\Customers\InMemoryCustomerGroupRepository;
+use OrillaCart\Tests\Fixtures\Extension\MemoryClosedFailures;
 use OrillaCart\Tests\Fixtures\FakeLanguages;
 use OrillaCart\Tests\Fixtures\Geography\InMemoryCountryRepository;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
@@ -90,7 +91,7 @@ final class ProductQuotesTest extends TestCase
         $this->stockroom = new StockroomService($stockrooms, $levels, $events, $transactions)->create(new SaveStockroom('Sofia'))->id;
         $this->settings = new InMemorySettingsRepository(StoreSettings::defaults());
         $clock = new MockClock('2026-10-17 12:00:00 UTC');
-        $this->quotes = new ProductQuotes($productRepository, $this->content, $this->stock, $clock, new SettingsService($this->settings, $events, new GeographyService(new InMemoryCountryRepository()), $transactions), new PriceResolver(new InMemoryPriceRuleRepository($transactions), new GroupsOfShoppers(new InMemoryCustomerGroupRepository()), $clock, new FixedExtensions(), new SettingsService($this->settings, $events, new GeographyService(new InMemoryCountryRepository()), $transactions), new MemoryLogger(), new ExtensionFailures()), $translations, new AttributeNames(new ContentTranslations($records, $records, new FakeContentLanguages([]), new FakeLanguages())));
+        $this->quotes = new ProductQuotes($productRepository, $this->content, $this->stock, $clock, new SettingsService($this->settings, $events, new GeographyService(new InMemoryCountryRepository()), $transactions), new PriceResolver(new InMemoryPriceRuleRepository($transactions), new GroupsOfShoppers(new InMemoryCustomerGroupRepository()), $clock, new FixedExtensions(), new SettingsService($this->settings, $events, new GeographyService(new InMemoryCountryRepository()), $transactions), new MemoryLogger(), new ExtensionFailures(new MemoryClosedFailures())), $translations, new AttributeNames(new ContentTranslations($records, $records, new FakeContentLanguages([]), new FakeLanguages())));
     }
 
     public function testAQuoteHasTheChosenOptionsTheirPriceAndTheStock(): void

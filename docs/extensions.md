@@ -473,7 +473,9 @@ bundle pricing and tax apply on top, so the product page, listings, cart, checko
 and charge it. An answer below zero is zero; one that is not a number, or an adjuster that throws, is logged and
 skipped, and an order placed with the price unadjusted says so in a note for the shop. An adjuster the shop
 cannot do without also implements `OrillaCart\Extension\FailsClosed`: when it fails, checkout (and the order the
-shop makes by hand) refuses the order with `orillacart_prices_unavailable` and asks to try again in a moment.
+shop makes by hand) refuses the order with `orillacart_prices_unavailable` and asks to try again in a moment. Home and Status
+tell the shop manager while any add-on's failure refuses orders: a price or order adjuster, a fee, a tax service, a
+cart rule, a checkout field's check or an address check.
 
 The search index sorts and filters by the price a guest sees (`customerId` null). An adjuster whose answer
 changes with time, not only with the product, quantity and customer, has to have the products reindexed then.

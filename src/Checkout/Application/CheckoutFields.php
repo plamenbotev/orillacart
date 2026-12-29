@@ -165,7 +165,7 @@ final readonly class CheckoutFields
 
                 return 'This answer cannot be checked right now. Try again in a moment.';
             }
-            $this->failures->record(\sprintf('The check of the checkout field "%s" failed; the answer was taken unchecked.', $field->label), false);
+            $this->failures->record(\sprintf('The check of the checkout field "%s" failed; the answer was taken unchecked.', $field->label));
 
             return null;
         }

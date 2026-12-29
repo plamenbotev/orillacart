@@ -102,9 +102,11 @@ final readonly class ExtensionPriceChanges
         } catch (\Throwable $e) {
             $this->logger->error('The order adjuster {adjuster} failed: {message}', ['adjuster' => $adjuster->id(), 'message' => $e->getMessage(), 'exception' => $e]);
             if ($adjuster instanceof FailsClosed) {
+                $this->failures->refusing('order_adjuster:' . $adjuster->id(), \sprintf('The order adjuster %s failed: no order can be placed until it answers. The log says why.', $adjuster->id()));
+
                 throw new CheckoutRuleViolation('The prices could not be worked out just now. Try again in a moment.', 'orillacart_adjuster_failed');
             }
-            $this->failures->record(\sprintf('The order adjuster %s failed; the order was priced without it.', $adjuster->id()), false);
+            $this->failures->record(\sprintf('The order adjuster %s failed; the order was priced without it.', $adjuster->id()));
 
             return null;
         }
