@@ -7,15 +7,20 @@ namespace OrillaCart\Tests\Integration;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\ProductIdentifiers;
+use OrillaCart\Platform\WordPress\HookRegistrar;
 use OrillaCart\Reviews\Infrastructure\WordPress\CommentReviewStore;
+use OrillaCart\Storefront\Infrastructure\WordPress\Hooks\ProductHead;
 use OrillaCart\Storefront\Infrastructure\WordPress\OptionStorefrontSettingsRepository;
 use OrillaCart\Storefront\Infrastructure\WordPress\Sitemaps\ImageSitemapRenderer;
+use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
 
 /**
  * What a product's page tells search engines and social sites, and what the sitemap says of products.
  */
 final class ProductHeadTest extends RestTestCase
 {
+    use SpeaksLanguages;
+
     private int $lamp;
     private int $image;
     private int $brand;
@@ -95,6 +100,28 @@ final class ProductHeadTest extends RestTestCase
         self::assertStringContainsString('og:type', $chosen, 'always, SEO plugin or not');
     }
 
+    public function testATranslationsPageGivesTheOriginalsBarcodeAsItGivesItsSku(): void
+    {
+        $german = wp_insert_post(['post_type' => ProductPostType::NAME, 'post_title' => 'Messinglampe', 'post_status' => 'publish']);
+        self::assertIsInt($german);
+        $languages = new FakeContentLanguages();
+        $languages->translate(['en' => $this->lamp, 'de' => $german]);
+        $container = self::kernel()->container();
+        self::speak($container, $languages);
+        $hooks = $container->get(HookRegistrar::class);
+        self::assertInstanceOf(HookRegistrar::class, $hooks);
+        $productHead = $hooks->service(ProductHead::class);
+        self::assertInstanceOf(ProductHead::class, $productHead);
+        try {
+            $head = $this->headOf($german, $productHead(...));
+        } finally {
+            wp_delete_post($german, true);
+        }
+
+        self::assertStringContainsString('"sku":"LAMP-' . $this->lamp . '"', $head);
+        self::assertStringContainsString('"gtin":"4006381333931"', $head);
+    }
+
     public function testTheSitemapListsTheProductsImagesAndWhenItChanged(): void
     {
         $provider = new \WP_Sitemaps_Posts();
@@ -111,15 +138,23 @@ final class ProductHeadTest extends RestTestCase
 
     private function head(): string
     {
+        return $this->headOf($this->lamp, static function (): void {
+            do_action('wp_head');
+        });
+    }
+
+    /** @param \Closure(): void $print */
+    private function headOf(int $product, \Closure $print): string
+    {
         global $wp_query, $wp_the_query, $post;
         // WordPress's own head tags read the host, which a command-line run does not have.
         $_SERVER['SERVER_NAME'] ??= 'localhost';
-        $wp_query = new \WP_Query(['p' => $this->lamp, 'post_type' => ProductPostType::NAME]);
+        $wp_query = new \WP_Query(['p' => $product, 'post_type' => ProductPostType::NAME]);
         $wp_the_query = $wp_query;
         $wp_query->the_post();
         ob_start();
         try {
-            do_action('wp_head');
+            $print();
         } finally {
             $head = (string) ob_get_clean();
             wp_reset_postdata();

@@ -81,11 +81,12 @@ final readonly class ProductHead
         if ($sku !== null && $sku !== '') {
             $data['sku'] = $sku;
         }
-        $gtin = ProductIdentifiers::gtinOf($id);
+        // The product's, as its SKU is: a translation is only its text in another language.
+        $gtin = ProductIdentifiers::gtinOf($offer->id);
         if ($gtin !== '') {
             $data['gtin'] = $gtin;
         }
-        $mpn = ProductIdentifiers::mpnOf($id);
+        $mpn = ProductIdentifiers::mpnOf($offer->id);
         if ($mpn !== '') {
             $data['mpn'] = $mpn;
         }

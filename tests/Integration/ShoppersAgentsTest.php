@@ -29,7 +29,6 @@ use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Jobs\Application\JobRunner;
-use OrillaCart\Platform\WordPress\Languages\WordPressContentLanguages;
 use OrillaCart\Platform\WordPress\Security\SiteSignatures;
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\Http\Signatures\SignedMessage;
@@ -49,6 +48,8 @@ use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
  */
 final class ShoppersAgentsTest extends RestTestCase
 {
+    use SpeaksLanguages;
+
     private const string AGENT = 'https://agent.example/profile.json';
     private const string OLD_AGENT = 'https://old-agent.example/profile.json';
 
@@ -673,13 +674,7 @@ final class ShoppersAgentsTest extends RestTestCase
         $container = self::kernel()->container();
         $ucp = $container->get(UcpService::class);
         self::assertInstanceOf(UcpService::class, $ucp);
-        $translations = $container->get(ProductTranslations::class);
-        self::assertInstanceOf(ProductTranslations::class, $translations);
-        $content = new \ReflectionProperty(ProductTranslations::class, 'languages')->getValue($translations);
-        self::assertInstanceOf(WordPressContentLanguages::class, $content);
-        $plugin = new \ReflectionProperty(WordPressContentLanguages::class, 'plugin');
-        $was = $plugin->getValue($content);
-        $plugin->setValue($content, $languages);
+        $restore = self::speak($container, $languages);
         $words = static fn(string $translated, string $text): string => determine_locale() === 'de_DE' && $text === 'The buyer\'s email is required.' ? 'Die E-Mail-Adresse des Käufers fehlt.' : $translated;
         add_filter('gettext_orillacart', $words, 10, 2);
         $call = static fn(string $operation, array $arguments, string $accept = ''): array => $ucp->call(new UcpRequest($operation, $arguments, self::AGENT, $operation === 'create_checkout' ? 'key-' . uniqid() : null, (string) wp_json_encode($arguments), new SignedMessage('POST', 'shop.example', '/ucp', '', [], ''), null, $accept))['body'];
@@ -697,7 +692,7 @@ final class ShoppersAgentsTest extends RestTestCase
             self::assertSame('en_US', determine_locale(), 'the request\'s language is the site\'s again after the call');
         } finally {
             remove_filter('gettext_orillacart', $words, 10);
-            $plugin->setValue($content, $was);
+            $restore();
         }
     }
 
@@ -720,11 +715,7 @@ final class ShoppersAgentsTest extends RestTestCase
         $languages->translate(['en' => $checkoutPage, 'de' => $german]);
         $translations = $container->get(ProductTranslations::class);
         self::assertInstanceOf(ProductTranslations::class, $translations);
-        $content = new \ReflectionProperty(ProductTranslations::class, 'languages')->getValue($translations);
-        self::assertInstanceOf(WordPressContentLanguages::class, $content);
-        $plugin = new \ReflectionProperty(WordPressContentLanguages::class, 'plugin');
-        $was = $plugin->getValue($content);
-        $plugin->setValue($content, $languages);
+        $restore = self::speak($container, $languages);
         $ucp = $container->get(UcpService::class);
         self::assertInstanceOf(UcpService::class, $ucp);
         $checkouts = $container->get(AgentCheckouts::class);
@@ -734,7 +725,7 @@ final class ShoppersAgentsTest extends RestTestCase
         $settings = $container->get(SettingsService::class);
         self::assertInstanceOf(SettingsService::class, $settings);
         // The hook as the site has it; what its redirect alone needs is left unmade.
-        $handover = new AgentHandover($checkouts, self::unmade(WordPressAgentEndpoints::class), new ShopLinks($pages, $settings, $translations, $content), self::unmade(ShopperCurrency::class), self::unmade(CartJoins::class), self::unmade(Shopper::class), $asked);
+        $handover = new AgentHandover($checkouts, self::unmade(WordPressAgentEndpoints::class), new ShopLinks($pages, $settings, $translations, self::contentLanguages($container)), self::unmade(ShopperCurrency::class), self::unmade(CartJoins::class), self::unmade(Shopper::class), $asked);
         $call = static fn(string $operation, array $arguments, string $accept = ''): array => $ucp->call(new UcpRequest($operation, $arguments, self::AGENT, \in_array($operation, ['create_checkout', 'update_checkout'], true) ? 'key-' . uniqid() : null, (string) wp_json_encode($arguments), new SignedMessage('POST', 'shop.example', '/ucp', '', [], ''), null, $accept))['body'];
         $items = ['line_items' => [['item' => ['id' => 'prod_' . $this->product], 'quantity' => 1]]];
         try {
@@ -755,7 +746,7 @@ final class ShoppersAgentsTest extends RestTestCase
             $raw = $call('create_checkout', $items + ['context' => ['language' => 'xx-evil']]);
             self::assertNull($checkouts->languageOf($this->handoverOf(\is_string($raw['id'] ?? null) ? $raw['id'] : '')), 'no tag of the agent\'s is kept as written');
         } finally {
-            $plugin->setValue($content, $was);
+            $restore();
         }
     }
 

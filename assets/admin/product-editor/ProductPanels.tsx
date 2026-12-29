@@ -305,7 +305,7 @@ export function ProductPanels() {
 							{ sprintf(
 								/* translators: %s: the product's name in its original language */
 								__(
-									'This is a translation of %s. Price, stock and variations are the same product in every language: what you change here changes it.',
+									'This is a translation of %s. Price, stock and variations are the same product in every language: what you change here changes it. Its barcode and part number are the ones written on the original.',
 									'orillacart'
 								),
 								product.name
