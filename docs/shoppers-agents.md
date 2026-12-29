@@ -115,6 +115,13 @@ only agents that sign their requests (see Signed requests).
   comes at that very moment.
 - `Request-Id` is echoed back.
 
+## Amounts and tax
+
+A platform shows the buyer every entry of `totals`, so the entries before the `total` always add up to it. Where
+the shop's prices are before tax, the tax is an entry of its own (`type: tax`). Where they already include it, there
+is no `tax` entry: the `total` says it in its `display_text` ("Total, including 1.00 € tax"). This holds for
+checkouts, carts and orders alike.
+
 ## A cart before a checkout
 
 An agent that is still gathering items, with nobody asked to buy yet, keeps them in a cart (UCP's cart
@@ -195,7 +202,7 @@ over MCP.
   the shop's own pages, or none at all is `not_found` (404) alike.
 - **The session's own items.** The buyer may add things to the cart before they order. The agent is told of the lines
   whose items its session held when it last saw it: those `line_items`, the shipments and refunds that had any of
-  them, and `totals` of them alone (`subtotal`, `discount`, `tax`, `total`), without the order's shipping and fees,
+  them, and `totals` of them alone (`subtotal`, `discount`, `total`, and `tax` where it is not in the prices), without the order's shipping and fees,
   with an `info` message, `items_of_the_session`, that says so. A refund that also gave back something else is
   listed without its amount. An order of nothing but the session's items is answered whole, gifts and shipping
   included. A buyer's account link with `order:read` reads the whole order.

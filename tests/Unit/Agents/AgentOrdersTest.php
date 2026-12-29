@@ -13,6 +13,10 @@ use OrillaCart\Ordering\Application\Dto\RefundLine;
 use OrillaCart\Payment\Application\Dto\MakeRefund;
 use OrillaCart\Shipping\Domain\Consignment;
 use OrillaCart\Shipping\Domain\ParcelTracking;
+use OrillaCart\Tax\Application\Dto\SaveTaxGroup;
+use OrillaCart\Tax\Application\Dto\SaveTaxRate;
+use OrillaCart\Tax\Domain\TaxBasis;
+use OrillaCart\Tax\Domain\TaxSettings;
 use OrillaCart\Tests\Fixtures\Agents\AgentShop;
 use PHPUnit\Framework\TestCase;
 
@@ -38,6 +42,38 @@ final class AgentOrdersTest extends TestCase
         self::assertSame(['prod_10'], self::items($answer));
         self::assertSame(['subtotal' => 600, 'fulfillment' => 500, 'tax' => 0, 'total' => 1100], self::totals($answer));
         self::assertArrayNotHasKey('messages', $answer);
+    }
+
+    /**
+     * PLAN 1491: the platform shows every amount to the buyer, so tax the prices already hold is said in words, and
+     * the parts still add up to the total.
+     */
+    public function testTaxThePricesAlreadyIncludeIsSaidInTheTotalsWords(): void
+    {
+        $shop = $this->agents->shop;
+        $vat = $shop->taxGroups->create(new SaveTaxGroup('Standard'))->id;
+        $shop->taxGroups->addRate($vat, new SaveTaxRate('BG', null, '20', 'VAT'));
+        $shop->taxSettings->save(new TaxSettings(TaxBasis::ShippingAddress, $vat, pricesIncludeTax: true));
+        $caller = new AgentCaller(self::AGENT, true);
+        [, $whole] = $this->bought([10 => 2]);
+        [, $more] = $this->bought([10 => 2, 11 => 4]);
+
+        $session = $this->agents->checkouts->create(['line_items' => [['item' => ['id' => 'prod_10'], 'quantity' => 2]], 'context' => ['address_country' => 'BG']], $caller);
+        $answers = [
+            ['1.83', $session],
+            ['1.83', $this->agents->orders->get((string) $whole, $caller)],
+            // The session's items alone, without the shipping.
+            ['1.00', $this->agents->orders->get((string) $more, $caller)],
+        ];
+        foreach ($answers as $what => [$tax, $answer]) {
+            $totals = self::totals($answer);
+            self::assertArrayNotHasKey('tax', $totals, (string) $what);
+            $total = $totals['total'] ?? null;
+            unset($totals['total']);
+            self::assertSame($total, array_sum($totals), (string) $what);
+            self::assertIsArray($answer['totals'] ?? null);
+            self::assertSame(["Total, including {$tax} EUR tax"], array_column($answer['totals'], 'display_text'), (string) $what);
+        }
     }
 
     public function testWhatTheBuyerAddedIsNotToldToTheAgent(): void

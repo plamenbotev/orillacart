@@ -2029,3 +2029,4 @@ sent from a frame stay put off (1290).
 | ✅ | 1487 | P3 | About ten shop settings never reach the add-ons that ask to hear of changes |  |
 | ✅ | 1488 | P3 | Refunds and addresses are made with long lists of arguments by position, where two can be swapped unseen |  |
 | ✅ | 1489 | P3 | Finished rows of this plan move to an archive, and rows no longer carry commit hashes (agreed 2026-12-29) |  |
+| ✅ | 1491 | P2 | Where prices already include tax, an agent is sent the tax as an amount of its own, in a checkout and in an order, so the parts come to more than the (right) total: 6.00 and 1.00 tax beside a total of 6.00. Now no amount is sent for tax already in the prices; the total's words say it. |  |

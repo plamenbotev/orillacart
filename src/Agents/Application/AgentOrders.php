@@ -44,6 +44,7 @@ final readonly class AgentOrders
         private ShipmentTracking $shipments,
         private Refunds $refunds,
         private OrderLinks $links,
+        private AgentTotals $totals,
     ) {}
 
     /**
@@ -176,7 +177,7 @@ final readonly class AgentOrders
             'fulfillment' => ['expectations' => $this->expectations($order, $lines), 'events' => $this->events($order, $lines, $shipments, $sent)],
             'adjustments' => $this->adjustments($order, $lines, $whole),
             'currency' => $order->currency,
-            'totals' => $whole ? $this->totals($order) : self::totalsOf($lines, $order),
+            'totals' => $whole ? $this->totals($order) : $this->totalsOf($lines, $order),
         ];
         $messages = [];
         if (!$whole) {
@@ -318,7 +319,7 @@ final readonly class AgentOrders
         return $lines === [] ? $adjustment : $adjustment + ['line_items' => $lines];
     }
 
-    /** @return list<array{type: string, amount: int}> */
+    /** @return list<array{type: string, amount: int, display_text?: string}> */
     private function totals(OrderView $order): array
     {
         $totals = [['type' => 'subtotal', 'amount' => MinorUnits::of(Money::of($order->subtotal), $order->currency)]];
@@ -331,10 +332,8 @@ final readonly class AgentOrders
         if (!Money::of($order->feesTotal)->isZero()) {
             $totals[] = ['type' => 'fee', 'amount' => MinorUnits::of(Money::of($order->feesTotal), $order->currency)];
         }
-        $totals[] = ['type' => 'tax', 'amount' => MinorUnits::of(Money::of($order->tax), $order->currency)];
-        $totals[] = ['type' => 'total', 'amount' => MinorUnits::of(Money::of($order->total), $order->currency)];
 
-        return $totals;
+        return [...$totals, ...$this->totals->ending(Money::of($order->tax), Money::of($order->total), $order->currency, $order->pricesIncludeTax)];
     }
 
     /**
@@ -342,9 +341,9 @@ final readonly class AgentOrders
      *
      * @param list<OrderLineView> $lines
      *
-     * @return list<array{type: string, amount: int}>
+     * @return list<array{type: string, amount: int, display_text?: string}>
      */
-    private static function totalsOf(array $lines, OrderView $order): array
+    private function totalsOf(array $lines, OrderView $order): array
     {
         $subtotal = Money::sum($lines, static fn(OrderLineView $line): Money => Money::of($line->total));
         $discount = Money::sum($lines, static fn(OrderLineView $line): Money => Money::of($line->discount));
@@ -354,10 +353,8 @@ final readonly class AgentOrders
         if (!$discount->isZero()) {
             $totals[] = ['type' => 'discount', 'amount' => -abs(MinorUnits::of($discount, $order->currency))];
         }
-        $totals[] = ['type' => 'tax', 'amount' => MinorUnits::of($tax, $order->currency)];
-        $totals[] = ['type' => 'total', 'amount' => MinorUnits::of($order->pricesIncludeTax ? $total : $total->add($tax), $order->currency)];
 
-        return $totals;
+        return [...$totals, ...$this->totals->ending($tax, $order->pricesIncludeTax ? $total : $total->add($tax), $order->currency, $order->pricesIncludeTax)];
     }
 
     /**

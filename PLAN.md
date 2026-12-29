@@ -10,7 +10,6 @@ end of `docs/plan-done.md`, marked ✅, in the commit that does it.
 
 | | # | P | What |
 |---|---|---|---|
-| ⬜ | 1491 | P2 | Where prices already include tax, an agent is sent the tax as an amount of its own, in a checkout and in an order, so the parts come to more than the (right) total: 6.00 and 1.00 tax beside a total of 6.00. Waits for the owner: send no amount for tax already in the prices, and say it in the total's words instead? |
 | ⬜ | 217 | P3 | Later: a catalog shared by a network's language sites, one stock |
 | 📝 | 694 | P3 | Extensions add capabilities ([design 75](docs/designs/75-shoppers-agents.md)) |
 | ⬜ | 957 | P3 | Opengrep over the codebase: the user runs it (the permission classifier refused installing semgrep here); its findings become rows |

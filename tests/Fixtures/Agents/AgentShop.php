@@ -8,6 +8,7 @@ use OrillaCart\Agents\Application\AgentCheckouts;
 use OrillaCart\Agents\Application\AgentCommerceSwitch;
 use OrillaCart\Agents\Application\AgentEndpoints;
 use OrillaCart\Agents\Application\AgentOrders;
+use OrillaCart\Agents\Application\AgentTotals;
 use OrillaCart\Agents\Application\PlatformProfiles;
 use OrillaCart\Agents\Application\Ucp;
 use OrillaCart\Agents\Domain\AgentCheckout;
@@ -15,6 +16,7 @@ use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Checkout\Application\Dto\CreateOrder;
 use OrillaCart\Checkout\Application\Dto\EditedItem;
 use OrillaCart\Geography\Application\Dto\AddressData;
+use OrillaCart\Platform\I18n\ShopMoneyText;
 use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Shipping\Application\Dto\SaveCarrier;
@@ -75,6 +77,31 @@ final class AgentShop
                 return 'https://shop.example/continue/' . $handoverId;
             }
         };
+        $translations = new class (fn(): string => $this->language) implements Translations {
+            /** @param \Closure(): string $language put before every translated sentence */
+            public function __construct(private \Closure $language) {}
+
+            public function text(Text|string $text): string
+            {
+                return ($this->language)() . (\is_string($text) ? $text : Text::format($text->template, $text->values));
+            }
+
+            public function message(string $template, array $parameters = [], ?int $count = null): string
+            {
+                return $template;
+            }
+
+            public function word(string $text, string $context = ''): string
+            {
+                return $text;
+            }
+
+            public function plural(string $single, string $plural, int $count, string $context = ''): string
+            {
+                return $count === 1 ? $single : $plural;
+            }
+        };
+        $totals = new AgentTotals($translations, new ShopMoneyText($this->shop->settingsService));
         $this->checkouts = new AgentCheckouts(
             $this->sessions = new InMemoryAgentCheckouts($this->shop->transactions),
             $this->shop->cartReads,
@@ -85,40 +112,18 @@ final class AgentShop
             $this->shop->currencies,
             $links,
             $this->endpoints,
-            new class (fn(): string => $this->language) implements Translations {
-                /** @param \Closure(): string $language put before every translated sentence */
-                public function __construct(private \Closure $language) {}
-
-                public function text(Text|string $text): string
-                {
-                    return ($this->language)() . (\is_string($text) ? $text : Text::format($text->template, $text->values));
-                }
-
-                public function message(string $template, array $parameters = [], ?int $count = null): string
-                {
-                    return $template;
-                }
-
-                public function word(string $text, string $context = ''): string
-                {
-                    return $text;
-                }
-
-                public function plural(string $single, string $plural, int $count, string $context = ''): string
-                {
-                    return $count === 1 ? $single : $plural;
-                }
-            },
+            $translations,
             $this->shop->clock,
             $this->shop->orders,
             $this->shop->events,
             $this->activity = new CountingAgentActivityLog(),
             $this->shop->customers,
             $this->shop->transactions,
+            $totals,
         );
         // The shop's transactions, so a record written outside one is refused (PLAN 1190).
         $this->activity->transactions = $this->shop->transactions;
-        $this->orders = new AgentOrders($this->sessions, $this->shop->orders, new ShipmentTracking($this->shop->consignmentRecords, $this->shop->orders), $this->shop->refunds, $links);
+        $this->orders = new AgentOrders($this->sessions, $this->shop->orders, new ShipmentTracking($this->shop->consignmentRecords, $this->shop->orders), $this->shop->refunds, $links, $totals);
     }
 
     /** What the owner chose: whether agents buy here, only by signed requests, and which platforms'. */

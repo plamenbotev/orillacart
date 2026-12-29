@@ -85,6 +85,7 @@ final readonly class AgentCheckouts
         private AgentActivityLog $activity,
         private CustomerService $customers,
         private Transactions $transactions,
+        private AgentTotals $totals,
     ) {}
 
     /**
@@ -1127,7 +1128,7 @@ final readonly class AgentCheckouts
         ];
     }
 
-    /** @return list<array{type: string, amount: int}> the chosen way to pay's fee is among the fees, and a discount is below zero */
+    /** @return list<array{type: string, amount: int, display_text?: string}> the chosen way to pay's fee is among the fees, and a discount is below zero */
     private function totals(CheckoutView $view): array
     {
         $tax = Money::of($view->itemsTax)->add(Money::of($view->shippingTax))->add(Money::of($view->feesTax));
@@ -1145,10 +1146,8 @@ final readonly class AgentCheckouts
         if (!$fees->isZero()) {
             $totals[] = ['type' => 'fee', 'amount' => MinorUnits::of($fees, $view->currency)];
         }
-        $totals[] = ['type' => 'tax', 'amount' => MinorUnits::of($tax, $view->currency)];
-        $totals[] = ['type' => 'total', 'amount' => MinorUnits::of(Money::of($view->total), $view->currency)];
 
-        return $totals;
+        return [...$totals, ...$this->totals->ending($tax, Money::of($view->total), $view->currency, $view->pricesIncludeTax)];
     }
 
     /**
