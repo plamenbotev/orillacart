@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import type { ReactNode } from 'react';
 
 export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
@@ -69,6 +70,38 @@ export function StatusBadge( {
 } ) {
 	return (
 		<Badge tone={ TONES[ status ] ?? 'neutral' }>{ label ?? status }</Badge>
+	);
+}
+
+/**
+ * How an order stands, in a list of orders: its status, and whether it waits for the shop or only tried it out.
+ *
+ * @param props
+ * @param props.order                 The order, as the lists have it.
+ * @param props.order.status          Its status key.
+ * @param props.order.needs_attention The shop has to look at it.
+ * @param props.order.test            Placed to try the shop out.
+ * @param props.label                 What its status says.
+ */
+export function OrderBadges( {
+	order,
+	label,
+}: {
+	order: { status: string; needs_attention: boolean; test?: boolean };
+	label: string;
+} ) {
+	return (
+		<div className="oc-badges">
+			<StatusBadge status={ order.status } label={ label } />
+			{ order.needs_attention && (
+				<Badge tone="danger">
+					{ __( 'Needs attention', 'orillacart' ) }
+				</Badge>
+			) }
+			{ order.test && (
+				<Badge tone="neutral">{ __( 'Test', 'orillacart' ) }</Badge>
+			) }
+		</div>
 	);
 }
 

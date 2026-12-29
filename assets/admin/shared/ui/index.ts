@@ -6,7 +6,7 @@ export type { Tab } from './tab';
 export { Section, type SectionProps } from './Section';
 export { Field, Row, type FieldSize } from './Field';
 export { Hint, More } from './Help';
-export { Badge, StatusBadge, toneOf, type Tone } from './Badge';
+export { Badge, OrderBadges, StatusBadge, toneOf, type Tone } from './Badge';
 export { EmptyState } from './EmptyState';
 export { Skeleton } from './Skeleton';
 export { DataTable, type Column } from './DataTable';

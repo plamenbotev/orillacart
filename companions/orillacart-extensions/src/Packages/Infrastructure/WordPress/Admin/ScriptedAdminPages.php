@@ -11,6 +11,7 @@ use OrillaCartExtensions\Packages\Application\ScriptedRoutes;
 use OrillaCartExtensions\Packages\Application\ScriptRunner;
 use OrillaCartExtensions\Packages\Application\ShownViews;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\PageRequest;
 use OrillaCartExtensions\Scripting\Application\Views;
 use Psr\Log\LoggerInterface;
 
@@ -107,7 +108,7 @@ final class ScriptedAdminPages
         $data = [];
         if ($declaration['handler'] !== null) {
             try {
-                $data = $this->runner->run($loaded, (string) $declaration['handler'], [self::request($path)], ShownViews::data(...));
+                $data = $this->runner->run($loaded, (string) $declaration['handler'], [PageRequest::of($path, ['page'])], ShownViews::data(...));
             } catch (HandlerFailed $e) {
                 printf('<div class="notice notice-%s inline"><p>%s</p></div></div>', $e->kind === HandlerFailed::REFUSED ? 'warning' : 'error', esc_html($e->kind === HandlerFailed::REFUSED ? $e->getMessage() : __('The extension could not show this page; the Extensions screen says why.', 'orillacart-extensions')));
 
@@ -124,23 +125,5 @@ final class ScriptedAdminPages
             printf('<div class="notice notice-error inline"><p>%s</p></div>', esc_html__('The extension could not show this page; the Extensions screen says why.', 'orillacart-extensions'));
         }
         echo '</div>';
-    }
-
-    /**
-     * The request as a route's handler would get it: the screen's query string, as the manager.
-     *
-     * @return array<string, mixed>
-     */
-    private static function request(string $path): array
-    {
-        $query = [];
-        foreach ($_GET as $key => $value) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only, a screen's query string
-            if (\is_string($key) && $key !== 'page' && (\is_string($value) || \is_array($value))) {
-                $query[$key] = \is_array($value) ? array_map(static fn(mixed $v): string => \is_string($v) ? sanitize_text_field(wp_unslash($v)) : '', $value) : sanitize_text_field(wp_unslash($value));
-            }
-        }
-        $userId = get_current_user_id();
-
-        return ['method' => 'GET', 'path' => $path, 'params' => [], 'query' => $query, 'body' => null, 'raw' => '', 'headers' => [], 'user' => ScriptedRoutes::user($userId > 0 ? $userId : null, current_user_can(...))];
     }
 }

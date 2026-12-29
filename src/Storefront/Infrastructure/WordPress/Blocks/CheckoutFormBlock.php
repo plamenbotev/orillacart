@@ -9,7 +9,6 @@ use OrillaCart\Checkout\Application\CheckoutPrefills;
 use OrillaCart\Checkout\Application\CheckoutSummary;
 use OrillaCart\Checkout\Application\Dto\CheckoutDetails;
 use OrillaCart\Checkout\Application\EmailConfirmations;
-use OrillaCart\Checkout\Domain\CheckoutRuleViolation;
 use OrillaCart\Customers\Application\CustomerService;
 use OrillaCart\Customers\Application\Dto\CustomerView;
 use OrillaCart\Customers\Domain\CustomerNotFound;
@@ -20,6 +19,7 @@ use OrillaCart\Notifications\Application\EmailSettingsService;
 use OrillaCart\Notifications\Domain\EmailKind;
 use OrillaCart\Settings\Application\LegalSettingsService;
 use OrillaCart\Settings\Application\SettingsService;
+use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Shared\WordPress\BlockContext;
@@ -167,7 +167,8 @@ final readonly class CheckoutFormBlock implements HoldsBlocks
         );
         try {
             $summary = $this->checkout->summary($this->shopper->cart(), $details);
-        } catch (CheckoutRuleViolation $e) {
+        } catch (RuleViolation $e) {
+            // Any refusal, not only checkout's own: a tax service that is down refuses too.
             return $this->templates->render('storefront/_checkout_problem.html.twig', ['problem' => $this->translations->text($e->text), 'links' => $this->links->pages()]);
         }
         $data = [

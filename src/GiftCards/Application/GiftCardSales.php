@@ -120,6 +120,7 @@ final readonly class GiftCardSales
         try {
             $this->orders->needsAttention($orderId, \sprintf($reason, implode(', ', array_map(static fn(GiftCard $card): string => '…' . $card->codeEnd(), $active))));
         } catch (OrderNotFound) {
+            // Deleted: a dispute about it is logged (FlagOrdersInQuestion).
         }
     }
 

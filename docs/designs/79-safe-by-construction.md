@@ -60,7 +60,9 @@ categories and brands pickers in the coupon and price-rule forms (now `CatalogSc
 **The rule in other words:** `bin/look-alikes` (PLAN 1205) finds the rule written again in other words, which
 jscpd cannot see. It reads each function's body as tokens with local names and literal values blanked out and compares
 runs of six tokens: two bodies sharing most of them are one rule with names or a line changed, and a small body
-found almost whole in a larger one is a rule written again inline. From the code graph (graphify, pinned in
+found almost whole in a larger one is a rule written again inline. Runs that many functions share are idiom and
+left out of both sides of the share (PLAN 1469): counted on one side alone, as at first, two identical bodies made
+mostly of idiom scored 39 % and passed. From the code graph (graphify, pinned in
 `tools/code-graph`) it also takes what each function calls and reads: two that share nearly all of it, weighted
 to what few functions use, make the same decision however they are written. Pairs join into families, those
 spread over files first. `bin/check` fails on a family across files, on the developer's machine only (the

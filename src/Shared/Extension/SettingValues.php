@@ -130,6 +130,7 @@ final class SettingValues
             try {
                 return self::value($field, $saved, $saved);
             } catch (RuleViolation) {
+                // No value the setting takes any more: as never saved.
             }
         }
 

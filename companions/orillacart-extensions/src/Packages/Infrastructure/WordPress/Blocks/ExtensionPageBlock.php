@@ -12,6 +12,7 @@ use OrillaCartExtensions\Packages\Application\ScriptedRoutes;
 use OrillaCartExtensions\Packages\Application\ScriptRunner;
 use OrillaCartExtensions\Packages\Application\ShownViews;
 use OrillaCartExtensions\Packages\Domain\HandlerFailed;
+use OrillaCartExtensions\Packages\Infrastructure\WordPress\PageRequest;
 use OrillaCartExtensions\Scripting\Domain\LimitReached;
 use Psr\Log\LoggerInterface;
 
@@ -56,7 +57,7 @@ final readonly class ExtensionPageBlock
                                 throw new LimitReached('That was a lot at once. Wait a little, then try again.', ['retry_after' => $wait, 'too_many' => true]);
                             }
                         };
-                        $data = $this->runner->run($loaded, (string) $declaration['handler'], [self::request($path)], ShownViews::data(...), new RunTerms($spending));
+                        $data = $this->runner->run($loaded, (string) $declaration['handler'], [PageRequest::of($path, ['preview', 'preview_id', 'preview_nonce'])], ShownViews::data(...), new RunTerms($spending));
                     } catch (HandlerFailed $e) {
                         return $e->kind === HandlerFailed::REFUSED ? '<p>' . PageText::closed(esc_html($e->getMessage())) . '</p>' : '';
                     }
@@ -72,20 +73,5 @@ final readonly class ExtensionPageBlock
         }
 
         return '';
-    }
-
-    /** @return array<string, mixed> */
-    private static function request(string $path): array
-    {
-        $query = [];
-        foreach ($_GET as $key => $value) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only, a page's query string
-            // The page's own parameters, by plain names: not WordPress's (a preview's nonce, `_wpnonce`).
-            if (\is_string($key) && preg_match('/^[A-Za-z][A-Za-z0-9_-]{0,63}\z/', $key) === 1 && !\in_array($key, ['preview', 'preview_id', 'preview_nonce'], true) && (\is_string($value) || \is_array($value))) {
-                $query[$key] = \is_array($value) ? array_map(static fn(mixed $v): string => \is_string($v) ? sanitize_text_field(wp_unslash($v)) : '', $value) : sanitize_text_field(wp_unslash($value));
-            }
-        }
-        $userId = get_current_user_id();
-
-        return ['method' => 'GET', 'path' => $path, 'params' => [], 'query' => $query, 'body' => null, 'raw' => '', 'headers' => [], 'user' => ScriptedRoutes::user($userId > 0 ? $userId : null, current_user_can(...))];
     }
 }

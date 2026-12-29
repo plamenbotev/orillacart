@@ -50,6 +50,7 @@ final readonly class CartAddOnLines
             try {
                 $checked[] = CartViews::checkedLine($line, $this->quotes->quote(new QuoteRequest($line->productId(), $line->optionIds(), $line->quantity(), $cart->customerId(), $line->bundleChoices())));
             } catch (NotFound|RuleViolation) {
+                // No longer for sale: the cart says so, and add-ons keep nothing in step with it.
             }
         }
         $own = new CheckedCart($cart->customerId(), $checked, $this->settings->current()->currency);

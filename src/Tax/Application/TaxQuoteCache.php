@@ -11,12 +11,12 @@ namespace OrillaCart\Tax\Application;
 interface TaxQuoteCache
 {
     /**
-     * @return list<array<string, string|bool|null>>|null null when nothing is kept
+     * @return list<array<string, string|int|bool|null>>|null null when nothing is kept
      */
     public function get(string $key): ?array;
 
     /**
-     * @param list<array<string, string|bool|null>> $rows
+     * @param list<array<string, string|int|bool|null>> $rows
      */
     public function put(string $key, array $rows, int $seconds): void;
 }

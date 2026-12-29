@@ -11,7 +11,7 @@ use Psr\Clock\ClockInterface;
 /** Tax services' answers in memory, each gone after its time on the test's clock, as a transient is. */
 final class MemoryTaxQuoteCache implements TaxQuoteCache
 {
-    /** @var array<string, list<array<string, string|bool|null>>> */
+    /** @var array<string, list<array<string, string|int|bool|null>>> */
     public array $rows = [];
     /** @var array<string, int> when each answer is gone, by key */
     private array $until = [];

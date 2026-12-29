@@ -46,14 +46,7 @@ import { NewOrder } from './NewOrder';
 import { OrderDetail } from './OrderDetail';
 import { reload, useServer } from '../shared/query';
 import { ExportDialog } from '../shared/ExportDialog';
-import {
-	Badge,
-	Chips,
-	EmptyState,
-	Page,
-	StatusBadge,
-	notify,
-} from '../shared/ui';
+import { Chips, EmptyState, OrderBadges, Page, notify } from '../shared/ui';
 import { shopDay, when } from '../shared/dates';
 import { may } from '../shared/rights';
 
@@ -131,20 +124,10 @@ const fields = (
 		} ) ),
 		filterBy: { operators: [ 'isAny' ] },
 		render: ( { item } ) => (
-			<div className="oc-badges">
-				<StatusBadge
-					status={ item.status }
-					label={ STATUS_LABELS[ item.status ] }
-				/>
-				{ item.needs_attention && (
-					<Badge tone="danger">
-						{ __( 'Needs attention', 'orillacart' ) }
-					</Badge>
-				) }
-				{ item.test && (
-					<Badge tone="neutral">{ __( 'Test', 'orillacart' ) }</Badge>
-				) }
-			</div>
+			<OrderBadges
+				order={ item }
+				label={ STATUS_LABELS[ item.status ] }
+			/>
 		),
 	},
 	{

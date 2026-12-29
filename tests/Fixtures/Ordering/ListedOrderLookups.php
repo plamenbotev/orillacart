@@ -8,6 +8,7 @@ use OrillaCart\Ordering\Application\OrderLookup;
 use OrillaCart\Ordering\Application\OrderLookups;
 use OrillaCart\Ordering\Application\OrderMark;
 use OrillaCart\Ordering\Infrastructure\TaggedOrderLookups;
+use OrillaCart\Shared\Extension\FoundIds;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use Psr\Log\LoggerInterface;
 
@@ -61,6 +62,6 @@ final class ListedOrderLookups implements OrderLookups
 
     private function tagged(): TaggedOrderLookups
     {
-        return new TaggedOrderLookups($this->lookups, $this->marks, $this->extensions, $this->logger);
+        return new TaggedOrderLookups($this->lookups, $this->marks, $this->extensions, new FoundIds($this->logger), $this->logger);
     }
 }

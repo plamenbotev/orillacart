@@ -75,7 +75,9 @@ functions = [
     "src/Payment/Application/PayPal/PayPalGateway.php::eventId",
     "src/Payment/Application/Stripe/StripeGateway.php::call",
     "src/Payment/Application/Stripe/StripeGateway.php::eventId",
+    "src/Payment/Infrastructure/WordPress/Admin/PayPalHealth.php::check",
     "src/Payment/Infrastructure/WordPress/Admin/PayPalHealth.php::info",
+    "src/Payment/Infrastructure/WordPress/Admin/StripeHealth.php::check",
     "src/Payment/Infrastructure/WordPress/Admin/StripeHealth.php::info",
 ]
 
@@ -124,3 +126,52 @@ functions = ["src/Translations/Http/SaveHeldWordsAction.php::handle", "src/Trans
 [[meant]]
 why = "Both read an address's parts: one makes the address as shown, every part of it; the other takes the parts an order is found by, which leave out the country and state"
 functions = ["src/Ordering/Application/OrderAddresses.php::data", "src/Ordering/Domain/Order.php::index"]
+
+[[meant]]
+why = "Two blocks' settings: categories are also shown by their level (the top ones, those below one), brands are not; the fields they share are WordPress's and TermTokens"
+functions = [
+    "assets/admin/blocks/index.tsx::CategoriesEdit",
+    "assets/admin/blocks/shop-blocks.tsx::BrandsEdit",
+]
+
+[[meant]]
+why = "Each hands its own record's texts to the one owner of translation fields (TranslationFields), and writes them back into its own draft"
+functions = [
+    "assets/admin/forms/FieldsEditor.tsx::translate",
+    "assets/admin/payments/PaymentsScreen.tsx::translate",
+]
+
+[[meant]]
+why = "Two lists the browser keeps: one of product ids, one of notices' keys, which are text; each takes only its own kind of value"
+functions = [
+    "assets/storefront/shop-blocks.ts::closedNotices",
+    "assets/storefront/storage.ts::storedIds",
+]
+
+[[meant]]
+why = "Moving a row of a list is a few lines of splice; one list is a setting's value, the other may not be loaded yet"
+functions = [
+    "assets/admin/blocks/site-blocks.tsx::move",
+    "assets/admin/shared/ExportDialog.tsx::move",
+]
+
+[[meant]]
+why = "Each searches its own table's numbers: an invoice has one, a shipment also its parcels'"
+functions = [
+    "src/Invoicing/Infrastructure/Doctrine/DoctrineInvoiceRepository.php::orderIdsNumbered",
+    "src/Shipping/Infrastructure/Doctrine/DoctrineConsignmentRepository.php::orderIdsNumbered",
+]
+
+[[meant]]
+why = "Two kinds of number with four decimals: a measure and a tax percentage have their own largest value and refusal, and must not be taken for each other"
+functions = [
+    "src/Shipping/Domain/Measure.php::of",
+    "src/Tax/Domain/Percentage.php::of",
+]
+
+[[meant]]
+why = "Each counts its own table's rows, by its own column; they share only the reading of a count"
+functions = [
+    "src/Customers/Infrastructure/Doctrine/DoctrineCustomerGroupRepository.php::memberCounts",
+    "src/Ordering/Infrastructure/Doctrine/DoctrineOrderRepository.php::countByCustomers",
+]

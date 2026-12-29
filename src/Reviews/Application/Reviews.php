@@ -219,6 +219,7 @@ final readonly class Reviews
                 try {
                     $order = $this->orders->order($link['order']);
                 } catch (OrderNotFound) {
+                    // Deleted: refused below, as a link that expired.
                 }
             }
             if ($order === null) {

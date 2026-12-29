@@ -35,4 +35,21 @@ final readonly class SaveAttribute
         /** The product page's specifications list it with its options. */
         public bool $inSpecifications = true,
     ) {}
+
+    /**
+     * An attribute as it stands, to save again.
+     *
+     * @param bool $asNew for another product: it and its options are made anew there, not moved
+     */
+    public static function of(AttributeView $attribute, bool $asNew = false): self
+    {
+        return new self(
+            $attribute->name,
+            array_map(static fn(OptionView $option): SaveOption => new SaveOption($option->name, $option->adjustment, $asNew ? null : $option->id, $option->adjustmentKind), $attribute->options),
+            $attribute->required,
+            $attribute->priceHidden,
+            $asNew ? null : $attribute->id,
+            inSpecifications: $attribute->inSpecifications,
+        );
+    }
 }

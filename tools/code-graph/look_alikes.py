@@ -41,6 +41,7 @@ RUN = 6  # tokens in one run: shorter runs match by chance
 MIN_TOKENS = 40  # smaller bodies are too short to say anything
 COMMON_RUN = 25  # a run found in more functions than this is idiom, not a rule
 SAME_BODY = 0.6  # share of runs two bodies have in common
+DISTINCTIVE_MIN = 30  # common runs left out of both sides, fewer than this in common say nothing
 INSIDE = 0.9  # share of a small body found in a larger one
 INSIDE_MIN_TOKENS = 80
 SAME_CALLS = 0.6  # weighted share of what two functions call and read
@@ -185,18 +186,24 @@ def same_bodies(functions: list[Function]) -> dict[tuple[int, int], tuple[float,
         if 1 < len(ids) <= COMMON_RUN:
             for pair in combinations(ids, 2):
                 shared[pair] += 1
+    # A body's runs without the idioms. Counted against the whole body, two copies made mostly of idioms score low
+    # however alike they are: the runs left out of what is shared must be left out of what it is a share of.
+    distinctive = [{run for run in f.runs if len(holders[run]) <= COMMON_RUN} for f in functions]
     pairs: dict[tuple[int, int], tuple[float, str]] = {}
     for (a, b), common in shared.items():
         fa, fb = functions[a], functions[b]
         if fa.holds(fb) or fb.holds(fa):
             continue
         alike = common / len(fa.runs | fb.runs)
-        small = min(fa, fb, key=lambda f: len(f.runs))
-        inside = common / len(small.runs)
+        small = a if len(fa.runs) <= len(fb.runs) else b
+        inside = common / len(functions[small].runs)
+        if common >= DISTINCTIVE_MIN:
+            alike = max(alike, common / len(distinctive[a] | distinctive[b]))
+            inside = max(inside, common / len(distinctive[small]))
         if alike >= SAME_BODY:
             pairs[(a, b)] = (alike, f"same body {alike:.0%}")
-        elif inside >= INSIDE and len(small.tokens) >= INSIDE_MIN_TOKENS:
-            pairs[(a, b)] = (inside * 0.9, f"{small.name} found {inside:.0%} inside the other")
+        elif inside >= INSIDE and len(functions[small].tokens) >= INSIDE_MIN_TOKENS:
+            pairs[(a, b)] = (inside * 0.9, f"{functions[small].name} found {inside:.0%} inside the other")
     return pairs
 
 

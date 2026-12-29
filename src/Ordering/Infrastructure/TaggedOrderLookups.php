@@ -8,6 +8,7 @@ use OrillaCart\Ordering\Application\OrderLookup;
 use OrillaCart\Ordering\Application\OrderLookups;
 use OrillaCart\Ordering\Application\OrderMark;
 use OrillaCart\Ordering\Domain\OrderSearch;
+use OrillaCart\Shared\Extension\FoundIds;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
@@ -29,6 +30,7 @@ final readonly class TaggedOrderLookups implements OrderLookups
         #[AutowireIterator(OrderMark::MARK_TAG)]
         private iterable $marks,
         private InstalledExtensions $extensions,
+        private FoundIds $found,
         private LoggerInterface $logger,
     ) {}
 
@@ -44,7 +46,7 @@ final readonly class TaggedOrderLookups implements OrderLookups
             }
         }
         foreach ($this->extensions->orderSearches() as $search) {
-            $found = $this->asked(\sprintf('The order search %s', $search->id()), static fn(): mixed => $search->findOrders($text));
+            $found = $this->found->of(\sprintf('The order search %s', $search->id()), 'order numbers', static fn(): mixed => $search->findOrders($text));
             foreach (\array_slice($found, 0, OrderLookup::MAX_FOUND) as $id) {
                 $ids[$id] = true;
             }
@@ -87,35 +89,5 @@ final readonly class TaggedOrderLookups implements OrderLookups
         }
 
         return $filters;
-    }
-
-    /**
-     * What an add-on answered, when it is order numbers.
-     *
-     * @param \Closure(): mixed $ask
-     *
-     * @return list<int>
-     */
-    private function asked(string $what, \Closure $ask): array
-    {
-        try {
-            $answer = $ask();
-        } catch (\Throwable $e) {
-            $this->logger->error('{what} failed: {message}', ['what' => $what, 'message' => $e->getMessage(), 'exception' => $e]);
-
-            return [];
-        }
-        $ids = [];
-        foreach (\is_array($answer) ? $answer : [null] as $id) {
-            if (!\is_int($id) || $id < 1) {
-                $this->logger->error('{what} answered something other than a list of order numbers; it finds nothing.', ['what' => $what]);
-
-                return [];
-            }
-            $ids[$id] = $id;
-        }
-        ksort($ids);
-
-        return array_values($ids);
     }
 }

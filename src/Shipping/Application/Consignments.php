@@ -510,22 +510,9 @@ final readonly class Consignments
      */
     private static function left(OrderView $order, array $consignments): array
     {
-        $left = [];
-        foreach ($order->lines as $position => $line) {
-            \assert($line instanceof OrderLineView);
-            if ($line->ships) {
-                $left[$position] = $line->quantity - $line->refundedQuantity;
-            }
-        }
-        foreach ($consignments as $consignment) {
-            if ($consignment->carries()) {
-                foreach ($consignment->items() as $position => $quantity) {
-                    $left[$position] = ($left[$position] ?? 0) - $quantity;
-                }
-            }
-        }
+        $carrying = array_filter($consignments, static fn(Consignment $consignment): bool => $consignment->carries());
 
-        return array_filter($left, static fn(int $quantity): bool => $quantity > 0);
+        return $order->itemsLeft(array_map(static fn(Consignment $consignment): array => $consignment->items(), $carrying), shipsOnly: true);
     }
 
     /**

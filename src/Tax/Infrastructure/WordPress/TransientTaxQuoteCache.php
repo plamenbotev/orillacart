@@ -17,26 +17,7 @@ final readonly class TransientTaxQuoteCache implements TaxQuoteCache
 
     public function get(string $key): ?array
     {
-        $rows = get_transient(self::name($key));
-        if (!\is_array($rows) || !array_is_list($rows)) {
-            return null;
-        }
-        $kept = [];
-        foreach ($rows as $row) {
-            if (!\is_array($row)) {
-                return null;
-            }
-            $values = [];
-            foreach ($row as $name => $value) {
-                if (!\is_string($name) || !(\is_string($value) || \is_bool($value) || $value === null)) {
-                    return null;
-                }
-                $values[$name] = $value;
-            }
-            $kept[] = $values;
-        }
-
-        return $kept;
+        return Transients::rows(self::name($key));
     }
 
     public function put(string $key, array $rows, int $seconds): void

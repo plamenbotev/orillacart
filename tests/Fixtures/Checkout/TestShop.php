@@ -221,6 +221,7 @@ use OrillaCart\Settings\Domain\WeightUnit;
 use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Domain\Event\PublicEvent;
 use OrillaCart\Shared\Extension\ExtensionFailures;
+use OrillaCart\Shared\Extension\FoundIds;
 use OrillaCart\Shared\Http\Security\CallerKeys;
 use OrillaCart\Shared\Privacy\PersonalDataErasers;
 use OrillaCart\Shared\Security\Capability;
@@ -634,7 +635,7 @@ final class TestShop
         $this->priceHistory = new PriceHistory($this->pricePoints = new InMemoryPriceHistory($this->transactions), $this->clock, $this->transactions);
         $this->catalog = new ShopCatalog($productRecords, $this->content, $this->stock, $this->clock, $settings, $prices, $quotes, $this->priceHistory, $this->productTranslations, $this->attributeNames);
         $this->events->addListener(ProductChanged::class, new RecordPriceChanges($this->catalog, $this->priceHistory)(...));
-        $this->productFinder = new ProductFinder($productRecords, $this->stock, new LowStock($productRecords, new StockItemNames($productRecords, $this->content), $this->stock, $this->stockrooms, $settings), $settings, $extensions, $this->logger, $this->clock);
+        $this->productFinder = new ProductFinder($productRecords, $this->stock, new LowStock($productRecords, new StockItemNames($productRecords, $this->content), $this->stock, $this->stockrooms, $settings), $settings, $extensions, new FoundIds($this->logger), $this->clock);
 
         $this->paymentMethodRecords = $methodRecords = new InMemoryPaymentMethodRepository();
         $methodRecords->transactions = $this->transactions;

@@ -143,6 +143,32 @@ final readonly class OrderView
         return $this->lines[$position] ?? array_find($this->charges, static fn(OrderLineView $line): bool => $line->type === 'charge' && $line->position === $position);
     }
 
+    /**
+     * How many of each item are left: those bought, less those refunded and those something else holds (a return, a
+     * shipment). The one owner of the sum; who asks says what holds items.
+     *
+     * @param iterable<array<int, int>> $held      quantities by line position, one array for each that holds some
+     * @param bool                      $shipsOnly the items that ship alone
+     *
+     * @return array<int, int> quantities by line position, only those with some left
+     */
+    public function itemsLeft(iterable $held, bool $shipsOnly): array
+    {
+        $left = [];
+        foreach ($this->lines as $position => $line) {
+            if ($line->ships || !$shipsOnly) {
+                $left[$position] = $line->quantity - $line->refundedQuantity;
+            }
+        }
+        foreach ($held as $items) {
+            foreach ($items as $position => $quantity) {
+                $left[$position] = ($left[$position] ?? 0) - $quantity;
+            }
+        }
+
+        return array_filter($left, static fn(int $quantity): bool => $quantity > 0);
+    }
+
     /** How many times the files of the item at a place were downloaded, in all; null when it gives none. */
     public function downloadsAt(int $position): ?int
     {

@@ -46,6 +46,19 @@ final readonly class RequestMapper
      */
     public function body(ServerRequestInterface $request, string $class): object
     {
+        return $this->map(self::fields($request), $class);
+    }
+
+    /**
+     * The body's fields as they were sent, for an action whose fields another part of the shop checks; the page's own
+     * field for the nonce is none of them.
+     *
+     * @return array<array-key, mixed>
+     *
+     * @throws HttpException for a body that is no JSON
+     */
+    public static function fields(ServerRequestInterface $request): array
+    {
         $data = $request->getParsedBody();
         if ($data === null && $request->getBody()->getSize() !== 0) {
             throw HttpException::badRequest('The request body is not valid JSON.');
@@ -53,7 +66,7 @@ final readonly class RequestMapper
         $data = \is_array($data) ? $data : [];
         unset($data[CsrfMiddleware::FIELD]);
 
-        return $this->map($data, $class);
+        return $data;
     }
 
     /**

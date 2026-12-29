@@ -125,6 +125,7 @@ js_group() {
     step 'Copied blocks of PHP and scripts (jscpd)' npm run --silent lint:copies
     # On this machine only, by the owner's choice: CI does not run it (it reads the code graph, kept here).
     if [ -z "${GITHUB_ACTIONS:-}" ]; then
+        step 'What the look-alikes check finds (its own tests)' bin/look-alikes --test
         step 'One rule written in several files (bin/look-alikes, tools/code-graph/look-alikes.toml)' bin/look-alikes --check
     fi
     step 'Unit tests (Jest)' npm run --silent test:js

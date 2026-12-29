@@ -121,7 +121,7 @@ final class TaxServices
         return array_any($this->groups->all(), static fn(TaxGroup $group): bool => $group->rates() !== []);
     }
 
-    /** @return list<array<string, string|bool|null>> */
+    /** @return list<array<string, string|int|bool|null>> */
     private static function rows(TaxResult $result): array
     {
         $rows = [];
@@ -135,7 +135,7 @@ final class TaxServices
     }
 
     /**
-     * @param list<array<string, string|bool|null>> $rows
+     * @param list<array<string, string|int|bool|null>> $rows
      *
      * @return TaxResult|null null for rows that are not an answer
      */

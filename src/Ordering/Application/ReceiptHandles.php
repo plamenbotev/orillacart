@@ -54,6 +54,7 @@ final readonly class ReceiptHandles
 
                 return $this->receipts->issue($number);
             } catch (OrderNotFound) {
+                // Not an order of this customer: no receipt to show.
             }
         }
 

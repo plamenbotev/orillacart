@@ -7,6 +7,7 @@ import {
 	DataTable,
 	EmptyState,
 	More,
+	OrderBadges,
 	Page,
 	Section,
 	StatusBadge,
@@ -18,6 +19,33 @@ const NOTICE = { selector: '.components-notice__content' };
 const TOAST = { selector: '.components-snackbar__content' };
 
 describe( 'The design system', () => {
+	it( 'says how an order stands: its status, that it waits for the shop, that it is a test', () => {
+		const { rerender } = render(
+			<OrderBadges
+				order={ { status: 'on_hold', needs_attention: false } }
+				label="On hold"
+			/>
+		);
+		expect( screen.getByText( 'On hold' ) ).toBeInTheDocument();
+		expect(
+			screen.queryByText( 'Needs attention' )
+		).not.toBeInTheDocument();
+		expect( screen.queryByText( 'Test' ) ).not.toBeInTheDocument();
+
+		rerender(
+			<OrderBadges
+				order={ {
+					status: 'on_hold',
+					needs_attention: true,
+					test: true,
+				} }
+				label="On hold"
+			/>
+		);
+		expect( screen.getByText( 'Needs attention' ) ).toBeInTheDocument();
+		expect( screen.getByText( 'Test' ) ).toBeInTheDocument();
+	} );
+
 	it( 'frames a page: title, description, actions, tabs and an error', async () => {
 		const onSelectTab = jest.fn();
 		const onDismissError = jest.fn();

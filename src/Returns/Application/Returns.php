@@ -6,7 +6,6 @@ namespace OrillaCart\Returns\Application;
 
 use OrillaCart\Jobs\Application\Jobs;
 use OrillaCart\Ordering\Application\Dto\AddOrderNote;
-use OrillaCart\Ordering\Application\Dto\OrderLineView;
 use OrillaCart\Ordering\Application\Dto\OrderView;
 use OrillaCart\Ordering\Application\Dto\RefundLine;
 use OrillaCart\Ordering\Application\Dto\RefundOrder;
@@ -305,20 +304,7 @@ final readonly class Returns
      */
     private function withdrawableItems(OrderView $order): array
     {
-        $left = [];
-        foreach ($order->lines as $position => $line) {
-            \assert($line instanceof OrderLineView);
-            $left[$position] = $line->quantity - $line->refundedQuantity;
-        }
-        foreach ($this->returns->forOrder($order->number) as $return) {
-            if ($return->status()->holdsItems()) {
-                foreach ($return->items() as $position => $quantity) {
-                    $left[$position] = ($left[$position] ?? 0) - $quantity;
-                }
-            }
-        }
-
-        return array_filter($left, static fn(int $quantity): bool => $quantity > 0);
+        return $order->itemsLeft($this->heldByReturns($order), shipsOnly: false);
     }
 
     /**
@@ -538,22 +524,16 @@ final readonly class Returns
      */
     private function returnable(OrderView $order): array
     {
-        $left = [];
-        foreach ($order->lines as $position => $line) {
-            \assert($line instanceof OrderLineView);
-            if ($line->ships) {
-                $left[$position] = $line->quantity - $line->refundedQuantity;
-            }
-        }
-        foreach ($this->returns->forOrder($order->number) as $return) {
-            if ($return->status()->holdsItems()) {
-                foreach ($return->items() as $position => $quantity) {
-                    $left[$position] = ($left[$position] ?? 0) - $quantity;
-                }
-            }
-        }
+        return $order->itemsLeft($this->heldByReturns($order), shipsOnly: true);
+    }
 
-        return array_filter($left, static fn(int $quantity): bool => $quantity > 0);
+    /** @return list<array<int, int>> the items each return that still holds some holds, by line position */
+    private function heldByReturns(OrderView $order): array
+    {
+        return array_values(array_map(
+            static fn(ItemReturn $return): array => $return->items(),
+            array_filter($this->returns->forOrder($order->number), static fn(ItemReturn $return): bool => $return->status()->holdsItems()),
+        ));
     }
 
     private function returnView(OrderView $order, ItemReturn $return): ReturnView

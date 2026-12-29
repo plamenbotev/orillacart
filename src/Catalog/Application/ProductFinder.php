@@ -13,9 +13,9 @@ use OrillaCart\Inventory\Application\Dto\StockItemRef;
 use OrillaCart\Inventory\Application\StockService;
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Extension\FoundIds;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use Psr\Clock\ClockInterface;
-use Psr\Log\LoggerInterface;
 
 /**
  * The products the shop's admin list narrows to. A product's stock is its variations' when it has them, else its
@@ -41,7 +41,7 @@ final readonly class ProductFinder
         private LowStock $lowStock,
         private SettingsService $settings,
         private InstalledExtensions $extensions,
-        private LoggerInterface $logger,
+        private FoundIds $found,
         private ClockInterface $clock,
     ) {}
 
@@ -71,7 +71,7 @@ final readonly class ProductFinder
     {
         $ids = array_fill_keys($this->products->idsWithSku($text), true);
         foreach ($this->extensions->productSearches() as $search) {
-            foreach (\array_slice($this->asked(\sprintf('The product search %s', $search->id()), static fn(): mixed => $search->findProducts($text)), 0, self::MAX_FOUND) as $id) {
+            foreach (\array_slice($this->found->of(\sprintf('The product search %s', $search->id()), 'product ids', static fn(): mixed => $search->findProducts($text)), 0, self::MAX_FOUND) as $id) {
                 $ids[$id] = true;
             }
         }
@@ -190,37 +190,6 @@ final readonly class ProductFinder
         sort($ids);
 
         return $ids;
-    }
-
-    /**
-     * What an add-on's search answered, when it is product ids; one that fails or answers otherwise finds nothing,
-     * and the list still shows.
-     *
-     * @param \Closure(): mixed $ask
-     *
-     * @return list<int>
-     */
-    private function asked(string $what, \Closure $ask): array
-    {
-        try {
-            $answer = $ask();
-        } catch (\Throwable $e) {
-            $this->logger->error('{what} failed: {message}', ['what' => $what, 'message' => $e->getMessage(), 'exception' => $e]);
-
-            return [];
-        }
-        $ids = [];
-        foreach (\is_array($answer) ? $answer : [null] as $id) {
-            if (!\is_int($id) || $id < 1) {
-                $this->logger->error('{what} answered something other than a list of product ids; it finds nothing.', ['what' => $what]);
-
-                return [];
-            }
-            $ids[$id] = $id;
-        }
-        ksort($ids);
-
-        return array_values($ids);
     }
 
     /**

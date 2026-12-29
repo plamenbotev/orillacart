@@ -5,7 +5,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { shopDate } from '../shared/dates';
 import { money } from '../shared/money';
 import { useServer } from '../shared/query';
-import { Badge, DataTable, Section, StatusBadge } from '../shared/ui';
+import { DataTable, OrderBadges, Section } from '../shared/ui';
 import { fetchOrders, orderKeys, type OrderSummary } from '../orders/api';
 import { STATUS_LABELS } from '../orders/labels';
 
@@ -32,17 +32,10 @@ const COLUMNS = [
 		id: 'status',
 		label: __( 'Status', 'orillacart' ),
 		render: ( order: OrderSummary ) => (
-			<div className="oc-badges">
-				<StatusBadge
-					status={ order.status }
-					label={ STATUS_LABELS[ order.status ] }
-				/>
-				{ order.needs_attention && (
-					<Badge tone="danger">
-						{ __( 'Needs attention', 'orillacart' ) }
-					</Badge>
-				) }
-			</div>
+			<OrderBadges
+				order={ order }
+				label={ STATUS_LABELS[ order.status ] }
+			/>
 		),
 	},
 	{

@@ -23,6 +23,7 @@ use OrillaCart\GiftCards\Application\Dto\GiftCardPlan;
 use OrillaCart\GiftCards\Application\Dto\GiftCardUse;
 use OrillaCart\Settings\Application\Currencies;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\Domain\Text;
 
 /**
@@ -44,6 +45,7 @@ final readonly class CheckoutSummary
 
     /**
      * @throws CheckoutRuleViolation for an empty cart, or one with items that cannot be ordered as they are
+     * @throws RuleViolation         when its price cannot be worked out, as while the shop's tax service is down (TaxServiceUnavailable)
      */
     public function summary(CartOwner $owner, CheckoutDetails $details): CheckoutView
     {

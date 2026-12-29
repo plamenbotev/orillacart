@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace OrillaCart\Setup\Http;
 
 use OrillaCart\Setup\Application\SetupService;
-use OrillaCart\Shared\Http\HttpException;
 use OrillaCart\Shared\Http\Input\PathParameter;
-use OrillaCart\Shared\Http\Middleware\CsrfMiddleware;
+use OrillaCart\Shared\Http\Input\RequestMapper;
 use OrillaCart\Shared\Http\Output\JsonResponder;
 use OrillaCart\Shared\Http\Routing\Route;
 use OrillaCart\Shared\Http\Routing\Tool;
@@ -28,13 +27,6 @@ final readonly class SaveSetupAnswersAction implements RequestHandlerInterface
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $body = $request->getParsedBody();
-        if ($body === null && $request->getBody()->getSize() !== 0) {
-            throw HttpException::badRequest('The request body is not valid JSON.');
-        }
-        $body = \is_array($body) ? $body : [];
-        unset($body[CsrfMiddleware::FIELD]);
-
-        return $this->responder->ok($this->setup->answer(PathParameter::string($request, 'step'), $body));
+        return $this->responder->ok($this->setup->answer(PathParameter::string($request, 'step'), RequestMapper::fields($request)));
     }
 }

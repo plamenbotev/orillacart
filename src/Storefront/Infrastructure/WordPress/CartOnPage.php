@@ -9,7 +9,7 @@ use OrillaCart\Cart\Application\Dto\CartLineView;
 use OrillaCart\Cart\Application\Dto\CartView;
 use OrillaCart\Checkout\Application\CheckoutSummary;
 use OrillaCart\Checkout\Application\Dto\CheckoutDetails;
-use OrillaCart\Checkout\Domain\CheckoutRuleViolation;
+use OrillaCart\Shared\Domain\RuleViolation;
 
 /**
  * The shopper's cart while the Cart block draws the blocks inside it: read and priced once, for every part to draw
@@ -81,7 +81,8 @@ final class CartOnPage implements PageData
                 // Priced as checkout prices it, without an address yet: what the codes take off, and an estimate of
                 // tax and shipping at the customer's saved address or the shop's.
                 $priced = $this->checkout->summary($this->shopper->cart(), new CheckoutDetails());
-            } catch (CheckoutRuleViolation) {
+            } catch (RuleViolation) {
+                // Refused at checkout, or its tax cannot be worked out now: the cart shows as it prices itself.
             }
         }
 

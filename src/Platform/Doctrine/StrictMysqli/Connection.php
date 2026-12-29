@@ -128,6 +128,7 @@ final class Connection extends AbstractConnectionMiddleware
         try {
             StrictErrors::run(fn(): int|string => parent::exec('SET SESSION innodb_snapshot_isolation = OFF'));
         } catch (DriverException) {
+            // No such switch, or it cannot be set: see above.
         }
     }
 

@@ -20,4 +20,34 @@ final class Transients
 
         return set_transient($name, $value, max(1, $seconds));
     }
+
+    /**
+     * Rows of plain values kept under the name, as a cache of a service's answers keeps them; null when none are
+     * kept, or what is there is anything else.
+     *
+     * @return list<array<string, string|int|bool|null>>|null
+     */
+    public static function rows(string $name): ?array
+    {
+        $rows = get_transient($name);
+        if (!\is_array($rows) || !array_is_list($rows)) {
+            return null;
+        }
+        $kept = [];
+        foreach ($rows as $row) {
+            if (!\is_array($row)) {
+                return null;
+            }
+            $values = [];
+            foreach ($row as $key => $value) {
+                if (!\is_string($key) || !(\is_string($value) || \is_int($value) || \is_bool($value) || $value === null)) {
+                    return null;
+                }
+                $values[$key] = $value;
+            }
+            $kept[] = $values;
+        }
+
+        return $kept;
+    }
 }

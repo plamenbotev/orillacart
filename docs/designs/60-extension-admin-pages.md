@@ -16,7 +16,8 @@ no permission of the extension's is needed, since the screen is the manager's ow
 
 **The screen is the extension's template**, rendered in the sandbox inside the admin's frame (`.wrap` and the
 title), with what the handler answers; the handler gets the request as a route's, with the screen's query
-string, as the manager. A refusal shows its message; an error shows a notice and is logged under the extension.
+string, as the manager: parameters of plain names, a letter first, so none of WordPress's own such as `_wpnonce`
+(PLAN 1470). A refusal shows its message; an error shows a notice and is logged under the extension.
 WordPress's admin classes are at hand for a plain, consistent look; the shop's React frame and tabs are not,
 since a screen built from a template needs none of it.
 

@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace OrillaCart\Catalog\Application;
 
 use OrillaCart\Catalog\Application\Dto\AttributeView;
-use OrillaCart\Catalog\Application\Dto\OptionView;
 use OrillaCart\Catalog\Application\Dto\ProductView;
 use OrillaCart\Catalog\Application\Dto\SaveAttribute;
 use OrillaCart\Catalog\Application\Dto\SaveBundle;
-use OrillaCart\Catalog\Application\Dto\SaveOption;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Catalog\Application\Dto\SaveVariation;
 use OrillaCart\Catalog\Application\Dto\VariationView;
@@ -323,13 +321,7 @@ final readonly class ProductService
     {
         $original = $this->product($id);
         $copy = $this->content->copy($id);
-        $attributes = array_map(static fn(AttributeView $attribute): SaveAttribute => new SaveAttribute(
-            $attribute->name,
-            array_map(static fn(OptionView $option): SaveOption => new SaveOption($option->name, $option->adjustment, null, $option->adjustmentKind), $attribute->options),
-            $attribute->required,
-            $attribute->priceHidden,
-            inSpecifications: $attribute->inSpecifications,
-        ), $original->attributes);
+        $attributes = array_map(static fn(AttributeView $attribute): SaveAttribute => SaveAttribute::of($attribute, asNew: true), $original->attributes);
         if (!$original->saved) {
             return $this->product($copy);
         }
