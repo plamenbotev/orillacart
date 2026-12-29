@@ -93,7 +93,6 @@ grep -q 'finding' <<< "$(docker exec -u www-data "$WP" wp --path=/var/www/html o
 echo "==> Translations from the plugin's languages folder"
 LANGS=/var/www/html/wp-content/plugins/orillacart/languages
 docker exec "$WP" test -f "$LANGS/orillacart.pot" || fail "the release has no languages/orillacart.pot"
-docker exec "$WP" test -f /var/www/html/wp-content/plugins/orillacart-extensions/languages/orillacart-extensions.pot || fail "the release has no languages/orillacart-extensions.pot"
 docker exec -i "$WP" bash -c "cat > $LANGS/orillacart-bg_BG.po" <<'PO'
 msgid ""
 msgstr ""
@@ -423,6 +422,7 @@ echo "==> OrillaCart Extensions"
 # It needs the shop, and WordPress knows which plugin that is.
 wp plugin deactivate orillacart > /dev/null
 wp plugin install /tmp/orillacart-extensions.zip > /dev/null
+docker exec "$WP" test -f /var/www/html/wp-content/plugins/orillacart-extensions/languages/orillacart-extensions.pot || fail "the release has no languages/orillacart-extensions.pot"
 wp plugin activate orillacart-extensions > /dev/null 2>&1 && fail "OrillaCart Extensions was switched on without the shop"
 wp plugin activate orillacart > /dev/null
 wp plugin activate orillacart-extensions > /dev/null || fail "OrillaCart Extensions was not switched on beside the shop"
