@@ -9,6 +9,7 @@ use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\ShowsPayload;
+use OrillaCart\Jobs\Application\TriesAsMail;
 use OrillaCart\Notifications\Application\Dto\Email;
 use OrillaCart\Notifications\Application\Dto\EmailAttachment;
 use OrillaCart\Notifications\Domain\QueuedMails;
@@ -29,6 +30,8 @@ use Psr\Clock\ClockInterface;
  */
 final readonly class SendQueuedEmail implements JobHandler, ShowsPayload
 {
+    use TriesAsMail;
+
     public const string TYPE = 'mail.queued';
 
     /** A queued email whose job was given up is kept as long as the failed job, then forgotten. */
@@ -106,21 +109,6 @@ final readonly class SendQueuedEmail implements JobHandler, ShowsPayload
     public static function type(): string
     {
         return self::TYPE;
-    }
-
-    public static function queue(): string
-    {
-        return 'mail';
-    }
-
-    public function maxAttempts(): int
-    {
-        return 5;
-    }
-
-    public function retryAfter(int $attempt): int
-    {
-        return 60 * 4 ** ($attempt - 1);
     }
 
     public function lockSeconds(): int

@@ -63,28 +63,7 @@ final readonly class ProductDetails
     /** The same details at another price, the sale kept. */
     public function withPrice(Pricing $pricing): self
     {
-        return new self(
-            $this->type,
-            $pricing,
-            $this->sku,
-            $this->taxable,
-            $this->taxGroupId,
-            $this->stockMode,
-            $this->purchasable,
-            $this->featured,
-            $this->weight,
-            $this->length,
-            $this->width,
-            $this->height,
-            $this->downloadLimit,
-            $this->downloadExpiryDays,
-            $this->priceVisibility,
-            $this->shippingClassId,
-            $this->backorders,
-            $this->backorderLimit,
-            $this->lowStockThreshold,
-            $this->taxCode,
-        );
+        return clone($this, ['pricing' => $pricing]);
     }
 
     /**

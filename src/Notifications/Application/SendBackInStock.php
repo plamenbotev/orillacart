@@ -8,6 +8,7 @@ use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\ShowsPayload;
+use OrillaCart\Jobs\Application\TriesAsMail;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -16,6 +17,8 @@ use Psr\Clock\ClockInterface;
  */
 final readonly class SendBackInStock implements JobHandler, ShowsPayload
 {
+    use TriesAsMail;
+
     public const string TYPE = 'mail.back_in_stock';
 
     public function __construct(
@@ -26,21 +29,6 @@ final readonly class SendBackInStock implements JobHandler, ShowsPayload
     public static function type(): string
     {
         return self::TYPE;
-    }
-
-    public static function queue(): string
-    {
-        return 'mail';
-    }
-
-    public function maxAttempts(): int
-    {
-        return 5;
-    }
-
-    public function retryAfter(int $attempt): int
-    {
-        return 60 * 4 ** ($attempt - 1);
     }
 
     public function lockSeconds(): int

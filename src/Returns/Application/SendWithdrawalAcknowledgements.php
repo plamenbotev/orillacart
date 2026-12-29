@@ -9,6 +9,7 @@ use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\NamesPeople;
 use OrillaCart\Jobs\Application\ShowsPayload;
+use OrillaCart\Jobs\Application\TriesAsMail;
 use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Returns\Domain\Event\WithdrawalDeclared;
@@ -24,6 +25,8 @@ use Psr\Log\LoggerInterface;
  */
 final readonly class SendWithdrawalAcknowledgements implements JobHandler, NamesPeople, ShowsPayload
 {
+    use TriesAsMail;
+
     public const string TYPE = 'mail.withdrawal';
 
     public function __construct(
@@ -39,24 +42,9 @@ final readonly class SendWithdrawalAcknowledgements implements JobHandler, Names
         return self::TYPE;
     }
 
-    public static function queue(): string
-    {
-        return 'mail';
-    }
-
     public static function emailsIn(array $payload): array
     {
         return [$payload['confirmation'] ?? null];
-    }
-
-    public function maxAttempts(): int
-    {
-        return 5;
-    }
-
-    public function retryAfter(int $attempt): int
-    {
-        return 60 * 4 ** ($attempt - 1);
     }
 
     public function lockSeconds(): int

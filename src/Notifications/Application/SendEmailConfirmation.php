@@ -11,15 +11,17 @@ use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\NamesPeople;
 use OrillaCart\Jobs\Application\ShowsPayload;
+use OrillaCart\Jobs\Application\TriesAsMail;
 use OrillaCart\Notifications\Application\Dto\Email;
 
 /**
- * Emails a guest the link that confirms their email for ordering (EmailConfirmations::send()), from
- * templates/emails/email-confirmation.html.twig, in the language they order in. One the mail system refused is
- * tried again.
+ * Emails a guest the link that confirms their email for ordering (EmailConfirmations::send()), in the
+ * language they order in. One the mail system refused is tried again.
  */
 final readonly class SendEmailConfirmation implements JobHandler, NamesPeople, ShowsPayload
 {
+    use TriesAsMail;
+
     public function __construct(
         private EmailConfirmationLinks $links,
         private EmailWriter $writer,
@@ -31,29 +33,9 @@ final readonly class SendEmailConfirmation implements JobHandler, NamesPeople, S
         return EmailConfirmations::LINK_JOB;
     }
 
-    public static function queue(): string
-    {
-        return 'mail';
-    }
-
     public static function emailsIn(array $payload): array
     {
         return [$payload['email'] ?? null];
-    }
-
-    public function maxAttempts(): int
-    {
-        return 5;
-    }
-
-    public function retryAfter(int $attempt): int
-    {
-        return 60 * 4 ** ($attempt - 1);
-    }
-
-    public function lockSeconds(): int
-    {
-        return 120;
     }
 
     public function handle(array $jobs, JobProgress $progress): array

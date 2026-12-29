@@ -43,6 +43,12 @@ final readonly class OfferedVariation
     {
         $optional = static fn(?string $price): ?string => $price === null ? null : $shown($price);
 
-        return new self($this->id, $this->optionIds, $this->label, $this->sku, $shown($this->price), $optional($this->regularPrice), $this->forSale, $this->available, $this->onBackorder, $optional($this->lowestPrice), $this->soldOut, $withTax, $withoutTax);
+        return clone($this, [
+            'price' => $shown($this->price),
+            'regularPrice' => $optional($this->regularPrice),
+            'lowestPrice' => $optional($this->lowestPrice),
+            'priceWithTax' => $withTax,
+            'priceWithoutTax' => $withoutTax,
+        ]);
     }
 }

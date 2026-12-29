@@ -9,6 +9,7 @@ use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\ShowsPayload;
+use OrillaCart\Jobs\Application\TriesAsMail;
 use OrillaCart\Notifications\Domain\EmailKind;
 use OrillaCart\Notifications\Domain\SentEmail;
 use OrillaCart\Notifications\Domain\SentEmails;
@@ -27,6 +28,8 @@ use Psr\Log\LoggerInterface;
  */
 final readonly class SendOrderEmails implements JobHandler, ShowsPayload
 {
+    use TriesAsMail;
+
     public const string TYPE = 'mail.order';
     /** How long sent jobs are remembered: longer than any job waits or is retried. */
     public const string REMEMBER_FOR = 'P30D';
@@ -42,21 +45,6 @@ final readonly class SendOrderEmails implements JobHandler, ShowsPayload
     public static function type(): string
     {
         return self::TYPE;
-    }
-
-    public static function queue(): string
-    {
-        return 'mail';
-    }
-
-    public function maxAttempts(): int
-    {
-        return 5;
-    }
-
-    public function retryAfter(int $attempt): int
-    {
-        return 60 * 4 ** ($attempt - 1);
     }
 
     /** One mail, a while with a slow mail server; the hold is extended as the batch goes on. */

@@ -68,38 +68,21 @@ final readonly class ProductOffer
     {
         $optional = static fn(?string $price): ?string => $price === null ? null : $shown($price);
 
-        return new self(
-            $this->id,
-            $this->name,
-            $this->type,
-            $this->sku,
-            $shown($this->price),
-            $optional($this->regularPrice),
-            $optional($this->highestPrice),
-            $this->forSale,
-            $this->available,
-            $this->featured,
-            $this->attributes,
-            $variations,
-            $this->downloads,
-            $this->priceHidden,
-            $this->onBackorder,
-            array_map(static fn(array $tier): array => ['min_quantity' => $tier['min_quantity'], 'price' => $shown($tier['price'])], $this->tiers),
-            $this->contents,
-            array_map(static fn(array $item): array => [
-                'product_id' => $item['product_id'],
-                'name' => $item['name'],
-                'quantity' => $item['quantity'],
-                'optional' => $item['optional'],
-                'choices' => array_map(static fn(array $choice): array => ['id' => $choice['id'], 'name' => $choice['name'], 'for_sale' => $choice['for_sale'], 'price' => $optional($choice['price'])], $item['choices']),
+        return clone($this, [
+            'price' => $shown($this->price),
+            'regularPrice' => $optional($this->regularPrice),
+            'highestPrice' => $optional($this->highestPrice),
+            'lowestPrice' => $optional($this->lowestPrice),
+            'variations' => $variations,
+            'tiers' => array_map(static fn(array $tier): array => [...$tier, 'price' => $shown($tier['price'])], $this->tiers),
+            'bundleChoices' => array_map(static fn(array $item): array => [
+                ...$item,
+                'choices' => array_map(static fn(array $choice): array => [...$choice, 'price' => $optional($choice['price'])], $item['choices']),
             ], $this->bundleChoices),
-            $optional($this->lowestPrice),
-            $this->soldOut,
-            $this->taxParts,
-            $withTax,
-            $priceWithTax,
-            $priceWithoutTax,
-        );
+            'shownWithTax' => $withTax,
+            'priceWithTax' => $priceWithTax,
+            'priceWithoutTax' => $priceWithoutTax,
+        ]);
     }
 
     /** Whether the product goes in the cart as it is, with no options to choose. */

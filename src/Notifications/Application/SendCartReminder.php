@@ -9,6 +9,7 @@ use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\ShowsPayload;
+use OrillaCart\Jobs\Application\TriesAsMail;
 
 /**
  * Reminds a customer of the cart they left at checkout, in the mail lane. A mail the mail system refused is tried
@@ -16,6 +17,8 @@ use OrillaCart\Jobs\Application\ShowsPayload;
  */
 final readonly class SendCartReminder implements JobHandler, ShowsPayload
 {
+    use TriesAsMail;
+
     public const string TYPE = 'mail.cart_reminder';
 
     public function __construct(private CartReminders $reminders) {}
@@ -23,27 +26,6 @@ final readonly class SendCartReminder implements JobHandler, ShowsPayload
     public static function type(): string
     {
         return self::TYPE;
-    }
-
-    public static function queue(): string
-    {
-        return 'mail';
-    }
-
-    public function maxAttempts(): int
-    {
-        return 5;
-    }
-
-    public function retryAfter(int $attempt): int
-    {
-        return 60 * 4 ** ($attempt - 1);
-    }
-
-    /** One mail, with a slow mail server. */
-    public function lockSeconds(): int
-    {
-        return 120;
     }
 
     public function handle(array $jobs, JobProgress $progress): array
