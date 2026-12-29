@@ -30,6 +30,7 @@ use OrillaCartExtensions\Packages\Application\Dto\RunFunction;
 use OrillaCartExtensions\Packages\Application\Dto\RunningPackages;
 use OrillaCartExtensions\Packages\Application\Dto\RunResult;
 use OrillaCartExtensions\Packages\Application\Dto\SavePackageSettings;
+use OrillaCartExtensions\Packages\Application\Dto\ScriptLines;
 use OrillaCartExtensions\Packages\Domain\ExtensionRecording;
 use OrillaCartExtensions\Packages\Domain\ExtensionRun;
 use OrillaCartExtensions\Packages\Domain\FailedFunction;
@@ -1554,25 +1555,9 @@ final readonly class PackageService
      */
     public static function locate(array $scripts, array $findings): array
     {
-        $starts = [];
-        $line = 1;
-        foreach ($scripts as $path => $content) {
-            $starts[] = [$line, $path];
-            $line += substr_count($content, "\n") + 1;
-        }
+        $lines = new ScriptLines($scripts);
 
-        return array_map(static function (Finding $finding) use ($starts): array {
-            $file = '';
-            $offset = 0;
-            foreach ($starts as [$start, $path]) {
-                if ($finding->line >= $start) {
-                    $file = $path;
-                    $offset = $start - 1;
-                }
-            }
-
-            return ['file' => $file, 'line' => $finding->line - $offset, 'column' => $finding->column, 'message' => $finding->message];
-        }, $findings);
+        return array_map(static fn(Finding $finding): array => $lines->at($finding->line) + ['column' => $finding->column, 'message' => $finding->message], $findings);
     }
 
     /** @return array<string, int|float> */

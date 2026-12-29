@@ -7,11 +7,11 @@ namespace OrillaCartExtensions\Packages\Application;
 use OrillaCart\Extension\Data\Transactions;
 use OrillaCart\Extension\Shop;
 use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
+use OrillaCartExtensions\Packages\Application\Dto\ScriptLines;
 use OrillaCartExtensions\Packages\Domain\PackageNotFound;
 use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Packages\Domain\PackageRuleViolation;
 use OrillaCartExtensions\Scripting\Application\Dto\Example;
-use OrillaCartExtensions\Scripting\Application\Dto\Finding;
 use OrillaCartExtensions\Scripting\Application\Dto\Grant;
 use OrillaCartExtensions\Scripting\Application\Dto\TestRun;
 use OrillaCartExtensions\Scripting\Application\HostCatalog;
@@ -110,8 +110,6 @@ final readonly class MadeUpRuns
      */
     public static function placed(array $scripts, ?int $line): ?array
     {
-        $found = $line === null ? null : (PackageService::locate($scripts, [new Finding($line, 1, '')])[0] ?? null);
-
-        return $found === null ? null : ['file' => $found['file'], 'line' => $found['line']];
+        return $line === null ? null : new ScriptLines($scripts)->at($line);
     }
 }

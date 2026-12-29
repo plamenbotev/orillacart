@@ -2053,6 +2053,7 @@ sent from a frame stay put off (1290).
 | ✅ | 1470 | P3 | Eight rules written twice, which 1469 found or had missed, have one owner each: what an add-on's search answers, sending staff a customer's file, the request behind an extension's page, a request's fields, a service's kept answers, how many items of an order are left, a product's attributes saved again, and an order's badges. An extension's admin page no longer gets WordPress's own parameters, such as a nonce, and a customer's orders say which are tests | this commit |
 | ✅ | 1471 | P2 | The library that reads HTML for the PDF invoices (`masterminds/html5`) had three security advisories, published 2026-12-28. Updated from 2.13.0 to 2.15.1 | this commit |
 | ✅ | 1472 | P4 | Four decisions were written as conditions three deep on one line, what a payment becomes among them. Each reads as steps now and does the same | this commit |
+| ✅ | 1473 | P3 | Which file and line of an extension an error is in was worked out twice, once for the check and once for the debugger, so a change to one could make them point to different places. One place tells it now, for errors, the debugger and the words to translate | this commit |
 
 ## Deliberately not carried over
 

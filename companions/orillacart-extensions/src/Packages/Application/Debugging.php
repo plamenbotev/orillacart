@@ -6,6 +6,7 @@ namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCart\Extension\Setting;
 use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
+use OrillaCartExtensions\Packages\Application\Dto\ScriptLines;
 use OrillaCartExtensions\Packages\Domain\Package;
 use OrillaCartExtensions\Scripting\Application\Recorder;
 
@@ -14,34 +15,11 @@ use OrillaCartExtensions\Scripting\Application\Recorder;
  * file, and an error's place and stack, `main.ocs:12 in price_for, from main.ocs:30 in on order_paid`, for every
  * run whether recorded or not.
  *
- * Lines are the compiled source's, the extension's `.ocs` files joined in order; each file's lines are told apart
- * as the check's findings are (PackageService::locate()).
+ * Lines are the compiled source's, the extension's `.ocs` files joined in order; each line is told by
+ * its file (ScriptLines).
  */
 final class Debugging
 {
-    /**
-     * A compiled line as the file and line it is in.
-     *
-     * @param array<string, string> $scripts path → content, in the order they were joined
-     *
-     * @return array{file: string, line: int}
-     */
-    public static function place(array $scripts, int $line): array
-    {
-        $file = '';
-        $offset = 0;
-        $start = 1;
-        foreach ($scripts as $path => $content) {
-            if ($line >= $start) {
-                $file = $path;
-                $offset = $start - 1;
-            }
-            $start += substr_count($content, "\n") + 1;
-        }
-
-        return ['file' => $file, 'line' => max(0, $line - $offset)];
-    }
-
     /**
      * @param array<string, string>               $scripts
      * @param list<array{fn: string, line: int}> $stack innermost first
@@ -50,7 +28,9 @@ final class Debugging
      */
     public static function stack(array $scripts, array $stack): array
     {
-        return array_map(static fn(array $frame): array => ['fn' => $frame['fn']] + self::place($scripts, $frame['line']), $stack);
+        $lines = new ScriptLines($scripts);
+
+        return array_map(static fn(array $frame): array => ['fn' => $frame['fn']] + $lines->at($frame['line']), $stack);
     }
 
     /**
@@ -139,10 +119,11 @@ final class Debugging
      */
     public static function recording(Recorder $recorder, array $scripts, string $what, string $outcome, ?string $message, array $stack): array
     {
+        $lines = new ScriptLines($scripts);
         $steps = [];
         foreach ($recorder->events() as $event) {
             if (isset($event['line']) && \is_int($event['line'])) {
-                $event = self::place($scripts, $event['line']) + $event;
+                $event = $lines->at($event['line']) + $event;
             }
             $steps[] = $event;
         }

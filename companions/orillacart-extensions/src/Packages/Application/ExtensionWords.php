@@ -6,8 +6,8 @@ namespace OrillaCartExtensions\Packages\Application;
 
 use OrillaCartExtensions\Packages\Application\Dto\ExtensionWord;
 use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
+use OrillaCartExtensions\Packages\Application\Dto\ScriptLines;
 use OrillaCartExtensions\Packages\Domain\Package;
-use OrillaCartExtensions\Scripting\Application\Dto\Finding;
 use OrillaCartExtensions\Scripting\Application\Scripts;
 
 /**
@@ -44,8 +44,9 @@ final readonly class ExtensionWords
             self::declared(PackageManifest::of($script->program())->all(), $add);
         }
         $scripts = array_filter($running, static fn(string $path): bool => str_ends_with($path, '.ocs'), \ARRAY_FILTER_USE_KEY);
+        $lines = new ScriptLines($scripts);
         foreach ($compiled->words as $word) {
-            $placed = PackageService::locate($scripts, [new Finding($word['line'], 1, '')])[0];
+            $placed = $lines->at($word['line']);
             $add($word['text'], \sprintf('%s, line %d', $placed['file'], $placed['line']), $word['plural'], $word['context']);
         }
         foreach ($running as $path => $content) {
