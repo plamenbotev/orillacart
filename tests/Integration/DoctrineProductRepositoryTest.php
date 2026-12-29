@@ -19,17 +19,6 @@ final class DoctrineProductRepositoryTest extends ProductRepositoryContract
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function products(): ProductRepository
     {
         return new DoctrineProductRepository($this->entities());

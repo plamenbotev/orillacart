@@ -13,16 +13,6 @@ final class DoctrineCustomerNoteRepositoryTest extends CustomerNoteRepositoryCon
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function notes(): CustomerNoteRepository
     {
         return new DoctrineCustomerNoteRepository($this->entities(), $this->loaded());

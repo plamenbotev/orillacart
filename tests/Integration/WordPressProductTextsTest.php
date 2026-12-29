@@ -23,11 +23,6 @@ final class WordPressProductTextsTest extends ProductTextsContract
     /** @var list<int> the posts the test made */
     private array $posts = [];
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
     protected function tearDown(): void
     {
         foreach ($this->posts as $post) {

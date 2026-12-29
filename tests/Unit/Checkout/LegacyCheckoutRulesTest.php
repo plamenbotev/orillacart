@@ -13,8 +13,8 @@ use OrillaCart\Tests\Fixtures\Checkout\LegacyCheckout;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The rebuilt checkout gives the old plugin's answers (recorded in legacy-checkout.json by
- * record-legacy-checkout.php): line prices, taxes, which shipping rates are offered at what price and tax,
+ * The rebuilt checkout gives the old plugin's answers (recorded in
+ * legacy-checkout.json): line prices, taxes, which shipping rates are offered at what price and tax,
  * totals, and which payment methods are offered. Where the old answer was wrong, the expectation is corrected
  * and the correction counted, so every difference has a name:
  *

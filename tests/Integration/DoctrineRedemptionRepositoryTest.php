@@ -14,16 +14,6 @@ final class DoctrineRedemptionRepositoryTest extends RedemptionRepositoryContrac
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function redemptions(): RedemptionRepository
     {
         return new DoctrineRedemptionRepository($this->entities(), new DoctrineLoadedEntities($this->entities()));

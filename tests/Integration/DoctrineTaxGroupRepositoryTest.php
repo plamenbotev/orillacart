@@ -13,16 +13,6 @@ final class DoctrineTaxGroupRepositoryTest extends TaxGroupRepositoryContract
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function taxGroups(): TaxGroupRepository
     {
         return new DoctrineTaxGroupRepository($this->entities());

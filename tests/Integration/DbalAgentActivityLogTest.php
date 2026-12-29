@@ -13,16 +13,6 @@ final class DbalAgentActivityLogTest extends AgentActivityLogContract
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function activity(): AgentActivityLog
     {
         return new DbalAgentActivityLog($this->entities());

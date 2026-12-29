@@ -13,16 +13,6 @@ final class DoctrineCarrierRepositoryTest extends CarrierRepositoryContract
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function carriers(): CarrierRepository
     {
         return new DoctrineCarrierRepository($this->entities());

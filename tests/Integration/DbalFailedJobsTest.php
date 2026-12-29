@@ -16,16 +16,6 @@ final class DbalFailedJobsTest extends FailedJobsContract
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function failedJobs(): FailedJobs
     {
         return new DbalFailedJobs(new JobTables($this->entities()), $this->transactions());

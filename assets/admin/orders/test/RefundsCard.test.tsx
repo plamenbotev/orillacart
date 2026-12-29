@@ -61,42 +61,43 @@ const refunds: OrderRefunds = {
 
 type Request = { path: string; method?: string; data?: unknown };
 
+const bottles = {
+	...order,
+	lines: [
+		{
+			product_id: 10,
+			name: 'Bottle',
+			quantity: 6,
+			total: '18',
+			tax: '0',
+			refunded_quantity: 0,
+		},
+	],
+	charges: [
+		{
+			type: 'charge',
+			position: 1,
+			name: 'Bottle deposit',
+			quantity: 6,
+			total: '1.5',
+			tax: '0',
+			refunded_quantity: 0,
+			charge: {
+				source: 'add_on:deposit',
+				taxable: false,
+				tax_group_id: null,
+				for_product_ids: [ 10 ],
+			},
+		},
+	],
+} as unknown as Order;
+
 describe( 'RefundsCard', () => {
 	afterEach( () => {
 		mockedFetch.mockReset();
 	} );
 
 	it( 'asks the server what the chosen bottles are worth, and shows their deposits going with them', async () => {
-		const bottles = {
-			...order,
-			lines: [
-				{
-					product_id: 10,
-					name: 'Bottle',
-					quantity: 6,
-					total: '18',
-					tax: '0',
-					refunded_quantity: 0,
-				},
-			],
-			charges: [
-				{
-					type: 'charge',
-					position: 1,
-					name: 'Bottle deposit',
-					quantity: 6,
-					total: '1.5',
-					tax: '0',
-					refunded_quantity: 0,
-					charge: {
-						source: 'add_on:deposit',
-						taxable: false,
-						tax_group_id: null,
-						for_product_ids: [ 10 ],
-					},
-				},
-			],
-		} as unknown as Order;
 		const requests: Request[] = [];
 		mockedFetch.mockImplementation( ( options ) => {
 			const request = options as Request;
@@ -146,36 +147,6 @@ describe( 'RefundsCard', () => {
 	} );
 
 	it( 'sends a deposit set to 0 as 0, so the server keeps it back rather than adding it again', async () => {
-		const bottles = {
-			...order,
-			lines: [
-				{
-					product_id: 10,
-					name: 'Bottle',
-					quantity: 6,
-					total: '18',
-					tax: '0',
-					refunded_quantity: 0,
-				},
-			],
-			charges: [
-				{
-					type: 'charge',
-					position: 1,
-					name: 'Bottle deposit',
-					quantity: 6,
-					total: '1.5',
-					tax: '0',
-					refunded_quantity: 0,
-					charge: {
-						source: 'add_on:deposit',
-						taxable: false,
-						tax_group_id: null,
-						for_product_ids: [ 10 ],
-					},
-				},
-			],
-		} as unknown as Order;
 		const requests: Request[] = [];
 		mockedFetch.mockImplementation( ( options ) => {
 			const request = options as Request;

@@ -13,12 +13,6 @@ final class DoctrinePaymentRepositoryTest extends PaymentRepositoryContract
 {
     use ContractInMySql;
 
-    protected function tearDown(): void
-    {
-        // The test's rows go with its orders.
-        $this->deleteOrders();
-    }
-
     protected function payments(): PaymentRepository
     {
         return new DoctrinePaymentRepository($this->entities());

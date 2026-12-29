@@ -13,16 +13,6 @@ final class DoctrineSentEmailsTest extends SentEmailsContract
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function sentEmails(): SentEmails
     {
         return new DoctrineSentEmails($this->entities(), $this->loaded());

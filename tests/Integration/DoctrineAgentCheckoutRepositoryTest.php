@@ -13,16 +13,6 @@ final class DoctrineAgentCheckoutRepositoryTest extends AgentCheckoutRepositoryC
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function checkouts(): AgentCheckoutRepository
     {
         return new DoctrineAgentCheckoutRepository($this->entities(), $this->loaded());

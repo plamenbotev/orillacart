@@ -24,6 +24,17 @@ final class InMemoryPackageRepository implements PackageRepository
         $this->transactions = $transactions;
     }
 
+    /** The extensions given, installed: the repository knows them as they are, so a change to one shows. */
+    public static function holding(Package ...$packages): self
+    {
+        $repository = new self();
+        foreach ($packages as $package) {
+            $repository->save($package);
+        }
+
+        return $repository;
+    }
+
     public function all(): array
     {
         $rows = $this->kept->rows;

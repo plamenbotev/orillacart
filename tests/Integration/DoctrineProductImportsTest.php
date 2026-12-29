@@ -13,16 +13,6 @@ final class DoctrineProductImportsTest extends ProductImportRepositoryContract
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function imports(): ProductImportRepository
     {
         return new DoctrineProductImports($this->entities());

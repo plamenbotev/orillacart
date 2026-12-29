@@ -13,16 +13,6 @@ final class DoctrineSubscriberRepositoryTest extends SubscriberRepositoryContrac
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function subscribers(): SubscriberRepository
     {
         return new DoctrineSubscriberRepository($this->entities(), $this->loaded());

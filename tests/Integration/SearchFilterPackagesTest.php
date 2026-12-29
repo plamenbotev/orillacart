@@ -17,16 +17,6 @@ final class SearchFilterPackagesTest extends TranslationPackageSourceContract
 
     private const string KEY = 'c1160-package';
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function source(): TranslationPackageSource
     {
         return new SearchFilterPackages(new DoctrineSearchFilterRepository($this->entities()));

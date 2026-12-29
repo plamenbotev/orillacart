@@ -30,7 +30,7 @@ use Symfony\Component\Clock\MockClock;
 
 /**
  * The rebuilt tax rules against what the old plugin returned on the same data (legacy-tax.json, recorded
- * by record-legacy-tax.php from helpers/tax.php). Every case must match the old result, except where the
+ * from its helpers/tax.php). Every case must match the old result, except where the
  * old code had one of the bugs below; those cases must match the old result with that bug corrected.
  *
  * 1. Lost SQL parentheses. With the shop address deciding (the old default) and no shop state, the query

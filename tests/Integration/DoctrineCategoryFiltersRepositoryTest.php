@@ -13,16 +13,6 @@ final class DoctrineCategoryFiltersRepositoryTest extends CategoryFiltersReposit
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function categoryFilters(): CategoryFiltersRepository
     {
         return new DoctrineCategoryFiltersRepository($this->entities());

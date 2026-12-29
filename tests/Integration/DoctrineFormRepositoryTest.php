@@ -13,16 +13,6 @@ final class DoctrineFormRepositoryTest extends FormRepositoryContract
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function forms(): FormRepository
     {
         return new DoctrineFormRepository($this->entities());

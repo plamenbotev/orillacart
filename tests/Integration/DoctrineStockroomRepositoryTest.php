@@ -15,16 +15,6 @@ final class DoctrineStockroomRepositoryTest extends StockroomRepositoryContract
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function stockrooms(): StockroomRepository
     {
         return new DoctrineStockroomRepository($this->entities());

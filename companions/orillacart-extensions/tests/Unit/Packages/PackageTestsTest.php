@@ -13,7 +13,6 @@ use OrillaCartExtensions\Packages\Application\ObjectDefinitions;
 use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Application\PackageTests;
 use OrillaCartExtensions\Packages\Domain\Package;
-use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Scripting\Application\Compiler;
 use OrillaCartExtensions\Scripting\Application\Context;
 use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
@@ -23,6 +22,7 @@ use OrillaCartExtensions\Scripting\Application\Scripts;
 use OrillaCartExtensions\Scripting\Application\ScriptTests;
 use OrillaCartExtensions\Scripting\Domain\Ops;
 use OrillaCartExtensions\Scripting\Domain\Refusal;
+use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryPackageRepository;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
 
@@ -63,6 +63,7 @@ final class PackageTestsTest extends TestCase
         OCS;
 
     private Package $package;
+    private InMemoryPackageRepository $repository;
     private bool $readOnly = false;
     /** How many tests run before the shop's database refuses a write; null: never. */
     private ?int $breaksAfter = null;
@@ -72,6 +73,7 @@ final class PackageTestsTest extends TestCase
     protected function setUp(): void
     {
         $at = new \DateTimeImmutable('2026-11-10');
+        $this->repository = new InMemoryPackageRepository();
         $this->package = new Package('peek', 'Peek', $at);
         $this->package->write('main.ocs', self::SCRIPT . "\n", $at);
         $this->package->changeSettings(['api_secret' => 'stored-secret'], ['api_secret'], $at);
@@ -156,29 +158,8 @@ final class PackageTestsTest extends TestCase
             new HostFunction('http.post', static fn(Context $c): array => ['status' => 500, 'headers' => [], 'body' => 'real', 'json' => null], 1, 2, '', 'http', HostFunction::HTTP),
         ]);
         $scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
-        $package = $this->package;
-        $repository = new class ($package) implements PackageRepository {
-            public function __construct(private readonly Package $package) {}
-
-            public function all(): array
-            {
-                return [$this->package];
-            }
-
-            public function find(string $slug): ?Package
-            {
-                return $slug === $this->package->slug() ? $this->package : null;
-            }
-
-            public function locked(string $slug): ?Package
-            {
-                return $this->find($slug);
-            }
-
-            public function save(Package $package): void {}
-
-            public function remove(Package $package): void {}
-        };
+        $this->repository->save($this->package);
+        $repository = $this->repository;
         $transactions = new class ($this->breaksAfter) implements Transactions {
             private int $begun = 0;
 

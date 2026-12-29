@@ -13,16 +13,6 @@ final class DoctrineShippingClassRepositoryTest extends ShippingClassRepositoryC
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function classes(): ShippingClassRepository
     {
         return new DoctrineShippingClassRepository($this->entities());

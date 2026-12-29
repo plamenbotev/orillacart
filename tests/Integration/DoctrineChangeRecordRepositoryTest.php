@@ -13,16 +13,6 @@ final class DoctrineChangeRecordRepositoryTest extends ChangeRecordRepositoryCon
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function changeRecords(): ChangeRecordRepository
     {
         return new DoctrineChangeRecordRepository($this->entities());

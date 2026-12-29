@@ -71,8 +71,13 @@ final class PromotionsTest extends TestCase
     public function testAnOrderSizeIsMeasuredOnTheWholeOrderBeforeDiscounts(): void
     {
         $this->automatic('10% off lamps over 50', 'percent', '10', minSubtotal: '50', categoryIds: [5]);
+        $this->automatic('Half off', 'percent', '50');
 
-        $promotion = $this->only($this->cart([10, 1], [20, 1]));
+        $told = $this->shop->promotionProgress->of($this->cart([10, 1], [20, 1]));
+        $applied = array_values(array_filter($told, static fn(PromotionView $one): bool => $one->applied));
+        self::assertSame(['50', '15'], [$applied[0]->amount ?? null, $applied[0]->saved ?? null], 'half of the 30 is taken off');
+        $promotion = array_values(array_filter($told, static fn(PromotionView $one): bool => !$one->applied))[0] ?? null;
+        self::assertNotNull($promotion);
         self::assertSame(['30', '20', '50'], [$promotion->spent, $promotion->short, $promotion->minSubtotal], 'the shade counts towards the order');
         self::assertSame('percent', $promotion->kind);
     }

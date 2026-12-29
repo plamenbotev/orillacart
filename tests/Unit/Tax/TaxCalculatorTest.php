@@ -174,7 +174,7 @@ final class TaxCalculatorTest extends TestCase
         self::assertSame(['42000', false], [$own->euThreshold, $own->euThresholdIsDefault], 'the shop\'s own amount, as its law sets it');
     }
 
-    public function testADeletedGroupTaxesNothing(): void
+    public function testAGroupThatIsGoneTaxesNothingWhereTheShopHasNoDefaultGroup(): void
     {
         self::assertSame('0', $this->calculator->taxes(new TaxQuery(999, new TaxAddress('BG')))->total);
     }

@@ -11,9 +11,9 @@ use OrillaCart\Audit\Application\KeptValues;
 use OrillaCart\Extension\Setting;
 use OrillaCart\Shared\Extension\SettingValues;
 use OrillaCart\Shared\Security\SecretKeys;
-use OrillaCart\Shared\Users\UserNames;
 use OrillaCart\Tests\Fixtures\Audit\InMemoryChangeRecords;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
+use OrillaCart\Tests\Fixtures\Shared\FixedUserNames;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 
@@ -23,12 +23,7 @@ final class ChangeLogTest extends TestCase
     {
         $records = new InMemoryChangeRecords();
         $records->transactions = $transactions = new ImmediateTransactions();
-        $log = new ChangeLog($records, new class implements UserNames {
-            public function names(array $ids): array
-            {
-                return [1 => 'Ada'];
-            }
-        }, new MockClock('2026-10-21 08:00:00 UTC'), $transactions);
+        $log = new ChangeLog($records, new FixedUserNames([1 => 'Ada']), new MockClock('2026-10-21 08:00:00 UTC'), $transactions);
         // The gateway's settings were checked against what it declares while the request was handled.
         SettingValues::accept([new Setting('client_id', 'Client ID'), new Setting('client_secret', 'Secret', Setting::SECRET), new Setting('webhook_id', 'Webhook ID'), new Setting('api_key', 'Key')], [], [], 'PayPal');
 
@@ -48,12 +43,7 @@ final class ChangeLogTest extends TestCase
     {
         $records = new InMemoryChangeRecords();
         $records->transactions = $transactions = new ImmediateTransactions();
-        $log = new ChangeLog($records, new class implements UserNames {
-            public function names(array $ids): array
-            {
-                return [];
-            }
-        }, new MockClock('2026-10-21 08:00:00 UTC'), $transactions);
+        $log = new ChangeLog($records, new FixedUserNames([]), new MockClock('2026-10-21 08:00:00 UTC'), $transactions);
         // The extension's settings were checked against what it declares while the request was handled.
         SettingValues::accept([new Setting('merchant_pin', 'PIN', Setting::SECRET), new Setting('signing_salt', 'Salt', Setting::SECRET), new Setting('shop_id', 'Shop', Setting::TEXT)], [], [], 'ERP');
 
@@ -67,12 +57,7 @@ final class ChangeLogTest extends TestCase
         SecretKeys::reset();
         $records = new InMemoryChangeRecords();
         $records->transactions = $transactions = new ImmediateTransactions();
-        $log = new ChangeLog($records, new class implements UserNames {
-            public function names(array $ids): array
-            {
-                return [];
-            }
-        }, new MockClock('2026-10-21 08:00:00 UTC'), $transactions);
+        $log = new ChangeLog($records, new FixedUserNames([]), new MockClock('2026-10-21 08:00:00 UTC'), $transactions);
 
         $log->record(RecordedChange::by(1, 'PUT', '/addons/extensions/{id}/settings', '/addons/extensions/erp/settings', ['note' => 'kept', 'settings' => ['access_code' => '1234', 'empty' => '', 'off' => false]]));
 
@@ -83,12 +68,7 @@ final class ChangeLogTest extends TestCase
     {
         $records = new InMemoryChangeRecords();
         $records->transactions = $transactions = new ImmediateTransactions();
-        new ChangeLog($records, new class implements UserNames {
-            public function names(array $ids): array
-            {
-                return [];
-            }
-        }, new MockClock(), $transactions)->record(RecordedChange::by(null, 'POST', '/products/import', '/products/import', ['csv' => str_repeat('x', 10000)]));
+        new ChangeLog($records, new FixedUserNames([]), new MockClock(), $transactions)->record(RecordedChange::by(null, 'POST', '/products/import', '/products/import', ['csv' => str_repeat('x', 10000)]));
 
         self::assertSame(['_' => 'Too long to keep.'], $records->records[0]->values());
         self::assertSame('', $records->records[0]->userName());
@@ -134,7 +114,7 @@ final class ChangeLogTest extends TestCase
     {
         $records = new InMemoryChangeRecords();
         $records->transactions = $transactions = new ImmediateTransactions();
-        new ChangeLog($records, self::createStub(UserNames::class), new MockClock(), $transactions)
+        new ChangeLog($records, new FixedUserNames(), new MockClock(), $transactions)
             ->record(RecordedChange::by(1, 'CALL', '/assistant/loyalty_add', '/assistant/loyalty_add', ['call_ended' => 'well', 'email' => 'ada@example.com'])->via('assistant', 'Robot')->ended('refused'));
 
         self::assertSame(['call_ended' => 'refused', 'email' => '(not kept)'], $records->records[0]->values());

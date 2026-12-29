@@ -13,16 +13,6 @@ final class DbalTranslationRepositoryTest extends TranslationRepositoryContract
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function translations(): TranslationRepository
     {
         return new DbalTranslationRepository($this->entities());

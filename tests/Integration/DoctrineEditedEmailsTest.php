@@ -13,16 +13,6 @@ final class DoctrineEditedEmailsTest extends EditedEmailsContract
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function emails(): EditedEmails
     {
         return new DoctrineEditedEmails($this->entities());

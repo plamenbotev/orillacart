@@ -15,16 +15,6 @@ final class DoctrineStockLevelRepositoryTest extends StockLevelRepositoryContrac
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function levels(): StockLevelRepository
     {
         return new DoctrineStockLevelRepository($this->entities(), $this->loaded(), $this->transactions());

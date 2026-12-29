@@ -26,10 +26,6 @@ parameters:
         - companions/*/composer-dependency-analyser.php
         - examples/*/generated/*
         - examples/*/vendor/*
-        # Run inside a WordPress with the old plugin, against its classes; see the files.
-        - tests/Fixtures/Tax/record-legacy-tax.php
-        - tests/Fixtures/Catalog/record-legacy-catalog.php
-        - tests/Fixtures/Checkout/record-legacy-checkout.php
         # Core wpdb's shape for unit tests without WordPress; phpstan knows the real class from its stubs.
         - tests/Fixtures/Database/wpdb.php
         # What the tests of our own PHPStan rules analyse: each breaks the rule it is for.

@@ -43,6 +43,7 @@ use OrillaCartExtensions\Scripting\Application\HostCatalog;
 use OrillaCartExtensions\Scripting\Application\Scripts;
 use OrillaCartExtensions\Scripting\Application\Views;
 use OrillaCartExtensions\Tests\Fixtures\Packages\FakeSiteWords;
+use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryPackageRepository;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\MarkupInMemory;
 use PHPUnit\Framework\TestCase;
@@ -96,33 +97,9 @@ final class ExtensionTranslationsTest extends TestCase
     {
         $this->locale = new FakeLanguages('en_US');
         $this->package = new Package('greeter', 'Greeter', new \DateTimeImmutable('2026-11-09'));
-        new \ReflectionProperty(Package::class, 'id')->setValue($this->package, 7);
         $this->package->write('main.ocs', self::SCRIPT . "\n", new \DateTimeImmutable('2026-11-09'));
         $this->package->write('templates/note.html', "<p>{{ \"Thanks\" }}</p>\n<p>{{ days }}</p>\n", new \DateTimeImmutable('2026-11-09'));
-        $package = $this->package;
-        $this->repository = new class ($package) implements PackageRepository {
-            public function __construct(private readonly Package $package) {}
-
-            public function all(): array
-            {
-                return [$this->package];
-            }
-
-
-            public function find(string $slug): ?Package
-            {
-                return $slug === $this->package->slug() ? $this->package : null;
-            }
-
-            public function locked(string $slug): ?Package
-            {
-                return $this->find($slug);
-            }
-
-            public function save(Package $package): void {}
-
-            public function remove(Package $package): void {}
-        };
+        $this->repository = InMemoryPackageRepository::holding($this->package);
         $this->service = new FakeTranslationService();
         $this->kept = new KeptWords(new FakeContentLanguages([new Language('en', 'en_US', 'English'), new Language('de', 'de_DE', 'Deutsch'), new Language('pl', 'pl_PL', 'Polski')]), $this->locale, $this->service);
         // As the container gives them: made once a script needs them, since the words' own functions read the words.
@@ -191,7 +168,7 @@ final class ExtensionTranslationsTest extends TestCase
 
     public function testAScriptsWordsAreTheExtensionsTranslationThenTheShopsThenAsWritten(): void
     {
-        $this->holder->kept()->save(7, [
+        $this->holder->kept()->save(1, [
             ExtensionWord::keyOf('Hello %s') => ['de_DE' => 'Hallo %s'],
             ExtensionWord::keyOf('Post', null, 'a verb') => ['de_DE' => 'Senden'],
             ExtensionWord::keyOf('Greeting') => ['de_DE' => 'Gruß'],
@@ -206,7 +183,7 @@ final class ExtensionTranslationsTest extends TestCase
 
         $this->locale->locale = 'pl_PL';
         self::assertSame(['1 produkt', '3 produkty', '5 produktów', '22 produkty'], [$script->run('fn_items', 1), $script->run('fn_items', 3), $script->run('fn_items', 5), $script->run('fn_items', 22)], 'Polish has three forms');
-        $this->holder->kept()->save(7, [ExtensionWord::keyOf('%d item', '%d items') => ['pl_PL' => ['%d produkt', '%d produkty', '']]]);
+        $this->holder->kept()->save(1, [ExtensionWord::keyOf('%d item', '%d items') => ['pl_PL' => ['%d produkt', '%d produkty', '']]]);
         self::assertSame('5 produkty', $script->run('fn_items', 5), 'a form left empty takes the nearest filled one before it');
     }
 
@@ -224,10 +201,11 @@ final class ExtensionTranslationsTest extends TestCase
             'a word made as the script runs cannot be listed',
         );
         $this->package->write('assets/hello.js', $code, new \DateTimeImmutable('2026-11-10'));
+        $this->repository->save($this->package);
         $listed = array_column(array_map(static fn(ExtensionWord $word): array => [$word->text, $word->where], new ExtensionWords($this->scripts)->of($this->package)), 1, 0);
         self::assertSame(['main.ocs, line 14', 'assets/hello.js, line 2'], $listed['Hello %s'], 'the same words are one word');
 
-        $this->holder->kept()->save(7, [
+        $this->holder->kept()->save(1, [
             ExtensionWord::keyOf('Hello %s') => ['pl_PL' => 'Cześć %s'],
             ExtensionWord::keyOf('Post', null, 'a verb') => ['pl_PL' => 'Wyślij'],
             ExtensionWord::keyOf('%d item', '%d items') => ['pl_PL' => ['%d produkt', '%d produkty', '%d produktów']],
@@ -263,7 +241,7 @@ final class ExtensionTranslationsTest extends TestCase
 
     public function testDeclaredWordsAreShownTranslated(): void
     {
-        $this->holder->kept()->save(7, [
+        $this->holder->kept()->save(1, [
             ExtensionWord::keyOf('Greeting') => ['de_DE' => 'Gruß'],
             ExtensionWord::keyOf('Warm') => ['de_DE' => 'Warm (de)'],
             ExtensionWord::keyOf('Tickets') => ['de_DE' => 'Tickets (de)'],
@@ -283,6 +261,7 @@ final class ExtensionTranslationsTest extends TestCase
         $this->package->enable([], [], $at);
         $this->package->write('main.ocs', str_replace('__("Free shipping")', '__("Edited since")', self::SCRIPT) . "\n", $at);
         $this->package->write('templates/note.html', "<p>{{ \"A new note\" }}</p>\n", $at);
+        $this->repository->save($this->package);
         $words = new ExtensionWords($this->scripts, new ViewTemplateWords(MarkupInMemory::with()));
 
         $texts = array_map(static fn(ExtensionWord $word): string => $word->text, $words->of($this->package));
@@ -292,6 +271,7 @@ final class ExtensionTranslationsTest extends TestCase
         self::assertNotContains('A new note', $texts);
 
         $this->package->disable($at);
+        $this->repository->save($this->package);
         $texts = array_map(static fn(ExtensionWord $word): string => $word->text, $words->of($this->package));
         self::assertContains('Edited since', $texts, 'switched off, it is the files as they are');
         self::assertContains('A new note', $texts);
@@ -365,11 +345,11 @@ final class ExtensionTranslationsTest extends TestCase
         $item = ExtensionWord::keyOf('%d item', '%d items');
 
         $service->changed($this->package);
-        $package = $this->service->packages['addon_extension:7'];
+        $package = $this->service->packages['addon_extension:1'];
         self::assertSame('Greeter', $package->title);
-        self::assertSame(['%d item', '%d items'], array_values(array_filter($this->service->words('addon_extension', 7), static fn(string $key): bool => str_contains($key, $item), \ARRAY_FILTER_USE_KEY)));
+        self::assertSame(['%d item', '%d items'], array_values(array_filter($this->service->words('addon_extension', 1), static fn(string $key): bool => str_contains($key, $item), \ARRAY_FILTER_USE_KEY)));
 
-        $this->service->finish('addon_extension', 7, "addon_extension:7:word.{$item}-1", 'de_DE', '%d Artikel');
+        $this->service->finish('addon_extension', 1, "addon_extension:1:word.{$item}-1", 'de_DE', '%d Artikel');
         self::assertSame([1, 0], $this->kept->packages->pull());
         self::assertSame([$item => ['de_DE' => ['', '%d Artikel']]], $service->export($this->package));
 
@@ -379,11 +359,12 @@ final class ExtensionTranslationsTest extends TestCase
 
     public function testAnExtensionsTemplatesReadItsWords(): void
     {
-        $this->holder->kept()->save(7, [
+        $this->holder->kept()->save(1, [
             ExtensionWord::keyOf('Thanks') => ['de_DE' => 'Danke'],
         ]);
         $this->locale->locale = 'de_DE';
         $this->package->enable([], [], new \DateTimeImmutable('2026-11-10'));
+        $this->repository->save($this->package);
         $views = new Views(new PackageViewSources($this->repository, $this->translations, new FilesUnderTest()), MarkupInMemory::with());
 
         self::assertSame("<p>Danke</p>\n<p>3</p>\n", $views->render('greeter', 'note.html', ['days' => 3]));

@@ -13,12 +13,6 @@ final class DoctrineConsignmentRepositoryTest extends ConsignmentRepositoryContr
 {
     use ContractInMySql;
 
-    protected function tearDown(): void
-    {
-        // The test's rows go with its orders.
-        $this->deleteOrders();
-    }
-
     protected function consignments(): ConsignmentRepository
     {
         return new DoctrineConsignmentRepository($this->entities());

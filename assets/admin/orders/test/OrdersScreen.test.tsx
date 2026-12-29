@@ -251,33 +251,7 @@ describe( 'OrdersScreen', () => {
 	} );
 
 	it( 'reads before it edits: the customer as text, and a form only once asked for', async () => {
-		mockedFetch.mockImplementation( ( options ) => {
-			const request = options as Request;
-			if ( request.path.endsWith( '/actions' ) ) {
-				return Promise.resolve( [] );
-			}
-			if ( request.path.endsWith( '/returns' ) ) {
-				return Promise.resolve( {
-					accepting: false,
-					until: null,
-					returnable: [],
-					returns: [],
-				} );
-			}
-			if ( request.path.endsWith( '/refunds' ) ) {
-				return Promise.resolve( {
-					refundable: '0',
-					currency: 'EUR',
-					paid: false,
-					provider: null,
-					refunds: [],
-				} );
-			}
-			if ( request.path.includes( '/customers' ) ) {
-				return Promise.resolve( { customers: [], total: 0 } );
-			}
-			return Promise.resolve( order );
-		} );
+		answerDetail( () => undefined );
 		const user = userEvent.setup( { delay: null } );
 		render( <OrderDetail id={ 7 } onBack={ () => {} } /> );
 
@@ -305,38 +279,14 @@ describe( 'OrdersScreen', () => {
 	} );
 
 	it( "shows the answers to add-ons' questions and runs their actions", async () => {
-		mockedFetch.mockImplementation( ( options ) => {
-			const request = options as Request;
-			if ( request.path === '/orillacart/v1/orders/facets' ) {
-				return Promise.resolve( FACETS );
-			}
-			if ( request.path.includes( '/customers' ) ) {
-				return Promise.resolve( { customers: [], total: 0 } );
-			}
+		answerDetail( ( request ) => {
 			if ( request.path.endsWith( '/actions' ) ) {
-				return Promise.resolve( [ { id: 'export', label: 'Export' } ] );
+				return [ { id: 'export', label: 'Export' } ];
 			}
 			if ( request.path.endsWith( '/actions/export' ) ) {
-				return Promise.resolve( { message: 'Exported #7.', order } );
+				return { message: 'Exported #7.', order };
 			}
-			if ( request.path.endsWith( '/returns' ) ) {
-				return Promise.resolve( {
-					accepting: false,
-					until: null,
-					returnable: [],
-					returns: [],
-				} );
-			}
-			if ( request.path.endsWith( '/refunds' ) ) {
-				return Promise.resolve( {
-					refundable: '0',
-					currency: 'EUR',
-					paid: false,
-					provider: null,
-					refunds: [],
-				} );
-			}
-			return Promise.resolve( order );
+			return undefined;
 		} );
 		const user = userEvent.setup( { delay: null } );
 		render( <OrderDetail id={ 7 } onBack={ () => {} } /> );
@@ -364,38 +314,11 @@ describe( 'OrdersScreen', () => {
 			billing: { ...address, first_name: 'Anonymised', last_name: '' },
 			anonymised: true,
 		};
-		mockedFetch.mockImplementation( ( options ) => {
-			const request = options as Request;
-			if ( request.path === '/orillacart/v1/orders/facets' ) {
-				return Promise.resolve( FACETS );
-			}
-			if ( request.path.includes( '/customers' ) ) {
-				return Promise.resolve( { customers: [], total: 0 } );
-			}
+		answerDetail( ( request ) => {
 			if ( request.path.endsWith( '/anonymise' ) ) {
-				return Promise.resolve( erased );
+				return erased;
 			}
-			if ( request.path.endsWith( '/actions' ) ) {
-				return Promise.resolve( [] );
-			}
-			if ( request.path.endsWith( '/returns' ) ) {
-				return Promise.resolve( {
-					accepting: false,
-					until: null,
-					returnable: [],
-					returns: [],
-				} );
-			}
-			if ( request.path.endsWith( '/refunds' ) ) {
-				return Promise.resolve( {
-					refundable: '0',
-					currency: 'EUR',
-					paid: false,
-					provider: null,
-					refunds: [],
-				} );
-			}
-			return Promise.resolve( order );
+			return undefined;
 		} );
 		const user = userEvent.setup( { delay: null } );
 		render( <OrderDetail id={ 7 } onBack={ () => {} } /> );
@@ -433,38 +356,11 @@ describe( 'OrdersScreen', () => {
 	} );
 
 	it( 'says the details were erased when the answer has no order (the caller may not look at orders)', async () => {
-		mockedFetch.mockImplementation( ( options ) => {
-			const request = options as Request;
-			if ( request.path === '/orillacart/v1/orders/facets' ) {
-				return Promise.resolve( FACETS );
-			}
-			if ( request.path.includes( '/customers' ) ) {
-				return Promise.resolve( { customers: [], total: 0 } );
-			}
+		answerDetail( ( request ) => {
 			if ( request.path.endsWith( '/anonymise' ) ) {
-				return Promise.resolve( null );
+				return null;
 			}
-			if ( request.path.endsWith( '/actions' ) ) {
-				return Promise.resolve( [] );
-			}
-			if ( request.path.endsWith( '/returns' ) ) {
-				return Promise.resolve( {
-					accepting: false,
-					until: null,
-					returnable: [],
-					returns: [],
-				} );
-			}
-			if ( request.path.endsWith( '/refunds' ) ) {
-				return Promise.resolve( {
-					refundable: '0',
-					currency: 'EUR',
-					paid: false,
-					provider: null,
-					refunds: [],
-				} );
-			}
-			return Promise.resolve( order );
+			return undefined;
 		} );
 		const user = userEvent.setup( { delay: null } );
 		render( <OrderDetail id={ 7 } onBack={ () => {} } /> );
@@ -497,44 +393,16 @@ describe( 'OrdersScreen', () => {
 			unpaid: false,
 			lines: [ { ...order.lines[ 0 ], quantity: 2, restockable: 2 } ],
 		};
-		mockedFetch.mockImplementation( ( options ) => {
-			const request = options as Request;
-			if ( request.path === '/orillacart/v1/orders/facets' ) {
-				return Promise.resolve( FACETS );
-			}
-			if ( request.path.includes( '/customers' ) ) {
-				return Promise.resolve( { customers: [], total: 0 } );
-			}
+		answerDetail( ( request ) => {
 			if ( request.path.endsWith( '/restock' ) ) {
-				return Promise.resolve( {
+				return {
 					...refunded,
 					lines: [ { ...refunded.lines[ 0 ], restockable: 1 } ],
-				} );
+				};
 			}
-			if ( request.path.endsWith( '/actions' ) ) {
-				return Promise.resolve( [] );
-			}
-			if ( request.path.endsWith( '/returns' ) ) {
-				return Promise.resolve( {
-					accepting: false,
-					until: null,
-					returnable: [],
-					returns: [],
-				} );
-			}
-			if ( request.path.endsWith( '/refunds' ) ) {
-				return Promise.resolve( {
-					refundable: '0',
-					currency: 'EUR',
-					paid: false,
-					provider: null,
-					refunds: [],
-				} );
-			}
-			if ( request.path.endsWith( '/invoices' ) ) {
-				return Promise.resolve( [] );
-			}
-			return Promise.resolve( refunded );
+			return request.path === '/orillacart/v1/orders/7'
+				? refunded
+				: undefined;
 		} );
 		const user = userEvent.setup( { delay: null } );
 		render( <OrderDetail id={ 7 } onBack={ () => {} } /> );

@@ -10,7 +10,6 @@ use OrillaCartExtensions\Packages\Application\Dto\EnablePackage;
 use OrillaCartExtensions\Packages\Application\Dto\RunFunction;
 use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Domain\Package;
-use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Scripting\Application\Compiler;
 use OrillaCartExtensions\Scripting\Application\Context;
 use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
@@ -19,6 +18,7 @@ use OrillaCartExtensions\Scripting\Application\HostCatalog;
 use OrillaCartExtensions\Scripting\Application\Scripts;
 use OrillaCartExtensions\Scripting\Domain\LimitReached;
 use OrillaCartExtensions\Scripting\Domain\Ops;
+use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryPackageRepository;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -45,10 +45,12 @@ final class PackageConsoleTest extends TestCase
         OCS;
 
     private Package $package;
+    private InMemoryPackageRepository $repository;
 
     protected function setUp(): void
     {
         $at = new \DateTimeImmutable('2026-11-10');
+        $this->repository = new InMemoryPackageRepository();
         $this->package = new Package('peek', 'Peek', $at);
         $this->package->write('main.ocs', self::APPROVED . "\n", $at);
         $this->package->changeSettings(['api_secret' => 'stored-secret'], ['api_secret'], $at);
@@ -186,29 +188,9 @@ final class PackageConsoleTest extends TestCase
             new HostFunction('shop.orders.hourly', static fn(Context $c): never => throw new LimitReached('The extension made its orders for this hour; try again in 10 minutes', ['retry_after' => 600]), 0, 0, '', 'orders:read', HostFunction::QUERY),
             new HostFunction('shop.customers.find', static fn(Context $c, mixed $id): string => 'customer ' . Ops::text($id), 1, 1, '', 'customers:read', HostFunction::QUERY),
         ]);
-        $package = $this->package;
 
-        return new PackageService(new class ($package) implements PackageRepository {
-            public function __construct(private readonly Package $package) {}
+        $this->repository->save($this->package);
 
-            public function all(): array
-            {
-                return [$this->package];
-            }
-
-            public function find(string $slug): ?Package
-            {
-                return $slug === $this->package->slug() ? $this->package : null;
-            }
-
-            public function locked(string $slug): ?Package
-            {
-                return $this->find($slug);
-            }
-
-            public function save(Package $package): void {}
-
-            public function remove(Package $package): void {}
-        }, new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), new MockClock('2026-11-10 12:00:00'), new NullLogger(), new ImmediateTransactions(), settingRules: PlainSettingRules::make());
+        return new PackageService($this->repository, new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore()), new MockClock('2026-11-10 12:00:00'), new NullLogger(), new ImmediateTransactions(), settingRules: PlainSettingRules::make());
     }
 }

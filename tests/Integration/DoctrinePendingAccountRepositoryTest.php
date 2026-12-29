@@ -13,16 +13,6 @@ final class DoctrinePendingAccountRepositoryTest extends PendingAccountRepositor
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function pendingAccounts(): PendingAccountRepository
     {
         return new DoctrinePendingAccountRepository($this->entities(), $this->loaded());

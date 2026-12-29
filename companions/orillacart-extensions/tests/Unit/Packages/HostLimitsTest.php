@@ -15,7 +15,6 @@ use OrillaCartExtensions\Packages\Application\ScriptedRoutes;
 use OrillaCartExtensions\Packages\Application\ScriptRunner;
 use OrillaCartExtensions\Packages\Application\WhoAsks;
 use OrillaCartExtensions\Packages\Domain\Package;
-use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Scripting\Application\Compiler;
 use OrillaCartExtensions\Scripting\Application\Context;
 use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
@@ -25,6 +24,7 @@ use OrillaCartExtensions\Scripting\Application\Scripts;
 use OrillaCartExtensions\Scripting\Domain\LimitReached;
 use OrillaCartExtensions\Scripting\Domain\Refusal;
 use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryFailures;
+use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryPackageRepository;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -158,28 +158,7 @@ final class HostLimitsTest extends TestCase
         $this->package = new Package('shopx', 'Shop X', $at);
         $this->package->write('main.ocs', $source, $at);
         $this->package->enable($needs, $needs, $at);
-        $packages = new class ($this->package) implements PackageRepository {
-            public function __construct(private readonly Package $package) {}
-
-            public function all(): array
-            {
-                return [$this->package];
-            }
-
-            public function find(string $slug): ?Package
-            {
-                return $slug === $this->package->slug() ? $this->package : null;
-            }
-
-            public function locked(string $slug): ?Package
-            {
-                return $this->find($slug);
-            }
-
-            public function save(Package $package): void {}
-
-            public function remove(Package $package): void {}
-        };
+        $packages = InMemoryPackageRepository::holding($this->package);
         $scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
         $service = new PackageService($packages, $scripts, new MockClock('2026-12-19 12:00:00'), new NullLogger(), new ImmediateTransactions(), failures: $this->failures = new InMemoryFailures());
 

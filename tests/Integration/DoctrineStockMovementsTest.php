@@ -13,16 +13,6 @@ final class DoctrineStockMovementsTest extends StockMovementRepositoryContract
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function movements(): StockMovementRepository
     {
         return new DoctrineStockMovements($this->entities(), $this->loaded());

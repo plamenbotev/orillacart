@@ -17,12 +17,6 @@ final class DoctrineReturnRepositoryTest extends ReturnRepositoryContract
 {
     use ContractInMySql;
 
-    protected function tearDown(): void
-    {
-        // The test's returns and refunds go with its orders.
-        $this->deleteOrders();
-    }
-
     protected function returns(): ReturnRepository
     {
         return new DoctrineReturnRepository($this->entities());

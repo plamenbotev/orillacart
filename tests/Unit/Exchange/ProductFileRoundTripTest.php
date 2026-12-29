@@ -21,7 +21,6 @@ use OrillaCart\Exchange\Application\ProductsExport;
 use OrillaCart\Exchange\Application\WrittenTexts;
 use OrillaCart\Settings\Application\ShopCalendar;
 use OrillaCart\Shared\Files\CsvFile;
-use OrillaCart\Shared\Users\UserNames;
 use OrillaCart\Shipping\Application\Dto\SaveShippingClass;
 use OrillaCart\Tax\Application\Dto\SaveTaxGroup;
 use OrillaCart\Tests\Fixtures\Audit\InMemoryChangeRecords;
@@ -31,6 +30,7 @@ use OrillaCart\Tests\Fixtures\Exchange\EnglishColumnNames;
 use OrillaCart\Tests\Fixtures\Exchange\InMemoryExportChoices;
 use OrillaCart\Tests\Fixtures\Exchange\InMemoryProductImports;
 use OrillaCart\Tests\Fixtures\Exchange\InMemoryProductPosts;
+use OrillaCart\Tests\Fixtures\Shared\FixedUserNames;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -56,12 +56,7 @@ final class ProductFileRoundTripTest extends TestCase
         $records = new InMemoryProductImports();
         // The shop's transactions, as the import's table is: a write outside one is refused (PLAN 1196).
         $records->transactions = $shop->transactions;
-        $imports = new ProductImports($records, $columns, $choice, $rows, $posts, $shop->files, $shop->jobs->jobs, $shop->transactions, $shop->clock, $shop->logger, $shop->transactions, self::texts(), new ChangeLog(new InMemoryChangeRecords(), new class implements UserNames {
-            public function names(array $ids): array
-            {
-                return [];
-            }
-        }, $shop->clock, $shop->transactions));
+        $imports = new ProductImports($records, $columns, $choice, $rows, $posts, $shop->files, $shop->jobs->jobs, $shop->transactions, $shop->clock, $shop->logger, $shop->transactions, self::texts(), new ChangeLog(new InMemoryChangeRecords(), new FixedUserNames([]), $shop->clock, $shop->transactions));
         $shop->jobs->with(new ImportProducts($imports, $shop->clock));
 
         $shop->content->add(10, "=Tables & Chairs' \"best\"");

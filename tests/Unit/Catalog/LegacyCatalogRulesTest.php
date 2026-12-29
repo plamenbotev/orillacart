@@ -17,7 +17,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The rebuilt catalog and stock rules against what the old plugin answered on the same data (legacy-catalog.json,
- * recorded by record-legacy-catalog.php from helpers/product_helper.php, front/models/product.php, helpers/cart.php
+ * recorded from helpers/product_helper.php, front/models/product.php, helpers/cart.php
  * and helpers/order.php). Every case must match the old answer, except where the old code had one of these bugs;
  * those cases must match the old answer with that bug corrected.
  *

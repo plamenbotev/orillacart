@@ -27,6 +27,22 @@ trait ContractInMySql
     private array $contractOrders = [];
     private string $contractTag = '';
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->clean();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->clean();
+        $this->deleteOrders();
+        parent::tearDown();
+    }
+
+    /** Takes away the test's own rows, before it (a run broken off left them) and after; what goes with its orders needs none. */
+    private function clean(): void {}
+
     private function entities(): ReopenedEntityManager
     {
         return $this->contractEntities ??= new EntityManagerFactory(DatabaseConfig::fromWordPress(), SiteContext::now())->create();

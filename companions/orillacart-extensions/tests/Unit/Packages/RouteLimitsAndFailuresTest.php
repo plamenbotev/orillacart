@@ -22,6 +22,7 @@ use OrillaCartExtensions\Scripting\Application\Host\Builtins;
 use OrillaCartExtensions\Scripting\Application\HostCatalog;
 use OrillaCartExtensions\Scripting\Application\Scripts;
 use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryFailures;
+use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryPackageRepository;
 use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryRunLog;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use PHPUnit\Framework\TestCase;
@@ -36,12 +37,14 @@ use Symfony\Component\Clock\MockClock;
 final class RouteLimitsAndFailuresTest extends TestCase
 {
     private Package $package;
+    private InMemoryPackageRepository $repository;
     private InMemoryFailures $failures;
     private MockClock $clock;
 
     protected function setUp(): void
     {
         $at = new \DateTimeImmutable('2026-11-13');
+        $this->repository = new InMemoryPackageRepository();
         $this->package = new Package('shopx', 'Shop X', $at);
         $this->package->write('main.ocs', "extension \"shopx\" { name: \"Shop X\" }\non person_erased nothing\n", $at);
         $this->package->enable([], [], $at);
@@ -145,28 +148,9 @@ final class RouteLimitsAndFailuresTest extends TestCase
 
     private function packages(): PackageRepository
     {
-        return new class ($this->package) implements PackageRepository {
-            public function __construct(private readonly Package $package) {}
+        $this->repository->save($this->package);
 
-            public function all(): array
-            {
-                return [$this->package];
-            }
-
-            public function find(string $slug): ?Package
-            {
-                return $slug === $this->package->slug() ? $this->package : null;
-            }
-
-            public function locked(string $slug): ?Package
-            {
-                return $this->find($slug);
-            }
-
-            public function save(Package $package): void {}
-
-            public function remove(Package $package): void {}
-        };
+        return $this->repository;
     }
 
     /** @return list<array{string, int}> which functions failed, and how often */

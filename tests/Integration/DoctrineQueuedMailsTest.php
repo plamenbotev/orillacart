@@ -13,16 +13,6 @@ final class DoctrineQueuedMailsTest extends QueuedMailsContract
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function queuedMails(): QueuedMails
     {
         return new DoctrineQueuedMails($this->entities(), $this->loaded());

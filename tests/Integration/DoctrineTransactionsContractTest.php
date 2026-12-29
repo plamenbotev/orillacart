@@ -18,16 +18,6 @@ final class DoctrineTransactionsContractTest extends TransactionsContract
 
     private ?DoctrineTransactions $shop = null;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function shopTransactions(): Transactions
     {
         // As the container makes them: what waits is the database handle's.

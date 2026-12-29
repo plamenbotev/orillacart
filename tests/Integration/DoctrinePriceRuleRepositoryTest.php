@@ -15,16 +15,6 @@ final class DoctrinePriceRuleRepositoryTest extends PriceRuleRepositoryContract
 
     private ?DoctrinePriceRuleRepository $rules = null;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     /** One for the test, as the shop's container keeps one: the active rules it read are kept for the request. */
     protected function rules(): PriceRuleRepository
     {

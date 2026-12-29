@@ -13,16 +13,6 @@ final class DoctrineTaxExemptionRepositoryTest extends TaxExemptionRepositoryCon
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function exemptions(): TaxExemptionRepository
     {
         return new DoctrineTaxExemptionRepository($this->entities(), $this->loaded());

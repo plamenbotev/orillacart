@@ -13,16 +13,6 @@ final class DoctrinePriceHistoryRepositoryTest extends PriceHistoryRepositoryCon
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function history(): PriceHistoryRepository
     {
         return new DoctrinePriceHistoryRepository($this->entities(), $this->loaded());

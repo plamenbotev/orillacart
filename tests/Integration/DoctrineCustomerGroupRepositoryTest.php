@@ -13,16 +13,6 @@ final class DoctrineCustomerGroupRepositoryTest extends CustomerGroupRepositoryC
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function customerGroups(): CustomerGroupRepository
     {
         return new DoctrineCustomerGroupRepository($this->entities());

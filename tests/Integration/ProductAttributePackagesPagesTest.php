@@ -32,11 +32,6 @@ final class ProductAttributePackagesPagesTest extends PagesItsIdsContract
         $this->clean();
     }
 
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function pages(): PagesItsIds
     {
         return new ProductAttributePackages(new DoctrineProductRepository($this->entities()), new WordPressProductContent(new OneLanguage()));

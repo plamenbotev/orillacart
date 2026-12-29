@@ -14,16 +14,6 @@ final class DoctrineLoadedEntitiesTest extends LoadedEntitiesContract
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function loadedEntities(): LoadedEntities
     {
         return $this->loaded();

@@ -13,17 +13,6 @@ final class DoctrineFormUploadRepositoryTest extends FormUploadRepositoryContrac
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-        $this->deleteOrders();
-    }
-
     protected function uploads(): FormUploadRepository
     {
         return new DoctrineFormUploadRepository($this->entities());

@@ -13,16 +13,6 @@ final class DoctrineBackInStockRequestsTest extends BackInStockRequestsContract
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function requests(): BackInStockRequests
     {
         return new DoctrineBackInStockRequests($this->entities(), $this->loaded());

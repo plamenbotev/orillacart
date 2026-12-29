@@ -14,13 +14,13 @@ use OrillaCartExtensions\Packages\Application\Host\ShippingFunctions;
 use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Application\ScriptRunner;
 use OrillaCartExtensions\Packages\Domain\Package;
-use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Scripting\Application\Compiler;
 use OrillaCartExtensions\Scripting\Application\Context;
 use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
 use OrillaCartExtensions\Scripting\Application\Host\Builtins;
 use OrillaCartExtensions\Scripting\Application\HostCatalog;
 use OrillaCartExtensions\Scripting\Application\Scripts;
+use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryPackageRepository;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\ShopTargets;
 use PHPUnit\Framework\TestCase;
@@ -81,24 +81,7 @@ final class ReadingRunsTest extends TestCase
             OCS, $at);
         $needs = ['orders:create', 'email:send'];
         $package->enable($needs, $needs, $at);
-        $repo = new class ($package) implements PackageRepository {
-            public function __construct(private readonly Package $p) {}
-            public function all(): array
-            {
-                return [$this->p];
-            }
-            public function find(string $slug): ?Package
-            {
-                return $slug === $this->p->slug() ? $this->p : null;
-            }
-            public function locked(string $slug): ?Package
-            {
-                return $this->find($slug);
-            }
-
-            public function save(Package $package): void {}
-            public function remove(Package $package): void {}
-        };
+        $repo = InMemoryPackageRepository::holding($package);
         $scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
         $service = new PackageService($repo, $scripts, new MockClock('2026-11-13 12:00:00'), new NullLogger(), new ImmediateTransactions());
         $runner = new ScriptRunner($scripts, $service, new NullLogger(), new ImmediateTransactions(), new \Symfony\Component\Clock\NativeClock());

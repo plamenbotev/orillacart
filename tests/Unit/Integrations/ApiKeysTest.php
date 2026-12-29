@@ -10,10 +10,10 @@ use OrillaCart\Integrations\Domain\ApiKey;
 use OrillaCart\Integrations\Domain\ApiKeyScope;
 use OrillaCart\Integrations\Domain\IntegrationRuleViolation;
 use OrillaCart\Shared\Domain\IssuedTokens;
-use OrillaCart\Shared\Users\UserNames;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Shared\FixedShopManagers;
 use OrillaCart\Tests\Fixtures\Shared\FixedStaffRoles;
+use OrillaCart\Tests\Fixtures\Shared\FixedUserNames;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 
@@ -29,12 +29,7 @@ final class ApiKeysTest extends TestCase
     {
         $this->repository = new InMemoryApiKeys();
         $this->clock = new MockClock('2026-10-21 08:00:00 UTC');
-        $this->keys = new ApiKeys($this->repository, new class implements UserNames {
-            public function names(array $ids): array
-            {
-                return [1 => 'Ada'];
-            }
-        }, $this->clock, $this->roles = new FixedStaffRoles(), $this->staff = new FixedShopManagers([1, 2]), new ImmediateTransactions());
+        $this->keys = new ApiKeys($this->repository, new FixedUserNames([1 => 'Ada']), $this->clock, $this->roles = new FixedStaffRoles(), $this->staff = new FixedShopManagers([1, 2]), new ImmediateTransactions());
     }
 
     public function testAKeyIsHeldToAStaffRoleItsMakerNames(): void

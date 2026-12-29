@@ -49,6 +49,7 @@ use OrillaCartExtensions\Scripting\Application\HostCatalog;
 use OrillaCartExtensions\Scripting\Application\Scripts;
 use OrillaCartExtensions\Scripting\Application\Views;
 use OrillaCartExtensions\Tests\Fixtures\Packages\FakeSiteWords;
+use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryPackageRepository;
 use OrillaCartExtensions\Tests\Fixtures\Packages\ScriptStoreShop;
 use OrillaCartExtensions\Tests\Fixtures\Packages\ShopInTests;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\HostMemory;
@@ -276,32 +277,10 @@ final class PackageHostMemoryTest extends TestCase
     {
         $at = new \DateTimeImmutable('2026-12-19');
         $package = new Package('big', 'Big', $at);
-        new \ReflectionProperty(Package::class, 'id')->setValue($package, 7);
         $package->write('main.ocs', self::SCRIPT, $at);
         $package->enable([], [], $at);
 
-        return new class ($package) implements PackageRepository {
-            public function __construct(private readonly Package $package) {}
-
-            public function all(): array
-            {
-                return [$this->package];
-            }
-
-            public function find(string $slug): ?Package
-            {
-                return $slug === $this->package->slug() ? $this->package : null;
-            }
-
-            public function locked(string $slug): ?Package
-            {
-                return $this->find($slug);
-            }
-
-            public function save(Package $package): void {}
-
-            public function remove(Package $package): void {}
-        };
+        return InMemoryPackageRepository::holding($package);
     }
 
     private static function packages(PackageRepository $repository, MockClock $clock): PackageService

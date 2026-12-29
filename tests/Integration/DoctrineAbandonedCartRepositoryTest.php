@@ -16,16 +16,6 @@ final class DoctrineAbandonedCartRepositoryTest extends AbandonedCartRepositoryC
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function abandoned(): AbandonedCartRepository
     {
         return new DoctrineAbandonedCartRepository($this->entities(), new DoctrineLoadedEntities($this->entities()));

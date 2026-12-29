@@ -13,16 +13,6 @@ final class DoctrineSearchFilterRepositoryTest extends SearchFilterRepositoryCon
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function filters(): SearchFilterRepository
     {
         return new DoctrineSearchFilterRepository($this->entities());

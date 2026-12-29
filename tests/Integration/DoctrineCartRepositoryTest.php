@@ -14,16 +14,6 @@ final class DoctrineCartRepositoryTest extends CartRepositoryContract
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function carts(): CartRepository
     {
         return new DoctrineCartRepository($this->entities(), new DoctrineLoadedEntities($this->entities()));

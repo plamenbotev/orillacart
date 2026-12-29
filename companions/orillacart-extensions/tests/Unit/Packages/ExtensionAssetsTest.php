@@ -7,8 +7,8 @@ namespace OrillaCartExtensions\Tests\Unit\Packages;
 use OrillaCartExtensions\Packages\Application\AssetFiles;
 use OrillaCartExtensions\Packages\Application\ExtensionAssets;
 use OrillaCartExtensions\Packages\Domain\Package;
-use OrillaCartExtensions\Packages\Domain\PackageRepository;
 use OrillaCartExtensions\Packages\Infrastructure\WordPress\UploadedAssetFiles;
+use OrillaCartExtensions\Tests\Fixtures\Packages\InMemoryPackageRepository;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\MarkupInMemory;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\ShopTargets;
 use PHPUnit\Framework\TestCase;
@@ -25,8 +25,7 @@ final class ExtensionAssetsTest extends TestCase
     private array $synced = [];
     /** @var list<\Closure(): list<string>> */
     private array $pruned = [];
-    /** @var list<Package> installed after it */
-    private array $installed = [];
+    private InMemoryPackageRepository $repository;
     /** @var list<string> */
     private array $warnings = [];
 
@@ -38,29 +37,7 @@ final class ExtensionAssetsTest extends TestCase
         $this->package->write('assets/portal.js', 'console.log(1)', $at);
         $this->package->write('assets/portal.css', '.portal{}', $at);
         $this->package->write('assets/icons/star.svg', '<svg/>', $at);
-        $repository = new class ($this->package, fn(): array => $this->installed) implements PackageRepository {
-            /** @param \Closure(): list<Package> $more */
-            public function __construct(private readonly Package $package, private readonly \Closure $more) {}
-
-            public function all(): array
-            {
-                return [$this->package, ...($this->more)()];
-            }
-
-            public function find(string $slug): ?Package
-            {
-                return $slug === $this->package->slug() ? $this->package : null;
-            }
-
-            public function locked(string $slug): ?Package
-            {
-                return $this->find($slug);
-            }
-
-            public function save(Package $package): void {}
-
-            public function remove(Package $package): void {}
-        };
+        $this->repository = $repository = InMemoryPackageRepository::holding($this->package);
         $files = new class (function (string $extension, string $name, string $content): void {
             $this->published[] = [$extension, $name, $content];
         }, function (string $extension, ?array $files): void {
@@ -123,8 +100,10 @@ final class ExtensionAssetsTest extends TestCase
         self::assertNull($this->assets->content('loyalty', 'portal.js'), 'not enabled');
         $at = new \DateTimeImmutable('2026-11-09');
         $this->package->enable([], [], $at);
+        $this->repository->save($this->package);
         self::assertNull($this->assets->content('loyalty', 'portal.js'), 'not granted');
         $this->package->enable(['assets'], ['assets'], $at);
+        $this->repository->save($this->package);
         self::assertSame('console.log(1)', $this->assets->content('loyalty', '/portal.js'));
         self::assertNull($this->assets->content('loyalty', '../main.ocs'));
         self::assertNull($this->assets->content('another', 'portal.js'));
@@ -135,6 +114,7 @@ final class ExtensionAssetsTest extends TestCase
         $at = new \DateTimeImmutable('2026-11-09');
         $this->package->write('assets/icons/run.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(document.cookie)</script></svg>', $at);
         $this->package->enable(['assets'], ['assets'], $at);
+        $this->repository->save($this->package);
 
         self::assertStringStartsWith('https://', (string) $this->assets->url('loyalty', 'icons/star.svg'));
         self::assertNull($this->assets->url('loyalty', 'icons/run.svg'), 'opened at its own address it would run as the site');
@@ -147,6 +127,7 @@ final class ExtensionAssetsTest extends TestCase
         // A parser reads this as a comment around the script; a browser, which knows no UTF-7, reads the script (PLAN 961).
         $this->package->write('assets/icons/seven.svg', '<?xml version="1.0" encoding="UTF-7"?><svg xmlns="http://www.w3.org/2000/svg">+ADwAIQAtAC0-<script>alert(1)</script>+AC0ALQA+-</svg>', $at);
         $this->package->enable(['assets'], ['assets'], $at);
+        $this->repository->save($this->package);
 
         self::assertStringStartsWith('https://', (string) $this->assets->url('loyalty', 'icons/badge.svg'));
         self::assertSame(['loyalty', 'icons/badge.svg', '<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>'], end($this->published), 'the handler left out of the file served');
@@ -192,6 +173,7 @@ final class ExtensionAssetsTest extends TestCase
     {
         $granted = ['embed:film.example', 'embed:shop.example', 'embed_forms:shop.example', 'embed_forms:book.example'];
         $this->package->enable($granted, $granted, new \DateTimeImmutable('2026-11-09'));
+        $this->repository->save($this->package);
 
         self::assertSame(['film.example'], $this->assets->embeds('loyalty'));
         self::assertSame(['book.example'], $this->assets->embedForms('loyalty'));
@@ -207,6 +189,7 @@ final class ExtensionAssetsTest extends TestCase
     public function testAnEnabledExtensionsFilesAreServedAtTheirAddresses(): void
     {
         $this->package->enable(['assets'], ['assets'], new \DateTimeImmutable('2026-11-09'));
+        $this->repository->save($this->package);
 
         self::assertMatchesRegularExpression('#^https://shop.example/uploads/orillacart/extensions/loyalty/portal-[0-9a-f]{6}\.js$#', (string) $this->assets->url('loyalty', 'portal.js'), 'a script, for the extension\'s frames');
         self::assertSame('https://shop.example/uploads/orillacart/extensions/loyalty/portal-' . substr(md5('.portal{}'), 0, 6) . '.css', $this->assets->url('loyalty', 'portal.css'));
@@ -224,8 +207,8 @@ final class ExtensionAssetsTest extends TestCase
         $this->assets->publishAll();
         self::assertCount(1, $this->pruned);
         // Installed meanwhile by another request: kept.
-        $this->installed[] = new Package('late', 'Late', new \DateTimeImmutable('2026-11-09'));
-        self::assertSame(['loyalty', 'late'], ($this->pruned[0])());
+        $this->repository->save(new Package('late', 'Late', new \DateTimeImmutable('2026-11-09')));
+        self::assertSame(['late', 'loyalty'], ($this->pruned[0])());
     }
 
     /** PLAN 978: a page only reads; a file that is not on the web has no address, and the log says where to look. */
@@ -233,6 +216,7 @@ final class ExtensionAssetsTest extends TestCase
     {
         $this->package->write('assets/gone.css', '.gone{}', new \DateTimeImmutable('2026-11-09'));
         $this->package->enable(['assets'], ['assets'], new \DateTimeImmutable('2026-11-09'));
+        $this->repository->save($this->package);
 
         self::assertNull($this->assets->url('loyalty', 'gone.css'));
         self::assertSame(['The extension "loyalty" serves gone.css, but the file is not on the web: Tools → Site Health ("Extension files on the web") says why.'], $this->warnings);
@@ -248,8 +232,10 @@ final class ExtensionAssetsTest extends TestCase
 
         $this->assets->publish('loyalty');
         $this->package->enable(['assets'], ['assets'], $at);
+        $this->repository->save($this->package);
         $this->assets->publish('loyalty');
         $this->package->disable($at);
+        $this->repository->save($this->package);
         $this->assets->publish('loyalty');
         $this->assets->publish('nobody');
 
@@ -266,6 +252,7 @@ final class ExtensionAssetsTest extends TestCase
     {
         self::assertNull($this->assets->url('loyalty', 'portal.js'), 'a draft');
         $this->package->enable([], [], new \DateTimeImmutable('2026-11-09'));
+        $this->repository->save($this->package);
         self::assertNull($this->assets->url('loyalty', 'portal.js'));
         self::assertSame([], $this->published);
         self::assertStringContainsString('was not granted "assets"', $this->warnings[1]);
@@ -290,6 +277,7 @@ final class ExtensionAssetsTest extends TestCase
     {
         $this->package->write('assets/notes.md', '<script>1</script>', new \DateTimeImmutable('2026-11-09'));
         $this->package->enable(['assets'], ['assets'], new \DateTimeImmutable('2026-11-09'));
+        $this->repository->save($this->package);
 
         self::assertNull($this->assets->url('loyalty', 'notes.md'));
         self::assertSame([], $this->published);

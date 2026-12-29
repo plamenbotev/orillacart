@@ -2052,3 +2052,4 @@ sent from a frame stay put off (1290).
 | ✅ | 1506 | P3 | Seven mail jobs each repeat the rule for trying again, and three methods copy every field of a product to change a few |  |
 | ✅ | 1509 | P3 | A coupon use keeps an erased customer's account number, so a coupon for one use stays used; the privacy text does not say so (kept, decided 2026-12-29) |  |
 | ✅ | 1508 | P3 | A translated product page shows the barcode and part number of the translation; they come from the original, as the price and SKU do, and upsells stay a language's own (decided 2026-12-29) |  |
+| ✅ | 1507 | P3 | About 1,600 lines of tests prove nothing more: scripts that need the old plugin, ten package stores beside a shared one, set-ups written out again |  |

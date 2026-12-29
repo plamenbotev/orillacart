@@ -18,17 +18,6 @@ final class DoctrineAttributeSetRepositoryTest extends AttributeSetRepositoryCon
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function sets(): AttributeSetRepository
     {
         return new DoctrineAttributeSetRepository($this->entities());

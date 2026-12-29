@@ -13,16 +13,6 @@ final class DoctrineNotifiedEventsTest extends NotifiedEventsContract
 {
     use ContractInMySql;
 
-    protected function setUp(): void
-    {
-        $this->clean();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function events(): NotifiedEvents
     {
         return new DoctrineNotifiedEvents($this->entities(), $this->loaded());

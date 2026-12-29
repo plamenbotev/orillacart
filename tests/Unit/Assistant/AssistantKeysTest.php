@@ -10,10 +10,10 @@ use OrillaCart\Integrations\Application\ApiKeys;
 use OrillaCart\Integrations\Application\Dto\CreateApiKey;
 use OrillaCart\Integrations\Domain\IntegrationRuleViolation;
 use OrillaCart\Shared\Http\Routing\Tool;
-use OrillaCart\Shared\Users\UserNames;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Shared\FixedShopManagers;
 use OrillaCart\Tests\Fixtures\Shared\FixedStaffRoles;
+use OrillaCart\Tests\Fixtures\Shared\FixedUserNames;
 use OrillaCart\Tests\Unit\Integrations\InMemoryApiKeys;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
@@ -30,12 +30,7 @@ final class AssistantKeysTest extends TestCase
     protected function setUp(): void
     {
         $this->clock = new MockClock('2026-11-11 08:00:00 UTC');
-        $this->apiKeys = new ApiKeys(new InMemoryApiKeys(), new class implements UserNames {
-            public function names(array $ids): array
-            {
-                return [1 => 'Ada', 2 => 'Bo'];
-            }
-        }, $this->clock, new FixedStaffRoles(), new FixedShopManagers([1, 2]), new ImmediateTransactions());
+        $this->apiKeys = new ApiKeys(new InMemoryApiKeys(), new FixedUserNames([1 => 'Ada', 2 => 'Bo']), $this->clock, new FixedStaffRoles(), new FixedShopManagers([1, 2]), new ImmediateTransactions());
         $this->keys = new AssistantKeys($this->apiKeys, $this->clock, new ImmediateTransactions());
         $this->key = $this->apiKeys->create(new CreateApiKey('Claude', 'read_write', FixedStaffRoles::MANAGER), 1)->apiKey->id;
     }

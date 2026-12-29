@@ -21,11 +21,6 @@ final class DoctrinePaymentMethodRepositoryTest extends PaymentMethodRepositoryC
         $this->clean();
     }
 
-    protected function tearDown(): void
-    {
-        $this->clean();
-    }
-
     protected function methods(): PaymentMethodRepository
     {
         return $this->methods;

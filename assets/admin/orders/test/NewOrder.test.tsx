@@ -75,10 +75,9 @@ describe( 'NewOrder', () => {
 	} );
 
 	it( 'takes an order for a customer, priced as it is entered', async () => {
-		mockedFetch.mockImplementation( ( options ) => {
-			const request = options as Request;
+		answerNewOrder( ( request ) => {
 			if ( request.path.startsWith( '/orillacart/v1/customers' ) ) {
-				return Promise.resolve( {
+				return {
 					customers: [
 						{
 							id: 4,
@@ -94,23 +93,11 @@ describe( 'NewOrder', () => {
 					total: 1,
 					page: 1,
 					pages: 1,
-				} );
+				};
 			}
-			if ( request.path.startsWith( '/orillacart/v1/product-choices' ) ) {
-				return Promise.resolve( [ { id: 10, name: 'Lamp' } ] );
-			}
-			if ( request.path === '/orillacart/v1/products/10' ) {
-				return Promise.resolve( {
-					id: 10,
-					name: 'Lamp',
-					offered: [],
-					variations: [],
-				} );
-			}
-			if ( request.path === '/orillacart/v1/orders/quote' ) {
-				return Promise.resolve( quote );
-			}
-			return Promise.resolve( { number: 12 } );
+			return request.path === '/orillacart/v1/orders'
+				? { number: 12 }
+				: undefined;
 		} );
 		const onCreated = vi.fn();
 		const user = userEvent.setup( { delay: null } );
@@ -182,32 +169,7 @@ describe( 'NewOrder', () => {
 	} );
 
 	it( 'makes a test order when asked, which emails no one', async () => {
-		mockedFetch.mockImplementation( ( options ) => {
-			const request = options as Request;
-			if ( request.path.startsWith( '/orillacart/v1/customers' ) ) {
-				return Promise.resolve( {
-					customers: [],
-					total: 0,
-					page: 1,
-					pages: 1,
-				} );
-			}
-			if ( request.path.startsWith( '/orillacart/v1/product-choices' ) ) {
-				return Promise.resolve( [ { id: 10, name: 'Lamp' } ] );
-			}
-			if ( request.path === '/orillacart/v1/products/10' ) {
-				return Promise.resolve( {
-					id: 10,
-					name: 'Lamp',
-					offered: [],
-					variations: [],
-				} );
-			}
-			if ( request.path === '/orillacart/v1/orders/quote' ) {
-				return Promise.resolve( quote );
-			}
-			return Promise.resolve( { number: 13 } );
-		} );
+		answerNewOrder();
 		const user = userEvent.setup( { delay: null } );
 		render( <NewOrder onCreated={ vi.fn() } onBack={ vi.fn() } /> );
 
@@ -245,41 +207,21 @@ describe( 'NewOrder', () => {
 
 	it( 'sends a business’s VAT number with the quote and the order, and says whether the reverse charge applies', async () => {
 		let reverse = false;
-		mockedFetch.mockImplementation( ( options ) => {
-			const request = options as Request;
-			if ( request.path.startsWith( '/orillacart/v1/customers' ) ) {
-				return Promise.resolve( {
-					customers: [],
-					total: 0,
-					page: 1,
-					pages: 1,
-				} );
-			}
-			if ( request.path.startsWith( '/orillacart/v1/product-choices' ) ) {
-				return Promise.resolve( [ { id: 10, name: 'Lamp' } ] );
-			}
-			if ( request.path === '/orillacart/v1/products/10' ) {
-				return Promise.resolve( {
-					id: 10,
-					name: 'Lamp',
-					offered: [],
-					variations: [],
-				} );
-			}
+		answerNewOrder( ( request ) => {
 			if ( request.path === '/orillacart/v1/orders/quote' ) {
 				const given = ( request.data as { vat_number: string | null } )
 					.vat_number;
 				reverse = given === 'DE123456789';
-				return Promise.resolve( {
+				return {
 					...quote,
 					reverse_charge: reverse,
 					vat_message:
 						given !== null && ! reverse
 							? 'VIES does not know this VAT number.'
 							: null,
-				} );
+				};
 			}
-			return Promise.resolve( { number: 13 } );
+			return undefined;
 		} );
 		const user = userEvent.setup( { delay: null } );
 		render( <NewOrder onCreated={ vi.fn() } onBack={ vi.fn() } /> );
@@ -352,3 +294,43 @@ describe( 'NewOrder', () => {
 		expect( onBack ).toHaveBeenCalled();
 	} );
 } );
+
+/**
+ * Answers the form: no customers, a lamp to add, its quote and the order made, unless the test answers first.
+ *
+ * @param first The test's own answer to a request; undefined to leave it to the rest.
+ */
+function answerNewOrder(
+	first: ( request: Request ) => unknown = () => undefined
+) {
+	mockedFetch.mockImplementation( ( options ) => {
+		const request = options as Request;
+		const own = first( request );
+		if ( own !== undefined ) {
+			return Promise.resolve( own );
+		}
+		if ( request.path.startsWith( '/orillacart/v1/customers' ) ) {
+			return Promise.resolve( {
+				customers: [],
+				total: 0,
+				page: 1,
+				pages: 1,
+			} );
+		}
+		if ( request.path.startsWith( '/orillacart/v1/product-choices' ) ) {
+			return Promise.resolve( [ { id: 10, name: 'Lamp' } ] );
+		}
+		if ( request.path === '/orillacart/v1/products/10' ) {
+			return Promise.resolve( {
+				id: 10,
+				name: 'Lamp',
+				offered: [],
+				variations: [],
+			} );
+		}
+		if ( request.path === '/orillacart/v1/orders/quote' ) {
+			return Promise.resolve( quote );
+		}
+		return Promise.resolve( { number: 13 } );
+	} );
+}

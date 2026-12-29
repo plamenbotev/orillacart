@@ -30,7 +30,6 @@ use OrillaCart\Inventory\Application\Dto\StockItemRef;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Settings\Application\ShopCalendar;
-use OrillaCart\Shared\Users\UserNames;
 use OrillaCart\Tax\Application\Dto\SaveTaxGroup;
 use OrillaCart\Tests\Fixtures\Audit\InMemoryChangeRecords;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
@@ -40,6 +39,7 @@ use OrillaCart\Tests\Fixtures\Exchange\InMemoryProductImports;
 use OrillaCart\Tests\Fixtures\Exchange\InMemoryProductPosts;
 use OrillaCart\Tests\Fixtures\Inventory\TestStock;
 use OrillaCart\Tests\Fixtures\Jobs\RecordedProgress;
+use OrillaCart\Tests\Fixtures\Shared\FixedUserNames;
 use PHPUnit\Framework\TestCase;
 
 final class ProductImportsTest extends TestCase
@@ -70,12 +70,7 @@ final class ProductImportsTest extends TestCase
             }
         };
         $rows = new ProductRows($this->shop->products, new ProductLookup($this->shop->productRecords, $this->shop->content), $this->posts, $this->shop->stock, $columns, $calendar, $this->shop->transactions, new NamedGroups($this->shop->taxGroups, $this->shop->shippingClasses));
-        $this->imports = new ProductImports($this->records, $columns, new ColumnChoice(new InMemoryExportChoices(), new EnglishColumnNames()), $rows, $this->posts, $this->shop->files, $this->shop->jobs->jobs, $this->shop->transactions, $this->shop->clock, $this->shop->logger, $this->shop->transactions, self::texts(), new ChangeLog($this->changes = new InMemoryChangeRecords(), new class implements UserNames {
-            public function names(array $ids): array
-            {
-                return [7 => 'Ada'];
-            }
-        }, $this->shop->clock, $this->shop->transactions));
+        $this->imports = new ProductImports($this->records, $columns, new ColumnChoice(new InMemoryExportChoices(), new EnglishColumnNames()), $rows, $this->posts, $this->shop->files, $this->shop->jobs->jobs, $this->shop->transactions, $this->shop->clock, $this->shop->logger, $this->shop->transactions, self::texts(), new ChangeLog($this->changes = new InMemoryChangeRecords(), new FixedUserNames([7 => 'Ada']), $this->shop->clock, $this->shop->transactions));
         $this->shop->jobs->with(new ImportProducts($this->imports, $this->shop->clock));
         $barcodes = &$this->barcodes;
         $this->shop->extensions->productColumns[] = new class ($barcodes) implements ImportsProductColumn {
