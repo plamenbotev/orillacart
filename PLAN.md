@@ -1972,6 +1972,12 @@ an extension is checked with given data, and looked at, before anyone enables it
 | ✅ | 1401 | P3 | The script guide says what a frame's script may do on the page, how prices and product types are written, and builds a carousel | |
 | ✅ | 1402 | P2 | The owner sees a Preview beside Enable, at phone and computer width, and is told which tests fail | |
 
+## Contributing
+
+| Status | # | Priority | Item | Commit |
+|---|---|---|---|---|
+| ✅ | 1408 | P3 | [How to contribute](CONTRIBUTING.md), four issue forms and a pull request template so the next person can see the scope, decision and checks | dfcc2f06 |
+
 ## Invoice follow-up to the outside review (2026-12-25)
 
 | | No. | Priority | What | Commit |

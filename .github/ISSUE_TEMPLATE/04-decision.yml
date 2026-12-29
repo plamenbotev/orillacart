@@ -1,0 +1,40 @@
+name: Design decision
+description: Compare options and agree on a decision before implementing it.
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A proposal stays open for discussion until the decision is recorded.
+        Use public examples only.
+  - type: textarea
+    id: decision
+    attributes:
+      label: What needs deciding?
+      description: Ask one question and describe the behaviour that depends on the answer.
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: Options and trade-offs
+      description: Compare the choices using the same example. Include the effect on existing shops.
+    validations:
+      required: true
+  - type: textarea
+    id: recommendation
+    attributes:
+      label: Recommendation and reasons
+      description: Which option would you choose? What evidence could change your mind?
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would settle this?
+      description: Who needs to decide? Where will the decision be recorded and which work will it unblock?
+    validations:
+      required: true
+  - type: input
+    id: related
+    attributes:
+      label: Related work
+      description: PLAN number, design, issue or pull request, if known.
