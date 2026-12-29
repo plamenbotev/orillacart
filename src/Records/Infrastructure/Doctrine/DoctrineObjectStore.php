@@ -580,7 +580,12 @@ final readonly class DoctrineObjectStore implements ObjectStore
     private static function number(mixed $value): string
     {
         $number = \is_array($value) ? ($value['$money'] ?? ($value['id'] ?? 0)) : $value;
-        $number = \is_bool($number) ? (int) $number : (is_numeric($number) ? (float) $number : (\in_array($number, ['', []], true) ? 0 : 1));
+        $number = match (true) {
+            \is_bool($number) => (int) $number,
+            is_numeric($number) => (float) $number,
+            // As PHP counts what is no number: nothing is 0, anything else 1.
+            default => \in_array($number, ['', []], true) ? 0 : 1,
+        };
 
         return number_format($number, 4, '.', '');
     }

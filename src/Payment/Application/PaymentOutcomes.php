@@ -409,9 +409,11 @@ final readonly class PaymentOutcomes
         $replaced = array_any($this->payments->ofOrder($payment->orderId()), static fn(Payment $other): bool => $other->id() > $payment->id());
         $late = $payment->endedUnpaid();
         $event = match ($outcome->status) {
-            PaymentOutcome::COMPLETED => $this->paysInFull($payment, $outcome)
-                ? ($payment->complete($outcome->transactionId, $now) || $payment->completeLate($outcome->transactionId, $now) ? new PaymentCompleted($payment->orderId(), $payment->id(), $payment->gateway(), $outcome->transactionId ?? '', (string) $payment->amount()) : null)
-                : ($late ? $this->lateAndOdd($payment, $outcome) : $this->hold($payment, $outcome)),
+            PaymentOutcome::COMPLETED => match (true) {
+                $this->paysInFull($payment, $outcome) => $this->complete($payment, $outcome, $now),
+                $late => $this->lateAndOdd($payment, $outcome),
+                default => $this->hold($payment, $outcome),
+            },
             PaymentOutcome::HELD => $this->hold($payment, $outcome),
             PaymentOutcome::FAILED => $payment->fail($outcome->transactionId, $now) ? new PaymentFailed($payment->orderId(), $payment->id(), $payment->gateway(), $outcome->transactionId ?? '') : null,
             PaymentOutcome::CANCELLED => $payment->cancel($now) ? new PaymentCancelled($payment->orderId(), $payment->id(), $payment->gateway()) : null,
@@ -421,6 +423,16 @@ final readonly class PaymentOutcomes
         if ($event instanceof PaymentCompleted || $event instanceof PaymentInQuestion || ($event !== null && !$replaced && !($givenUp && $event instanceof PaymentCancelled))) {
             $this->events->dispatch($event);
         }
+    }
+
+    /** The whole amount came, in time or after the payment had ended; null where it was complete already. */
+    private function complete(Payment $payment, PaymentOutcome $outcome, \DateTimeImmutable $now): ?PaymentCompleted
+    {
+        if (!$payment->complete($outcome->transactionId, $now) && !$payment->completeLate($outcome->transactionId, $now)) {
+            return null;
+        }
+
+        return new PaymentCompleted($payment->orderId(), $payment->id(), $payment->gateway(), $outcome->transactionId ?? '', (string) $payment->amount());
     }
 
     /**

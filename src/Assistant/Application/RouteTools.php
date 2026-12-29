@@ -87,7 +87,11 @@ final readonly class RouteTools
                     $method,
                     $route->path,
                     InputSchemas::placeholders($route->path, $dto),
-                    $whole !== null ? 'body' : ($dto === null ? null : ($safe ? 'query' : 'body')),
+                    match (true) {
+                        $whole !== null => 'body',
+                        $dto === null => null,
+                        default => $safe ? 'query' : 'body',
+                    },
                     $whole === null ? InputSchemas::forRoute($route->path, $route->requirements, $dto, $file && !$safe) : InputSchemas::wholeBody($route->path, $route->requirements, $whole),
                     $readOnly,
                     !$readOnly && $risk !== null,

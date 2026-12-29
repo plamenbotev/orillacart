@@ -86,10 +86,7 @@ final class OAuthConsent
         // what decides which app opens.
         $scheme = strtolower((string) wp_parse_url($request->redirectUri, \PHP_URL_SCHEME));
         $named = (string) wp_parse_url($request->redirectUri, \PHP_URL_HOST);
-        $plain = \function_exists('idn_to_ascii') ? idn_to_ascii($named) : false;
-        $host = \in_array($scheme, ['https', 'http'], true) && $named !== ''
-            ? (\is_string($plain) && $plain !== '' ? $plain : (preg_match('/^[\x21-\x7e]+$/D', $named) === 1 ? $named : rawurlencode($named)))
-            : $scheme . '://';
+        $host = \in_array($scheme, ['https', 'http'], true) && $named !== '' ? self::plainHost($named) : $scheme . '://';
         printf('<h1>%s</h1>', esc_html(\sprintf(/* translators: %s: an app's name */ __('Connect %s to your shop', 'orillacart'), $request->client->name)));
         // An app names itself: the name is its own word. One that registered here is unverified; one identified
         // by its address is that address's, which is what to trust.
@@ -194,5 +191,16 @@ final class OAuthConsent
         }
 
         return $parameters;
+    }
+
+    /** The host in plain letters: as xn--… where the server can write it so, else with what is not plain escaped. */
+    private static function plainHost(string $host): string
+    {
+        $plain = \function_exists('idn_to_ascii') ? idn_to_ascii($host) : false;
+        if (\is_string($plain) && $plain !== '') {
+            return $plain;
+        }
+
+        return preg_match('/^[\x21-\x7e]+$/D', $host) === 1 ? $host : rawurlencode($host);
     }
 }
