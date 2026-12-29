@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Unit\Notifications;
 
 use Nyholm\Psr7\ServerRequest;
 use OrillaCart\Notifications\Application\Dto\SendOrderEmail;
+use OrillaCart\Notifications\Domain\EmailKind;
 use OrillaCart\Platform\I18n\GettextTranslations;
 use OrillaCart\Platform\Serialization\SerializerFactory;
 use OrillaCart\Platform\Serialization\ValidatorFactory;
@@ -28,6 +29,14 @@ final class SendOrderEmailTest extends TestCase
                 self::assertSame(422, $e->status);
             }
         }
+    }
+
+    public function testTheOrdersScreenOffersThemAll(): void
+    {
+        self::assertSame(1, preg_match('/export const EMAILS = \[(.*?)\] as const/s', (string) file_get_contents(__DIR__ . '/../../../assets/admin/orders/api.ts'), $list));
+        self::assertGreaterThan(0, preg_match_all("/'(\w+)'/", $list[1], $offered));
+
+        self::assertSame(EmailKind::resendable(), $offered[1]);
     }
 
     private function map(string $kind): SendOrderEmail

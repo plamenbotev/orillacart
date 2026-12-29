@@ -23,6 +23,7 @@ use OrillaCart\Returns\Application\Dto\WithdrawableOrderView;
 use OrillaCart\Returns\Application\Dto\WithdrawalView;
 use OrillaCart\Returns\Domain\ReturnRuleViolation;
 use OrillaCart\Shared\Domain\NotFound;
+use OrillaCart\Shared\Lifecycle\Languages;
 use OrillaCart\Shared\Security\Signatures;
 use Psr\Clock\ClockInterface;
 
@@ -54,6 +55,7 @@ final readonly class WithdrawalRequests
         private Signatures $signatures,
         private Jobs $jobs,
         private ClockInterface $clock,
+        private Languages $languages,
     ) {}
 
     /**
@@ -68,7 +70,7 @@ final readonly class WithdrawalRequests
         $name = trim($command->name);
         $email = trim($command->email);
         $part = $command->part === null ? null : trim($command->part);
-        $this->jobs->push(FileDeclaredWithdrawal::TYPE, ['order' => $command->number, 'email' => $email, 'name' => $name, 'part' => $part, 'declared_at' => $now->getTimestamp(), 'mail' => $mayMail]);
+        $this->jobs->push(FileDeclaredWithdrawal::TYPE, ['order' => $command->number, 'email' => $email, 'name' => $name, 'part' => $part, 'declared_at' => $now->getTimestamp(), 'mail' => $mayMail, 'locale' => $this->languages->current()]);
 
         return new SentWithdrawalView($command->number, $name, $email, $part, $now->format(\DATE_ATOM));
     }

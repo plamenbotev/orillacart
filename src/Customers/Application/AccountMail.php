@@ -19,4 +19,11 @@ interface AccountMail
     public function exists(string $email, string $loginUrl, string $lostPasswordUrl): void;
 
     public function welcome(int $customerId, string $email, string $firstName, string $accountUrl): void;
+
+    /**
+     * The welcome the shop's staff send, with where to set the password the customer was never given.
+     *
+     * @return bool whether it went: not when the shop turned the welcome off, or the mail system refused it
+     */
+    public function welcomeByStaff(int $customerId, string $email, string $firstName): bool;
 }

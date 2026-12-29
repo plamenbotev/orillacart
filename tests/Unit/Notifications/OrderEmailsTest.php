@@ -233,6 +233,12 @@ final class OrderEmailsTest extends TestCase
         self::assertStringContainsString('paid', (string) $reminder->reason);
         self::assertCount($mails, $this->shop->mail->emails);
 
+        foreach (['order_backordered' => 'backorder', 'tracking_added' => 'shipment', 'ready_for_pickup' => 'collect'] as $kind => $why) {
+            $without = $this->shop->emails->resend($order->number, new SendOrderEmail($kind));
+            self::assertFalse($without->sent, $kind);
+            self::assertStringContainsString($why, (string) $without->reason);
+        }
+
         $this->shop->mail->accepts = false;
         $refused = $this->shop->emails->resend($order->number, new SendOrderEmail('order_received'));
         self::assertFalse($refused->sent);

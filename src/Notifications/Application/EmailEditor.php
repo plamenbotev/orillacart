@@ -179,7 +179,8 @@ final readonly class EmailEditor
     {
         $to = $this->site->userEmail($userId) ?? throw new EmailRuleViolation('Your user has no email address to send the test to.', 'orillacart_no_email');
         $email = $this->write($name, $command);
-        $test = new Email($to, 'Test: ' . $email->subject, $email->html, $email->text, $email->fromName, $email->fromAddress, null, $email->kind, $email->orderNumber, $email->attachments);
+        // Without the order's number: it goes to whoever asks, so that its order is a test one holds nothing back.
+        $test = new Email($to, 'Test: ' . $email->subject, $email->html, $email->text, $email->fromName, $email->fromAddress, null, $email->kind, null, $email->attachments);
 
         return new TestEmailView($to, $this->mailer->send($test));
     }

@@ -48,7 +48,7 @@ final readonly class EmailSamples
             'cart-reminder' => $this->cartReminders->preview($to),
             'account-confirm', 'account-invited' => $this->writer->write($name, $to, null, ['first_name' => 'Ada', 'link' => $url, 'until' => $now->modify('+1 day')->format(\DATE_ATOM), 'guest_orders' => true]),
             'account-exists' => $this->writer->write($name, $to, null, ['login_url' => $url, 'lost_password_url' => $url]),
-            'account-welcome' => $this->writer->write($name, $to, null, ['first_name' => 'Ada', 'account_url' => $url]),
+            'account-welcome' => $this->writer->write($name, $to, null, ['first_name' => 'Ada', 'account_url' => $url, 'lost_password_url' => $url]),
             'email-confirmation' => $this->writer->write($name, $to, null, ['link' => $url, 'hours' => 24]),
             'newsletter-confirm' => $this->writer->write($name, $to, null, ['link' => $url]),
             'withdrawal-link' => $this->writer->write($name, $to, null, ['number' => 1001, 'link' => $url, 'name' => 'Ada Lovelace', 'described' => 'The desk lamp', 'items' => [], 'declared_at' => $now->format(\DATE_ATOM), 'confirmation_email' => $to]),

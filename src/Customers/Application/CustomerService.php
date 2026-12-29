@@ -507,11 +507,15 @@ final readonly class CustomerService
     /**
      * The welcome email to a customer the shop made an account for: how to log in, and the lost-password link for
      * a password they were never given.
+     *
+     * @throws RuleViolation when it did not go
      */
     public function welcome(int $id): CustomerView
     {
         $customer = $this->customer($id);
-        $this->accountMail->welcome($id, $customer->email, $customer->firstName, $this->links->accountUrl());
+        if (!$this->accountMail->welcomeByStaff($id, $customer->email, $customer->firstName)) {
+            throw new RuleViolation('The welcome email was not sent. Check that it is switched on among the shop\'s emails, and that the site can send mail.', 'orillacart_welcome_not_sent');
+        }
 
         return $customer;
     }

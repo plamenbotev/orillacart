@@ -44,6 +44,13 @@ final class RecordingAccountMail implements AccountMail, AccountLinks
         });
     }
 
+    public function welcomeByStaff(int $customerId, string $email, string $firstName): bool
+    {
+        $this->welcome($customerId, $email, $firstName, $this->accountUrl());
+
+        return $this->sends(EmailKind::AccountWelcome);
+    }
+
     /** The token of the last link sent to the email. */
     public function tokenFor(string $email): string
     {

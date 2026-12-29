@@ -151,6 +151,16 @@ final class WithdrawalLinksTest extends TestCase
         self::assertSame([], $this->shop->returns->forOrder($this->order)->returns);
     }
 
+    public function testTheAnswerToADeclarationWithoutAnOrderIsInTheLanguageItWasMadeIn(): void
+    {
+        $this->shop->languages->locale = 'de_DE';
+        $this->shop->languages->switched = [];
+        $this->shop->withdrawals->declare(new SendWithdrawal(987654, 'ada@example.com', 'Ada'));
+        $this->shop->jobs->runAll();
+
+        self::assertSame([null, 'de_DE'], $this->shop->languages->switched, 'the shop\'s copy in the site\'s');
+    }
+
     public function testAnAddressThatHadItsEmailsForTheDayStillWithdraws(): void
     {
         $this->shop->withdrawals->declare(new SendWithdrawal($this->order, 'ada@example.com', 'Ada', 'one lamp'), mayMail: false);

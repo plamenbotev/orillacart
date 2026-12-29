@@ -59,12 +59,21 @@ abstract class AccountMailContract extends TestCase
         self::assertSame([self::TO], $this->ours(), 'the kept one alone');
     }
 
+    public function testTheStaffHearThatTheirWelcomeWent(): void
+    {
+        self::assertTrue($this->mail()->welcomeByStaff(7, self::TO, 'Grace'));
+        $this->sendQueued();
+
+        self::assertSame([self::TO], $this->ours());
+    }
+
     /** PLAN 1201: the welcome is the shop's to switch off; the emails that make the account are not. */
     public function testTheWelcomeTheShopSwitchedOffIsNotSent(): void
     {
         $this->switchOff(EmailKind::AccountWelcome);
         $mail = $this->mail();
         $mail->welcome(7, self::TO, 'Grace', 'https://shop.example.org/account/');
+        self::assertFalse($mail->welcomeByStaff(7, self::TO, 'Grace'), 'whoever asked is told');
         $mail->confirm(self::TO, 'Grace', 'https://shop.example.org/account/?orillacart_account=abc', new \DateTimeImmutable('+1 day'));
         $this->sendQueued();
 

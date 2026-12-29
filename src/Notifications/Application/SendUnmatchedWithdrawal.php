@@ -49,6 +49,8 @@ final readonly class SendUnmatchedWithdrawal implements JobHandler, NamesPeople,
                 continue;
             }
             $at = gmdate(\DATE_ATOM, $declaredAt);
+            // The language they declared in: there is no order to take it from.
+            $locale = \is_string($job->payload['locale'] ?? null) ? $job->payload['locale'] : null;
             $write = ($job->payload['to_shop'] ?? null) === true
                 ? fn(): Email => $this->writer->write('withdrawal-unmatched', $this->writer->shopAddress(), null, [
                     'number' => $number,
@@ -58,7 +60,7 @@ final readonly class SendUnmatchedWithdrawal implements JobHandler, NamesPeople,
                     'declared_at' => $at,
                     'confirmation_email' => $email,
                 ], EmailRegarding::replyTo($email))
-                : fn(): Email => $this->writer->write('withdrawal-not-found', $email, null, ['number' => $number, 'asked_at' => $at]);
+                : fn(): Email => $this->writer->write('withdrawal-not-found', $email, $locale, ['number' => $number, 'asked_at' => $at]);
             $progress->done($job, LetterOutcome::of($write, $this->mailer, 'The email about a withdrawal without an order was not sent: the mail system refused it.'));
         }
 

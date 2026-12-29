@@ -2043,3 +2043,5 @@ sent from a frame stay put off (1290).
 | ✅ | 1499 | P2 | Tracking stops for newer parcels once 1000 older ones never report anything new: one asked about without news goes to the end of the line |  |
 | ✅ | 1498 | P2 | The delivery page, a product's delivery date and the setup check promise what checkout does not give: rates to one state read as the whole country, and couriers that are switched off count |  |
 | ✅ | 1496 | P2 | A customer's data file leaves out store credit, linked assistants, invoices, groups and parts of their orders; the manager can read "nothing found" after something was erased; and nothing tells who adds a table with personal data that it needs both |  |
+| ✅ | 1500 | P2 | An invitation goes out in the staff member's language, and the answer to a withdrawal whose order is not found in the site's, not the customer's |  |
+| ✅ | 1501 | P2 | "Send me a test" and "Send again" say sent for a test order whose email is held back; four emails the server can send again are not offered; the staff's welcome lacks the link to set a password it is said to have |  |

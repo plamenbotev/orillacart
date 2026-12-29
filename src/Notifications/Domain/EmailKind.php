@@ -77,6 +77,9 @@ enum EmailKind: string
      */
     public static function resendable(): array
     {
-        return array_column(array_filter(self::cases(), static fn(self $kind): bool => !\in_array($kind, [self::CustomerNote, self::OrderRefunded, self::RefundMade, self::OrderAttention, self::ReceiptLink, self::AccountWelcome, self::LowStock, self::BackInStock, self::CartReminder, self::GiftCard, self::ExemptionReceived, self::ExemptionReviewed, self::ExemptionExpiring], true)), 'value');
+        return array_column([
+            self::OrderReceived, self::PaymentReminder, self::OrderProcessing, self::OrderBackordered, self::TrackingAdded, self::OrderShipped,
+            self::ReadyForPickup, self::OrderCompleted, self::OrderCancelled, self::OrderFailed, self::NewOrder, self::PaymentFailed,
+        ], 'value');
     }
 }

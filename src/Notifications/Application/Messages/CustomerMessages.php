@@ -22,11 +22,12 @@ final class CustomerMessages
         $account = ['account' => Text::of('The customer’s account'), ...$shop];
 
         return [
-            new EmailMessage('account-welcome', EmailKind::AccountWelcome->value, [...$site, ...$name], $account, [], static fn(EmailDraft $email): EmailDraft => $email
+            new EmailMessage('account-welcome', EmailKind::AccountWelcome->value, [...$site, ...$name], [...$account, 'password' => Text::of('Where a password is set, when the shop made the account')], [], static fn(EmailDraft $email): EmailDraft => $email
                 ->subject(Text::of('[%s] Your account is ready', self::SITE))
                 ->title(Text::of('Welcome, %s', '{first_name}'))
                 ->text(Text::of('Your account is ready. In it you follow your orders, download what you bought and keep your addresses for next time.'))
-                ->button(Text::of('Go to your account'), 'account'), records: ['customer']),
+                ->button(Text::of('Go to your account'), 'account')
+                ->link(Text::of('Set your password'), 'password'), records: ['customer']),
             new EmailMessage('cart-reminder', EmailKind::CartReminder->value, [...$site, 'cart_total' => Text::of('What the cart comes to'), 'coupon_code' => Text::of('The code of the coupon the reminder offers'), 'coupon_description' => Text::of('What the coupon gives')], ['cart' => Text::of('The cart, as it was left'), ...$shop], [EmailParts::CART_ITEMS], static fn(EmailDraft $email): EmailDraft => $email
                 ->subject(Text::of('[%s] Your cart is waiting for you', self::SITE))
                 ->title(Text::of('Your cart is waiting for you'))

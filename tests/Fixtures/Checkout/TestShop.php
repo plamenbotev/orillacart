@@ -778,7 +778,7 @@ final class TestShop
         $this->reorder = new Reorder($this->orders, $this->cartAdding, $this->cartReads);
         $this->returns = new Returns($this->returnRecords = new InMemoryReturnRepository($this->transactions), $this->orders, $this->orderRefunds, $this->refunds, $settings, $this->clock, new GettextTranslations(), $this->jobs->jobs, $returnAmounts = new ReturnAmounts($this->returnRecords, $this->refunds, $settings, new EarnedItems($this->couponRecords, $this->content, $giftCardProducts)), $this->events);
         $this->itemRefunds = new ItemRefunds($this->orders, $returnAmounts, $this->refunds);
-        $this->withdrawals = new \OrillaCart\Returns\Application\WithdrawalRequests($this->returns, $this->orders, $this->signatures, $this->jobs->jobs, $this->clock);
+        $this->withdrawals = new \OrillaCart\Returns\Application\WithdrawalRequests($this->returns, $this->orders, $this->signatures, $this->jobs->jobs, $this->clock, $this->languages);
         $this->jobs->with(new SendWithdrawalAcknowledgements($this->returnRecords, $this->orders, $this->withdrawals, $this->events, $this->logger));
         $this->jobs->with(new \OrillaCart\Returns\Application\FileDeclaredWithdrawal($this->returns, $this->orders, $this->withdrawals, $this->jobs->jobs, $this->logger));
         $this->payNow = new PayNow($this->orders, $this->orderPayments, $paymentOptions, $payments, $links, $fees, $this->currencies, $this->pricing, $settings, new CallerKeys($this->signatures), $this->shopperLocks, $checkoutFields);

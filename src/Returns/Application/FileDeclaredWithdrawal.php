@@ -74,7 +74,7 @@ final readonly class FileDeclaredWithdrawal implements JobHandler, NamesPeople, 
                 }
                 $progress->done($job);
             } catch (WithdrawalOrderNotFound|ReturnRuleViolation) {
-                $this->unmatched(['order' => $number, 'email' => $email, 'name' => $name, 'part' => $part, 'declared_at' => $declaredAt], $mayMail);
+                $this->unmatched(['order' => $number, 'email' => $email, 'name' => $name, 'part' => $part, 'declared_at' => $declaredAt, 'locale' => $job->payload['locale'] ?? null], $mayMail);
                 $progress->done($job);
             } catch (\Throwable $e) {
                 $this->logger->error('A withdrawal declared for order {order} could not be filed: {message}', ['order' => $number, 'message' => $e->getMessage(), 'exception' => $e]);

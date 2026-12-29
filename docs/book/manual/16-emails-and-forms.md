@@ -78,7 +78,7 @@ with care, it brings people back. Used always, it teaches them to leave the chec
 
 On an order, **Emails › Send again** sends any of its emails once more (Chapter 6). Use it after correcting an
 address, or when a customer says nothing arrived. When an email does not go, the screen says why: the order no
-longer has a reason for it (a reminder to pay for an order that is paid, an order made anonymous), its template
+longer has a reason for it (a reminder to pay for an order that is paid, tracking without a shipment, an order made anonymous), it is a test order, its template
 failed, or the mail system did not take it.
 
 ## Changing what an email says

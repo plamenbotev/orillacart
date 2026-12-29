@@ -1929,7 +1929,7 @@ Sends one of an order's emails again, such as when the customer lost it; answers
 
 - Who: staff who may change orders (`orillacart_orders`); needs a nonce (not with an API key)
 - Body (JSON):
-  - `kind` (string): required; one of order_received, order_processing, order_backordered, tracking_added, order_shipped, ready_for_pickup, order_completed, payment_reminder, order_cancelled, order_failed, new_order, payment_failed
+  - `kind` (string): required; one of order_received, payment_reminder, order_processing, order_backordered, tracking_added, order_shipped, ready_for_pickup, order_completed, order_cancelled, order_failed, new_order, payment_failed
 
 ### `GET /orders/{id}/invoices`
 

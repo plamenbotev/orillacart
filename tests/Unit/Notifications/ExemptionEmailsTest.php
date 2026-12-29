@@ -10,6 +10,7 @@ use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Checkout\Application\Dto\PlaceOrder;
 use OrillaCart\Customers\Application\Dto\CustomerRecord;
 use OrillaCart\Geography\Application\Dto\AddressData;
+use OrillaCart\Notifications\Application\CustomerLanguage;
 use OrillaCart\Notifications\Application\ExemptionEmails;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Tax\Application\Dto\TaxExemptionView;
@@ -27,7 +28,7 @@ final class ExemptionEmailsTest extends TestCase
     protected function setUp(): void
     {
         $this->shop = new TestShop();
-        $this->emails = new ExemptionEmails($this->shop->writer, $this->shop->mail, $this->shop->emailSettings, $this->shop->accountMail, $this->shop->logger, $this->shop->accounts, $this->shop->orders);
+        $this->emails = new ExemptionEmails($this->shop->writer, $this->shop->mail, $this->shop->emailSettings, $this->shop->accountMail, $this->shop->logger, new CustomerLanguage($this->shop->accounts, $this->shop->orders));
         $this->shop->content->add(20, 'E-book');
         $this->shop->products->save(20, new SaveProduct('8', 'virtual'));
         $this->shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true));

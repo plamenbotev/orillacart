@@ -166,7 +166,7 @@ final readonly class OrderEmails
     public function resend(int $orderId, SendOrderEmail $command): ResentEmailView
     {
         $kind = EmailKind::from($command->kind);
-        $unsent = self::unsent($this->orders->order($orderId), $kind, null);
+        $unsent = $this->unsent($this->orders->order($orderId), $kind, null);
         if ($unsent !== null) {
             return new ResentEmailView(false, $unsent);
         }
@@ -199,7 +199,7 @@ final readonly class OrderEmails
     public function send(int $orderId, EmailKind $kind, ?int $noteId = null, ?array $refund = null): void
     {
         $order = $this->orders->order($orderId);
-        if (self::unsent($order, $kind, $noteId) !== null) {
+        if ($this->unsent($order, $kind, $noteId) !== null) {
             return;
         }
         try {
@@ -325,14 +325,21 @@ final readonly class OrderEmails
      * Why an order's email is no longer to be sent, in words for the shop; null when it is. The one owner of these
      * reasons: the queued email and the one the shop sends again both ask here.
      */
-    private static function unsent(OrderView $order, EmailKind $kind, ?int $noteId): ?Text
+    private function unsent(OrderView $order, EmailKind $kind, ?int $noteId): ?Text
     {
         if ($order->anonymised && !$kind->isForShop()) {
             // Erased since it was queued: there is no one to write to any more.
             return new Text('The order was made anonymous: there is no one to write to any more.');
         }
 
+        if ($order->test) {
+            return new Text('This is a test order: no email goes out about it.');
+        }
+
         return match (true) {
+            $kind === EmailKind::OrderBackordered && !self::owesShown($order) => new Text('Nothing of the order is on backorder, so there is nothing to tell.'),
+            $kind === EmailKind::TrackingAdded && $this->shipments->forOrder($order->number) === [] => new Text('The order has no shipment to follow yet.'),
+            $kind === EmailKind::ReadyForPickup && $order->pickupPoint === null => new Text('The order is not one to collect from the shop.'),
             $kind === EmailKind::CustomerNote && self::noteText($order, $noteId) === null => new Text('The note this email brings is gone, so there is nothing to send. Add a note for the customer to send one.'),
             $kind === EmailKind::OrderAttention && $order->attention === null => new Text('The order no longer needs attention, so there is nothing to tell.'),
             // Paid or called off since it was queued.

@@ -392,15 +392,20 @@ export interface EditedItem {
 	line?: number;
 }
 
+/** The emails the server sends again (EmailKind::resendable(), whose test compares the two). */
 export const EMAILS = [
 	'order_received',
 	'payment_reminder',
 	'order_processing',
+	'order_backordered',
+	'tracking_added',
 	'order_shipped',
+	'ready_for_pickup',
 	'order_completed',
 	'order_cancelled',
 	'order_failed',
 	'new_order',
+	'payment_failed',
 ] as const;
 
 const BASE = '/orillacart/v1';
