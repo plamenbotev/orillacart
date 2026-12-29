@@ -11,8 +11,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * What every keeper of the change log does, MySQL's and the tests' alike (PLAN 1160): the records of an area or a
  * person newest first a page at a time with how many match, the areas changed by name as the collation orders
- * them, what was sent replaced in the records of some routes and in those that name an email, the old ones taken
- * away, and every change in one of the shop's transactions.
+ * them, the old ones taken away, and every change in one of the shop's transactions.
  */
 abstract class ChangeRecordRepositoryContract extends TestCase
 {
@@ -62,29 +61,6 @@ abstract class ChangeRecordRepositoryContract extends TestCase
         self::assertSame([self::AREA . 'coupons', self::AREA . 'orders', self::AREA . 'Products'], $own, 'each once, letter case aside');
     }
 
-    public function testWhatWasSentIsReplacedOnTheRoutesAndWhereAnEmailIsNamed(): void
-    {
-        $order = $this->saved('orders', self::USER, '/orders/12', '2030-01-01 10:00:00');
-        $note = $this->saved('orders', self::USER, '/orders/12/notes', '2030-01-01 10:00:00');
-        $other = $this->saved('orders', self::USER, '/orders/123', '2030-01-01 10:00:00');
-        $named = $this->saved('customers', self::USER, '/customers/5', '2030-01-01 10:00:00', ['note' => 'Write to Contract-1160@Example.com today']);
-        $longer = $this->saved('customers', self::USER, '/customers/6', '2030-01-01 10:00:00', ['email' => 'john.contract-1160@example.com']);
-        $this->forget();
-        $records = $this->changeRecords();
-        [$loaded] = $records->search(self::AREA . 'orders', null, 0, 10);
-
-        $changed = $this->inTransaction(static fn(): int => $records->replaceValues([self::PATH . '/orders/12'], ' contract-1160@example.com ', ['erased' => true]));
-
-        self::assertSame(3, $changed, 'the route, those below it, and the record naming the email');
-        [$page] = $records->search(null, self::USER, 0, 10);
-        $values = array_combine(self::ids($page), array_map(static fn(ChangeRecord $record): array => $record->values(), $page));
-        self::assertSame(['erased' => true], $values[$order], 'the loaded copy too');
-        self::assertSame([['erased' => true], ['erased' => true]], [$values[$note], $values[$named]]);
-        self::assertSame([['status' => 'completed'], ['email' => 'john.contract-1160@example.com']], [$values[$other], $values[$longer]], 'not a route that only starts alike, nor a longer address');
-        self::assertCount(3, $loaded, 'the area\'s, loaded before');
-        self::assertSame(0, $this->inTransaction(static fn(): int => $records->replaceValues([], '  ', ['erased' => true])), 'nothing named, nothing changed');
-    }
-
     public function testTheOldOnesAreTakenAway(): void
     {
         $this->saved('orders', self::USER, '/orders/1', '1990-01-01 09:59:59');
@@ -104,7 +80,6 @@ abstract class ChangeRecordRepositoryContract extends TestCase
         $refused = 0;
         foreach ([
             static fn() => $records->save(new ChangeRecord(self::USER, 'Ann', self::AREA . 'orders', 'PATCH', self::PATH . '/outside', [], new \DateTimeImmutable('1990-01-01 10:00:00 UTC'))),
-            static fn() => $records->replaceValues([self::PATH . '/orders/1'], null, ['erased' => true]),
             static fn() => $records->removeOlderThan(new \DateTimeImmutable('1991-01-01 UTC')),
         ] as $write) {
             try {
@@ -115,9 +90,9 @@ abstract class ChangeRecordRepositoryContract extends TestCase
         }
         $this->forget();
 
-        self::assertSame(3, $refused, 'every write outside a transaction is refused');
+        self::assertSame(2, $refused, 'every write outside a transaction is refused');
         [$page] = $this->changeRecords()->search(self::AREA . 'orders', null, 0, 10);
-        self::assertSame([[$kept], ['status' => 'completed']], [self::ids($page), $page[0]->values()], 'nothing kept, changed or taken away');
+        self::assertSame([[$kept], ['status' => 'completed']], [self::ids($page), $page[0]->values()], 'nothing kept or taken away');
     }
 
     /**

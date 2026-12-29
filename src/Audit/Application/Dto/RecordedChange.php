@@ -14,6 +14,7 @@ final readonly class RecordedChange
      * @param array<array-key, mixed> $values  what was sent
      * @param string|null             $via     "assistant" or "api_key" when the change did not come from the admin's screens
      * @param string|null             $keyName the API key it came with
+     * @param string|null             $ended   "refused" or "failed" for a call that may have changed a part before it did
      */
     private function __construct(
         public ?int $userId,
@@ -23,6 +24,7 @@ final readonly class RecordedChange
         public array $values,
         public ?string $via = null,
         public ?string $keyName = null,
+        public ?string $ended = null,
     ) {}
 
     /**
@@ -38,6 +40,12 @@ final readonly class RecordedChange
     /** The same change, made by an assistant or with an API key (RouteDefinition::VIA_*), and the key's name. */
     public function via(?string $via, ?string $keyName): self
     {
-        return new self($this->userId, $this->method, $this->route, $this->path, $this->values, $via, $keyName);
+        return new self($this->userId, $this->method, $this->route, $this->path, $this->values, $via, $keyName, $this->ended);
+    }
+
+    /** The same change, whose call was refused or failed; null for one that went through. */
+    public function ended(?string $how): self
+    {
+        return new self($this->userId, $this->method, $this->route, $this->path, $this->values, $this->via, $this->keyName, $how);
     }
 }

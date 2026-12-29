@@ -35,9 +35,12 @@ Status: built (2026-10-21), PLAN item 95.
 Each change a shop manager makes through the shop's API, once it succeeded: who, when, the route and what was
 sent, with keys named like secrets, passwords, tokens and API keys blanked out (`change_log`). Reads, failures
 and visitors' requests are not kept, nor routes that only work something out (`changes: false`: the order
-quote, an email preview), nor more than 8 KB of what was sent. What was sent may be a customer's address or
-email: once a privacy request erases them, or an order is anonymised, the records made on their order or
-account, and those that mention the email the request names, keep only who changed what, and when. A middleware writes it
+quote, an email preview), nor more than 8 KB of what was sent. The values are kept only for areas named as about
+the shop alone (`KeptValues`: settings, products, tax, shipping and the like). For everything else, orders,
+customers, gift cards, coupons, add-ons' routes and any route not named, the log keeps which fields were sent and
+not their values, so it has nothing of a person to erase (PLAN 1437). Amounts, limits, dates and states of the
+shop's own orders, returns, gift cards, coupons and store credit are kept, by the fields' names and only where the
+value is a number, a date or a code. A middleware writes it
 after the action, building the log only for a change, and never fails the change for it. Shop → Status lists it by area;
 `GET /change-log`. A year is kept.
 

@@ -7,8 +7,8 @@ namespace OrillaCart\Audit\Domain;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
- * A change someone of the shop made through the shop's API: who, when, which route, and what they sent, with
- * secrets blanked out.
+ * A change someone of the shop made through the shop's API: who, when, which route, and what they sent, as far as
+ * the log keeps it (KeptValues): secrets blanked out, and of what is about people the fields' names only.
  */
 #[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'change_log')]
@@ -25,7 +25,7 @@ class ChangeRecord
      * @param string               $area   what was changed, as the route's first part: "payment-methods"
      * @param string               $route  the route, its parameters named: "PUT /payment-methods/{gateway}"
      * @param string               $path   the route as called: "/payment-methods/paypal"
-     * @param array<string, mixed> $values what was sent, secrets blanked out
+     * @param array<string, mixed> $values what was sent, as far as it is kept
      */
     public function __construct(
         #[ORM\Column(nullable: true)]
@@ -101,28 +101,5 @@ class ChangeRecord
     public function madeAt(): \DateTimeImmutable
     {
         return $this->madeAt;
-    }
-
-    /**
-     * Whether what was sent names the email, in any case: as a value of its own or within a longer one ("write to
-     * ada@example.com"), but whole: "n@gmail.com" is not in "john@gmail.com", nor "ada@example.co" in
-     * "ada@example.com".
-     *
-     * @param array<array-key, mixed> $values
-     */
-    public static function mentions(array $values, string $email): bool
-    {
-        $email = trim($email);
-        if ($email === '') {
-            return false;
-        }
-        // What may stand next to an address without being part of it: anything but the characters it is made of.
-        $pattern = '/(?<![\p{L}\p{N}._%+\-])' . preg_quote($email, '/') . '(?![\p{L}\p{N}_%+\-]|\.[\p{L}\p{N}])/iu';
-        $found = false;
-        array_walk_recursive($values, static function (mixed $value, int|string $key) use ($pattern, &$found): void {
-            $found = $found || (\is_string($value) && preg_match($pattern, $value) === 1) || (\is_string($key) && preg_match($pattern, $key) === 1);
-        });
-
-        return $found;
     }
 }

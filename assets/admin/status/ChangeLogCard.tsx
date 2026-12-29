@@ -45,7 +45,7 @@ function viaWords(
 
 /**
  * The changes shop managers made through the shop's screens and API, newest first, with what they sent
- * (secrets blanked out); kept for a year.
+ * (secrets blanked out, and of what is about people the fields' names only); kept for a year.
  */
 export function ChangeLogCard() {
 	const [ area, setArea ] = useState( '' );
@@ -66,7 +66,7 @@ export function ChangeLogCard() {
 			<CardBody>
 				<p>
 					{ __(
-						'What shop managers changed in the shop’s screens and through its API, with what they sent; passwords and keys are not kept. Kept for a year.',
+						'What shop managers changed in the shop’s screens and through its API, with what they sent. Passwords and keys are not kept, and of a change about a customer or an order only the fields sent, with amounts and states but no names, addresses or notes. Kept for a year.',
 						'orillacart'
 					) }
 				</p>

@@ -7,7 +7,7 @@ namespace OrillaCart\Tests\Unit\Audit;
 use OrillaCart\Audit\Application\ChangeLog;
 use OrillaCart\Audit\Application\Dto\ChangeLogQuery;
 use OrillaCart\Audit\Application\Dto\RecordedChange;
-use OrillaCart\Audit\Domain\ChangeRecord;
+use OrillaCart\Audit\Application\KeptValues;
 use OrillaCart\Extension\Setting;
 use OrillaCart\Shared\Extension\SettingValues;
 use OrillaCart\Shared\Security\SecretKeys;
@@ -94,70 +94,50 @@ final class ChangeLogTest extends TestCase
         self::assertSame('', $records->records[0]->userName());
     }
 
-    public function testAPrivacyRequestErasesWhatWasSentAboutThePersonAndKeepsTheChange(): void
+    public function testOfWhatIsAboutPeopleOnlyTheFieldsAreKept(): void
     {
-        $records = new InMemoryChangeRecords();
-        $records->transactions = $transactions = new ImmediateTransactions();
-        $log = new ChangeLog($records, new class implements UserNames {
-            public function names(array $ids): array
-            {
-                return [];
-            }
-        }, new MockClock(), $transactions);
-        $log->record(RecordedChange::by(1, 'PUT', '/orders/{id}/contact', '/orders/12/contact', ['billing' => ['first_name' => 'Ada']]));
-        $log->record(RecordedChange::by(1, 'PUT', '/orders/{id}/contact', '/orders/123/contact', ['billing' => ['first_name' => 'Grace']]));
-        $log->record(RecordedChange::by(1, 'POST', '/gift-cards', '/gift-cards', ['recipient_email' => 'Ada@Example.com']));
-        $log->record(RecordedChange::by(1, 'PUT', '/settings', '/settings', ['shop_name' => 'Lamps']));
-
-        self::assertSame(2, $log->forget(['/orders/12'], 'ada@example.com'));
+        $sent = [
+            ['PUT', '/orders/{id}/contact', ['billing' => ['first_name' => 'Ada', 'email' => 'ada@example.com'], 'phone' => '']],
+            ['POST', '/orders/{id}/notes', ['text' => 'Ada rang', 'tags' => ['ada'], 'ada@example.com' => 1, 'Ada Lovelace' => 'x']],
+            ['POST', '/gift-cards', ['recipient_email' => 'ada@example.com']],
+            ['POST', '/emails/{name}/test', ['to' => 'ada@example.com']],
+            ['PUT', '/{kind}/{id}/extensions/{extension}', ['fields' => ['birthday' => '1815-12-10']]],
+            ['POST', '/an-area-of-tomorrow', ['name' => 'Ada']],
+        ];
 
         self::assertSame([
-            ['_' => 'Erased, as a privacy request asked.'],
-            ['billing' => ['first_name' => 'Grace']],
-            ['_' => 'Erased, as a privacy request asked.'],
-            ['shop_name' => 'Lamps'],
-        ], array_map(static fn(ChangeRecord $record): array => $record->values(), $records->records), 'not another order whose number starts the same');
-        self::assertSame('PUT /orders/{id}/contact', $records->records[0]->route(), 'who changed what, and when, stays');
+            ['billing' => ['first_name' => '(not kept)', 'email' => '(not kept)'], 'phone' => '(not kept)'],
+            ['text' => '(not kept)', 'tags' => '(not kept)'],
+            ['recipient_email' => '(not kept)'],
+            ['to' => '(not kept)'],
+            ['fields' => ['birthday' => '(not kept)']],
+            ['name' => '(not kept)'],
+        ], array_map(static fn(array $change): array => KeptValues::of(...$change), $sent));
     }
 
-    public function testAnEmailIsMatchedWholeNotWithinAnother(): void
+    public function testHowMuchAndWhichStateAreKeptAndNoWords(): void
+    {
+        self::assertSame(['amount' => '50', 'kind' => 'percent', 'ends_at' => '2027-01-31T00:00:00+00:00', 'usage_limit' => null, 'code' => '(not kept)', 'description' => '(not kept)'], KeptValues::of('PUT', '/coupons/{id}', ['amount' => '50', 'kind' => 'percent', 'ends_at' => '2027-01-31T00:00:00+00:00', 'usage_limit' => null, 'code' => 'ADA50', 'description' => 'For Ada']));
+        self::assertSame(['amount' => '-12.50', 'note' => '(not kept)'], KeptValues::of('POST', '/customers/{id}/store-credit', ['amount' => '-12.50', 'note' => 'Ada rang']));
+        self::assertSame(['status' => '(not kept)', 'amount' => '(not kept)'], KeptValues::of('PUT', '/orders/{id}/status', ['status' => 'Ada Lovelace', 'amount' => "5\n"]), 'words where a fact belongs');
+        self::assertSame(['amount' => '(not kept)'], KeptValues::of('POST', '/addons/x/loyalty/points', ['amount' => '5']), 'an add-on\'s field may mean anything');
+    }
+
+    public function testWhatIsAboutTheShopIsKeptAsSent(): void
+    {
+        foreach ([['PUT', '/tax/groups/{id}'], ['PUT', '/emails/{name}'], ['PUT', '/gift-cards/settings'], ['POST', '/wp/v2/product/{id}']] as [$method, $route]) {
+            self::assertSame(['name' => 'Books'], KeptValues::of($method, $route, ['name' => 'Books']), $route);
+        }
+    }
+
+    public function testACallThatEndedBadlySaysSoAndKeepsNoneOfWhatItWasGiven(): void
     {
         $records = new InMemoryChangeRecords();
         $records->transactions = $transactions = new ImmediateTransactions();
-        $log = new ChangeLog($records, new class implements UserNames {
-            public function names(array $ids): array
-            {
-                return [];
-            }
-        }, new MockClock(), $transactions);
-        $log->record(RecordedChange::by(1, 'POST', '/gift-cards', '/gift-cards', ['recipient_email' => 'john@gmail.com']));
-        $log->record(RecordedChange::by(1, 'POST', '/gift-cards', '/gift-cards', ['recipient_email' => 'N@gmail.com']));
+        new ChangeLog($records, self::createStub(UserNames::class), new MockClock(), $transactions)
+            ->record(RecordedChange::by(1, 'CALL', '/assistant/loyalty_add', '/assistant/loyalty_add', ['call_ended' => 'well', 'email' => 'ada@example.com'])->via('assistant', 'Robot')->ended('refused'));
 
-        self::assertSame(1, $log->forget([], 'n@gmail.com'));
-        self::assertSame(['recipient_email' => 'john@gmail.com'], $records->records[0]->values());
-    }
-
-    public function testAnEmailWithinALongerValueIsFoundButNotAsPartOfAnotherAddress(): void
-    {
-        $records = new InMemoryChangeRecords();
-        $records->transactions = $transactions = new ImmediateTransactions();
-        $log = new ChangeLog($records, new class implements UserNames {
-            public function names(array $ids): array
-            {
-                return [];
-            }
-        }, new MockClock(), $transactions);
-        $log->record(RecordedChange::by(1, 'POST', '/orders/{id}/notes', '/orders/7/notes', ['text' => 'Customer asked to write to Ada@Example.com instead.']));
-        $log->record(RecordedChange::by(1, 'POST', '/orders/{id}/notes', '/orders/8/notes', ['text' => 'Sent to <ada@example.com>, twice']));
-        $log->record(RecordedChange::by(1, 'POST', '/orders/{id}/notes', '/orders/9/notes', ['text' => 'Sent to lada@example.com and ada@example.community']));
-        $log->record(RecordedChange::by(1, 'POST', '/orders/{id}/notes', '/orders/10/notes', ['text' => 'Sent to ada@example.com.au']));
-
-        self::assertSame(2, $log->forget([], 'ada@example.com'));
-        self::assertSame([
-            ['_' => 'Erased, as a privacy request asked.'],
-            ['_' => 'Erased, as a privacy request asked.'],
-            ['text' => 'Sent to lada@example.com and ada@example.community'],
-            ['text' => 'Sent to ada@example.com.au'],
-        ], array_map(static fn(ChangeRecord $record): array => $record->values(), $records->records));
+        self::assertSame(['call_ended' => 'refused', 'email' => '(not kept)'], $records->records[0]->values());
+        self::assertSame(['assistant', 'Robot'], [$records->records[0]->via(), $records->records[0]->keyName()]);
     }
 }

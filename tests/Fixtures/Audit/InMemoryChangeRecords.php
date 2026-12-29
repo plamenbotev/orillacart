@@ -51,22 +51,6 @@ final class InMemoryChangeRecords implements ChangeRecordRepository
         return $areas;
     }
 
-    public function replaceValues(array $paths, ?string $mention, array $values): int
-    {
-        $this->written('A change record');
-        $mention = $mention === null ? '' : trim($mention);
-        $changed = 0;
-        foreach ($this->records as $record) {
-            $below = array_filter($paths, static fn(string $path): bool => $record->path() === $path || str_starts_with($record->path(), "{$path}/"));
-            if ($below !== [] || ($mention !== '' && ChangeRecord::mentions($record->values(), $mention))) {
-                new \ReflectionProperty(ChangeRecord::class, 'values')->setValue($record, $values);
-                ++$changed;
-            }
-        }
-
-        return $changed;
-    }
-
     public function removeOlderThan(\DateTimeImmutable $before): int
     {
         $this->written('A change record');

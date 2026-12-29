@@ -4,15 +4,12 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Audit;
 
-use OrillaCart\Audit\Application\ChangeLog;
 use OrillaCart\Audit\Application\ShopProblems;
-use OrillaCart\Audit\Domain\ChangeRecordRepository;
 use OrillaCart\Audit\Domain\LoggedProblem;
 use OrillaCart\Audit\Domain\LoggedProblemRepository;
 use OrillaCart\Audit\Infrastructure\Privacy\ForgetErasedPeople;
 use OrillaCart\Shared\Security\LoggedText;
 use OrillaCart\Shared\Security\Signatures;
-use OrillaCart\Shared\Users\UserNames;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
@@ -26,12 +23,11 @@ final class ShopProblemsTest extends TestCase
         $problems = $this->problems([
             new LoggedProblem('a', 'warning', 'The email order_confirmation to [email] did not go: Jane Doe has no mailbox', 3, $now, $now, (string) LoggedText::aboutMark($signatures, 'jane@example.com')),
             new LoggedProblem('b', 'warning', 'The email order_confirmation to [email] did not go', 1, $now, $now, LoggedText::aboutMark($signatures, 'joe@example.com') . ' ' . LoggedText::aboutMark($signatures, 'ann@example.com')),
-            new LoggedProblem('c', 'error', 'An add-on wrote about jane@example.com itself', 1, $now, $now),
             new LoggedProblem('d', 'error', 'The courier did not answer', 9, $now, $now),
         ]);
         $shop = new ShopProblems($problems, new MockClock($now), new ImmediateTransactions(), $signatures);
 
-        self::assertSame(2, $shop->forgetPerson('Jane@Example.com'));
+        self::assertSame(1, $shop->forgetPerson('Jane@Example.com'));
         self::assertSame(['b', 'd'], $problems->fingerprints());
 
         self::assertSame(1, $shop->forgetPerson('ann@example.com'));
@@ -48,8 +44,7 @@ final class ShopProblemsTest extends TestCase
             new LoggedProblem('b', 'warning', 'About the person', 1, $now, $now, (string) LoggedText::aboutMark($signatures, 'joe@example.com')),
             new LoggedProblem('c', 'warning', 'About nobody', 1, $now, $now),
         ]);
-        $records = self::createStub(ChangeRecordRepository::class);
-        $eraser = new ForgetErasedPeople(new ChangeLog($records, self::createStub(UserNames::class), new MockClock($now), new ImmediateTransactions()), new ShopProblems($problems, new MockClock($now), new ImmediateTransactions(), $signatures));
+        $eraser = new ForgetErasedPeople(new ShopProblems($problems, new MockClock($now), new ImmediateTransactions(), $signatures));
 
         $eraser->erasedFromOrder(12, 'jane@example.com');
         self::assertSame(['a', 'b', 'c'], $problems->fingerprints(), 'whoever ordered typed that email: it may be somebody else\'s');
@@ -101,12 +96,10 @@ final class KeptProblems implements LoggedProblemRepository
 
     public function forgetBefore(\DateTimeImmutable $at): void {}
 
-    public function forgetAbout(string $email, ?string $mark): int
+    public function forgetAbout(string $mark): int
     {
         $before = \count($this->kept);
-        $this->kept = array_values(array_filter($this->kept, static fn(LoggedProblem $problem): bool => !(
-            ($email !== '' && mb_stripos($problem->message(), $email) !== false) || ($mark !== null && str_contains($problem->about(), $mark))
-        )));
+        $this->kept = array_values(array_filter($this->kept, static fn(LoggedProblem $problem): bool => !str_contains($problem->about(), $mark)));
 
         return $before - \count($this->kept);
     }

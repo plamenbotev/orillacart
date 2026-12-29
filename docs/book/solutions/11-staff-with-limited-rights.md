@@ -85,7 +85,8 @@ With an account for each person, what the shop records carries a name or a reaso
 - an order's **History** says what happened to it and when, and a note is its author's;
 - a change to store credit asks **why**, and keeps the answer;
 - the change log (**System › Status › Changes**, for full managers) records every change, by whom, and for a
-  key its name and role.
+  key its name and role. Of a change to an order or a customer it names the fields
+  and keeps amounts and states, never names, addresses or notes.
 
 Shared logins destroy this. Never share one.
 

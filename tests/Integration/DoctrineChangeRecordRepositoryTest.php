@@ -25,7 +25,7 @@ final class DoctrineChangeRecordRepositoryTest extends ChangeRecordRepositoryCon
 
     protected function changeRecords(): ChangeRecordRepository
     {
-        return new DoctrineChangeRecordRepository($this->entities(), $this->loaded());
+        return new DoctrineChangeRecordRepository($this->entities());
     }
 
     private function clean(): void

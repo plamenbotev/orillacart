@@ -56,12 +56,14 @@ final readonly class ShopProblems
 
     /**
      * A privacy request erased this person: the problems about them go, which may hold what a mail server or a
-     * provider said of them. The count of how often such a problem happened goes with them.
+     * provider said of them. They are found by the mark each was given in place of the email, never by its words. The count of how often such a problem happened goes with them.
      *
      * @return int how many went
      */
     public function forgetPerson(string $email): int
     {
-        return $this->problems->forgetAbout($email, LoggedText::aboutMark($this->signatures, $email));
+        $mark = trim($email) === '' ? null : LoggedText::aboutMark($this->signatures, $email);
+
+        return $mark === null ? 0 : $this->problems->forgetAbout($mark);
     }
 }

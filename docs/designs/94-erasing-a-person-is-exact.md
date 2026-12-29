@@ -59,7 +59,9 @@ short while and for convenience, so any erasure empties them all. That a run too
 (`NamesPeople`), and a failed one is found by that. An add-on takes its own back: `Jobs::forget()` and `forgetWith()`, in a
 script `jobs.forget(name, { email: event.person })`, waiting and failed ones alike.
 
-## Left as they were
+## The shop's own logs hold nothing to search
 
-The change log and the problems log of the shop itself still look for the exact address in what they hold; they are the
-shop's own texts, not an add-on's. PLAN 1437.
+The change log keeps the values sent only for areas named as about the shop alone; of a change about a person it keeps
+who, when, where, which fields, and amounts and states. There is nothing in it to erase, so nothing looks through it. The problems log leaves
+emails out of its words and marks each row with whom it was about (`LoggedText::aboutMark()`): an erasure removes the
+rows with the person's mark, and no longer looks for their address in the words. PLAN 1437.

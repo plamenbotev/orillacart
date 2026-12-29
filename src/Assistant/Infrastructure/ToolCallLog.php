@@ -41,10 +41,8 @@ final readonly class ToolCallLog
 
             return $outcome;
         } finally {
-            // First, so an argument of that name says nothing in its place.
-            $values = $ended === null ? $arguments : ['call_ended' => $ended] + $arguments;
             try {
-                $this->log->record(RecordedChange::by($caller->userId, 'CALL', '/assistant/' . $tool->name, '/assistant/' . $tool->name, $values)->via(RouteDefinition::VIA_ASSISTANT, $caller->keyName));
+                $this->log->record(RecordedChange::by($caller->userId, 'CALL', '/assistant/' . $tool->name, '/assistant/' . $tool->name, $arguments)->via(RouteDefinition::VIA_ASSISTANT, $caller->keyName)->ended($ended));
             } catch (\Throwable $e) {
                 $this->logger->error('The change log could not record the tool {tool}: {message}', ['tool' => $tool->name, 'message' => $e->getMessage()]);
             }

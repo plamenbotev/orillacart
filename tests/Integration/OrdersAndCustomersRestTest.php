@@ -500,7 +500,7 @@ final class OrdersAndCustomersRestTest extends RestTestCase
         self::assertSame(200, $this->request('POST', "/orders/{$second['number']}/anonymise", [], nonce: true)->get_status(), 'erasing twice changes nothing');
         $logged = array_filter($this->rows($this->data($this->request('GET', '/change-log?per_page=100'))['records']), static fn(array $record): bool => \in_array($record['path'], ["/orders/{$first['number']}/paid", "/orders/{$second['number']}/notes", '/gift-cards', '/orders/quote'], true));
         self::assertSame(['/gift-cards', "/orders/{$second['number']}/notes", "/orders/{$first['number']}/paid"], array_values(array_column($logged, 'path')), 'the quote changed nothing');
-        self::assertSame([['_' => 'Erased, as a privacy request asked.']], array_values(array_unique(array_column($logged, 'values'), \SORT_REGULAR)));
+        self::assertSame([['amount' => '20', 'recipient_name' => '(not kept)', 'recipient_email' => '(not kept)', 'message' => '(not kept)'], ['text' => '(not kept)'], []], array_values(array_column($logged, 'values')), 'the log never had anything of hers');
         $recipient = $this->data($this->request('GET', "/gift-cards/{$card}"))['card'];
         self::assertIsArray($recipient);
         self::assertSame(['', '', '', '20'], [$recipient['recipient_name'] ?? null, $recipient['recipient_email'] ?? null, $recipient['message'] ?? null, $recipient['balance'] ?? null], 'the card stays');

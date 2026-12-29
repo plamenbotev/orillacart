@@ -19,9 +19,9 @@ interface LoggedProblemRepository
     public function forgetBefore(\DateTimeImmutable $at): void;
 
     /**
-     * Removes the problems about one person: those marked with their mark, and any whose message has their email.
+     * Removes the problems about one person: those marked with their mark (LoggedText::aboutMark()).
      *
      * @return int how many went
      */
-    public function forgetAbout(string $email, ?string $mark): int;
+    public function forgetAbout(string $mark): int;
 }
