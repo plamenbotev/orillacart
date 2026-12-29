@@ -93,6 +93,7 @@ grep -q 'finding' <<< "$(docker exec -u www-data "$WP" wp --path=/var/www/html o
 echo "==> Translations from the plugin's languages folder"
 LANGS=/var/www/html/wp-content/plugins/orillacart/languages
 docker exec "$WP" test -f "$LANGS/orillacart.pot" || fail "the release has no languages/orillacart.pot"
+docker exec "$WP" test -f /var/www/html/wp-content/plugins/orillacart-extensions/languages/orillacart-extensions.pot || fail "the release has no languages/orillacart-extensions.pot"
 docker exec -i "$WP" bash -c "cat > $LANGS/orillacart-bg_BG.po" <<'PO'
 msgid ""
 msgstr ""

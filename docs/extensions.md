@@ -2187,5 +2187,6 @@ do_action( 'orillacart_send_webhook', 'loyalty.points_earned', [ 'customer' => 1
 
 The plugin's text domain is `orillacart`. `npm run i18n:pot` writes `languages/orillacart.pot` from the PHP
 code, the built scripts and the Twig templates (a `{# translators: … #}` comment on the line before a string
-reaches the translators). Translations shipped with the plugin go in `languages/` as `orillacart-<locale>.mo`
+reaches the translators). The file is not in the repository: translators take it from the release zip's `languages/`,
+or write it with that command. Translations shipped with the plugin go in `languages/` as `orillacart-<locale>.mo`
 and, for the scripts, the JSON files `wp i18n make-json` writes next to the `.po`.

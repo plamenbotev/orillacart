@@ -10,6 +10,9 @@
 /companions/*/vendor/
 /dist/
 /generated/
+# The texts to translate, which bin/make-pot writes from the code: the release holds them.
+/languages/*.pot
+/companions/*/languages/*.pot
 
 # Caches, tools and scratch space for tests and builds
 /var/
