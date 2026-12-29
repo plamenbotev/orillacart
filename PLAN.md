@@ -2058,7 +2058,7 @@ sent from a frame stay put off (1290).
 | ⬜ | 1475 | P3 | Some code is used by tests alone or by nothing: setting stock levels by a list, a settings field no screen reads, methods that hand back what the caller has. Delete it |  |
 | ✅ | 1476 | P2 | An agent is told the chosen payment fee twice, beside a right total, and the discount without its minus |  |
 | ✅ | 1477 | P2 | The list of an order's refunds leaves out refunded deposits and other charges |  |
-| ⬜ | 1478 | P2 | "Spend X more" can name a wrong amount when a gift product has an option that costs more |  |
+| ✅ | 1478 | P2 | "Spend X more" can name a wrong amount when a gift product has an option that costs more |  |
 | ⬜ | 1479 | P3 | Adding a shop setting means repeating the whole list in several places, and a forgotten one is reset without a word. Each place names only what it changes |  |
 | ⬜ | 1480 | P3 | Which orders are over, and which may be cancelled or marked paid, is written out in many places, and once more in the admin. One named answer for each |  |
 | ⬜ | 1481 | P2 | An order becoming paid is recorded in three places, and completing an unpaid order leaves the payment its provider holds pending. One place records it, and completing settles the held payment as "Mark as paid" does (agreed 2026-12-29) |  |

@@ -146,8 +146,8 @@ final readonly class Discounts
             $givenBy = static fn(DiscountItem $item): ?string => $picks && $item->own && $item->givenBy !== null && $item->givenBy !== $own && !isset($seen[$item->givenBy]) ? null : $item->givenBy;
             $basket = new Basket(
                 array_map(static fn(DiscountItem $item, Money $total, int $free): BasketLine => $free >= $item->quantity
-                    ? new BasketLine($item->productId, 0, Money::zero(), $item->onSale, $item->categoryIds, $item->brandIds, $item->coupons, $item->sized, $givenBy($item), $item->plain)
-                    : new BasketLine($item->productId, $item->quantity - $free, $total, $item->onSale, $item->categoryIds, $item->brandIds, $item->coupons, $item->sized, $givenBy($item), $item->plain), $request->items, $left, $freed),
+                    ? $item->line(0, Money::zero(), $givenBy($item))
+                    : $item->line($item->quantity - $free, $total, $givenBy($item)), $request->items, $left, $freed),
                 $request->currency,
                 $request->rate,
                 $request->country,

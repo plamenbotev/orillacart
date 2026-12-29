@@ -86,6 +86,18 @@ final class PromotionsTest extends TestCase
         self::assertSame([true, '10'], [$applied->applied, $applied->saved], 'checkout added the shade, for nothing');
     }
 
+    public function testAGiftTheShopperMadeDearerCountsTowardsTheOrder(): void
+    {
+        $this->shop->content->add(30, 'Vase');
+        $gold = $this->shop->products->save(30, new SaveProduct('60', weight: '1', attributes: [new SaveAttribute('Finish', [new SaveOption('Gold leaf', '140')])]))->attributes[0]->options[0]->id;
+        $this->automatic('A free vase over 400', 'free_gift', '0', minSubtotal: '400', getQuantity: 1, giftProductId: 30);
+        $owner = $this->cart([10, 1]);
+        $this->shop->cartAdding->add($owner, new AddToCart(30, [$gold]));
+
+        $promotion = $this->only($owner);
+        self::assertSame(['220', '180'], [$promotion->spent, $promotion->short], 'the vase in gold leaf is bought, not the one given');
+    }
+
     public function testCodesAreHiddenUnlessTheShopShowsThem(): void
     {
         $this->shop->coupons->create(new SaveCoupon('SECRET', 'percent', '10'));

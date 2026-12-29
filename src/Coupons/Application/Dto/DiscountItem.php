@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace OrillaCart\Coupons\Application\Dto;
 
+use OrillaCart\Coupons\Domain\BasketLine;
+use OrillaCart\Shared\Domain\Money;
+
 /**
  * An item of an order being priced, as coupons see it.
  */
@@ -35,4 +38,15 @@ final readonly class DiscountItem
          */
         public bool $own = false,
     ) {}
+
+    /**
+     * As a line of the basket a coupon judges.
+     *
+     * @param Money       $total   what is left of its price
+     * @param string|null $givenBy the coupon that gave it, as the one judging sees it
+     */
+    public function line(int $quantity, Money $total, ?string $givenBy): BasketLine
+    {
+        return new BasketLine($this->productId, $quantity, $total, $this->onSale, $this->categoryIds, $this->brandIds, $this->coupons, $this->sized, $givenBy, $this->plain);
+    }
 }
