@@ -18,7 +18,7 @@ final readonly class ProductDraft
      * @param list<string>|null          $tags
      * @param int|null                   $stock        the level in the shop's first stockroom
      * @param array<int, int>|null       $stockrooms   levels by stockroom id, over $stock
-     * @param string|null                $stockMode    tracked, or untracked: never runs out
+     * @param string|null                $stockMode    tracked, always_available (never runs out) or unavailable
      * @param list<AttributeDraft>|null  $attributes   the product's own attributes, in order; replaces those it had, keeping the ids of those named alike
      * @param list<int>|null             $attributeSetIds the attribute sets whose attributes it offers
      */

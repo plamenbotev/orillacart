@@ -2048,3 +2048,4 @@ sent from a frame stay put off (1290).
 | ✅ | 1503 | P3 | Variations of a product that is no longer sold are listed as low in stock |  |
 | ✅ | 1502 | P2 | A copied product loses backslashes, its linked products and whether reviews are open; the products file has no tax group, shipping class, price visibility or download limits. A copy keeps them, and the file gets the columns (decided 2026-12-29) |  |
 | ✅ | 1504 | P3 | The assistant asks about a coupon for "category 14" without its name, takes any file as a category's picture, shows three groups of tools under internal names, and working out a refund counts as a change |  |
+| ✅ | 1505 | P3 | The add-on guide says waiting jobs of an erased person are removed, which they are not; two comments name what does not exist, and the list of emails is short of a dozen |  |

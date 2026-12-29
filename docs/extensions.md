@@ -1356,12 +1356,15 @@ reaches these and no other action: `{{ slot('order_paid', 7) }}` is an error, no
 
 - `orillacart_email_attachments` filters the files attached to an email (paths that exist), with the email's
   kind and its order number. The kinds about an order are `order_received`, `payment_reminder`,
-  `order_processing`, `order_backordered`, `tracking_added`, `order_shipped`, `order_completed`,
-  `order_cancelled`, `order_failed`, `order_refunded`, `customer_note` and `receipt_link` to the customer, and
-  `new_order`, `order_attention`, `payment_failed` and `refund_made` to the shop. The others have no order:
-  `account_confirm`, `account_exists` and `account_welcome` to the customer, `back_in_stock` to a visitor who
-  asked, `low_stock` to the shop. Order emails
-  go out from a background job, so the filter runs there.
+  `order_processing`, `order_backordered`, `tracking_added`, `order_shipped`, `ready_for_pickup`,
+  `order_completed`, `order_cancelled`, `order_failed`, `order_refunded`, `customer_note`, `receipt_link`,
+  `withdrawal_link` and `withdrawal_received` to the customer, and `new_order`, `order_attention`,
+  `payment_failed` and `refund_made` to the shop. The others have no order: `account_confirm`,
+  `account_exists`, `account_welcome`, `cart_reminder`, `gift_card`, `exemption_reviewed`,
+  `exemption_expiring`, `email_confirmation`, `newsletter_confirm`, `withdrawal_not_found` and
+  `back_in_stock` to a customer or visitor, `low_stock`, `exemption_received` and `withdrawal_unmatched` to the
+  shop, and `extension` for one an extension sends. Order emails go out from a background job, so the filter
+  runs there.
 - `orillacart_email_headers` filters the header lines, with the same arguments.
 - `orillacart_template_paths` adds folders of templates: the shop looks in the theme's `orillacart/` folder, then
   in these, then in its own `templates/`. A file with the same path (`storefront/_order_items.html.twig`) replaces the
@@ -1635,9 +1638,9 @@ public function tidy(): void { … }
   `#[Job('bookings_remind', shows: ['booking'])]`. Staff who may only look read them, so name ids and figures, never an
   address or a key. A job that holds what the shop was asked to forget says `keepFailed: false`: failed for good, it is
   dropped and only the log says so. The log and the failed jobs hold what you throw: put no address in it either.
-- A job of an add-on that is switched off fails,
-  and says so. Waiting jobs given the email of a person the shop erases are removed, but not one that says
-  `keepFailed: false`: that is how a plugin tells another service to forget them too.
+- A job of an add-on that is switched off fails, and says so.
+- The shop does not know what a job was given, so an erasure leaves your jobs alone. Take back those about the person,
+  waiting and failed ones alike, when you erase what you keep of them: `Jobs::forget()` or `forgetWith()`.
 
 | filter | value | arguments |
 |---|---|---|

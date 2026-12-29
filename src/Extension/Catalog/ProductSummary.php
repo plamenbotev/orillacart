@@ -11,7 +11,7 @@ namespace OrillaCart\Extension\Catalog;
 final readonly class ProductSummary
 {
     /**
-     * @param string                       $type         "simple", "variable", "virtual", "downloadable", "bundle", …
+     * @param string                       $type         "physical" or "virtual"; one with $variations is sold by them
      * @param string                       $price        today's price before tax and options; for a product with variations, the lowest
      * @param string|null                  $regularPrice the price without the running sale; null when no sale runs
      * @param bool                         $forSale      published, purchasable, its price shown, and something of it available
