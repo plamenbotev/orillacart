@@ -74,6 +74,16 @@ final class OrderWordsTest extends TestCase
         self::assertStringContainsString('Ring', $toShop[0]->html);
     }
 
+    public function testTheFeeOfTheWayToPayIsNamedInBothLanguages(): void
+    {
+        $this->shop->paymentMethods->update('bank_transfer', new SavePaymentMethod('Bank transfer', true, fee: '2', feeLabel: 'Transfer fee', translations: ['fee_label' => ['de_DE' => 'Gebühr']]));
+        $number = $this->placeInGerman();
+
+        $fee = static fn(OrderView $order): array => array_column($order->fees, 'label');
+        self::assertSame(['Transfer fee'], $fee($this->shop->orders->order($number)));
+        self::assertSame(['Gebühr'], $fee($this->shop->orders->inCustomerWords($number)));
+    }
+
     public function testAnEditByTheShopKeepsTheCustomersWordsAndItsOwn(): void
     {
         $number = $this->placeInGerman();

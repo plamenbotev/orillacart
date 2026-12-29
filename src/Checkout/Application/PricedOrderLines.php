@@ -115,7 +115,7 @@ final readonly class PricedOrderLines
                 $lines[] = new NewOrderLine(null, null, [], [], $charge->label, null, $fee['quantity'], (string) $fee['unit'], (string) $charge->amount, self::lineTaxes($charge->taxes), false, [], type: 'charge', chargeSource: $fee['source'], chargeTaxable: $fee['taxable'], chargeTaxGroupId: $fee['tax_group_id'], chargeFor: $fee['for_product_ids'] ?? []);
                 continue;
             }
-            $lines[] = self::chargeLine($charge, 'fee', [], $priced['shop_fees'][$index] ?? null);
+            $lines[] = self::chargeLine($charge, 'fee', [], $fee['shop_label'] ?? null);
         }
 
         return $lines;

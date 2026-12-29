@@ -10,8 +10,12 @@ use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Checkout\Application\Dto\CheckoutDetails;
 use OrillaCart\Checkout\Application\Dto\CouponCode;
 use OrillaCart\Checkout\Application\Dto\PlaceOrder;
+use OrillaCart\Checkout\Application\PriceShares;
+use OrillaCart\Coupons\Application\Dto\AppliedCoupon;
+use OrillaCart\Coupons\Application\Dto\AppliedDiscounts;
 use OrillaCart\Coupons\Application\Dto\SaveCoupon;
 use OrillaCart\Geography\Application\Dto\AddressData;
+use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use PHPUnit\Framework\TestCase;
 
@@ -36,5 +40,20 @@ final class DiscountRoundingTest extends TestCase
 
         $placed = $shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000')));
         self::assertSame('0', $shop->orders->order($placed->number)->total);
+    }
+
+    public function testLinesThatCostTheSameTakeTheCentsLeftOverFromTheFirst(): void
+    {
+        $third = ['3.3334', '3.3333', '3.3333'];
+        $coupon = new AppliedCoupon('TEN', '10 off', '10', false, $third);
+
+        $coupons = PriceShares::roundedCoupons(new AppliedDiscounts([$coupon]), array_fill(0, 3, Money::of('20')), 2);
+        self::assertSame(['3.34', '3.33', '3.33'], array_map(strval(...), $coupons[0]));
+
+        $same = array_fill(0, 3, Money::of('20'));
+        self::assertSame(['3.34', '3.33', '3.33'], array_map(strval(...), PriceShares::spread(Money::of('10'), $same, 2)));
+        self::assertSame(['-3.34', '-3.33', '-3.33'], array_map(strval(...), PriceShares::spread(Money::zero()->subtract(Money::of('10')), $same, 2)));
+        self::assertSame(['6.66', '6.67', '6.67'], array_map(strval(...), PriceShares::spread(Money::of('20'), $same, 2)), 'two cents left: the exact share of the first, 6.6666, lost the least');
+        self::assertSame(['4', '3', '3'], array_map(strval(...), PriceShares::spread(Money::of('10'), $same, 0)), 'a currency without cents');
     }
 }

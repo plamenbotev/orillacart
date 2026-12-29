@@ -22,4 +22,10 @@ final readonly class ImportDecision
     {
         return $this->scheme !== null;
     }
+
+    /** Whether tax is charged on what goes with the goods: unless a scheme leaves it to be paid at the border. */
+    public function chargesTax(): bool
+    {
+        return !$this->applies() || $this->charges;
+    }
 }

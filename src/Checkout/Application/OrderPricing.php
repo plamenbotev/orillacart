@@ -71,9 +71,9 @@ use Psr\Clock\ClockInterface;
  * its own rates; the Bill takes each part's discount off before its tax.
  *
  * @phpstan-type PricedLine array{quote: ItemQuote, option_ids: list<int>, bundle_choices: list<int>, quantity: int, unit_price: string, total: Money, discount: Money, tax: Money, places: list<int>, given: ?string, own: bool, set: bool, plain: bool, add_on: array{type: string, label: string}|null, personalisation: list<array{id: string, label: string, answer: string, value: string, price: ?string, upload_id: ?int}>}
- * @phpstan-type FeeLine array{type: string, quantity: int, unit: Money, source: ?string, taxable: bool, tax_group_id: ?int, as_line: bool, for_product_ids?: list<int>}
+ * @phpstan-type FeeLine array{type: string, quantity: int, unit: Money, source: ?string, taxable: bool, tax_group_id: ?int, as_line: bool, shop_label?: string, for_product_ids?: list<int>}
  * @phpstan-type Charge array{label: string, amount: string, quantity: int, taxable: bool, tax_group_id: ?int, source: string, given?: bool, for_product_ids?: list<int>}
- * @phpstan-type Priced array{exemption: array{reason: string, certificate: string}|null, import: ImportDecision, lines: list<PricedLine>, bill: Bill, needs_shipping: bool, options: list<ShippingChoiceView>, chosen: ?ShippingChoiceView, discounts: AppliedDiscounts, coupon_lines: list<list<Money>>, changes: array<int, list<AdjustmentView>>, free_from: ?string, ships_from: ?string, shop_shipping: array{carrier: string, rate: string, collect_at: ?PickupPointView}|null, shop_fees: list<string>, fee_lines: list<FeeLine>, sized: Money, reverse_charge: ReverseCharge, answers: ?OutsideAnswers}
+ * @phpstan-type Priced array{exemption: array{reason: string, certificate: string}|null, import: ImportDecision, lines: list<PricedLine>, bill: Bill, needs_shipping: bool, options: list<ShippingChoiceView>, chosen: ?ShippingChoiceView, discounts: AppliedDiscounts, coupon_lines: list<list<Money>>, changes: array<int, list<AdjustmentView>>, free_from: ?string, ships_from: ?string, shop_shipping: array{carrier: string, rate: string, collect_at: ?PickupPointView}|null, fee_lines: list<FeeLine>, sized: Money, reverse_charge: ReverseCharge, answers: ?OutsideAnswers}
  */
 final readonly class OrderPricing
 {
@@ -356,11 +356,11 @@ final readonly class OrderPricing
             $given = isset($line['unit_price']);
             $unitPrice = $given ? Money::of($line['unit_price'])->rounded($decimals) : $this->currencies->price(Money::of($quote->unitPrice), $currency);
             $units = PriceShares::shares($unitPrice, $quote->contents === [] ? [Money::of('1')] : array_map(static fn(QuotedBundleItem $item): Money => Money::of($item->price), $quote->contents));
-            foreach ($quote->contents === [] ? [[$quote->taxable, $quote->taxGroupId, $quote->taxCode]] : array_map(static fn(QuotedBundleItem $item): array => [$item->taxable, $item->taxGroupId, $item->taxCode], $quote->contents) as $index => [$taxable, $groupId, $taxCode]) {
+            foreach ($quote->contents === [] ? [[$quote->taxable, $quote->taxGroupId, $quote->taxCode]] : array_map(static fn(QuotedBundleItem $item): array => [$item->taxable, $item->taxGroupId, $item->taxCode], $quote->contents) as $part => [$taxable, $groupId, $taxCode]) {
                 // Taxed unless it is not taxable, sold under the reverse charge, or imported without the destination's tax.
-                $taxed = $taxable && !($quote->type === 'physical' ? $goodsReverse : $reverseCharge) && (!$imported || $import->charges);
+                $taxed = $taxable && !($quote->type === 'physical' ? $goodsReverse : $reverseCharge) && (!$imported || $import->chargesTax());
                 $taxes = $taxed ? $this->taxes($groupId, $taxAt, $billing, $exempt, atShipping: $imported, goods: $quote->type === 'physical') : [];
-                $unit = $units[$index];
+                $unit = $units[$part];
                 if ($inclusive && $taxable && !$given) {
                     // A price including tax: what this customer pays for it, as the shop chose (Tax::asPaid()).
                     // In the currency's cents: 10.00 with 20 % in it is 8.33 without, not 8.3333.
@@ -371,7 +371,7 @@ final readonly class OrderPricing
             $unitPrice = (string) array_reduce($parts, static fn(Money $sum, array $part): Money => $sum->add($part['unit']), Money::zero());
             $total = Money::of($unitPrice)->times($line['quantity']);
             $taxesOf[] = array_map(static fn(array $part): array => ['total' => $part['unit']->times($line['quantity']), 'taxes' => $part['taxes'], 'group' => $part['group'], 'tax_code' => $part['tax_code'], 'taxed' => $part['taxed']], $parts);
-            $lines[] = ['quote' => $quote, 'option_ids' => $line['option_ids'], 'bundle_choices' => $line['bundle_choices'] ?? [], 'quantity' => $line['quantity'], 'unit_price' => $unitPrice, 'total' => $total, 'discount' => Money::zero(), 'tax' => Money::zero(), 'places' => [], 'plain' => $plain[\count($lines)] ?? true, 'given' => $line['given'] ?? null, 'own' => $line['own'] ?? false, 'set' => $line['set'] ?? false, 'add_on' => $line['add_on'] ?? null, 'personalisation' => $line['personalisation'] ?? []];
+            $lines[] = ['quote' => $quote, 'option_ids' => $line['option_ids'], 'bundle_choices' => $line['bundle_choices'] ?? [], 'quantity' => $line['quantity'], 'unit_price' => $unitPrice, 'total' => $total, 'discount' => Money::zero(), 'tax' => Money::zero(), 'places' => [], 'plain' => $plain[$index], 'given' => $line['given'] ?? null, 'own' => $line['own'] ?? false, 'set' => $line['set'] ?? false, 'add_on' => $line['add_on'] ?? null, 'personalisation' => $line['personalisation'] ?? []];
             if ($quote->type === 'physical') {
                 $parcel[] = new ParcelItem($line['quantity'], $quote->weight, $quote->length, $quote->width, $quote->height, $quote->shippingClassId);
             }
@@ -448,13 +448,12 @@ final readonly class OrderPricing
                     $cheapest = $option;
                 }
             }
-            $anyFree = $free;
             foreach ($offered as $option) {
-                $free = $anyFree && ($discounts->freeShippingEveryRate() || $option->id === $cheapest?->id);
-                $taxes = $option->taxable && !$free && !$goodsReverse && (!$import->applies() || $import->charges) ? $this->taxes($option->taxGroupId, $taxAt, $billing, $exempt, true, $import->applies()) : [];
-                $price = $free ? Money::zero() : $this->currencies->amount(Money::of($option->price), $currency);
+                $optionFree = $free && ($discounts->freeShippingEveryRate() || $option->id === $cheapest?->id);
+                $taxes = $option->taxable && !$optionFree && !$goodsReverse && $import->chargesTax() ? $this->taxes($option->taxGroupId, $taxAt, $billing, $exempt, true, $import->applies()) : [];
+                $price = $optionFree ? Money::zero() : $this->currencies->amount(Money::of($option->price), $currency);
                 $shares = null;
-                if ($asItems !== null && $option->taxable && !$free) {
+                if ($asItems !== null && $option->taxable && !$optionFree) {
                     // Taxed as the items it carries: each share of the price at the rates of the items it is for.
                     // In the currency's cents, as the items are: each share rounded, and what rounding leaves of the
                     // rounded price goes to the largest share, so the shares still add up to the price.
@@ -478,7 +477,7 @@ final readonly class OrderPricing
                     $shares = array_map(static fn(Money $share, array $rates): array => [$share, $rates], $rounded, $ratesOf);
                     $taxes = [];
                 } else {
-                    if ($inclusive && $option->taxable && !$free) {
+                    if ($inclusive && $option->taxable && !$optionFree) {
                         // A price including tax: what this customer pays for it, as the shop chose (Tax::asPaid()).
                         $price = Tax::asPaid($price, $taxes, $this->shopTaxes($option->taxGroupId, true), $samePrice);
                     }
@@ -498,16 +497,14 @@ final readonly class OrderPricing
                 $options[] = $view;
                 // The customer's choice when it is offered, otherwise the first rate, so the totals include shipping.
                 if ($chosen === null || $option->id === $request->shippingOption) {
-                    $chosen = $chosen !== null && $chosen['view']->id === $request->shippingOption ? $chosen : ['view' => $view, 'price' => $price, 'taxes' => $taxes, 'shares' => $shares, 'group' => $option->taxGroupId, 'free' => $free || !$option->taxable || $goodsReverse || ($import->applies() && !$import->charges), 'shop' => ['carrier' => $option->shopCarrier ?? $option->carrier, 'rate' => $option->shopName ?? $option->name, 'collect_at' => $option->shopCollectAt]];
+                    $chosen = $chosen !== null && $chosen['view']->id === $request->shippingOption ? $chosen : ['view' => $view, 'price' => $price, 'taxes' => $taxes, 'shares' => $shares, 'group' => $option->taxGroupId, 'free' => $optionFree || !$option->taxable || $goodsReverse || !$import->chargesTax(), 'shop' => ['carrier' => $option->shopCarrier ?? $option->carrier, 'rate' => $option->shopName ?? $option->name, 'collect_at' => $option->shopCollectAt]];
                 }
             }
-            $free = $anyFree;
             if ($chosen !== null) {
                 $bill->ship($chosen['price'], $chosen['taxes'], "{$chosen['view']->carrier} – {$chosen['view']->name}", $chosen['shares']);
                 $asked[] = ['kind' => TaxRequestLine::SHIPPING, 'code' => $chosen['free'] ? 'none' : $chosen['group'], 'quantity' => 1, 'product' => null, 'sku' => null, 'tax_code' => null];
             }
         }
-        $shopFees = [];
         $feeLines = [];
         if ($lines !== [] && !$request->itemsOnly) {
             // Fees are worked out in the shop's currency, then converted.
@@ -521,13 +518,13 @@ final readonly class OrderPricing
                 $needsShipping ? $shipping?->country : $billing?->country,
                 $customerId,
                 $settings->currency,
-            ), $taxAt, $billing, $needsShipping ? $goodsReverse : $reverseCharge, $currency, $import, $decimals, $exempt, $asked, $shopFees, $request->charges, $feeLines, $request->answers);
+            ), $taxAt, $billing, $needsShipping ? $goodsReverse : $reverseCharge, $currency, $import, $decimals, $exempt, $asked, $request->charges, $feeLines, $request->answers);
             if (!$inclusive && !$allReverse) {
                 $this->provideTaxes($bill, $asked, $taxAt ?? $billing, $currency, $customerId, $exemption, $request);
             }
         }
 
-        return ['exemption' => $exemption === null ? null : ['reason' => $exemption->reason, 'certificate' => $exemption->certificate], 'import' => $import, 'lines' => $lines, 'bill' => $bill, 'needs_shipping' => $needsShipping, 'options' => $options, 'chosen' => $chosen['view'] ?? null, 'discounts' => $discounts, 'coupon_lines' => $couponLines, 'changes' => $adjusted, 'free_from' => $freeFrom, 'ships_from' => $shipsFrom, 'shop_shipping' => $chosen['shop'] ?? null, 'shop_fees' => $shopFees, 'fee_lines' => $feeLines, 'sized' => $sized, 'reverse_charge' => $reverse, 'answers' => $request->answers];
+        return ['exemption' => $exemption === null ? null : ['reason' => $exemption->reason, 'certificate' => $exemption->certificate], 'import' => $import, 'lines' => $lines, 'bill' => $bill, 'needs_shipping' => $needsShipping, 'options' => $options, 'chosen' => $chosen['view'] ?? null, 'discounts' => $discounts, 'coupon_lines' => $couponLines, 'changes' => $adjusted, 'free_from' => $freeFrom, 'ships_from' => $shipsFrom, 'shop_shipping' => $chosen['shop'] ?? null, 'fee_lines' => $feeLines, 'sized' => $sized, 'reverse_charge' => $reverse, 'answers' => $request->answers];
     }
 
     /**
@@ -535,31 +532,29 @@ final readonly class OrderPricing
      *
      * @param list<array{kind: string, code: int|string|null, quantity: int, product: ?int, sku: ?string, tax_code: ?string}> $asked
      *        what each charge is, for a tax service, in the bill's order; the fees are added to it
-     * @param list<string> $shopFees the fees' labels in the shop's own language, in the bill's order
      * @param list<Charge> $charges
      * @param list<FeeLine> $feeLines what each of the bill's fees is, in its order
      * @param OutsideAnswers|null $answers what the add-ons' fees answered, for an order priced twice
      */
-    private function charge(Bill $bill, FeeQuery $query, ?TaxAddress $shipping, ?TaxAddress $billing, bool $reverseCharge, string $currency, ImportDecision $import, int $decimals, bool $exempt = false, array &$asked = [], array &$shopFees = [], array $charges = [], array &$feeLines = [], ?OutsideAnswers $answers = null): void
+    private function charge(Bill $bill, FeeQuery $query, ?TaxAddress $shipping, ?TaxAddress $billing, bool $reverseCharge, string $currency, ImportDecision $import, int $decimals, bool $exempt = false, array &$asked = [], array $charges = [], array &$feeLines = [], ?OutsideAnswers $answers = null): void
     {
         foreach ($this->fees->of($query, $answers) as $fee) {
             // Under an import scheme the fees go with the goods, as the shipping does: the destination's tax, or none.
-            $taxed = $fee['taxable'] && !$reverseCharge && (!$import->applies() || $import->charges);
+            $taxed = $fee['taxable'] && !$reverseCharge && $import->chargesTax();
             $taxes = $taxed ? $this->taxes($fee['tax_group_id'], $shipping, $billing, $exempt, atShipping: $import->applies()) : [];
             $amount = $this->currencies->amount($fee['amount'], $currency);
             if ($bill->includesTax() && $fee['taxable']) {
                 $amount = Tax::asPaid($amount, $taxes, $this->shopTaxes($fee['tax_group_id']), $this->tax->samePriceEverywhere())->rounded($decimals);
             }
             $bill->addFee($fee['label'], $amount, $taxes);
-            $shopFees[] = $fee['shop_label'] ?? $fee['label'];
             $asked[] = ['kind' => TaxRequestLine::FEE, 'code' => $taxed ? $fee['tax_group_id'] : 'none', 'quantity' => 1, 'product' => null, 'sku' => null, 'tax_code' => null];
-            $feeLines[] = ['type' => 'fee', 'quantity' => 1, 'unit' => $amount, 'source' => null, 'taxable' => $fee['taxable'], 'tax_group_id' => $fee['tax_group_id'], 'as_line' => $fee['as_line'] ?? false];
+            $feeLines[] = ['type' => 'fee', 'quantity' => 1, 'unit' => $amount, 'source' => null, 'taxable' => $fee['taxable'], 'tax_group_id' => $fee['tax_group_id'], 'as_line' => $fee['as_line'] ?? false, 'shop_label' => $fee['shop_label'] ?? $fee['label']];
         }
         foreach ($charges as $charge) {
             if ($charge['quantity'] < 1) {
                 continue;
             }
-            $taxed = $charge['taxable'] && !$reverseCharge && (!$import->applies() || $import->charges);
+            $taxed = $charge['taxable'] && !$reverseCharge && $import->chargesTax();
             $taxes = $taxed ? $this->taxes($charge['tax_group_id'], $shipping, $billing, $exempt, atShipping: $import->applies()) : [];
             $given = $charge['given'] ?? false;
             // Given, it is what the customer pays already, in the order's currency (as an edited order keeps it).
@@ -572,7 +567,6 @@ final readonly class OrderPricing
                 continue;
             }
             $bill->addFee($charge['label'], $unit->times($charge['quantity']), $taxes);
-            $shopFees[] = $charge['label'];
             $asked[] = ['kind' => TaxRequestLine::FEE, 'code' => $taxed ? $charge['tax_group_id'] : 'none', 'quantity' => $charge['quantity'], 'product' => null, 'sku' => null, 'tax_code' => null];
             $feeLines[] = ['type' => 'charge', 'quantity' => $charge['quantity'], 'unit' => $unit, 'source' => $charge['source'], 'taxable' => $charge['taxable'], 'tax_group_id' => $charge['tax_group_id'], 'as_line' => true, 'for_product_ids' => $charge['for_product_ids'] ?? []];
         }

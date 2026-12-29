@@ -28,16 +28,30 @@ final class PriceShares
     {
         $negative = $amount->isNegative();
         $whole = ($negative ? Money::zero()->subtract($amount) : $amount)->rounded($decimals);
-        $exact = self::shares($whole, $weights === [] ? [Money::of('1')] : $weights);
+        $exact = array_map(static fn(Money $part): int => $part->tenThousandths, self::shares($whole, $weights === [] ? [Money::of('1')] : $weights));
+
+        return array_map(static fn(int $share): Money => Money::fromTenThousandths($negative ? -$share : $share), self::inCents($exact, $whole->tenThousandths, $decimals));
+    }
+
+    /**
+     * Exact shares made whole cents that add up to a rounded whole: each rounded down, and the cents left given one
+     * by one to the shares that lost the most, the earlier first where two lost the same.
+     *
+     * @param list<int> $exact in ten-thousandths, as the whole is
+     *
+     * @return list<int>
+     */
+    private static function inCents(array $exact, int $whole, int $decimals): array
+    {
         $step = 10 ** (Money::DECIMALS - $decimals);
-        $floors = array_map(static fn(Money $part): int => intdiv($part->tenThousandths, $step) * $step, $exact);
+        $shares = array_map(static fn(int $part): int => intdiv($part, $step) * $step, $exact);
         $order = array_keys($exact);
-        usort($order, static fn(int $a, int $b): int => [$exact[$b]->tenThousandths - $floors[$b], $a] <=> [$exact[$a]->tenThousandths - $floors[$a], $b]);
-        for ($left = intdiv($whole->tenThousandths - array_sum($floors), $step), $i = 0; $left > 0 && $order !== []; --$left, ++$i) {
-            $floors[$order[$i % \count($order)]] += $step;
+        usort($order, static fn(int $a, int $b): int => [$exact[$b] - $shares[$b], $a] <=> [$exact[$a] - $shares[$a], $b]);
+        for ($left = intdiv($whole - array_sum($shares), $step), $i = 0; $left > 0 && $order !== []; --$left, ++$i) {
+            $shares[$order[$i % \count($order)]] += $step;
         }
 
-        return array_values(array_map(static fn(int $share): Money => Money::fromTenThousandths($negative ? -$share : $share), $floors));
+        return array_values($shares);
     }
 
     /**
@@ -53,7 +67,6 @@ final class PriceShares
     public static function roundedCoupons(AppliedDiscounts $discounts, array $totals, int $decimals): array
     {
         $rounded = [];
-        $step = 10 ** (Money::DECIMALS - $decimals);
         $left = array_map(static fn(Money $total): int => $total->tenThousandths, $totals);
         $items = \count($totals);
         foreach ($discounts->coupons as $coupon) {
@@ -62,17 +75,12 @@ final class PriceShares
                 $exact[] = Money::of($coupon->lines[$index] ?? '0')->tenThousandths;
             }
             $whole = Money::fromTenThousandths(array_sum($exact))->rounded($decimals)->tenThousandths;
-            $floors = array_map(static fn(int $part): int => intdiv($part, $step) * $step, $exact);
-            $order = array_keys($exact);
-            usort($order, static fn(int $a, int $b): int => [$exact[$b] - $floors[$b], $a] <=> [$exact[$a] - $floors[$a], $b]);
-            for ($cents = intdiv($whole - array_sum($floors), $step), $i = 0; $cents > 0 && $order !== []; --$cents, ++$i) {
-                $floors[$order[$i % \count($order)]] += $step;
+            $taken = [];
+            foreach (self::inCents($exact, $whole, $decimals) as $index => $share) {
+                $taken[$index] = min($share, $left[$index]);
+                $left[$index] -= $taken[$index];
             }
-            foreach ($floors as $index => $floor) {
-                $floors[$index] = $floor < $left[$index] ? $floor : $left[$index];
-                $left[$index] -= $floors[$index];
-            }
-            $rounded[] = array_values(array_map(Money::fromTenThousandths(...), $floors));
+            $rounded[] = array_values(array_map(Money::fromTenThousandths(...), $taken));
         }
 
         return $rounded;
