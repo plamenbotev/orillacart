@@ -8,6 +8,7 @@ use OrillaCart\Assistant\Application\AssistantTools;
 use OrillaCart\Assistant\Application\Dto\AssistantChoices;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Application\Dto\ToolDefinition;
+use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Storefront\Application\ShopPagesService;
 use OrillaCart\Storefront\Infrastructure\WordPress\ArrangedPages;
@@ -170,6 +171,17 @@ final class AssistantDescriptionsTest extends RestTestCase
         self::assertStringContainsString('• active: no → yes (left out)', $said);
         self::assertStringContainsString('• description: "By the river" → none (left out)', $said);
         self::assertStringNotContainsString('• name', $said);
+    }
+
+    public function testCategoriesAreToldByName(): void
+    {
+        $made = wp_insert_term('Zz tables & chairs', ProductCategoryTaxonomy::NAME);
+        self::assertIsArray($made);
+        try {
+            self::assertStringContainsString('"Zz tables & chairs" (' . $made['term_id'] . ')', self::said('create_coupon', ['code' => 'ZZ', 'type' => 'percent', 'amount' => '10', 'category_ids' => [(int) $made['term_id']]]));
+        } finally {
+            wp_delete_term((int) $made['term_id'], ProductCategoryTaxonomy::NAME);
+        }
     }
 
     public function testASettingsFileIsToldSettingBySetting(): void

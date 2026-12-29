@@ -157,7 +157,6 @@ final class RouteToolsTest extends TestCase
         'rebuild_reports',
         'rebuild_search_index',
         'receive_return',
-        'refund_worth',
         'rename_customer_group',
         'rename_download',
         'rename_shipping_class',
@@ -196,6 +195,15 @@ final class RouteToolsTest extends TestCase
         sort($unasked);
 
         self::assertSame(self::UNASKED, $unasked, 'A tool that changes something runs unasked only when its action says why with #[Tool(unasked: …)] and it is listed in UNASKED.');
+    }
+
+    public function testWhatOnlyWorksSomethingOutIsRead(): void
+    {
+        $reading = array_column(array_filter([...self::everyTool()], static fn(RouteTool $tool): bool => $tool->readOnly), 'name');
+
+        foreach (['refund_worth', 'quote_order'] as $tool) {
+            self::assertContains($tool, $reading, 'it fills no change log, and a read key may ask');
+        }
     }
 
     public function testAChangeThatSaysNothingAsks(): void

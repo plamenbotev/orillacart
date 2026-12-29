@@ -33,7 +33,8 @@ const ALLOW_MINUTES = [
 ];
 
 /** The shop's areas as the owner knows them; an add-on's tools come under the add-on's own name. */
-const AREAS: Record< string, string > = {
+export const AREAS: Record< string, string > = {
+	Agents: __( 'Shoppers’ assistants', 'orillacart' ),
 	Audit: __( 'Change log and problems', 'orillacart' ),
 	Catalog: __( 'Products', 'orillacart' ),
 	Checkout: __( 'Orders the shop takes', 'orillacart' ),
@@ -49,6 +50,7 @@ const AREAS: Record< string, string > = {
 	Notifications: __( 'Emails', 'orillacart' ),
 	Ordering: __( 'Orders', 'orillacart' ),
 	Payment: __( 'Payments and refunds', 'orillacart' ),
+	Records: __( 'Fields extensions add', 'orillacart' ),
 	Reports: __( 'Reports', 'orillacart' ),
 	Returns: __( 'Returns', 'orillacart' ),
 	Reviews: __( 'Reviews', 'orillacart' ),
@@ -58,6 +60,7 @@ const AREAS: Record< string, string > = {
 	Shipping: __( 'Shipping', 'orillacart' ),
 	Storefront: __( 'Storefront', 'orillacart' ),
 	Tax: __( 'Tax', 'orillacart' ),
+	Translations: __( 'Translations', 'orillacart' ),
 	WordPress: __( 'Product pages, categories and images', 'orillacart' ),
 };
 

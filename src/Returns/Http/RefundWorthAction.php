@@ -21,8 +21,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  * the coupons and free items, with the charges that go with them (a deposit for the bottles), as a return of them
  * would give. Changes nothing.
  */
-#[Tool(unasked: 'works out an amount; changes nothing', area: 'Payment')]
-#[Route('/orders/{id}/refunds/worth', methods: ['POST'], capability: Capability::REFUNDS, requirements: ['id' => '\d+'])]
+#[Tool(area: 'Payment')]
+#[Route('/orders/{id}/refunds/worth', methods: ['POST'], capability: Capability::REFUNDS, requirements: ['id' => '\d+'], changes: false)]
 final readonly class RefundWorthAction implements RequestHandlerInterface
 {
     public function __construct(

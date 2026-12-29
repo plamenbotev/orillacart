@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Assistant\Infrastructure\Descriptions;
 
 use OrillaCart\Catalog\Domain\ProductContent;
+use OrillaCart\Catalog\Infrastructure\WordPress\WordPressProductPosts;
 
 /**
  * A call's values as the owner reads them: an id with the name of what it is of, a list, a thing with its parts.
@@ -156,13 +157,25 @@ final readonly class ToldValues
             if (!\is_int($id)) {
                 continue;
             }
-            $name = preg_match('/(?:^|_)product_ids?$/D', $field) === 1 ? '"' . Words::plain($this->products->name($id)) . '"' : $this->named($field, $id);
+            $name = match (1) {
+                preg_match('/(?:^|_)product_ids?$/D', $field) => '"' . Words::plain($this->products->name($id)) . '"',
+                preg_match('/(?:^|_)(?:category|brand)_ids?$/D', $field) => self::term($id),
+                default => $this->named($field, $id),
+            };
             if ($name !== null && $name !== '""') {
                 $names[$at] = "{$name} ({$id})";
             }
         }
 
         return $names;
+    }
+
+    /** A category or brand: no route lists them. */
+    private static function term(int $id): ?string
+    {
+        $term = get_term($id);
+
+        return $term instanceof \WP_Term ? '"' . Words::plain(WordPressProductPosts::name($term)) . '"' : null;
     }
 
     private function named(string $field, int $id): ?string

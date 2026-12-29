@@ -2047,3 +2047,4 @@ sent from a frame stay put off (1290).
 | ✅ | 1501 | P2 | "Send me a test" and "Send again" say sent for a test order whose email is held back; four emails the server can send again are not offered; the staff's welcome lacks the link to set a password it is said to have |  |
 | ✅ | 1503 | P3 | Variations of a product that is no longer sold are listed as low in stock |  |
 | ✅ | 1502 | P2 | A copied product loses backslashes, its linked products and whether reviews are open; the products file has no tax group, shipping class, price visibility or download limits. A copy keeps them, and the file gets the columns (decided 2026-12-29) |  |
+| ✅ | 1504 | P3 | The assistant asks about a coupon for "category 14" without its name, takes any file as a category's picture, shows three groups of tools under internal names, and working out a refund counts as a change |  |

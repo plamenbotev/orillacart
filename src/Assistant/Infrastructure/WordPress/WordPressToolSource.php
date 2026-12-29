@@ -19,6 +19,7 @@ use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\CategoryLayout;
 use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\CategoryOrder;
 use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\CategoryThumbnail;
 use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\ProductGallery;
+use OrillaCart\Catalog\Infrastructure\WordPress\WordPressProductPosts;
 use OrillaCart\Shared\Http\Routing\Tool;
 use OrillaCart\Shared\I18n\ContentLanguages;
 use OrillaCart\Shared\Security\Capability;
@@ -296,7 +297,7 @@ final readonly class WordPressToolSource implements ToolSource
             'id' => $post->ID,
             'name' => $post->post_title,
             'status' => $post->post_status,
-            'categories' => \is_array($categories) ? array_values(array_map(static fn(\WP_Term $term): array => ['id' => $term->term_id, 'name' => $term->name], $categories)) : [],
+            'categories' => \is_array($categories) ? array_values(array_map(static fn(\WP_Term $term): array => ['id' => $term->term_id, 'name' => WordPressProductPosts::name($term)], $categories)) : [],
             'image_ids' => self::pictures($post),
             'permalink' => (string) get_permalink($post),
             'edit_url' => (string) get_edit_post_link($post->ID, 'raw'),
@@ -328,7 +329,7 @@ final readonly class WordPressToolSource implements ToolSource
     {
         return [
             'id' => $term->term_id,
-            'name' => $term->name,
+            'name' => WordPressProductPosts::name($term),
             'slug' => $term->slug,
             'parent' => $term->parent,
             'description' => $term->description,
@@ -355,14 +356,18 @@ final readonly class WordPressToolSource implements ToolSource
         if (\array_key_exists('parent', $arguments)) {
             $fields['parent'] = max(0, ToolArguments::optionalInt($arguments, 'parent') ?? 0);
         }
+        $picture = ToolArguments::optionalInt($arguments, 'thumbnail_id') ?? 0;
+        if ($picture > 0 && !wp_attachment_is_image($picture)) {
+            throw new \InvalidArgumentException("The media library has no picture {$picture}.");
+        }
         $id = ToolArguments::optionalInt($arguments, 'id');
         if ($id === null) {
-            $saved = wp_insert_term($name, ProductCategoryTaxonomy::NAME, $fields);
+            $saved = wp_insert_term(wp_slash($name), ProductCategoryTaxonomy::NAME, wp_slash($fields));
         } else {
             if (!get_term($id, ProductCategoryTaxonomy::NAME) instanceof \WP_Term) {
                 throw new \InvalidArgumentException("There is no category {$id}.");
             }
-            $saved = wp_update_term($id, ProductCategoryTaxonomy::NAME, ['name' => $name] + $fields);
+            $saved = wp_update_term($id, ProductCategoryTaxonomy::NAME, wp_slash(['name' => $name] + $fields));
         }
         if ($saved instanceof \WP_Error) {
             throw new \InvalidArgumentException($saved->get_error_message());

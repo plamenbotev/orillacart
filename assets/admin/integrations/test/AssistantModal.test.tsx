@@ -2,7 +2,8 @@ import type { MockedFunction } from 'vitest';
 import apiFetch from '@wordpress/api-fetch';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-import { AssistantModal } from '../AssistantModal';
+import toolAreas from '../../../../tests/Unit/Assistant/tool-areas.json';
+import { AREAS, AssistantModal } from '../AssistantModal';
 import type { ApiKey, AssistantCatalogue } from '../api';
 
 vi.mock( '@wordpress/api-fetch' );
@@ -183,5 +184,14 @@ describe( 'AssistantModal', () => {
 			method: 'DELETE',
 		} );
 		expect( screen.getByText( /List orders, until/ ) ).toBeTruthy();
+	} );
+
+	it( 'names every area of the shop’s tools for the owner', () => {
+		// The extensions' area goes by the add-on's own name.
+		const unnamed = new Set( Object.values( toolAreas ) );
+		unnamed.delete( 'Extensions' );
+		Object.keys( AREAS ).forEach( ( area ) => unnamed.delete( area ) );
+
+		expect( [ ...unnamed ] ).toEqual( [] );
 	} );
 } );

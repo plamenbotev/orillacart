@@ -12,6 +12,7 @@ use OrillaCart\Assistant\Infrastructure\Descriptions\ToldValues;
 use OrillaCart\Assistant\Infrastructure\Descriptions\Words;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
+use OrillaCart\Catalog\Infrastructure\WordPress\WordPressProductPosts;
 use OrillaCart\Storefront\Infrastructure\WordPress\WrittenBlocks;
 
 /**
@@ -103,7 +104,7 @@ final readonly class ProductPublishDescription implements CallDescription
     {
         $term = $field === 'parent' && \is_int($value) && $value > 0 ? get_term($value, ProductCategoryTaxonomy::NAME) : null;
 
-        return $term instanceof \WP_Term ? $term->name : $value;
+        return $term instanceof \WP_Term ? WordPressProductPosts::name($term) : $value;
     }
 
     /** Pictures by their address, which the owner can open. */

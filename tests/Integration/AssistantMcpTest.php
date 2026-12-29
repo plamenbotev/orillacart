@@ -21,6 +21,7 @@ use OrillaCart\Assistant\Infrastructure\WordPress\OnceClaims;
 use OrillaCart\Assistant\Infrastructure\WordPress\SignedRequestStates;
 use OrillaCart\Assistant\Infrastructure\WordPress\TransientCallApprovals;
 use OrillaCart\Audit\Application\ChangeLog;
+use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Extension\Assistant\AssistantTool;
 use OrillaCart\Extension\Assistant\ToolCall;
@@ -487,6 +488,11 @@ final class AssistantMcpTest extends RestTestCase
         self::assertSame(3, self::at($category, 'result', 'structuredContent', 'order'));
         $renamed = $this->mcp('tools/call', ['name' => 'save_category', 'arguments' => ['id' => $categoryId, 'name' => 'Standing lamps']]);
         self::assertSame(['Standing lamps', 'list'], [self::at($renamed, 'result', 'structuredContent', 'name'), self::at($renamed, 'result', 'structuredContent', 'layout')]);
+        $named = $this->mcp('tools/call', ['name' => 'save_category', 'arguments' => ['id' => $categoryId, 'name' => 'Tables & C:\\\\Chairs']]);
+        self::assertSame('Tables & C:\\\\Chairs', self::at($named, 'result', 'structuredContent', 'name'));
+        $wrong = $this->mcp('tools/call', ['name' => 'save_category', 'arguments' => ['name' => 'Zz no picture', 'thumbnail_id' => $productId]]);
+        self::assertTrue(self::at($wrong, 'result', 'isError'), 'a product is no picture');
+        self::assertNull(term_exists('Zz no picture', ProductCategoryTaxonomy::NAME), 'refused before it is made');
 
         // The shop's pages only: its terms, not a page of the site's own.
         $legal = get_option(OptionLegalSettingsRepository::OPTION);
