@@ -193,7 +193,9 @@ attributes give the [REST reference](rest-api.md) (`bin/rest-docs`) and the assi
   account's orders, moving an order to an account, test data) lives in Ordering.
 - **Erasure**: when a privacy request erases someone, Customers and Ordering call every `ErasesPersonalData`
   (in Shared) first: the modules below them (Audit, Jobs, Forms) forget their part there. Modules above them may
-  listen to `PersonErased`, `CustomerErased` and `OrderAnonymised` instead.
+  listen to `PersonErased`, `CustomerErased` and `OrderAnonymised` instead. What each keeps of a person it gives to
+  their export as a `PersonalDataSource`; `TablesWithPeopleTest` lists every table with a customer, an email or a
+  buyer, and what gives and forgets it.
 
 ## Work in the background
 

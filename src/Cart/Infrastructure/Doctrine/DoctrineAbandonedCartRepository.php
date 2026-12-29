@@ -135,9 +135,18 @@ final readonly class DoctrineAbandonedCartRepository implements AbandonedCartRep
         $this->loaded->reread(AbandonedCart::class);
     }
 
-    public function ofEmail(string $email): array
+    public function ofPerson(string $email, ?int $customerId): array
     {
-        return $this->entityManager->getRepository(AbandonedCart::class)->findBy(['email' => $email], ['abandonedAt' => 'ASC']);
+        /** @var list<AbandonedCart> */
+        return $this->entityManager->createQueryBuilder()
+            ->select('a')
+            ->from(AbandonedCart::class, 'a')
+            ->where('a.email = :email OR a.customerId = :customer')
+            ->orderBy('a.abandonedAt', 'ASC')
+            ->setParameter('email', $email)
+            ->setParameter('customer', $customerId)
+            ->getQuery()
+            ->getResult();
     }
 
     public function forgetEmail(string $email): int

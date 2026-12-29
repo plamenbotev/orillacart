@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\WordPress\Extensions;
 
-use OrillaCart\Customers\Application\PersonalDataSource;
+use OrillaCart\Customers\Application\AsksAddOns;
 use OrillaCart\Extension\Privacy\PersonalRecord;
 use OrillaCart\Ordering\Application\OrderService;
 
 /** What add-ons keep of a person, in the shop's export of their data (design 84, PLAN 1303). */
-final readonly class AddOnPersonalData implements PersonalDataSource
+final readonly class AddOnPersonalData implements AsksAddOns
 {
     /** More orders than a person has. */
     private const int MOST_ORDERS = 100_000;

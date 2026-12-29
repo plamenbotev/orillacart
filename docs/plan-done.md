@@ -2042,3 +2042,4 @@ sent from a frame stay put off (1290).
 | ✅ | 1497 | P2 | With a courier that finds its offices by city, the pickup points differ between checkout, the order screen and the check of the order. The city goes along everywhere |  |
 | ✅ | 1499 | P2 | Tracking stops for newer parcels once 1000 older ones never report anything new: one asked about without news goes to the end of the line |  |
 | ✅ | 1498 | P2 | The delivery page, a product's delivery date and the setup check promise what checkout does not give: rates to one state read as the whole country, and couriers that are switched off count |  |
+| ✅ | 1496 | P2 | A customer's data file leaves out store credit, linked assistants, invoices, groups and parts of their orders; the manager can read "nothing found" after something was erased; and nothing tells who adds a table with personal data that it needs both |  |

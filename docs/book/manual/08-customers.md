@@ -104,8 +104,9 @@ also while it was off, so nobody who left is mailed by it.
 People have a right to know what you hold about them and, within what the law lets you, to have it removed.
 The shop takes part in the tools WordPress already has:
 
-- **Tools › Export Personal Data** gives out a person's orders and addresses, with the rest of what the site
-  holds about them.
+- **Tools › Export Personal Data** gives out a person's orders, invoices, addresses, store credit, groups and
+  linked assistants, with the rest of what the site holds about them. Notes your staff wrote on an order for
+  themselves are not in it.
 - **Tools › Erase Personal Data** anonymises their orders and forgets the rest.
 
 Both also ask the plugins and extensions that keep something of people. For an erasure they go first, and the shop erases

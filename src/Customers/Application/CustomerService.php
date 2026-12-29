@@ -101,6 +101,12 @@ final readonly class CustomerService
         });
     }
 
+    /** @return list<string> the names of the groups the customer is in, for their export */
+    public function groupsOf(int $id): array
+    {
+        return array_map(fn(int $groupId): string => $this->groups->find($groupId)?->name() ?? "#{$groupId}", $this->groups->groupIdsOf($id));
+    }
+
     /** An account the email asked for and has not confirmed: the names given, for the person's export. */
     public function pendingAccount(string $email): ?string
     {

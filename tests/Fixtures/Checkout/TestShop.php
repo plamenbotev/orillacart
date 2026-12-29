@@ -710,7 +710,7 @@ final class TestShop
         $this->events->addListener(CustomerDeleted::class, $forgetCarts(...));
         $this->events->addListener(CustomerErased::class, $forgetCarts->erased(...));
         $this->events->addListener(PersonErased::class, $forgetCarts->personErased(...));
-        $this->personalData = new PersonalData($this->orderCustomers, $this->customers, $this->customerNotes, $this->newsletter, $this->accounts, $this->catalog, $this->erasers, $this->transactions, $this->events, sources: new TaggedPersonalDataSources([new AbandonedCartPersonalData($this->abandonedCartRecords), new GiftCardPersonalData($this->giftCardRecords)]));
+        $this->personalData = new PersonalData($this->orderCustomers, $this->customers, $this->customerNotes, $this->newsletter, $this->accounts, $this->catalog, $this->erasers, $this->transactions, $this->events, sources: new TaggedPersonalDataSources([new AbandonedCartPersonalData($this->abandonedCartRecords, $this->cartRecords), new GiftCardPersonalData($this->giftCardRecords)]));
         $this->customerGroups = new CustomerGroups($this->customerGroupRecords, $this->accounts, $this->transactions);
         $this->shippingQuotes = $shippingQuotes = new ShippingQuotes($carrierRecords, $classRecords, $shippingMethodList, $settings, $this->rateCache, $this->logger, $this->shippingTexts);
         $this->couponRecords = new InMemoryCouponRepository($this->transactions);

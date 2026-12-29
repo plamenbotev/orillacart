@@ -9,8 +9,11 @@ use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Checkout\Application\Dto\PlacedOrderView;
 use OrillaCart\Checkout\Application\Dto\PlaceOrder;
+use OrillaCart\Customers\Application\Dto\SaveCustomerGroup;
+use OrillaCart\Customers\Application\Dto\SetCustomerGroups;
 use OrillaCart\Customers\Application\PersonalData;
 use OrillaCart\Geography\Application\Dto\AddressData;
+use OrillaCart\GiftCards\Application\Dto\AdjustBalance;
 use OrillaCart\GiftCards\Application\Dto\IssueGiftCard;
 use OrillaCart\Ordering\Application\Dto\AddOrderNote;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
@@ -42,10 +45,38 @@ final class PersonalDataTest extends TestCase
 
         self::assertTrue($export['done']);
         $saved = $this->shop->customers->customer($ada)->addresses[0]->id;
-        self::assertSame(['orillacart-account-address-' . $saved, 'orillacart-order-' . $ordered->number, 'orillacart-order-' . $asGuest->number], array_column($export['items'], 'id'), 'the account, then the orders by account and by email, oldest first');
+        self::assertSame(['orillacart-account-address-' . $saved, 'orillacart-order-' . $ordered->number, 'orillacart-order-' . $asGuest->number], array_values(array_filter(array_column($export['items'], 'id'), static fn(string $id): bool => $id !== 'orillacart-account-cart')), 'the account, then the orders by account and by email, oldest first');
         self::assertSame('Ada Lovelace, 1 Vitosha Blvd, Sofia, 1000, BG, +359 2 000 0000', $export['items'][0]['data'][0]['value']);
-        $order = array_column($export['items'][1]['data'], 'value', 'name');
+        $order = array_column(array_column($export['items'], 'data', 'id')['orillacart-order-' . $ordered->number], 'value', 'name');
         self::assertSame(['#' . $ordered->number, 'ada@example.com', '1 × E-book'], [$order['Order'], $order['Email'], $order['Items']]);
+    }
+
+    public function testTheExportHasTheirStoreCreditGroupsCartAndWhatTheShopWroteToThem(): void
+    {
+        $ada = $this->shop->accounts->add('ada@example.com', 'Ada');
+        $ordered = $this->place(new CartOwner(null, $ada));
+        $this->shop->orders->addNote($ordered->number, new AddOrderNote('Your parcel is on its way.', true), 1);
+        $this->shop->orders->addNote($ordered->number, new AddOrderNote('Pays late.'), 1);
+        $this->shop->giftCards->adjustStoreCredit($ada, new AdjustBalance('40', 'A gift'), 1);
+        $this->shop->customerGroups->setGroupsOf($ada, new SetCustomerGroups([$this->shop->customerGroups->create(new SaveCustomerGroup('Wholesale'))->id]));
+        $this->shop->cartAdding->add(new CartOwner(null, $ada), new AddToCart(20));
+
+        $items = array_column($this->shop->personalData->export('ada@example.com', 1)['items'], 'data', 'id');
+
+        self::assertSame('40 EUR', $items['orillacart-account-store-credit'][0]['value'] ?? null);
+        self::assertSame('Wholesale', $items['orillacart-account-groups'][0]['value'] ?? null);
+        self::assertSame('1', $items['orillacart-account-cart'][0]['value'] ?? null);
+        $order = $items['orillacart-order-' . $ordered->number] ?? [];
+        self::assertContains(['name' => 'The shop\'s note to you', 'value' => 'Your parcel is on its way.'], $order);
+        self::assertNotContains('Pays late.', array_column($order, 'value'), 'the staff\'s own');
+    }
+
+    public function testAPersonTheShopHoldsOnlyAGiftCardForIsSaidToBeErasedOnce(): void
+    {
+        $this->shop->giftCards->issue(new IssueGiftCard('25', recipientEmail: 'eve@example.com', recipientName: 'Eve'), 1);
+
+        self::assertTrue($this->shop->personalData->erase('eve@example.com', 1)['removed']);
+        self::assertFalse($this->shop->personalData->erase('eve@example.com', 1)['removed'], 'nothing is left to erase');
     }
 
     public function testTheWishlistIsExportedByProductName(): void

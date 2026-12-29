@@ -51,7 +51,10 @@ final readonly class PersonalData
             if ($subscription !== null) {
                 $items[] = ['group' => 'orillacart-newsletter', 'label' => 'Newsletter', 'id' => 'orillacart-newsletter', 'data' => array_values(array_filter([
                     ['name' => 'Signed up', 'value' => $subscription->subscribedAt],
+                    ['name' => 'Signed up at', 'value' => $subscription->source],
                     ['name' => 'Agreed to', 'value' => $subscription->consent],
+                    $subscription->name === '' ? null : ['name' => 'Name', 'value' => $subscription->name],
+                    $subscription->confirmedAt === null ? null : ['name' => 'Confirmed', 'value' => $subscription->confirmedAt],
                     $subscription->unsubscribedAt === null ? null : ['name' => 'Unsubscribed', 'value' => $subscription->unsubscribedAt],
                 ]))];
             }
@@ -62,6 +65,10 @@ final readonly class PersonalData
             }
             foreach ($id === null ? [] : $this->notes->of($id) as $note) {
                 $items[] = ['group' => 'orillacart-account', 'label' => 'Shop account', 'id' => 'orillacart-account-note-' . $note->id, 'data' => [['name' => 'The shop\'s note', 'value' => $note->text]]];
+            }
+            $groups = $id === null ? [] : $this->customers->groupsOf($id);
+            if ($groups !== []) {
+                $items[] = ['group' => 'orillacart-account', 'label' => 'Shop account', 'id' => 'orillacart-account-groups', 'data' => [['name' => 'Customer groups', 'value' => implode(', ', $groups)]]];
             }
             $pending = $this->customers->pendingAccount($email);
             if ($pending !== null) {
@@ -84,6 +91,7 @@ final readonly class PersonalData
         return $this->transactions->run(function () use ($email, $page): array {
             $customerId = $this->customers->customerIdOf($email);
             $removed = false;
+            $held = $page === 1 ? $this->sources?->ofShop($email, $customerId) : null;
             if ($page === 1) {
                 $account = $this->customers->erase($email);
                 $removed = $this->newsletter->erase($email) || $account;
@@ -93,6 +101,8 @@ final readonly class PersonalData
                 $this->events?->dispatch(new PersonErased($email));
             }
             $orders = $this->orders->erasePage($email, $customerId, self::PER_PAGE);
+            // What an area held and gives no more was erased: a gift card made out to them, a request to hear of stock.
+            $removed = $removed || ($page === 1 && $held !== $this->sources?->ofShop($email, $customerId));
 
             return [
                 'removed' => $removed || $orders > 0,

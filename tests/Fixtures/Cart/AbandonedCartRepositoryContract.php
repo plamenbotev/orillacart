@@ -99,9 +99,9 @@ abstract class AbandonedCartRepositoryContract extends TestCase
         $cart->atCheckout('ZZCT.ADA@example.com', true, null, self::at('1990-01-01'));
         $this->save($cart);
 
-        self::assertSame([$earlier->id(), $later->id()], self::ids($abandoned->ofEmail('zzct.ada@example.com')), 'letter case aside, the earliest first');
+        self::assertSame([$earlier->id(), $later->id()], self::ids($abandoned->ofPerson('zzct.ada@example.com', null)), 'letter case aside, the earliest first');
         self::assertSame(3, $this->inTransaction(static fn(): int => $abandoned->forgetEmail('zzct.ada@EXAMPLE.com')), 'two left, and a cart that kept it');
-        self::assertSame([], $abandoned->ofEmail('zzct.ada@example.com'));
+        self::assertSame([], $abandoned->ofPerson('zzct.ada@example.com', null));
         $cart = $this->carts()->findByToken('zzct-left-7');
         self::assertNull($cart?->contactEmail());
         self::assertFalse((bool) $cart?->remind(), 'nobody to remind');

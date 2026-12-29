@@ -202,6 +202,9 @@ Money, personal data and other people's code pass through this plugin.
   compiler writes plain data and the `Engine` makes it into objects of known operations (`Scripting\Application\Nodes`);
   a new operation is a node there, never generated code. No `eval`, no include of a file the plugin wrote, no call
   of a callable made from a value (a PHPStan rule). New template functions need the sandbox policy.
+- What is kept of a person is given to their export (`PersonalDataSource`) and goes with their erasure
+  (`ErasesPersonalData`, or a listener of `PersonErased`). `TablesWithPeopleTest` fails for a new column that names a
+  customer, an email or a buyer and says neither; it cannot see free text, so think of notes and answers yourself.
 - Secrets are sealed (`Shared\Security\Secrets`) and never logged; outbound requests go through
   `Shared\WordPress\OutboundRequests`.
 - A PHP file the release ships does nothing when a browser opens it: it only declares, returns literals, or starts

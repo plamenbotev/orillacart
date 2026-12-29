@@ -487,7 +487,8 @@ final class OrdersAndCustomersRestTest extends RestTestCase
         $exported = $export('ada@example.com', 1);
         self::assertIsArray($exported);
         self::assertTrue($exported['done'] ?? null);
-        self::assertSame(["orillacart-gift-card-{$card}", "orillacart-order-{$first['number']}", "orillacart-order-{$second['number']}"], array_column($this->rows($exported['data'] ?? null), 'item_id'), 'the gift card made out to her too');
+        self::assertSame(["orillacart-gift-card-{$card}", "orillacart-order-{$first['number']}", "orillacart-order-{$second['number']}"], array_values(array_filter($ids = array_column($this->rows($exported['data'] ?? null), 'item_id'), static fn(mixed $id): bool => \is_string($id) && preg_match('/^orillacart-(gift-card|order)-/', $id) === 1)), 'the gift card made out to her too');
+        self::assertCount(1, array_filter($ids, static fn(mixed $id): bool => \is_string($id) && str_starts_with($id, 'orillacart-invoice-')), 'and the invoice of the paid order');
 
         $erase = $this->privacyCallback('wp_privacy_personal_data_erasers');
         $erased = $erase('ada@example.com', 1);

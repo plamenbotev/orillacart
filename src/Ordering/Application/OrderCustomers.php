@@ -125,6 +125,21 @@ final readonly class OrderCustomers implements CustomerOrders
         if ($order->vatNumber !== null) {
             $data[] = ['name' => 'VAT number', 'value' => $order->vatNumber];
         }
+        if ($order->pickupPoint !== null) {
+            $data[] = ['name' => 'Pickup point', 'value' => $order->pickupPoint];
+        }
+        if ($order->buyerReference !== null) {
+            $data[] = ['name' => 'Your reference', 'value' => $order->buyerReference];
+        }
+        if ($order->taxExemption !== null) {
+            $data[] = ['name' => 'Tax exemption', 'value' => trim("{$order->taxExemption['reason']} {$order->taxExemption['certificate']}")];
+        }
+        // Those written for the customer: what the staff note for themselves is the shop's own.
+        foreach ($order->notes as $note) {
+            if ($note->forCustomer) {
+                $data[] = ['name' => 'The shop\'s note to you', 'value' => $note->text];
+            }
+        }
         if ($order->note !== '') {
             $data[] = ['name' => 'Note', 'value' => $order->note];
         }

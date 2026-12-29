@@ -7,7 +7,7 @@ namespace OrillaCart\GiftCards\Application;
 use OrillaCart\Customers\Application\PersonalDataSource;
 use OrillaCart\GiftCards\Domain\GiftCardRepository;
 
-/** The gift cards made out to a person: who for, the message, and what is left on them. */
+/** The gift cards made out to a person: who for, the message, and what is left on them; and their store credit. */
 final readonly class GiftCardPersonalData implements PersonalDataSource
 {
     public function __construct(private GiftCardRepository $cards) {}
@@ -22,6 +22,11 @@ final readonly class GiftCardPersonalData implements PersonalDataSource
                 $card->message() === '' ? null : ['name' => 'Message', 'value' => $card->message()],
                 ['name' => 'Left', 'value' => $card->balance() . ' ' . $card->currency()],
             ]))];
+        }
+
+        $credit = $customerId === null ? null : $this->cards->storeCreditOf($customerId);
+        if ($credit !== null) {
+            $items[] = ['group' => 'orillacart-account', 'label' => 'Shop account', 'id' => 'orillacart-account-store-credit', 'data' => [['name' => 'Store credit', 'value' => $credit->balance() . ' ' . $credit->currency()]]];
         }
 
         return $items;

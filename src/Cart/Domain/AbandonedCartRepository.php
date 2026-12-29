@@ -48,8 +48,8 @@ interface AbandonedCartRepository
      */
     public function latest(\DateTimeImmutable $from, \DateTimeImmutable $until, string $currency, int $limit): array;
 
-    /** @return list<AbandonedCart> the carts left with this email, for its owner's export */
-    public function ofEmail(string $email): array;
+    /** @return list<AbandonedCart> the carts left with this email or by this account, for the person's export */
+    public function ofPerson(string $email, ?int $customerId): array;
 
     /** Forgets an email: in what was left, and in the carts that keep it. */
     public function forgetEmail(string $email): int;
