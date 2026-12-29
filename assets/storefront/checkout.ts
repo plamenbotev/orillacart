@@ -82,12 +82,6 @@ export function bindCheckout( form: HTMLFormElement ): void {
 			showShipping();
 		}
 		if (
-			target instanceof HTMLInputElement &&
-			target.name === 'downloads_now'
-		) {
-			form.dataset.orillacartDownloadsNow = String( target.checked );
-		}
-		if (
 			( target instanceof HTMLInputElement ||
 				target instanceof HTMLSelectElement ) &&
 			target.name in CHOSEN
@@ -488,12 +482,22 @@ async function refreshSummary( form: HTMLFormElement ): Promise< void > {
 	// Read before the summary is drawn anew, to say only what the new one refuses.
 	// eslint-disable-next-line @wordpress/no-unused-vars-before-return -- a page reloaded needs it not
 	const refusedBefore = refusals( form );
+	// Keep the box itself so a change while the new totals are on their way counts too.
+	const downloadsBox = () =>
+		form.querySelector< HTMLInputElement >( '[name="downloads_now"]' );
+	const previousBox = downloadsBox();
 	partsDrawnAnew( form ).forEach( ( part ) =>
 		part.setAttribute( 'aria-busy', 'true' )
 	);
 	try {
 		const missing = await reloadRegions( [ 'checkout' ], url.toString() );
-		if ( missing.length > 0 ) {
+		if ( missing.length === 0 ) {
+			// Once the question leaves checkout, the next download needs a fresh answer.
+			const box = downloadsBox();
+			if ( box ) {
+				box.checked = previousBox?.checked ?? false;
+			}
+		} else {
 			// The page renders the checkout no more (the cart emptied, an item no longer sold): it is loaded
 			// anew, and says why, rather than leave totals that no longer hold.
 			reloadPage();
@@ -532,13 +536,6 @@ async function refreshSummary( form: HTMLFormElement ): Promise< void > {
 		saying !== '' && ( said?.textContent ?? '' ).indexOf( saying ) !== 0;
 	if ( said && ( totalChanged || refused.length > 0 ) ) {
 		said.textContent = [ saying, ...refused ].filter( Boolean ).join( ' ' );
-	}
-	// The box about downloads is beside the order button, drawn anew with it: what the customer ticked stays.
-	const downloads = form.querySelector< HTMLInputElement >(
-		'[name="downloads_now"]'
-	);
-	if ( downloads ) {
-		downloads.checked = form.dataset.orillacartDownloadsNow === 'true';
 	}
 	// A choice made while this refresh was on its way stands, where the new summary still offers it.
 	for ( const name of Object.keys( CHOSEN ) as ( keyof typeof CHOSEN )[] ) {

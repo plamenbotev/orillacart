@@ -461,14 +461,51 @@ describe( 'placing the order', () => {
 		);
 	} );
 
+	const withDownload = ( total: string ) =>
+		page( total ).replace(
+			'<button type="submit"',
+			'<p class="orillacart-field"><input type="checkbox" name="downloads_now" value="1" data-orillacart-field="downloads_now"></p>$&'
+		);
+
+	it( 'asks again after the last download leaves the cart and another is added', async () => {
+		let answer: Answer = { status: 200, text: withDownload( '48.00' ) };
+		serve( { page: async () => answer } );
+		const form = open();
+		const box = () =>
+			form.querySelector< HTMLInputElement >( '[name="downloads_now"]' );
+
+		changedByAnAddOn();
+		await settle();
+		box()?.click();
+		expect( box()?.checked ).toBe( true );
+
+		answer = { status: 503 };
+		changedByAnAddOn();
+		await settle();
+		expect( box()?.checked ).toBe( true );
+
+		answer = { status: 200, text: page( '40.00' ) };
+		changedByAnAddOn();
+		await settle();
+		expect( box() ).toBeNull();
+
+		answer = { status: 200, text: withDownload( '52.00' ) };
+		changedByAnAddOn();
+		await settle();
+		expect( box()?.checked ).toBe( false );
+		form.requestSubmit();
+		await settle();
+		expect( orders() ).toHaveLength( 1 );
+		expect( orders()[ 0 ]?.body ).not.toHaveProperty( 'downloads_now' );
+	} );
+
 	it( 'keeps the tick about downloads when the totals are drawn anew, and says its refusal beside it', async () => {
-		const box =
-			'<p class="orillacart-field"><input type="checkbox" name="downloads_now" value="1" data-orillacart-field="downloads_now"></p>';
-		const drawn = ( total: string ) =>
-			page( total ).replace( '<button type="submit"', `${ box }$&` );
 		serve( {
 			page: () =>
-				Promise.resolve( { status: 200, text: drawn( '41.00' ) } ),
+				Promise.resolve( {
+					status: 200,
+					text: withDownload( '41.00' ),
+				} ),
 			checkout: () =>
 				Promise.resolve( {
 					status: 422,
@@ -478,7 +515,7 @@ describe( 'placing the order', () => {
 					},
 				} ),
 		} );
-		document.body.innerHTML = drawn( '40.00' );
+		document.body.innerHTML = withDownload( '40.00' );
 		const form = document.querySelector( 'form' ) as HTMLFormElement;
 		bindCheckout( form );
 		const ticked = () =>
@@ -494,6 +531,9 @@ describe( 'placing the order', () => {
 		expect( ticked().checked ).toBe( true );
 
 		ticked().click();
+		changedByAnAddOn();
+		await settle();
+		expect( ticked().checked ).toBe( false );
 		form.requestSubmit();
 		await settle();
 		expect( ticked().parentElement?.textContent ).toContain(
