@@ -9,7 +9,8 @@ use OrillaCart\Ordering\Domain\Event\OrderAnonymised;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 
 /**
- * A coupon use keeps the order and the amount, not the email of a customer erased from it.
+ * A coupon use keeps the order, the amount and the account's number, not the email of a customer erased from it: where
+ * the account stays, a coupon for one use a customer stays used. The privacy text says so (PrivacyTools).
  */
 final readonly class ForgetErasedCustomers
 {
