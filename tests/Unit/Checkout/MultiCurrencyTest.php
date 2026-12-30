@@ -14,6 +14,7 @@ use OrillaCart\Checkout\Application\Dto\PlaceOrder;
 use OrillaCart\Coupons\Application\Dto\SaveCoupon;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Ordering\Application\Dto\RefundLine;
+use OrillaCart\Ordering\Application\OrderSummaries;
 use OrillaCart\Payment\Application\Dto\MakeRefund;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Settings\Application\Dto\CurrencySettingsView;
@@ -69,6 +70,9 @@ final class MultiCurrencyTest extends TestCase
         $placed = $this->shop->placement->placeOrder($this->cart(2), $this->order());
         $order = $this->shop->orders->order($placed->number);
         self::assertSame(['EUR', '1.1'], [$order->shopCurrency, $order->exchangeRate]);
+        $summary = OrderSummaries::summary($order);
+        self::assertSame(['USD', 'EUR', '1.1', $order->locale], [$summary->currency, $summary->shopCurrency, $summary->exchangeRate, $summary->language], 'an add-on can add it up with the others');
+        self::assertNotNull($summary->language);
 
         $this->shop->orderPayments->markPaidByShop($order->number, '', 7);
         $invoice = $this->shop->invoices->ofOrder($order->number)[0]->number;
@@ -107,6 +111,7 @@ final class MultiCurrencyTest extends TestCase
         $placed = $this->shop->placement->placeOrder($this->cart(1), $this->order());
         $order = $this->shop->orders->order($placed->number);
         self::assertSame([null, null], [$order->shopCurrency, $order->exchangeRate]);
+        self::assertSame([null, null], [OrderSummaries::summary($order)->shopCurrency, OrderSummaries::summary($order)->exchangeRate]);
         $this->shop->orderPayments->markPaidByShop($order->number, '', 7);
         self::assertNull($this->shop->invoices->issued($this->shop->invoices->ofOrder($order->number)[0]->number)->inShopCurrency);
     }

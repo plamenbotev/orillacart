@@ -241,6 +241,9 @@ final class Values
             'total' => Money::of($order->total),
             'refunded' => Money::of($order->refunded),
             'currency' => $order->currency,
+            'shop_currency' => $order->shopCurrency,
+            'exchange_rate' => $order->exchangeRate,
+            'language' => $order->language,
             'payment' => $order->payment,
             'transaction_id' => $order->transactionId,
             'shipping' => $order->shipping,
@@ -269,6 +272,8 @@ final class Values
             'variations' => array_map(self::variation(...), $product->variations),
             'published' => $product->published,
             'attributes' => array_map(self::attribute(...), $product->attributes),
+            'category_ids' => $product->categoryIds,
+            'brand_ids' => $product->brandIds,
         ];
     }
 

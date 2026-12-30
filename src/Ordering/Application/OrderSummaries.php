@@ -138,6 +138,9 @@ final readonly class OrderSummaries implements Orders
             $order->test,
             $order->shippingOption,
             $order->source,
+            $order->locale,
+            $order->shopCurrency,
+            $order->exchangeRate,
         );
     }
 }

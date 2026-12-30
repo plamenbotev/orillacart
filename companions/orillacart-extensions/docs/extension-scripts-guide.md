@@ -802,8 +802,10 @@ order_filter "needs_invoice" {
 paid_at, email, customer_id, source, billing{first_name, last_name, street, city, postcode, country, state, phone},
 shipping_address (the same or null), lines[{product_id, variation_id, sku, name, quantity, unit_price, total,
 tax, personalisation, type, add_on_type, adjustments[{kind, source, label, amount, scope, reason}]}], subtotal,
-discount, shipping_total, tax, total, refunded, currency, payment, transaction_id, shipping, shipping_option,
-note, fields, fees. `shipping` is the option's name as the customer read it; `shipping_option` its id
+discount, shipping_total, tax, total, refunded, currency, shop_currency, exchange_rate, language, payment, transaction_id,
+shipping, shipping_option, note, fields, fees. `language` is the one it was placed in, such as `de_DE`. `shop_currency` and
+`exchange_rate` are null for an order in the shop's own currency; for another, one unit of the shop's made `exchange_rate`
+of the order's, so `total / num(exchange_rate)` is what it was worth to the shop. `shipping` is the option's name as the customer read it; `shipping_option` its id
 (`rate:4`, `carrier:12:express`, `pickup:12:3`), as `order_fee`'s query and `shop.orders.create` name it; both null when
 nothing ships. A line's `adjustments` are the changes to its price after its unit price, as the order keeps them: `kind` is
 `coupon`, `automatic`, `manual`, `add_on` or `adjuster`; `source` the coupon's code, the extension's or
@@ -1880,8 +1882,9 @@ also when it was encoded (in an address, as base64 in an `Authorization: Basic` 
 **The product map**: id, name, type, sku, price (money, today's, before tax; a variable product's lowest),
 regular_price (money while a sale runs, else null), for_sale, available (null when stock does not limit it),
 on_backorder, variations[{id, label, sku, price, regular_price, for_sale, available}], published (whether shoppers
-see it), attributes[{id, name, required, options[{id, name}]}] (every attribute it offers, its sets' too). A
-product's translation reads as its original.
+see it), attributes[{id, name, required, options[{id, name}]}] (every attribute it offers, its sets' too), category_ids and
+brand_ids (those it is in, with every one above them, so a test for a category
+holds for the ones below it). A product's translation reads as its original.
 
 **What the maps take.** A map given to a function of the shop holds the keys the function names: one it does
 not know (`statuses` for `status`, `qty` for `quantity`) is an error that says so, not a key left unread. A yes or

@@ -648,7 +648,9 @@ order as the shop does by hand.
 `$registry->orders()->find($number)` gives an `OrderSummary`: number, status, dates, email, customer,
 addresses, lines, totals, refunds, currency, payment, shipping, the customer's note and the field answers, and
 from API 35 `source`: where it came from when not from the shop's own pages, such as `agent:assistant.example`
-for an order a shopper's AI agent prepared. Each
+for an order a shopper's AI agent prepared. From API 59 it has the `language` it was placed in and, when it was priced
+in another currency than the shop's, `shopCurrency` and `exchangeRate` (its amounts divided by the rate are in the shop's
+currency); a `ProductSummary` has `categoryIds` and `brandIds`, each with every one above it. Each
 `OrderLine` has, from API 7, `personalisation`: the answers to the shop's product forms (an engraving, a file by
 its name), each with its label and what it added to an item, and from API 21 `adjustments`: the changes to its
 price after its unit price as the order keeps them (kind, source, label, amount, scope, reason), so an adjuster

@@ -66,6 +66,7 @@ What a product holds:
 | `published` | whether shoppers see it |
 | `variations` | a list: `id`, `label`, `sku`, `price`, `for_sale`, `available` |
 | `attributes` | what it offers to choose: `name`, `required`, `options` |
+| `category_ids`, `brand_ids` | the categories and brands it is in, with those above them |
 
 ## One order, one customer
 
@@ -78,6 +79,7 @@ What a product holds:
 | `billing`, `shipping_address` | addresses: `first_name`, `last_name`, `street`, `city`, `postcode`, `country`, `phone` |
 | `lines` | a list: `product_id`, `sku`, `name`, `quantity`, `unit_price`, `total` |
 | `subtotal`, `discount`, `shipping_total`, `tax`, `total` | the amounts, as money |
+| `currency`, `language` | what it was priced in, and the language it was placed in, such as `de_DE` |
 | `shipping`, `payment` | how it ships and how it was paid, as the customer read them |
 | `fields` | the answers to checkout's questions (Lesson 8), and your own fields (Lesson 11) |
 | `test` | `true` for a test order |

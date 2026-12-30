@@ -1,4 +1,4 @@
-version 58
+version 59
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -281,6 +281,8 @@ OrillaCart\Extension\Catalog\ProductLanguages::shown(int $productId, ?string $lo
 OrillaCart\Extension\Catalog\ProductSummary is final readonly class
 OrillaCart\Extension\Catalog\ProductSummary::$attributes: array readonly
 OrillaCart\Extension\Catalog\ProductSummary::$available: ?int readonly
+OrillaCart\Extension\Catalog\ProductSummary::$brandIds: array readonly
+OrillaCart\Extension\Catalog\ProductSummary::$categoryIds: array readonly
 OrillaCart\Extension\Catalog\ProductSummary::$forSale: bool readonly
 OrillaCart\Extension\Catalog\ProductSummary::$id: int readonly
 OrillaCart\Extension\Catalog\ProductSummary::$name: string readonly
@@ -291,7 +293,7 @@ OrillaCart\Extension\Catalog\ProductSummary::$regularPrice: ?string readonly
 OrillaCart\Extension\Catalog\ProductSummary::$sku: ?string readonly
 OrillaCart\Extension\Catalog\ProductSummary::$type: string readonly
 OrillaCart\Extension\Catalog\ProductSummary::$variations: array readonly
-OrillaCart\Extension\Catalog\ProductSummary::__construct(int $id, string $name, string $type, ?string $sku, string $price, ?string $regularPrice, bool $forSale, ?int $available, bool $onBackorder, array $variations = optional, ?bool $published = optional, array $attributes = optional): mixed
+OrillaCart\Extension\Catalog\ProductSummary::__construct(int $id, string $name, string $type, ?string $sku, string $price, ?string $regularPrice, bool $forSale, ?int $available, bool $onBackorder, array $variations = optional, ?bool $published = optional, array $attributes = optional, array $categoryIds = optional, array $brandIds = optional): mixed
 OrillaCart\Extension\Catalog\ProductVariationSummary is final readonly class
 OrillaCart\Extension\Catalog\ProductVariationSummary::$available: ?int readonly
 OrillaCart\Extension\Catalog\ProductVariationSummary::$forSale: bool readonly
@@ -828,8 +830,10 @@ OrillaCart\Extension\Order\OrderSummary::$currency: string readonly
 OrillaCart\Extension\Order\OrderSummary::$customerId: ?int readonly
 OrillaCart\Extension\Order\OrderSummary::$discount: string readonly
 OrillaCart\Extension\Order\OrderSummary::$email: string readonly
+OrillaCart\Extension\Order\OrderSummary::$exchangeRate: ?string readonly
 OrillaCart\Extension\Order\OrderSummary::$fees: array readonly
 OrillaCart\Extension\Order\OrderSummary::$fields: array readonly
+OrillaCart\Extension\Order\OrderSummary::$language: ?string readonly
 OrillaCart\Extension\Order\OrderSummary::$lines: array readonly
 OrillaCart\Extension\Order\OrderSummary::$note: string readonly
 OrillaCart\Extension\Order\OrderSummary::$number: int readonly
@@ -841,6 +845,7 @@ OrillaCart\Extension\Order\OrderSummary::$shipping: ?string readonly
 OrillaCart\Extension\Order\OrderSummary::$shippingAddress: ?OrillaCart\Extension\Order\OrderAddress readonly
 OrillaCart\Extension\Order\OrderSummary::$shippingOption: ?string readonly
 OrillaCart\Extension\Order\OrderSummary::$shippingTotal: string readonly
+OrillaCart\Extension\Order\OrderSummary::$shopCurrency: ?string readonly
 OrillaCart\Extension\Order\OrderSummary::$source: ?string readonly
 OrillaCart\Extension\Order\OrderSummary::$status: string readonly
 OrillaCart\Extension\Order\OrderSummary::$subtotal: string readonly
@@ -848,7 +853,7 @@ OrillaCart\Extension\Order\OrderSummary::$tax: string readonly
 OrillaCart\Extension\Order\OrderSummary::$test: bool readonly
 OrillaCart\Extension\Order\OrderSummary::$total: string readonly
 OrillaCart\Extension\Order\OrderSummary::$transactionId: ?string readonly
-OrillaCart\Extension\Order\OrderSummary::__construct(int $number, string $status, DateTimeImmutable $placedAt, ?DateTimeImmutable $paidAt, string $email, ?int $customerId, OrillaCart\Extension\Order\OrderAddress $billing, ?OrillaCart\Extension\Order\OrderAddress $shippingAddress, array $lines, string $subtotal, string $discount, string $shippingTotal, string $tax, string $total, string $refunded, string $currency, ?string $payment, ?string $transactionId, ?string $shipping, string $note, array $fields, array $fees = optional, bool $test = optional, ?string $shippingOption = optional, ?string $source = optional): mixed
+OrillaCart\Extension\Order\OrderSummary::__construct(int $number, string $status, DateTimeImmutable $placedAt, ?DateTimeImmutable $paidAt, string $email, ?int $customerId, OrillaCart\Extension\Order\OrderAddress $billing, ?OrillaCart\Extension\Order\OrderAddress $shippingAddress, array $lines, string $subtotal, string $discount, string $shippingTotal, string $tax, string $total, string $refunded, string $currency, ?string $payment, ?string $transactionId, ?string $shipping, string $note, array $fields, array $fees = optional, bool $test = optional, ?string $shippingOption = optional, ?string $source = optional, ?string $language = optional, ?string $shopCurrency = optional, ?string $exchangeRate = optional): mixed
 OrillaCart\Extension\Order\Orders is interface
 OrillaCart\Extension\Order\Orders::find(int $number): ?OrillaCart\Extension\Order\OrderSummary
 OrillaCart\Extension\Order\Orders::isMarked(int $number, string $filterId): bool

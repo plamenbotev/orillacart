@@ -131,6 +131,8 @@ final class Version
      * 57: the tax inside a payment's amount in the customer's words, for the provider's page (Payment\PaymentSession::$includedTax).
      * 58: a customer sent to a provider by a form posted from their browser (Payment\PaymentStart::post), and a provider
      *     that takes a notification for received only with an answer of its own (Payment\AnswersNotifications).
+     * 59: the language an order was placed in and what it was worth in the shop's currency (Order\OrderSummary), and the
+     *     categories and brands a product is in (Catalog\ProductSummary).
      */
-    public const int CURRENT = 58;
+    public const int CURRENT = 59;
 }

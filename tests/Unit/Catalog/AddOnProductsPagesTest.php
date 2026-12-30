@@ -35,6 +35,18 @@ final class AddOnProductsPagesTest extends TestCase
         self::assertFalse($products->found(words: 'Mug', limit: 25, page: 1)->more, 'a page that holds them all has none after it');
     }
 
+    public function testAProductSaysItsCategoriesWithThoseAboveThemAndItsBrands(): void
+    {
+        $shop = new TestShop();
+        $shop->content->add(1, 'Desk lamp');
+        $shop->products->save(1, new SaveProduct('5'));
+        $shop->content->terms[1] = ['categories' => [32], 'brands' => [7]];
+        $shop->content->parents = [32 => 30];
+        $products = new AddOnProducts($shop->productRecords, $shop->productTranslations, $shop->catalog, $shop->content, $shop->products, $shop->transactions);
+
+        self::assertSame([[32, 30], [7]], [$products->find(1)?->categoryIds, $products->find(1)?->brandIds]);
+    }
+
     public function testAShopInThreeLanguagesGivesEveryProductOnce(): void
     {
         $shop = new TestShop();

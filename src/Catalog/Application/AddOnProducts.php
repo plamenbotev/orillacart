@@ -44,6 +44,7 @@ final readonly class AddOnProducts implements Products
         } catch (ProductNotFound) {
             return null;
         }
+        $terms = $this->content->termIds($offer->id);
 
         return new ProductSummary(
             $offer->id,
@@ -58,6 +59,8 @@ final readonly class AddOnProducts implements Products
             array_map(static fn(OfferedVariation $variation): ProductVariationSummary => new ProductVariationSummary($variation->id, $variation->label, $variation->sku, $variation->price, $variation->regularPrice, $variation->forSale, $variation->available), $offer->variations),
             $this->content->isPublished($offer->id),
             array_map(AddOnAttributeSets::attribute(...), $this->details->product($offer->id)->offered),
+            $terms['categories'],
+            $terms['brands'],
         );
     }
 

@@ -18,6 +18,8 @@ final readonly class ProductSummary
      * @param int|null                     $available    how many can be sold; null when stock does not limit it
      * @param list<ProductVariationSummary> $variations
      * @param bool|null                    $published   whether shoppers see it, a draft or a trashed one not (API 26; null before)
+     * @param list<int>                    $categoryIds the categories it is in, with every one above them (API 59)
+     * @param list<int>                    $brandIds    its brands, with every one above them (API 59)
      * @param list<AttributeSummary>       $attributes  every attribute it offers, its sets' and its own, with the options' ids (API 26)
      */
     public function __construct(
@@ -33,5 +35,7 @@ final readonly class ProductSummary
         public array $variations = [],
         public ?bool $published = null,
         public array $attributes = [],
+        public array $categoryIds = [],
+        public array $brandIds = [],
     ) {}
 }

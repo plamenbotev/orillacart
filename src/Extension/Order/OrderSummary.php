@@ -56,5 +56,14 @@ final readonly class OrderSummary
          * order is not read for the shop (API 35).
          */
         public ?string $source = null,
+        /** The language it was placed in, as WordPress names it: "de_DE"; null where it is not known (API 59). */
+        public ?string $language = null,
+        /**
+         * For an order priced in another currency than the shop's: the shop's currency then, and how many units of the
+         * order's currency one of it made. An amount of the order's divided by the rate is what it was worth to the shop.
+         * Both null for an order in the shop's own currency (API 59).
+         */
+        public ?string $shopCurrency = null,
+        public ?string $exchangeRate = null,
     ) {}
 }
