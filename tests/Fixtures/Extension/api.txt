@@ -1,4 +1,4 @@
-version 65
+version 66
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -896,6 +896,7 @@ OrillaCart\Extension\Order\OrderSummary::$currency: string readonly
 OrillaCart\Extension\Order\OrderSummary::$customerId: ?int readonly
 OrillaCart\Extension\Order\OrderSummary::$discount: string readonly
 OrillaCart\Extension\Order\OrderSummary::$email: string readonly
+OrillaCart\Extension\Order\OrderSummary::$erased: bool readonly
 OrillaCart\Extension\Order\OrderSummary::$exchangeRate: ?string readonly
 OrillaCart\Extension\Order\OrderSummary::$fees: array readonly
 OrillaCart\Extension\Order\OrderSummary::$fields: array readonly
@@ -919,7 +920,7 @@ OrillaCart\Extension\Order\OrderSummary::$tax: string readonly
 OrillaCart\Extension\Order\OrderSummary::$test: bool readonly
 OrillaCart\Extension\Order\OrderSummary::$total: string readonly
 OrillaCart\Extension\Order\OrderSummary::$transactionId: ?string readonly
-OrillaCart\Extension\Order\OrderSummary::__construct(int $number, string $status, DateTimeImmutable $placedAt, ?DateTimeImmutable $paidAt, string $email, ?int $customerId, OrillaCart\Extension\Order\OrderAddress $billing, ?OrillaCart\Extension\Order\OrderAddress $shippingAddress, array $lines, string $subtotal, string $discount, string $shippingTotal, string $tax, string $total, string $refunded, string $currency, ?string $payment, ?string $transactionId, ?string $shipping, string $note, array $fields, array $fees = optional, bool $test = optional, ?string $shippingOption = optional, ?string $source = optional, ?string $language = optional, ?string $shopCurrency = optional, ?string $exchangeRate = optional): mixed
+OrillaCart\Extension\Order\OrderSummary::__construct(int $number, string $status, DateTimeImmutable $placedAt, ?DateTimeImmutable $paidAt, string $email, ?int $customerId, OrillaCart\Extension\Order\OrderAddress $billing, ?OrillaCart\Extension\Order\OrderAddress $shippingAddress, array $lines, string $subtotal, string $discount, string $shippingTotal, string $tax, string $total, string $refunded, string $currency, ?string $payment, ?string $transactionId, ?string $shipping, string $note, array $fields, array $fees = optional, bool $test = optional, ?string $shippingOption = optional, ?string $source = optional, ?string $language = optional, ?string $shopCurrency = optional, ?string $exchangeRate = optional, bool $erased = optional): mixed
 OrillaCart\Extension\Order\Orders is interface
 OrillaCart\Extension\Order\Orders::find(int $number): ?OrillaCart\Extension\Order\OrderSummary
 OrillaCart\Extension\Order\Orders::isMarked(int $number, string $filterId): bool

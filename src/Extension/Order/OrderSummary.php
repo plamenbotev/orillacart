@@ -65,5 +65,10 @@ final readonly class OrderSummary
          */
         public ?string $shopCurrency = null,
         public ?string $exchangeRate = null,
+        /**
+         * Its customer asked to be forgotten: the order keeps its sums, and its email, name and account are nobody's. Keep
+         * no person for it (API 66).
+         */
+        public bool $erased = false,
     ) {}
 }

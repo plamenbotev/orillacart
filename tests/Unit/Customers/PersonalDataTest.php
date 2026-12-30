@@ -18,6 +18,7 @@ use OrillaCart\GiftCards\Application\Dto\AdjustBalance;
 use OrillaCart\GiftCards\Application\Dto\IssueGiftCard;
 use OrillaCart\Ordering\Application\Dto\AddOrderNote;
 use OrillaCart\Ordering\Application\Dto\ChangeOrderStatus;
+use OrillaCart\Ordering\Application\OrderSummaries;
 use OrillaCart\Payment\Application\Dto\MakeRefund;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
@@ -106,10 +107,12 @@ final class PersonalDataTest extends TestCase
         foreach ([$ordered, $asGuest] as $placed) {
             $order = $this->shop->orders->order($placed->number);
             self::assertTrue($order->anonymised);
+            self::assertTrue(OrderSummaries::summary($order)->erased, 'an add-on is told that this is nobody');
             self::assertSame(['anonymised@invalid', 'Anonymised', '', '', null, 'BG', '8'], [$order->email, $order->billing->firstName, $order->billing->street, $order->billing->phone, $order->customerId, $order->billing->country, $order->total], 'what the books need stays');
             self::assertSame('The customer\'s details were erased, as a privacy request asked.', $order->notes[\count($order->notes) - 1]->text);
         }
         self::assertSame('grace@example.com', $this->shop->orders->order($grace->number)->email, 'someone else is untouched');
+        self::assertFalse(OrderSummaries::summary($this->shop->orders->order($grace->number))->erased);
         $customer = $this->shop->customers->customer($ada);
         self::assertNull($customer->billing, 'the account forgets its addresses');
         self::assertSame([], array_filter($this->shop->cartRecords->carts, static fn($cart): bool => $cart->customerId() === $ada), 'and its cart');

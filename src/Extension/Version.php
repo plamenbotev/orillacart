@@ -142,6 +142,7 @@ final class Version
      * 64: emails of an add-on's own that the owner lays out beside the shop's (Registry::ownEmail, Notifications\OwnEmail,
      *     Notifications\Emails::sendOwn).
      * 65: a coupon for customer groups only (Marketing\NewCoupon::$groupIds).
+     * 66: whether an order's customer was erased (Order\OrderSummary::$erased).
      */
-    public const int CURRENT = 65;
+    public const int CURRENT = 66;
 }

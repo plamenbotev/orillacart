@@ -803,7 +803,8 @@ paid_at, email, customer_id, source, billing{first_name, last_name, street, city
 shipping_address (the same or null), lines[{product_id, variation_id, sku, name, quantity, unit_price, total,
 tax, personalisation, type, add_on_type, adjustments[{kind, source, label, amount, scope, reason}]}], subtotal,
 discount, shipping_total, tax, total, refunded, currency, shop_currency, exchange_rate, language, payment, transaction_id,
-shipping, shipping_option, note, fields, fees. `language` is the one it was placed in, such as `de_DE`. `shop_currency` and
+shipping, shipping_option, note, fields, fees, test, erased. `erased` is true once its customer asked to be forgotten: its
+email and names are nobody's, so keep no person for it. `language` is the one it was placed in, such as `de_DE`. `shop_currency` and
 `exchange_rate` are null for an order in the shop's own currency; for another, one unit of the shop's made `exchange_rate`
 of the order's, so `total / num(exchange_rate)` is what it was worth to the shop. `shipping` is the option's name as the customer read it; `shipping_option` its id
 (`rate:4`, `carrier:12:express`, `pickup:12:3`), as `order_fee`'s query and `shop.orders.create` name it; both null when

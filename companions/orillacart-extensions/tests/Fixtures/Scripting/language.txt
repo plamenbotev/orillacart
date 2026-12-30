@@ -1,4 +1,4 @@
-version 23
+version 24
 beside cart-actions
 beside cart-coupons
 beside cart-cross-sells

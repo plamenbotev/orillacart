@@ -256,6 +256,7 @@ final class Values
             // Amounts, as the order's others are: money in the order's currency.
             'fees' => array_map(static fn(string $amount): Money => Ops::inCurrency(Money::of($amount), $order->currency), $order->fees),
             'test' => $order->test,
+            'erased' => $order->erased,
         ];
     }
 

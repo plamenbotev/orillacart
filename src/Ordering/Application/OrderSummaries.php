@@ -141,6 +141,7 @@ final readonly class OrderSummaries implements Orders
             $order->locale,
             $order->shopCurrency,
             $order->exchangeRate,
+            $order->anonymised,
         );
     }
 }
