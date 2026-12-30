@@ -290,7 +290,8 @@ export async function setUpShop( requestUtils: RequestUtils ): Promise< Shop > {
  */
 export function runJobs(): void {
 	execSync( 'npx wp-env run tests-cli wp orillacart jobs work', {
-		stdio: 'ignore',
+		// Kept, so that a failure says why.
+		stdio: 'pipe',
 	} );
 }
 
