@@ -1068,7 +1068,7 @@ route that changes something: 1 200 per caller in 10 minutes for all the extensi
 or `limit: none`; signed-in callers are not counted, and a public read only from the moment it spends: the first
 call that writes, mails, calls out or pushes a job counts the visitor, and one over the limit answers 429 with
 `Retry-After`; "Budgets and failures" in `docs/extension-scripts.md`),
-and the change log. `who` is `public`, `account` (a logged-in customer) or `manager` (the default). A manager
+and the change log. `who` is `public`, `server` (another machine, as a webhook: below), `account` (a logged-in customer) or `manager` (the default). A manager
 route is a full shop manager's, or with `right:` the staff's who hold that right: `right: view_orders` (the
 words are `orders`, `refunds`, `customers`, `catalog`, `marketing`, `settings`, `extensions`, each but `refunds`
 with a `view_` form, and `view_reports`; changing includes looking; a word the shop does not have is a finding,
@@ -1097,7 +1097,9 @@ map, or null), `raw` (the body as sent, byte for byte), `headers` (lower-case na
 Webhooks' and Svix's, GitHub's, Shopify's, PayPal's; and those the route names, below; never cookies or `authorization`) and
 `user: { id, logged_in, manager }`.
 
-**Webhooks.** A provider that calls the shop back signs what it sends; a public route checks it before believing a
+**Webhooks.** A provider that calls the shop back is another server: its route says `who: server`. No page of the
+site calls it, so it is asked for no nonce, and it acts for nobody: `request.user.id` is null and there is no cart. Its
+calls are counted as a public route's. Anyone can reach the address, so the route checks the signature before believing a
 word: `if not webhook.verify(request, settings.get("signing_secret"), "stripe") { return respond.error(401,
 "Not signed") }`. The schemes are `stripe` (`Stripe-Signature`), `standard` (Standard Webhooks, as Svix and
 others send them: `webhook-id`, `webhook-timestamp`, `webhook-signature`, the secret as `whsec_…`) and `github`
@@ -1107,7 +1109,7 @@ sent again proves nothing; the comparison takes the same time whatever it finds.
 on the route, up to five headers, and the manager reads their names when enabling the extension:
 
 ```
-route POST "/acme" { who: public, headers: ["x-acme-signature"] } fn(request) {
+route POST "/acme" { who: server, headers: ["x-acme-signature"] } fn(request) {
   let expected = crypto.hmac("sha256", request.raw, settings.get("signing_secret"))
   if not crypto.equals(expected, request.headers["x-acme-signature"] ?? "") { return respond.error(401, "Not signed") }
   return { received: true }

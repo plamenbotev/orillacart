@@ -22,7 +22,7 @@ final readonly class WordPressWhoAsks implements WhoAsks
             return null;
         }
         foreach (Access::cases() as $access) {
-            if (!\in_array($access, [Access::Anyone, Access::Customer], true) && current_user_can((string) $access->capability())) {
+            if (!\in_array($access, [Access::Anyone, Access::Server, Access::Customer], true) && current_user_can((string) $access->capability())) {
                 return null;
             }
         }

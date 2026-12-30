@@ -69,6 +69,7 @@ final class Language
      * 27: shop.brands.list.
      * 28: events of the extension's own, `event "name" { says, values }` and events.announce; fields other add-ons may read,
      *     `shared: true`, and on record_fields_changed.
+     * 29: `who: server` of a route, for a webhook.
      */
-    public const int VERSION = 28;
+    public const int VERSION = 29;
 }

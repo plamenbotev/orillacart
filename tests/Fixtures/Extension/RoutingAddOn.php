@@ -27,6 +27,13 @@ final class RoutingAddOn
     }
 
     /** @return array<string, mixed> */
+    #[Route('POST', '/test-shop/told', Access::Server, limit: 2)]
+    public function told(Request $request): array
+    {
+        return ['raw' => $request->raw, 'user' => $request->userId];
+    }
+
+    /** @return array<string, mixed> */
     #[Route('GET', '/test-shop/mine', Access::Customer)]
     public function mine(Request $request): array
     {

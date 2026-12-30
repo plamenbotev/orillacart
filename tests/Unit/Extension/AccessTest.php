@@ -15,7 +15,7 @@ final class AccessTest extends TestCase
     {
         $named = [];
         foreach (Access::cases() as $access) {
-            if (!\in_array($access, [Access::Anyone, Access::Customer, Access::FullManager], true)) {
+            if (!\in_array($access, [Access::Anyone, Access::Server, Access::Customer, Access::FullManager], true)) {
                 $named[] = $access->capability();
             }
         }
@@ -23,5 +23,6 @@ final class AccessTest extends TestCase
         self::assertEqualsCanonicalizing(array_values(Capability::rights()), $named);
         self::assertSame(Capability::MANAGE_SHOP, Access::FullManager->capability());
         self::assertNull(Access::Anyone->capability());
+        self::assertNull(Access::Server->capability());
     }
 }

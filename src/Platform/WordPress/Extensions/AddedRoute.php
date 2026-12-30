@@ -18,6 +18,8 @@ final readonly class AddedRoute
     public const string GUARD = 'addon_public';
     /** The human check alone, of a route that counts its callers itself: a guard with no limit, unless a site's filter gives it one. */
     public const string GUARD_COUNTS_ITSELF = 'addon_counted';
+    /** How often in ten minutes one server may call what is a server's, unless the route says or counts itself. */
+    private const int SERVER_LIMIT = 1200;
     private const int MOST_LIMIT = 100_000;
     /** A {name} begins with a letter, so that none is one of the shop's own on the request. */
     private const string PATH = '#^/[a-z][a-z0-9-]*(/([A-Za-z0-9_.-]|\{[A-Za-z][A-Za-z0-9_]{0,31}\})+)*\z#';
@@ -62,8 +64,9 @@ final readonly class AddedRoute
         }
         $unsafe = $says->method !== 'GET';
         $public = $unsafe && $says->access === Access::Anyone;
-        if ($says->countsItself && !$public) {
-            throw new \LogicException(\sprintf('The route "%s" of %s counts its callers itself, which only one by which anyone may change something does.', $says->path, $name));
+        $server = $says->access === Access::Server;
+        if ($says->countsItself && !$public && !($unsafe && $server)) {
+            throw new \LogicException(\sprintf('The route "%s" of %s counts its callers itself, which only one by which anyone, or a server, may change something does.', $says->path, $name));
         }
         $definition = new RouteDefinition(
             CallAddOnRoute::class,
@@ -72,6 +75,7 @@ final readonly class AddedRoute
             AddedAccess::capability($says->access, \sprintf('The route "%s" of %s', $says->path, $name), $parts),
             'wp_rest',
             $says->patterns,
+            signed: $server,
             guard: $public ? ($says->countsItself ? self::GUARD_COUNTS_ITSELF : self::GUARD) : null,
             changes: $unsafe && $says->changes,
             keys: $says->keys,
@@ -80,7 +84,7 @@ final readonly class AddedRoute
         if (isset($parts->routes[$key])) {
             throw new \LogicException(\sprintf('The route "%s %s" of %s is answered by %s already.', $says->method, $says->path, $name, $parts->routes[$key]->name));
         }
-        $parts->routes[$key] = new self($definition, $answer, $name, $says->limit, $tool === null ? null : AddedTool::of($tool, $definition, $describe, $name));
+        $parts->routes[$key] = new self($definition, $answer, $name, $says->limit ?? ($unsafe && $server && !$says->countsItself ? self::SERVER_LIMIT : null), $tool === null ? null : AddedTool::of($tool, $definition, $describe, $name));
     }
 
     /** Two routes of one key would take the same calls. */

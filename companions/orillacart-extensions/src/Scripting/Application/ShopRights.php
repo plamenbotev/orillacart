@@ -12,7 +12,7 @@ use OrillaCart\Extension\Rest\Access;
  */
 final class ShopRights
 {
-    private const array NOT_NAMED = [Access::Anyone, Access::Customer, Access::FullManager];
+    private const array NOT_NAMED = [Access::Anyone, Access::Server, Access::Customer, Access::FullManager];
 
     /** @return list<Access> */
     private static function all(): array

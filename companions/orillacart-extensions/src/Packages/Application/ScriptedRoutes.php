@@ -50,12 +50,13 @@ final class ScriptedRoutes
             [$method, $path] = explode(' ', $key, 2);
             $access = match (self::who($declaration)) {
                 'public' => Access::Anyone,
+                'server' => Access::Server,
                 'account' => Access::Customer,
                 default => self::staffOf($declaration),
             };
             // A visitor's form passes the site's human check; the callers of one are counted extension by extension
             // (ScriptedRouteHandler), reads and signed-in callers not at all.
-            $routes[] = [$loaded, new Route($method, $path, $access, keys: true, countsItself: $access === Access::Anyone && $method !== 'GET')];
+            $routes[] = [$loaded, new Route($method, $path, $access, keys: true, countsItself: \in_array($access, [Access::Anyone, Access::Server], true) && $method !== 'GET')];
         }
 
         return $routes;
@@ -135,7 +136,17 @@ final class ScriptedRoutes
     }
 
     /**
-     * Whom a route is for: public, account or manager.
+     * Whether anyone reaches the route: a visitor's page, or another server. Each caller is counted.
+     *
+     * @param Declaration $declaration
+     */
+    public static function open(array $declaration): bool
+    {
+        return \in_array(self::who($declaration), ['public', 'server'], true);
+    }
+
+    /**
+     * Whom a route is for: public, server, account or manager.
      *
      * @param Declaration $declaration
      */
@@ -144,7 +155,7 @@ final class ScriptedRoutes
         $who = $declaration['props']['who'] ?? null;
         $who = \is_array($who) ? ($who['$spec'] ?? 'manager') : ($who ?? 'manager');
 
-        return \in_array($who, ['public', 'account'], true) ? $who : 'manager';
+        return \in_array($who, ['public', 'server', 'account'], true) ? $who : 'manager';
     }
 
     /**

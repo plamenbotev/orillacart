@@ -112,6 +112,19 @@ final class AddOnRoutesTest extends TestCase
         self::assertArrayNotHasKey(AddedRoute::GUARD_COUNTS_ITSELF, TransientRateLimiter::limits());
     }
 
+    /** Another machine has no page to take a nonce from, and no captcha to answer: it is only counted. */
+    public function testAServersRouteAsksForNoNonceAndCountsItsCallers(): void
+    {
+        $limits = [];
+        foreach ([new Route('POST', '/bookings/told', Access::Server), new Route('POST', '/bookings/told', Access::Server, limit: 5), new Route('POST', '/bookings/told', Access::Server, countsItself: true)] as $says) {
+            $route = $this->registered(static fn(Registry $registry) => $registry->route($says, static fn(): array => []))->routes()[0];
+            self::assertFalse($route->definition->needsNonce('POST'));
+            self::assertNull($route->definition->guard);
+            $limits[] = $route->limit;
+        }
+        self::assertSame([1200, 5, null], $limits);
+    }
+
     public function testARefusalSaysItsStatusItsCodeAndMore(): void
     {
         $route = new Route('POST', '/bookings/ask', Access::Orders);

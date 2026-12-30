@@ -533,7 +533,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
             }
             $who = $declaration->props['who'] ?? null;
             $who = $who instanceof Spec ? $who->name : ($who instanceof Str ? $who->value : null);
-            if (\in_array($who, ['public', 'account'], true)) {
+            if (\in_array($who, ['public', 'server', 'account'], true)) {
                 $findings[] = self::finding($written, 'A right is for a route of the staff: leave out who, or the right');
             }
         }

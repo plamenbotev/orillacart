@@ -1,4 +1,4 @@
-version 71
+version 72
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -1244,6 +1244,7 @@ OrillaCart\Extension\Rest\Access::FullManager case = "full_manager"
 OrillaCart\Extension\Rest\Access::Marketing case = "marketing"
 OrillaCart\Extension\Rest\Access::Orders case = "orders"
 OrillaCart\Extension\Rest\Access::Refunds case = "refunds"
+OrillaCart\Extension\Rest\Access::Server case = "server"
 OrillaCart\Extension\Rest\Access::Settings case = "settings"
 OrillaCart\Extension\Rest\Access::ViewCatalog case = "view_catalog"
 OrillaCart\Extension\Rest\Access::ViewCustomers case = "view_customers"

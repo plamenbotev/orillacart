@@ -153,6 +153,7 @@ final class Version
      * 71: fields an add-on shares (Data\RecordField's shared), for others to read (Registry::sharedFields, Data\SharedFields)
      *     and hear of when they change (Event\ShopEvent::RecordFieldsChanged); the customer an add-on's event is about
      *     (Event\EventDeclaration's customer).
+     * 72: routes another server calls (Rest\Access::Server).
      */
-    public const int CURRENT = 71;
+    public const int CURRENT = 72;
 }

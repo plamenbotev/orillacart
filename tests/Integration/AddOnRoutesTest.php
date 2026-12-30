@@ -65,6 +65,14 @@ final class AddOnRoutesTest extends RestTestCase
         }
     }
 
+    public function testAnotherServerCallsWithoutANonceForNobodyAndIsCounted(): void
+    {
+        self::assertSame(['raw' => '{"event":"paid"}', 'user' => null], self::sent($this->request('POST', '/addons/test-shop/told', ['event' => 'paid'])));
+        $this->actAs('administrator');
+        self::assertSame(['raw' => '{"event":"paid"}', 'user' => null], self::sent($this->request('POST', '/addons/test-shop/told', ['event' => 'paid'], nonce: true)), 'whoever is logged in');
+        self::assertSame(429, $this->request('POST', '/addons/test-shop/told', ['event' => 'paid'])->get_status());
+    }
+
     public function testACustomersRouteTellsWhoTheyAre(): void
     {
         self::assertSame(401, $this->request('GET', '/addons/test-shop/mine')->get_status());

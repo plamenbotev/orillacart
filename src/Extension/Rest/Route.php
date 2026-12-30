@@ -28,7 +28,7 @@ final readonly class Route
      *                              key that only reads never reaches what changes something. Since version 42
      * @param bool          $changes false for a route that is no GET and yet only works something out, such as a
      *                              price: keys that only read may call it, and the change log leaves it out. Since version 42
-     * @param bool          $countsItself true for a route by which anyone may change something and which counts its
+     * @param bool          $countsItself true for a route by which anyone, or a server, may change something and which counts its
      *                              callers with a limit of the add-on's own (Registry::limits()): the shop then counts
      *                              none, and still keeps robots out. Since version 42
      */

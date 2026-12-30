@@ -2070,3 +2070,4 @@ sent from a frame stay put off (1290).
 | ✅ | 1524 | P2 | Add-ons, scripts and the AI assistant can name a brand by its id (in a price rule, a coupon, a product) and have no list of the shop's brands to find it in |  |
 | ✅ | 1525 | P2 | What an add-on or a script extension keeps on customers, orders and products is its own alone, so no other add-on can group customers by it, even where its author would like that |  |
 | ✅ | 1526 | P2 | A script extension hears the events of the shop and of other add-ons, and cannot tell them of its own, so nothing can start when it says that something happened |  |
+| ✅ | 1527 | P1 | A route of an add-on or a script extension that another server calls, such as a webhook, was refused every time: it was asked for the nonce only a page of the site has, though the guide's own example was such a route |  |

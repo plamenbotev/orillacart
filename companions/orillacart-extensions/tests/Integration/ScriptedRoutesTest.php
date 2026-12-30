@@ -41,6 +41,7 @@ final class ScriptedRoutesTest extends RestTestCase
         route GET "/mine" { who: account } fn(request) { return { id: request.user.id } }
         route POST "/vote" { who: public } fn(request) { return { voted: true } }
         route POST "/code" { who: public, limit: 2 } fn(request) { return { tried: request.body.code ?? "" } }
+        route POST "/told" { who: server, limit: 2, headers: ["x-acme-signature"] } fn(request) { return { signed: request.headers["x-acme-signature"] ?? "", sent: request.raw, user: request.user.id } }
         route POST "/hook" { who: public, limit: none } fn(request) { return { got: true } }
         route GET "/listed" { who: public, cache: 60 } fn(request) { return { colour: request.query.colour ?? [], at: time.now(), who: request.user.id } }
         route GET "/page" { who: public } fn(request) { return respond.html("hello.html", { who: "Ada", total: money("12.5"), lines: [{ price: money("3") }] }) }
@@ -99,6 +100,18 @@ final class ScriptedRoutesTest extends RestTestCase
         self::assertStringNotContainsString('changed meanwhile', (string) wp_json_encode($answers));
         $package = $this->data($this->request('GET', '/addons/extensions/pages'));
         self::assertSame(['enabled', ['route GET /broken']], [$package['state'] ?? null, self::failed($package)], (string) wp_json_encode($answers));
+    }
+
+    /** A webhook comes from a server, which has no nonce: before `who: server` every one was refused. */
+    public function testAnotherServerCallsWithoutANonceForNobodyAndIsCounted(): void
+    {
+        self::assertSame(403, $this->request('POST', '/addons/x/pages/vote')->get_status(), 'a visitor\'s page has one');
+        wp_set_current_user(0);
+        $told = fn(): \WP_REST_Response => $this->request('POST', '/addons/x/pages/told', ['paid' => true]);
+
+        self::assertSame(['signed' => '', 'sent' => '{"paid":true}', 'user' => null], $this->data($told()));
+        $told();
+        self::assertSame(429, $told()->get_status());
     }
 
     public function testManagerRoutesAreTheAssistantsTools(): void

@@ -13,6 +13,12 @@ enum Access: string
 {
     /** Visitors too. */
     case Anyone = 'anyone';
+    /**
+     * Another machine, such as a service that tells the shop what happened. It has no page of the site, so no nonce is
+     * asked, and it acts for nobody: no user and no shopper's cart. The route checks itself who sent the call, by a
+     * signature or a key in it. Since version 72.
+     */
+    case Server = 'server';
     /** Whoever is logged in; the route sees to it that they reach only what is theirs (Request::$userId). */
     case Customer = 'customer';
     /** Only who may do everything in the shop. */
@@ -34,13 +40,13 @@ enum Access: string
     case ViewExtensions = 'view_extensions';
 
     /**
-     * WordPress's name of the right, for current_user_can(), where the add-on asks for itself; null for Anyone, who needs
-     * none. Since version 42.
+     * WordPress's name of the right, for current_user_can(), where the add-on asks for itself; null for Anyone and
+     * Server, who need none. Since version 42.
      */
     public function capability(): ?string
     {
         return match ($this) {
-            self::Anyone => null,
+            self::Anyone, self::Server => null,
             self::Customer => 'read',
             self::FullManager => 'manage_orillacart',
             default => 'orillacart_' . $this->value,

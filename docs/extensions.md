@@ -1780,7 +1780,7 @@ The first is at `/wp-json/orillacart/v1/addons/bookings/slots/2027-01-15`.
 
 - **The path** starts with the add-on's own name, and may be the name alone (version 42). A `{name}` takes one part of it, or
   a piece of one (`/bookings/{day}.{kind}`), and begins with a letter.
-- **Who may call it** is always said: `Access::Anyone`, `Access::Customer` (whoever is logged in: give them only what is
+- **Who may call it** is always said: `Access::Anyone`, `Access::Server` (another machine: below), `Access::Customer` (whoever is logged in: give them only what is
   theirs, by `$request->userId`), one of the shop's rights (`Access::ViewOrders`…), `Access::FullManager`, or the name of a
   staff right of the add-on's. The shop checks it before the method runs.
 - **What changes something** is not a GET. It needs WordPress's REST nonce (`X-WP-Nonce`), as the shop's own routes do; a
@@ -1789,6 +1789,10 @@ The first is at `/wp-json/orillacart/v1/addons/bookings/slots/2027-01-15`.
   `orillacart_rate_limits`). A route sets a lower limit of its own with `limit: 20`: do so where a code could be guessed. One that
   counts its callers with a limit of the add-on's own (`limits()`, above) says `countsItself: true` (version 42): the shop then
   counts none, and still does its human check.
+- **Another server's call**, such as a webhook's, has no page of the site to take a nonce from: say `Access::Server` (version
+  72). No nonce is asked and no human check is made; `$request->userId` is null and there is no shopper's cart. One caller may
+  call 1,200 times in ten minutes, or as often as `limit` says. Anyone can reach the address, so check the signature in
+  `$request->headers` over `$request->raw`, or the key it brings, before anything else.
 - **The answer** is what the method returns, as JSON; nothing returned is an answer without content. `Refused` tells the
   caller why not: `new Refused($words, 409, 'bookings_taken', ['day' => $day])` gives a status, a code for programs, and what
   else they need (version 42). `retry_after`, in seconds, is sent as the header `Retry-After` too, and `violations`, a list of
@@ -1904,7 +1908,7 @@ createRoot( document.getElementById( 'orillacart-addon-bookings_calendar' ) ).re
 ```
 
 - **Who may open it** is said as a route's is: one of the shop's rights (`Access::ViewOrders`…), `Access::FullManager`, or
-  a staff right of the add-on's, registered first. `Access::Anyone` and `Access::Customer` are refused. Staff who hold only
+  a staff right of the add-on's, registered first. `Access::Anyone`, `Access::Server` and `Access::Customer` are refused. Staff who hold only
   that right see the Shop menu with this screen alone. The screen's right does not guard the data: each route names its own.
 - **A right by WordPress's name**, to ask `current_user_can()` yourself: `Access::ViewOrders->capability()`.
 - **The files** are on this site, by the address `plugins_url()` gives. They load on this screen only, with the styles of

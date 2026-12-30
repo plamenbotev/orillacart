@@ -47,7 +47,7 @@ final readonly class ScriptedRouteHandler
         }
         [$loaded, $declaration] = $found;
         $spending = null;
-        if ($caller !== null && ScriptedRoutes::who($declaration) === 'public') {
+        if ($caller !== null && ScriptedRoutes::open($declaration)) {
             $count = fn() => $this->count($loaded->slug, $method . ' ' . $path, ScriptedRoutes::limitOf($declaration), $caller);
             if ($method !== 'GET') {
                 $count();

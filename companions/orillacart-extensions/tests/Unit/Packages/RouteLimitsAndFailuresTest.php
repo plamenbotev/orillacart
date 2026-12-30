@@ -116,7 +116,7 @@ final class RouteLimitsAndFailuresTest extends TestCase
         self::assertCount(3, $findings, implode("\n", $findings));
         self::assertStringContainsString('cache: seconds (1 to 3600) keeps a visitor\'s answer from a public GET route; POST /save', $findings[0]);
         self::assertStringContainsString('(line 6, column 1)', $findings[0]);
-        self::assertStringContainsString('limit: n (1 to 100000 in 10 minutes) or limit: none counts each caller of a public route that changes something; GET /read', $findings[1]);
+        self::assertStringContainsString('limit: n (1 to 100000 in 10 minutes) or limit: none counts each caller of a public or server route that changes something; GET /read', $findings[1]);
         self::assertStringContainsString('GET /long', $findings[2]);
     }
 

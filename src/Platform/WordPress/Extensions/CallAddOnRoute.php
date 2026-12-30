@@ -45,7 +45,8 @@ final readonly class CallAddOnRoute implements RequestHandlerInterface
     {
         $definition = RouteDefinition::fromRequest($request);
         $route = $this->routes->behind($definition) ?? throw HttpException::notFound();
-        $userId = $this->authorization->userId();
+        // A server's call acts for nobody, whatever cookie or key came with it.
+        $userId = $definition->signed ? null : $this->authorization->userId();
         if ($route->limit !== null) {
             $wait = $this->limits->hit(self::GUARD, $route->key() . '|' . CallerKeys::caller($userId, $request->getServerParams()), [$route->limit, self::LIMIT_SECONDS]);
             if ($wait !== null) {

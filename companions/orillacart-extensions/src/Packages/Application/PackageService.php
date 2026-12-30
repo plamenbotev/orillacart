@@ -1497,8 +1497,8 @@ final readonly class PackageService
             if (\array_key_exists('cache', $route['props']) && ($method !== 'GET' || !$public || ScriptedRoutes::cacheOf($route) === 0)) {
                 $problems[] = \sprintf('cache: seconds (1 to %d) keeps a visitor\'s answer from a public GET route; %s %s is not one, or the seconds are not', ScriptedRoutes::LONGEST_CACHE, $method, $route['name'] ?? '');
             }
-            if (\array_key_exists('limit', $route['props']) && ($method === 'GET' || !$public || ScriptedRoutes::limitOf($route) === null)) {
-                $problems[] = \sprintf('limit: n (1 to %d in 10 minutes) or limit: none counts each caller of a public route that changes something; %s %s is not one, or the limit is not', ScriptedRoutes::MOST_LIMIT, $method, $route['name'] ?? '');
+            if (\array_key_exists('limit', $route['props']) && ($method === 'GET' || !ScriptedRoutes::open($route) || ScriptedRoutes::limitOf($route) === null)) {
+                $problems[] = \sprintf('limit: n (1 to %d in 10 minutes) or limit: none counts each caller of a public or server route that changes something; %s %s is not one, or the limit is not', ScriptedRoutes::MOST_LIMIT, $method, $route['name'] ?? '');
             }
             if (!ScriptedRoutes::takes('/' . trim((string) $route['name'], '/'))) {
                 $problems[] = \sprintf('The shop cannot answer the path "%s": it is of letters, digits, _, -, . and {names}, each name its own, up to 32 characters, beginning with a letter', $route['name'] ?? '');

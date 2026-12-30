@@ -86,6 +86,6 @@ final class CapabilityTest extends TestCase
     {
         $words = array_map(static fn(Access $access): string => $access->value, Access::cases());
 
-        self::assertEqualsCanonicalizing(['anyone', 'customer', 'full_manager', ...Capability::words()], $words);
+        self::assertEqualsCanonicalizing(['anyone', 'server', 'customer', 'full_manager', ...Capability::words()], $words);
     }
 }
