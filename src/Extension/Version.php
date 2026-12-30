@@ -145,7 +145,8 @@ final class Version
      * 66: whether an order's customer was erased (Order\OrderSummary::$erased).
      * 67: where the shop's own emails go (Notifications\Emails::shopAddress).
      * 68: a customer group kept by an add-on (Customer\Customers::fillGroup), and which groups price a product
-     *     (Customer\Customers::groupsPricing).
+     *     (Customer\Customers::groupsPricing); the shopper's cart in the slots of the cart and the checkout
+     *     (Cart\ShopperCart::show).
      */
     public const int CURRENT = 68;
 }

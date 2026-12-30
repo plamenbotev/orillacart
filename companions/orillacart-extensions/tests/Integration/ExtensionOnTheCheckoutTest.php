@@ -21,6 +21,7 @@ final class ExtensionOnTheCheckoutTest extends RestTestCase
         route POST "/add" { who: public } fn(request) { return shop.cart.add({ product_id: request.body.id, quantity: request.body.quantity }) }
         route POST "/change" { who: public } fn(request) { return shop.cart.change(request.body.line, request.body.quantity) }
         route POST "/remove" { who: public } fn(request) { return shop.cart.remove(request.body.line) }
+        slot "cart_after" { template: "count.html" } fn(context) { return { items: shop.cart.show().items } }
         slot "checkout_after_details" { template: "wrap.html", assets: ["wrap.js"] }
         test "fills a cart of its own" fn() {
           let p = shop.products.create({ name: "Paper", price: "2.50", stock_mode: "always_available" })
@@ -79,6 +80,16 @@ final class ExtensionOnTheCheckoutTest extends RestTestCase
         $refused = $this->request('POST', '/addons/x/wraps/add', ['id' => 999999, 'quantity' => 1], nonce: true);
         self::assertGreaterThanOrEqual(400, $refused->get_status());
         self::assertLessThan(500, $refused->get_status(), 'a refusal with the shop\'s words, no breakage');
+    }
+
+    /** PLAN 1521. */
+    public function testASlotOfTheCartSaysWhatIsInIt(): void
+    {
+        $this->install('cart: change, checkout: show, assets: serve', ['cart:change', 'checkout:show', 'assets']);
+        wp_set_current_user(0);
+        $this->called('add', ['id' => $this->paper, 'quantity' => 3]);
+
+        self::assertStringContainsString('<p>3 in the cart</p>', do_blocks('<!-- wp:orillacart/cart /-->'));
     }
 
     public function testWithoutAShoppersPageThereIsNoCart(): void
@@ -200,6 +211,7 @@ final class ExtensionOnTheCheckoutTest extends RestTestCase
         $installed = $this->request('POST', '/addons/extensions', ['id' => 'wraps', 'name' => 'Wraps & co', 'files' => [
             'main.ocs' => str_replace('NEEDS', $needs, $script) . "\n",
             'templates/wrap.html' => '<p>Wrap it?</p>',
+            'templates/count.html' => '<p>{{ items }} in the cart</p>',
             'assets/wrap.js' => 'console.log(1)',
         ]], nonce: true);
         self::assertSame(201, $installed->get_status(), (string) wp_json_encode($installed->get_data()));

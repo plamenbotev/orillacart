@@ -64,7 +64,8 @@ final class Language
      * 23: `group_ids` of shop.coupons.create: a coupon for customer groups only.
      * 24: `erased` of an order: its customer asked to be forgotten.
      * 25: shop.email.shop_address, where the shop's own emails go.
-     * 26: shop.customers.fill_group, a customer group the extension keeps, and shop.customers.groups_pricing.
+     * 26: shop.customers.fill_group, a customer group the extension keeps, and shop.customers.groups_pricing;
+     *     shop.cart.show in the slots of the cart and the checkout.
      */
     public const int VERSION = 26;
 }

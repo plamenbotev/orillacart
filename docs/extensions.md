@@ -754,6 +754,8 @@ $registry->route(new Route('POST', '/wrap', Access::Anyone), static function (Re
 
 - **Only where there is a shopper**: a route other than a `GET` that a page of the site called with its nonce, as
   `window.orillacart.api()` does. `isHere()` says so; elsewhere the calls throw a `LogicException`.
+  Since version 68 `show()` also works in what you print in the slots of the cart and the checkout, which no page cache
+  keeps.
 - **The page follows by itself.** The answer says that the cart changed, and the cart page, the checkout's summary or the
   small cart is drawn anew. The document hears `orillacart:cart-changed`, and `orillacart:drawn` once parts of the page
   are new: bind to them again there.

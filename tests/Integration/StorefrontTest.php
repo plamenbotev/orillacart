@@ -13,6 +13,7 @@ use OrillaCart\Customers\Infrastructure\WordPress\WordPressAccounts;
 use OrillaCart\Jobs\Application\JobRunner;
 use OrillaCart\Ordering\Application\ReceiptHandles;
 use OrillaCart\Platform\Lifecycle\PluginLifecycle;
+use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Platform\WordPress\Security\SiteSignatures;
 use OrillaCart\Returns\Application\WithdrawalHandles;
 use OrillaCart\Returns\Application\WithdrawalRequests;
@@ -374,11 +375,25 @@ final class StorefrontTest extends RestTestCase
         $slot = static function (): void {
             echo '<p class="test-slot">Free gift wrapping</p>';
         };
+        $extensions = self::kernel()->container()->get(WordPressExtensions::class);
+        self::assertInstanceOf(WordPressExtensions::class, $extensions);
+        $cart = $extensions->shopperCart();
+        $counts = static function () use ($cart): void {
+            echo '<p class="test-cart">', $cart->isHere() ? 'may change' : 'only read', ', ', $cart->show()->items, ' of ', $cart->show()->lines[0]->productId, '</p>';
+        };
         add_action('orillacart_checkout_before_place_order', $slot);
+        add_action('orillacart_checkout_before_place_order', $counts);
         try {
             $checkout = do_blocks('<!-- wp:orillacart/checkout /-->');
         } finally {
             remove_action('orillacart_checkout_before_place_order', $slot);
+            remove_action('orillacart_checkout_before_place_order', $counts);
+        }
+        self::assertStringContainsString('<p class="test-cart">only read, 2 of ' . $this->lamp . '</p>', $checkout, 'PLAN 1521: the shopper\'s cart, for what an add-on prints there');
+        try {
+            $cart->show();
+            self::fail('No cart where no page of the cart or the checkout is drawn.');
+        } catch (\LogicException) {
         }
         self::assertStringContainsString('<p class="test-slot">Free gift wrapping</p>', $checkout, 'what an add-on prints in a slot');
         self::assertMatchesRegularExpression('#<textarea id="orillacart-field-gift_note" name="fields.gift_note"[^>]*>#', $checkout, 'the add-on\'s question');

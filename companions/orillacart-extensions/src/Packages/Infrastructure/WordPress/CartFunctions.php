@@ -43,7 +43,7 @@ final readonly class CartFunctions implements HostNamespace
     public function functions(): array
     {
         return $this->inTests->saying([
-            $this->function('shop.cart.show', static fn(ShopperCart $cart): array => Values::shownCart($cart->show()), 0, 'shop.cart.show(): the cart of the shopper whose page calls the route: { items, subtotal, currency, orderable, lines[{ id, type (product | given | add_on), product_id, variation_id, sku, name, quantity, unit_price, total, changeable, removable, problem }] }. shop.cart works in a route that is no GET, called by orillacart.api() or the shop\'s own script', false),
+            $this->function('shop.cart.show', static fn(ShopperCart $cart): array => Values::shownCart($cart->show()), 0, 'shop.cart.show(): the cart of the shopper whose page calls the route: { items, subtotal, currency, orderable, lines[{ id, type (product | given | add_on), product_id, variation_id, sku, name, quantity, unit_price, total, changeable, removable, problem }] }. shop.cart works in a route that is no GET, called by orillacart.api() or the shop\'s own script; show() also in a slot of the cart or the checkout', false),
             $this->function('shop.cart.add', static function (ShopperCart $cart, array $given): array {
                 $item = $given[0] ?? null;
                 if (!\is_array($item)) {
@@ -62,14 +62,13 @@ final readonly class CartFunctions implements HostNamespace
     private function function(string $name, \Closure $work, int $arguments, string $summary, bool $writes = true): HostFunction
     {
         $on = static function (ShopperCart $cart, mixed ...$given) use ($work, $name): array {
-            if (!$cart->isHere()) {
-                throw new ScriptError(\sprintf('%s works in a route that is no GET, called from a page of the shop with orillacart.api(): there is no shopper here.', $name));
-            }
             try {
                 return $work($cart, array_values($given));
             } catch (CartRefused $e) {
                 // An answer for the shopper, which the script may pass on.
                 throw new ScriptFailure(ScriptFailure::REFUSED, $e->getMessage(), ['code' => $e->errorCode]);
+            } catch (\LogicException $e) {
+                throw $cart->isHere() ? $e : new ScriptError(\sprintf('%s works in a route that is no GET, called from a page of the shop with orillacart.api(), and shop.cart.show() also in a slot of the cart or the checkout: there is no shopper here.', $name));
             }
         };
 

@@ -2064,3 +2064,4 @@ sent from a frame stay put off (1290).
 | ✅ | 1518 | P3 | An add-on or a script that has something to tell the owner cannot ask where the shop's own emails go |  |
 | ✅ | 1519 | P2 | A job that pushes itself again for later under its own key ran at once instead, over and over, and kept a worker busy for good: add-ons and scripts that remind somebody again tomorrow do that |  |
 | ✅ | 1520 | P2 | An add-on or a script that fills a customer group can only add and take out one customer at a time: it cannot see who else is in it, nor whether a product's price comes from that group, which the customer has to be told |  |
+| ✅ | 1521 | P2 | What an add-on or a script prints in a slot of the cart or the checkout cannot know what is in the cart: asking for it breaks the page |  |

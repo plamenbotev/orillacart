@@ -246,7 +246,8 @@ the price is the product's own, a sold-out paper is refused with words you can s
 a moment later. What the shopper typed stays, and your frame is not started again.
 
 - `shop.cart` also has `show()`, `change(line_id, quantity)` and `remove(line_id)`. There is a cart only while the
-  shop's page asks: in a job or a `GET` route there is no shopper, and the call is an error.
+  shop's page asks: in a job or a `GET` route there is no shopper, and the call is an error. `show()` also works in the
+  slots of the cart and the checkout.
 - The shop writes your extension's name above the frame, so nobody takes it for the shop's own form.
 - It never stands next to the payment or the order button.
 - When the cart changed, whoever changed it, the frame's window hears `orillacart:cart-changed`.

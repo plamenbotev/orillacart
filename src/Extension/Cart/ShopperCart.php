@@ -10,11 +10,12 @@ namespace OrillaCart\Extension\Cart;
  * mini cart and the checkout's summary anew by itself, when it called through window.orillacart.api().
  *
  * There is a shopper only in a route that is no GET, called from a page of the site (isHere()): not in a job, a page
- * being drawn, a call with an API key or one of the assistant's. Since version 45.
+ * being drawn, a call with an API key or one of the assistant's. Since version 45. What an add-on prints in the slots
+ * of the cart and the checkout (the actions orillacart_cart_… and orillacart_checkout_…) may show() it too, since 68.
  */
 interface ShopperCart
 {
-    /** Whether a shopper's page asks now; without one every other method throws a \LogicException. */
+    /** Whether a shopper's page asks now; without one every other method throws a \LogicException, but show() in a slot of the cart or the checkout. */
     public function isHere(): bool;
 
     public function show(): ShownCart;

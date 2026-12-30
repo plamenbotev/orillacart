@@ -1446,7 +1446,8 @@ admin screen); past them the render fails.
 
     `shop.cart` has `show()`, `add({ … })`, `change(line_id, quantity)` and `remove(line_id)`, at the shop's prices and
     under its rules; a refusal has the words for the shopper. It works only in a route that is no `GET`, called from the
-    shop's page: elsewhere there is no shopper. **The page follows by itself**: the cart, the checkout's summary and the
+    shop's page: elsewhere there is no shopper. `show()` also works in a `slot` of the cart or the checkout, to say
+    something about what is in the cart. **The page follows by itself**: the cart, the checkout's summary and the
     small cart are drawn anew, what the shopper typed stays, and your frame is not started again. In a `test` it is a
     cart of the test's own.
   - `window.addEventListener('orillacart:cart-changed', …)` in the frame hears that the cart changed, whoever did it.

@@ -36,6 +36,9 @@ final class AddOnShopperCart implements ShopperCart
     /** The shop's client in the page reads it (assets/storefront/api.ts). */
     private const string CHANGED = 'X-OrillaCart-Cart: changed';
 
+    /** The page slots of the cart and the checkout; ShopExtension::SLOTS has them all. */
+    public const array SLOTS = ['cart_after', 'cart_after_totals', 'cart_before', 'checkout_after_billing', 'checkout_after_details', 'checkout_after_shipping', 'checkout_before_details', 'checkout_before_place_order'];
+
     /** Whether it is a cart to try an add-on on, and that cart's token once it has one. */
     private bool $trying = false;
     private ?string $tried = null;
@@ -65,7 +68,7 @@ final class AddOnShopperCart implements ShopperCart
 
     public function show(): ShownCart
     {
-        return self::shown($this->reads->cart($this->owner())->cart);
+        return self::shown($this->reads->cart(!$this->trying && self::inSlot() ? $this->ofBrowser() : $this->owner())->cart);
     }
 
     public function add(int $productId, int $quantity = 1, array $optionIds = [], array $bundleChoices = []): ShownCart
@@ -114,10 +117,21 @@ final class AddOnShopperCart implements ShopperCart
             return new CartOwner($this->tried);
         }
         if (!$this->page->isOpen()) {
-            throw new \LogicException('There is a shopper\'s cart only in a route that is no GET, called from a page of the site.');
+            throw new \LogicException('There is a shopper\'s cart only in a route that is no GET, called from a page of the site; show() also works in the slots of the cart and the checkout.');
         }
 
+        return $this->ofBrowser();
+    }
+
+    private function ofBrowser(): CartOwner
+    {
         return CartOwner::fromCookie($_COOKIE[CartOwner::COOKIE] ?? null, $this->authorization->userId());
+    }
+
+    /** Whether the shop draws its cart or its checkout and asks what to print there: pages that show one shopper's cart, which no cache keeps. */
+    private static function inSlot(): bool
+    {
+        return array_any(self::SLOTS, static fn(string $slot): bool => doing_action('orillacart_' . $slot) !== false);
     }
 
     private static function shown(CartView $cart): ShownCart
