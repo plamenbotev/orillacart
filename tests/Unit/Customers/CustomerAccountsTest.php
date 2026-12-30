@@ -24,6 +24,7 @@ use OrillaCart\Customers\Application\Dto\UpdateCustomerSettings;
 use OrillaCart\Customers\Domain\Event\CustomerDeleted;
 use OrillaCart\Customers\Domain\Event\CustomerRegistered;
 use OrillaCart\Customers\Domain\InvitationNotFound;
+use OrillaCart\Extension\Customer\CustomerGroup;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Ordering\Application\Dto\OrderQuery;
 use OrillaCart\Ordering\Domain\OrderNotFound;
@@ -460,9 +461,39 @@ final class CustomerAccountsTest extends TestCase
         self::assertTrue($this->summaries()->find($grace->id)?->test, 'an add-on can leave test customers out');
     }
 
+    public function testAddOnsPutCustomersInAndOutOfTheShopsGroups(): void
+    {
+        $ada = $this->shop->accounts->add('ada@example.com');
+        $grace = $this->shop->accounts->add('grace@example.com');
+        [$vip, $trade] = [$this->shop->customerGroups->create(new SaveCustomerGroup('VIP')), $this->shop->customerGroups->create(new SaveCustomerGroup('Trade'))];
+        $customers = $this->summaries();
+
+        self::assertSame([[$trade->id, 'Trade'], [$vip->id, 'VIP']], array_map(static fn(CustomerGroup $group): array => [$group->id, $group->name], $customers->groups()));
+        $customers->joinGroup($ada, $trade->id);
+        $customers->joinGroup($ada, $vip->id);
+        $customers->joinGroup($ada, $vip->id);
+        $customers->joinGroup($grace, $vip->id);
+        self::assertEqualsCanonicalizing([$vip->id, $trade->id], $customers->find($ada)?->groupIds, 'the group they were in stays');
+        $customers->leaveGroup($ada, $vip->id);
+        $customers->leaveGroup($ada, $vip->id);
+        self::assertSame([[$trade->id], [$vip->id]], [$customers->find($ada)?->groupIds, $customers->find($grace)?->groupIds]);
+
+        $refused = 0;
+        foreach ([[999, $vip->id], [$ada, 999]] as [$customer, $group]) {
+            foreach ([$customers->joinGroup(...), $customers->leaveGroup(...)] as $change) {
+                try {
+                    $change($customer, $group);
+                } catch (\InvalidArgumentException) {
+                    ++$refused;
+                }
+            }
+        }
+        self::assertSame(4, $refused);
+    }
+
     private function summaries(): CustomerSummaries
     {
-        return new CustomerSummaries($this->shop->customers, new CommandChecks(Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator()), $this->shop->accounts);
+        return new CustomerSummaries($this->shop->customers, new CommandChecks(Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator()), $this->shop->accounts, $this->shop->customerGroups);
     }
 
     private function cart(CartOwner $owner): CartOwner

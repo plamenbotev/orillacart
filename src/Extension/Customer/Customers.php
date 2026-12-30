@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Extension\Customer;
 
-/** The shop's customers, as add-ons read them. Since version 22; create() and search() since 27. */
+/** The shop's customers, as add-ons read them. Since version 22; create() and search() since 27; the groups since 62. */
 interface Customers
 {
     /** The customer, or null for none such. */
@@ -27,6 +27,27 @@ interface Customers
      * @return list<CustomerSummary>
      */
     public function search(?string $email, ?string $words = null, int $limit = 20, int $page = 1): array;
+
+    /**
+     * The shop's customer groups, by name.
+     *
+     * @return list<CustomerGroup>
+     */
+    public function groups(): array;
+
+    /**
+     * Puts the customer in the group; one who is in it already stays. Prices of the group's are theirs from now on.
+     *
+     * @throws \InvalidArgumentException for no such customer or group
+     */
+    public function joinGroup(int $customerId, int $groupId): void;
+
+    /**
+     * Takes the customer out of the group; one who is not in it is left as they are.
+     *
+     * @throws \InvalidArgumentException for no such customer or group
+     */
+    public function leaveGroup(int $customerId, int $groupId): void;
 
     /** What search() gives, with whether a page follows it (API 32). */
     public function found(?string $email, ?string $words = null, int $limit = 20, int $page = 1): CustomersFound;

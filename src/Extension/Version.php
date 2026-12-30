@@ -137,6 +137,7 @@ final class Version
      *     (Event\ShopEvent::NewsletterChanged).
      * 61: an email in its reader's language (Notifications\Emails::send), and work done in a language, for the words of
      *     one (Shop::inLanguage).
+     * 62: the shop's customer groups, and who is in them (Customer\Customers::groups, joinGroup, leaveGroup).
      */
-    public const int CURRENT = 61;
+    public const int CURRENT = 62;
 }

@@ -1,4 +1,4 @@
-version 19
+version 20
 beside cart-actions
 beside cart-coupons
 beside cart-cross-sells
@@ -413,6 +413,9 @@ function shop.categories.ensure = 1 to 1 arguments, needs products:write
 function shop.categories.list = 0 to 1 arguments, needs products:read
 function shop.customers.create = 1 to 1 arguments, needs customers:create
 function shop.customers.find = 1 to 1 arguments, needs customers:read
+function shop.customers.groups = 0 to 0 arguments, needs customers:read
+function shop.customers.join = 2 to 2 arguments, needs customers:group
+function shop.customers.leave = 2 to 2 arguments, needs customers:group
 function shop.customers.search = 0 to 1 arguments, needs customers:read
 function shop.email.send = 3 to 5 arguments, needs email:send
 function shop.newsletter.find = 1 to 1 arguments, needs newsletter:read
@@ -535,6 +538,7 @@ permission cart: change
 permission cart: read
 permission checkout: show
 permission customers: create
+permission customers: group
 permission customers: read
 permission email: send
 permission embed: hosts

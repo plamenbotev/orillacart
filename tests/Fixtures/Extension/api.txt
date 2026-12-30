@@ -1,4 +1,4 @@
-version 61
+version 62
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -404,6 +404,10 @@ OrillaCart\Extension\Checkout\FieldContext::__construct(string $email, string $b
 OrillaCart\Extension\Checkout\OrderFee is interface
 OrillaCart\Extension\Checkout\OrderFee::fee(OrillaCart\Extension\Checkout\FeeQuery $query): ?OrillaCart\Extension\Checkout\Fee
 OrillaCart\Extension\Checkout\OrderFee::id(): string
+OrillaCart\Extension\Customer\CustomerGroup is final readonly class
+OrillaCart\Extension\Customer\CustomerGroup::$id: int readonly
+OrillaCart\Extension\Customer\CustomerGroup::$name: string readonly
+OrillaCart\Extension\Customer\CustomerGroup::__construct(int $id, string $name): mixed
 OrillaCart\Extension\Customer\CustomerSummary is final readonly class
 OrillaCart\Extension\Customer\CustomerSummary::$addressesFromOrder: ?int readonly
 OrillaCart\Extension\Customer\CustomerSummary::$billing: ?OrillaCart\Extension\Order\OrderAddress readonly
@@ -421,6 +425,9 @@ OrillaCart\Extension\Customer\Customers is interface
 OrillaCart\Extension\Customer\Customers::create(OrillaCart\Extension\Customer\NewCustomer $customer): OrillaCart\Extension\Customer\CustomerSummary
 OrillaCart\Extension\Customer\Customers::find(int $customerId): ?OrillaCart\Extension\Customer\CustomerSummary
 OrillaCart\Extension\Customer\Customers::found(?string $email, ?string $words = optional, int $limit = optional, int $page = optional): OrillaCart\Extension\Customer\CustomersFound
+OrillaCart\Extension\Customer\Customers::groups(): array
+OrillaCart\Extension\Customer\Customers::joinGroup(int $customerId, int $groupId): void
+OrillaCart\Extension\Customer\Customers::leaveGroup(int $customerId, int $groupId): void
 OrillaCart\Extension\Customer\Customers::search(?string $email, ?string $words = optional, int $limit = optional, int $page = optional): array
 OrillaCart\Extension\Customer\CustomersFound is final readonly class
 OrillaCart\Extension\Customer\CustomersFound::$customers: array readonly

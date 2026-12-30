@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Packages\Infrastructure\WordPress;
 
+use OrillaCart\Extension\Customer\CustomerGroup;
 use OrillaCart\Extension\Order\OrderQuery;
 use OrillaCart\Extension\Privacy\ReservedAddress;
 use OrillaCart\Extension\Registry;
@@ -289,7 +290,7 @@ final readonly class ShopFunctions implements HostNamespace
      */
     private function customers(): array
     {
-        $create = fn(Context $c, mixed $customer): array => Values::customer($this->placedCustomer(fn() => $this->registry()->customers()->create(Values::newCustomer(self::map($customer, 'shop.customers.create')))));
+        $create = fn(Context $c, mixed $customer): array => Values::customer($this->placed(fn() => $this->registry()->customers()->create(Values::newCustomer(self::map($customer, 'shop.customers.create')))));
         // Of an address nobody has: whether anybody else's has an account is not for a test to learn.
         $testCreate = static function (Context $c, mixed $customer) use ($create): array {
             $customer = self::map($customer, 'shop.customers.create');
@@ -302,6 +303,17 @@ final readonly class ShopFunctions implements HostNamespace
 
         return [
             new HostFunction('shop.customers.create', $create, 1, 1, 'shop.customers.create({ email, first_name, last_name, billing, shipping_address, test }): makes the customer\'s account as the shop does by hand, no email sent, and answers the customer map; billing and shipping_address are optional addresses ({ first_name, last_name, street, city, postcode, country, state, phone }), saved as the ones checkout starts from. In a test it is a test customer and needs no permission in the test\'s body', 'customers:create', HostFunction::QUERY, $testCreate, writes: true, madeInTests: $testCreate),
+            new HostFunction('shop.customers.groups', fn(Context $c): array => $c->measured(array_map(static fn(CustomerGroup $group): array => ['id' => $group->id, 'name' => $group->name], $this->registry()->customers()->groups())), 0, 0, 'shop.customers.groups(): the shop\'s customer groups by name, [{ id, name }]. A test has none, unless its shop map says so', 'customers:read', HostFunction::QUERY, static fn(Context $c): array => [], writes: false),
+            new HostFunction('shop.customers.join', fn(Context $c, mixed $customer, mixed $group): null => $this->placed(function () use ($customer, $group): null {
+                $this->registry()->customers()->joinGroup(Ops::integer($customer), Ops::integer($group));
+
+                return null;
+            }), 2, 2, 'shop.customers.join(customer_id, group_id): puts the customer in the group, whose prices are theirs from now on; one who is in it stays. In a test nothing changes', 'customers:group', HostFunction::QUERY, static fn(Context $c, mixed $customer, mixed $group): null => null, writes: true),
+            new HostFunction('shop.customers.leave', fn(Context $c, mixed $customer, mixed $group): null => $this->placed(function () use ($customer, $group): null {
+                $this->registry()->customers()->leaveGroup(Ops::integer($customer), Ops::integer($group));
+
+                return null;
+            }), 2, 2, 'shop.customers.leave(customer_id, group_id): takes the customer out of the group; one who is not in it is left as they are. In a test nothing changes', 'customers:group', HostFunction::QUERY, static fn(Context $c, mixed $customer, mixed $group): null => null, writes: true),
             new HostFunction('shop.customers.search', function (Context $c, mixed $query = null): array {
                 $query = $query === null ? [] : self::map($query, 'shop.customers.search');
                 Values::only($query, ['email', 'words', 'limit', 'page'], 'shop.customers.search');
@@ -325,18 +337,6 @@ final readonly class ShopFunctions implements HostNamespace
     private function moment(Context $c, mixed $text): \DateTimeImmutable
     {
         return TimeFunctions::momentIn(Values::text($text), wp_timezone(), $c->now($this->clock->now())->setTimezone(wp_timezone()));
-    }
-
-    /**
-     * @param \Closure(): \OrillaCart\Extension\Customer\CustomerSummary $work
-     */
-    private function placedCustomer(\Closure $work): \OrillaCart\Extension\Customer\CustomerSummary
-    {
-        try {
-            return $work();
-        } catch (\InvalidArgumentException $e) {
-            throw new ScriptFailure(ScriptFailure::REFUSED, $e->getMessage());
-        }
     }
 
     /** @return array<mixed> */
@@ -445,7 +445,6 @@ final readonly class ShopFunctions implements HostNamespace
         return $registry;
     }
 
-    /** In a test no email is sent, and one the shop would refuse is refused all the same. */
     private function inLanguage(string $language, mixed $work): mixed
     {
         // Asked first and apart: what the script's own function throws is not this one's refusal.
@@ -459,6 +458,7 @@ final readonly class ShopFunctions implements HostNamespace
         return $shop->inLanguage($language, static fn(): mixed => Ops::invoke($work, []));
     }
 
+    /** In a test no email is sent, and one the shop would refuse is refused all the same. */
     private function wouldSend(string $to, string $subject, string $body, ?string $replyTo, ?string $language): bool
     {
         try {
@@ -505,13 +505,13 @@ final readonly class ShopFunctions implements HostNamespace
     }
 
     /**
-     * @template T of \OrillaCart\Extension\Order\OrderSummary|\OrillaCart\Extension\Order\OrderQuote
+     * @template T
      *
      * @param \Closure(): T $work
      *
      * @return T
      */
-    private function placed(\Closure $work): object
+    private function placed(\Closure $work): mixed
     {
         try {
             return $work();

@@ -778,6 +778,10 @@ cannot take or, on a network of sites, a customer who is not a test one (the sho
 `\InvalidArgumentException` saying why. `search()` answers the customer of a whole email, any case, or those with
 the words in their email or name, newest first, at most 100; never staff, never another site's users.
 
+Since version 62 `groups()` lists the shop's customer groups, and `joinGroup($customerId, $groupId)` and
+`leaveGroup(…)` put a customer in one and take them out; the groups they are in besides stay as they are. Price rules
+give groups their prices, so what you change is what someone pays: say so to the owner.
+
 `$registry->orderCreation()->quote($request)` prices a `NewOrderRequest` as `create()` would and places nothing: an
 `OrderQuote` with whether it ships, the `ShippingChoice`s the shop offers for its address (`id`, `carrier`, `name`,
 `price`, `tax`, `total`, `toPickupPoint`), the chosen or first one, the payment methods for its billing country, and

@@ -15,6 +15,7 @@ declares and the manager grants:
 | products, drafts included | `products: read` | `shop.products.find(id)`, `shop.products.search({ … })` |
 | orders | `orders: read` | `shop.orders.find(number)`, `shop.orders.search({ … })` |
 | customers | `customers: read` | `shop.customers.find(id)`, `shop.customers.search({ … })` |
+| customer groups | `customers: read` | `shop.customers.groups()` |
 | the newsletter | `newsletter: read` | `shop.newsletter.is_subscribed(email)`, `shop.newsletter.find(id)` |
 | what any shopper can see | nothing | `shop.catalog.list({ … })` |
 

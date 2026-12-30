@@ -89,9 +89,7 @@ final readonly class CustomerGroups
      */
     public function setGroupsOf(int $customerId, SetCustomerGroups $command): array
     {
-        if (!$this->accounts->isShopCustomer($customerId)) {
-            throw new CustomerNotFound($customerId);
-        }
+        $this->requireCustomer($customerId);
         $wanted = array_values(array_unique($command->groupIds));
 
         // A customer leaves some groups and joins others in one change: all of it is kept, or none.
@@ -109,6 +107,44 @@ final readonly class CustomerGroups
 
             return $this->groups->groupIdsOf($customerId);
         });
+    }
+
+    /**
+     * @throws CustomerNotFound
+     * @throws CustomerGroupNotFound
+     */
+    public function join(int $customerId, int $groupId): void
+    {
+        $this->change($customerId, $groupId, true);
+    }
+
+    /**
+     * @throws CustomerNotFound
+     * @throws CustomerGroupNotFound
+     */
+    public function leave(int $customerId, int $groupId): void
+    {
+        $this->change($customerId, $groupId, false);
+    }
+
+    /** One group only: those the customer is in besides are never read, so two changes at once both stay. */
+    private function change(int $customerId, int $groupId, bool $in): void
+    {
+        $this->requireCustomer($customerId);
+        $this->transactions->run(function () use ($customerId, $groupId, $in): void {
+            $group = $this->get($groupId);
+            if (\in_array($groupId, $this->groups->groupIdsOf($customerId), true) !== $in) {
+                $in ? $group->add($customerId) : $group->remove($customerId);
+                $this->groups->save($group);
+            }
+        });
+    }
+
+    private function requireCustomer(int $id): void
+    {
+        if (!$this->accounts->isShopCustomer($id)) {
+            throw new CustomerNotFound($id);
+        }
     }
 
     private function get(int $id): CustomerGroup

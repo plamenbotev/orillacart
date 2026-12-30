@@ -101,7 +101,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
     private const array NEEDS = [
         'orders' => ['read', 'write', 'create'],
         'products' => ['read', 'write', 'publish'],
-        'customers' => ['read', 'create'],
+        'customers' => ['read', 'create', 'group'],
         'newsletter' => ['read'],
         'prices' => ['change'],
         'payments' => ['take'],

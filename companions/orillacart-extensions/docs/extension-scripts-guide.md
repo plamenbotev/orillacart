@@ -1876,6 +1876,8 @@ also when it was encoded (in an address, as base64 in an `Authorization: Basic` 
 | `shop.customers.find(id)`                                 | `customers: read`          | the customer map, or null       |
 | `shop.customers.search({ email, words, limit, page })`    | `customers: read`          | `{ customers, next }`           |
 | `shop.customers.create(customer)`                         | `customers: create`        | the customer made, its map      |
+| `shop.customers.groups()`                                 | `customers: read`          | the customer groups, `[{ id, name }]` |
+| `shop.customers.join(id, group_id)`, `leave(id, group_id)` | `customers: group`        | null                            |
 | `shop.newsletter.is_subscribed(email)`, `find(id)`        | `newsletter: read`         | true or false / the sign-up, or null |
 | `shop.email.send(to, subject, html, reply_to?, language?)` | `email: send`              | true when the mail system took it |
 | `settings.get(key)`                                       |                            | one of the extension's settings |
@@ -1950,6 +1952,12 @@ It needs `customers: create`, a permission of its own granted on purpose. `test:
 customer with an address of a domain kept for tests (`@example.com`, `.test`). An email that has an account
 already is a refusal. In a test's body the address is always of such a domain: whether anybody else's has an
 account is not for a test to learn.
+
+**Customer groups.** A group is how the shop gives some customers prices of their own. `shop.customers.join(id,
+group_id)` puts a customer in one and `leave` takes them out, each doing nothing where it is so already; the groups
+they are in besides stay. The groups are the owner's: let them choose one in a setting, or list them with
+`shop.customers.groups()`. A customer map's `group_ids` says which they are in. It needs `customers: group`, granted on
+purpose, as prices follow. In a test no one is moved.
 
 **Who is on the newsletter.** Before an email that needs the reader's consent (an offer, a request for a review), ask
 `shop.newsletter.is_subscribed(email)`: true for an address that signed up, confirmed it where the shop asks for that,

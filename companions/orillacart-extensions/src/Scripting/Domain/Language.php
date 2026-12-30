@@ -58,6 +58,7 @@ final class Language
      *     `crypto.verify`, `answers` on a payment_gateway, and `form` of a notification. A secret setting holds 8000 characters.
      * 18: the event newsletter_changed, and `needs: { newsletter: read }` with shop.newsletter.is_subscribed and find.
      * 19: in_language(), and the language of shop.email.send.
+     * 20: `needs: { customers: group }` with shop.customers.join and leave, and shop.customers.groups.
      */
-    public const int VERSION = 19;
+    public const int VERSION = 20;
 }

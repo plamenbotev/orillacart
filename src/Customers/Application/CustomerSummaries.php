@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace OrillaCart\Customers\Application;
 
 use OrillaCart\Customers\Application\Dto\CreateCustomer;
+use OrillaCart\Customers\Application\Dto\CustomerGroupView;
 use OrillaCart\Customers\Application\Dto\CustomerQuery;
 use OrillaCart\Customers\Application\Dto\SaveAddress;
 use OrillaCart\Customers\Domain\CustomerNotFound;
+use OrillaCart\Extension\Customer\CustomerGroup;
 use OrillaCart\Extension\Customer\Customers;
 use OrillaCart\Extension\Customer\CustomersFound;
 use OrillaCart\Extension\Customer\CustomerSummary;
@@ -20,7 +22,7 @@ use OrillaCart\Shared\Validation\CommandChecks;
 /** Customers as the extension API shows them to add-ons (design 61), made and found by them (API 27). */
 final readonly class CustomerSummaries implements Customers
 {
-    public function __construct(private CustomerService $customers, private CommandChecks $checks, private Accounts $accounts) {}
+    public function __construct(private CustomerService $customers, private CommandChecks $checks, private Accounts $accounts, private CustomerGroups $groups) {}
 
     /**
      * The account as the shop makes one by hand (CustomerService::create): no sign-up email. Its addresses are
@@ -41,16 +43,31 @@ final readonly class CustomerSummaries implements Customers
         foreach ($addresses as $address) {
             $this->checks->check($address);
         }
-        try {
+        $id = self::told(function () use ($command, $addresses): int {
             $id = $this->customers->create($command)->id;
             foreach ($addresses as $address) {
                 $this->customers->saveAddressOf($id, null, $address);
             }
-        } catch (RuleViolation $e) {
-            throw new \InvalidArgumentException($e->getMessage(), 0, $e);
-        }
+
+            return $id;
+        });
 
         return $this->find($id) ?? throw new \LogicException(\sprintf('The customer %d just made is not one of the shop\'s.', $id));
+    }
+
+    public function groups(): array
+    {
+        return array_map(static fn(CustomerGroupView $group): CustomerGroup => new CustomerGroup($group->id, $group->name), $this->groups->groups());
+    }
+
+    public function joinGroup(int $customerId, int $groupId): void
+    {
+        self::told(fn() => $this->groups->join($customerId, $groupId));
+    }
+
+    public function leaveGroup(int $customerId, int $groupId): void
+    {
+        self::told(fn() => $this->groups->leave($customerId, $groupId));
     }
 
     public function search(?string $email, ?string $words = null, int $limit = 20, int $page = 1): array
@@ -110,5 +127,24 @@ final readonly class CustomerSummaries implements Customers
             $fromOrder,
             $customer->test,
         );
+    }
+
+    /**
+     * The shop's refusals as the extension API says them.
+     *
+     * @template T
+     *
+     * @param \Closure(): T $work
+     * @param-immediately-invoked-callable $work
+     *
+     * @return T
+     */
+    private static function told(\Closure $work): mixed
+    {
+        try {
+            return $work();
+        } catch (RuleViolation $e) {
+            throw new \InvalidArgumentException($e->getMessage(), 0, $e);
+        }
     }
 }
