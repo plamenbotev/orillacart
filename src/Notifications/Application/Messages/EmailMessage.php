@@ -15,7 +15,7 @@ use OrillaCart\Shared\I18n\Translations;
 /** One of the emails the shop sends: what it starts as, and what its pieces may show (design 90). */
 final readonly class EmailMessage
 {
-    /** Before the id of a part an add-on brings (AddOnEmailParts); none of the shop's own starts so. */
+    /** Before the id of an email of an add-on's (EditableEmails), and of a part one brings (AddOnEmailParts); none of the shop's own starts so. */
     public const string ADD_ON = 'add-on-';
 
     /**
@@ -39,15 +39,26 @@ final readonly class EmailMessage
         public array $records = [],
         /** Written by the shop in the admin; not the frame of the extensions' own emails. */
         public bool $edited = true,
+        /** What the owner finds an add-on's by, and whose it is; null for the shop's, which the admin names. */
+        public ?string $title = null,
+        public ?string $addOn = null,
     ) {}
 
-    /** What it starts as, in the language of the moment. */
+    /**
+     * What it starts as, in the language of the moment.
+     *
+     * @throws EmailRuleViolation for an add-on's that breaks a rule
+     */
     public function draft(Translations $words): EmailLayout
     {
         $draft = new EmailDraft($words);
         ($this->draft)($draft);
+        $layout = $draft->layout();
+        if ($this->addOn !== null) {
+            $this->check($layout);
+        }
 
-        return $draft->layout();
+        return $layout;
     }
 
     /**

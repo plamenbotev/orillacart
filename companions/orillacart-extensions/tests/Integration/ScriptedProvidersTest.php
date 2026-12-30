@@ -211,13 +211,13 @@ final class ScriptedProvidersTest extends RestTestCase
     /** Written from the kinds the language has: one added later and registered nowhere fails here, not in a shop. */
     public function testEveryKindTheShopRegistersReachesItsRegistry(): void
     {
-        $source = 'extension "scripted" { name: "Scripted", needs: { cart: read, orders: read, customers: read, prices: change, payments: take } }' . "\non person_erased nothing\n";
+        $source = 'extension "scripted" { name: "Scripted", needs: { cart: read, orders: read, customers: read, prices: change, payments: take, email: send } }' . "\non person_erased nothing\n";
         foreach (array_keys(ExtensionDeclarations::REGISTERED) as $kind) {
             $functions = ExtensionDeclarations::kinds()[$kind]['functions'] ?? [];
-            $source .= $kind . ' "scripted_' . $kind . '" {' . ($kind === 'email_part' ? ' about: "order";' : '') . implode('', array_map(static fn(string $name, int $given): string => ' fn ' . $name . '(' . implode(', ', \array_slice(['a', 'b', 'c'], 0, $given)) . ') { return null }', array_keys($functions), $functions)) . " }\n";
+            $source .= $kind . ' "scripted_' . $kind . '" {' . (['email_part' => ' about: "order";', 'email' => ' title: "X", subject: "X", pieces: [{ type: "text", text: "X" }]'][$kind] ?? '') . implode('', array_map(static fn(string $name, int $given): string => ' fn ' . $name . '(' . implode(', ', \array_slice(['a', 'b', 'c'], 0, $given)) . ') { return null }', array_keys($functions), $functions)) . " }\n";
         }
         $this->request('PUT', '/addons/extensions/scripted/files/' . rawurlencode('main.ocs'), ['content' => $source], nonce: true);
-        $enabled = $this->enableExtension('scripted', ['cart:read', 'orders:read', 'customers:read', 'prices:change', 'payments:take']);
+        $enabled = $this->enableExtension('scripted', ['cart:read', 'orders:read', 'customers:read', 'prices:change', 'payments:take', 'email:send']);
         self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
 
         $reached = [];

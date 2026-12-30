@@ -59,6 +59,7 @@ use OrillaCart\Extension\Marketing\Newsletter;
 use OrillaCart\Extension\Markup\Markup;
 use OrillaCart\Extension\Notifications\EmailPart;
 use OrillaCart\Extension\Notifications\Emails;
+use OrillaCart\Extension\Notifications\OwnEmail;
 use OrillaCart\Extension\Order\CreatesOrders;
 use OrillaCart\Extension\Order\FindsOrders;
 use OrillaCart\Extension\Order\OrderAction;
@@ -478,6 +479,18 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     public function emailParts(): array
     {
         return array_values($this->filled()->emailParts);
+    }
+
+    public function ownEmail(OwnEmail $email): void
+    {
+        if ($this->accepts('email', $email->id(), $this->parts->ownEmails[$email->id()] ?? null, $email)) {
+            $this->parts->ownEmails[$email->id()] = $email;
+        }
+    }
+
+    public function ownEmails(): array
+    {
+        return array_values($this->filled()->ownEmails);
     }
 
     public function homeContributor(HomeContributor $contributor): void

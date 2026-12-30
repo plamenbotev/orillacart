@@ -123,6 +123,42 @@ describe( 'EmailsScreen', () => {
 		).toBeVisible();
 	} );
 
+	it( 'lists an extension’s own emails by their title, apart from those always sent', async () => {
+		const email = {
+			edited: false,
+			updated_at: null,
+			title: null,
+			extension: null,
+		};
+		serve( ( request ) =>
+			request.path.startsWith( '/orillacart/v1/emails' )
+				? [
+						{ ...email, name: 'gift-card', kind: 'gift_card' },
+						{
+							...email,
+							name: 'add-on-wishes_birthday',
+							kind: 'extension',
+							title: 'Birthday wishes',
+							extension: 'Wishes (wishes)',
+						},
+					]
+				: settings
+		);
+		render( <EmailsScreen /> );
+
+		const table = await screen.findByRole( 'table', {
+			name: 'Emails of extensions',
+		} );
+		expect( table ).toHaveTextContent( 'Birthday wishes' );
+		expect( table ).toHaveTextContent( 'Wishes (wishes)' );
+		expect(
+			screen.getByRole( 'button', { name: 'Edit: Birthday wishes' } )
+		).toBeVisible();
+		expect(
+			screen.getByRole( 'table', { name: 'Emails always sent' } )
+		).not.toHaveTextContent( 'Birthday wishes' );
+	} );
+
 	it( 'shows the site defaults and turns an email off', async () => {
 		serve( ( request ) => {
 			if ( request.path.startsWith( '/orillacart/v1/emails' ) ) {

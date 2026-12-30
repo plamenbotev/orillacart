@@ -16,6 +16,7 @@ use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
 use OrillaCart\Tests\Fixtures\I18n\FakeTranslationService;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Translations\Application\WordLists;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedOwnEmail;
 use OrillaCartExtensions\Packages\Application\BrowserWords;
 use OrillaCartExtensions\Packages\Application\Dto\EnablePackage;
 use OrillaCartExtensions\Packages\Application\Dto\ExtensionWord;
@@ -237,6 +238,28 @@ final class ExtensionTranslationsTest extends TestCase
         self::assertNull(BrowserWords::tooMany(['assets/a.js' => $marked(BrowserWords::MOST) . $marked(BrowserWords::MOST)]), 'the same words again are the same');
         self::assertSame(['assets/b.js', 2], \array_slice(array_values(BrowserWords::tooMany(['assets/a.js' => $marked(BrowserWords::MOST), 'assets/b.js' => "\norillacart.__('more');"]) ?? []), 0, 2));
         self::assertSame(BrowserWords::MOST_PLURALS + 1, BrowserWords::tooMany(['assets/a.js' => $marked(BrowserWords::MOST_PLURALS + 1, "orillacart._n('one', '%d', n);\n")])['line'] ?? null);
+    }
+
+    public function testAnEmailsWordsAreListedAndShownTranslated(): void
+    {
+        $email = <<<'OCS'
+
+            email "hello" {
+              title: "A greeting", values: { name: "Name" }, places: { home: "Home" }, subject: "Good day, {name}"
+              pieces: [{ type: "columns", columns: [[{ type: "text", text: "Left" }], [{ type: "list", items: ["One", "Two"] }]] }, { type: "button", text: "Go", to: "home" }]
+            }
+            OCS;
+        $source = 'extension "greeter" { name: "Greeter", needs: { email: send } }' . "\non person_erased nothing\n" . $email . "\n";
+        $at = new \DateTimeImmutable('2026-12-30');
+        $package = new Package('greeter', 'Greeter', $at);
+        $package->write('main.ocs', $source, $at);
+        $words = array_map(static fn(ExtensionWord $word): string => $word->text, new ExtensionWords($this->scripts, new ViewTemplateWords(MarkupInMemory::with()))->of($package));
+        self::assertSame(['Greeter', 'A greeting', 'Good day, {name}', 'Name', 'Home', 'Left', 'One', 'Two', 'Go'], $words);
+
+        $program = $this->scripts->load($source, 'greeter')->program();
+        $shown = new ScriptedOwnEmail('greeter', 'Greeter', PackageManifest::of($program)->ofKind('email')[0], static fn(string $text): string => "<{$text}>", static fn(): array => []);
+        self::assertSame(['greeter_hello', '<A greeting>', ['name' => '<Name>'], '<Good day, {name}>'], [$shown->id(), $shown->title(), $shown->values(), $shown->subject()]);
+        self::assertSame([['type' => 'columns', 'columns' => [[['type' => 'text', 'text' => '<Left>']], [['type' => 'list', 'items' => ['<One>', '<Two>']]]]], ['type' => 'button', 'text' => '<Go>', 'to' => 'home']], $shown->pieces());
     }
 
     public function testDeclaredWordsAreShownTranslated(): void

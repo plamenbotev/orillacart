@@ -1,6 +1,6 @@
 # 91. Extensions' parts in the emails
 
-Status: built 2026-12-24. PLAN 1377–1380.
+Status: built 2026-12-24. PLAN 1377–1380. Emails of an extension's own: built 2026-12-30, PLAN 1514.
 
 The owner asked whether extensions should add blocks to the email editor ([design 90](90-emails-in-blocks.md)), or whether
 that is a security concern. They should, but not as blocks: a block of the editor brings scripts that run in the admin with
@@ -37,6 +37,26 @@ ran an extension yet. Plugins keep the WordPress action.
 
 **An email that names a part no longer there** can still be saved and sent: an extension switched off for a while leaves a
 gap and comes back.
+
+## An email of its own
+
+An extension that writes to customers could only send HTML it made itself, which the owner could neither reword nor
+translate in the shop. **It now declares the email**: a title, the values and places its texts and buttons may name, and the
+subject and pieces it starts with. The owner lays it out on the Emails screen as they do the shop's, and the extension sends
+it by its name with what the values say.
+
+| Concern | Answer |
+| --- | --- |
+| HTML in a value, or one that names another value | A value is plain text, escaped, and filled once: `{code}` in a name a customer typed stays as typed |
+| A button to another site | The place's address is checked at each sending: the shop's site and the hosts the add-on names; for a script, those the manager granted |
+| Sending another extension's email | A script names its own emails only; the extension's id is put before the name |
+| Posing as the shop | The Emails screen names the extension beside the email |
+| An extension that is off | Its email leaves the list; what the owner wrote stays, and is there again when it is on |
+
+**A script writes its pieces down** and does not work them out: so no code of the extension runs when the owner looks at the
+email or it is sent, and its words are listed for translation as the rest of the declaration's are.
+
+**The owner has no switch for them** on the Emails screen: what an extension sends, and when, is among its own settings.
 
 ## Not chosen
 

@@ -11,15 +11,10 @@ use OrillaCart\Notifications\Application\Dto\EmailPartView;
 use OrillaCart\Notifications\Application\Messages\EmailMessage;
 use OrillaCart\Notifications\Domain\EmailLook;
 use OrillaCart\Notifications\Domain\EmailRuleViolation;
-use OrillaCart\Notifications\Domain\Layout\ButtonPiece;
 use OrillaCart\Notifications\Domain\Layout\EmailLayout;
-use OrillaCart\Notifications\Domain\Layout\EmailText;
-use OrillaCart\Notifications\Domain\Layout\PicturePiece;
 use OrillaCart\Shared\Extension\InstalledExtensions;
-use OrillaCart\Shared\View\Addresses;
 use OrillaCart\Shared\View\OwnSites;
 use Psr\Log\LoggerInterface;
-use Uri\WhatWg\Url;
 
 /**
  * The parts add-ons bring to the shop's emails (design 91), named "add-on-" and their id in an email's pieces. An add-on
@@ -98,13 +93,7 @@ final readonly class AddOnEmailParts
         if ($layout->parts() !== [] || $layout->places() !== []) {
             throw new EmailRuleViolation('An add-on\'s part shows no part of another\'s, and its buttons go to an address.', 'orillacart_email_part');
         }
-        $sites = new Addresses($this->own, $part->sites(...));
-        foreach (self::addresses($layout) as $address) {
-            // Whole: an email has no page a path could be read against.
-            if (Url::parse($address) === null || !$sites->allows($address)) {
-                throw new EmailRuleViolation('"%s" is not on the shop\'s site, nor on one the add-on names.', 'orillacart_email_address', values: [$address]);
-            }
-        }
+        AddOnLinks::check($layout, $this->own, $part->sites(...));
         // No values: what looks like one in an add-on's words, or in a person's in them, stays as it is written.
         $html = new EmailHtml($look, [], [], $this->site->imageUrl(...))->of($layout->pieces);
         if (\strlen($html) > self::LONGEST) {
@@ -112,22 +101,6 @@ final readonly class AddOnEmailParts
         }
 
         return $html;
-    }
-
-    /** @return list<string> where its links, buttons and pictures lead, and where its pictures are */
-    private static function addresses(EmailLayout $layout): array
-    {
-        $addresses = array_merge([], ...array_map(EmailText::links(...), $layout->texts()));
-        foreach ($layout->all() as $piece) {
-            if ($piece instanceof ButtonPiece || $piece instanceof PicturePiece) {
-                $addresses[] = $piece->leads?->url;
-            }
-            if ($piece instanceof PicturePiece) {
-                $addresses[] = $piece->source;
-            }
-        }
-
-        return array_values(array_filter($addresses, \is_string(...)));
     }
 
     private static function fits(EmailPart $part, EmailMessage $message): bool

@@ -42,6 +42,7 @@ use OrillaCart\Extension\Marketing\Newsletter;
 use OrillaCart\Extension\Markup\Markup;
 use OrillaCart\Extension\Notifications\EmailPart;
 use OrillaCart\Extension\Notifications\Emails;
+use OrillaCart\Extension\Notifications\OwnEmail;
 use OrillaCart\Extension\Order\CreatesOrders;
 use OrillaCart\Extension\Order\FindsOrders;
 use OrillaCart\Extension\Order\OrderAction;
@@ -196,6 +197,9 @@ interface Registry
 
     /** Something the add-on says in the shop's emails, where the owner puts it. Since version 46. */
     public function emailPart(EmailPart $part): void;
+
+    /** An email of the add-on's own, which the owner lays out beside the shop's; sent with emails()->sendOwn(). Since version 64. */
+    public function ownEmail(OwnEmail $email): void;
 
     /** A block for anywhere on the site, with settings the owner fills. Since version 24. */
     public function siteBlock(SiteBlock $block): void;

@@ -19,5 +19,8 @@ final readonly class EmailItemView
         public bool $edited,
         /** When the shop last saved it; null while it is the plugin's. */
         public ?string $updatedAt = null,
+        /** What an extension calls its email, and whose it is; null for the shop's own. */
+        public ?string $title = null,
+        public ?string $extension = null,
     ) {}
 }

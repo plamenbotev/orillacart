@@ -7,6 +7,7 @@ namespace OrillaCart\Notifications\Application;
 use OrillaCart\Invoicing\Application\ShopEmail;
 use OrillaCart\Notifications\Application\Dto\Email;
 use OrillaCart\Notifications\Application\Dto\EmailRegarding;
+use OrillaCart\Notifications\Application\Messages\EmailMessage;
 use OrillaCart\Notifications\Application\Messages\EmailMessages;
 use OrillaCart\Notifications\Domain\EmailSettingsRepository;
 use OrillaCart\Shared\Lifecycle\Languages;
@@ -28,7 +29,7 @@ final readonly class EmailWriter implements ShopEmail
     ) {}
 
     /**
-     * @param string                                               $name      the email, as EmailMessages has it: "order-shipped"
+     * @param string|EmailMessage                                  $name      the email, as EmailMessages has it: "order-shipped"; or an add-on's
      * @param string|null                                          $locale    the reader's language; null for the site's
      * @param array<string, mixed>|\Closure(): array<string, mixed> $context   a closure is called in the reader's language,
      *                                                                         so the pages it links to are in it
@@ -36,9 +37,9 @@ final readonly class EmailWriter implements ShopEmail
      *
      * @throws EmailNotWritten a template of its failed: trying again fails the same way
      */
-    public function write(string $name, string $to, ?string $locale, array|\Closure $context, ?EmailRegarding $regarding = null): Email
+    public function write(string|EmailMessage $name, string $to, ?string $locale, array|\Closure $context, ?EmailRegarding $regarding = null): Email
     {
-        $message = EmailMessages::get($name);
+        $message = $name instanceof EmailMessage ? $name : EmailMessages::get($name);
         $settings = $this->settings->load();
         $trial = $this->previews->trial();
         $locale = $trial->locale ?? $locale;

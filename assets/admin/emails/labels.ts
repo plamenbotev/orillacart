@@ -47,10 +47,14 @@ const LABELS: Record< string, string > = {
 /**
  * An email's name for the shop.
  *
- * @param name The email, "order-shipped".
+ * @param name  The email, "order-shipped".
+ * @param title What an extension calls its own.
  */
-export function emailName( name: string ): string {
+export function emailName( name: string, title?: string | null ): string {
 	return (
-		LABELS[ name ] ?? EMAIL_LABELS[ name.replaceAll( '-', '_' ) ] ?? name
+		title ??
+		LABELS[ name ] ??
+		EMAIL_LABELS[ name.replaceAll( '-', '_' ) ] ??
+		name
 	);
 }

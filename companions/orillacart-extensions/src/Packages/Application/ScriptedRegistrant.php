@@ -21,6 +21,7 @@ use OrillaCartExtensions\Packages\Application\Adapters\ScriptedMailingList;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedOrderAction;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedOrderAdjuster;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedOrderFee;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedOwnEmail;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedPaymentGateway;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedPriceAdjuster;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedProductBlock;
@@ -71,11 +72,15 @@ final readonly class ScriptedRegistrant
                 // All made before the first is registered: an extension is taken whole or not at all.
                 $providers = $this->providers($loaded);
                 $columns = $this->columns($loaded);
+                $emails = $this->emails($loaded);
                 foreach ($providers as $provider) {
                     $this->put($registry, $provider);
                 }
                 foreach ($columns as [$owner, $column]) {
                     $owner === 'order' ? $registry->orderColumn($column) : $registry->productColumn($column);
+                }
+                foreach ($emails as $email) {
+                    $registry->ownEmail($email);
                 }
             } catch (\Throwable $e) {
                 $this->logger->error('The extension "{extension}" could not register: {message}', ['extension' => $loaded->slug, 'message' => $e->getMessage(), 'exception' => $e]);
@@ -145,6 +150,15 @@ final readonly class ScriptedRegistrant
         }
 
         return $columns;
+    }
+
+    /** @return list<ScriptedOwnEmail> the emails it sends, which the owner lays out */
+    public function emails(LoadedPackage $loaded): array
+    {
+        return array_map(
+            fn(array $declaration): ScriptedOwnEmail => new ScriptedOwnEmail($loaded->slug, $loaded->name, $declaration, $loaded->word(...), fn(): array => $this->assets->embeds($loaded->slug)),
+            $loaded->manifest->ofKind('email'),
+        );
     }
 
     private function put(Registry $registry, ScriptedProvider $provider): void

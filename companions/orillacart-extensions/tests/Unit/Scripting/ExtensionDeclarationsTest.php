@@ -65,6 +65,12 @@ final class ExtensionDeclarationsTest extends TestCase
         yield 'a part of an email about what the shop has not' => ['email_part "x" { about: ["order", "cart"]; fn pieces(email) { return [] } }', 'says which emails it is for'];
         yield 'a part of an email given the customer without asking' => ['email_part "x" { about: ["order", "customer"]; fn pieces(email) { return [] } }', 'ask for it with needs: { customers: read }'];
         yield 'a part of an email that says nothing' => ['email_part "x" { about: "order" }', 'needs "fn pieces(…)"'];
+        yield 'an email nobody lets it send' => ['email "x" { title: "X", subject: "Hi", pieces: [{ type: "text", text: "Hi" }] }', 'is sent from the shop\'s address: ask for it with needs: { email: send }'];
+        yield 'an email without a subject' => ['email "x" { title: "X", pieces: [{ type: "text", text: "Hi" }] }', 'subject is a text in quotes'];
+        yield 'an email that says nothing' => ['email "x" { title: "X", subject: "Hi", pieces: [] }', 'pieces is what it starts with'];
+        yield 'an email\'s value named as no name' => ['email "x" { title: "X", values: { "First name": "First name" }, subject: "Hi", pieces: [{ type: "text", text: "Hi" }] }', 'values is a map of texts by name'];
+        yield 'an email\'s value named as the shop\'s' => ['email "x" { title: "X", values: { site_name: "Site" }, subject: "Hi", pieces: [{ type: "text", text: "Hi" }] }', '"site_name" names something else of the email already'];
+        yield 'a sample of no value' => ['email "x" { title: "X", samples: { name: "Ada" }, subject: "Hi", pieces: [{ type: "text", text: "Hi" }] }', 'it has no value "name"'];
         yield 'a rule given the cart without asking' => ['cart_rule "x" { fn check(basket) { return [] } }', 'ask for it with needs: { cart: read }'];
         yield 'an event of the cart heard without asking' => ['on cart_item_removed fn(event) { }', 'ask for it with needs: { cart: read }'];
         yield 'HTML in an email' => ['slot "email_after_order" { template: "x.html" }', 'through an email_part'];

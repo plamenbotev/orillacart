@@ -165,7 +165,8 @@ The handler gets `context.arguments`: what the shop's page passes to that slot.
 
 The shop's *emails* have no slot. An extension speaks there through an `email_part`, which the owner puts where they
 want it. It answers text, buttons and pictures instead of HTML, and wears the shop's look by itself. The
-[reference guide](../../../companions/orillacart-extensions/docs/extension-scripts-guide.md#8-providers) shows one.
+[reference guide](../../../companions/orillacart-extensions/docs/extension-scripts-guide.md#8-providers) shows one, and an
+`email`: one of the extension's own, which the owner lays out as they do the shop's.
 
 On the mug's page of our test shop, `context.arguments` is `[137]`: the product's id. With it the handler can
 look the product up (Lesson 14) and say something about *this* product. The handler may also be left out, when

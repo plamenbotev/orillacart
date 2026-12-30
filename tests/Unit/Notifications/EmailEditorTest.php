@@ -16,6 +16,7 @@ use OrillaCart\Extension\Data\RecordField;
 use OrillaCart\Extension\Data\ShopRecord;
 use OrillaCart\Extension\Data\StoreDeclaration;
 use OrillaCart\Extension\Notifications\EmailPart;
+use OrillaCart\Extension\Notifications\OwnEmail;
 use OrillaCart\Extension\Notifications\ShownEmail;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Notifications\Application\Dto\Email;
@@ -72,9 +73,9 @@ final class EmailEditorTest extends TestCase
         $alerted = new InMemoryAlertedStock();
         $alerted->transactions = $shop->transactions;
         $low = new LowStockAlerts(new LowStock($shop->productRecords, new StockItemNames($shop->productRecords, $shop->content), $shop->stock, $shop->stockrooms, $shop->settingsService), $alerted, $shop->emailSettings, $shop->writer, $shop->mail, $shop->logger);
-        $samples = new EmailSamples($shop->emails, $low, $shop->cartReminders, $shop->orders, $shop->writer, $shop->site, $shop->clock, $this->authorization);
+        $samples = new EmailSamples($shop->emails, $low, $shop->cartReminders, $shop->orders, $shop->writer, $shop->site, $shop->clock, $this->authorization, $shop->editableEmails);
         $words = new GettextTranslations(fn(string $english): string => $this->shop->words[$this->shop->languages->current()][$english] ?? $english);
-        $this->editor = new EmailEditor($shop->editedEmails, $samples, $shop->emailPreviews, $shop->emailWording, $shop->emailFields, $shop->addOnEmailParts, $shop->mail, $shop->site, $shop->clock, $words, $shop->languages, $shop->contentTranslations, $shop->transactions, $shop->translationPackages);
+        $this->editor = new EmailEditor($shop->editedEmails, $samples, $shop->emailPreviews, $shop->emailWording, $shop->emailFields, $shop->addOnEmailParts, $shop->mail, $shop->site, $shop->clock, $words, $shop->languages, $shop->contentTranslations, $shop->transactions, $shop->translationPackages, $shop->editableEmails);
     }
 
     public function testEveryEmailShowsAsItComesAndMayBeSavedAsItIs(): void
@@ -268,12 +269,50 @@ final class EmailEditorTest extends TestCase
     public function testTheTranslationServiceGetsTheTextsOfWhatTheShopWrote(): void
     {
         $this->editor->save('order-shipped', new SaveEmail(self::SUBJECT, self::PIECES), 7);
-        $packages = new EmailPackages($this->shop->editedEmails);
+        $packages = new EmailPackages($this->shop->editedEmails, $this->shop->editableEmails);
 
         $id = EmailTranslations::id('order-shipped');
         self::assertSame([$id], [...$packages->ids()]);
         self::assertSame([self::SUBJECT, 'On its way, {first_name}', 'See it'], array_map(static fn($string): string => $string->value, $packages->package($id)->strings ?? []));
         self::assertNull($packages->package(EmailTranslations::id('order-received')), 'the plugin\'s own are translated with it');
+    }
+
+    public function testAnExtensionsOwnEmailIsLaidOutBesideTheShops(): void
+    {
+        $email = self::createStub(OwnEmail::class);
+        $email->method('id')->willReturn('loyalty_birthday');
+        $email->method('title')->willReturn('Birthday wishes');
+        $email->method('addOn')->willReturn('Loyalty');
+        $email->method('values')->willReturn(['first_name' => 'First name', 'code' => 'Coupon code']);
+        $email->method('places')->willReturn(['gift' => 'The gift']);
+        $email->method('samples')->willReturn(['first_name' => 'Ada']);
+        $email->method('subject')->willReturn('Happy birthday, {first_name}');
+        $email->method('pieces')->willReturn([['type' => 'text', 'text' => 'Your code: {code}'], ['type' => 'button', 'text' => 'Open it', 'to' => 'gift']]);
+        $broken = self::createStub(OwnEmail::class);
+        $broken->method('id')->willReturn('loyalty_broken');
+        $broken->method('values')->willReturn(['Not a name' => 'x']);
+        $this->shop->extensions->ownEmails = [$broken, $email];
+        $name = 'add-on-loyalty_birthday';
+
+        $listed = $this->editor->all();
+        self::assertCount(38, $listed, 'one that breaks a rule is left out, and the others stand');
+        self::assertEquals(new EmailItemView($name, 'extension', false, null, 'Birthday wishes', 'Loyalty'), end($listed));
+        $content = $this->editor->email($name);
+        self::assertSame('Birthday wishes', $content->title);
+        self::assertSame(['site_name', 'first_name', 'code'], array_column($content->values, 'name'));
+        self::assertSame(['shop', 'gift'], array_column($content->places, 'name'));
+        $preview = $this->editor->preview($name, new PreviewEmail());
+        self::assertSame('Happy birthday, Ada', $preview->subject);
+        self::assertStringContainsString('Your code: Coupon code', $preview->html, 'a value without a sample says its label');
+
+        $this->editor->save($name, new SaveEmail('For {first_name}', [['type' => 'text', 'text' => '{code}']]), 7);
+        self::assertSame('For Ada', $this->editor->preview($name, new PreviewEmail())->subject);
+        self::assertNotNull(new EmailPackages($this->shop->editedEmails, $this->shop->editableEmails)->package(EmailTranslations::id($name)));
+
+        $this->shop->extensions->ownEmails = [];
+        self::assertNull(new EmailPackages($this->shop->editedEmails, $this->shop->editableEmails)->package(EmailTranslations::id($name)));
+        $this->expectException(EmailNotFound::class);
+        $this->editor->email($name);
     }
 
     public function testAnExtensionsPartStandsWhereTheShopPutsItWithTheNumberOfTheOrder(): void

@@ -59,6 +59,7 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   (`Orders::search` with an `OrderQuery`); 39 since classes with attributes (`add()`);
   40 since work in the background (`jobs()`);
   46 since parts of the shop's emails (`emailPart()`);
+  64 since emails of the add-on's own that the owner lays out (`ownEmail()`, `Emails::sendOwn()`);
   50 since whether an id is registered already (`isTaken()`); 51 since objects made one at a time (`inTurn()`);
   41 since routes (`Rest\Route`) and staff rights (`staffRight()`);
   42 since being asked before a change (`Event\Asked`), the events of shipments, returns, invoices and customers,
@@ -1445,6 +1446,41 @@ $registry->emailPart(new class implements OrillaCart\Extension\Notifications\Ema
   to another server: an email may be written inside a transaction.
 - **An email never fails for it.** A part that throws or breaks a rule is left out whole, and the log says why. So is one
   over 30 pieces or 32 KB. An email that names the part of an add-on no longer there goes out without it.
+
+### Emails of the add-on's own
+
+An email the add-on sends itself, such as birthday wishes, can be one the owner lays out beside the shop's, on the Emails
+screen under **Emails of extensions** (version 64). The add-on says what it starts as and what its texts may name:
+
+```php
+$registry->ownEmail(new class implements OrillaCart\Extension\Notifications\OwnEmail {
+    public function id(): string { return 'acme_birthday'; }
+    public function title(): string { return __('Birthday wishes', 'acme'); }
+    public function addOn(): string { return 'Acme Loyalty'; }
+    public function values(): array { return ['first_name' => __('First name', 'acme'), 'code' => __('Coupon code', 'acme')]; }
+    public function places(): array { return ['gift' => __('The gift page', 'acme')]; }
+    public function samples(): array { return ['first_name' => 'Ada', 'code' => 'HB-7QK2']; }
+    public function subject(): string { return __('Happy birthday, {first_name}', 'acme'); }
+    public function pieces(): array
+    {
+        return [
+            ['type' => 'text', 'text' => __('Here is something for you: <strong>{code}</strong>', 'acme')],
+            ['type' => 'button', 'text' => __('Choose your gift', 'acme'), 'to' => 'gift'],
+        ];
+    }
+    public function sites(): array { return []; }
+});
+
+$registry->emails()->sendOwn('acme_birthday', $to, ['first_name' => 'Ada', 'code' => $code, 'gift' => home_url('/gift')], language: 'de_DE');
+```
+
+- **Values are plain text**: the shop escapes them, and one that looks like `{code}` stays as it is. One left out says
+  nothing, and a text that names only it is left out. A name the email does not have throws an `InvalidArgumentException`.
+- **Places** are the addresses its buttons lead to, sent with the email; they are on the shop's site or a host `sites()` names.
+- It is asked for its words in the language the email goes in, so `__()` is enough. What the owner writes is
+  translated beside it, as the shop's own emails are.
+- When it goes is the add-on's to decide, as is whether the reader agreed to it (`newsletter()->isSubscribed()`).
+- `emails()->checkOwn()` refuses what `sendOwn()` would and sends nothing, for a trial run.
 
 The action `orillacart_email_after_order` stays for plugins, for HTML of their own; the owner moves or removes what they
 all print there as one part, "From extensions". Script extensions have parts alone.

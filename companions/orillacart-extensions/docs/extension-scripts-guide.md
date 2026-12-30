@@ -998,6 +998,45 @@ the extension's name beside it, and puts it where it belongs, or nowhere.
   before, in a field or an object.
 - **What breaks is left out**: the email goes without the part, and the log says why.
 
+### Emails of its own
+
+```
+extension "wishes" { name: "Birthday wishes", needs: { customers: read, email: send } }
+
+email "birthday" {
+  title: "Birthday wishes"
+  values: { first_name: "First name", code: "Coupon code" }
+  places: { gift: "The gift page" }
+  samples: { first_name: "Ada", code: "HB-7QK2" }
+  subject: "Happy birthday, {first_name}"
+  pieces: [
+    { type: "heading", text: "Dear {first_name}" },
+    { type: "text", text: "Here is something for you: <strong>{code}</strong>" },
+    { type: "button", text: "Choose your gift", to: "gift" }
+  ]
+}
+
+job "wish" fn(payload) {
+  let customer = shop.customers.find(payload.customer)
+  if customer == null { return }
+  shop.email.send_own("birthday", customer.email, { first_name: customer.first_name, code: payload.code })
+}
+```
+
+The owner finds it on **Shop → Settings → Emails**, under **Emails of extensions**, and lays it out as they do the shop's
+own: they reword it, move what it says and translate it. The extension says when it goes, and with what.
+
+- **`subject` and `pieces`** are what it starts with, written down and not worked out: the pieces of an `email_part`. All
+  its words are among the extension's to translate, and an email goes in the language `send_own` is told.
+- **`values`** are what its texts may name, as `{first_name}`, each with the label the owner picks it by. They are plain
+  text: HTML in one is shown as it is written, so nothing needs escaping. `{site_name}` is always there.
+- **`places`** are where its buttons may go (`to: "gift"`) besides an address (`url`); `to: "shop"` is always there. The
+  address comes with the email, and is on the shop's site or a host under `needs: { embed: [...] }`.
+- **`samples`** are what the values say in the owner's preview.
+- **`shop.email.send_own(name, to, values, reply_to?, language?)`** sends it. A value or place left out says nothing: a text
+  that names only it, or a button to it, is left out. A name the email does not have is refused.
+- Pictures are of the media library (`image: 12`), so that the owner can change them.
+
 ## 9. Routes and pages
 
 ```
@@ -1881,6 +1920,7 @@ also when it was encoded (in an address, as base64 in an `Authorization: Basic` 
 | `shop.coupons.create(coupon)`, `withdraw(id)`             | `coupons: make`            | `{ id, code }` / whether it was its own |
 | `shop.newsletter.is_subscribed(email)`, `find(id)`        | `newsletter: read`         | true or false / the sign-up, or null |
 | `shop.email.send(to, subject, html, reply_to?, language?)` | `email: send`              | true when the mail system took it |
+| `shop.email.send_own(name, to, values?, reply_to?, language?)` | `email: send`          | true when the mail system took it |
 | `settings.get(key)`                                       |                            | one of the extension's settings |
 | `fields.*`, `objects.*`                                   |                            | the extension's own data (§11)  |
 
@@ -1980,7 +2020,8 @@ nobody is subscribed until its `shop` map says so: `shop: { "shop.newsletter.is_
 the shop's own email layout, from its address, in the site's language unless its fifth argument says another (below); the body is cleaned as a product block
 is (paragraphs, lists, links, tables; no scripts; links and pictures of the shop's site and the hosts under
 `needs.embed`, §10). It answers whether the mail system took it, and five go per
-run: a reminder run that has more to send pushes a job per email (§12).
+run: a reminder run that has more to send pushes a job per email (§12). An email the owner should be able to reword is
+better declared (`email`, §8) and sent with `shop.email.send_own`.
 
 **In the reader's language.** A handler in the background shows words in the site's language, not the customer's.
 `in_language(language, fn() { … })` runs the function with its words in another and answers what it answers; the fifth
@@ -2194,7 +2235,8 @@ API key the saved files are tested; files sent with the request are refused. Ins
 - `cache.*` keep their values for the test only, and refuse what the shop's cache does: null, a key of nothing,
   seconds outside 1 to 30 days, a value over 64 KB. Each call counts as a query of the run's 50, and what is read
   back is a copy of what was kept, as in the shop.
-- `shop.email.send` sends nothing, and refuses the address, the subject and the body the shop would refuse.
+- `shop.email.send` and `send_own` send nothing, and refuse the address, the subject, the body and the values the shop
+  would refuse; `send_own` also an email whose pieces break a rule.
 - `objects.*` and `fields.*` start empty and work inside a transaction rolled back after the test, so a test
   may create records and read them back and leaves none behind. A record or field naming a product, order or customer
   the test did not make fails with which (`There is no customer 2 in this shop: a test names what it made itself`):

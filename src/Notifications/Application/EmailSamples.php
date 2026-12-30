@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Notifications\Application;
 
 use OrillaCart\Notifications\Application\Dto\Email;
+use OrillaCart\Notifications\Application\Messages\EmailMessage;
 use OrillaCart\Notifications\Domain\EmailKind;
 use OrillaCart\Notifications\Domain\EmailRuleViolation;
 use OrillaCart\Ordering\Application\Dto\OrderQuery;
@@ -26,19 +27,22 @@ final readonly class EmailSamples
         private Site $site,
         private ClockInterface $clock,
         private Authorization $authorization,
+        private EditableEmails $editable,
     ) {}
 
     /**
-     * @param string $name    as EmailMessages has it
-     * @param string $kind    its kind
      * @param int|null $orderId the order an order's email is about; null for the latest
      *
      * @throws EmailRuleViolation for an order's email when the shop has no order to show it with
      * @throws EmailNotWritten
      */
-    public function write(string $name, string $kind, ?int $orderId): Email
+    public function write(EmailMessage $message, ?int $orderId): Email
     {
+        $name = $message->name;
         $to = $this->writer->shopAddress();
+        if ($message->addOn !== null) {
+            return $this->writer->write($message, $to, null, fn(): array => $this->editable->sample($name));
+        }
         $url = $this->site->url();
         $now = $this->clock->now();
         $exemption = ['certificate' => 'TX-RESALE-12345', 'regions' => ['US-TX'], 'expires_on' => $now->modify('+30 days')->format('Y-m-d'), 'status' => 'approved', 'refusal' => 'The copy cannot be read.', 'reason' => 'resale'];
@@ -59,7 +63,7 @@ final readonly class EmailSamples
             'gift-card' => $this->writer->write($name, $to, null, ['card' => ['code' => 'ABCD-EFGH-JKLM-NPQR', 'amount' => '50', 'currency' => 'EUR', 'expires_at' => $now->modify('+1 year')->format('Y-m-d'), 'recipient_name' => 'Ada', 'message' => 'Happy birthday!']]),
             'back-in-stock' => $this->writer->write($name, $to, null, ['product' => ['name' => 'Desk lamp', 'variation' => 'Green', 'url' => $url]]),
             'exemption-received', 'exemption-approved', 'exemption-refused', 'exemption-expiring' => $this->writer->write($name, $to, null, ['customer' => ['name' => 'Ada Lovelace', 'email' => $to], 'first_name' => 'Ada', 'account_url' => $url, 'exemption' => $exemption]),
-            default => $this->aboutOrder($name, EmailKind::from($kind), $orderId),
+            default => $this->aboutOrder($name, EmailKind::from($message->kind), $orderId),
         };
     }
 

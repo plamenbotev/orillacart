@@ -35,5 +35,7 @@ final readonly class EmailContentView
         public array $needsValues,
         public array $translations,
         public array $provided,
+        /** What an extension calls its email; null for the shop's own. */
+        public ?string $title = null,
     ) {}
 }

@@ -114,6 +114,9 @@ export interface EmailItem {
 	/** Whether the shop wrote it itself. */
 	edited: boolean;
 	updated_at: string | null;
+	/** What an extension calls its email, and whose it is; null for the shop's own. */
+	title: string | null;
+	extension: string | null;
 }
 
 /** A value a text may name, as {order_number}, or a place a button may go to. */
@@ -143,6 +146,8 @@ export interface EmailWords {
 /** An email to edit: what it says, what it starts as, and what it may show. */
 export interface EmailContent {
 	name: string;
+	/** What an extension calls its email; null for the shop's own. */
+	title: string | null;
 	kind: string;
 	edited: boolean;
 	updated_at: string | null;

@@ -21,6 +21,8 @@ use OrillaCart\Translations\Application\ContentTranslations;
  */
 final readonly class EmailComposer
 {
+    /** In what an email is written with: what an add-on's says, as HTML, by name; no template draws those. */
+    public const string GIVEN = 'given_values';
     private const string PIECES = 'emails/pieces.html.twig';
     private const string FRAME = 'emails/layout.html.twig';
 
@@ -60,12 +62,15 @@ final readonly class EmailComposer
         $previewing = $this->previews->trial() !== null;
         $named = array_values(array_unique([...$layout->values(), ...EmailText::values($foot ?? '')]));
         $places = array_unique([...$layout->places(), ...$message->needs->places]);
+        $given = array_filter(\is_array($context[self::GIVEN] ?? null) ? $context[self::GIVEN] : [], \is_string(...));
+        $shown = [...array_filter($named, static fn(string $name): bool => isset($message->values[$name])), ...array_map(static fn(string $place): string => "to_{$place}", $places)];
         [$values, $parts] = $this->drawn(
-            [...array_values(array_filter($named, static fn(string $name): bool => isset($message->values[$name]))), ...array_map(static fn(string $place): string => "to_{$place}", $places)],
+            array_values(array_filter($shown, static fn(string $name): bool => !isset($given[$name]))),
             array_values(array_filter($named, static fn(string $name): bool => str_contains($name, '.'))),
             $previewing ? $message->parts : array_values(array_intersect($layout->parts(), $message->parts)),
             $context,
         );
+        $values += array_intersect_key($given, array_flip($shown));
         $brought = $previewing ? array_map(static fn(EmailPartView $part): string => $part->name, $this->addOns->offered($message)) : array_values(array_diff($layout->parts(), $message->parts));
         $parts += $this->addOns->drawn($brought, $message, $look, $context, $previewing);
         if ($previewing) {

@@ -83,7 +83,7 @@ failed, or the mail system did not take it.
 
 ## Changing what an email says
 
-**Edit** beside an email opens it as it looks, and you write in it. **Emails always sent**, at the end of the page,
+**Edit** beside an email opens it as it looks, and you write in it. **Emails always sent**, below the table,
 holds those you cannot turn off, such as the link to confirm an address; their words are yours to change too.
 
 An email is a subject and a list of **pieces**. Click one to change it, press **Enter** for the next, and use

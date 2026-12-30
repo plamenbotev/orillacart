@@ -23,7 +23,7 @@ And what happens to what a test does:
 | creates or changes records and fields | really does it, and **undoes it** when the test ends |
 | makes a product, a customer, an order (in its own body) | the same: real, then undone; never emailed or invoiced |
 | calls `jobs.push` | records the job; nothing is queued |
-| calls `shop.email.send` | holds the mail; nothing is sent |
+| calls `shop.email.send` or `send_own` | holds the mail; nothing is sent |
 | reads the shop's customers, orders, products or your records | finds only what the test made; `shop.catalog.list` gives eight made-up products |
 | reads the saved settings | cannot: it sees only its own `settings` |
 

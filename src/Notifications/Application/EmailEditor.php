@@ -16,7 +16,6 @@ use OrillaCart\Notifications\Application\Dto\PreviewEmail;
 use OrillaCart\Notifications\Application\Dto\SaveEmail;
 use OrillaCart\Notifications\Application\Dto\TestEmailView;
 use OrillaCart\Notifications\Application\Messages\EmailMessage;
-use OrillaCart\Notifications\Application\Messages\EmailMessages;
 use OrillaCart\Notifications\Application\Messages\EmailParts;
 use OrillaCart\Notifications\Domain\EditedEmail;
 use OrillaCart\Notifications\Domain\EditedEmails;
@@ -55,6 +54,7 @@ final readonly class EmailEditor
         private ContentTranslations $translations,
         private Transactions $transactions,
         private TranslationPackages $packages,
+        private EditableEmails $editable,
     ) {}
 
     /** @return list<EmailItemView> */
@@ -66,15 +66,15 @@ final readonly class EmailEditor
         }
 
         return array_map(
-            static fn(EmailMessage $message): EmailItemView => new EmailItemView($message->name, $message->kind, isset($edited[$message->name]), $edited[$message->name] ?? null),
-            array_values(array_filter(EmailMessages::all(), static fn(EmailMessage $message): bool => $message->edited)),
+            static fn(EmailMessage $message): EmailItemView => new EmailItemView($message->name, $message->kind, isset($edited[$message->name]), $edited[$message->name] ?? null, $message->title, $message->addOn),
+            $this->editable->all(),
         );
     }
 
     /** @throws EmailNotFound */
     public function email(string $name): EmailContentView
     {
-        $message = self::message($name);
+        $message = $this->message($name);
         $email = $this->emails->find($name);
         $default = $this->default($message);
         try {
@@ -102,6 +102,7 @@ final readonly class EmailEditor
             $message->needs->values,
             $this->kept($name, $layout),
             $this->provided($message),
+            $message->title,
         );
     }
 
@@ -111,7 +112,7 @@ final readonly class EmailEditor
      */
     public function save(string $name, SaveEmail $command, ?int $userId): EmailContentView
     {
-        $message = self::message($name);
+        $message = $this->message($name);
         $layout = self::layout($message, $command->subject, $command->pieces);
         $id = EmailTranslations::id($name);
         $words = $this->checked($message, $layout, $command->translations);
@@ -137,7 +138,7 @@ final readonly class EmailEditor
      */
     public function reset(string $name): EmailContentView
     {
-        self::message($name);
+        $this->message($name);
         $id = EmailTranslations::id($name);
         $removed = $this->transactions->run(function () use ($name, $id): bool {
             $email = $this->emails->find($name);
@@ -192,7 +193,7 @@ final readonly class EmailEditor
      */
     private function write(string $name, PreviewEmail $command): Email
     {
-        $message = self::message($name);
+        $message = $this->message($name);
         $layout = $command->pieces === null ? null : self::layout($message, $command->subject ?? '', $command->pieces);
         $locale = $command->locale === '' ? null : $command->locale;
         if ($locale !== null && !\in_array($locale, $this->locales(), true)) {
@@ -211,7 +212,7 @@ final readonly class EmailEditor
             $words ??= [];
         }
 
-        return $this->previews->during(fn(): Email => $this->samples->write($name, $message->kind, $command->order), new EmailTrial($locale ?? $this->languages->site(), $name, $layout, $words, $command->look?->look()));
+        return $this->previews->during(fn(): Email => $this->samples->write($message, $command->order), new EmailTrial($locale ?? $this->languages->site(), $name, $layout, $words, $command->look?->look()));
     }
 
     /**
@@ -315,8 +316,8 @@ final readonly class EmailEditor
     }
 
     /** @throws EmailNotFound */
-    private static function message(string $name): EmailMessage
+    private function message(string $name): EmailMessage
     {
-        return EmailMessages::editable($name) ?? throw new EmailNotFound($name);
+        return $this->editable->find($name) ?? throw new EmailNotFound($name);
     }
 }

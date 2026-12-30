@@ -34,6 +34,15 @@ final class EmailDraft
         return $this;
     }
 
+    /** Whole, as an add-on wrote it. */
+    public function written(EmailLayout $layout): self
+    {
+        $this->subject = $layout->subject;
+        $this->pieces = $layout->pieces;
+
+        return $this;
+    }
+
     public function title(Text $words): self
     {
         return $this->add(new HeadingPiece($this->plain($words)));

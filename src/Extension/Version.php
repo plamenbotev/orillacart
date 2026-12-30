@@ -139,6 +139,8 @@ final class Version
      *     one (Shop::inLanguage).
      * 62: the shop's customer groups, and who is in them (Customer\Customers::groups, joinGroup, leaveGroup).
      * 63: coupons an add-on makes and takes back (Registry::coupons, Marketing\Coupons).
+     * 64: emails of an add-on's own that the owner lays out beside the shop's (Registry::ownEmail, Notifications\OwnEmail,
+     *     Notifications\Emails::sendOwn).
      */
-    public const int CURRENT = 63;
+    public const int CURRENT = 64;
 }

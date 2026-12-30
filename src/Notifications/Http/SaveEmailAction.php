@@ -27,7 +27,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * holds bold, italic and links as HTML, and values by name, {first_name}; ask for the email first to see which.
  */
 #[Tool(risk: Tool::CUSTOMERS)]
-#[Route('/emails/{name}', methods: ['PUT'], capability: Capability::SETTINGS, requirements: ['name' => '[a-z-]+'])]
+#[Route('/emails/{name}', methods: ['PUT'], capability: Capability::SETTINGS, requirements: ['name' => '[a-z0-9_-]+'])]
 final readonly class SaveEmailAction implements RequestHandlerInterface
 {
     public function __construct(

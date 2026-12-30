@@ -6,14 +6,15 @@ namespace OrillaCart\Notifications\Application;
 
 use OrillaCart\Extension\Notifications\EmailPart;
 use OrillaCart\Extension\Notifications\Emails;
+use OrillaCart\Extension\Notifications\OwnEmail;
 use OrillaCart\Extension\Notifications\ShownEmail;
 use OrillaCart\Notifications\Application\Dto\EmailRegarding;
 use OrillaCart\Notifications\Application\Messages\EmailMessages;
 use OrillaCart\Notifications\Domain\EmailLookRepository;
 use OrillaCart\Notifications\Domain\EmailRuleViolation;
 use OrillaCart\Shared\Domain\Locale;
+use OrillaCart\Shared\I18n\Translations;
 use OrillaCart\Shared\View\HtmlCleaner;
-use Psr\Log\LoggerInterface;
 
 /**
  * Email from add-ons (design 61): the body, cleaned as a product block is, inside the shop's email layout, from
@@ -25,12 +26,12 @@ final readonly class ExtensionEmails implements Emails
     public const int MAX_BODY = 64 * 1024;
 
     public function __construct(
-        private EmailWriter $writer,
-        private Mailer $mailer,
+        private EmailDelivery $delivery,
         private HtmlCleaner $cleaner,
-        private LoggerInterface $logger,
         private AddOnEmailParts $parts,
         private EmailLookRepository $looks,
+        private EditableEmails $editable,
+        private Translations $words,
     ) {}
 
     public function check(string $to, string $subject, string $html, ?string $replyTo = null, ?string $language = null): void
@@ -41,21 +42,30 @@ final readonly class ExtensionEmails implements Emails
     public function send(string $to, string $subject, string $html, ?string $replyTo = null, ?string $language = null): bool
     {
         [$to, $subject] = self::checked($to, $subject, $html, $replyTo, $language);
+
+        return $this->delivery->send(EmailMessages::EXTENSION, $to, $language, ['subject' => $subject, 'body' => $this->cleaner->clean($html)], self::replies($replyTo));
+    }
+
+    public function sendOwn(string $id, string $to, array $values = [], ?string $replyTo = null, ?string $language = null): bool
+    {
+        $email = $this->editable->declared($id) ?? throw new \InvalidArgumentException(\sprintf('No email "%s" is declared.', $id));
+        $to = self::address($to, $replyTo, $language);
         try {
-            $email = $this->writer->write(EmailMessages::EXTENSION, $to, $language, ['subject' => $subject, 'body' => $this->cleaner->clean($html)], EmailRegarding::replyTo($replyTo === null ? null : trim($replyTo)));
-        } catch (EmailNotWritten $e) {
-            $this->logger->error('An extension\'s email could not be written: {message}', ['message' => $e->getMessage(), 'exception' => $e]);
-
-            return false;
+            return $this->delivery->send($this->editable->message($email), $to, $language, $this->editable->context($email, $values), self::replies($replyTo));
+        } catch (EmailRuleViolation $e) {
+            throw new \InvalidArgumentException($e->getMessage(), 0, $e);
         }
-        if (!$this->mailer->send($email)) {
-            // Without the address: a log is no place for a customer's.
-            $this->logger->warning('An extension\'s email was not sent: the mail system refused it.');
+    }
 
-            return false;
+    public function checkOwn(OwnEmail $email, string $to, array $values = [], ?string $replyTo = null, ?string $language = null): void
+    {
+        self::address($to, $replyTo, $language);
+        try {
+            $this->editable->context($email, $values);
+            $this->editable->message($email)->draft($this->words);
+        } catch (EmailRuleViolation $e) {
+            throw new \InvalidArgumentException($e->getMessage(), 0, $e);
         }
-
-        return true;
     }
 
     public function drawn(EmailPart $part, ShownEmail $email): string
@@ -76,16 +86,28 @@ final readonly class ExtensionEmails implements Emails
      */
     private static function checked(string $to, string $subject, string $html, ?string $replyTo = null, ?string $language = null): array
     {
-        $to = trim($to);
-        if (filter_var($to, \FILTER_VALIDATE_EMAIL) === false) {
-            throw new \InvalidArgumentException(\sprintf('"%s" is not an email address.', $to));
-        }
+        $to = self::address($to, $replyTo, $language);
         $subject = trim(preg_replace('/\s+/', ' ', $subject) ?? $subject);
         if ($subject === '' || mb_strlen($subject) > self::MAX_SUBJECT) {
             throw new \InvalidArgumentException(\sprintf('An email\'s subject is one line, up to %d characters.', self::MAX_SUBJECT));
         }
         if (\strlen($html) > self::MAX_BODY) {
             throw new \InvalidArgumentException(\sprintf('An email\'s body is at most %d KB.', intdiv(self::MAX_BODY, 1024)));
+        }
+
+        return [$to, $subject];
+    }
+
+    /**
+     * Whom it is to, as it is sent.
+     *
+     * @throws \InvalidArgumentException for an address that is none, to or to reply to, or a language that is no locale
+     */
+    private static function address(string $to, ?string $replyTo, ?string $language): string
+    {
+        $to = trim($to);
+        if (filter_var($to, \FILTER_VALIDATE_EMAIL) === false) {
+            throw new \InvalidArgumentException(\sprintf('"%s" is not an email address.', $to));
         }
         if ($replyTo !== null && filter_var(trim($replyTo), \FILTER_VALIDATE_EMAIL) === false) {
             throw new \InvalidArgumentException(\sprintf('"%s" is not an email address to reply to.', $replyTo));
@@ -94,6 +116,11 @@ final readonly class ExtensionEmails implements Emails
             Locale::asked($language);
         }
 
-        return [$to, $subject];
+        return $to;
+    }
+
+    private static function replies(?string $to): EmailRegarding
+    {
+        return EmailRegarding::replyTo($to === null ? null : trim($to));
     }
 }

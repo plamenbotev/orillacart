@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Packages\Application;
 
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedOwnEmail;
 use OrillaCartExtensions\Packages\Application\Dto\ExtensionWord;
 use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
 use OrillaCartExtensions\Packages\Application\Dto\ScriptLines;
@@ -96,6 +97,19 @@ final readonly class ExtensionWords
                 }
                 if ($kind === 'site_block' && \is_array($props['settings'] ?? null)) {
                     self::settings($props['settings'], $head . ': settings', $add);
+                }
+                if ($kind === 'email') {
+                    $add(self::text($props['subject'] ?? null), \sprintf('%s: subject', $head));
+                    foreach (['values', 'places'] as $prop) {
+                        foreach (ScriptedOwnEmail::texts($props[$prop] ?? null) as $label) {
+                            $add($label, \sprintf('%s: %s', $head, $prop));
+                        }
+                    }
+                    ScriptedOwnEmail::worded($props['pieces'] ?? null, static function (string $text) use ($add, $head): string {
+                        $add($text, \sprintf('%s: pieces', $head));
+
+                        return $text;
+                    });
                 }
                 if ($kind === 'checkout_field') {
                     foreach (self::labels($props['choices'] ?? null) as $label) {

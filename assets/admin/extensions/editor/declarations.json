@@ -221,6 +221,18 @@
             "pieces"
         ]
     },
+    "email": {
+        "options": [
+            "title",
+            "values",
+            "places",
+            "samples",
+            "subject",
+            "pieces"
+        ],
+        "blocks": [],
+        "functions": []
+    },
     "mailing_list": {
         "options": [
             "name"

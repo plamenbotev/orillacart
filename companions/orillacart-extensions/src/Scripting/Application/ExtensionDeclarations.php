@@ -59,6 +59,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'site_block' => ['name' => true, 'props' => ['title', 'description', 'beside', 'settings', 'inner', 'editor', 'template', 'assets', 'theme', 'height', 'meanwhile'], 'functions' => ['render' => 2], 'required' => ['render']],
         'pattern' => ['name' => true, 'props' => ['title', 'description', 'categories', 'file']],
         'email_part' => ['name' => true, 'props' => ['title', 'description', 'about'], 'functions' => ['pieces' => 1], 'required' => ['pieces']],
+        'email' => ['name' => true, 'props' => ['title', 'values', 'places', 'samples', 'subject', 'pieces']],
         'mailing_list' => ['name' => true, 'props' => ['name'], 'functions' => ['subscribe' => 1, 'unsubscribe' => 1, 'forget' => 1], 'required' => ['subscribe', 'unsubscribe']],
         'route' => ['name' => true, 'props' => ['who', 'tool', 'title', 'description', 'input', 'risk', 'limit', 'cache', 'right', 'headers'], 'handler' => 1, 'handler_required' => true],
         'page' => ['name' => true, 'props' => ['template', 'title', 'assets', 'theme', 'height', 'meanwhile'], 'handler' => 1, 'handler_required' => true],
@@ -83,7 +84,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'checkout_field' => 'checkoutField', 'order_action' => 'orderAction', 'order_column' => 'orderColumn',
         'product_column' => 'productColumn', 'order_filter' => 'orderFilter', 'product_filter' => 'productFilter',
         'home' => 'homeContributor', 'assistant_tool' => 'assistantTool', 'product_block' => 'siteBlock',
-        'site_block' => 'siteBlock', 'pattern' => 'blockPattern', 'email_part' => 'emailPart', 'mailing_list' => 'mailingList',
+        'site_block' => 'siteBlock', 'pattern' => 'blockPattern', 'email_part' => 'emailPart', 'email' => 'ownEmail', 'mailing_list' => 'mailingList',
     ];
 
     /** The tallest place a frame may keep (assets/admin/extension-frame/channel.ts lets one that shows grow further). */
@@ -128,10 +129,10 @@ final readonly class ExtensionDeclarations implements DeclarationRules
     /** The shop's records an extension adds fields to. */
     public const array OWNERS = ['product', 'order', 'customer'];
 
-    /** The name a part is registered under: a pattern's and an email part's has the extension's id before it. */
+    /** The name a part is registered under: a pattern's, an email's and an email part's has the extension's id before it. */
     public static function registeredName(string $extension, string $kind, string $name): string
     {
-        return \in_array($kind, ['pattern', 'email_part'], true) ? $extension . '_' . $name : $name;
+        return \in_array($kind, ['pattern', 'email', 'email_part'], true) ? $extension . '_' . $name : $name;
     }
 
     /**
@@ -190,9 +191,9 @@ final readonly class ExtensionDeclarations implements DeclarationRules
             if ($need !== null && (!self::isErasure($declaration) || self::forgets($declaration)) && !\in_array($need[0], $needs, true) && !($need[0] === 'cart:read' && \in_array('cart:change', $needs, true))) {
                 $findings[] = self::finding($declaration, \sprintf('%s is given %s: ask for it with needs: { %s } in the extension', Compiler::label($declaration->kind, $declaration->words, $declaration->name), $need[1], str_replace(':', ': ', $need[0])));
             }
-            $money = ScriptReference::moneyNeeds($declaration->kind);
-            if ($money !== null && !\in_array($money[0], $needs, true)) {
-                $findings[] = self::finding($declaration, \sprintf('%s %s: ask for it with needs: { %s } in the extension', Compiler::label($declaration->kind, $declaration->words, $declaration->name), $money[1], str_replace(':', ': ', $money[0])));
+            $act = ScriptReference::needsToAct($declaration->kind);
+            if ($act !== null && !\in_array($act[0], $needs, true)) {
+                $findings[] = self::finding($declaration, \sprintf('%s %s: ask for it with needs: { %s } in the extension', Compiler::label($declaration->kind, $declaration->words, $declaration->name), $act[1], str_replace(':', ': ', $act[0])));
             }
         }
         foreach ($program->declarations as $declaration) {
@@ -347,6 +348,48 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         return $records !== [] && array_diff($records, self::OWNERS) === [] ? array_values($records) : null;
     }
 
+    /**
+     * What an email of the extension's is written down with: a subject and pieces, and texts by the names they fill. The
+     * pieces' own rules are the shop's, which a test of shop.email.send_own hears.
+     *
+     * @return list<Finding>
+     */
+    private static function email(Declaration $declaration, string $label): array
+    {
+        $findings = [];
+        foreach (['title', 'subject'] as $prop) {
+            $text = $declaration->props[$prop] ?? null;
+            if (!$text instanceof Str || trim($text->value) === '') {
+                $findings[] = self::finding($text ?? $declaration, \sprintf('%s: %s is a text in quotes', $label, $prop));
+            }
+        }
+        $pieces = $declaration->props['pieces'] ?? null;
+        if (!$pieces instanceof ListLit || $pieces->items === []) {
+            $findings[] = self::finding($pieces ?? $declaration, \sprintf('%s: pieces is what it starts with, a list written down: pieces: [{ type: "text", text: "Hello {first_name}" }]', $label));
+        }
+        $named = ['values' => [], 'places' => [], 'samples' => []];
+        foreach (array_keys($named) as $prop) {
+            $map = $declaration->props[$prop] ?? null;
+            foreach ($map instanceof MapLit ? $map->pairs : [] as [$name, $text]) {
+                $named[$prop][] = $name instanceof Str && $text instanceof Str && preg_match('/^[a-z][a-z0-9_]{0,39}\z/', $name->value) === 1 ? $name->value : '';
+            }
+            if (($map !== null && !$map instanceof MapLit) || \in_array('', $named[$prop], true)) {
+                $findings[] = self::finding($map ?? $declaration, \sprintf('%s: %s is a map of texts by name, in lowercase letters, digits and underscores: %s: { first_name: "First name" }', $label, $prop, $prop));
+            }
+        }
+        $twice = [...array_intersect($named['values'], $named['places']), ...array_intersect(['site_name', 'shop'], [...$named['values'], ...$named['places']])];
+        $twice = array_diff($twice, ['']);
+        if ($twice !== []) {
+            $findings[] = self::finding($declaration, \sprintf('%s: "%s" names something else of the email already: site_name and shop are the shop\'s, and a value and a place have names of their own', $label, reset($twice)));
+        }
+        $unknown = array_diff($named['samples'], $named['values'], ['']);
+        if ($unknown !== []) {
+            $findings[] = self::finding($declaration, \sprintf('%s: samples says what its values show in a preview, and it has no value "%s"', $label, reset($unknown)));
+        }
+
+        return $findings;
+    }
+
     /** Whether it says itself that its frame shows on the checkout: a slot of it, or a place beside a block of it. */
     private static function isFramedOnTheCheckout(Declaration $declaration): bool
     {
@@ -435,6 +478,9 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         }
         if ($declaration->kind === 'email_part' && self::recordsOf($declaration) === null) {
             $findings[] = self::finding($declaration->props['about'] ?? $declaration, \sprintf('%s says which emails it is for: about: "order", "customer" or "product", or a list of them', $label));
+        }
+        if ($declaration->kind === 'email') {
+            array_push($findings, ...self::email($declaration, $label));
         }
         if ($declaration->kind === 'extension' && isset($declaration->props['language'])) {
             $written = $declaration->props['language'];

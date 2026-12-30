@@ -92,16 +92,65 @@ function EditEmails( {
 					aria-label={ sprintf(
 						/* translators: %s: the email whose text is edited, such as Order shipped */
 						__( 'Edit: %s', 'orillacart' ),
-						emailName( email.name )
+						emailName( email.name, email.title )
 					) }
 					onClick={ () => onEdit( email.name ) }
 				>
 					{ emails.length === 1
 						? __( 'Edit', 'orillacart' )
-						: emailName( email.name ) }
+						: emailName( email.name, email.title ) }
 				</Button>
 			) ) }
 		</span>
+	);
+}
+
+/**
+ * Emails that are not turned on and off here, each with the link to edit it.
+ *
+ * @param props
+ * @param props.caption What the table lists.
+ * @param props.emails  The emails.
+ * @param props.onEdit  Receives the name of the one to open.
+ */
+function EmailTable( {
+	caption,
+	emails,
+	onEdit,
+}: {
+	caption: string;
+	emails: EmailItem[];
+	onEdit: ( name: string ) => void;
+} ) {
+	return (
+		<DataTable
+			caption={ caption }
+			columns={ [
+				{
+					id: 'name',
+					label: __( 'Email', 'orillacart' ),
+					render: ( email ) => (
+						<>
+							{ emailName( email.name, email.title ) }{ ' ' }
+							{ email.extension !== null && (
+								<Badge>{ email.extension }</Badge>
+							) }{ ' ' }
+							<Edited emails={ [ email ] } />
+						</>
+					),
+				},
+				{
+					id: 'edit',
+					label: '',
+					align: 'end',
+					render: ( email ) => (
+						<EditEmails emails={ [ email ] } onEdit={ onEdit } />
+					),
+				},
+			] }
+			rows={ emails }
+			rowKey={ ( email ) => email.name }
+		/>
 	);
 }
 
@@ -141,6 +190,7 @@ export function EmailsScreen() {
 	).map( ( coupon ) => coupon.code );
 
 	const emails = useServer( emailKeys.emails, fetchEmails ).data ?? NONE;
+	const ofExtensions = emails.filter( ( email ) => email.extension !== null );
 	const ofKind = ( kind: string ) =>
 		emails.filter( ( email ) => email.kind === kind );
 	const close = () => {
@@ -497,37 +547,31 @@ export function EmailsScreen() {
 					'orillacart'
 				) }
 			>
-				<DataTable
+				<EmailTable
 					caption={ __( 'Emails always sent', 'orillacart' ) }
-					columns={ [
-						{
-							id: 'name',
-							label: __( 'Email', 'orillacart' ),
-							render: ( email ) => (
-								<>
-									{ emailName( email.name ) }{ ' ' }
-									<Edited emails={ [ email ] } />
-								</>
-							),
-						},
-						{
-							id: 'edit',
-							label: '',
-							align: 'end',
-							render: ( email ) => (
-								<EditEmails
-									emails={ [ email ] }
-									onEdit={ setEditing }
-								/>
-							),
-						},
-					] }
-					rows={ emails.filter(
-						( email ) => ! settings.kinds.includes( email.kind )
+					emails={ emails.filter(
+						( email ) =>
+							email.extension === null &&
+							! settings.kinds.includes( email.kind )
 					) }
-					rowKey={ ( email ) => email.name }
+					onEdit={ setEditing }
 				/>
 			</Section>
+			{ ofExtensions.length > 0 && (
+				<Section
+					title={ __( 'Emails of extensions', 'orillacart' ) }
+					description={ __(
+						'The extension decides when each goes out; what it says is yours to change.',
+						'orillacart'
+					) }
+				>
+					<EmailTable
+						caption={ __( 'Emails of extensions', 'orillacart' ) }
+						emails={ ofExtensions }
+						onEdit={ setEditing }
+					/>
+				</Section>
+			) }
 		</Page>
 	);
 }

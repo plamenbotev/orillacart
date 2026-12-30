@@ -23,6 +23,7 @@ use OrillaCart\Extension\Invoice\EInvoiceSender;
 use OrillaCart\Extension\Limit\RateLimit;
 use OrillaCart\Extension\Marketing\MailingList;
 use OrillaCart\Extension\Notifications\EmailPart;
+use OrillaCart\Extension\Notifications\OwnEmail;
 use OrillaCart\Extension\Order\FindsOrders;
 use OrillaCart\Extension\Order\OrderAction;
 use OrillaCart\Extension\Order\OrderColumn;
@@ -94,6 +95,8 @@ final class RegisteredParts
     public array $homeContributors = [];
     /** @var array<string, EmailPart> */
     public array $emailParts = [];
+    /** @var array<string, OwnEmail> */
+    public array $ownEmails = [];
     /** @var array<string, SiteBlock> */
     public array $siteBlocks = [];
     /** @var array<string, BlockPattern> */
@@ -170,6 +173,7 @@ final class RegisteredParts
             'productBlock', 'siteBlock' => $this->productBlocks + $this->siteBlocks,
             'homeContributor' => $this->homeContributors,
             'emailPart' => $this->emailParts,
+            'ownEmail' => $this->ownEmails,
             'blockPattern' => $this->blockPatterns,
             'templateFilter' => $this->templateFilters,
             default => throw new \LogicException(\sprintf('The registry registers nothing by an id with "%s".', $method)),

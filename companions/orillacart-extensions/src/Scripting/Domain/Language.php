@@ -60,6 +60,7 @@ final class Language
      * 19: in_language(), and the language of shop.email.send.
      * 20: `needs: { customers: group }` with shop.customers.join and leave, and shop.customers.groups.
      * 21: `needs: { coupons: make }` with shop.coupons.create and withdraw.
+     * 22: `email`, an email of the extension's own that the owner lays out, sent with shop.email.send_own.
      */
-    public const int VERSION = 21;
+    public const int VERSION = 22;
 }

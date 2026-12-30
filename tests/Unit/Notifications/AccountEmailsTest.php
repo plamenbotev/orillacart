@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Unit\Notifications;
 use OrillaCart\Customers\Application\Dto\CustomerRecord;
 use OrillaCart\Notifications\Application\AccountEmails;
 use OrillaCart\Notifications\Application\CustomerLanguage;
+use OrillaCart\Notifications\Application\EmailDelivery;
 use OrillaCart\Notifications\Domain\EmailKind;
 use OrillaCart\Notifications\Domain\EmailSettings;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
@@ -20,7 +21,7 @@ final class AccountEmailsTest extends TestCase
     protected function setUp(): void
     {
         $this->shop = new TestShop();
-        $this->emails = new AccountEmails($this->shop->writer, $this->shop->mail, $this->shop->emailSettings, $this->shop->languages, $this->shop->logger, new CustomerLanguage($this->shop->accounts, $this->shop->orders), $this->shop->accountMail);
+        $this->emails = new AccountEmails(new EmailDelivery($this->shop->writer, $this->shop->mail, $this->shop->logger), $this->shop->emailSettings, $this->shop->languages, new CustomerLanguage($this->shop->accounts, $this->shop->orders), $this->shop->accountMail);
     }
 
     public function testANewAccountIsWelcomedWithTheWayToIt(): void

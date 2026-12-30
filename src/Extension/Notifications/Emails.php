@@ -30,6 +30,30 @@ interface Emails
     public function check(string $to, string $subject, string $html, ?string $replyTo = null, ?string $language = null): void;
 
     /**
+     * Sends an email the add-on declared (Registry::ownEmail), as the owner laid it out. Since version 64.
+     *
+     * @param string                $id     its OwnEmail::id()
+     * @param array<string, string> $values what its values say, as plain text, and where its places lead, by name; one
+     *                                      left out says nothing, and a text that names nothing else is left out with it
+     *
+     * @return bool whether the mail system accepted it
+     *
+     * @throws \InvalidArgumentException for an id nobody declared, a name it does not have, a place on a site it does not
+     *                                   name, or what send() refuses
+     */
+    public function sendOwn(string $id, string $to, array $values = [], ?string $replyTo = null, ?string $language = null): bool;
+
+    /**
+     * Refuses what sendOwn() would, and an email that starts with what an email cannot hold; sends nothing, and the shop
+     * need not have it: for a trial run. Since version 64.
+     *
+     * @param array<string, string> $values
+     *
+     * @throws \InvalidArgumentException
+     */
+    public function checkOwn(OwnEmail $email, string $to, array $values = [], ?string $replyTo = null, ?string $language = null): void;
+
+    /**
      * What a part says in an email, as HTML in the shop's look and by the rules of an add-on's part: for a preview, or
      * a test, of one the shop need not have. Since version 48.
      *

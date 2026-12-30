@@ -39,6 +39,7 @@ const layout = {
 const content: EmailContent = {
 	name: 'account-welcome',
 	kind: 'account_welcome',
+	title: null,
 	edited: false,
 	updated_at: null,
 	layout,

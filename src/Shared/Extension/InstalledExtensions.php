@@ -20,6 +20,7 @@ use OrillaCart\Extension\Home\HomeContributor;
 use OrillaCart\Extension\Invoice\EInvoiceSender;
 use OrillaCart\Extension\Marketing\MailingList;
 use OrillaCart\Extension\Notifications\EmailPart;
+use OrillaCart\Extension\Notifications\OwnEmail;
 use OrillaCart\Extension\Order\FindsOrders;
 use OrillaCart\Extension\Order\OrderAction;
 use OrillaCart\Extension\Order\OrderColumn;
@@ -168,6 +169,13 @@ interface InstalledExtensions
      * @return list<EmailPart>
      */
     public function emailParts(): array;
+
+    /**
+     * The emails add-ons send, which the owner lays out, by id (extension API 64).
+     *
+     * @return list<OwnEmail>
+     */
+    public function ownEmails(): array;
 
     /**
      * Add-ons' blocks for the whole site, by id (extension API 24).

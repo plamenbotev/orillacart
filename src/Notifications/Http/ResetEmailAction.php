@@ -14,7 +14,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** Goes back to the plugin's email; the shop's own, with its translations, is gone. Answers with the plugin's. */
-#[Route('/emails/{name}', methods: ['DELETE'], capability: Capability::SETTINGS, requirements: ['name' => '[a-z-]+'])]
+#[Route('/emails/{name}', methods: ['DELETE'], capability: Capability::SETTINGS, requirements: ['name' => '[a-z0-9_-]+'])]
 final readonly class ResetEmailAction implements RequestHandlerInterface
 {
     public function __construct(

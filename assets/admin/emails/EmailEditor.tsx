@@ -352,7 +352,7 @@ function Editor( {
 
 	return (
 		<Page
-			title={ emailName( name ) }
+			title={ emailName( name, content.title ) }
 			back={ {
 				label: __( 'Back to the emails', 'orillacart' ),
 				onClick: onClose,

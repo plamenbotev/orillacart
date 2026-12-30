@@ -36,6 +36,7 @@ final readonly class ScriptReference
         'site_block "id" { title, description, settings: { key: text|number|boolean|choice|image|link|color|product|category|rich_text|list { label, help, of, fields } }, inner: true, editor: "file.js", beside: { "cart-totals": "after" }, template, assets: ["app.js", "app.css"], theme: false, height: 300, meanwhile: "plain.html"; fn render(settings, context) }' => 'a block for anywhere on the site (the editor and the Site Editor), its settings filled by the owner in the block\'s sidebar, its HTML cleaned (design 73): image { id, url, alt, width, height }, link an address, color "#rrggbb", product and category ids, rich_text cleaned as a post, list a list of maps of its fields; context { post_id, preview, content }: with inner: true, context.content marks where the blocks the owner places inside go; editor a script of its own editing the settings in a sandboxed frame of the sidebar, as an admin page\'s (orillacart.block.get() / set({ … })); with a template, render answers its data, and with assets (not with inner) the block shows in a sandboxed frame of its own (as a slot\'s)',
         'pattern "id" { title, description, categories, file: "patterns/x.html" }' => 'a layout of blocks the editor offers to insert (design 73), the package\'s file its block markup, cleaned of anything that runs; one whose blocks\' attributes hold HTML is left out',
         'email_part "id" { title, description, about: "order"|"customer"|"product" or a list; fn pieces(email) }' => 'something the extension says in the shop\'s emails about these, which the owner places in each (design 91): pieces answers a list of maps, each a piece the shop writes in the owner\'s look, up to 30: { type: "text"|"heading", text, align, color, background, size, level }, { type: "list", items, numbered }, { type: "button", text, url, link, align }, { type: "picture", image (its id) or src (its address), alt, width, align, url }, { type: "columns", columns: [[…], […]], widths }, { type: "line" }, { type: "space", height }; [] for nothing. A text takes <strong>, <em>, <u>, <s>, <br> and links: escape what a person typed. email is { kind, order, customer, product, for_shop, preview }, the number or id of what it is about, null for the others; about "customer" needs customers: read. Links and pictures are the site\'s own, or of the hosts under needs: { embed }. It only reads, and one that fails is left out of the email',
+        'email "id" { title, values: { first_name: "First name" }, places: { gift: "The gift" }, samples: { first_name: "Ada" }, subject, pieces: […] }' => 'an email of the extension\'s own, sent with shop.email.send_own and laid out by the owner beside the shop\'s (Shop → Settings → Emails): the subject and the pieces it starts with name its values, as {first_name}, and its buttons lead to its places (to: "gift") or to an address; pieces are written down, each as an email_part\'s, and all its words are translated; {site_name} and to: "shop" are always there',
         'mailing_list "id" { name; fn subscribe(subscriber); fn unsubscribe(email); fn forget(email) }' => 'a list the newsletter signs up to',
         'route METHOD "/path/{param}" { who: public|account|manager, right, tool: true|false|"name", title, description, input, risk, limit: n|none, cache: seconds, headers: ["x-acme-signature"] } fn(request)' => 'a REST route under /orillacart/v1/addons/x/<extension>/, answering a map or respond.json(), respond.redirect(), respond.error(), respond.html(); who: manager (the default) is for a full shop manager, or with right: for the staff who hold that right, one of orders, view_orders, refunds, customers, view_customers, catalog, view_catalog, marketing, view_marketing, view_reports, settings, view_settings, extensions, view_extensions (changing includes looking; a wrong word leaves the route a full manager\'s); a browser sends the REST nonce on anything but GET, an app its key or token; a public route that changes something counts each caller (1200 in 10 minutes for all the extension\'s, or its own limit: n, or limit: none), reads and signed-in callers are not counted; a public GET with cache: seconds (up to 3600) answers a visitor from what an earlier one got, kept by path, query, language and currency, anew when a product changes',
         'page "/path" { template, title, assets: ["app.js", "app.css"], theme: false, height: 300, meanwhile: "plain.html" } fn(request)' => 'a storefront page of the extension\'s own, with a URL of the site\'s, rendered by the shop\'s Extension page block: place the block on a WordPress page (the editor, or the assistant\'s create_landing_page then publish_page with the content <!-- wp:orillacart/extension-page {"extension":"<id>","path":"/path"} /-->); the handler\'s map is the template\'s data; with assets it shows in a sandboxed frame of its own (as a slot\'s), titled as declared',
@@ -116,16 +117,17 @@ final readonly class ScriptReference
     }
 
     /**
-     * The permission a declaration needs for the money it moves, and what it does: the manager who enables the
-     * extension reads that it sets what customers pay, or takes it. Null for one that does neither.
+     * The permission a declaration needs for what it does, and what that is: the manager who enables the extension
+     * reads that it sets what customers pay, takes it, or writes to them. Null for one that does none of these.
      *
      * @return array{string, string}|null
      */
-    public static function moneyNeeds(string $kind): ?array
+    public static function needsToAct(string $kind): ?array
     {
         return match ($kind) {
             'price_adjuster', 'order_adjuster', 'order_fee' => ['prices:change', 'changes what customers pay'],
             'payment_gateway' => ['payments:take', 'takes customers\' payments'],
+            'email' => ['email:send', 'is sent from the shop\'s address'],
             default => null,
         };
     }
@@ -228,7 +230,7 @@ final readonly class ScriptReference
         'cart: change' => 'shop.cart: reads the cart of the shopper whose page calls a route of the extension\'s, and adds, changes and removes its items at the shop\'s prices; orillacart.cart.add in a frame on the checkout',
         'checkout: show' => 'the extension\'s frames on the checkout: a slot or a block there that names assets; never beside the payment or the order button',
         'payments: take' => 'payment_gateway: the extension takes customers\' payments, and says which orders are paid',
-        'email: send' => 'shop.email.send: email in the shop\'s layout, from its address, five a run',
+        'email: send' => 'shop.email.send and send_own: email in the shop\'s layout, from its address, five a run',
         'http: ["host.example", …]' => 'http.* calls to those hosts over HTTPS; the manager grants each host',
         'embed: ["host.example", …]' => 'the other sites the extension shows and links to: pages, pictures and films in its frames (<iframe>, <img>, <video>, <audio>, over HTTPS), and links and pictures in its HTML on the shop\'s pages, the emails it sends and its email parts; those of a site not named are left out; the manager grants each host',
         'embed_forms: ["host.example", …]' => 'those of the sites under embed whose pages, in the extension\'s frames, may also send forms and open windows, as a sign-in or a booking does; without it they do neither; the manager grants each host',

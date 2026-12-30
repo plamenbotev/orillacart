@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Tests\Integration;
 
+use OrillaCart\Notifications\Application\Dto\EmailItemView;
+use OrillaCart\Notifications\Application\Dto\SaveEmail;
+use OrillaCart\Notifications\Application\EmailEditor;
+use OrillaCart\Notifications\Application\ExtensionEmails;
 use OrillaCart\Tests\Integration\RestTestCase;
 use OrillaCartExtensions\Packages\Infrastructure\Database\DatabaseExtensionCache;
 use OrillaCartExtensions\Packages\Infrastructure\Database\KeptValues;
@@ -903,6 +907,62 @@ final class PackagesRestTest extends RestTestCase
         self::assertSame(0, $sent, 'a test reaches no one, whatever it declares');
         self::assertTrue($tests[0]['ok'], (string) json_encode($tests[0]));
         self::assertSame([['function' => 'shop.email.send', 'arguments' => ['someone@gmail.com', 'Hi', '<p>Hi</p>']]], $tests[0]['effects']);
+    }
+
+    public function testAnExtensionsOwnEmailIsTriedInItsTestsListedLaidOutAndSent(): void
+    {
+        $sent = [];
+        $catch = static function (mixed $short, array $mail) use (&$sent): bool {
+            $sent[] = self::string($mail['subject'] ?? null) . ' ' . trim((string) preg_replace('/\s+/', ' ', wp_strip_all_tags(self::string($mail['message'] ?? null))));
+
+            return true;
+        };
+        $source = <<<'OCS'
+            extension "wishes" { name: "Wishes", needs: { email: send } }
+            on person_erased nothing
+
+            email "birthday" {
+              title: "Birthday wishes"
+              values: { first_name: "First name", code: "Coupon code" }
+              places: { gift: "The gift" }
+              samples: { first_name: "Ada" }
+              subject: "Happy birthday, {first_name}"
+              pieces: [{ type: "text", text: "Your code is {code}" }, { type: "button", text: "Open it", to: "gift" }]
+            }
+
+            test "wishes" fn() { assert shop.email.send_own("birthday", "ada@shop.example", { first_name: "Ada" }) }
+            test "of another site" fn() { shop.email.send_own("birthday", "ada@shop.example", { gift: "https://elsewhere.example/" }) }
+            test "of no value" fn() { shop.email.send_own("birthday", "ada@shop.example", { last_name: "Lovelace" }) }
+            test "of no email" fn() { shop.email.send_own("other", "ada@shop.example") }
+            OCS;
+        add_filter('pre_wp_mail', $catch, 10, 2);
+        try {
+            $this->request('POST', '/addons/extensions', ['id' => 'wishes', 'name' => 'Wishes', 'files' => ['main.ocs' => $source]], nonce: true);
+            $tests = $this->rows($this->data($this->request('POST', '/addons/extensions/wishes/test', [], nonce: true))['tests']);
+            self::assertSame([true, false, false, false], array_column($tests, 'ok'), (string) json_encode($tests));
+            self::assertSame([], $sent, 'a test reaches no one');
+
+            $enabled = $this->enableExtension('wishes', ['email:send']);
+            self::assertSame(200, $enabled->get_status(), (string) wp_json_encode($enabled->get_data()));
+            // As the next request finds the shop: this one asked its add-ons what they bring before the extension was on.
+            $shop = self::kernel()->container();
+            $editor = $shop->get(EmailEditor::class);
+            $emails = $shop->get(ExtensionEmails::class);
+            self::assertInstanceOf(EmailEditor::class, $editor);
+            self::assertInstanceOf(ExtensionEmails::class, $emails);
+            $listed = array_find($editor->all(), static fn(EmailItemView $email): bool => $email->name === 'add-on-wishes_birthday');
+            self::assertSame(['Birthday wishes', 'Wishes (wishes)'], [$listed?->title, $listed?->extension]);
+            self::assertNotSame('rest_no_route', $this->request('GET', '/emails/add-on-wishes_birthday')->as_error()?->get_error_code(), 'the editor asks for it by that name');
+            $editor->save('add-on-wishes_birthday', new SaveEmail('For {first_name}', [['type' => 'text', 'text' => 'Take {code}']]), get_current_user_id());
+
+            self::assertTrue($emails->sendOwn('wishes_birthday', 'ada@shop.example', ['first_name' => 'Ada', 'code' => 'HB-1']));
+            self::assertCount(1, $sent);
+            self::assertStringStartsWith('For Ada ', implode(' ', $sent));
+            self::assertStringContainsString(' Take HB-1 ', implode(' ', $sent));
+        } finally {
+            remove_filter('pre_wp_mail', $catch);
+        }
+        $editor->reset('add-on-wishes_birthday');
     }
 
     /** @return array<string, mixed> */

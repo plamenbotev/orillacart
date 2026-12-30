@@ -1,4 +1,4 @@
-version 21
+version 22
 beside cart-actions
 beside cart-coupons
 beside cart-cross-sells
@@ -81,6 +81,13 @@ declaration checkout_field option label
 declaration checkout_field option longest
 declaration checkout_field option required
 declaration checkout_field option section
+declaration email = named
+declaration email option pieces
+declaration email option places
+declaration email option samples
+declaration email option subject
+declaration email option title
+declaration email option values
 declaration email_part = named
 declaration email_part fn pieces = given 1
 declaration email_part option about
@@ -420,6 +427,7 @@ function shop.customers.join = 2 to 2 arguments, needs customers:group
 function shop.customers.leave = 2 to 2 arguments, needs customers:group
 function shop.customers.search = 0 to 1 arguments, needs customers:read
 function shop.email.send = 3 to 5 arguments, needs email:send
+function shop.email.send_own = 2 to 5 arguments, needs email:send
 function shop.newsletter.find = 1 to 1 arguments, needs newsletter:read
 function shop.newsletter.is_subscribed = 1 to 1 arguments, needs newsletter:read
 function shop.orders.create = 1 to 1 arguments, needs orders:create
@@ -528,6 +536,7 @@ options shop.categories.list = limit, page
 options shop.coupons.create = discount, amount, prefix, description, ends_at, uses, min_subtotal, product_ids, category_ids, exclude_sale_items, combines, first_order_only
 options shop.customers.create = email, first_name, last_name, billing, shipping_address, test
 options shop.customers.search = email, words, limit, page
+options shop.email.send_own = to, value, reply_to
 options shop.orders.create = email, customer_id, billing, shipping_address, items, product_id, quantity, option_ids, unit_price, shipping_option, payment, paid, note, fields, email_customer, test
 options shop.orders.search = status, text, customer_id, placed_from, placed_before, paid, test, limit, before
 options shop.products.add_variation = options, price, sku, sale_price, stock

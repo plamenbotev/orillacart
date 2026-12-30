@@ -14,7 +14,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** What one email says, as subject and pieces, with the values, places and parts it may show; nothing changes. */
-#[Route('/emails/{name}', methods: ['GET'], capability: Capability::VIEW_SETTINGS, requirements: ['name' => '[a-z-]+'])]
+#[Route('/emails/{name}', methods: ['GET'], capability: Capability::VIEW_SETTINGS, requirements: ['name' => '[a-z0-9_-]+'])]
 final readonly class ShowEmailAction implements RequestHandlerInterface
 {
     public function __construct(

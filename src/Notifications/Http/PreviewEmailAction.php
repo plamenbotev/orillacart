@@ -17,7 +17,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** An email as it would go, saved or as it is being written; when a template it shows fails, why (422). */
-#[Route('/emails/{name}/preview', methods: ['POST'], capability: Capability::SETTINGS, requirements: ['name' => '[a-z-]+'], changes: false)]
+#[Route('/emails/{name}/preview', methods: ['POST'], capability: Capability::SETTINGS, requirements: ['name' => '[a-z0-9_-]+'], changes: false)]
 final readonly class PreviewEmailAction implements RequestHandlerInterface
 {
     public function __construct(

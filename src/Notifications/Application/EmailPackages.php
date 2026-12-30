@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OrillaCart\Notifications\Application;
 
-use OrillaCart\Notifications\Application\Messages\EmailMessages;
 use OrillaCart\Notifications\Domain\EditedEmail;
 use OrillaCart\Notifications\Domain\EditedEmails;
 use OrillaCart\Notifications\Domain\EmailRuleViolation;
@@ -18,7 +17,7 @@ final readonly class EmailPackages implements TranslationPackageSource
 {
     public const string KIND = 'email';
 
-    public function __construct(private EditedEmails $emails) {}
+    public function __construct(private EditedEmails $emails, private EditableEmails $editable) {}
 
     public function kind(): string
     {
@@ -33,7 +32,7 @@ final readonly class EmailPackages implements TranslationPackageSource
     public function package(int $id): ?TranslationPackage
     {
         foreach ($this->emails->all() as $email) {
-            if (EmailTranslations::id($email->name()) === $id && EmailMessages::editable($email->name()) !== null) {
+            if (EmailTranslations::id($email->name()) === $id && $this->editable->find($email->name()) !== null) {
                 return self::of($id, $email);
             }
         }

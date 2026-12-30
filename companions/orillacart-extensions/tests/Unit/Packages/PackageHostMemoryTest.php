@@ -77,6 +77,7 @@ final class PackageHostMemoryTest extends TestCase
         object "ticket" { fields: { title: text, state: text, tags: list, data: map, count: number }, index: [state] }
         fields on product { extra: map }
         job "sync" fn(payload) { }
+        email "hello" { title: "Hello", values: { name: "Name" }, subject: "Hello", pieces: [{ type: "text", text: "Hello {name}" }] }
         order_filter "flagged" {
           label: "Flagged"
           fn find(text) { return [] }
@@ -261,6 +262,7 @@ final class PackageHostMemoryTest extends TestCase
             'in_language of a long language' => ['in_language', static fn(int $size): array => [$a($size), static fn(): null => null]],
             'shop.customers.search of long words' => ['shop.customers.search', static fn(int $size): array => [['words' => $a($size)]]],
             'shop.email.send of a long body' => ['shop.email.send', static fn(int $size): array => ['a@shop.example', 'Hello', $a($size)]],
+            'shop.email.send_own of a long value' => ['shop.email.send_own', static fn(int $size): array => ['hello', 'a@shop.example', ['name' => $a($size)]]],
             'shop.orders.create of many items' => ['shop.orders.create', static fn(int $size): array => [['email' => 'a@shop.example', 'items' => array_fill(0, intdiv($size, 1024), ['product_id' => 1, 'quantity' => 1])]]],
             'shop.orders.quote of a long note' => ['shop.orders.quote', static fn(int $size): array => [['email' => 'a@shop.example', 'note' => $a($size)]]],
             'shop.products.create of a long description' => ['shop.products.create', static fn(int $size): array => [['name' => 'Cup', 'description' => $a($size)]]],

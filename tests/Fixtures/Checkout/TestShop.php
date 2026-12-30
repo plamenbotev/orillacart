@@ -131,6 +131,7 @@ use OrillaCart\Newsletter\Application\Newsletter;
 use OrillaCart\Newsletter\Application\SyncSubscriber;
 use OrillaCart\Notifications\Application\AddOnEmailParts;
 use OrillaCart\Notifications\Application\CartReminders;
+use OrillaCart\Notifications\Application\EditableEmails;
 use OrillaCart\Notifications\Application\EmailComposer;
 use OrillaCart\Notifications\Application\EmailFields;
 use OrillaCart\Notifications\Application\EmailLookTranslations;
@@ -481,6 +482,7 @@ final class TestShop
     public readonly EmailWording $emailWording;
     public readonly EmailFields $emailFields;
     public readonly AddOnEmailParts $addOnEmailParts;
+    public readonly EditableEmails $editableEmails;
     public readonly EmailComposer $emailComposer;
     /** What add-ons keep, for the values their fields give the emails. */
     public readonly InMemoryObjectStore $recordFields;
@@ -813,6 +815,7 @@ final class TestShop
         $this->emailFields = new EmailFields(new RecordFields(new PluginStores($this->extensions, $this->recordFields, $writing, $accounts, $this->transactions, new SofiaCalendar(), $this->currencies, $this->logger), $this->recordFields, $writing, new SofiaCalendar(), $this->logger));
         $emailTemplates = new TwigRenderer(new EmailTwig($context, $twigFiles, $shopExtension)->create(), new SerializerFactory()->create(), $this->logger);
         $this->emailComposer = new EmailComposer($emailTemplates, $this->emailWording, $this->emailLook, $this->emailFields, $this->addOnEmailParts = new AddOnEmailParts($this->extensions, $this->site = new FakeSite(), new FakeOwnSites(), $this->logger), $this->emailSettings, $this->site, $this->contentTranslations, $this->emailPreviews);
+        $this->editableEmails = new EditableEmails($this->extensions, $this->site, new FakeOwnSites(), $this->logger);
         $this->consignmentRecords = new InMemoryConsignmentRepository();
         $this->consignmentRecords->transactions = $this->transactions;
         $this->orderLookups->add(new ShipmentNumbers($this->consignmentRecords), new InvoiceNumbers($this->invoiceRecords), new CouponOrders($this->couponRecords, $this->redemptions), new ReturnedOrders($this->returnRecords));

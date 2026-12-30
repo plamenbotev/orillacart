@@ -8,6 +8,7 @@ use OrillaCart\Extension\Customer\CustomerGroup;
 use OrillaCart\Extension\Order\OrderQuery;
 use OrillaCart\Extension\Privacy\ReservedAddress;
 use OrillaCart\Extension\Registry;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedOwnEmail;
 use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
 use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
 use OrillaCartExtensions\Packages\Application\FilesUnderTest;
@@ -16,6 +17,7 @@ use OrillaCartExtensions\Packages\Application\Host\MadeInTheTest;
 use OrillaCartExtensions\Packages\Application\PackageService;
 use OrillaCartExtensions\Packages\Application\Values;
 use OrillaCartExtensions\Scripting\Application\Context;
+use OrillaCartExtensions\Scripting\Application\Dto\Grant;
 use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
 use OrillaCartExtensions\Scripting\Application\ExtensionMarkup;
 use OrillaCartExtensions\Scripting\Application\Host\HostNamespace;
@@ -145,6 +147,15 @@ final readonly class ShopFunctions implements HostNamespace
             new HostFunction('shop.newsletter.find', fn(Context $c, mixed $id): ?array => ($subscription = $this->registry()->newsletter()->find(Ops::integer($id))) === null ? null : Values::subscription($subscription), 1, 1, 'shop.newsletter.find(id): the sign-up of an event\'s subscriber ({ id, email, first_name, last_name, customer_id, subscribed, signed_up_at }), or null once it was erased', 'newsletter:read', HostFunction::QUERY, static fn(Context $c, mixed $id): ?array => null, writes: false),
             new HostFunction('in_language', fn(Context $c, mixed $language, mixed $work): mixed => $this->inLanguage(Values::text($language), $work), 2, 2, 'in_language("de_DE", fn() { … }): what the function answers, its words (__ and the others) in that language, such as an order\'s for an email to its customer; words not translated into it stay as written', writes: false),
             new HostFunction('shop.email.send', fn(Context $c, mixed $to, mixed $subject, mixed $body, mixed $replyTo = null, mixed $language = null): bool => $this->emails($c, fn(): bool => $this->registry()->emails()->send(Values::text($to), Values::text($subject), $this->markup->of($c->grant->extension)->html(Values::text($body)), Values::optionalText($replyTo), Values::optionalText($language))), 3, 5, 'shop.email.send(to, subject, html, reply_to?, language?): an email in the shop\'s layout, from its address, in the reader\'s language ("de_DE", as an order\'s language) or the site\'s; write the subject and the body in it with in_language(); true when the mail system took it', 'email:send', HostFunction::EMAIL, fn(Context $c, mixed $to, mixed $subject, mixed $body, mixed $replyTo = null, mixed $language = null): bool => $this->wouldSend(Values::text($to), Values::text($subject), Values::text($body), Values::optionalText($replyTo), Values::optionalText($language)), writes: true),
+            new HostFunction('shop.email.send_own', fn(Context $c, mixed $name, mixed $to, mixed $values = null, mixed $replyTo = null, mixed $language = null): bool => $this->emails($c, fn(): bool => $this->registry()->emails()->sendOwn($this->ownEmail($c, $name)->id(), Values::text($to), self::filled($values), Values::optionalText($replyTo), Values::optionalText($language))), 2, 5, 'shop.email.send_own(name, to, { value: text }, reply_to?, language?): the extension\'s email of that name (email "name" { … }) as the owner laid it out, with what its values say, as plain text, and where its places lead; one left out says nothing, and the text that names only it is left out; true when the mail system took it', 'email:send', HostFunction::EMAIL, function (Context $c, mixed $name, mixed $to, mixed $values = null, mixed $replyTo = null, mixed $language = null): bool {
+                try {
+                    $this->registry()->emails()->checkOwn($this->ownEmail($c, $name), Values::text($to), self::filled($values), Values::optionalText($replyTo), Values::optionalText($language));
+                } catch (\InvalidArgumentException $e) {
+                    throw new ScriptError($e->getMessage());
+                }
+
+                return true;
+            }, writes: true),
             new HostFunction('shop.orders.create', fn(Context $c, mixed $order): array => Values::order($this->placed(fn() => $this->registry()->orderCreation()->create($this->request($c, \is_array($order) ? $order : [])))), 1, 1, 'shop.orders.create({ email, customer_id, billing, shipping_address, items: [{ product_id, quantity, option_ids, unit_price }], shipping_option, payment, paid, note, fields, email_customer, test }): places the order as the shop does by hand, and answers the order map; email_customer true sends the customer the shop\'s order email (needs email: send, counts as one of the run\'s emails), test true makes it a test order, never emailed, invoiced or counted; an order whose items all download or are services takes no shipping_option. In a test it is a test order, never emailed, and needs no permission in the test\'s body', 'orders:create', HostFunction::QUERY, $testOrder = fn(Context $c, mixed $order): array => Values::order($this->placed(fn() => $this->registry()->orderCreation()->create($this->orderRequest(['test' => true, 'email_customer' => false] + (\is_array($order) ? $order : []))))), writes: true, madeInTests: $testOrder),
             new HostFunction('shop.orders.quote', fn(Context $c, mixed $order): array => Values::orderQuote($this->placed(fn() => $this->registry()->orderCreation()->quote($this->orderRequest(self::map($order, 'shop.orders.quote'))))), 1, 1, 'shop.orders.quote({ …as shop.orders.create }): what the order would cost and how it could ship and be paid, nothing placed: { needs_shipping, shipping_options: [{ id, carrier, name, price, tax, total, to_pickup_point }], shipping_option, payments, subtotal, shipping, tax, total, currency }', 'orders:read', HostFunction::QUERY, writes: false),
             ...$this->catalog(),
@@ -487,6 +498,32 @@ final readonly class ShopFunctions implements HostNamespace
         return $shop->inLanguage($language, static fn(): mixed => Ops::invoke($work, []));
     }
 
+    /** One of the emails the extension declares, the one under test included, which the shop need not have. */
+    private function ownEmail(Context $c, mixed $name): ScriptedOwnEmail
+    {
+        $extension = $c->grant->extension;
+        $manifest = $this->declared($extension);
+        $name = Values::text($name);
+        $declaration = array_find($manifest?->ofKind('email') ?? [], static fn(array $declaration): bool => $declaration['name'] === $name);
+        if ($manifest === null || $declaration === null) {
+            $name = mb_strimwidth($name, 0, 40, '…');
+            throw new ScriptError(\sprintf('The extension declares no email "%s": add email "%s" { … }', $name, $name));
+        }
+
+        return new ScriptedOwnEmail($extension, $extension, $declaration, static fn(string $text): string => $text, static fn(): array => Grant::embedsIn($manifest->needs()));
+    }
+
+    /** @return array<string, string> */
+    private static function filled(mixed $values): array
+    {
+        $filled = [];
+        foreach ($values === null ? [] : self::map($values, 'shop.email.send_own') as $name => $value) {
+            $filled[(string) $name] = Values::text($value);
+        }
+
+        return $filled;
+    }
+
     /** In a test no email is sent, and one the shop would refuse is refused all the same. */
     private function wouldSend(string $to, string $subject, string $body, ?string $replyTo, ?string $language): bool
     {
@@ -569,6 +606,8 @@ final readonly class ShopFunctions implements HostNamespace
         $id = Values::text($filter);
         $own = $this->declared($c->grant->extension)?->ofKind($kind) ?? [];
         if (!\in_array($id, array_column($own, 'name'), true)) {
+            // Named short: a script's text may be megabytes, and a name is not.
+            $id = mb_strimwidth($id, 0, 40, '…');
             throw new ScriptError(\sprintf('"%s" is not one of the extension\'s filters: declare `%s "%s" { … }` to mark by it', $id, $kind, $id));
         }
         try {
