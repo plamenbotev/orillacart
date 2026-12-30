@@ -1701,7 +1701,7 @@ public function tidy(): void { … }
 - **An event** in the background is heard just after the request it happened in, or by a worker.
 - **A job** runs when the add-on pushes it: `$registry->jobs()->push('bookings_remind', [$booking], $at, $key)`. `$at` is
   the moment it waits for, and may be left out. With a `$key` only one job of it waits: pushed again, it takes the newer
-  arguments and the sooner time, and `cancel('bookings_remind', $key)` takes it back. A job's name is unique in the shop;
+  arguments and the sooner time (while it runs, the time given, so a job may push itself for later), and `cancel('bookings_remind', $key)` takes it back. A job's name is unique in the shop;
   an add-on that takes another's is left out, since it would run the other's work. When what jobs are about is deleted,
   `forget('bookings_remind', 'booking', $booking)` takes back every waiting one given that value for that parameter
   (version 42).

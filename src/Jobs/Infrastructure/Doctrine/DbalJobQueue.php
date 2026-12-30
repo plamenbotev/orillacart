@@ -45,7 +45,7 @@ final readonly class DbalJobQueue implements JobQueue
             if ($job->uniqueKey === null) {
                 $plain[] = $row;
             } else {
-                // Grouped by due time: the upsert keeps the sooner of the pending job's and this one's.
+                // Grouped by due time, which the upsert compares with the one there.
                 $unique[$row[4]][] = $row;
             }
         }
@@ -54,12 +54,14 @@ final readonly class DbalJobQueue implements JobQueue
         foreach (array_chunk($plain, self::CHUNK) as $chunk) {
             $connection->executeStatement("INSERT INTO {$this->tables->jobs()} {$columns} VALUES {$placeholders(\count($chunk))}", array_merge(...$chunk));
         }
-        foreach ($unique as $at => $rows) {
+        // Claimed, and not pushed since, as a push takes its attempts back: its time is that of the run going on, and past.
+        $runs = "{$this->tables->jobs()}.locked_until > ? AND {$this->tables->jobs()}.attempts > 0";
+        foreach ($unique as $rows) {
             foreach (array_chunk($rows, self::CHUNK) as $chunk) {
                 $connection->executeStatement(
                     "INSERT INTO {$this->tables->jobs()} {$columns} VALUES {$placeholders(\count($chunk))}
-                     ON DUPLICATE KEY UPDATE version = version + 1, payload = VALUES(payload), available_at = LEAST(available_at, ?), attempts = 0, last_error = NULL",
-                    [...array_merge(...$chunk), $at],
+                     ON DUPLICATE KEY UPDATE version = version + 1, payload = VALUES(payload), available_at = IF({$runs}, VALUES(available_at), LEAST(available_at, VALUES(available_at))), attempts = 0, last_error = NULL",
+                    [...array_merge(...$chunk), $created],
                 );
             }
         }
@@ -176,6 +178,8 @@ final readonly class DbalJobQueue implements JobQueue
                 [UtcDateTimeType::text($at), $error, (int) $job->id, $job->version],
             );
             if ($changed === 0) {
+                // Pushed again while it ran, for later maybe: what failed is still tried again when it would have been.
+                $this->tables->connection()->executeStatement("UPDATE {$this->tables->jobs()} SET available_at = LEAST(available_at, ?) WHERE id = ?", [UtcDateTimeType::text($at), (int) $job->id]);
                 $this->release([(int) $job->id]);
             }
         });

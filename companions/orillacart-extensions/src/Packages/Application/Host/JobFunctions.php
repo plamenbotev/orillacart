@@ -24,7 +24,7 @@ use Psr\Clock\ClockInterface;
  * Bounded three ways, as a job that pushes itself would otherwise grow the queue without end: JOBS_PER_RUN
  * pushes in a run (the run's budget), the extension's hourly allowance (`extension_jobs`, all its runs together),
  * and a payload of at most 64 KB as JSON (HostRules). A `key` makes the job one of a kind: pushed again while it
- * waits, it is the same job with the newer payload, due at the sooner of the two moments. Money in the payload
+ * waits, it is the same job with the newer payload, due at the sooner of the two moments; pushed by itself while it runs, at the moment given. Money in the payload
  * reaches the job as money, in its currency.
  */
 final readonly class JobFunctions implements HostNamespace

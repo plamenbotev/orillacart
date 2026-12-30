@@ -19,7 +19,8 @@ interface JobQueue
 {
     /**
      * Adds the jobs. A job with a unique key whose type already has one pending counts up that one's version
-     * and makes it due by the sooner of the two times, with its attempts reset.
+     * and makes it due by the sooner of the two times, with its attempts reset. One that runs now is run again after,
+     * at the time given: so a job can push itself for later.
      *
      * @param list<NewJob> $jobs
      */

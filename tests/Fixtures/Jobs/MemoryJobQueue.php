@@ -42,7 +42,8 @@ final class MemoryJobQueue implements JobQueue
             $existing = $job->uniqueKey === null ? null : $this->find($job->type, $job->uniqueKey);
             if ($existing !== null) {
                 $old = $this->jobs[$existing];
-                $this->set($existing, ['version' => $old['version'] + 1, 'payload' => $job->payload, 'attempts' => 0, 'error' => null, 'at' => min($old['at'], $job->availableAt)]);
+                $runs = $old['lockedUntil'] !== null && $old['lockedUntil'] > $now && $old['attempts'] > 0;
+                $this->set($existing, ['version' => $old['version'] + 1, 'payload' => $job->payload, 'attempts' => 0, 'error' => null, 'at' => $runs ? $job->availableAt : min($old['at'], $job->availableAt)]);
                 continue;
             }
             $this->jobs[$this->nextId++] = ['queue' => $job->queue, 'type' => $job->type, 'key' => $job->uniqueKey, 'payload' => $job->payload, 'version' => 1, 'attempts' => 0, 'at' => $job->availableAt, 'lockedUntil' => null, 'error' => null];
@@ -140,6 +141,9 @@ final class MemoryJobQueue implements JobQueue
         if ($this->current($job)) {
             $this->set((int) $job->id, ['at' => $at, 'lockedUntil' => null, 'error' => $error]);
         } else {
+            if (isset($this->jobs[(int) $job->id])) {
+                $this->set((int) $job->id, ['at' => min($this->jobs[(int) $job->id]['at'], $at)]);
+            }
             $this->release($job);
         }
     }

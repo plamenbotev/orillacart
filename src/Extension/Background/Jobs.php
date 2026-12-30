@@ -15,7 +15,8 @@ interface Jobs
      *                               of them, at most 128 KB as JSON. Give ids and look the rest up when it runs
      * @param \DateTimeImmutable|null $at not before then
      * @param string|null $key one waiting job for each key, up to 100 characters: pushed again it takes the newer
-     *                         arguments and the sooner time
+     *                         arguments and the sooner time. One that runs now is run again after it, at the time
+     *                         given: so a job may push itself for later
      *
      * @throws \LogicException for a job no add-on has, or arguments the queue cannot keep
      */

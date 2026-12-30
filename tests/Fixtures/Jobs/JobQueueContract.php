@@ -86,6 +86,33 @@ abstract class JobQueueContract extends TestCase
         self::assertSame([], $queue->claim(['test'], 10, 'two', $this->lockedUntil, $this->lockedUntil->modify('+5 minutes')), 'its worker holds it longer');
     }
 
+    public function testAJobThatPushesItselfForLaterWaitsUntilThen(): void
+    {
+        $queue = $this->queue();
+        [$soon, $tomorrow] = [$this->now->modify('+1 hour'), $this->now->modify('+1 day')];
+        $later = static fn(\DateTimeImmutable $at): NewJob => new NewJob('test', 'test.job', [], '1', $at);
+        $claim = fn(\DateTimeImmutable $at): array => $queue->claim(['test'], 10, 'one', $at, $at->modify('+5 minutes'));
+
+        $queue->push([$later($this->now)], $this->now);
+        $runs = $claim($this->now);
+        $queue->push([$later($tomorrow)], $this->now);
+        $queue->complete($runs);
+        self::assertSame([], $claim($soon), 'and not at once, for ever');
+        self::assertCount(1, $runs = $claim($tomorrow));
+
+        // Of two pushes while it runs, the sooner counts.
+        $queue->push([$later($tomorrow->modify('+1 hour'))], $tomorrow);
+        $queue->push([$later($tomorrow->modify('+1 day'))], $tomorrow);
+        $queue->complete($runs);
+        self::assertCount(1, $runs = $claim($tomorrow->modify('+1 hour')));
+
+        // It failed after it pushed itself: what it did not do is tried again soon.
+        $at = $tomorrow->modify('+1 hour');
+        $queue->push([$later($at->modify('+1 day'))], $at);
+        $queue->retry($runs[0], 'It broke.', $at->modify('+10 minutes'));
+        self::assertCount(1, $claim($at->modify('+10 minutes')));
+    }
+
     public function testJobsWithoutAKeyAreEachKeptAndAStaleLockIsTakenOver(): void
     {
         $queue = $this->queue();
