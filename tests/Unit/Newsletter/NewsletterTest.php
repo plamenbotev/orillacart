@@ -13,8 +13,10 @@ use OrillaCart\Extension\SettingsHolder;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
+use OrillaCart\Newsletter\Application\AddOnNewsletter;
 use OrillaCart\Newsletter\Application\Dto\UpdateNewsletterSettings;
 use OrillaCart\Newsletter\Application\SyncSubscriber;
+use OrillaCart\Newsletter\Domain\Event\NewsletterChanged;
 use OrillaCart\Newsletter\Domain\NewsletterRuleViolation;
 use OrillaCart\Newsletter\Domain\SignUpSource;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
@@ -346,6 +348,53 @@ final class NewsletterTest extends TestCase
     {
         $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(20))->newToken);
         $this->shop->placement->placeOrder($owner, new PlaceOrder($email, new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer', newsletter: true));
+    }
+
+    public function testAddOnsHearWhoIsOnTheNewsletterAndAskWhoStillIs(): void
+    {
+        $heard = [];
+        $this->shop->events->addListener(NewsletterChanged::class, static function (NewsletterChanged $event) use (&$heard): void {
+            $heard[] = $event->hookArguments();
+        });
+        $this->shop->newsletter->updateSettings(new UpdateNewsletterSettings(true, 'News.', [], confirmNew: true));
+        $newsletter = new AddOnNewsletter($this->shop->newsletter, $this->shop->subscribers);
+        $this->shop->newsletter->subscribe('Ada@example.com', 'Ada', 'Lovelace', SignUpSource::Checkout, 7);
+
+        self::assertSame([false, [], []], [$newsletter->isSubscribed('ada@example.com'), $newsletter->subscribers(), $heard], 'waiting to confirm: not to be written to');
+
+        $this->shop->newsletter->confirm('ada@example.com');
+        self::assertTrue($newsletter->isSubscribed('ADA@example.com'));
+        $ada = $newsletter->subscribers()[0];
+        self::assertSame(['ada@example.com', 'Ada', 'Lovelace', 7, true], [$ada->email, $ada->firstName, $ada->lastName, $ada->customerId, $ada->subscribed]);
+        self::assertSame([], $newsletter->subscribers($ada->id), 'none after the last');
+
+        $this->shop->newsletter->unsubscribe('ada@example.com');
+        self::assertSame([false, false], [$newsletter->isSubscribed('ada@example.com'), $newsletter->find($ada->id)?->subscribed]);
+        self::assertSame([[$ada->id, true], [$ada->id, false]], $heard, 'by the id, never the email');
+
+        $this->shop->newsletter->erase('ada@example.com');
+        self::assertNull($newsletter->find($ada->id));
+        $this->expectException(\InvalidArgumentException::class);
+        $newsletter->subscribers(limit: 501);
+    }
+
+    public function testAddOnsHearThatAChangedAddressIsOffTheNewsletterUntilItIsConfirmed(): void
+    {
+        $heard = [];
+        $this->shop->newsletter->updateSettings(new UpdateNewsletterSettings(true, 'News.', [], confirmNew: false));
+        $this->shop->newsletter->subscribe('ada@example.com', 'Ada', '', SignUpSource::Account);
+        $this->shop->newsletter->subscribe('bob@example.com', 'Bob', '', SignUpSource::Account);
+        $id = fn(string $email): ?int => $this->shop->subscribers->findByEmail($email)?->id();
+        [$ada, $bob] = [$id('ada@example.com'), $id('bob@example.com')];
+        $this->shop->events->addListener(NewsletterChanged::class, static function (NewsletterChanged $event) use (&$heard): void {
+            $heard[] = $event->hookArguments();
+        });
+
+        $this->shop->newsletter->changeEmail('ada@example.com', 'ada@new.example.com');
+        self::assertSame($ada, $id('ada@new.example.com'), 'the same sign-up');
+        $this->shop->newsletter->changeEmail('bob@example.com', 'ada@new.example.com');
+
+        self::assertSame([[$ada, false], [$bob, false]], $heard, 'one waits to be confirmed, the other went: the address had a sign-up');
     }
 
     public function testEachListIsReportedAsItIsToldAndOneThatIsDownWaitsAlone(): void

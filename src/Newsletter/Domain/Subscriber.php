@@ -173,6 +173,12 @@ class Subscriber
         return $this->id ?? throw new \LogicException('The subscriber has no id until it is saved.');
     }
 
+    /** The account they signed up with; null for a guest, and once it is deleted. */
+    public function customerId(): ?int
+    {
+        return $this->customerId;
+    }
+
     public function email(): string
     {
         return $this->email;

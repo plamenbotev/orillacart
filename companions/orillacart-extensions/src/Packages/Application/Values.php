@@ -23,6 +23,7 @@ use OrillaCart\Extension\Catalog\VariationDraft;
 use OrillaCart\Extension\Checkout\FeeQuery;
 use OrillaCart\Extension\Customer\CustomerSummary;
 use OrillaCart\Extension\Customer\NewCustomer;
+use OrillaCart\Extension\Marketing\Subscription;
 use OrillaCart\Extension\Order\NewOrderItem;
 use OrillaCart\Extension\Order\NewOrderRequest;
 use OrillaCart\Extension\Order\OrderAddress;
@@ -289,6 +290,12 @@ final class Values
             'for_sale' => $variation->forSale,
             'available' => $variation->available,
         ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function subscription(Subscription $subscription): array
+    {
+        return ['id' => $subscription->id, 'email' => $subscription->email, 'first_name' => $subscription->firstName, 'last_name' => $subscription->lastName, 'customer_id' => $subscription->customerId, 'subscribed' => $subscription->subscribed, 'signed_up_at' => $subscription->signedUpAt->format(\DATE_ATOM)];
     }
 
     /** @return array{id: int, name: string, required: bool, options: list<array{id: int, name: string}>} */

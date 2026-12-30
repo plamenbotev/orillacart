@@ -696,7 +696,7 @@ final class TestShop
         $this->accountMail->transactions = $this->transactions;
         $this->subscribers = new InMemorySubscribers();
         $this->subscribers->transactions = $this->transactions;
-        $this->newsletter = new Newsletter($this->subscribers, $this->newsletterSettings = new InMemoryNewsletterSettings(), $extensions, $this->jobs->jobs, $this->clock, $this->languages, $this->transactions);
+        $this->newsletter = new Newsletter($this->subscribers, $this->newsletterSettings = new InMemoryNewsletterSettings(), $extensions, $this->jobs->jobs, $this->clock, $this->languages, $this->transactions, $this->events);
         $this->jobs->with(new SyncSubscriber($this->newsletter, $this->logger));
         $this->orderCustomers = new OrderCustomers($this->orders, $this->accounts, $settings);
         $this->customers = new CustomerService($this->accounts, $this->customerSettings, $this->orderCustomers, $this->customerGroupRecords, $this->events, $this->pendingAccounts, $this->accountMail, $this->accountMail, $this->clock, $this->customerNoteRecords = new InMemoryCustomerNotes(), $this->newsletter, $this->erasers, $this->transactions);

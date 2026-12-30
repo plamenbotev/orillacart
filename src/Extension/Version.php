@@ -133,6 +133,8 @@ final class Version
      *     that takes a notification for received only with an answer of its own (Payment\AnswersNotifications).
      * 59: the language an order was placed in and what it was worth in the shop's currency (Order\OrderSummary), and the
      *     categories and brands a product is in (Catalog\ProductSummary).
+     * 60: who is on the shop's newsletter (Registry::newsletter, Marketing\Newsletter), and when that changes
+     *     (Event\ShopEvent::NewsletterChanged).
      */
-    public const int CURRENT = 59;
+    public const int CURRENT = 60;
 }

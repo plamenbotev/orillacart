@@ -37,6 +37,7 @@ use OrillaCart\Extension\Invoice\EInvoiceSender;
 use OrillaCart\Extension\Limit\Limits;
 use OrillaCart\Extension\Limit\RateLimit;
 use OrillaCart\Extension\Marketing\MailingList;
+use OrillaCart\Extension\Marketing\Newsletter;
 use OrillaCart\Extension\Markup\Markup;
 use OrillaCart\Extension\Notifications\EmailPart;
 use OrillaCart\Extension\Notifications\Emails;
@@ -149,6 +150,9 @@ interface Registry
 
     /** Reads the shop's customers. Since version 22. */
     public function customers(): Customers;
+
+    /** Who is on the shop's newsletter. Since version 60. */
+    public function newsletter(): Newsletter;
 
     /** Sends email in the shop's layout, from its address. Since version 22. */
     public function emails(): Emails;

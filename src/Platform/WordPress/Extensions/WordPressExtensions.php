@@ -53,6 +53,7 @@ use OrillaCart\Extension\Limit\Limits;
 use OrillaCart\Extension\Limit\RateLimit;
 use OrillaCart\Extension\Log;
 use OrillaCart\Extension\Marketing\MailingList;
+use OrillaCart\Extension\Marketing\Newsletter;
 use OrillaCart\Extension\Markup\Markup;
 use OrillaCart\Extension\Notifications\EmailPart;
 use OrillaCart\Extension\Notifications\Emails;
@@ -88,6 +89,7 @@ use OrillaCart\Extension\Translation\HoldsWords;
 use OrillaCart\Extension\Translation\Words;
 use OrillaCart\Extension\Version;
 use OrillaCart\Extension\Web\Requests;
+use OrillaCart\Newsletter\Application\AddOnNewsletter;
 use OrillaCart\Notifications\Application\ExtensionEmails;
 use OrillaCart\Ordering\Application\OrderSummaries;
 use OrillaCart\Platform\Twig\AddOnTemplates;
@@ -135,6 +137,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
      * @param \Closure(): OrderPrices   $orderPrices     a closure, as orders
      * @param \Closure(): ProductLanguages $productLanguages a closure, as orders
      * @param \Closure(): Customers     $customers       a closure, as orders (design 61)
+     * @param \Closure(): Newsletter    $newsletter      a closure, as orders
      * @param \Closure(): Emails        $emails          a closure, as orders
      * @param \Closure(): CreatesOrders $orderCreation   a closure, as orders
      * @param \Closure(): Templates     $templates       a closure: the storefront's templates are set up with what is registered
@@ -171,6 +174,8 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         private readonly \Closure $productLanguages,
         #[AutowireServiceClosure(CustomerSummaries::class)]
         private readonly \Closure $customers,
+        #[AutowireServiceClosure(AddOnNewsletter::class)]
+        private readonly \Closure $newsletter,
         #[AutowireServiceClosure(ExtensionEmails::class)]
         private readonly \Closure $emails,
         #[AutowireServiceClosure(ExtensionOrders::class)]
@@ -495,6 +500,11 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     public function customers(): Customers
     {
         return self::given($this->customers, Customers::class);
+    }
+
+    public function newsletter(): Newsletter
+    {
+        return self::given($this->newsletter, Newsletter::class);
     }
 
     public function emails(): Emails

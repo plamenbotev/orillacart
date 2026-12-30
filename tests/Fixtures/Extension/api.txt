@@ -1,4 +1,4 @@
-version 59
+version 60
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -604,6 +604,7 @@ OrillaCart\Extension\Event\ShopEvent::CreditNoteIssued case = "credit_note_issue
 OrillaCart\Extension\Event\ShopEvent::CustomerDeleted case = "customer_deleted"
 OrillaCart\Extension\Event\ShopEvent::CustomerRegistered case = "customer_registered"
 OrillaCart\Extension\Event\ShopEvent::InvoiceIssued case = "invoice_issued"
+OrillaCart\Extension\Event\ShopEvent::NewsletterChanged case = "newsletter_changed"
 OrillaCart\Extension\Event\ShopEvent::OrderChanged case = "order_changed"
 OrillaCart\Extension\Event\ShopEvent::OrderDeleted case = "order_deleted"
 OrillaCart\Extension\Event\ShopEvent::OrderNeedsAttention case = "order_needs_attention"
@@ -689,6 +690,10 @@ OrillaCart\Extension\Marketing\MailingList::id(): string
 OrillaCart\Extension\Marketing\MailingList::name(): string
 OrillaCart\Extension\Marketing\MailingList::subscribe(OrillaCart\Extension\Marketing\Subscriber $subscriber): void
 OrillaCart\Extension\Marketing\MailingList::unsubscribe(string $email): void
+OrillaCart\Extension\Marketing\Newsletter is interface
+OrillaCart\Extension\Marketing\Newsletter::find(int $id): ?OrillaCart\Extension\Marketing\Subscription
+OrillaCart\Extension\Marketing\Newsletter::isSubscribed(string $email): bool
+OrillaCart\Extension\Marketing\Newsletter::subscribers(int $after = optional, int $limit = optional): array
 OrillaCart\Extension\Marketing\Subscriber is final readonly class
 OrillaCart\Extension\Marketing\Subscriber::$consent: string readonly
 OrillaCart\Extension\Marketing\Subscriber::$email: string readonly
@@ -697,6 +702,15 @@ OrillaCart\Extension\Marketing\Subscriber::$lastName: string readonly
 OrillaCart\Extension\Marketing\Subscriber::$source: string readonly
 OrillaCart\Extension\Marketing\Subscriber::$subscribedAt: DateTimeImmutable readonly
 OrillaCart\Extension\Marketing\Subscriber::__construct(string $email, string $firstName, string $lastName, string $consent, DateTimeImmutable $subscribedAt, string $source): mixed
+OrillaCart\Extension\Marketing\Subscription is final readonly class
+OrillaCart\Extension\Marketing\Subscription::$customerId: ?int readonly
+OrillaCart\Extension\Marketing\Subscription::$email: string readonly
+OrillaCart\Extension\Marketing\Subscription::$firstName: string readonly
+OrillaCart\Extension\Marketing\Subscription::$id: int readonly
+OrillaCart\Extension\Marketing\Subscription::$lastName: string readonly
+OrillaCart\Extension\Marketing\Subscription::$signedUpAt: DateTimeImmutable readonly
+OrillaCart\Extension\Marketing\Subscription::$subscribed: bool readonly
+OrillaCart\Extension\Marketing\Subscription::__construct(int $id, string $email, string $firstName, string $lastName, ?int $customerId, bool $subscribed, DateTimeImmutable $signedUpAt): mixed
 OrillaCart\Extension\Markup\CleanSvg is final readonly class
 OrillaCart\Extension\Markup\CleanSvg::$svg: ?string readonly
 OrillaCart\Extension\Markup\CleanSvg::$takenOut: array readonly
@@ -1087,6 +1101,7 @@ OrillaCart\Extension\Registry::limits(): OrillaCart\Extension\Limit\Limits
 OrillaCart\Extension\Registry::log(): OrillaCart\Extension\Log
 OrillaCart\Extension\Registry::mailingList(OrillaCart\Extension\Marketing\MailingList $list): void
 OrillaCart\Extension\Registry::markup(string $id): OrillaCart\Extension\Markup\Markup
+OrillaCart\Extension\Registry::newsletter(): OrillaCart\Extension\Marketing\Newsletter
 OrillaCart\Extension\Registry::orderAction(OrillaCart\Extension\Order\OrderAction $action): void
 OrillaCart\Extension\Registry::orderAdjuster(OrillaCart\Extension\Pricing\OrderAdjuster $adjuster): void
 OrillaCart\Extension\Registry::orderColumn(OrillaCart\Extension\Order\OrderColumn $column): void

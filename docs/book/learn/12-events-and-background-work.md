@@ -102,6 +102,7 @@ So the habit is: an event decides *that* something must be done, and a job does 
 | `return_status_changed` | a return was asked for, answered, came back or was paid back | `[order_number, return_id, status, items]` |
 | `invoice_issued`, `credit_note_issued` | an order was paid, or money given back | `[order_number, document_number]` |
 | `customer_registered`, `customer_deleted` | as named | `[customer_id]` |
+| `newsletter_changed` | someone confirmed their sign-up, or left | `[sign_up_id, subscribed]` |
 | `product_changed` | a product was saved | `[product_id]` |
 | `stock_changed` | pieces were sold, returned or counted | `[item, before, after]` |
 | `cart_item_added`, `cart_item_changed`, `cart_item_removed` | a shopper changed their cart (needs `cart: read`) | the product, the quantity, the customer |

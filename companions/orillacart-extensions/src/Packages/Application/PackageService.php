@@ -954,7 +954,7 @@ final readonly class PackageService
             $grant === [] ? 'It asks for no permissions: it can read nothing of the shop, change no price and take no payment.' : 'You grant it these permissions:',
             ...array_map(static fn(string $permission): string => '- ' . $permission . (isset($said[$permission]) ? ': ' . $said[$permission] : ''), $grant),
             $hosts === [] ? 'It sends requests to no other site.' : 'It may send requests to: ' . implode(', ', $hosts) . '.',
-            ...($hosts !== [] && array_intersect(['orders:read', 'customers:read'], $grant) !== [] ? ['So it can send what it sees of your customers there.'] : []),
+            ...($hosts !== [] && array_intersect(['orders:read', 'customers:read', 'newsletter:read'], $grant) !== [] ? ['So it can send what it sees of your customers there.'] : []),
             ...($headers === [] ? [] : ['To check who sent a request, it also reads these headers: ' . implode(', ', $headers) . '.']),
             'It runs these files as they are now, which you can read in Shop → Settings → Extensions. If any of them changes before the call runs, the call does not run:',
         ];

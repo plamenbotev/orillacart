@@ -42,6 +42,7 @@ final readonly class PermissionWords
             $permission === 'products:write' => $this->words->text('it makes products and changes any you have, those on sale included: their prices, stock and texts'),
             $permission === 'products:publish' => $this->words->text('it puts products on sale, takes them off sale and moves them to the trash'),
             $permission === 'customers:create' => $this->words->text('it makes customer accounts'),
+            $permission === 'newsletter:read' => $this->words->text('it sees who is on your newsletter, with their names and emails'),
             $permission === 'prices:change' => $this->words->text('it changes what customers pay: prices, discounts or fees, down to nothing'),
             $permission === 'payments:take' => $this->words->text('it takes customers’ payments, and says which orders are paid'),
             $permission === 'cart:read' => $this->words->text('it sees what shoppers have in their carts and hears of every change, with the customer’s number'),

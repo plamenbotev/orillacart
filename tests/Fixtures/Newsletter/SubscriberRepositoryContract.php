@@ -41,6 +41,8 @@ abstract class SubscriberRepositoryContract extends TestCase
         $found = self::kept($subscribers->findByEmail('  ' . mb_strtoupper(self::EMAIL . 'ann@example.com') . ' '));
         self::assertSame([self::EMAIL . 'ann@example.com', 'Ann', 'Lee', 'Yes, send me news.', SignUpSource::Checkout, '2030-01-01 10:00:00'], [$found->email(), $found->firstName(), $found->lastName(), $found->consent(), $found->source(), $found->subscribedAt()->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s')]);
         self::assertNull($subscribers->findByEmail(self::EMAIL . 'bob@example.com'));
+        self::assertSame([$found->email(), self::CUSTOMER], [$subscribers->find($found->id())?->email(), $subscribers->find($found->id())?->customerId()]);
+        self::assertNull($subscribers->find(2_000_000_000));
 
         $this->expectException(UniqueConstraintViolationException::class);
         $this->saved('ANN@example.com');

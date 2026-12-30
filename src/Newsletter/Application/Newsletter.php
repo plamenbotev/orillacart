@@ -10,6 +10,7 @@ use OrillaCart\Newsletter\Application\Dto\MailingListView;
 use OrillaCart\Newsletter\Application\Dto\NewsletterSettingsView;
 use OrillaCart\Newsletter\Application\Dto\SubscriptionView;
 use OrillaCart\Newsletter\Application\Dto\UpdateNewsletterSettings;
+use OrillaCart\Newsletter\Domain\Event\NewsletterChanged;
 use OrillaCart\Newsletter\Domain\NewsletterRuleViolation;
 use OrillaCart\Newsletter\Domain\NewsletterSettings;
 use OrillaCart\Newsletter\Domain\NewsletterSettingsRepository;
@@ -22,6 +23,7 @@ use OrillaCart\Shared\Extension\InstalledExtensions;
 use OrillaCart\Shared\Lifecycle\Languages;
 use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Clock\ClockInterface;
+use Psr\EventDispatcher\EventDispatcherInterface;
 
 /**
  * The shop's newsletter: who signed up, with the words they agreed to, when and where. The shop keeps them all;
@@ -44,6 +46,7 @@ final readonly class Newsletter
         private ClockInterface $clock,
         private Languages $languages,
         private Transactions $transactions,
+        private EventDispatcherInterface $events,
     ) {}
 
     public function settings(): NewsletterSettingsView
@@ -148,7 +151,7 @@ final readonly class Newsletter
 
                 return;
             }
-            $this->sync($subscriber->email());
+            $this->changed($subscriber->id(), $subscriber->email(), $subscriber->isSubscribed());
         });
     }
 
@@ -166,7 +169,7 @@ final readonly class Newsletter
                 return false;
             }
             $this->subscribers->save($subscriber);
-            $this->sync($subscriber->email());
+            $this->changed($subscriber->id(), $subscriber->email(), $subscriber->isSubscribed());
 
             return true;
         });
@@ -184,7 +187,7 @@ final readonly class Newsletter
             $subscriber = $this->subscribers->findByEmail($email);
             if ($subscriber !== null && $subscriber->unsubscribe($this->clock->now())) {
                 $this->subscribers->save($subscriber);
-                $this->sync($subscriber->email());
+                $this->changed($subscriber->id(), $subscriber->email(), $subscriber->isSubscribed());
             }
         });
     }
@@ -237,14 +240,15 @@ final readonly class Newsletter
             }
             $existing = $this->subscribers->findByEmail($to);
             if ($existing !== null) {
+                $id = $subscriber->id();
                 $this->subscribers->remove($subscriber);
-                $this->sync(Subscriber::normalize($from));
+                $this->changed($id, Subscriber::normalize($from), false);
 
                 return;
             }
             $subscriber->moveTo($to);
             $this->subscribers->save($subscriber);
-            $this->sync(Subscriber::normalize($from));
+            $this->changed($subscriber->id(), Subscriber::normalize($from), $subscriber->isSubscribed());
             // Asked also by a shop that no longer offers the newsletter: those on it stay on it, and one nobody asks
             // would wait for good.
             if ($subscriber->isPending()) {
@@ -270,9 +274,10 @@ final readonly class Newsletter
         } while (\count($page) === self::BATCH);
     }
 
-    /** Each list the sign-ups go to hears how the email stands now. */
-    private function sync(string $email): void
+    /** Someone is on the newsletter, or no longer: add-ons are told, and each list the sign-ups go to hears how the email stands now. */
+    private function changed(int $id, string $email, bool $subscribed): void
     {
+        $this->events->dispatch(new NewsletterChanged($id, $subscribed));
         foreach (array_keys($this->settings->load()->lists) as $list) {
             $this->jobs->push(SyncSubscriber::TYPE, ['list' => $list, 'email' => $email], "{$list}:{$email}");
         }

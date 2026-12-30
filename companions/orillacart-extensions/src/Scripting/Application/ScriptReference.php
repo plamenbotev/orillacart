@@ -53,7 +53,7 @@ final readonly class ScriptReference
 
     /**
      * What each of the shop's events hands `on <event> fn(event)`: `event.arguments` in this order, and the first
-     * under its own name (`event.order`, `event.product`, `event.cart`, `event.customer`).
+     * under its own name (`event.order`, `event.product`, `event.cart`, `event.customer`, `event.subscriber`).
      */
     public const array EVENTS = [
         'order_placed' => 'arguments: [order number]; event.order is the number. A customer placed an order.',
@@ -73,6 +73,7 @@ final readonly class ScriptReference
         'credit_note_issued' => 'arguments: [order number, credit note number]; event.order. Never for a test order.',
         'customer_registered' => 'arguments: [customer id]; event.customer. They confirmed their email, or the shop made the account.',
         'customer_deleted' => 'arguments: [customer id]; event.customer, the id the account had. May come twice: deleting twice is deleting.',
+        'newsletter_changed' => 'arguments: [the sign-up\'s id, whether they are subscribed now (boolean)]; event.subscriber is the id, for shop.newsletter.find. They confirmed their sign-up, or left the newsletter.',
         'product_changed' => 'arguments: [product id]; event.product. Its price, options, variations or other commerce details changed.',
         'stock_changed' => 'arguments: [item such as "product:12" or "variation:34", how many could be sold before, how many after (null: stock did not limit it)]; event.product is the item.',
         'cart_item_added' => 'arguments: [product id, variation id or null, how many were added, customer id or null for a guest]; event.cart is the product id.',
@@ -219,6 +220,7 @@ final readonly class ScriptReference
         'products: publish' => 'shop.products.publish, unpublish and trash: what shoppers see; its own permission, granted on purpose',
         'customers: read' => 'shop.customers.find, search; the customer in handlers (order_adjuster, a checkout_field\'s check, the account_after slot)',
         'customers: create' => 'shop.customers.create: real customer accounts, made as the shop makes one by hand (no email sent); its own permission, granted on purpose',
+        'newsletter: read' => 'shop.newsletter.is_subscribed and find: who is on the shop\'s newsletter, with their name and email',
         'prices: change' => 'price_adjuster, order_adjuster and order_fee: the extension sets what customers pay, down to nothing',
         'cart: read' => 'cart_rule and on cart_item_added, cart_item_changed and cart_item_removed: every shopper\'s cart; orillacart.cart.show() in the extension\'s frames: what the shopper has in the cart',
         'cart: change' => 'shop.cart: reads the cart of the shopper whose page calls a route of the extension\'s, and adds, changes and removes its items at the shop\'s prices; orillacart.cart.add in a frame on the checkout',

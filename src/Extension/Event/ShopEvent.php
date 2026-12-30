@@ -47,6 +47,8 @@ enum ShopEvent: string
     case CustomerRegistered = 'customer_registered';
     /** int $customer: the id their account had; twice is once. Since version 42 */
     case CustomerDeleted = 'customer_deleted';
+    /** int $subscriber, bool $subscribed: a sign-up confirmed, or one who left (Marketing\Newsletter::find). Since version 60 */
+    case NewsletterChanged = 'newsletter_changed';
     /** int $product */
     case ProductChanged = 'product_changed';
     /** int $product, ?int $customer: not for pages a page cache serves */

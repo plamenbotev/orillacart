@@ -1,4 +1,4 @@
-version 17
+version 18
 beside cart-actions
 beside cart-coupons
 beside cart-cross-sells
@@ -253,6 +253,7 @@ event credit_note_issued
 event customer_deleted
 event customer_registered
 event invoice_issued
+event newsletter_changed
 event order_changed
 event order_deleted
 event order_needs_attention
@@ -413,6 +414,8 @@ function shop.customers.create = 1 to 1 arguments, needs customers:create
 function shop.customers.find = 1 to 1 arguments, needs customers:read
 function shop.customers.search = 0 to 1 arguments, needs customers:read
 function shop.email.send = 3 to 4 arguments, needs email:send
+function shop.newsletter.find = 1 to 1 arguments, needs newsletter:read
+function shop.newsletter.is_subscribed = 1 to 1 arguments, needs newsletter:read
 function shop.orders.create = 1 to 1 arguments, needs orders:create
 function shop.orders.find = 1 to 1 arguments, needs orders:read
 function shop.orders.is_marked = 2 to 2 arguments, needs orders:read
@@ -536,6 +539,7 @@ permission email: send
 permission embed: hosts
 permission embed_forms: hosts
 permission http: hosts
+permission newsletter: read
 permission orders: create
 permission orders: read
 permission orders: write

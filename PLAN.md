@@ -11,7 +11,6 @@ end of `docs/plan-done.md`, marked ✅, in the commit that does it.
 | | # | P | What |
 |---|---|---|---|
 | ⬜ | 1511 | P2 | Add-ons put customers in and out of the shop's customer groups, and list the groups; today they only read which ones a customer is in. Scripts too (`shop.customers`), with a permission of its own, granted on purpose: a group's price rules follow |
-| ⬜ | 1512 | P2 | Add-ons ask whether an address is subscribed to the newsletter (and confirmed, where the shop asks for that), go through the subscribers a page at a time, and hear when someone subscribes or leaves. Scripts too: the question and the events, with a permission of its own; the whole list only for plugins |
 | ⬜ | 1513 | P2 | Add-ons make coupons, such as a personal code for one use, inside their own transaction, and switch off those they made. Scripts too, with a permission of its own and a limit for each run, as a coupon is money |
 | ⬜ | 1514 | P2 | Add-ons' emails: first, sent in the reader's language, where today they go in the site's; scripts too (`shop.email.send`). Then an add-on declares emails of its own, with their values, which the owner lays out in the block editor beside the shop's; scripts too, as a declaration |
 | ⬜ | 1516 | P3 | A coupon can be kept for customer groups, for customers who are logged in: price rules know groups, coupons do not |

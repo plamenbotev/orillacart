@@ -18,6 +18,11 @@ final class InMemorySubscribers implements SubscriberRepository
     public array $subscribers = [];
     private int $nextId = 1;
 
+    public function find(int $id): ?Subscriber
+    {
+        return $this->subscribers[$id] ?? null;
+    }
+
     public function findByEmail(string $email): ?Subscriber
     {
         foreach ($this->subscribers as $subscriber) {

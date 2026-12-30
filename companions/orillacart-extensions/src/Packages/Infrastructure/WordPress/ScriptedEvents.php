@@ -33,6 +33,7 @@ final readonly class ScriptedEvents
     #[OnEvent(ShopEvent::CustomerDeleted)]
     #[OnEvent(ShopEvent::CustomerRegistered)]
     #[OnEvent(ShopEvent::InvoiceIssued)]
+    #[OnEvent(ShopEvent::NewsletterChanged)]
     #[OnEvent(ShopEvent::OrderChanged)]
     #[OnEvent(ShopEvent::OrderDeleted)]
     #[OnEvent(ShopEvent::OrderNeedsAttention)]
@@ -98,6 +99,9 @@ final readonly class ScriptedEvents
         }
         if (str_starts_with($event, 'customer_')) {
             return ['customer' => $first];
+        }
+        if ($event === 'newsletter_changed') {
+            return ['subscriber' => $first];
         }
         if (str_starts_with($event, 'product_') || str_starts_with($event, 'stock_')) {
             return ['product' => $first];

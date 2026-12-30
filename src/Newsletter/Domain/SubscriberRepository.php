@@ -6,6 +6,8 @@ namespace OrillaCart\Newsletter\Domain;
 
 interface SubscriberRepository
 {
+    public function find(int $id): ?Subscriber;
+
     public function findByEmail(string $email): ?Subscriber;
 
     /** How many are subscribed now. */

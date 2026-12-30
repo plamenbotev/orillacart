@@ -935,6 +935,20 @@ if ($registry->version() >= 6) {
   and the new one join. Every shop email to someone subscribed carries a signed link to unsubscribe, which asks
   them to confirm.
 
+### Writing to subscribers yourself
+
+An add-on that writes to customers asks who agreed to it (version 60). `$registry->newsletter()` gives:
+
+- `isSubscribed($email)`: signed up, confirmed where the shop asks for that, and not left. Ask right before each email,
+  not once when the email was planned.
+- `subscribers($after, $limit)`: those subscribed, a page at a time by id: `$after` is the last id of the page before.
+- `find($id)`: one sign-up, also of someone who left (`subscribed` is false).
+
+`ShopEvent::NewsletterChanged` tells the id of each sign-up that was confirmed or left, and whether it is subscribed now.
+Someone who changes their address keeps the id, and is off the newsletter until they confirm the new one. An erased
+sign-up is told to those who hold personal data (Privacy), not by this event. The shop puts its link to unsubscribe in
+every email to a subscriber, those of `$registry->emails()` too.
+
 ## Tools for the AI assistant
 
 Version 15 lets an add-on give the shop's AI assistant (MCP, see docs/assistant.md) its own tools, beside the
@@ -1477,6 +1491,7 @@ events that throws is logged with where it is; the change stays, and the other p
 | `orillacart_credit_note_issued` | order number, the credit note's number |
 | `orillacart_customer_registered` | customer id: they confirmed their email, or the shop made the account |
 | `orillacart_customer_deleted` | the id their account had |
+| `orillacart_newsletter_changed` | the sign-up's id, whether they are subscribed now: they confirmed it, or left |
 | `orillacart_product_changed` | product id |
 | `orillacart_catalog_items_removed` | product ids, variation ids, option ids |
 | `orillacart_stock_changed` | item (`product:12`, `variation:30`, `option:7`), how many could be sold before and after (null: unlimited) |

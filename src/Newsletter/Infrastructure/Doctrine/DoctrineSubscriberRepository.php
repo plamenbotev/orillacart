@@ -13,6 +13,11 @@ final readonly class DoctrineSubscriberRepository implements SubscriberRepositor
 {
     public function __construct(private EntityManagerInterface $entityManager, private LoadedEntities $loaded) {}
 
+    public function find(int $id): ?Subscriber
+    {
+        return $this->entityManager->find(Subscriber::class, $id);
+    }
+
     public function findByEmail(string $email): ?Subscriber
     {
         return $this->entityManager->getRepository(Subscriber::class)->findOneBy(['email' => Subscriber::normalize($email)]);

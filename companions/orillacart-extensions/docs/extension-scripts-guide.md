@@ -1747,6 +1747,7 @@ every "daily" fn() {
   | `return_status_changed`                                          | `[order_number, return_id, status, items]`: `requested` (a withdrawal too), `approved`, `refused`, `received` or `refunded`; the items as `[{ line, quantity }]`, the line its place in the order's `lines`, from 0 |
   | `invoice_issued`, `credit_note_issued`                           | `[order_number, document_number]`: never for a test order                                                            |
   | `customer_registered`, `customer_deleted`                        | `[customer_id]`: a deletion may come twice                                                                           |
+  | `newsletter_changed`                                             | `[sign_up_id, subscribed]`: they confirmed their sign-up, or left; `event.subscriber` is the id                      |
   | `product_changed`                                                | `[product_id]`                                                                                                       |
   | `stock_changed`                                                  | `[item, before, after]`: the item as `"product:12"` or `"variation:34"`, how many could be sold before and after (null: stock did not limit it) |
   | `cart_item_added`                                                | `[product_id, variation_id, quantity_added, customer_id]` (null for no variation, or a guest)                         |
@@ -1875,6 +1876,7 @@ also when it was encoded (in an address, as base64 in an `Authorization: Basic` 
 | `shop.customers.find(id)`                                 | `customers: read`          | the customer map, or null       |
 | `shop.customers.search({ email, words, limit, page })`    | `customers: read`          | `{ customers, next }`           |
 | `shop.customers.create(customer)`                         | `customers: create`        | the customer made, its map      |
+| `shop.newsletter.is_subscribed(email)`, `find(id)`        | `newsletter: read`         | true or false / the sign-up, or null |
 | `shop.email.send(to, subject, html, reply_to?)`           | `email: send`              | true when the mail system took it |
 | `settings.get(key)`                                       |                            | one of the extension's settings |
 | `fields.*`, `objects.*`                                   |                            | the extension's own data (§11)  |
@@ -1948,6 +1950,13 @@ It needs `customers: create`, a permission of its own granted on purpose. `test:
 customer with an address of a domain kept for tests (`@example.com`, `.test`). An email that has an account
 already is a refusal. In a test's body the address is always of such a domain: whether anybody else's has an
 account is not for a test to learn.
+
+**Who is on the newsletter.** Before an email that needs the reader's consent (an offer, a request for a review), ask
+`shop.newsletter.is_subscribed(email)`: true for an address that signed up, confirmed it where the shop asks for that,
+and has not left. Ask in the run that sends, not days before. `on newsletter_changed fn(event)` hears of each who
+confirms or leaves, and `shop.newsletter.find(event.subscriber)` gives `{ id, email, first_name, last_name,
+customer_id, subscribed, signed_up_at }`, null once the sign-up was erased. Both need `newsletter: read`. In a test
+nobody is subscribed until its `shop` map says so: `shop: { "shop.newsletter.is_subscribed": true }`.
 
 **Sending email.** `shop.email.send("buyer@example.com", "Your quote is ready", "<p>…</p>")` writes the body into
 the shop's own email layout, from its address, in the site's language; the body is cleaned as a product block
