@@ -67,6 +67,8 @@ final class Language
      * 26: shop.customers.fill_group, a customer group the extension keeps, and shop.customers.groups_pricing;
      *     shop.cart.show in the slots of the cart and the checkout.
      * 27: shop.brands.list.
+     * 28: events of the extension's own, `event "name" { says, values }` and events.announce; fields other add-ons may read,
+     *     `shared: true`, and on record_fields_changed.
      */
-    public const int VERSION = 27;
+    public const int VERSION = 28;
 }

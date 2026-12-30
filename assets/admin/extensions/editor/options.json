@@ -153,6 +153,7 @@
                 "longest",
                 "readonly",
                 "column",
+                "shared",
                 "filter"
             ],
             "number": [
@@ -162,6 +163,7 @@
                 "default",
                 "readonly",
                 "column",
+                "shared",
                 "filter"
             ],
             "money": [
@@ -171,6 +173,7 @@
                 "default",
                 "readonly",
                 "column",
+                "shared",
                 "filter"
             ],
             "boolean": [
@@ -180,6 +183,7 @@
                 "default",
                 "readonly",
                 "column",
+                "shared",
                 "filter"
             ],
             "date": [
@@ -189,6 +193,7 @@
                 "default",
                 "readonly",
                 "column",
+                "shared",
                 "filter"
             ],
             "datetime": [
@@ -197,7 +202,8 @@
                 "required",
                 "default",
                 "readonly",
-                "column"
+                "column",
+                "shared"
             ],
             "choice": [
                 "label",
@@ -207,6 +213,7 @@
                 "of",
                 "readonly",
                 "column",
+                "shared",
                 "filter"
             ],
             "list": [
@@ -271,7 +278,8 @@
                 "default",
                 "longest",
                 "readonly",
-                "column"
+                "column",
+                "shared"
             ],
             "number": [
                 "label",
@@ -279,7 +287,8 @@
                 "required",
                 "default",
                 "readonly",
-                "column"
+                "column",
+                "shared"
             ],
             "money": [
                 "label",
@@ -287,7 +296,8 @@
                 "required",
                 "default",
                 "readonly",
-                "column"
+                "column",
+                "shared"
             ],
             "boolean": [
                 "label",
@@ -295,7 +305,8 @@
                 "required",
                 "default",
                 "readonly",
-                "column"
+                "column",
+                "shared"
             ],
             "date": [
                 "label",
@@ -303,7 +314,8 @@
                 "required",
                 "default",
                 "readonly",
-                "column"
+                "column",
+                "shared"
             ],
             "datetime": [
                 "label",
@@ -311,7 +323,8 @@
                 "required",
                 "default",
                 "readonly",
-                "column"
+                "column",
+                "shared"
             ],
             "choice": [
                 "label",
@@ -320,7 +333,8 @@
                 "default",
                 "of",
                 "readonly",
-                "column"
+                "column",
+                "shared"
             ],
             "list": [
                 "label",
@@ -379,7 +393,8 @@
                 "default",
                 "longest",
                 "readonly",
-                "column"
+                "column",
+                "shared"
             ],
             "number": [
                 "label",
@@ -387,7 +402,8 @@
                 "required",
                 "default",
                 "readonly",
-                "column"
+                "column",
+                "shared"
             ],
             "money": [
                 "label",
@@ -395,7 +411,8 @@
                 "required",
                 "default",
                 "readonly",
-                "column"
+                "column",
+                "shared"
             ],
             "boolean": [
                 "label",
@@ -403,7 +420,8 @@
                 "required",
                 "default",
                 "readonly",
-                "column"
+                "column",
+                "shared"
             ],
             "date": [
                 "label",
@@ -411,7 +429,8 @@
                 "required",
                 "default",
                 "readonly",
-                "column"
+                "column",
+                "shared"
             ],
             "datetime": [
                 "label",
@@ -419,7 +438,8 @@
                 "required",
                 "default",
                 "readonly",
-                "column"
+                "column",
+                "shared"
             ],
             "choice": [
                 "label",
@@ -428,7 +448,8 @@
                 "default",
                 "of",
                 "readonly",
-                "column"
+                "column",
+                "shared"
             ],
             "list": [
                 "label",

@@ -45,6 +45,7 @@ final readonly class ScriptedEvents
     #[OnEvent(ShopEvent::OrderStatusChanged)]
     #[OnEvent(ShopEvent::PriceRulesChanged)]
     #[OnEvent(ShopEvent::ProductChanged)]
+    #[OnEvent(ShopEvent::RecordFieldsChanged)]
     #[OnEvent(ShopEvent::ReturnStatusChanged)]
     #[OnEvent(ShopEvent::SettingsChanged)]
     #[OnEvent(ShopEvent::ShipmentBooked)]
@@ -99,6 +100,9 @@ final readonly class ScriptedEvents
         }
         if (str_starts_with($event, 'customer_')) {
             return ['customer' => $first];
+        }
+        if ($event === 'record_fields_changed' && \is_string($first)) {
+            return [$first => $arguments[1] ?? null];
         }
         if ($event === 'newsletter_changed') {
             return ['subscriber' => $first];

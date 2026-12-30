@@ -50,6 +50,17 @@ final class DeclaredOptionsTest extends TestCase
         }
     }
 
+    public function testSharingIsOfferedWhereTheShopTakesIt(): void
+    {
+        foreach (DeclaredOptions::all()['fields'] as $owner => $types) {
+            foreach ($types as $type => $options) {
+                $field = DeclaredField::all(['one' => [$type, ['shared' => true, 'of' => ['a']]]])['one']->on(ShopRecord::from($owner));
+
+                self::assertSame(\in_array('shared', $options, true), $field->shared, $owner . ' ' . $type);
+            }
+        }
+    }
+
     /** @param array<string, list<string>> $types */
     private static function assertWordsIn(string $said, array $types): void
     {

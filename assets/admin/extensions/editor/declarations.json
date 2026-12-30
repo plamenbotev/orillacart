@@ -233,6 +233,14 @@
         "blocks": [],
         "functions": []
     },
+    "event": {
+        "options": [
+            "says",
+            "values"
+        ],
+        "blocks": [],
+        "functions": []
+    },
     "mailing_list": {
         "options": [
             "name"

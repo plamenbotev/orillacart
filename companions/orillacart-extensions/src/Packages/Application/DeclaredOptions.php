@@ -27,7 +27,7 @@ final readonly class DeclaredOptions
     {
         $fields = [];
         foreach (ExtensionDeclarations::OWNERS as $owner) {
-            $fields[$owner] = self::each(ObjectDefinitions::FIELD_KINDS, static fn(string $type): array => ['label', 'help', 'required', 'default', ...self::ofField($type), 'readonly', 'column', ...($owner === 'product' && !\in_array($type, ['map', 'datetime'], true) ? ['filter'] : [])]);
+            $fields[$owner] = self::each(ObjectDefinitions::FIELD_KINDS, static fn(string $type): array => ['label', 'help', 'required', 'default', ...self::ofField($type), 'readonly', 'column', ...(\in_array($type, ['list', 'map', ...ObjectDefinitions::REFERENCES], true) ? [] : ['shared']), ...($owner === 'product' && !\in_array($type, ['map', 'datetime'], true) ? ['filter'] : [])]);
         }
 
         return [

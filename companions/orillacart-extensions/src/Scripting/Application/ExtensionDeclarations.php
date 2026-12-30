@@ -60,6 +60,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'pattern' => ['name' => true, 'props' => ['title', 'description', 'categories', 'file']],
         'email_part' => ['name' => true, 'props' => ['title', 'description', 'about'], 'functions' => ['pieces' => 1], 'required' => ['pieces']],
         'email' => ['name' => true, 'props' => ['title', 'values', 'places', 'samples', 'subject', 'pieces']],
+        'event' => ['name' => true, 'props' => ['says', 'values']],
         'mailing_list' => ['name' => true, 'props' => ['name'], 'functions' => ['subscribe' => 1, 'unsubscribe' => 1, 'forget' => 1], 'required' => ['subscribe', 'unsubscribe']],
         'route' => ['name' => true, 'props' => ['who', 'tool', 'title', 'description', 'input', 'risk', 'limit', 'cache', 'right', 'headers'], 'handler' => 1, 'handler_required' => true],
         'page' => ['name' => true, 'props' => ['template', 'title', 'assets', 'theme', 'height', 'meanwhile'], 'handler' => 1, 'handler_required' => true],
@@ -84,7 +85,7 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         'checkout_field' => 'checkoutField', 'order_action' => 'orderAction', 'order_column' => 'orderColumn',
         'product_column' => 'productColumn', 'order_filter' => 'orderFilter', 'product_filter' => 'productFilter',
         'home' => 'homeContributor', 'assistant_tool' => 'assistantTool', 'product_block' => 'siteBlock',
-        'site_block' => 'siteBlock', 'pattern' => 'blockPattern', 'email_part' => 'emailPart', 'email' => 'ownEmail', 'mailing_list' => 'mailingList',
+        'site_block' => 'siteBlock', 'pattern' => 'blockPattern', 'email_part' => 'emailPart', 'email' => 'ownEmail', 'event' => 'event', 'mailing_list' => 'mailingList',
     ];
 
     /** The tallest place a frame may keep (assets/admin/extension-frame/channel.ts lets one that shows grow further). */
@@ -128,11 +129,20 @@ final readonly class ExtensionDeclarations implements DeclarationRules
     private const array METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
     /** The shop's records an extension adds fields to. */
     public const array OWNERS = ['product', 'order', 'customer'];
+    /** What a value of an extension's own event may be: a record by its number or id, or one of these. */
+    public const array EVENT_VALUES = [...self::OWNERS, 'number', 'text', 'boolean'];
 
-    /** The name a part is registered under: a pattern's, an email's and an email part's has the extension's id before it. */
+    /**
+     * The name a part is registered under: a pattern's, an email's and an email part's has the extension's id before it, an
+     * event's x_ too, since a plugin whose event has the name of another is left out whole.
+     */
     public static function registeredName(string $extension, string $kind, string $name): string
     {
-        return \in_array($kind, ['pattern', 'email', 'email_part'], true) ? $extension . '_' . $name : $name;
+        return match ($kind) {
+            'pattern', 'email', 'email_part' => $extension . '_' . $name,
+            'event' => 'x_' . $extension . '_' . $name,
+            default => $name,
+        };
     }
 
     /**
@@ -390,6 +400,23 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         return $findings;
     }
 
+    /** @return list<Finding> */
+    private static function event(Declaration $declaration, string $label): array
+    {
+        $findings = [];
+        $says = $declaration->props['says'] ?? null;
+        if (!$says instanceof Str || trim($says->value) === '') {
+            $findings[] = self::finding($says ?? $declaration, \sprintf('%s: says is what happened, a sentence in quotes for whoever picks it: says: "A customer has 100 points"', $label));
+        }
+        $values = $declaration->props['values'] ?? null;
+        $pairs = $values instanceof MapLit ? $values->pairs : [];
+        if (($values !== null && !$values instanceof MapLit) || array_any($pairs, static fn(array $pair): bool => !$pair[0] instanceof Str || preg_match('/^[a-z][a-z0-9_]{0,39}\z/', $pair[0]->value) !== 1 || !$pair[1] instanceof Spec || !\in_array($pair[1]->name, self::EVENT_VALUES, true))) {
+            $findings[] = self::finding($values ?? $declaration, \sprintf('%s: values is a map of what it gives, each a name in lowercase with its kind (%s): values: { customer: customer, points: number }', $label, implode(', ', self::EVENT_VALUES)));
+        }
+
+        return $findings;
+    }
+
     /** Whether it says itself that its frame shows on the checkout: a slot of it, or a place beside a block of it. */
     private static function isFramedOnTheCheckout(Declaration $declaration): bool
     {
@@ -481,6 +508,9 @@ final readonly class ExtensionDeclarations implements DeclarationRules
         }
         if ($declaration->kind === 'email') {
             array_push($findings, ...self::email($declaration, $label));
+        }
+        if ($declaration->kind === 'event') {
+            array_push($findings, ...self::event($declaration, $label));
         }
         if ($declaration->kind === 'extension' && isset($declaration->props['language'])) {
             $written = $declaration->props['language'];

@@ -34,8 +34,10 @@ final readonly class AddOnEvents implements Events
                 throw new \LogicException(\sprintf('The value "%s" of the event "%s" is not a name in lowercase with its kind: %s, with ? before one that may be null.', $name, $event->name, implode(', ', self::KINDS)));
             }
         }
-        if ($event->order !== null && self::kind($event->values[$event->order] ?? '') !== 'int') {
-            throw new \LogicException(\sprintf('The event "%s" is about the order in its value "%s", which is not declared as an int.', $event->name, $event->order));
+        foreach (['order' => $event->order, 'customer' => $event->customer] as $about => $name) {
+            if ($name !== null && self::kind($event->values[$name] ?? '') !== 'int') {
+                throw new \LogicException(\sprintf('The event "%s" is about the %s in its value "%s", which is not declared as an int.', $event->name, $about, $name));
+            }
         }
     }
 

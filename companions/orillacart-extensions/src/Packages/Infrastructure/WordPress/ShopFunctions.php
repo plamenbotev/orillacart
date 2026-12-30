@@ -9,7 +9,6 @@ use OrillaCart\Extension\Order\OrderQuery;
 use OrillaCart\Extension\Privacy\ReservedAddress;
 use OrillaCart\Extension\Registry;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedOwnEmail;
-use OrillaCartExtensions\Packages\Application\Dto\LoadedPackage;
 use OrillaCartExtensions\Packages\Application\Dto\PackageManifest;
 use OrillaCartExtensions\Packages\Application\FilesUnderTest;
 use OrillaCartExtensions\Packages\Application\Host\HourlyQuota;
@@ -622,7 +621,7 @@ final readonly class ShopFunctions implements HostNamespace
         $packages = ($this->packages)();
         \assert($packages instanceof PackageService);
 
-        return $this->tested->manifest($extension) ?? array_find($packages->loaded(), static fn(LoadedPackage $loaded): bool => $loaded->slug === $extension)?->manifest;
+        return $this->tested->manifest($extension) ?? $packages->runningManifest($extension);
     }
 
     /**

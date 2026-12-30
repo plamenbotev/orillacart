@@ -227,6 +227,7 @@ describe( 'declarations', () => {
 			'longest',
 			'readonly',
 			'column',
+			'shared',
 		] );
 		expect(
 			complete( 'fields on product { a: choice { label: "A", o' )

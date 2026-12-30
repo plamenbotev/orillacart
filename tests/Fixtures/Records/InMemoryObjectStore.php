@@ -169,6 +169,19 @@ final class InMemoryObjectStore implements ObjectStore
         return $found;
     }
 
+    public function fieldAfter(RecordOwner $owner, string $kind, string $field, int $after, int $limit): array
+    {
+        $found = [];
+        foreach ($this->fields as $kept) {
+            if (self::read($kept, 'owner') === $owner->key() && self::read($kept, 'kind') === $kind && $kept->field() === $field && $kept->recordId() > $after) {
+                $found[$kept->recordId()] = $kept->value();
+            }
+        }
+        ksort($found);
+
+        return \array_slice($found, 0, $limit, true);
+    }
+
     public function setField(RecordOwner $owner, string $kind, int $recordId, string $field, mixed $value): void
     {
         $this->written('An add-on\'s field');

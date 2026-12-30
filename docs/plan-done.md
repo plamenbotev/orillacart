@@ -2068,3 +2068,5 @@ sent from a frame stay put off (1290).
 | ✅ | 1522 | P2 | An add-on whose owner makes emails in it cannot offer those to the email editor, tell whether one was laid out, lead to it, or forget the layout of one deleted. Not for scripts: theirs are declared in the code, so they are all known, and the AI assistant's tools for emails work with these as with the others |  |
 | ✅ | 1523 | P3 | The test of two orders placed at once for the last gift failed now and then on a busy machine: it took only the script's refusal, and not the shop's "very busy, try again", which is as right |  |
 | ✅ | 1524 | P2 | Add-ons, scripts and the AI assistant can name a brand by its id (in a price rule, a coupon, a product) and have no list of the shop's brands to find it in |  |
+| ✅ | 1525 | P2 | What an add-on or a script extension keeps on customers, orders and products is its own alone, so no other add-on can group customers by it, even where its author would like that |  |
+| ✅ | 1526 | P2 | A script extension hears the events of the shop and of other add-ons, and cannot tell them of its own, so nothing can start when it says that something happened |  |

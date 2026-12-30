@@ -58,13 +58,17 @@ final readonly class PluginStore implements Store
         $declared = $this->declared($record);
         $checked = [];
         $filters = false;
+        $shared = [];
         try {
             foreach ($values as $name => $value) {
                 $field = $declared[$name] ?? throw new RecordRefused('The store "%s" declares no field "%s" on this record.', values: [$this->declaration->name, $name]);
                 $checked[$field->name] = PluginValues::kept($field->name, $field->kind, $field->of, $value, $field->longest);
                 $filters = $filters || $field->filter !== null;
+                if ($field->shared) {
+                    $shared[] = $field->name;
+                }
             }
-            $this->writing->write($this->owner, $record->value, $id, $checked, $filters);
+            $this->writing->write($this->owner, $record->value, $id, $checked, $filters, $shared);
         } catch (RecordRefused|CustomerNotFound $e) {
             throw new \InvalidArgumentException($e->getMessage(), 0, $e);
         }

@@ -1,4 +1,4 @@
-version 70
+version 71
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -529,10 +529,24 @@ OrillaCart\Extension\Data\RecordField::$longest: int readonly
 OrillaCart\Extension\Data\RecordField::$name: string readonly
 OrillaCart\Extension\Data\RecordField::$of: array readonly
 OrillaCart\Extension\Data\RecordField::$on: OrillaCart\Extension\Data\ShopRecord readonly
+OrillaCart\Extension\Data\RecordField::$shared: bool readonly
 OrillaCart\Extension\Data\RecordField::$shown: bool readonly
 OrillaCart\Extension\Data\RecordField::$themes: bool readonly
 OrillaCart\Extension\Data\RecordField::$title: string readonly
-OrillaCart\Extension\Data\RecordField::__construct(OrillaCart\Extension\Data\ShopRecord $on, string $name, OrillaCart\Extension\Data\Kind $kind, string $title, array $of = optional, bool $shown = optional, bool $edited = optional, bool $themes = optional, ?string $filter = optional, ?string $help = optional, mixed $default = optional, ?Closure $check = optional, bool $column = optional, int $longest = optional): mixed
+OrillaCart\Extension\Data\RecordField::__construct(OrillaCart\Extension\Data\ShopRecord $on, string $name, OrillaCart\Extension\Data\Kind $kind, string $title, array $of = optional, bool $shown = optional, bool $edited = optional, bool $themes = optional, ?string $filter = optional, ?string $help = optional, mixed $default = optional, ?Closure $check = optional, bool $column = optional, int $longest = optional, bool $shared = optional): mixed
+OrillaCart\Extension\Data\SharedField is final readonly class
+OrillaCart\Extension\Data\SharedField::$addOn: string readonly
+OrillaCart\Extension\Data\SharedField::$addOnTitle: string readonly
+OrillaCart\Extension\Data\SharedField::$default: mixed readonly
+OrillaCart\Extension\Data\SharedField::$key: string readonly
+OrillaCart\Extension\Data\SharedField::$kind: OrillaCart\Extension\Data\Kind readonly
+OrillaCart\Extension\Data\SharedField::$of: array readonly
+OrillaCart\Extension\Data\SharedField::$title: string readonly
+OrillaCart\Extension\Data\SharedField::__construct(string $key, string $addOn, string $addOnTitle, string $title, OrillaCart\Extension\Data\Kind $kind, array $of = optional, mixed $default = optional): mixed
+OrillaCart\Extension\Data\SharedFields is interface
+OrillaCart\Extension\Data\SharedFields::of(OrillaCart\Extension\Data\ShopRecord $record, int $id): array
+OrillaCart\Extension\Data\SharedFields::on(OrillaCart\Extension\Data\ShopRecord $record): array
+OrillaCart\Extension\Data\SharedFields::values(OrillaCart\Extension\Data\ShopRecord $record, string $key, int $after = optional, int $limit = optional): array
 OrillaCart\Extension\Data\ShopRecord is enum implements BackedEnum, UnitEnum
 OrillaCart\Extension\Data\ShopRecord::$name: string readonly
 OrillaCart\Extension\Data\ShopRecord::$value: string readonly
@@ -583,12 +597,13 @@ OrillaCart\Extension\Event\Asked is final readonly class
 OrillaCart\Extension\Event\Asked::$question: OrillaCart\Extension\Event\Question readonly
 OrillaCart\Extension\Event\Asked::__construct(OrillaCart\Extension\Event\Question $question): mixed
 OrillaCart\Extension\Event\EventDeclaration is final readonly class
+OrillaCart\Extension\Event\EventDeclaration::$customer: ?string readonly
 OrillaCart\Extension\Event\EventDeclaration::$name: string readonly
 OrillaCart\Extension\Event\EventDeclaration::$order: ?string readonly
 OrillaCart\Extension\Event\EventDeclaration::$says: string readonly
 OrillaCart\Extension\Event\EventDeclaration::$values: array readonly
 OrillaCart\Extension\Event\EventDeclaration::$webhook: bool readonly
-OrillaCart\Extension\Event\EventDeclaration::__construct(string $name, string $says, array $values = optional, bool $webhook = optional, ?string $order = optional): mixed
+OrillaCart\Extension\Event\EventDeclaration::__construct(string $name, string $says, array $values = optional, bool $webhook = optional, ?string $order = optional, ?string $customer = optional): mixed
 OrillaCart\Extension\Event\Events is interface
 OrillaCart\Extension\Event\Events::announce(string $event, array $values = optional): void
 OrillaCart\Extension\Event\Events::declared(): array
@@ -636,6 +651,7 @@ OrillaCart\Extension\Event\ShopEvent::OrderStatusChanged case = "order_status_ch
 OrillaCart\Extension\Event\ShopEvent::PriceRulesChanged case = "price_rules_changed"
 OrillaCart\Extension\Event\ShopEvent::ProductChanged case = "product_changed"
 OrillaCart\Extension\Event\ShopEvent::ProductViewed case = "product_viewed"
+OrillaCart\Extension\Event\ShopEvent::RecordFieldsChanged case = "record_fields_changed"
 OrillaCart\Extension\Event\ShopEvent::ReturnStatusChanged case = "return_status_changed"
 OrillaCart\Extension\Event\ShopEvent::SettingsChanged case = "settings_changed"
 OrillaCart\Extension\Event\ShopEvent::ShipmentBooked case = "shipment_booked"
@@ -1200,6 +1216,7 @@ OrillaCart\Extension\Registry::route(OrillaCart\Extension\Rest\Route $route, Clo
 OrillaCart\Extension\Registry::savedSettings(): OrillaCart\Extension\SavedSettings
 OrillaCart\Extension\Registry::secrets(): OrillaCart\Extension\Security\Secrets
 OrillaCart\Extension\Registry::settingRules(): OrillaCart\Extension\SettingRules
+OrillaCart\Extension\Registry::sharedFields(): OrillaCart\Extension\Data\SharedFields
 OrillaCart\Extension\Registry::shippingMethod(OrillaCart\Extension\Shipping\ShippingMethod $method): void
 OrillaCart\Extension\Registry::shop(): OrillaCart\Extension\Shop
 OrillaCart\Extension\Registry::shopperCart(): OrillaCart\Extension\Cart\ShopperCart

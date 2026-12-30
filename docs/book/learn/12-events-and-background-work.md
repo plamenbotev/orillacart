@@ -103,6 +103,7 @@ So the habit is: an event decides *that* something must be done, and a job does 
 | `invoice_issued`, `credit_note_issued` | an order was paid, or money given back | `[order_number, document_number]` |
 | `customer_registered`, `customer_deleted` | as named | `[customer_id]` |
 | `newsletter_changed` | someone confirmed their sign-up, or left | `[sign_up_id, subscribed]` |
+| `record_fields_changed` | a field an extension marked `shared: true` got another value | `["customer", id, extension, field_names]` |
 | `product_changed` | a product was saved | `[product_id]` |
 | `stock_changed` | pieces were sold, returned or counted | `[item, before, after]` |
 | `cart_item_added`, `cart_item_changed`, `cart_item_removed` | a shopper changed their cart (needs `cart: read`) | the product, the quantity, the customer |

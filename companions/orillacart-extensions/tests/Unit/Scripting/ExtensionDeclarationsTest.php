@@ -71,6 +71,11 @@ final class ExtensionDeclarationsTest extends TestCase
         yield 'an email\'s value named as no name' => ['email "x" { title: "X", values: { "First name": "First name" }, subject: "Hi", pieces: [{ type: "text", text: "Hi" }] }', 'values is a map of texts by name'];
         yield 'an email\'s value named as the shop\'s' => ['email "x" { title: "X", values: { site_name: "Site" }, subject: "Hi", pieces: [{ type: "text", text: "Hi" }] }', '"site_name" names something else of the email already'];
         yield 'a sample of no value' => ['email "x" { title: "X", samples: { name: "Ada" }, subject: "Hi", pieces: [{ type: "text", text: "Hi" }] }', 'it has no value "name"'];
+        yield 'an event that does not say what happened' => ['event "x" { values: { customer: customer } }', 'says is what happened'];
+        yield 'an event\'s value of no kind' => ['event "x" { says: "Done", values: { customer: person } }', 'values is a map of what it gives'];
+        yield 'an event\'s value named as no name' => ['event "x" { says: "Done", values: { "Full name": text } }', 'values is a map of what it gives'];
+        yield 'an event with a name too long' => ['extension "loyalty" { name: "L" }
+event "a_customer_has_a_hundred_points" { says: "Done" }', 'and up to 30 long'];
         yield 'a rule given the cart without asking' => ['cart_rule "x" { fn check(basket) { return [] } }', 'ask for it with needs: { cart: read }'];
         yield 'an event of the cart heard without asking' => ['on cart_item_removed fn(event) { }', 'ask for it with needs: { cart: read }'];
         yield 'HTML in an email' => ['slot "email_after_order" { template: "x.html" }', 'through an email_part'];

@@ -176,6 +176,7 @@ final class RegisteredParts
             'homeContributor' => $this->homeContributors,
             'emailPart' => $this->emailParts,
             'ownEmail' => $this->ownEmails,
+            'event' => $this->events,
             'blockPattern' => $this->blockPatterns,
             'templateFilter' => $this->templateFilters,
             default => throw new \LogicException(\sprintf('The registry registers nothing by an id with "%s".', $method)),

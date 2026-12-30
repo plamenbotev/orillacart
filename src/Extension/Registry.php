@@ -27,6 +27,7 @@ use OrillaCart\Extension\Checkout\CheckoutField;
 use OrillaCart\Extension\Checkout\OrderFee;
 use OrillaCart\Extension\Customer\Customers;
 use OrillaCart\Extension\Data\Database;
+use OrillaCart\Extension\Data\SharedFields;
 use OrillaCart\Extension\Data\Store;
 use OrillaCart\Extension\Data\StoreDeclaration;
 use OrillaCart\Extension\Data\Tables;
@@ -174,6 +175,9 @@ interface Registry
 
     /** The shop's product categories, read and made by path (API 26). */
     public function categories(): Categories;
+
+    /** What other add-ons and script extensions keep on the shop's records and let others read. Since version 71. */
+    public function sharedFields(): SharedFields;
 
     /** The shop's brands. Since version 70. */
     public function brands(): Brands;

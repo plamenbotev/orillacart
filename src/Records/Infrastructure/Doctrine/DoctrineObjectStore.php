@@ -308,6 +308,21 @@ final readonly class DoctrineObjectStore implements ObjectStore
         return $fields;
     }
 
+    public function fieldAfter(RecordOwner $owner, string $kind, string $field, int $after, int $limit): array
+    {
+        /** @var list<AddOnField> $rows */
+        $rows = $this->entityManager->createQueryBuilder()->select('f')->from(AddOnField::class, 'f')
+            ->where('f.owner = :owner', 'f.kind = :kind', 'f.field = :field', 'f.recordId > :after')
+            ->setParameter('owner', $owner->key())->setParameter('kind', $kind)->setParameter('field', $field)->setParameter('after', $after)
+            ->orderBy('f.recordId')->setMaxResults($limit)->getQuery()->getResult();
+        $values = [];
+        foreach ($rows as $row) {
+            $values[$row->recordId()] = $row->value();
+        }
+
+        return $values;
+    }
+
     public function setField(RecordOwner $owner, string $kind, int $recordId, string $field, mixed $value): void
     {
         $row = $this->entityManager->getRepository(AddOnField::class)->findOneBy(['owner' => $owner->key(), 'kind' => $kind, 'recordId' => $recordId, 'field' => $field]);

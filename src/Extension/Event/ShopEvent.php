@@ -69,4 +69,6 @@ enum ShopEvent: string
     case CartItemChanged = 'cart_item_changed';
     /** int $product, ?int $variation, int $quantity, ?int $customer */
     case CartItemRemoved = 'cart_item_removed';
+    /** string $record (product, order or customer), int $id, string $addOn, list<string> $fields: of fields it shares */
+    case RecordFieldsChanged = 'record_fields_changed';
 }

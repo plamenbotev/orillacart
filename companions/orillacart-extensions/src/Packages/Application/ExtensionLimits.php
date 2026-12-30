@@ -32,7 +32,7 @@ final class ExtensionLimits
         // What one extension's scripts send out in an hour, all their runs together, and the visitors' shares of it. Jobs
         // pushed: a job that pushes itself, or a public route that pushes, stops here; high enough for a job per order in
         // a shop's busiest hour.
-        foreach ([HourlyQuota::EMAILS => 50, HourlyQuota::HTTP => 500, HourlyQuota::JOBS => 10000, HourlyQuota::ORDERS => 500, HourlyQuota::COUPONS => 500] as $name => $times) {
+        foreach ([HourlyQuota::EMAILS => 50, HourlyQuota::HTTP => 500, HourlyQuota::JOBS => 10000, HourlyQuota::EVENTS => 10000, HourlyQuota::ORDERS => 500, HourlyQuota::COUPONS => 500] as $name => $times) {
             foreach (['' => 100, HourlyQuota::ALL_VISITORS => 80, HourlyQuota::A_PAYER => 50, HourlyQuota::A_VISITOR => 20] as $share => $percent) {
                 $registry->rateLimit(new RateLimit($name . $share, intdiv($times * $percent, 100), 3600));
             }

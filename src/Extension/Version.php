@@ -150,6 +150,9 @@ final class Version
      * 69: emails of an add-on's own that the owner makes in it (Registry::ownEmailsFrom), whether and where one is laid out, and
      *     forgetting that (Notifications\Emails::laidOut, layoutUrl, forgetOwn).
      * 70: the shop's brands (Registry::brands, Catalog\Brands).
+     * 71: fields an add-on shares (Data\RecordField's shared), for others to read (Registry::sharedFields, Data\SharedFields)
+     *     and hear of when they change (Event\ShopEvent::RecordFieldsChanged); the customer an add-on's event is about
+     *     (Event\EventDeclaration's customer).
      */
-    public const int CURRENT = 70;
+    public const int CURRENT = 71;
 }

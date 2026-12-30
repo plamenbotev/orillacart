@@ -1,4 +1,4 @@
-version 27
+version 28
 beside cart-actions
 beside cart-coupons
 beside cart-cross-sells
@@ -94,6 +94,9 @@ declaration email_part option about
 declaration email_part option description
 declaration email_part option title
 declaration email_part requires fn pieces
+declaration event = named
+declaration event option says
+declaration event option values
 declaration every = named
 declaration every handler = given 0
 declaration every requires handler
@@ -273,6 +276,7 @@ event order_status_changed
 event person_erased
 event price_rules_changed
 event product_changed
+event record_fields_changed
 event return_status_changed
 event settings_changed
 event shipment_booked
@@ -338,6 +342,7 @@ function crypto.uuid = 0 to 0 arguments, needs nothing
 function crypto.verify = 4 to 5 arguments, needs nothing
 function debug = 1 to 1 arguments, needs nothing
 function error = 1 to 2 arguments, needs nothing
+function events.announce = 1 to 2 arguments, needs nothing
 function fee.of = 2 to 5 arguments, needs nothing
 function fields.get = 3 to 3 arguments, needs nothing
 function fields.increment = 3 to 4 arguments, needs nothing
@@ -497,6 +502,7 @@ limit cache_values = 1000
 limit calls = 5000
 limit emails = 5
 limit emails_per_hour = 50
+limit events_per_hour = 10000
 limit http_calls = 5
 limit http_calls_per_hour = 500
 limit job_due_within_days = 90
@@ -524,6 +530,7 @@ limit template_sections_deep = 16
 limit template_steps = 100000
 limit webhook_tolerance_seconds = 300
 options cache.remember = seconds
+options events.announce = value
 options http.delete = query, json, body, form, headers, timeout
 options http.get = query, json, body, form, headers, timeout
 options http.patch = query, json, body, form, headers, timeout

@@ -173,6 +173,27 @@ abstract class ObjectStoreContract extends TestCase
         self::assertFalse($this->store()->exists('product', 999_999_999));
     }
 
+    public function testOneFieldIsReadOfManyRecordsAPageAtATime(): void
+    {
+        [$one, $two] = [$this->order(), $this->order(1)];
+        $this->inTransaction(function () use ($one, $two): void {
+            foreach ([$two, $one] as $order) {
+                $this->store()->setField(self::plugin(), 'order', $order, 'gate', 'B2');
+                $this->store()->setField(self::plugin(), 'order', $order, 'seats', 3);
+            }
+        });
+        $this->forget();
+        $kept = [$one => 'B2', $two => 'B2'];
+        ksort($kept);
+        [$first, $last] = array_keys($kept);
+
+        self::assertSame($kept, $this->store()->fieldAfter(self::plugin(), 'order', 'gate', 0, 500));
+        self::assertSame([$first => 'B2'], $this->store()->fieldAfter(self::plugin(), 'order', 'gate', 0, 1));
+        self::assertSame([$last => 'B2'], $this->store()->fieldAfter(self::plugin(), 'order', 'gate', $first, 1));
+        self::assertSame([], $this->store()->fieldAfter(self::plugin(), 'order', 'gate', $last, 1));
+        self::assertSame([], $this->store()->fieldAfter(self::plugin(), 'product', 'gate', 0, 1), 'another kind of record');
+    }
+
     public function testWhatIsKeptOfAPersonIsFoundAndForgotten(): void
     {
         $order = $this->order();

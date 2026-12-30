@@ -100,6 +100,7 @@ final readonly class DeclaredField
             check: $check,
             column: $this->column(),
             longest: StoredValues::longest($this->options),
+            shared: ($this->options['shared'] ?? false) === true && !\in_array($this->kind, ['list', 'map', ...ObjectDefinitions::REFERENCES], true),
         );
     }
 

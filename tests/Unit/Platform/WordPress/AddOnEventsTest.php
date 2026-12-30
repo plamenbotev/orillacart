@@ -73,6 +73,7 @@ final class AddOnEventsTest extends TestCase
         yield 'nothing said' => [new EventDeclaration('bookings', ' ')];
         yield 'an order it does not give' => [new EventDeclaration('bookings', 'Booked.', ['appointment' => 'int'], order: 'order')];
         yield 'an order that is a text' => [new EventDeclaration('bookings', 'Booked.', ['for' => 'string'], order: 'for')];
+        yield 'a customer it does not give' => [new EventDeclaration('bookings', 'Booked.', ['appointment' => 'int'], customer: 'who')];
         // As a plugin nobody checks writes them.
         yield 'a kind there is not' => [new EventDeclaration('bookings', 'Booked.', self::unchecked(['order' => 'Order']))];
         yield 'values without names' => [new EventDeclaration('bookings', 'Booked.', self::unchecked(['int']))];

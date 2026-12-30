@@ -139,6 +139,7 @@ final class RecordFields implements ExtensionFieldValues
         }
         $checked = [];
         $filters = false;
+        $shared = [];
         foreach ($values as $name => $value) {
             $field = $section->field((string) $name) ?? throw new RecordRefused('The extension "%s" declares no field "%s" on %s.', 'orillacart_unknown_extension_field', values: [$addOn, $name, $kind]);
             if ($field->readonly) {
@@ -146,9 +147,12 @@ final class RecordFields implements ExtensionFieldValues
             }
             $checked[$field->name] = $this->stores->checked($field, $value);
             $filters = $filters || $field->filter;
+            if ($field->shared) {
+                $shared[] = $field->name;
+            }
         }
         // Every field checked first, then all of them saved, or none.
-        $this->writing->write($section->owner(), $kind, $id, $checked, $filters);
+        $this->writing->write($section->owner(), $kind, $id, $checked, $filters, $shared);
 
         return $this->values($kind, [$id], [$section])[$id][$addOn] ?? [];
     }

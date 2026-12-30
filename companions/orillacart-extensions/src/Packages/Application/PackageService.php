@@ -684,6 +684,12 @@ final readonly class PackageService
         return $this->start()->loaded;
     }
 
+    /** What an extension that runs declares; null for one that does not. */
+    public function runningManifest(string $extension): ?PackageManifest
+    {
+        return array_find($this->loaded(), static fn(LoadedPackage $loaded): bool => $loaded->slug === $extension)?->manifest;
+    }
+
     /**
      * The enabled extensions as they start; one that no longer compiles (a host function went), or was enabled
      * before each had to say what it keeps of people and does not, is counted as failed, and named where the shop must not sell without it.

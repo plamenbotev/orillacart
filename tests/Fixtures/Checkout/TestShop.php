@@ -811,7 +811,7 @@ final class TestShop
         $this->emailWording = new EmailWording($this->editedEmails, $this->contentTranslations, new GettextTranslations($this->words(...)), $this->languages, $this->emailPreviews, $this->logger);
         $this->recordFields = new InMemoryObjectStore($this->clock);
         $this->recordFields->transactions = $this->transactions;
-        $writing = new RecordFieldWriting($this->recordFields, $accounts = new InMemoryAccounts(), $this->transactions, static fn(): never => throw new \LogicException('No field here is one shoppers filter by.'));
+        $writing = new RecordFieldWriting($this->recordFields, $accounts = new InMemoryAccounts(), $this->transactions, static fn(): never => throw new \LogicException('No field here is one shoppers filter by.'), $this->events);
         $this->emailFields = new EmailFields(new RecordFields(new PluginStores($this->extensions, $this->recordFields, $writing, $accounts, $this->transactions, new SofiaCalendar(), $this->currencies, $this->logger), $this->recordFields, $writing, new SofiaCalendar(), $this->logger));
         $emailTemplates = new TwigRenderer(new EmailTwig($context, $twigFiles, $shopExtension)->create(), new SerializerFactory()->create(), $this->logger);
         $this->emailComposer = new EmailComposer($emailTemplates, $this->emailWording, $this->emailLook, $this->emailFields, $this->addOnEmailParts = new AddOnEmailParts($this->extensions, $this->site = new FakeSite(), new FakeOwnSites(), $this->logger), $this->emailSettings, $this->site, $this->contentTranslations, $this->emailPreviews);

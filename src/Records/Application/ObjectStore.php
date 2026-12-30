@@ -91,6 +91,13 @@ interface ObjectStore
      */
     public function fieldsOfMany(RecordOwner $owner, string $kind, array $recordIds): array;
 
+    /**
+     * One field of the owner's on many records, by the record's id, from the lowest after $after: those that have it set.
+     *
+     * @return array<int, mixed>
+     */
+    public function fieldAfter(RecordOwner $owner, string $kind, string $field, int $after, int $limit): array;
+
     public function setField(RecordOwner $owner, string $kind, int $recordId, string $field, mixed $value): void;
 
     /**

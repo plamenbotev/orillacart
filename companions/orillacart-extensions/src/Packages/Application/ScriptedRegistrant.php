@@ -13,6 +13,7 @@ use OrillaCartExtensions\Packages\Application\Adapters\ScriptedCartRule;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedColumn;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedCourier;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedEmailPart;
+use OrillaCartExtensions\Packages\Application\Adapters\ScriptedEvent;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedFieldCheck;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedFieldColumn;
 use OrillaCartExtensions\Packages\Application\Adapters\ScriptedFilter;
@@ -81,6 +82,9 @@ final readonly class ScriptedRegistrant
                 }
                 foreach ($emails as $email) {
                     $registry->ownEmail($email);
+                }
+                foreach ($loaded->manifest->ofKind('event') as $declaration) {
+                    $registry->event(new ScriptedEvent($loaded->slug, $declaration)->declared($loaded->word(...)));
                 }
             } catch (\Throwable $e) {
                 $this->logger->error('The extension "{extension}" could not register: {message}', ['extension' => $loaded->slug, 'message' => $e->getMessage(), 'exception' => $e]);

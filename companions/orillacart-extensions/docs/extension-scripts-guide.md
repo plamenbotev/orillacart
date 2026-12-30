@@ -463,7 +463,7 @@ fifths, so that no one uses it up for the others and jobs, shipments and staff a
 gateway's calls are held to half the hour for one caller instead, as a payment provider tells of every payment from
 the same few addresses. A site changes each with the filter `orillacart_rate_limits`: `addon:extension_http` and
 `addon:extension_http_visitor`, `_visitors` and `_payer`, and the same for `extension_emails`, `extension_jobs`,
-`extension_orders` and `extension_coupons`.
+`extension_events`, `extension_orders` and `extension_coupons`.
 
 ## 8. Providers
 
@@ -1695,6 +1695,11 @@ The shop shows and uses the fields without a line of script for it:
   named by its label: a search filter picks "Material" as it picks "Size", on either engine, and shoppers filter
   the catalogue by it. A `list` gives one value per item, a `boolean` yes or no.
 
+- **Other add-ons.** A field saying `shared: true` may be read by the shop's other add-ons, such as to group customers by it or
+  to put it in a report: `skin_type: choice { of: ["dry", "oily"], label: "Skin type", shared: true }`. Not a `list`, a `map`
+  or a record. Without it a field is the extension's, the shop's screens' and its templates' alone. Each time one gets another
+  value, `on record_fields_changed` tells of it, whoever changed it: a script, or staff on the record's screen.
+
 The records and field values are the extension's: uninstalling asks for an export first and then deletes them.
 A field's value goes with the order or product it is on when that is deleted for good.
 `GET /addons/extensions/<id>/data` exports them at any time.
@@ -1788,6 +1793,7 @@ every "daily" fn() {
   | `return_status_changed`                                          | `[order_number, return_id, status, items]`: `requested` (a withdrawal too), `approved`, `refused`, `received` or `refunded`; the items as `[{ line, quantity }]`, the line its place in the order's `lines`, from 0 |
   | `invoice_issued`, `credit_note_issued`                           | `[order_number, document_number]`: never for a test order                                                            |
   | `customer_registered`, `customer_deleted`                        | `[customer_id]`: a deletion may come twice                                                                           |
+  | `record_fields_changed`                                          | `[record, id, add_on, fields]`: fields saying `shared: true` have another value; the record is `"customer"`, `"order"` or `"product"`, and its id is also `event.customer`, `event.order` or `event.product` |
   | `newsletter_changed`                                             | `[sign_up_id, subscribed]`: they confirmed their sign-up, or left; `event.subscriber` is the id                      |
   | `product_changed`                                                | `[product_id]`                                                                                                       |
   | `stock_changed`                                                  | `[item, before, after]`: the item as `"product:12"` or `"variation:34"`, how many could be sold before and after (null: stock did not limit it) |
@@ -1803,6 +1809,26 @@ every "daily" fn() {
   fn(event)`. `event` then has each value under the name the plugin gave it (`event.appointment`), and all in order in
   `event.arguments`. The reference lists those of this shop under `addon_events`. While the plugin is switched off the
   handler never runs, and nothing else changes; so check the name, since a misspelt one is no finding.
+
+  An extension declares events of its own, and tells of each when it happens:
+
+  ```
+  event "points_reached" { says: "A customer has 100 points", values: { customer: customer, points: number } }
+
+  on order_paid fn(event) {
+    let order = shop.orders.find(event.order)
+    if order.customer_id == null { return }
+    let points = fields.increment("customer", order.customer_id, "points", 10)
+    if points == 100 { events.announce("points_reached", { customer: order.customer_id, points: points }) }
+  }
+  ```
+
+  `says` is what the owner reads where they pick it, such as to start something of a marketing add-on's with it; it is among
+  the extension's words to translate. `values` are what it gives, each a name and its kind: `customer`, `order` or `product`
+  (its id or number), `number`, `text` (up to 1000 characters) or `boolean`; one left out is null. Every add-on and
+  extension of the shop may hear it, whatever it may read: give ids, never a name or an email. Another extension hears it as
+  `on addon_x_<extension>_points_reached`. It is heard once what the run saved is kept, in the background; a run announces
+  up to 100 with its jobs, and an extension 10 000 an hour. A test tells nobody and lists it among its `effects`.
 
   The reference (`GET /addons/extensions/script-reference`, the assistant's `extensions_reference` resource) carries the same under
   `events` and `slots`, what each handler receives and answers under `handlers`, and `permissions`, `kinds`,

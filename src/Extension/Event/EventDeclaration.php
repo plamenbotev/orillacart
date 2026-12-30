@@ -22,6 +22,8 @@ final readonly class EventDeclaration
 {
     /** The value that is the number of the order the event is about; null when it is about none. */
     public ?string $order;
+    /** The value that is the id of the customer the event is about; null when it is about none. Since version 71. */
+    public ?string $customer;
 
     /**
      * @param string $name unique in the shop, so beginning with the add-on's name: lowercase letters, digits and
@@ -33,6 +35,8 @@ final readonly class EventDeclaration
      * @param bool $webhook whether webhooks may tell of it: its values then leave the shop
      * @param ?string $order the value that is the number of the order the event is about: webhooks are told nothing of
      *                       test orders. Left out, it is the value called "order", when there is one and it is an int
+     * @param ?string $customer the value that is the id of the customer the event is about, for who acts on it for them.
+     *                       Left out, it is the value called "customer", when there is one and it is an int
      */
     public function __construct(
         public string $name,
@@ -40,7 +44,10 @@ final readonly class EventDeclaration
         public array $values = [],
         public bool $webhook = false,
         ?string $order = null,
+        ?string $customer = null,
     ) {
-        $this->order = $order ?? (\in_array($values['order'] ?? null, ['int', '?int'], true) ? 'order' : null);
+        $named = static fn(string $name): ?string => \in_array($values[$name] ?? null, ['int', '?int'], true) ? $name : null;
+        $this->order = $order ?? $named('order');
+        $this->customer = $customer ?? $named('customer');
     }
 }

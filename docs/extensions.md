@@ -89,6 +89,8 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   42 since fields of the add-on's own on products, orders and customers, and objects of its own in the shop's store
   (`store()`).
   42 since `Background\Jobs::forget()`, `Event\Events::declared()` and `Event\OnAddOnEvent::ANY`.
+  71 since fields an add-on shares (`RecordField::$shared`, `sharedFields()`) and the customer an event is about
+  (`EventDeclaration::$customer`).
 - `$registry->log()` writes to the shop's log: debug.log, and its warnings and errors appear to the shop manager
   under Shop → Status → Problems and in Site Health, the same message once with how often it happened. Say what
   to do in them. Never log secrets or card data.
@@ -1563,6 +1565,7 @@ events that throws is logged with where it is; the change stays, and the other p
 | `orillacart_customer_registered` | customer id: they confirmed their email, or the shop made the account |
 | `orillacart_customer_deleted` | the id their account had |
 | `orillacart_newsletter_changed` | the sign-up's id, whether they are subscribed now: they confirmed it, or left |
+| `orillacart_record_fields_changed` | `product`, `order` or `customer`, its id, the id of the add-on, the names of its fields that have another value now: only fields it shares (`shared: true`) |
 | `orillacart_product_changed` | product id |
 | `orillacart_catalog_items_removed` | product ids, variation ids, option ids |
 | `orillacart_stock_changed` | item (`product:12`, `variation:30`, `option:7`), how many could be sold before and after (null: unlimited) |
@@ -1690,6 +1693,9 @@ public function note(int $appointment, ?int $order): void { … }
   told. So is an event no active add-on declares, and one announced while add-ons still register.
 - Announced while the shop saves something, it is heard once that is saved, and not at all if it is not. A listener that
   fails is logged and stops no one, and `background: true` puts it in the queue, as for the shop's events.
+- Say which values are the order and the customer it is about, for who acts on it for them: they are the values called
+  `order` and `customer`, or those you name (`new EventDeclaration(…, order: 'booking_order', customer: 'guest')`, `customer`
+  since version 71).
 - An event is a promise: change it only by adding values at the end. Every add-on and script extension may listen,
   whatever it is allowed to read, so give ids and never a name, an email or an address.
 
@@ -1989,6 +1995,13 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
 | `edited: true` | Staff who may change the record change it there too (it is shown then) |
 | `themes: true` | The shop's templates may print it, for anyone to read: `{{ ext.bookings.product.room }}`, and `.order` in an order's emails |
 | `filter: 'Room'` | Products only: the owner can offer it to shoppers as a search filter of that name. It is one name in every language, so it is not translated |
+| `shared: true` | Other add-ons may read it (version 71), such as to group customers by it. Not a list or a map |
+
+**What others share** is in `$registry->sharedFields()`: `on(ShopRecord::Customer)` lists the fields the active add-ons and
+script extensions share, each with its `key` (`skincare.skin_type`), title, kind and choices; `of()` answers those of one
+record, and `values()` one field of many records, a page of up to 500 at a time. The action
+`orillacart_record_fields_changed` tells of each that gets another value. A copy you keep of a person's is yours to export
+and erase (`personalData()`).
 
 A field may also have a line of `help`, a `default` shown while nothing is set, and a `check` of its own for what staff
 type: a function that answers the value to keep, or throws an `InvalidArgumentException` whose message staff read.

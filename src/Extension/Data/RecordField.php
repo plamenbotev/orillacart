@@ -33,6 +33,8 @@ final readonly class RecordField
      * @param bool         $column whether the add-on has a column of it in the exports (Registry::orderColumn(),
      *                             productColumn()), for who asks which fields there are
      * @param int          $longest the most characters of a Kind::Text
+     * @param bool         $shared  whether other add-ons may read it (Registry::sharedFields()), such as to group customers
+     *                              by it; not a list or a map. Since version 71
      */
     public function __construct(
         public ShopRecord $on,
@@ -49,6 +51,7 @@ final readonly class RecordField
         public ?\Closure $check = null,
         public bool $column = false,
         public int $longest = 2000,
+        public bool $shared = false,
     ) {
         if (preg_match(Field::NAME, $name) !== 1) {
             throw new \LogicException(\sprintf('A field cannot be called "%s": it takes a lowercase letter, then letters, digits and underscores, up to 40.', $name));
@@ -64,6 +67,9 @@ final readonly class RecordField
         }
         if ($filter !== null && ($on !== ShopRecord::Product || $kind === Kind::Map || $kind === Kind::Date || trim($filter) === '')) {
             throw new \LogicException(\sprintf('The field "%s" cannot be a filter: only a product\'s is, with a name, and not a date or a map.', $name));
+        }
+        if ($shared && \in_array($kind, [Kind::List, Kind::Map], true)) {
+            throw new \LogicException(\sprintf('The field "%s" cannot be shared: a list or a map says nothing to other add-ons.', $name));
         }
         if ($longest < 1) {
             throw new \LogicException(\sprintf('The field "%s" takes no text at all.', $name));

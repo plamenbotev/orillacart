@@ -39,7 +39,7 @@ final class StoreShop
         $this->customer = $this->accounts->add('ada@example.com');
         $this->jobs = new TestJobs($this->shop->clock);
         $this->jobs->transactions = $this->shop->transactions;
-        $this->writing = new RecordFieldWriting($this->records, $this->accounts, $this->shop->transactions, $this->indexing(...));
+        $this->writing = new RecordFieldWriting($this->records, $this->accounts, $this->shop->transactions, $this->indexing(...), $this->shop->events);
         $this->stores = new PluginStores($this->shop->extensions, $this->records, $this->writing, $this->accounts, $this->shop->transactions, new SofiaCalendar(), $this->shop->currencies, $this->shop->logger);
     }
 

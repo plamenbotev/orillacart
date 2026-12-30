@@ -41,6 +41,7 @@ use OrillaCart\Extension\Checkout\CheckoutField;
 use OrillaCart\Extension\Checkout\OrderFee;
 use OrillaCart\Extension\Customer\Customers;
 use OrillaCart\Extension\Data\Database;
+use OrillaCart\Extension\Data\SharedFields;
 use OrillaCart\Extension\Data\Store;
 use OrillaCart\Extension\Data\StoreDeclaration;
 use OrillaCart\Extension\Data\Tables;
@@ -101,6 +102,7 @@ use OrillaCart\Platform\Twig\AddOnTemplates;
 use OrillaCart\Platform\WordPress\Events\WordPressActionBridge;
 use OrillaCart\Platform\WordPress\HookCallbacks;
 use OrillaCart\Platform\WordPress\HookRegistrar;
+use OrillaCart\Records\Application\AddOnSharedFields;
 use OrillaCart\Shared\Domain\Event\AddOnEvent;
 use OrillaCart\Shared\Extension\HeldWords;
 use OrillaCart\Shared\Extension\InstalledExtensions;
@@ -156,6 +158,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
      * @param \Closure(): AddOnTables    $tables         a closure, as orders (design 84)
      * @param \Closure(): WordLists      $words          a closure, as orders (design 84)
      * @param \Closure(): AddOnStores    $stores         a closure, as orders (design 84)
+     * @param \Closure(): SharedFields   $sharedFields   a closure, as orders
      * @param \Closure(): AddOnEvents    $events         a closure: it needs this registry (design 84)
      * @param \Closure(): Shop           $shop           a closure, as orders (design 84)
      * @param \Closure(): Page           $page           a closure, as orders (design 84)
@@ -208,6 +211,8 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         private readonly \Closure $tables,
         #[AutowireServiceClosure(AddOnStores::class)]
         private readonly \Closure $stores,
+        #[AutowireServiceClosure(AddOnSharedFields::class)]
+        private readonly \Closure $sharedFields,
         #[AutowireServiceClosure(AddOnEvents::class)]
         private readonly \Closure $events,
         #[AutowireServiceClosure(AddOnShop::class)]
@@ -543,6 +548,11 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     public function customers(): Customers
     {
         return self::given($this->customers, Customers::class);
+    }
+
+    public function sharedFields(): SharedFields
+    {
+        return self::given($this->sharedFields, SharedFields::class);
     }
 
     public function newsletter(): Newsletter

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCartExtensions\Tests\Unit\Packages;
 
 use OrillaCart\Extension\Background\Jobs;
+use OrillaCart\Extension\Event\Events;
 use OrillaCart\Platform\WordPress\Extensions\AddOnLimits;
 use OrillaCart\Platform\WordPress\Extensions\AddOnRequests;
 use OrillaCart\Shared\I18n\Language;
@@ -25,6 +26,7 @@ use OrillaCartExtensions\Packages\Application\ExtensionWordHolder;
 use OrillaCartExtensions\Packages\Application\ExtensionWords;
 use OrillaCartExtensions\Packages\Application\FilesUnderTest;
 use OrillaCartExtensions\Packages\Application\Host\CacheFunctions;
+use OrillaCartExtensions\Packages\Application\Host\EventFunctions;
 use OrillaCartExtensions\Packages\Application\Host\ExtensionFunctions;
 use OrillaCartExtensions\Packages\Application\Host\HourlyQuota;
 use OrillaCartExtensions\Packages\Application\Host\JobFunctions;
@@ -77,6 +79,7 @@ final class PackageHostMemoryTest extends TestCase
         object "ticket" { fields: { title: text, state: text, tags: list, data: map, count: number }, index: [state] }
         fields on product { extra: map }
         job "sync" fn(payload) { }
+        event "reached" { says: "Reached", values: { customer: customer, note: text } }
         email "hello" { title: "Hello", values: { name: "Name" }, subject: "Hello", pieces: [{ type: "text", text: "Hello {name}" }] }
         order_filter "flagged" {
           label: "Flagged"
@@ -145,7 +148,7 @@ final class PackageHostMemoryTest extends TestCase
         $kept = new ScriptStoreShop($packages, $clock);
         $kept->records->create('big', 'ticket', ['title' => 'One', 'state' => 'open']);
         $limiter = new CountingRateLimiter();
-        $limiter->limits = array_fill_keys(array_map(static fn(string $name): string => AddOnLimits::PREFIX . $name, [HourlyQuota::HTTP, HourlyQuota::JOBS, HourlyQuota::EMAILS, HourlyQuota::ORDERS, HourlyQuota::COUPONS]), 0);
+        $limiter->limits = array_fill_keys(array_map(static fn(string $name): string => AddOnLimits::PREFIX . $name, [HourlyQuota::HTTP, HourlyQuota::JOBS, HourlyQuota::EVENTS, HourlyQuota::EMAILS, HourlyQuota::ORDERS, HourlyQuota::COUPONS]), 0);
         $quota = new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter), self::createStub(WhoAsks::class));
         $shop = static fn(): never => throw new \LogicException(HostMemory::REACHED . 'the catalogue');
         $jobs = self::createStub(Jobs::class);
@@ -153,6 +156,7 @@ final class PackageHostMemoryTest extends TestCase
             new ObjectFunctions($kept->records, $kept->definitions, $kept->transactions, $clock),
             new CacheFunctions(self::cache()), new ExtensionFunctions(new NullLogger(), static fn(): PackageService => $packages),
             new JobFunctions($jobs, $packages, $quota, $clock),
+            new EventFunctions(self::createStub(Events::class), $packages, new FilesUnderTest(), $quota),
             new PaymentFunctions(),
             new ShippingFunctions(new ShopTargets()),
             new RespondFunctions(new ShopTargets(), self::views()),
@@ -205,6 +209,7 @@ final class PackageHostMemoryTest extends TestCase
             'jobs.push of control characters' => ['jobs.push', static fn(int $size): array => ['sync', $controls($size)]],
             'jobs.forget of control characters' => ['jobs.forget', static fn(int $size): array => ['sync', ['note' => $controls($size)]]],
             'jobs.push of a long key' => ['jobs.push', static fn(int $size): array => ['sync', null, ['key' => $a($size)]]],
+            'events.announce of a long text' => ['events.announce', static fn(int $size): array => ['reached', ['customer' => 1, 'note' => $a($size)]]],
             'jobs.cancel of a long id' => ['jobs.cancel', static fn(int $size): array => ['sync:' . $a($size)]],
             'payment.redirect of a long address' => ['payment.redirect', static fn(int $size): array => ['https://api.big.example/' . $a($size), $a(1000)]],
             'payment.post of a long field' => ['payment.post', static fn(int $size): array => ['https://api.big.example/pay', ['a' => $a($size)], $a(1000)]],

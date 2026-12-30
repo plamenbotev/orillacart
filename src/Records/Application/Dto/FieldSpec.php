@@ -30,6 +30,8 @@ final readonly class FieldSpec
     public bool $shown;
     /** Given to the templates that show the record. */
     public bool $themes;
+    /** Read by other add-ons. */
+    public bool $shared;
 
     /**
      * @param string $kind    as the store and the shop's screens call it (PluginValues::kind())
@@ -49,6 +51,7 @@ final readonly class FieldSpec
         $this->column = $field->column;
         $this->shown = $field->shown || $field->edited;
         $this->themes = $field->themes;
+        $this->shared = $field->shared;
     }
 
     public function declared(): RecordField

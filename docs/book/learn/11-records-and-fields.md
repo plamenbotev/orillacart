@@ -266,6 +266,7 @@ The declaration alone, without a line of script, already does this:
 - **The export** of products gets a column for it, and the import reads it back.
 - **Templates** can print it: on the product page as `ext.post.product.lead_time`.
 - With `filter: true` it becomes **a filter of the catalogue**, beside size and colour.
+- With `shared: true` **other add-ons may read it**: a marketing plugin can group customers by their skin type.
 
 Declaring what you keep, instead of hiding it in a table of your own, is what lets the shop do all that for you.
 

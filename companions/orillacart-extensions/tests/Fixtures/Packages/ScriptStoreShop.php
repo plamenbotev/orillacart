@@ -27,6 +27,7 @@ use OrillaCartExtensions\Scripting\Application\Scripts;
 use OrillaCartExtensions\Tests\Fixtures\Scripting\InMemoryScriptStore;
 use Psr\Clock\ClockInterface;
 use Psr\Log\NullLogger;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 
 /** What the extensions keep, over the shop's store as a plugin has it: orders 71 and 72, product 12, one customer. */
 final class ScriptStoreShop
@@ -74,6 +75,6 @@ final class ScriptStoreShop
     /** What a plugin of this name keeps in the same shop. */
     public function plugin(StorePart $declared): Store
     {
-        return new PluginStore(RecordOwner::plugin($declared->name), $declared, $this->kept, new RecordFieldWriting($this->kept, $this->accounts, $this->transactions, static fn(): never => throw new \LogicException('No field here filters the catalogue.')), $this->accounts, $this->transactions);
+        return new PluginStore(RecordOwner::plugin($declared->name), $declared, $this->kept, new RecordFieldWriting($this->kept, $this->accounts, $this->transactions, static fn(): never => throw new \LogicException('No field here filters the catalogue.'), new EventDispatcher()), $this->accounts, $this->transactions);
     }
 }

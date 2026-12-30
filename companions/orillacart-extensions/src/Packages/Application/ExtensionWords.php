@@ -89,7 +89,7 @@ final readonly class ExtensionWords
                 }
             } elseif (isset(ExtensionDeclarations::REGISTERED[$kind]) && $kind !== 'assistant_tool') {
                 // What the shop shows of it by its title or label; an assistant's tool speaks to the assistant.
-                foreach (['name', 'label', 'help', 'title', 'description'] as $prop) {
+                foreach (['name', 'label', 'help', 'title', 'description', 'says'] as $prop) {
                     if ($prop === 'description' && !\in_array($kind, ['product_block', 'site_block', 'pattern', 'email_part'], true)) {
                         continue;
                     }
