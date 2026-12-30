@@ -1,4 +1,4 @@
-version 66
+version 67
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -784,6 +784,7 @@ OrillaCart\Extension\Notifications\Emails::checkOwn(OrillaCart\Extension\Notific
 OrillaCart\Extension\Notifications\Emails::drawn(OrillaCart\Extension\Notifications\EmailPart $part, OrillaCart\Extension\Notifications\ShownEmail $email): string
 OrillaCart\Extension\Notifications\Emails::send(string $to, string $subject, string $html, ?string $replyTo = optional, ?string $language = optional): bool
 OrillaCart\Extension\Notifications\Emails::sendOwn(string $id, string $to, array $values = optional, ?string $replyTo = optional, ?string $language = optional): bool
+OrillaCart\Extension\Notifications\Emails::shopAddress(): string
 OrillaCart\Extension\Notifications\OwnEmail is interface
 OrillaCart\Extension\Notifications\OwnEmail::addOn(): string
 OrillaCart\Extension\Notifications\OwnEmail::id(): string

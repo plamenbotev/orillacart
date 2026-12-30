@@ -143,6 +143,7 @@ final class Version
      *     Notifications\Emails::sendOwn).
      * 65: a coupon for customer groups only (Marketing\NewCoupon::$groupIds).
      * 66: whether an order's customer was erased (Order\OrderSummary::$erased).
+     * 67: where the shop's own emails go (Notifications\Emails::shopAddress).
      */
-    public const int CURRENT = 66;
+    public const int CURRENT = 67;
 }

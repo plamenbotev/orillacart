@@ -54,6 +54,12 @@ interface Emails
     public function checkOwn(OwnEmail $email, string $to, array $values = [], ?string $replyTo = null, ?string $language = null): void;
 
     /**
+     * Where the shop's own emails go, such as the one about a new order: for what your add-on has to tell the owner.
+     * Since version 67.
+     */
+    public function shopAddress(): string;
+
+    /**
      * What a part says in an email, as HTML in the shop's look and by the rules of an add-on's part: for a preview, or
      * a test, of one the shop need not have. Since version 48.
      *

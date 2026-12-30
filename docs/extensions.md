@@ -60,6 +60,7 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   40 since work in the background (`jobs()`);
   46 since parts of the shop's emails (`emailPart()`);
   64 since emails of the add-on's own that the owner lays out (`ownEmail()`, `Emails::sendOwn()`);
+  67 since where the shop's own emails go (`Emails::shopAddress()`);
   50 since whether an id is registered already (`isTaken()`); 51 since objects made one at a time (`inTurn()`);
   41 since routes (`Rest\Route`) and staff rights (`staffRight()`);
   42 since being asked before a change (`Event\Asked`), the events of shipments, returns, invoices and customers,
@@ -638,6 +639,8 @@ if ($registry->version() >= 5) {
 `isAvailable(OrderSummary)` says whether the order offers it; `run(OrderSummary)` does it and returns what it did,
 which the order's history records with the button's label. Throw `ProviderUnavailable` when it could not: the
 shop manager sees the message and nothing is recorded.
+
+`$registry->emails()->shopAddress()` is where the shop's own emails go (version 67): write there what the owner should know.
 
 `$registry->emails()->check(…)`, with what `send()` takes, throws what is wrong with an email and sends none (version 42).
 An email goes in the site's language unless you name the reader's as `language:` (version 61), such as an order's

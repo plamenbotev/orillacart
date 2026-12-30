@@ -1920,6 +1920,7 @@ also when it was encoded (in an address, as base64 in an `Authorization: Basic` 
 | `shop.customers.join(id, group_id)`, `leave(id, group_id)` | `customers: group`        | null                            |
 | `shop.coupons.create(coupon)`, `withdraw(id)`             | `coupons: make`            | `{ id, code }` / whether it was its own |
 | `shop.newsletter.is_subscribed(email)`, `find(id)`        | `newsletter: read`         | true or false / the sign-up, or null |
+| `shop.email.shop_address()`                                | `email: send`              | where the shop's own emails go: what the owner should know goes there |
 | `shop.email.send(to, subject, html, reply_to?, language?)` | `email: send`              | true when the mail system took it |
 | `shop.email.send_own(name, to, values?, reply_to?, language?)` | `email: send`          | true when the mail system took it |
 | `settings.get(key)`                                       |                            | one of the extension's settings |

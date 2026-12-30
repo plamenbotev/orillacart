@@ -88,6 +88,7 @@ final class OrderMailQuotaTest extends TestCase
         $body = '<p><a href="https://shop.test/a">a</a><a href="https://agreed.example/b">b</a><a href="https://evil.example/?e=ada">c</a></p>';
 
         self::assertTrue($this->context(['email:send'])->call('shop.email.send', ['ada@example.com', 'Hi', $body]));
+        self::assertSame('owner@shop.example', $this->context(['email:send'])->call('shop.email.shop_address', []));
         self::assertSame(['<p><a href="https://shop.test/a">a</a><a href="https://agreed.example/b">b</a><a>c</a></p>'], $this->mailed);
     }
 
@@ -192,6 +193,7 @@ final class OrderMailQuotaTest extends TestCase
         $registry = self::createStub(Registry::class);
         $registry->method('orderCreation')->willReturn($orders);
         $emails = self::createStub(Emails::class);
+        $emails->method('shopAddress')->willReturn('owner@shop.example');
         $emails->method('send')->willReturnCallback(function (string $to, string $subject, string $html, ?string $replyTo = null, ?string $language = null): bool {
             $this->mailed[] = $html;
             $this->languages[] = $language;

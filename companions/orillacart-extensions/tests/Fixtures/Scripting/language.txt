@@ -1,4 +1,4 @@
-version 24
+version 25
 beside cart-actions
 beside cart-coupons
 beside cart-cross-sells
@@ -428,6 +428,7 @@ function shop.customers.leave = 2 to 2 arguments, needs customers:group
 function shop.customers.search = 0 to 1 arguments, needs customers:read
 function shop.email.send = 3 to 5 arguments, needs email:send
 function shop.email.send_own = 2 to 5 arguments, needs email:send
+function shop.email.shop_address = 0 to 0 arguments, needs email:send
 function shop.newsletter.find = 1 to 1 arguments, needs newsletter:read
 function shop.newsletter.is_subscribed = 1 to 1 arguments, needs newsletter:read
 function shop.orders.create = 1 to 1 arguments, needs orders:create

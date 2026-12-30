@@ -17,6 +17,12 @@ final readonly class EmailDelivery
         private LoggerInterface $logger,
     ) {}
 
+    /** Where the shop's own emails go. */
+    public function shopAddress(): string
+    {
+        return $this->writer->shopAddress();
+    }
+
     /**
      * @param string|EmailMessage                                   $email   as EmailWriter::write() takes it
      * @param string|null                                          $locale  the reader's language; null for the site's

@@ -63,6 +63,7 @@ final class Language
      * 22: `email`, an email of the extension's own that the owner lays out, sent with shop.email.send_own.
      * 23: `group_ids` of shop.coupons.create: a coupon for customer groups only.
      * 24: `erased` of an order: its customer asked to be forgotten.
+     * 25: shop.email.shop_address, where the shop's own emails go.
      */
-    public const int VERSION = 24;
+    public const int VERSION = 25;
 }

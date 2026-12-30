@@ -50,6 +50,7 @@ final class ExtensionEmailsCheckTest extends TestCase
         self::assertTrue($emails->send('ada@shop.example', 'Danke', '<p>Danke</p>', language: 'de_DE'));
         self::assertTrue($emails->send('bob@shop.example', 'Thanks', '<p>Thanks</p>'));
 
+        self::assertSame($shop->writer->shopAddress(), $emails->shopAddress());
         self::assertSame(['de_DE', null], $shop->languages->switched);
         self::assertStringContainsString('lang="de-DE"', $shop->mail->emails[0]->html);
         self::assertStringNotContainsString('lang="de-DE"', $shop->mail->emails[1]->html);

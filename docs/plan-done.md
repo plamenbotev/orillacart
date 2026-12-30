@@ -2061,3 +2061,4 @@ sent from a frame stay put off (1290).
 | ✅ | 1514 | P2 | Add-ons' emails can be laid out by the owner (they go in the reader's language since version 61 of the API): an add-on declares emails of its own, with their values, which the owner lays out in the block editor beside the shop's; scripts too, as a declaration |  |
 | ✅ | 1516 | P3 | A coupon can be kept for customer groups, for customers who are logged in: price rules know groups, coupons do not |  |
 | ✅ | 1517 | P2 | An order whose customer was erased looks to add-ons and scripts like any other, from anonymised@invalid: one that counts buyers makes a person of it |  |
+| ✅ | 1518 | P3 | An add-on or a script that has something to tell the owner cannot ask where the shop's own emails go |  |

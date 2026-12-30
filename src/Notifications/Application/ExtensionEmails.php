@@ -68,6 +68,11 @@ final readonly class ExtensionEmails implements Emails
         }
     }
 
+    public function shopAddress(): string
+    {
+        return $this->delivery->shopAddress();
+    }
+
     public function drawn(EmailPart $part, ShownEmail $email): string
     {
         try {
