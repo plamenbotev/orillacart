@@ -97,6 +97,8 @@ final class RegisteredParts
     public array $emailParts = [];
     /** @var array<string, OwnEmail> */
     public array $ownEmails = [];
+    /** @var list<\Closure(): iterable<OwnEmail>> */
+    public array $ownEmailLists = [];
     /** @var array<string, SiteBlock> */
     public array $siteBlocks = [];
     /** @var array<string, BlockPattern> */

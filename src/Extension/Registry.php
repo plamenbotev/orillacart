@@ -201,6 +201,14 @@ interface Registry
     /** An email of the add-on's own, which the owner lays out beside the shop's; sent with emails()->sendOwn(). Since version 64. */
     public function ownEmail(OwnEmail $email): void;
 
+    /**
+     * Emails that the owner makes in the add-on, a row of a table each: asked for only when the shop needs them, and anew
+     * each time. When one is deleted, emails()->forgetOwn() forgets its layout. Since version 69.
+     *
+     * @param \Closure(): iterable<OwnEmail> $emails
+     */
+    public function ownEmailsFrom(\Closure $emails): void;
+
     /** A block for anywhere on the site, with settings the owner fills. Since version 24. */
     public function siteBlock(SiteBlock $block): void;
 

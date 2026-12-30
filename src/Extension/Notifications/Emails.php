@@ -54,6 +54,21 @@ interface Emails
     public function checkOwn(OwnEmail $email, string $to, array $values = [], ?string $replyTo = null, ?string $language = null): void;
 
     /**
+     * The subject the owner gave an email of the add-on's own when they laid it out, as they wrote it: "Hello {first_name}".
+     * Null while it goes as it starts. Since version 69.
+     */
+    public function laidOut(string $id): ?string;
+
+    /** The screen where the owner lays out an email of the add-on's own; it takes the right to change settings. Since version 69. */
+    public function layoutUrl(string $id): string;
+
+    /**
+     * Forgets how the owner laid out an email of the add-on's own, for one that is gone (Registry::ownEmailsFrom); one that is
+     * still there goes as it starts again. Since version 69.
+     */
+    public function forgetOwn(string $id): void;
+
+    /**
      * Where the shop's own emails go, such as the one about a new order: for what your add-on has to tell the owner.
      * Since version 67.
      */

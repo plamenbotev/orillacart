@@ -71,6 +71,20 @@ describe( 'EmailsScreen', () => {
 		forgetContentLanguages();
 	} );
 
+	it( 'opens the email its address names', async () => {
+		window.history.replaceState( null, '', '?email=add-on-acme_1' );
+		mockedFetch.mockImplementation( () => new Promise( () => undefined ) );
+		render( <EmailsScreen /> );
+		await waitFor( () =>
+			expect(
+				mockedFetch.mock.calls.map(
+					( [ options ] ) => ( options as Request ).path
+				)
+			).toContain( '/orillacart/v1/emails/add-on-acme_1' )
+		);
+		window.history.replaceState( null, '', '?' );
+	} );
+
 	it( 'offers the codes for the words typed last, not an older answer that came late', async () => {
 		let older: ( value: unknown ) => void = () => undefined;
 		mockedFetch.mockImplementation( ( options ) => {

@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Unit\Platform\WordPress;
 
 use OrillaCart\Extension\Cart\CartRule;
 use OrillaCart\Extension\Cart\CheckedCart;
+use OrillaCart\Extension\Notifications\OwnEmail;
 use OrillaCart\Extension\Payment\PaymentGateway;
 use OrillaCart\Extension\Payment\PaymentSession;
 use OrillaCart\Extension\Payment\PaymentStart;
@@ -28,6 +29,40 @@ final class WordPressExtensionsTest extends TestCase
         self::assertSame(['cash_on_delivery', 'bank_transfer'], array_map(static fn(PaymentGateway $gateway): string => $gateway->id(), $extensions->paymentGateways()));
         self::assertSame(['error', 'error'], array_column($logger->records, 'level'));
         self::assertSame(Version::CURRENT, $extensions->version());
+    }
+
+    public function testEmailsTheOwnerMakesAreAskedForAnewEachTime(): void
+    {
+        $logger = new MemoryLogger();
+        /** @var list<string> $ids */
+        $ids = ['acme_1'];
+        $extensions = LoneRegistry::with($logger, [function (Registry $registry) use (&$ids): void {
+            $registry->ownEmail($this->email('acme_welcome'));
+            $registry->ownEmailsFrom(function () use (&$ids): iterable {
+                foreach ($ids as $id) {
+                    yield $id === '' ? throw new \RuntimeException('No table') : $this->email($id);
+                }
+            });
+        }]);
+        $listed = static fn(): array => array_map(static fn(OwnEmail $email): string => $email->id(), $extensions->ownEmails());
+
+        self::assertSame(['acme_welcome', 'acme_1'], $listed());
+        $ids = ['acme_1', 'acme_2', 'acme_welcome', 'Not An Id'];
+        self::assertSame(['acme_welcome', 'acme_1', 'acme_2'], $listed(), 'one made since is there, and a taken or malformed id is not');
+        self::assertCount(2, $logger->records);
+        $ids = ['acme_1', ''];
+        self::assertSame(['acme_welcome', 'acme_1'], $listed(), 'a list that fails takes no other email with it');
+        self::assertCount(3, $logger->records);
+        $this->expectException(\LogicException::class);
+        $extensions->ownEmailsFrom(static fn(): array => []);
+    }
+
+    private function email(string $id): OwnEmail
+    {
+        $email = self::createStub(OwnEmail::class);
+        $email->method('id')->willReturn($id);
+
+        return $email;
     }
 
     /** A rule is there to refuse: left out for its name, the shop would sell what it keeps back. */

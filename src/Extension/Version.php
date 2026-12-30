@@ -147,6 +147,8 @@ final class Version
      * 68: a customer group kept by an add-on (Customer\Customers::fillGroup), and which groups price a product
      *     (Customer\Customers::groupsPricing); the shopper's cart in the slots of the cart and the checkout
      *     (Cart\ShopperCart::show).
+     * 69: emails of an add-on's own that the owner makes in it (Registry::ownEmailsFrom), whether and where one is laid out, and
+     *     forgetting that (Notifications\Emails::laidOut, layoutUrl, forgetOwn).
      */
-    public const int CURRENT = 68;
+    public const int CURRENT = 69;
 }

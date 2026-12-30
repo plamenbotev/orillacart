@@ -41,6 +41,11 @@ final class FakeSite implements Site
         return \in_array($id, $this->pictures, true) ? "https://shop.test/pictures/{$id}.png" : null;
     }
 
+    public function emailEditorUrl(string $name): string
+    {
+        return 'https://shop.example/wp-admin/admin.php?page=orillacart-emails&email=' . rawurlencode($name);
+    }
+
     public function userEmail(int $userId): ?string
     {
         return $userId === 7 ? 'manager@shop.test' : null;

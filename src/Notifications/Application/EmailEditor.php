@@ -55,6 +55,7 @@ final readonly class EmailEditor
         private Transactions $transactions,
         private TranslationPackages $packages,
         private EditableEmails $editable,
+        private LaidOutEmails $laidOut,
     ) {}
 
     /** @return list<EmailItemView> */
@@ -139,20 +140,7 @@ final readonly class EmailEditor
     public function reset(string $name): EmailContentView
     {
         $this->message($name);
-        $id = EmailTranslations::id($name);
-        $removed = $this->transactions->run(function () use ($name, $id): bool {
-            $email = $this->emails->find($name);
-            if ($email === null) {
-                return false;
-            }
-            $this->emails->remove($email);
-            $this->translations->forget(EmailTranslations::TYPE, [$id]);
-
-            return true;
-        });
-        if ($removed) {
-            $this->packages->removed(EmailPackages::KIND, $id);
-        }
+        $this->laidOut->forget($name);
 
         return $this->email($name);
     }

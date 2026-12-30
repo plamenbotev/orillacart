@@ -87,7 +87,8 @@ final class DiscountTakenWithOrderTest extends RestTestCase
         self::assertSame(0, $this->give(0), $told);
         self::assertSame(1, substr_count($told, '"total":"7"'), $told);
         if ($statuses[1] !== 201) {
-            self::assertStringContainsString('The last gift is gone.', $told);
+            // By the script; or by the database, which ends one of two that wait for each other, and the shop then asks for another try.
+            self::assertSame(1, substr_count($told, 'The last gift is gone.') + substr_count($told, 'orillacart_busy'), $told);
         }
     }
 

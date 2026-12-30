@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Unit\Notifications;
 
 use OrillaCart\Notifications\Application\EmailDelivery;
 use OrillaCart\Notifications\Application\ExtensionEmails;
+use OrillaCart\Notifications\Application\LaidOutEmails;
 use OrillaCart\Platform\I18n\GettextTranslations;
 use OrillaCart\Shared\View\HtmlCleaner;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
@@ -45,7 +46,7 @@ final class ExtensionEmailsCheckTest extends TestCase
         $shop = new TestShop();
         $cleaner = self::createStub(HtmlCleaner::class);
         $cleaner->method('clean')->willReturnArgument(0);
-        $emails = new ExtensionEmails(new EmailDelivery($shop->writer, $shop->mail, $shop->logger), $cleaner, $shop->addOnEmailParts, $shop->emailLook, $shop->editableEmails, new GettextTranslations());
+        $emails = new ExtensionEmails(new EmailDelivery($shop->writer, $shop->mail, $shop->logger), $cleaner, $shop->addOnEmailParts, $shop->emailLook, $shop->editableEmails, new GettextTranslations(), new LaidOutEmails($shop->editedEmails, $shop->contentTranslations, $shop->transactions, $shop->translationPackages), $shop->site);
 
         self::assertTrue($emails->send('ada@shop.example', 'Danke', '<p>Danke</p>', language: 'de_DE'));
         self::assertTrue($emails->send('bob@shop.example', 'Thanks', '<p>Thanks</p>'));

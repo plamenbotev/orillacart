@@ -61,6 +61,7 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   46 since parts of the shop's emails (`emailPart()`);
   64 since emails of the add-on's own that the owner lays out (`ownEmail()`, `Emails::sendOwn()`);
   67 since where the shop's own emails go (`Emails::shopAddress()`);
+  69 since emails the owner makes in the add-on (`ownEmailsFrom()`, `Emails::laidOut()`, `layoutUrl()`, `forgetOwn()`);
   50 since whether an id is registered already (`isTaken()`); 51 since objects made one at a time (`inTurn()`);
   41 since routes (`Rest\Route`) and staff rights (`staffRight()`);
   42 since being asked before a change (`Event\Asked`), the events of shipments, returns, invoices and customers,
@@ -1493,6 +1494,10 @@ $registry->emails()->sendOwn('acme_birthday', $to, ['first_name' => 'Ada', 'code
   translated beside it, as the shop's own emails are.
 - When it goes is the add-on's to decide, as is whether the reader agreed to it (`newsletter()->isSubscribed()`).
 - `emails()->checkOwn()` refuses what `sendOwn()` would and sends nothing, for a trial run.
+- **Emails the owner makes in your add-on** (version 69), a row of your table each: `$registry->ownEmailsFrom(fn(): iterable => …)`
+  is asked only when the shop needs them, and anew each time. `emails()->laidOut($id)` is the subject the owner gave one
+  when they laid it out, null while it goes as it starts; `layoutUrl($id)` leads to its editor, for who may change
+  settings. Delete one, and call `emails()->forgetOwn($id)`: its layout and translations go with it.
 
 The action `orillacart_email_after_order` stays for plugins, for HTML of their own; the owner moves or removes what they
 all print there as one part, "From extensions". Script extensions have parts alone.

@@ -159,7 +159,10 @@ function EmailTable( {
  * what each says, which the shop writes in place (design 90).
  */
 export function EmailsScreen() {
-	const [ editing, setEditing ] = useState< string | null >( null );
+	// Another screen may lead straight to one (`email` in the address).
+	const [ editing, setEditing ] = useState< string | null >( () =>
+		new URLSearchParams( window.location.search ).get( 'email' )
+	);
 	const [ leaving, guard, Guarded ] = useLeaveGuard();
 	const [ message, setMessage ] = useState< Message >( null );
 	const fail = ( error: unknown ) =>

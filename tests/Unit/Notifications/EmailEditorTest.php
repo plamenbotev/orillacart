@@ -33,6 +33,7 @@ use OrillaCart\Notifications\Application\EmailPackages;
 use OrillaCart\Notifications\Application\EmailSamples;
 use OrillaCart\Notifications\Application\EmailSettingsService;
 use OrillaCart\Notifications\Application\EmailTranslations;
+use OrillaCart\Notifications\Application\LaidOutEmails;
 use OrillaCart\Notifications\Application\LowStockAlerts;
 use OrillaCart\Notifications\Domain\EmailKind;
 use OrillaCart\Notifications\Domain\EmailNotFound;
@@ -75,7 +76,7 @@ final class EmailEditorTest extends TestCase
         $low = new LowStockAlerts(new LowStock($shop->productRecords, new StockItemNames($shop->productRecords, $shop->content), $shop->stock, $shop->stockrooms, $shop->settingsService), $alerted, $shop->emailSettings, $shop->writer, $shop->mail, $shop->logger);
         $samples = new EmailSamples($shop->emails, $low, $shop->cartReminders, $shop->orders, $shop->writer, $shop->site, $shop->clock, $this->authorization, $shop->editableEmails);
         $words = new GettextTranslations(fn(string $english): string => $this->shop->words[$this->shop->languages->current()][$english] ?? $english);
-        $this->editor = new EmailEditor($shop->editedEmails, $samples, $shop->emailPreviews, $shop->emailWording, $shop->emailFields, $shop->addOnEmailParts, $shop->mail, $shop->site, $shop->clock, $words, $shop->languages, $shop->contentTranslations, $shop->transactions, $shop->translationPackages, $shop->editableEmails);
+        $this->editor = new EmailEditor($shop->editedEmails, $samples, $shop->emailPreviews, $shop->emailWording, $shop->emailFields, $shop->addOnEmailParts, $shop->mail, $shop->site, $shop->clock, $words, $shop->languages, $shop->contentTranslations, $shop->transactions, $shop->translationPackages, $shop->editableEmails, new LaidOutEmails($shop->editedEmails, $shop->contentTranslations, $shop->transactions, $shop->translationPackages));
     }
 
     public function testEveryEmailShowsAsItComesAndMayBeSavedAsItIs(): void

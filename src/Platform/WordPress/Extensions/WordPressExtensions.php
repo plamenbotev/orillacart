@@ -490,7 +490,28 @@ final class WordPressExtensions implements Registry, InstalledExtensions
 
     public function ownEmails(): array
     {
-        return array_values($this->filled()->ownEmails);
+        $emails = $this->filled()->ownEmails;
+        foreach ($this->parts->ownEmailLists as $list) {
+            try {
+                foreach ($list() as $email) {
+                    if ($this->fits('email', $email->id(), $emails[$email->id()] ?? null, $email, 'left out')) {
+                        $emails[$email->id()] = $email;
+                    }
+                }
+            } catch (\Throwable $e) {
+                $this->logger->error('The emails an add-on lists are left out, from the first that failed: {message}', ['message' => $e->getMessage(), 'exception' => $e]);
+            }
+        }
+
+        return array_values($emails);
+    }
+
+    public function ownEmailsFrom(\Closure $emails): void
+    {
+        if (!$this->collecting) {
+            throw new \LogicException(\sprintf('Register a list of emails on the %s action.', self::ACTION));
+        }
+        $this->parts->ownEmailLists[] = $emails;
     }
 
     public function homeContributor(HomeContributor $contributor): void
@@ -1059,6 +1080,12 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         if (!$this->collecting) {
             throw new \LogicException(\sprintf('Register a %s on the %s action.', $kind, self::ACTION));
         }
+
+        return $this->fits($kind, $id, $taken, $registered, $outcome);
+    }
+
+    private function fits(string $kind, string $id, ?object $taken, object $registered, string $outcome): bool
+    {
         if (!self::isId($id)) {
             $this->logger->error('A {kind} was registered with the id "{id}"; ids are lowercase letters, digits and underscores, up to 40. It is {outcome}.', ['kind' => $kind, 'id' => $id, 'outcome' => $outcome]);
 

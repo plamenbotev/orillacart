@@ -50,6 +50,11 @@ final readonly class WordPressSite implements Site
         return \is_string($url) ? $url : null;
     }
 
+    public function emailEditorUrl(string $name): string
+    {
+        return admin_url('admin.php?page=orillacart-emails&email=' . rawurlencode($name));
+    }
+
     public function userEmail(int $userId): ?string
     {
         $user = get_userdata($userId);

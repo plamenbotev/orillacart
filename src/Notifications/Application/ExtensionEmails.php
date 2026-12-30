@@ -9,6 +9,7 @@ use OrillaCart\Extension\Notifications\Emails;
 use OrillaCart\Extension\Notifications\OwnEmail;
 use OrillaCart\Extension\Notifications\ShownEmail;
 use OrillaCart\Notifications\Application\Dto\EmailRegarding;
+use OrillaCart\Notifications\Application\Messages\EmailMessage;
 use OrillaCart\Notifications\Application\Messages\EmailMessages;
 use OrillaCart\Notifications\Domain\EmailLookRepository;
 use OrillaCart\Notifications\Domain\EmailRuleViolation;
@@ -32,6 +33,8 @@ final readonly class ExtensionEmails implements Emails
         private EmailLookRepository $looks,
         private EditableEmails $editable,
         private Translations $words,
+        private LaidOutEmails $laidOut,
+        private Site $site,
     ) {}
 
     public function check(string $to, string $subject, string $html, ?string $replyTo = null, ?string $language = null): void
@@ -66,6 +69,21 @@ final readonly class ExtensionEmails implements Emails
         } catch (EmailRuleViolation $e) {
             throw new \InvalidArgumentException($e->getMessage(), 0, $e);
         }
+    }
+
+    public function laidOut(string $id): ?string
+    {
+        return $this->laidOut->subject(EmailMessage::ADD_ON . $id);
+    }
+
+    public function layoutUrl(string $id): string
+    {
+        return $this->site->emailEditorUrl(EmailMessage::ADD_ON . $id);
+    }
+
+    public function forgetOwn(string $id): void
+    {
+        $this->laidOut->forget(EmailMessage::ADD_ON . $id);
     }
 
     public function shopAddress(): string

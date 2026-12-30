@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Unit\Notifications;
 use OrillaCart\Extension\Notifications\OwnEmail;
 use OrillaCart\Notifications\Application\EmailDelivery;
 use OrillaCart\Notifications\Application\ExtensionEmails;
+use OrillaCart\Notifications\Application\LaidOutEmails;
 use OrillaCart\Notifications\Application\Messages\EmailMessage;
 use OrillaCart\Notifications\Domain\EditedEmail;
 use OrillaCart\Notifications\Domain\Layout\EmailLayout;
@@ -26,7 +27,7 @@ final class OwnEmailsTest extends TestCase
     {
         $this->shop = $shop = new TestShop();
         $shop->extensions->ownEmails = [self::birthday()];
-        $this->emails = new ExtensionEmails(new EmailDelivery($shop->writer, $shop->mail, $shop->logger), self::createStub(HtmlCleaner::class), $shop->addOnEmailParts, $shop->emailLook, $shop->editableEmails, new GettextTranslations());
+        $this->emails = new ExtensionEmails(new EmailDelivery($shop->writer, $shop->mail, $shop->logger), self::createStub(HtmlCleaner::class), $shop->addOnEmailParts, $shop->emailLook, $shop->editableEmails, new GettextTranslations(), new LaidOutEmails($shop->editedEmails, $shop->contentTranslations, $shop->transactions, $shop->translationPackages), $shop->site);
     }
 
     public function testItGoesAsItStartsWithItsValuesAsText(): void
@@ -56,6 +57,21 @@ final class OwnEmailsTest extends TestCase
         self::assertTrue($this->emails->sendOwn('loyalty_birthday', 'ada@shop.example', ['first_name' => 'Ada', 'code' => 'HB-1']));
         self::assertSame('Ada!', $this->shop->mail->emails[0]->subject);
         self::assertStringContainsString('From all of us at Lamp Shop: HB-1', $this->shop->mail->emails[0]->html);
+    }
+
+    public function testTheAddOnAsksWhetherItIsLaidOutAndForgetsOneThatIsGone(): void
+    {
+        self::assertNull($this->emails->laidOut('loyalty_birthday'));
+        $name = EmailMessage::ADD_ON . 'loyalty_birthday';
+        $this->shop->transactions->run(fn() => $this->shop->editedEmails->save(new EditedEmail($name, EmailLayout::from('{first_name}!', [['type' => 'text', 'text' => 'Hello']]), $this->shop->clock->now(), 7)));
+        self::assertSame('{first_name}!', $this->emails->laidOut('loyalty_birthday'));
+        self::assertStringEndsWith('page=orillacart-emails&email=' . $name, $this->emails->layoutUrl('loyalty_birthday'));
+
+        // Its row is deleted first: nobody declares it any more.
+        $this->shop->extensions->ownEmails = [];
+        $this->emails->forgetOwn('loyalty_birthday');
+        self::assertNull($this->shop->editedEmails->find($name));
+        $this->emails->forgetOwn('loyalty_birthday');
     }
 
     /** @param array<string, string> $values */
