@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Customers\Application;
 
+use OrillaCart\Catalog\Application\ShopCatalog;
 use OrillaCart\Customers\Application\Dto\CreateCustomer;
 use OrillaCart\Customers\Application\Dto\CustomerGroupView;
 use OrillaCart\Customers\Application\Dto\CustomerQuery;
@@ -22,7 +23,7 @@ use OrillaCart\Shared\Validation\CommandChecks;
 /** Customers as the extension API shows them to add-ons (design 61), made and found by them (API 27). */
 final readonly class CustomerSummaries implements Customers
 {
-    public function __construct(private CustomerService $customers, private CommandChecks $checks, private Accounts $accounts, private CustomerGroups $groups) {}
+    public function __construct(private CustomerService $customers, private CommandChecks $checks, private Accounts $accounts, private CustomerGroups $groups, private ShopCatalog $catalog) {}
 
     /**
      * The account as the shop makes one by hand (CustomerService::create): no sign-up email. Its addresses are
@@ -68,6 +69,16 @@ final readonly class CustomerSummaries implements Customers
     public function leaveGroup(int $customerId, int $groupId): void
     {
         self::told(fn() => $this->groups->leave($customerId, $groupId));
+    }
+
+    public function fillGroup(int $groupId, array $customerIds): void
+    {
+        self::told(fn() => $this->groups->fill($groupId, $customerIds));
+    }
+
+    public function groupsPricing(int $customerId, int $productId): array
+    {
+        return $this->catalog->groupsPricing($productId, $customerId);
     }
 
     public function search(?string $email, ?string $words = null, int $limit = 20, int $page = 1): array

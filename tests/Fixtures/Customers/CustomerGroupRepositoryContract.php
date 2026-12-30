@@ -103,6 +103,19 @@ abstract class CustomerGroupRepositoryContract extends TestCase
         self::assertArrayNotHasKey($id, $groups->memberCounts());
     }
 
+    public function testAGroupIsFilledWithTheseCustomersAndNoOthers(): void
+    {
+        $id = $this->saved(self::PREFIX . 'Kept', [self::CUSTOMER, self::CUSTOMER + 1]);
+        $this->forget();
+        $groups = $this->customerGroups();
+
+        $group = self::kept($groups->find($id));
+        $group->fill([self::CUSTOMER + 1, self::CUSTOMER + 2, self::CUSTOMER + 2]);
+        $this->inTransaction(static fn() => $groups->save($group));
+        $this->forget();
+        self::assertEqualsCanonicalizing([self::CUSTOMER + 1, self::CUSTOMER + 2], self::kept($groups->find($id))->customerIds());
+    }
+
     /** PLAN 1194: groups are changed in one of the shop's transactions only. */
     public function testAWriteNeedsATransaction(): void
     {

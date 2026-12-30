@@ -49,6 +49,26 @@ interface Customers
      */
     public function leaveGroup(int $customerId, int $groupId): void;
 
+    /**
+     * The group has these customers and no others from now on, for a group that something of yours keeps: who was put
+     * in it by hand leaves it, and an empty list empties it. An id that is no customer's of the shop is left out.
+     * Since version 68.
+     *
+     * @param list<int> $customerIds
+     *
+     * @throws \InvalidArgumentException for no such group
+     */
+    public function fillGroup(int $groupId, array $customerIds): void;
+
+    /**
+     * Which of the customer's groups have a price rule of their own for the product now, at any quantity and whether
+     * or not another price is lower. A shop whose groups are filled by a computer has to tell the customer that
+     * such a price was made for them that way (EU directive 2011/83, article 6). Since version 68.
+     *
+     * @return list<int> the groups' ids; none for no such product
+     */
+    public function groupsPricing(int $customerId, int $productId): array;
+
     /** What search() gives, with whether a page follows it (API 32). */
     public function found(?string $email, ?string $words = null, int $limit = 20, int $page = 1): CustomersFound;
 }

@@ -317,6 +317,16 @@ final readonly class ShopFunctions implements HostNamespace
         return [
             new HostFunction('shop.customers.create', $create, 1, 1, 'shop.customers.create({ email, first_name, last_name, billing, shipping_address, test }): makes the customer\'s account as the shop does by hand, no email sent, and answers the customer map; billing and shipping_address are optional addresses ({ first_name, last_name, street, city, postcode, country, state, phone }), saved as the ones checkout starts from. In a test it is a test customer and needs no permission in the test\'s body', 'customers:create', HostFunction::QUERY, $testCreate, writes: true, madeInTests: $testCreate),
             new HostFunction('shop.customers.groups', fn(Context $c): array => $c->measured(array_map(static fn(CustomerGroup $group): array => ['id' => $group->id, 'name' => $group->name], $this->registry()->customers()->groups())), 0, 0, 'shop.customers.groups(): the shop\'s customer groups by name, [{ id, name }]. A test has none, unless its shop map says so', 'customers:read', HostFunction::QUERY, static fn(Context $c): array => [], writes: false),
+            new HostFunction('shop.customers.groups_pricing', fn(Context $c, mixed $customer, mixed $product): array => $this->registry()->customers()->groupsPricing(Ops::integer($customer), Ops::integer($product)), 2, 2, 'shop.customers.groups_pricing(customer_id, product_id): the ids of the customer\'s groups that have a price rule of their own for the product now; say so to the customer where your extension filled the group. A test has none, unless its shop map says so', 'customers:read', HostFunction::QUERY, static fn(Context $c, mixed $customer, mixed $product): array => [], writes: false),
+            new HostFunction('shop.customers.fill_group', fn(Context $c, mixed $group, mixed $customers): null => $this->placed(function () use ($group, $customers): null {
+                $this->registry()->customers()->fillGroup(Ops::integer($group), Values::customerIds($customers));
+
+                return null;
+            }), 2, 2, 'shop.customers.fill_group(group_id, customer_ids): the group has these customers and no others from now on, at most ' . Values::MOST_IN_GROUP . '; an empty list empties it, and an id that is no customer\'s is left out. In a test nothing changes', 'customers:group', HostFunction::QUERY, static function (Context $c, mixed $group, mixed $customers): null {
+                Values::customerIds($customers);
+
+                return null;
+            }, writes: true),
             new HostFunction('shop.customers.join', fn(Context $c, mixed $customer, mixed $group): null => $this->placed(function () use ($customer, $group): null {
                 $this->registry()->customers()->joinGroup(Ops::integer($customer), Ops::integer($group));
 

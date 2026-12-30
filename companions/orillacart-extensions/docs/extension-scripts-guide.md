@@ -1917,6 +1917,8 @@ also when it was encoded (in an address, as base64 in an `Authorization: Basic` 
 | `shop.customers.search({ email, words, limit, page })`    | `customers: read`          | `{ customers, next }`           |
 | `shop.customers.create(customer)`                         | `customers: create`        | the customer made, its map      |
 | `shop.customers.groups()`                                 | `customers: read`          | the customer groups, `[{ id, name }]` |
+| `shop.customers.fill_group(group_id, ids)` | `customers: group`        | null                            |
+| `shop.customers.groups_pricing(id, product_id)` | `customers: read`        | a list of group ids             |
 | `shop.customers.join(id, group_id)`, `leave(id, group_id)` | `customers: group`        | null                            |
 | `shop.coupons.create(coupon)`, `withdraw(id)`             | `coupons: make`            | `{ id, code }` / whether it was its own |
 | `shop.newsletter.is_subscribed(email)`, `find(id)`        | `newsletter: read`         | true or false / the sign-up, or null |
@@ -2001,6 +2003,12 @@ group_id)` puts a customer in one and `leave` takes them out, each doing nothing
 they are in besides stay. The groups are the owner's: let them choose one in a setting, or list them with
 `shop.customers.groups()`. A customer map's `group_ids` says which they are in. It needs `customers: group`, granted on
 purpose, as prices follow. In a test no one is moved.
+
+`shop.customers.fill_group(group_id, customer_ids)` makes a group hold these customers and no others, at most 10 000, for
+one your extension keeps in step with something: who was put in it by hand leaves it. Where a computer chose who gets
+a price, EU law has the shop tell them before they order. `shop.customers.groups_pricing(customer_id, product_id)`
+answers the ids of the customer's groups that have a price rule of their own for the product now (it needs
+`customers: read`): print your sentence where the group you fill is among them.
 
 **Making a coupon.** `shop.coupons.create({ discount: "percent", amount: "10", prefix: "THANKS", ends_at: "+30 days"
 })` makes a code for one order and answers `{ id, code }`, the code such as `THANKS-7KQ2M9XDFR`: the shop makes the

@@ -6,6 +6,8 @@ namespace OrillaCart\Tests\Unit\Customers;
 
 use OrillaCart\Cart\Application\Dto\AddToCart;
 use OrillaCart\Cart\Application\Dto\CartOwner;
+use OrillaCart\Catalog\Application\Dto\PriceTierData;
+use OrillaCart\Catalog\Application\Dto\SavePriceRule;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Checkout\Application\Dto\CheckoutDetails;
 use OrillaCart\Checkout\Application\Dto\PlacedOrderView;
@@ -491,9 +493,54 @@ final class CustomerAccountsTest extends TestCase
         self::assertSame(4, $refused);
     }
 
+    /** PLAN 1520: a group a computer keeps holds whom it says, whoever was put in by hand meanwhile. */
+    public function testAnAddOnFillsAGroupWithTheseCustomersAndNoOthers(): void
+    {
+        [$ada, $grace, $joan] = array_map($this->shop->accounts->add(...), ['ada@example.com', 'grace@example.com', 'joan@example.com']);
+        $staff = $this->shop->accounts->staff[] = $this->shop->accounts->add('boss@example.com');
+        [$vip, $trade] = [$this->shop->customerGroups->create(new SaveCustomerGroup('VIP')), $this->shop->customerGroups->create(new SaveCustomerGroup('Trade'))];
+        $customers = $this->summaries();
+        $customers->joinGroup($joan, $vip->id);
+        $customers->joinGroup($joan, $trade->id);
+        $customers->joinGroup($ada, $vip->id);
+        $in = fn(): array => array_map(fn(int $id): array => $this->shop->customerGroups->groupIdsOf($id), [$ada, $grace, $joan, $staff]);
+
+        $customers->fillGroup($vip->id, [$ada, $grace, $grace, $staff, 999]);
+        self::assertSame([[$vip->id], [$vip->id], [$trade->id], []], $in(), 'no staff, nobody unknown, and the other group is left alone');
+        $customers->fillGroup($vip->id, []);
+        self::assertSame([[], [], [$trade->id], []], $in());
+
+        $this->expectException(\InvalidArgumentException::class);
+        $customers->fillGroup(999, [$ada]);
+    }
+
+    /** PLAN 1520: whoever fills a group by a computer has to say so beside the prices it makes. */
+    public function testAnAddOnAsksWhichOfACustomersGroupsPriceAProduct(): void
+    {
+        $ada = $this->shop->accounts->add('ada@example.com');
+        [$vip, $trade, $other] = array_map(fn(string $name): int => $this->shop->customerGroups->create(new SaveCustomerGroup($name))->id, ['VIP', 'Trade', 'Other']);
+        foreach ([1 => [], 2 => [7]] as $id => $categories) {
+            $this->shop->content->add($id, 'Product ' . $id);
+            $this->shop->content->terms[$id] = ['categories' => $categories, 'brands' => []];
+            $this->shop->products->save($id, new SaveProduct('10'));
+        }
+        $tiers = [new PriceTierData(1, 'amount_off', '1')];
+        $this->shop->priceRules->create(new SavePriceRule('For everyone', $tiers));
+        $this->shop->priceRules->create(new SavePriceRule('Theirs', $tiers, [$vip, $other], categoryIds: [7]));
+        $this->shop->priceRules->create(new SavePriceRule('Later', $tiers, [$trade], startsAt: '2099-01-01T00:00:00+00:00'));
+        $customers = $this->summaries();
+        self::assertSame([], $customers->groupsPricing($ada, 2), 'in no group');
+        $customers->joinGroup($ada, $vip);
+        $customers->joinGroup($ada, $trade);
+
+        self::assertSame([$vip], $customers->groupsPricing($ada, 2));
+        self::assertSame([], $customers->groupsPricing($ada, 1), 'a rule for everyone is nobody\'s group\'s');
+        self::assertSame([], $customers->groupsPricing($ada, 999));
+    }
+
     private function summaries(): CustomerSummaries
     {
-        return new CustomerSummaries($this->shop->customers, new CommandChecks(Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator()), $this->shop->accounts, $this->shop->customerGroups);
+        return new CustomerSummaries($this->shop->customers, new CommandChecks(Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator()), $this->shop->accounts, $this->shop->customerGroups, $this->shop->catalog);
     }
 
     private function cart(CartOwner $owner): CartOwner

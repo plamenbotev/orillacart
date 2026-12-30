@@ -552,6 +552,35 @@ final class Values
         return new NewCustomer(self::text($map['email'] ?? ''), self::text($map['first_name'] ?? ''), self::text($map['last_name'] ?? ''), $address('billing'), $address('shipping_address'), Ops::flag($map['test'] ?? false, 'test'));
     }
 
+    /** How many customers a script may put in a group at once: each new one's account is read. */
+    public const int MOST_IN_GROUP = 10_000;
+
+    /**
+     * Who is in a group from now on, for shop.customers.fill_group.
+     *
+     * @return list<int>
+     *
+     * @throws ScriptError for what is no list of ids, or too many
+     */
+    public static function customerIds(mixed $list): array
+    {
+        if (\is_array($list) && \count($list) > self::MOST_IN_GROUP) {
+            throw new ScriptError(\sprintf('A script fills a group with at most %d customers.', self::MOST_IN_GROUP));
+        }
+
+        return self::ids($list, 'customer_ids');
+    }
+
+    /**
+     * @return list<int>
+     *
+     * @throws ScriptError
+     */
+    private static function ids(mixed $list, string $name): array
+    {
+        return \is_array($list) ? array_values(array_map(Ops::integer(...), $list)) : throw new ScriptError(\sprintf('%s is a list of ids.', $name));
+    }
+
     /** What a coupon map may give, for shop.coupons.create. */
     private const array COUPON_KEYS = ['discount', 'amount', 'prefix', 'description', 'ends_at', 'uses', 'min_subtotal', 'product_ids', 'category_ids', 'exclude_sale_items', 'combines', 'first_order_only', 'group_ids'];
 
@@ -563,7 +592,7 @@ final class Values
     public static function newCoupon(array $map, string $madeBy, ?\DateTimeImmutable $endsAt): NewCoupon
     {
         self::only($map, self::COUPON_KEYS, 'A coupon');
-        $ids = static fn(string $key): array => \is_array($map[$key] ?? []) ? array_values(array_map(Ops::integer(...), $map[$key] ?? [])) : throw new ScriptError(\sprintf('%s is a list of ids.', $key));
+        $ids = static fn(string $key): array => self::ids($map[$key] ?? [], $key);
 
         return new NewCoupon(
             $madeBy,

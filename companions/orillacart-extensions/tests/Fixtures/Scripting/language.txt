@@ -1,4 +1,4 @@
-version 25
+version 26
 beside cart-actions
 beside cart-coupons
 beside cart-cross-sells
@@ -421,8 +421,10 @@ function shop.categories.list = 0 to 1 arguments, needs products:read
 function shop.coupons.create = 1 to 1 arguments, needs coupons:make
 function shop.coupons.withdraw = 1 to 1 arguments, needs coupons:make
 function shop.customers.create = 1 to 1 arguments, needs customers:create
+function shop.customers.fill_group = 2 to 2 arguments, needs customers:group
 function shop.customers.find = 1 to 1 arguments, needs customers:read
 function shop.customers.groups = 0 to 0 arguments, needs customers:read
+function shop.customers.groups_pricing = 2 to 2 arguments, needs customers:read
 function shop.customers.join = 2 to 2 arguments, needs customers:group
 function shop.customers.leave = 2 to 2 arguments, needs customers:group
 function shop.customers.search = 0 to 1 arguments, needs customers:read

@@ -82,6 +82,26 @@ class CustomerGroup
         }
     }
 
+    /**
+     * These customers and no others from now on.
+     *
+     * @param list<int> $customerIds
+     */
+    public function fill(array $customerIds): void
+    {
+        $missing = array_fill_keys($customerIds, true);
+        foreach ($this->members->toArray() as $key => $member) {
+            if (isset($missing[$member->customerId()])) {
+                unset($missing[$member->customerId()]);
+            } else {
+                $this->members->remove($key);
+            }
+        }
+        foreach (array_keys($missing) as $customerId) {
+            $this->members->add(new CustomerGroupMember($this, $customerId));
+        }
+    }
+
     public function remove(int $customerId): void
     {
         foreach ($this->members as $member) {

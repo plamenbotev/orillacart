@@ -254,6 +254,8 @@ final class PackageHostMemoryTest extends TestCase
             'shop.customers.find of a long id' => ['shop.customers.find', static fn(int $size): array => [str_repeat('9', $size)]],
             'shop.customers.create of a long name' => ['shop.customers.create', static fn(int $size): array => [['email' => 'a@shop.example', 'first_name' => $a($size)]]],
             'shop.customers.join of a long group' => ['shop.customers.join', static fn(int $size): array => [1, str_repeat('9', $size)]],
+            'shop.customers.fill_group of many customers' => ['shop.customers.fill_group', static fn(int $size): array => [1, array_fill(0, max(1, intdiv($size, 16)), 7)]],
+            'shop.customers.groups_pricing of a long id' => ['shop.customers.groups_pricing', static fn(int $size): array => [1, str_repeat('9', $size)]],
             'shop.customers.leave of a long group' => ['shop.customers.leave', static fn(int $size): array => [1, str_repeat('9', $size)]],
             'shop.newsletter.is_subscribed of a long address' => ['shop.newsletter.is_subscribed', static fn(int $size): array => [$a($size) . '@shop.example']],
             'shop.newsletter.find of a long id' => ['shop.newsletter.find', static fn(int $size): array => [str_repeat('9', $size)]],

@@ -1,4 +1,4 @@
-version 67
+version 68
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -423,9 +423,11 @@ OrillaCart\Extension\Customer\CustomerSummary::$test: bool readonly
 OrillaCart\Extension\Customer\CustomerSummary::__construct(int $id, string $email, string $firstName, string $lastName, DateTimeImmutable $registeredAt, ?OrillaCart\Extension\Order\OrderAddress $billing, ?OrillaCart\Extension\Order\OrderAddress $shippingAddress, array $groupIds, int $orders, ?int $addressesFromOrder = optional, bool $test = optional): mixed
 OrillaCart\Extension\Customer\Customers is interface
 OrillaCart\Extension\Customer\Customers::create(OrillaCart\Extension\Customer\NewCustomer $customer): OrillaCart\Extension\Customer\CustomerSummary
+OrillaCart\Extension\Customer\Customers::fillGroup(int $groupId, array $customerIds): void
 OrillaCart\Extension\Customer\Customers::find(int $customerId): ?OrillaCart\Extension\Customer\CustomerSummary
 OrillaCart\Extension\Customer\Customers::found(?string $email, ?string $words = optional, int $limit = optional, int $page = optional): OrillaCart\Extension\Customer\CustomersFound
 OrillaCart\Extension\Customer\Customers::groups(): array
+OrillaCart\Extension\Customer\Customers::groupsPricing(int $customerId, int $productId): array
 OrillaCart\Extension\Customer\Customers::joinGroup(int $customerId, int $groupId): void
 OrillaCart\Extension\Customer\Customers::leaveGroup(int $customerId, int $groupId): void
 OrillaCart\Extension\Customer\Customers::search(?string $email, ?string $words = optional, int $limit = optional, int $page = optional): array

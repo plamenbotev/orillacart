@@ -63,6 +63,19 @@ final readonly class ShopCatalog
     }
 
     /**
+     * Which of the customer's groups have a price rule of their own that holds for the product now.
+     *
+     * @return list<int>
+     */
+    public function groupsPricing(int $id, int $customerId): array
+    {
+        $id = $this->translations->original($id);
+        $terms = $this->content->termIds($id);
+
+        return $this->prices->groupsPricing($customerId, new PricedItem($id, false, $terms['categories'], $terms['brands']));
+    }
+
+    /**
      * A bundle with the customer's choices: its price, whether it can be bought, and how many.
      *
      * @param list<int> $choices the variations chosen and the optional products added

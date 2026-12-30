@@ -144,6 +144,8 @@ final class Version
      * 65: a coupon for customer groups only (Marketing\NewCoupon::$groupIds).
      * 66: whether an order's customer was erased (Order\OrderSummary::$erased).
      * 67: where the shop's own emails go (Notifications\Emails::shopAddress).
+     * 68: a customer group kept by an add-on (Customer\Customers::fillGroup), and which groups price a product
+     *     (Customer\Customers::groupsPricing).
      */
-    public const int CURRENT = 67;
+    public const int CURRENT = 68;
 }

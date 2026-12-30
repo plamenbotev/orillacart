@@ -127,6 +127,23 @@ final readonly class CustomerGroups
         $this->change($customerId, $groupId, false);
     }
 
+    /**
+     * The group has these customers and no others from now on; an id that is no customer's of the shop is left out.
+     *
+     * @param list<int> $customerIds
+     *
+     * @throws CustomerGroupNotFound
+     */
+    public function fill(int $groupId, array $customerIds): void
+    {
+        $this->transactions->run(function () use ($groupId, $customerIds): void {
+            $group = $this->get($groupId);
+            $in = array_fill_keys($group->customerIds(), true);
+            $group->fill(array_values(array_filter($customerIds, fn(int $id): bool => isset($in[$id]) || $this->accounts->isShopCustomer($id))));
+            $this->groups->save($group);
+        });
+    }
+
     /** One group only: those the customer is in besides are never read, so two changes at once both stay. */
     private function change(int $customerId, int $groupId, bool $in): void
     {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Catalog\Application;
 
+use OrillaCart\Catalog\Domain\PricedItem;
 use OrillaCart\Catalog\Domain\PriceRule;
 use OrillaCart\Catalog\Domain\PriceRuleRepository;
 use OrillaCart\Catalog\Domain\ShopperPrices;
@@ -63,5 +64,23 @@ final class PriceResolver
         $this->made[$key] = [$rules, $pricing];
 
         return $pricing;
+    }
+
+    /**
+     * Which of the shopper's groups have a rule of their own that holds for the item now.
+     *
+     * @return list<int>
+     */
+    public function groupsPricing(int $customerId, PricedItem $item): array
+    {
+        $groups = $this->groups->groupIdsOf($customerId);
+        $pricing = [];
+        foreach ($this->rules->active() as $rule) {
+            if ($rule->holdsFor($item, $groups, $this->clock->now())) {
+                array_push($pricing, ...array_intersect($groups, $rule->groupIds()));
+            }
+        }
+
+        return array_values(array_unique($pricing));
     }
 }

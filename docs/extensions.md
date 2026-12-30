@@ -786,7 +786,11 @@ the words in their email or name, newest first, at most 100; never staff, never 
 
 Since version 62 `groups()` lists the shop's customer groups, and `joinGroup($customerId, $groupId)` and
 `leaveGroup(…)` put a customer in one and take them out; the groups they are in besides stay as they are. Price rules
-give groups their prices, so what you change is what someone pays: say so to the owner.
+give groups their prices, so what you change is what someone pays: say so to the owner. Since version 68
+`fillGroup($groupId, $customerIds)` makes the group hold these customers and no others, for a group your add-on keeps
+in step with something: who was put in it by hand leaves it. A price made for someone by such a computer has to be told
+to them before they order (EU directive 2011/83, article 6); `groupsPricing($customerId, $productId)` says which of the
+customer's groups have a price rule of their own for a product now, so that you say it where it is so.
 
 `$registry->orderCreation()->quote($request)` prices a `NewOrderRequest` as `create()` would and places nothing: an
 `OrderQuote` with whether it ships, the `ShippingChoice`s the shop offers for its address (`id`, `carrier`, `name`,

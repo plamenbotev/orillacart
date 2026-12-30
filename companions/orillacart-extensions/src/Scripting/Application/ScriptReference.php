@@ -222,7 +222,7 @@ final readonly class ScriptReference
         'products: publish' => 'shop.products.publish, unpublish and trash: what shoppers see; its own permission, granted on purpose',
         'customers: read' => 'shop.customers.find, search, groups; the customer in handlers (order_adjuster, a checkout_field\'s check, the account_after slot)',
         'customers: create' => 'shop.customers.create: real customer accounts, made as the shop makes one by hand (no email sent); its own permission, granted on purpose',
-        'customers: group' => 'shop.customers.join and leave: who is in which customer group, and so which prices they pay; its own permission, granted on purpose',
+        'customers: group' => 'shop.customers.join, leave and fill_group: who is in which customer group, and so which prices they pay; its own permission, granted on purpose',
         'coupons: make' => 'shop.coupons.create and withdraw: codes that take money off orders, 500 an hour; it withdraws its own only; its own permission, granted on purpose',
         'newsletter: read' => 'shop.newsletter.is_subscribed and find: who is on the shop\'s newsletter, with their name and email',
         'prices: change' => 'price_adjuster, order_adjuster and order_fee: the extension sets what customers pay, down to nothing',

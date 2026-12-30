@@ -2063,3 +2063,4 @@ sent from a frame stay put off (1290).
 | ✅ | 1517 | P2 | An order whose customer was erased looks to add-ons and scripts like any other, from anonymised@invalid: one that counts buyers makes a person of it |  |
 | ✅ | 1518 | P3 | An add-on or a script that has something to tell the owner cannot ask where the shop's own emails go |  |
 | ✅ | 1519 | P2 | A job that pushes itself again for later under its own key ran at once instead, over and over, and kept a worker busy for good: add-ons and scripts that remind somebody again tomorrow do that |  |
+| ✅ | 1520 | P2 | An add-on or a script that fills a customer group can only add and take out one customer at a time: it cannot see who else is in it, nor whether a product's price comes from that group, which the customer has to be told |  |
