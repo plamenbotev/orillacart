@@ -32,6 +32,7 @@ final class Parts
             Order\CreatesOrders::class => 'orderCreation',
             Catalog\WritesProducts::class => 'productWriting',
             Catalog\AttributeSets::class => 'attributeSets',
+            Catalog\Brands::class => 'brands',
             Catalog\Categories::class => 'categories',
             Catalog\Catalog::class => 'catalog',
             Cart\ShopperCart::class => 'shopperCart',

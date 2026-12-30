@@ -1,4 +1,4 @@
-version 69
+version 70
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -174,6 +174,16 @@ OrillaCart\Extension\Catalog\AttributeSummary::$name: string readonly
 OrillaCart\Extension\Catalog\AttributeSummary::$options: array readonly
 OrillaCart\Extension\Catalog\AttributeSummary::$required: bool readonly
 OrillaCart\Extension\Catalog\AttributeSummary::__construct(int $id, string $name, bool $required, array $options): mixed
+OrillaCart\Extension\Catalog\BrandSummary is final readonly class
+OrillaCart\Extension\Catalog\BrandSummary::$id: int readonly
+OrillaCart\Extension\Catalog\BrandSummary::$name: string readonly
+OrillaCart\Extension\Catalog\BrandSummary::$parentId: int readonly
+OrillaCart\Extension\Catalog\BrandSummary::$path: string readonly
+OrillaCart\Extension\Catalog\BrandSummary::$products: int readonly
+OrillaCart\Extension\Catalog\BrandSummary::__construct(int $id, string $name, int $parentId, string $path, int $products): mixed
+OrillaCart\Extension\Catalog\Brands is interface
+OrillaCart\Extension\Catalog\Brands::all(): array
+OrillaCart\Extension\Catalog\Brands::slice(int $offset, int $limit): array
 OrillaCart\Extension\Catalog\Catalog is interface
 OrillaCart\Extension\Catalog\Catalog::list(OrillaCart\Extension\Catalog\CatalogQuery $query): OrillaCart\Extension\Catalog\CatalogPage
 OrillaCart\Extension\Catalog\CatalogFacet is final readonly class
@@ -1140,6 +1150,7 @@ OrillaCart\Extension\Registry::assistantText(OrillaCart\Extension\Assistant\Assi
 OrillaCart\Extension\Registry::assistantTool(OrillaCart\Extension\Assistant\AssistantTool $tool): void
 OrillaCart\Extension\Registry::attributeSets(): OrillaCart\Extension\Catalog\AttributeSets
 OrillaCart\Extension\Registry::blockPattern(OrillaCart\Extension\Storefront\BlockPattern $pattern): void
+OrillaCart\Extension\Registry::brands(): OrillaCart\Extension\Catalog\Brands
 OrillaCart\Extension\Registry::cartLineType(OrillaCart\Extension\Cart\CartLineType $type): void
 OrillaCart\Extension\Registry::cartRule(OrillaCart\Extension\Cart\CartRule $rule): void
 OrillaCart\Extension\Registry::catalog(): OrillaCart\Extension\Catalog\Catalog

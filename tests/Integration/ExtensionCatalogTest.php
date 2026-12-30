@@ -7,7 +7,9 @@ namespace OrillaCart\Tests\Integration;
 use OrillaCart\Catalog\Application\AddOnAttributeSets;
 use OrillaCart\Catalog\Application\AttributeSetService;
 use OrillaCart\Catalog\Application\ProductLookup;
+use OrillaCart\Catalog\Infrastructure\WordPress\AddOnBrands;
 use OrillaCart\Catalog\Infrastructure\WordPress\AddOnCategories;
+use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Exchange\Application\AddOnProductWriting;
 use OrillaCart\Exchange\Application\ProductColumns;
@@ -161,6 +163,41 @@ final class ExtensionCatalogTest extends RestTestCase
         } finally {
             wp_delete_post($id, true);
         }
+    }
+
+    public function testBrandsAreListedWithTheirPathsWholeAndAPartAtATime(): void
+    {
+        $made = [];
+        try {
+            foreach ([['Zeta test', 0], ['Alpha test', 0]] as [$name, $parent]) {
+                $made[] = self::brand($name, $parent);
+            }
+            $made[] = self::brand('Kids', $made[0]);
+            $brands = new AddOnBrands();
+            $ours = static fn(array $listed): array => array_values(array_intersect_key(array_column($listed, 'path', 'id'), array_flip($made)));
+
+            self::assertSame(['Alpha test', 'Zeta test', 'Zeta test > Kids'], $ours($brands->all()));
+            self::assertSame(['Zeta test', 'Alpha test', 'Zeta test > Kids'], $ours($brands->slice(0, 500)), 'oldest first');
+            $this->expectException(\InvalidArgumentException::class);
+            $brands->slice(0, 501);
+        } finally {
+            foreach ($made as $brand) {
+                wp_delete_term($brand, ProductBrandTaxonomy::NAME);
+            }
+        }
+    }
+
+    /**
+     * @param int<0, max> $parent
+     *
+     * @return int<0, max>
+     */
+    private static function brand(string $name, int $parent): int
+    {
+        $term = wp_insert_term($name, ProductBrandTaxonomy::NAME, ['parent' => $parent]);
+        self::assertIsArray($term);
+
+        return max(0, (int) $term['term_id']);
     }
 
     /**

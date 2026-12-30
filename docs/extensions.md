@@ -62,6 +62,7 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   64 since emails of the add-on's own that the owner lays out (`ownEmail()`, `Emails::sendOwn()`);
   67 since where the shop's own emails go (`Emails::shopAddress()`);
   69 since emails the owner makes in the add-on (`ownEmailsFrom()`, `Emails::laidOut()`, `layoutUrl()`, `forgetOwn()`);
+  70 since the shop's brands (`brands()`);
   50 since whether an id is registered already (`isTaken()`); 51 since objects made one at a time (`inTurn()`);
   41 since routes (`Rest\Route`) and staff rights (`staffRight()`);
   42 since being asked before a change (`Event\Asked`), the events of shipments, returns, invoices and customers,
@@ -712,7 +713,8 @@ name or a category, drafts too, newest first. `$registry->attributeSets()` reads
 $name, $attributes, $active)`, a null id making one) attribute sets, keeping ids the same way, and
 `$registry->categories()` lists the categories by path (`all()`) and answers one's id, made where missing
 (`ensure('Kitchen > Mugs')`). In a path a name's own `>`, `|` or backslash is written `\>`, `\|` or `\\`, as the
-products file writes them; a tag with a `|` is one tag.
+products file writes them; a tag with a `|` is one tag. `$registry->brands()` lists the brands the same way (version 70); a
+product's are `ProductSummary::$brandIds`.
 
 ## Listing products for shoppers
 

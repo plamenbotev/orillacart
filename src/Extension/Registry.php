@@ -13,6 +13,7 @@ use OrillaCart\Extension\Cart\CartLineType;
 use OrillaCart\Extension\Cart\CartRule;
 use OrillaCart\Extension\Cart\ShopperCart;
 use OrillaCart\Extension\Catalog\AttributeSets;
+use OrillaCart\Extension\Catalog\Brands;
 use OrillaCart\Extension\Catalog\Catalog;
 use OrillaCart\Extension\Catalog\Categories;
 use OrillaCart\Extension\Catalog\FindsProducts;
@@ -173,6 +174,9 @@ interface Registry
 
     /** The shop's product categories, read and made by path (API 26). */
     public function categories(): Categories;
+
+    /** The shop's brands. Since version 70. */
+    public function brands(): Brands;
 
     /** The shop's products as shoppers find them: its listing, filters and counts (API 29). */
     public function catalog(): Catalog;

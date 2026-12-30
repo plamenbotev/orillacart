@@ -2067,3 +2067,4 @@ sent from a frame stay put off (1290).
 | ✅ | 1521 | P2 | What an add-on or a script prints in a slot of the cart or the checkout cannot know what is in the cart: asking for it breaks the page |  |
 | ✅ | 1522 | P2 | An add-on whose owner makes emails in it cannot offer those to the email editor, tell whether one was laid out, lead to it, or forget the layout of one deleted. Not for scripts: theirs are declared in the code, so they are all known, and the AI assistant's tools for emails work with these as with the others |  |
 | ✅ | 1523 | P3 | The test of two orders placed at once for the last gift failed now and then on a busy machine: it took only the script's refusal, and not the shop's "very busy, try again", which is as right |  |
+| ✅ | 1524 | P2 | Add-ons, scripts and the AI assistant can name a brand by its id (in a price rule, a coupon, a product) and have no list of the shop's brands to find it in |  |

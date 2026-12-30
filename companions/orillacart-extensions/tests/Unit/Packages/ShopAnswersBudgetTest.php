@@ -7,6 +7,8 @@ namespace OrillaCartExtensions\Tests\Unit\Packages;
 use OrillaCart\Extension\Catalog\AttributeSets;
 use OrillaCart\Extension\Catalog\AttributeSetSummary;
 use OrillaCart\Extension\Catalog\AttributeSummary;
+use OrillaCart\Extension\Catalog\Brands;
+use OrillaCart\Extension\Catalog\BrandSummary;
 use OrillaCart\Extension\Catalog\Catalog;
 use OrillaCart\Extension\Catalog\CatalogPage;
 use OrillaCart\Extension\Catalog\CatalogProduct;
@@ -124,6 +126,7 @@ final class ShopAnswersBudgetTest extends TestCase
     public static function lists(): iterable
     {
         yield 'shop.categories.list' => ['shop.categories.list'];
+        yield 'shop.brands.list' => ['shop.brands.list'];
         yield 'shop.attributes.sets' => ['shop.attributes.sets'];
     }
 
@@ -160,11 +163,11 @@ final class ShopAnswersBudgetTest extends TestCase
         self::assertTrue(array_is_list($answer));
         self::assertCount(230, $answer);
         self::assertSame([[0, 100], [100, 100], [200, 100]], $asked);
-        if ($function === 'shop.categories.list') {
+        if ($function !== 'shop.attributes.sets') {
             $paths = array_map(static fn(mixed $category): string => \is_array($category) && \is_string($category['path'] ?? null) ? $category['path'] : '', $answer);
             $sorted = $paths;
             sort($sorted, SORT_STRING | SORT_FLAG_CASE);
-            self::assertSame($sorted, $paths, 'all the categories come by path, as they always did');
+            self::assertSame($sorted, $paths, 'all of them come by path');
         }
     }
 
@@ -172,7 +175,7 @@ final class ShopAnswersBudgetTest extends TestCase
     #[DataProvider('lists')]
     public function testAPageSaysWhetherAnotherFollows(string $function): void
     {
-        $key = $function === 'shop.categories.list' ? 'categories' : 'sets';
+        $key = ['shop.categories.list' => 'categories', 'shop.brands.list' => 'brands', 'shop.attributes.sets' => 'sets'][$function];
         $asked = [];
         $run = self::shopRun(...self::endless($asked, 10, 5));
 
@@ -214,7 +217,7 @@ final class ShopAnswersBudgetTest extends TestCase
      *
      * @param list<array{int, int}> $asked the offsets and limits the shop was asked for
      *
-     * @return array{Catalog, Categories, AttributeSets, Products}
+     * @return array{Catalog, Categories, AttributeSets, Products, Brands}
      */
     private static function endless(array &$asked, int $bytes, ?int $count = null): array
     {
@@ -228,20 +231,23 @@ final class ShopAnswersBudgetTest extends TestCase
         $categories = self::createStub(Categories::class);
         $categories->method('all')->willThrowException(new \LogicException('The whole list is never asked for at once'));
         $categories->method('slice')->willReturnCallback(static fn(int $offset, int $limit): array => array_map(static fn(int $id): CategorySummary => new CategorySummary($id, $name($id), 0, $name($id), 0), $ids($offset, $limit)));
+        $brands = self::createStub(Brands::class);
+        $brands->method('slice')->willReturnCallback(static fn(int $offset, int $limit): array => array_map(static fn(int $id): BrandSummary => new BrandSummary($id, $name($id), 0, $name($id), 0), $ids($offset, $limit)));
         $sets = self::createStub(AttributeSets::class);
         $sets->method('all')->willThrowException(new \LogicException('The whole list is never asked for at once'));
         $sets->method('slice')->willReturnCallback(static fn(int $offset, int $limit): array => array_map(static fn(int $id): AttributeSetSummary => new AttributeSetSummary($id, $name($id), true, []), $ids($offset, $limit)));
 
-        return [self::createStub(Catalog::class), $categories, $sets, self::createStub(Products::class)];
+        return [self::createStub(Catalog::class), $categories, $sets, self::createStub(Products::class), $brands];
     }
 
-    private static function shopRun(Catalog $catalog, Categories $categories, AttributeSets $sets, Products $products): Context
+    private static function shopRun(Catalog $catalog, Categories $categories, AttributeSets $sets, Products $products, ?Brands $brands = null): Context
     {
         $registry = self::createStub(Registry::class);
         $registry->method('catalog')->willReturn($catalog);
         $registry->method('categories')->willReturn($categories);
         $registry->method('attributeSets')->willReturn($sets);
         $registry->method('products')->willReturn($products);
+        $registry->method('brands')->willReturn($brands ?? self::createStub(Brands::class));
 
         $shop = new ShopFunctions(static fn(): Registry => $registry, new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...)), self::createStub(WhoAsks::class)), static fn(): never => throw new \LogicException('Not asked'), new MockClock('2026-12-20 10:00:00'), MarkupInMemory::with(), new FilesUnderTest(), ShopInTests::with());
 

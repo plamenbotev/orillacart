@@ -1,4 +1,4 @@
-version 26
+version 27
 beside cart-actions
 beside cart-coupons
 beside cart-cross-sells
@@ -411,6 +411,7 @@ function shipping.rate = 3 to 5 arguments, needs nothing
 function shipping.tracking = 1 to 2 arguments, needs nothing
 function shop.attributes.save_set = 1 to 1 arguments, needs products:write
 function shop.attributes.sets = 0 to 1 arguments, needs products:read
+function shop.brands.list = 0 to 1 arguments, needs products:read
 function shop.cart.add = 1 to 1 arguments, needs cart:change
 function shop.cart.change = 2 to 2 arguments, needs cart:change
 function shop.cart.remove = 1 to 1 arguments, needs cart:change
@@ -533,6 +534,7 @@ options jobs.push = payload, at, key
 options payment.post = field
 options shop.attributes.save_set = id, name, attributes, options, required, active
 options shop.attributes.sets = limit, page
+options shop.brands.list = limit, page
 options shop.cart.add = product_id, quantity, option_ids, bundle_choices
 options shop.catalog.list = words, category_id, tag_id, brand_ids, filters, key, price_min, price_max, in_stock, featured, on_sale, sort, page, per_page, facets, cards
 options shop.categories.list = limit, page

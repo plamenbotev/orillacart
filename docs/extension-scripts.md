@@ -52,7 +52,7 @@ listed with what it opens:
 - `orders: read`: shop.orders.find, search, is_marked, quote; the order map in handlers (order_action, order_column)
 - `orders: write`: shop.orders.mark and unmark
 - `orders: create`: shop.orders.create: places real orders and takes stock; with email_customer it emails the customer, which needs email: send too; its own permission, granted on purpose
-- `products: read`: shop.products.find, search, is_marked; shop.attributes.sets, shop.categories.list
+- `products: read`: shop.products.find, search, is_marked; shop.attributes.sets, shop.categories.list, shop.brands.list
 - `products: write`: shop.products.mark and unmark; create, change, add_variation and change_variation (drafts until published); shop.attributes.save_set, shop.categories.ensure
 - `products: publish`: shop.products.publish, unpublish and trash: what shoppers see; its own permission, granted on purpose
 - `customers: read`: shop.customers.find, search, groups; the customer in handlers (order_adjuster, a checkout_field's check, the account_after slot)
@@ -334,6 +334,7 @@ Every call out of a script is one of these; `[needs …]` is the permission it t
 
 - shop.attributes.save_set({ id, name, attributes: [{ name, options, required }], active }): makes an attribute set (no id) or replaces one's attributes, keeping the ids of those named alike [needs products:write; in tests: none]
 - shop.attributes.sets({ limit, page }): the attribute sets by name, each { id, name, active, attributes: [{ id, name, required, options: [{ id, name }] }] }; with no map all of them as a list (a run without room for them all stops: read pages), else a page: { sets, next }; limit 20, at most 100; give `page: next` for the next page (next is null after the last, and where the first 10 000 end); a query more for every five sets [needs products:read]
+- shop.brands.list({ limit, page }): the product brands, as shop.categories.list gives the categories: each { id, name, parent_id, path, products }, all of them as a list, or with a map a page: { brands, next } [needs products:read]
 - shop.cart.add({ product_id, quantity, option_ids, bundle_choices }): puts a product in the cart at the shop's price, as its button does, and answers the cart as show() does; what the shop refuses (sold out, a cart rule, a product with questions of its own) fails with the words for the shopper. The page draws its cart anew by itself [needs cart:change]
 - shop.cart.change(line_id, quantity): how many of a line the shopper has from now on, 0 to take it out; answers the cart, and refuses as add() does [needs cart:change]
 - shop.cart.remove(line_id): takes a line out of the cart; answers the cart [needs cart:change]

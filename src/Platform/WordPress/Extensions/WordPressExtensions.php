@@ -9,6 +9,7 @@ use OrillaCart\Cart\Infrastructure\WordPress\AddOnShopperCart;
 use OrillaCart\Catalog\Application\AddOnAttributeSets;
 use OrillaCart\Catalog\Application\AddOnProducts;
 use OrillaCart\Catalog\Application\ProductTranslations;
+use OrillaCart\Catalog\Infrastructure\WordPress\AddOnBrands;
 use OrillaCart\Catalog\Infrastructure\WordPress\AddOnCategories;
 use OrillaCart\Checkout\Application\AddOnOrderPrices;
 use OrillaCart\Checkout\Application\ExtensionOrders;
@@ -26,6 +27,7 @@ use OrillaCart\Extension\Cart\CartLineType;
 use OrillaCart\Extension\Cart\CartRule;
 use OrillaCart\Extension\Cart\ShopperCart;
 use OrillaCart\Extension\Catalog\AttributeSets;
+use OrillaCart\Extension\Catalog\Brands;
 use OrillaCart\Extension\Catalog\Catalog;
 use OrillaCart\Extension\Catalog\Categories;
 use OrillaCart\Extension\Catalog\FindsProducts;
@@ -194,6 +196,8 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         private readonly \Closure $attributeSets,
         #[AutowireServiceClosure(AddOnCategories::class)]
         private readonly \Closure $categories,
+        #[AutowireServiceClosure(AddOnBrands::class)]
+        private readonly \Closure $brands,
         #[AutowireServiceClosure(AddOnCatalog::class)]
         private readonly \Closure $catalog,
         #[AutowireServiceClosure(AddOnShopperCart::class)]
@@ -579,6 +583,11 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     public function categories(): Categories
     {
         return self::given($this->categories, Categories::class);
+    }
+
+    public function brands(): Brands
+    {
+        return self::given($this->brands, Brands::class);
     }
 
     public function productLanguages(): ProductLanguages

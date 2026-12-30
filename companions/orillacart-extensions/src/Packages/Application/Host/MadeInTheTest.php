@@ -35,7 +35,7 @@ final readonly class MadeInTheTest
         'shop.products.search' => [self::PRODUCT, 'products', 'id'],
     ];
     /** What lists all of a kind, from what the test was answered as it made each. */
-    private const array LISTS = ['shop.attributes.sets' => 'sets', 'shop.categories.list' => 'categories'];
+    private const array LISTS = ['shop.attributes.sets' => 'sets', 'shop.categories.list' => 'categories', 'shop.brands.list' => 'brands'];
 
     /** What makes a record: its kind and what it is known by. */
     private const array MAKES = [

@@ -1914,6 +1914,7 @@ also when it was encoded (in an address, as base64 in an `Authorization: Basic` 
 | `shop.products.publish(id)`, `unpublish`, `trash`          | `products: publish`        | null                            |
 | `shop.attributes.sets({ limit, page })`, `save_set(set)`  | `products: read` / `write` | `{ sets, next }`, or all as a list without a map |
 | `shop.categories.list({ limit, page })`, `ensure(path)`   | `products: read` / `write` | `{ categories, next }`, or all as a list without a map / the id |
+| `shop.brands.list({ limit, page })`                       | `products: read`           | `{ brands, next }`, or all as a list without a map |
 | `shop.customers.find(id)`                                 | `customers: read`          | the customer map, or null       |
 | `shop.customers.search({ email, words, limit, page })`    | `customers: read`          | `{ customers, next }`           |
 | `shop.customers.create(customer)`                         | `customers: create`        | the customer made, its map      |
@@ -1961,7 +1962,7 @@ search is narrowed (a category, more words), as every page reads the ones before
 
 The categories and attribute sets come the same way when a map is given: `shop.categories.list({ limit: 100,
 page: page })` answers `{ categories, next }` (oldest first) and `shop.attributes.sets({ limit: 100, page: page })`
-`{ sets, next }` (by name). Without a map they answer all of them as a list, as they always did (categories by
+`{ sets, next }` (by name); the brands come as the categories do. Without a map they answer all of them as a list, as they always did (categories by
 path): the shop reads them 100 at a time, and a run without room for all of them stops with a budget error once
 what it read outgrows the room, before the rest is read. A shop with very many categories or sets is read by pages.
 

@@ -21,6 +21,7 @@ use OrillaCart\Assistant\Infrastructure\WordPress\OnceClaims;
 use OrillaCart\Assistant\Infrastructure\WordPress\SignedRequestStates;
 use OrillaCart\Assistant\Infrastructure\WordPress\TransientCallApprovals;
 use OrillaCart\Audit\Application\ChangeLog;
+use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Extension\Assistant\AssistantTool;
@@ -225,6 +226,19 @@ final class AssistantMcpTest extends RestTestCase
         self::assertFalse(self::at($run, 'result', 'isError'), (string) wp_json_encode($run));
         // One whose name the assistant knows runs without the runner too.
         self::assertFalse(self::at($this->mcp('tools/call', ['name' => 'show_status', 'arguments' => []]), 'result', 'isError'));
+    }
+
+    public function testTheBrandsAreListedForThePriceRulesThatNameThem(): void
+    {
+        $brand = wp_insert_term('Brand of a test', ProductBrandTaxonomy::NAME);
+        self::assertIsArray($brand);
+        try {
+            $this->connect('read');
+            $listed = array_column(self::arrayOf(self::at($this->mcp('tools/call', ['name' => 'list_brands', 'arguments' => []]), 'result', 'structuredContent')), 'name', 'id');
+            self::assertSame('Brand of a test', $listed[$brand['term_id']] ?? null);
+        } finally {
+            wp_delete_term($brand['term_id'], ProductBrandTaxonomy::NAME);
+        }
     }
 
     public function testTheSetupIsAToolPerStepThenThePlan(): void

@@ -275,14 +275,32 @@ final readonly class ShopFunctions implements HostNamespace
             Values::category(...),
             static fn(int $read): int => 0,
             // All of them as they always came, by path; a page by id, so pages hold still while categories are added.
-            static function (array $all): array {
-                usort($all, static fn(array $a, array $b): int => strcasecmp(Values::text($a['path']), Values::text($b['path'])));
-
-                return $all;
-            },
+            self::byPath(...),
         ), 0, 1, 'shop.categories.list({ limit, page }): the product categories, each { id, name, parent_id, path, products }; with no map all of them as a list, by path (a run without room for them all stops: read pages), else a page of them, oldest first: { categories, next }; limit 20, at most 100; give `page: next` for the next page (next is null after the last, and where the first 10 000 end)', 'products:read', HostFunction::QUERY, writes: false);
+        $made[] = new HostFunction('shop.brands.list', fn(Context $c, mixed $query = null): array => self::inParts(
+            $c,
+            $query,
+            'shop.brands.list',
+            'brands',
+            fn(int $offset, int $limit): array => $this->registry()->brands()->slice($offset, $limit),
+            Values::brand(...),
+            static fn(int $read): int => 0,
+            self::byPath(...),
+        ), 0, 1, 'shop.brands.list({ limit, page }): the product brands, as shop.categories.list gives the categories: each { id, name, parent_id, path, products }, all of them as a list, or with a map a page: { brands, next }', 'products:read', HostFunction::QUERY, writes: false);
 
         return $made;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $all
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function byPath(array $all): array
+    {
+        usort($all, static fn(array $a, array $b): int => strcasecmp(Values::text($a['path']), Values::text($b['path'])));
+
+        return $all;
     }
 
     private function catalogQuery(mixed $query): \OrillaCart\Extension\Catalog\CatalogQuery

@@ -149,6 +149,7 @@ final class Version
      *     (Cart\ShopperCart::show).
      * 69: emails of an add-on's own that the owner makes in it (Registry::ownEmailsFrom), whether and where one is laid out, and
      *     forgetting that (Notifications\Emails::laidOut, layoutUrl, forgetOwn).
+     * 70: the shop's brands (Registry::brands, Catalog\Brands).
      */
-    public const int CURRENT = 69;
+    public const int CURRENT = 70;
 }

@@ -11,6 +11,7 @@ use OrillaCart\Extension\Cart\ShownCartLine;
 use OrillaCart\Extension\Catalog\AttributeDraft;
 use OrillaCart\Extension\Catalog\AttributeSetSummary;
 use OrillaCart\Extension\Catalog\AttributeSummary;
+use OrillaCart\Extension\Catalog\BrandSummary;
 use OrillaCart\Extension\Catalog\CatalogFacet;
 use OrillaCart\Extension\Catalog\CatalogPage;
 use OrillaCart\Extension\Catalog\CatalogProduct;
@@ -317,6 +318,12 @@ final class Values
     public static function category(CategorySummary $category): array
     {
         return ['id' => $category->id, 'name' => $category->name, 'parent_id' => $category->parentId, 'path' => $category->path, 'products' => $category->products];
+    }
+
+    /** @return array<string, mixed> */
+    public static function brand(BrandSummary $brand): array
+    {
+        return ['id' => $brand->id, 'name' => $brand->name, 'parent_id' => $brand->parentId, 'path' => $brand->path, 'products' => $brand->products];
     }
 
     /** What a catalogue query map may give, for shop.catalog.list (design 74). */

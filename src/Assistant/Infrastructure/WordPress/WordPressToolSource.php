@@ -13,6 +13,7 @@ use OrillaCart\Assistant\Infrastructure\ToolCallLog;
 use OrillaCart\Catalog\Application\Dto\ProductPostChange;
 use OrillaCart\Catalog\Application\ProductPosts;
 use OrillaCart\Catalog\Application\ProductTranslations;
+use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\CategoryLayout;
@@ -80,6 +81,7 @@ final readonly class WordPressToolSource implements ToolSource
             self::tool('publish_product', 'Publish product', 'Puts a product on sale for customers (publish), makes it private, or takes it back to a draft, with new texts, categories, brands, tags or pictures if given. Changing what a product on sale, a private or a scheduled one says is this too: leave status out and it stays as it is.', ['id' => $id, 'status' => ['description' => 'publish puts it on sale; private shows it only to the shop; draft takes it off sale. Left out, a draft goes on sale, and a product on sale, a private or a scheduled one keeps its state.', 'enum' => self::SHOWN]] + $texts, ['id'], false, Tool::PUBLISHING, capability: Capability::CATALOG),
             self::tool('trash_product', 'Trash product', 'Moves a product to the trash: it is no longer sold or shown; placed orders keep it. It can be restored with change_product_content, status draft.', ['id' => $id], ['id'], false, Tool::DELETING, capability: Capability::CATALOG),
             self::tool('list_categories', 'List categories', 'The product categories, each with its parent, order, layout, picture and how many products it has; nothing changes.', [], [], true, capability: Capability::VIEW_CATALOG),
+            self::tool('list_brands', 'List brands', 'The product brands, each with its parent and how many products it has: their ids go into price rules, coupons and filters; nothing changes.', [], [], true, capability: Capability::VIEW_CATALOG),
             self::tool('save_category', 'Save category', 'Adds a product category, or changes one when id is given: its name, parent, description, place in the order, layout and picture.', [
                 'id' => $id + ['description' => 'The category to change; left out, one is added.'],
                 'name' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 200],
@@ -117,6 +119,7 @@ final readonly class WordPressToolSource implements ToolSource
                 'publish_product' => $this->changeProduct($arguments, true),
                 'trash_product' => $this->trashProduct($arguments),
                 'list_categories' => $this->categories(),
+                'list_brands' => $this->brands(),
                 'save_category' => $this->saveCategory($arguments),
                 'delete_category' => $this->deleteCategory($arguments),
                 'upload_image' => $this->uploadImage($arguments),
@@ -322,6 +325,14 @@ final readonly class WordPressToolSource implements ToolSource
         }
 
         return $categories;
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function brands(): array
+    {
+        $terms = get_terms(['taxonomy' => ProductBrandTaxonomy::NAME, 'hide_empty' => false]);
+
+        return array_values(array_map(static fn(\WP_Term $term): array => ['id' => $term->term_id, 'name' => WordPressProductPosts::name($term), 'parent' => $term->parent, 'products' => $term->count], array_filter(\is_array($terms) ? $terms : [], static fn(mixed $term): bool => $term instanceof \WP_Term)));
     }
 
     /** @return array<string, mixed> */
