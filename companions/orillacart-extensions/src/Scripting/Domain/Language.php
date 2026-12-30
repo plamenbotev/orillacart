@@ -57,6 +57,7 @@ final class Language
      * 17: a payment provider that takes customers by a form and signs with RSA keys: `payment.post`, `crypto.sign` and
      *     `crypto.verify`, `answers` on a payment_gateway, and `form` of a notification. A secret setting holds 8000 characters.
      * 18: the event newsletter_changed, and `needs: { newsletter: read }` with shop.newsletter.is_subscribed and find.
+     * 19: in_language(), and the language of shop.email.send.
      */
-    public const int VERSION = 18;
+    public const int VERSION = 19;
 }

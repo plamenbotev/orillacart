@@ -1,4 +1,4 @@
-version 18
+version 19
 beside cart-actions
 beside cart-coupons
 beside cart-cross-sells
@@ -345,6 +345,7 @@ function http.get = 1 to 2 arguments, needs http
 function http.patch = 1 to 2 arguments, needs http
 function http.post = 1 to 2 arguments, needs http
 function http.put = 1 to 2 arguments, needs http
+function in_language = 2 to 2 arguments, needs nothing
 function jobs.cancel = 1 to 1 arguments, needs nothing
 function jobs.forget = 2 to 2 arguments, needs nothing
 function jobs.push = 1 to 3 arguments, needs nothing
@@ -413,7 +414,7 @@ function shop.categories.list = 0 to 1 arguments, needs products:read
 function shop.customers.create = 1 to 1 arguments, needs customers:create
 function shop.customers.find = 1 to 1 arguments, needs customers:read
 function shop.customers.search = 0 to 1 arguments, needs customers:read
-function shop.email.send = 3 to 4 arguments, needs email:send
+function shop.email.send = 3 to 5 arguments, needs email:send
 function shop.newsletter.find = 1 to 1 arguments, needs newsletter:read
 function shop.newsletter.is_subscribed = 1 to 1 arguments, needs newsletter:read
 function shop.orders.create = 1 to 1 arguments, needs orders:create

@@ -9,6 +9,7 @@ use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Domain\EmailAddress;
+use OrillaCart\Shared\Domain\Locale;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\ProviderId;
 use OrillaCart\Shared\Domain\Text;
@@ -351,7 +352,7 @@ class Order
         $this->vatNumber = $draft->vatNumber === null ? null : mb_substr($draft->vatNumber, 0, 20);
         $this->reverseCharge = $draft->reverseCharge;
         $this->index();
-        $this->locale = $draft->locale === null || preg_match('/^[A-Za-z]{2,3}(_[A-Za-z0-9]{2,8}){0,2}$/D', $draft->locale) !== 1 ? null : $draft->locale;
+        $this->locale = $draft->locale !== null && Locale::isOne($draft->locale) ? $draft->locale : null;
         $this->fields = self::fieldRows($draft->fields);
         $this->shipsInShopWords($draft->shipping);
         $this->shopWord('payment_name', $draft->shopPaymentName === null || $draft->shopPaymentName === $this->paymentName ? null : mb_substr($draft->shopPaymentName, 0, 100));

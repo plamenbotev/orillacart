@@ -639,6 +639,9 @@ which the order's history records with the button's label. Throw `ProviderUnavai
 shop manager sees the message and nothing is recorded.
 
 `$registry->emails()->check(…)`, with what `send()` takes, throws what is wrong with an email and sends none (version 42).
+An email goes in the site's language unless you name the reader's as `language:` (version 61), such as an order's
+`$order->language`. That is what the shop's layout says; write your subject and body in it with
+`$registry->shop()->inLanguage('de_DE', fn() => …)`, where `words()` and `__()` answer in that language.
 
 From API 22, `$registry->products()->find($id)` gives a `ProductSummary` (today's price, sale, stock,
 variations), `$registry->customers()->find($id)` a `CustomerSummary`, `$registry->emails()->send($to, $subject,

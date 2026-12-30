@@ -141,7 +141,8 @@ final readonly class ShopFunctions implements HostNamespace
             // In a test nobody is subscribed: who is on the shop's newsletter is not for it to learn. It says otherwise in its shop map.
             new HostFunction('shop.newsletter.is_subscribed', fn(Context $c, mixed $email): bool => $this->registry()->newsletter()->isSubscribed(Values::text($email)), 1, 1, 'shop.newsletter.is_subscribed(email): whether the address is on the shop\'s newsletter now: signed up, confirmed where the shop asks for it, and not left. Ask right before each email that needs their consent. In a test nobody is, unless its shop map says so', 'newsletter:read', HostFunction::QUERY, static fn(Context $c, mixed $email): bool => false, writes: false),
             new HostFunction('shop.newsletter.find', fn(Context $c, mixed $id): ?array => ($subscription = $this->registry()->newsletter()->find(Ops::integer($id))) === null ? null : Values::subscription($subscription), 1, 1, 'shop.newsletter.find(id): the sign-up of an event\'s subscriber ({ id, email, first_name, last_name, customer_id, subscribed, signed_up_at }), or null once it was erased', 'newsletter:read', HostFunction::QUERY, static fn(Context $c, mixed $id): ?array => null, writes: false),
-            new HostFunction('shop.email.send', fn(Context $c, mixed $to, mixed $subject, mixed $body, mixed $replyTo = null): bool => $this->emails($c, fn(): bool => $this->registry()->emails()->send(Values::text($to), Values::text($subject), $this->markup->of($c->grant->extension)->html(Values::text($body)), Values::optionalText($replyTo))), 3, 4, 'shop.email.send(to, subject, html, reply_to?): an email in the shop\'s layout, from its address; true when the mail system took it', 'email:send', HostFunction::EMAIL, fn(Context $c, mixed $to, mixed $subject, mixed $body, mixed $replyTo = null): bool => $this->wouldSend(Values::text($to), Values::text($subject), Values::text($body), Values::optionalText($replyTo)), writes: true),
+            new HostFunction('in_language', fn(Context $c, mixed $language, mixed $work): mixed => $this->inLanguage(Values::text($language), $work), 2, 2, 'in_language("de_DE", fn() { … }): what the function answers, its words (__ and the others) in that language, such as an order\'s for an email to its customer; words not translated into it stay as written', writes: false),
+            new HostFunction('shop.email.send', fn(Context $c, mixed $to, mixed $subject, mixed $body, mixed $replyTo = null, mixed $language = null): bool => $this->emails($c, fn(): bool => $this->registry()->emails()->send(Values::text($to), Values::text($subject), $this->markup->of($c->grant->extension)->html(Values::text($body)), Values::optionalText($replyTo), Values::optionalText($language))), 3, 5, 'shop.email.send(to, subject, html, reply_to?, language?): an email in the shop\'s layout, from its address, in the reader\'s language ("de_DE", as an order\'s language) or the site\'s; write the subject and the body in it with in_language(); true when the mail system took it', 'email:send', HostFunction::EMAIL, fn(Context $c, mixed $to, mixed $subject, mixed $body, mixed $replyTo = null, mixed $language = null): bool => $this->wouldSend(Values::text($to), Values::text($subject), Values::text($body), Values::optionalText($replyTo), Values::optionalText($language)), writes: true),
             new HostFunction('shop.orders.create', fn(Context $c, mixed $order): array => Values::order($this->placed(fn() => $this->registry()->orderCreation()->create($this->request($c, \is_array($order) ? $order : [])))), 1, 1, 'shop.orders.create({ email, customer_id, billing, shipping_address, items: [{ product_id, quantity, option_ids, unit_price }], shipping_option, payment, paid, note, fields, email_customer, test }): places the order as the shop does by hand, and answers the order map; email_customer true sends the customer the shop\'s order email (needs email: send, counts as one of the run\'s emails), test true makes it a test order, never emailed, invoiced or counted; an order whose items all download or are services takes no shipping_option. In a test it is a test order, never emailed, and needs no permission in the test\'s body', 'orders:create', HostFunction::QUERY, $testOrder = fn(Context $c, mixed $order): array => Values::order($this->placed(fn() => $this->registry()->orderCreation()->create($this->orderRequest(['test' => true, 'email_customer' => false] + (\is_array($order) ? $order : []))))), writes: true, madeInTests: $testOrder),
             new HostFunction('shop.orders.quote', fn(Context $c, mixed $order): array => Values::orderQuote($this->placed(fn() => $this->registry()->orderCreation()->quote($this->orderRequest(self::map($order, 'shop.orders.quote'))))), 1, 1, 'shop.orders.quote({ …as shop.orders.create }): what the order would cost and how it could ship and be paid, nothing placed: { needs_shipping, shipping_options: [{ id, carrier, name, price, tax, total, to_pickup_point }], shipping_option, payments, subtotal, shipping, tax, total, currency }', 'orders:read', HostFunction::QUERY, writes: false),
             ...$this->catalog(),
@@ -445,10 +446,23 @@ final readonly class ShopFunctions implements HostNamespace
     }
 
     /** In a test no email is sent, and one the shop would refuse is refused all the same. */
-    private function wouldSend(string $to, string $subject, string $body, ?string $replyTo): bool
+    private function inLanguage(string $language, mixed $work): mixed
+    {
+        // Asked first and apart: what the script's own function throws is not this one's refusal.
+        $shop = $this->registry()->shop();
+        try {
+            $shop->inLanguage($language, static fn(): null => null);
+        } catch (\InvalidArgumentException $e) {
+            throw new ScriptError($e->getMessage());
+        }
+
+        return $shop->inLanguage($language, static fn(): mixed => Ops::invoke($work, []));
+    }
+
+    private function wouldSend(string $to, string $subject, string $body, ?string $replyTo, ?string $language): bool
     {
         try {
-            $this->registry()->emails()->check($to, $subject, $body, $replyTo);
+            $this->registry()->emails()->check($to, $subject, $body, $replyTo, $language);
         } catch (\InvalidArgumentException $e) {
             throw new ScriptError($e->getMessage());
         }

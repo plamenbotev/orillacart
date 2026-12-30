@@ -1877,7 +1877,7 @@ also when it was encoded (in an address, as base64 in an `Authorization: Basic` 
 | `shop.customers.search({ email, words, limit, page })`    | `customers: read`          | `{ customers, next }`           |
 | `shop.customers.create(customer)`                         | `customers: create`        | the customer made, its map      |
 | `shop.newsletter.is_subscribed(email)`, `find(id)`        | `newsletter: read`         | true or false / the sign-up, or null |
-| `shop.email.send(to, subject, html, reply_to?)`           | `email: send`              | true when the mail system took it |
+| `shop.email.send(to, subject, html, reply_to?, language?)` | `email: send`              | true when the mail system took it |
 | `settings.get(key)`                                       |                            | one of the extension's settings |
 | `fields.*`, `objects.*`                                   |                            | the extension's own data (§11)  |
 
@@ -1959,10 +1959,26 @@ customer_id, subscribed, signed_up_at }`, null once the sign-up was erased. Both
 nobody is subscribed until its `shop` map says so: `shop: { "shop.newsletter.is_subscribed": true }`.
 
 **Sending email.** `shop.email.send("buyer@example.com", "Your quote is ready", "<p>…</p>")` writes the body into
-the shop's own email layout, from its address, in the site's language; the body is cleaned as a product block
+the shop's own email layout, from its address, in the site's language unless its fifth argument says another (below); the body is cleaned as a product block
 is (paragraphs, lists, links, tables; no scripts; links and pictures of the shop's site and the hosts under
 `needs.embed`, §10). It answers whether the mail system took it, and five go per
 run: a reminder run that has more to send pushes a job per email (§12).
+
+**In the reader's language.** A handler in the background shows words in the site's language, not the customer's.
+`in_language(language, fn() { … })` runs the function with its words in another and answers what it answers; the fifth
+argument of `shop.email.send` puts the shop's layout in it too. An order knows the language it was placed in:
+
+```
+extension "thanks" { name: "Thanks", needs: { orders: read, email: send } }
+
+on order_paid fn(event) {
+  let order = shop.orders.find(event.order)
+  let words = in_language(order.language ?? language(), fn() {
+    return { subject: __("Thank you"), body: "<p>" ~ __("We are packing your order.") ~ "</p>" }
+  })
+  shop.email.send(order.email, words.subject, words.body, null, order.language)
+}
+```
 
 **Placing an order.** `shop.orders.create({ email, customer_id, billing: { first_name, last_name, street, city,
 postcode, country, state, phone }, shipping_address, items: [{ product_id, quantity, option_ids, unit_price }],
@@ -2041,7 +2057,7 @@ fn posted() {
   tool's and a route's `title` and `description` are for a model and stay as written; a field's facet in the
   search keeps its declared label in every language.
 - Which language: the one the shop shows words in, the page's, the email reader's, the manager's in the admin.
-  `language()` gives it as a locale (`"de_DE"`). In the site's default language the words stand as written.
+  `language()` gives it as a locale (`"de_DE"`), and `in_language("de_DE", fn() { … })` runs a function in another (§14). In the site's default language the words stand as written.
 - A word the extension has no translation of takes the shop's own translation of the same words, so
   `__("Free shipping")` needs nothing in a language the shop is translated into.
 - A plural has as many forms as the language: two in German, three in Polish, six in Arabic. The screen shows a

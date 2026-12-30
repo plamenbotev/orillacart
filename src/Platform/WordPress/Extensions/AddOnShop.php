@@ -9,6 +9,7 @@ use OrillaCart\Search\Infrastructure\WordPress\IndexChanges;
 use OrillaCart\Settings\Application\Currencies;
 use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Shared\Domain\Currency;
+use OrillaCart\Shared\Domain\Locale;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\I18n\ContentLanguages;
@@ -46,6 +47,11 @@ final readonly class AddOnShop implements Shop
     public function language(): string
     {
         return $this->content->current()->locale ?? $this->languages->current();
+    }
+
+    public function inLanguage(string $language, \Closure $work): mixed
+    {
+        return $this->languages->in(Locale::asked($language), $work);
     }
 
     public function money(string $amount, ?string $currency = null): string

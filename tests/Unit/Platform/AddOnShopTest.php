@@ -47,6 +47,17 @@ final class AddOnShopTest extends TestCase
         self::assertSame('fr_FR', ShopInMemory::with(languages: new FakeLanguages('fr_FR'))->language());
     }
 
+    public function testWorkIsDoneInTheLanguageAskedAndNoLonger(): void
+    {
+        $languages = new FakeLanguages('fr_FR');
+        $shop = ShopInMemory::with(languages: $languages);
+
+        self::assertSame('de_DE', $shop->inLanguage('de_DE', static fn(): string => $shop->language()));
+        self::assertSame('fr_FR', $shop->language());
+        $this->expectException(\InvalidArgumentException::class);
+        $shop->inLanguage('../de_DE', static fn(): never => self::fail('The name finds files.'));
+    }
+
     public function testItSaysWhetherTheRequestMayOnlyRead(): void
     {
         self::assertTrue(ShopInMemory::with(readOnly: true)->isReadOnly());

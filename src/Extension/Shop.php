@@ -24,6 +24,22 @@ interface Shop
     public function language(): string;
 
     /**
+     * Does the work with the shop's words, and those of your own (Translation\Words), in another language, such as that
+     * of who an email goes to; then the language is what it was, also when the work throws. A language the site has no
+     * translations of shows the words as written. Since version 61.
+     *
+     * @template T
+     *
+     * @param string       $language a WordPress locale, as "de_DE"
+     * @param \Closure(): T $work
+     *
+     * @return T
+     *
+     * @throws \InvalidArgumentException for a text that is no locale
+     */
+    public function inLanguage(string $language, \Closure $work): mixed;
+
+    /**
      * An amount written as the shop writes prices, as plain text: escape it in HTML. It is never converted.
      *
      * @param string      $amount   "12.50", as every amount of this API

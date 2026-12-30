@@ -11,12 +11,13 @@ use OrillaCart\Notifications\Application\Dto\EmailRegarding;
 use OrillaCart\Notifications\Application\Messages\EmailMessages;
 use OrillaCart\Notifications\Domain\EmailLookRepository;
 use OrillaCart\Notifications\Domain\EmailRuleViolation;
+use OrillaCart\Shared\Domain\Locale;
 use OrillaCart\Shared\View\HtmlCleaner;
 use Psr\Log\LoggerInterface;
 
 /**
  * Email from add-ons (design 61): the body, cleaned as a product block is, inside the shop's email layout, from
- * the shop's address, in the site's language; sent as the shop's own emails are sent.
+ * the shop's address, in the reader's language or the site's; sent as the shop's own emails are sent.
  */
 final readonly class ExtensionEmails implements Emails
 {
@@ -32,16 +33,16 @@ final readonly class ExtensionEmails implements Emails
         private EmailLookRepository $looks,
     ) {}
 
-    public function check(string $to, string $subject, string $html, ?string $replyTo = null): void
+    public function check(string $to, string $subject, string $html, ?string $replyTo = null, ?string $language = null): void
     {
-        self::checked($to, $subject, $html, $replyTo);
+        self::checked($to, $subject, $html, $replyTo, $language);
     }
 
-    public function send(string $to, string $subject, string $html, ?string $replyTo = null): bool
+    public function send(string $to, string $subject, string $html, ?string $replyTo = null, ?string $language = null): bool
     {
-        [$to, $subject] = self::checked($to, $subject, $html, $replyTo);
+        [$to, $subject] = self::checked($to, $subject, $html, $replyTo, $language);
         try {
-            $email = $this->writer->write(EmailMessages::EXTENSION, $to, null, ['subject' => $subject, 'body' => $this->cleaner->clean($html)], EmailRegarding::replyTo($replyTo === null ? null : trim($replyTo)));
+            $email = $this->writer->write(EmailMessages::EXTENSION, $to, $language, ['subject' => $subject, 'body' => $this->cleaner->clean($html)], EmailRegarding::replyTo($replyTo === null ? null : trim($replyTo)));
         } catch (EmailNotWritten $e) {
             $this->logger->error('An extension\'s email could not be written: {message}', ['message' => $e->getMessage(), 'exception' => $e]);
 
@@ -71,9 +72,9 @@ final readonly class ExtensionEmails implements Emails
      *
      * @return array{string, string} the address and the subject, as they are sent
      *
-     * @throws \InvalidArgumentException for an address that is none, a subject of no or too many characters, a body too large
+     * @throws \InvalidArgumentException for an address that is none, a subject of no or too many characters, a body too large, a language that is no locale
      */
-    private static function checked(string $to, string $subject, string $html, ?string $replyTo = null): array
+    private static function checked(string $to, string $subject, string $html, ?string $replyTo = null, ?string $language = null): array
     {
         $to = trim($to);
         if (filter_var($to, \FILTER_VALIDATE_EMAIL) === false) {
@@ -88,6 +89,9 @@ final readonly class ExtensionEmails implements Emails
         }
         if ($replyTo !== null && filter_var(trim($replyTo), \FILTER_VALIDATE_EMAIL) === false) {
             throw new \InvalidArgumentException(\sprintf('"%s" is not an email address to reply to.', $replyTo));
+        }
+        if ($language !== null) {
+            Locale::asked($language);
         }
 
         return [$to, $subject];

@@ -12,6 +12,8 @@ use OrillaCart\Extension\Registry;
 use OrillaCart\Platform\WordPress\Extensions\AddOnLimits;
 use OrillaCart\Shared\Http\Security\RateLimiter;
 use OrillaCart\Tests\Fixtures\Extension\LimitsInMemory;
+use OrillaCart\Tests\Fixtures\Extension\ShopInMemory;
+use OrillaCart\Tests\Fixtures\FakeLanguages;
 use OrillaCartExtensions\Packages\Application\ExtensionLimits;
 use OrillaCartExtensions\Packages\Application\FilesUnderTest;
 use OrillaCartExtensions\Packages\Application\Host\HourlyQuota;
@@ -22,6 +24,7 @@ use OrillaCartExtensions\Scripting\Application\Dto\Budget;
 use OrillaCartExtensions\Scripting\Application\Dto\Grant;
 use OrillaCartExtensions\Scripting\Application\HostCatalog;
 use OrillaCartExtensions\Scripting\Domain\BudgetExceeded;
+use OrillaCartExtensions\Scripting\Domain\Ops;
 use OrillaCartExtensions\Scripting\Domain\ScriptError;
 use OrillaCartExtensions\Scripting\Domain\ScriptFailure;
 use OrillaCartExtensions\Tests\Fixtures\Packages\ShopInTests;
@@ -33,10 +36,19 @@ final class OrderMailQuotaTest extends TestCase
 {
     /** @var list<NewOrderRequest> */
     private array $placed = [];
+    private FakeLanguages $shown;
+
+    protected function setUp(): void
+    {
+        $this->shown = new FakeLanguages('en_US');
+    }
+
     /** @var list<string> */
     private array $hits = [];
     /** @var list<string> the bodies mailed */
     private array $mailed = [];
+    /** @var list<?string> */
+    private array $languages = [];
 
     public function testEmailingTheCustomerNeedsTheMailPermission(): void
     {
@@ -69,6 +81,25 @@ final class OrderMailQuotaTest extends TestCase
 
         self::assertTrue($this->context(['email:send'])->call('shop.email.send', ['ada@example.com', 'Hi', $body]));
         self::assertSame(['<p><a href="https://shop.test/a">a</a><a href="https://agreed.example/b">b</a><a>c</a></p>'], $this->mailed);
+    }
+
+    public function testAnEmailAndItsWordsAreInTheReadersLanguage(): void
+    {
+        $context = $this->context(['email:send']);
+
+        self::assertSame('de_DE', $context->call('in_language', ['de_DE', Ops::made(fn(): string => $this->shown->current(), 0, 0)]));
+        self::assertSame('en_US', $this->shown->current());
+        $context->call('shop.email.send', ['ada@example.com', 'Danke', '<p>Danke</p>', null, 'de_DE']);
+        $context->call('shop.email.send', ['bob@example.com', 'Thanks', '<p>Thanks</p>']);
+        self::assertSame(['de_DE', null], $this->languages);
+        foreach ([['../de', Ops::made(static fn(): null => null, 0, 0), 'not a language'], ['de_DE', 'words', 'Cannot call']] as [$language, $work, $says]) {
+            try {
+                $context->call('in_language', [$language, $work]);
+                self::fail('Taken: ' . $says);
+            } catch (ScriptError $e) {
+                self::assertStringContainsString($says, $e->getMessage());
+            }
+        }
     }
 
     public function testOverTheRunsEmailsNoOrderIsPlaced(): void
@@ -134,12 +165,14 @@ final class OrderMailQuotaTest extends TestCase
         $registry = self::createStub(Registry::class);
         $registry->method('orderCreation')->willReturn($orders);
         $emails = self::createStub(Emails::class);
-        $emails->method('send')->willReturnCallback(function (string $to, string $subject, string $html): bool {
+        $emails->method('send')->willReturnCallback(function (string $to, string $subject, string $html, ?string $replyTo = null, ?string $language = null): bool {
             $this->mailed[] = $html;
+            $this->languages[] = $language;
 
             return true;
         });
         $registry->method('emails')->willReturn($emails);
+        $registry->method('shop')->willReturn(ShopInMemory::with(languages: $this->shown));
         $limiter = new class (function (string $guard): void {
             $this->hits[] = substr($guard, \strlen(AddOnLimits::PREFIX));
         }) implements RateLimiter {

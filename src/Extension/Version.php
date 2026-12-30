@@ -135,6 +135,8 @@ final class Version
      *     categories and brands a product is in (Catalog\ProductSummary).
      * 60: who is on the shop's newsletter (Registry::newsletter, Marketing\Newsletter), and when that changes
      *     (Event\ShopEvent::NewsletterChanged).
+     * 61: an email in its reader's language (Notifications\Emails::send), and work done in a language, for the words of
+     *     one (Shop::inLanguage).
      */
-    public const int CURRENT = 60;
+    public const int CURRENT = 61;
 }
