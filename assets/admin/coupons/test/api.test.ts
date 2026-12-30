@@ -12,6 +12,7 @@ describe( 'saving what was loaded', () => {
 		await saveCoupon( 7, {
 			id: 7,
 			uses: 3,
+			made_by: 'Loyalty',
 			code: 'SPRING',
 		} as unknown as Coupon );
 		expect( apiFetch ).toHaveBeenLastCalledWith(

@@ -40,6 +40,13 @@ const FIELDS: ListField< Coupon >[] = [
 		enableSorting: false,
 	},
 	{
+		id: 'made_by',
+		label: __( 'Made by', 'orillacart' ),
+		enableSorting: false,
+		getValue: ( { item } ) =>
+			item.made_by ?? __( 'The shop', 'orillacart' ),
+	},
+	{
 		id: 'uses',
 		label: __( 'Used', 'orillacart' ),
 		enableSorting: false,
@@ -167,7 +174,10 @@ export function CouponsScreen() {
 					totalPages: page?.pages ?? 1,
 				} }
 				defaultLayouts={ { table: {} } }
-				searchLabel={ __( 'Search codes', 'orillacart' ) }
+				searchLabel={ __(
+					'Search codes, those add-ons made too',
+					'orillacart'
+				) }
 				onClickItem={ setEditing }
 				isItemClickable={ () => true }
 				actions={ [

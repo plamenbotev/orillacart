@@ -1,4 +1,4 @@
-version 62
+version 63
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -690,13 +690,45 @@ OrillaCart\Extension\Log is interface
 OrillaCart\Extension\Log::error(string $message, array $context = optional): void
 OrillaCart\Extension\Log::info(string $message, array $context = optional): void
 OrillaCart\Extension\Log::warning(string $message, array $context = optional): void
+OrillaCart\Extension\Marketing\Coupons is interface
+OrillaCart\Extension\Marketing\Coupons::create(OrillaCart\Extension\Marketing\NewCoupon $coupon): OrillaCart\Extension\Marketing\MadeCoupon
+OrillaCart\Extension\Marketing\Coupons::withdraw(string $madeBy, int $id): bool
+OrillaCart\Extension\Marketing\Discount is enum implements BackedEnum, UnitEnum
+OrillaCart\Extension\Marketing\Discount::$name: string readonly
+OrillaCart\Extension\Marketing\Discount::$value: string readonly
+OrillaCart\Extension\Marketing\Discount::FreeShipping case = "free_shipping"
+OrillaCart\Extension\Marketing\Discount::ItemAmount case = "item_amount"
+OrillaCart\Extension\Marketing\Discount::OrderAmount case = "order_amount"
+OrillaCart\Extension\Marketing\Discount::Percent case = "percent"
+OrillaCart\Extension\Marketing\Discount::cases(): array static
+OrillaCart\Extension\Marketing\Discount::from(string|int $value): static static
+OrillaCart\Extension\Marketing\Discount::tryFrom(string|int $value): ?static static
 OrillaCart\Extension\Marketing\ForgetsSubscribers is interface extends OrillaCart\Extension\Marketing\MailingList
 OrillaCart\Extension\Marketing\ForgetsSubscribers::forget(string $email): void
+OrillaCart\Extension\Marketing\MadeCoupon is final readonly class
+OrillaCart\Extension\Marketing\MadeCoupon::$code: string readonly
+OrillaCart\Extension\Marketing\MadeCoupon::$id: int readonly
+OrillaCart\Extension\Marketing\MadeCoupon::__construct(int $id, string $code): mixed
 OrillaCart\Extension\Marketing\MailingList is interface
 OrillaCart\Extension\Marketing\MailingList::id(): string
 OrillaCart\Extension\Marketing\MailingList::name(): string
 OrillaCart\Extension\Marketing\MailingList::subscribe(OrillaCart\Extension\Marketing\Subscriber $subscriber): void
 OrillaCart\Extension\Marketing\MailingList::unsubscribe(string $email): void
+OrillaCart\Extension\Marketing\NewCoupon is final readonly class
+OrillaCart\Extension\Marketing\NewCoupon::$amount: string readonly
+OrillaCart\Extension\Marketing\NewCoupon::$categoryIds: array readonly
+OrillaCart\Extension\Marketing\NewCoupon::$combines: bool readonly
+OrillaCart\Extension\Marketing\NewCoupon::$description: string readonly
+OrillaCart\Extension\Marketing\NewCoupon::$discount: OrillaCart\Extension\Marketing\Discount readonly
+OrillaCart\Extension\Marketing\NewCoupon::$endsAt: ?DateTimeImmutable readonly
+OrillaCart\Extension\Marketing\NewCoupon::$excludeSaleItems: bool readonly
+OrillaCart\Extension\Marketing\NewCoupon::$firstOrderOnly: bool readonly
+OrillaCart\Extension\Marketing\NewCoupon::$madeBy: string readonly
+OrillaCart\Extension\Marketing\NewCoupon::$minSubtotal: ?string readonly
+OrillaCart\Extension\Marketing\NewCoupon::$prefix: string readonly
+OrillaCart\Extension\Marketing\NewCoupon::$productIds: array readonly
+OrillaCart\Extension\Marketing\NewCoupon::$uses: ?int readonly
+OrillaCart\Extension\Marketing\NewCoupon::__construct(string $madeBy, OrillaCart\Extension\Marketing\Discount $discount, string $amount = optional, string $prefix = optional, string $description = optional, ?DateTimeImmutable $endsAt = optional, ?int $uses = optional, ?string $minSubtotal = optional, array $productIds = optional, array $categoryIds = optional, bool $excludeSaleItems = optional, bool $combines = optional, bool $firstOrderOnly = optional): mixed
 OrillaCart\Extension\Marketing\Newsletter is interface
 OrillaCart\Extension\Marketing\Newsletter::find(int $id): ?OrillaCart\Extension\Marketing\Subscription
 OrillaCart\Extension\Marketing\Newsletter::isSubscribed(string $email): bool
@@ -1093,6 +1125,7 @@ OrillaCart\Extension\Registry::cartRule(OrillaCart\Extension\Cart\CartRule $rule
 OrillaCart\Extension\Registry::catalog(): OrillaCart\Extension\Catalog\Catalog
 OrillaCart\Extension\Registry::categories(): OrillaCart\Extension\Catalog\Categories
 OrillaCart\Extension\Registry::checkoutField(OrillaCart\Extension\Checkout\CheckoutField $field): void
+OrillaCart\Extension\Registry::coupons(): OrillaCart\Extension\Marketing\Coupons
 OrillaCart\Extension\Registry::customers(): OrillaCart\Extension\Customer\Customers
 OrillaCart\Extension\Registry::eInvoiceSender(OrillaCart\Extension\Invoice\EInvoiceSender $sender): void
 OrillaCart\Extension\Registry::emailPart(OrillaCart\Extension\Notifications\EmailPart $part): void

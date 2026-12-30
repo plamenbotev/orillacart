@@ -52,6 +52,9 @@ items on sale** keeps it off prices that are already lowered.
 **Active: customers can use it** switches a coupon off without deleting it. The list shows how often each was
 used against its limit, when it ends, and its status.
 
+An add-on or an extension may make codes too, such as one for each customer. The list leaves them out, so yours are not
+lost among thousands: search for the code to find one, change it or delete it.
+
 ## Automatic discounts
 
 An automatic discount is a coupon without a code. The form is the same, with two differences:

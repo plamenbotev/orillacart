@@ -61,6 +61,8 @@ final readonly class CouponView
         public bool $addsItems = true,
         /** @var list<int> the products it names that were deleted since: it no longer applies to them or gives them */
         public array $missingProductIds = [],
+        /** The add-on that made it; null for the shop's own. */
+        public ?string $madeBy = null,
     ) {}
 
     /**
@@ -108,6 +110,7 @@ final readonly class CouponView
             $translations,
             $terms->addsItems,
             $missingProductIds,
+            $coupon->madeBy(),
         );
     }
 }

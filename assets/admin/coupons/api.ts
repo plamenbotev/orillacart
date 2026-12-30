@@ -64,6 +64,8 @@ export interface Coupon extends CouponFields {
 	uses: number;
 	/** The products it names that were deleted since: it no longer applies to them or gives them. */
 	missing_product_ids?: number[];
+	/** The add-on that made it; null for the shop's own. */
+	made_by?: string | null;
 }
 
 export interface CouponPage {
@@ -152,12 +154,13 @@ export function saveCoupon(
 	id: number | null,
 	coupon: CouponFields | Coupon
 ): Promise< Coupon > {
-	// A loaded coupon also has its id, how often it was used and the products it names that are gone, which the
-	// API does not take back.
+	// A loaded coupon also has its id, how often it was used, the products it names that are gone and who made it,
+	// which the API does not take back.
 	const {
 		id: _id,
 		uses: _uses,
 		missing_product_ids: _missing,
+		made_by: _madeBy,
 		...fields
 	} = coupon as Partial< Coupon > & CouponFields;
 	return saveRecord< Coupon >( `${ BASE }/coupons`, id, fields );

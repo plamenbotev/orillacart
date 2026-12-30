@@ -139,6 +139,7 @@ final readonly class ShopFunctions implements HostNamespace
             new HostFunction('shop.products.find', fn(Context $c, mixed $productId): ?array => ($product = $this->registry()->products()->find(Ops::integer($productId))) === null ? null : Values::product($product), 1, 1, 'shop.products.find(product_id): the product as shoppers see it now ({ id, name, type, sku, price, regular_price, for_sale, available, on_backorder, variations[{ id, label, sku, price, regular_price, for_sale, available }], published, attributes[{ id, name, options }] }), or null', 'products:read', HostFunction::QUERY, writes: false),
             new HostFunction('shop.customers.find', fn(Context $c, mixed $customerId): ?array => ($customer = $this->registry()->customers()->find(Ops::integer($customerId))) === null ? null : Values::customer($customer), 1, 1, 'shop.customers.find(customer_id): the customer ({ id, email, first_name, last_name, registered_at, billing, shipping_address, group_ids, orders, addresses_from_order, test }), or null; where the account keeps no address, billing and shipping_address are their latest order\'s and addresses_from_order its number (else null)', 'customers:read', HostFunction::QUERY, writes: false),
             ...$this->customers(),
+            ...$this->coupons(),
             // In a test nobody is subscribed: who is on the shop's newsletter is not for it to learn. It says otherwise in its shop map.
             new HostFunction('shop.newsletter.is_subscribed', fn(Context $c, mixed $email): bool => $this->registry()->newsletter()->isSubscribed(Values::text($email)), 1, 1, 'shop.newsletter.is_subscribed(email): whether the address is on the shop\'s newsletter now: signed up, confirmed where the shop asks for it, and not left. Ask right before each email that needs their consent. In a test nobody is, unless its shop map says so', 'newsletter:read', HostFunction::QUERY, static fn(Context $c, mixed $email): bool => false, writes: false),
             new HostFunction('shop.newsletter.find', fn(Context $c, mixed $id): ?array => ($subscription = $this->registry()->newsletter()->find(Ops::integer($id))) === null ? null : Values::subscription($subscription), 1, 1, 'shop.newsletter.find(id): the sign-up of an event\'s subscriber ({ id, email, first_name, last_name, customer_id, subscribed, signed_up_at }), or null once it was erased', 'newsletter:read', HostFunction::QUERY, static fn(Context $c, mixed $id): ?array => null, writes: false),
@@ -331,6 +332,31 @@ final readonly class ShopFunctions implements HostNamespace
                 return $c->measured(['customers' => array_map(Values::customer(...), $found->customers), 'next' => self::next($found->more, $limit, $page)]);
             }, 0, 1, 'shop.customers.search({ email, words, limit, page }): the shop\'s customers with that email (the whole address, any case), or with the words in their email or name, newest first: { customers, next }; limit 20, at most 100; give `page: next` for the next page (next is null after the last, and where the first 10 000 found end; a page can hold fewer than the limit and not be the last); a query more for every five found', 'customers:read', HostFunction::QUERY, writes: false),
         ];
+    }
+
+    /** @return list<HostFunction> */
+    private function coupons(): array
+    {
+        $create = fn(Context $c, mixed $coupon): array => $this->placed(function () use ($c, $coupon): array {
+            $map = $this->priced(self::map($coupon, 'shop.coupons.create'), 'amount', 'min_subtotal');
+            $made = $this->registry()->coupons()->create(Values::newCoupon($map, self::madeBy($c), isset($map['ends_at']) ? $this->moment($c, $map['ends_at']) : null));
+
+            return ['id' => $made->id, 'code' => $made->code];
+        });
+
+        return [
+            new HostFunction('shop.coupons.create', function (Context $c, mixed $coupon) use ($create): array {
+                $this->quota->take($c, HourlyQuota::COUPONS, 'coupons');
+
+                return $create($c, $coupon);
+            }, 1, 1, 'shop.coupons.create({ discount: percent|order_amount|item_amount|free_shipping, amount, prefix, description, ends_at, uses, min_subtotal, product_ids, category_ids, exclude_sale_items, combines, first_order_only }): makes a coupon and answers { id, code }; the shop makes the code, one nobody can guess, after the prefix; it is for one order unless uses says how many (null: any number). 500 an hour', 'coupons:make', HostFunction::QUERY, $create, writes: true),
+            new HostFunction('shop.coupons.withdraw', fn(Context $c, mixed $id): bool => $this->registry()->coupons()->withdraw(self::madeBy($c), Ops::integer($id)), 1, 1, 'shop.coupons.withdraw(id): takes back a coupon the extension made, whose code no longer works; false for none of its own', 'coupons:make', HostFunction::QUERY, writes: true),
+        ];
+    }
+
+    private static function madeBy(Context $c): string
+    {
+        return 'extension:' . $c->grant->extension;
     }
 
     /** A moment a query names, in the shop's timezone; "yesterday" and "-7 days" count from the run's now. */

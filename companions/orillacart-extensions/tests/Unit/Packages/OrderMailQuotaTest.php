@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace OrillaCartExtensions\Tests\Unit\Packages;
 
+use OrillaCart\Extension\Marketing\Coupons;
+use OrillaCart\Extension\Marketing\Discount;
+use OrillaCart\Extension\Marketing\MadeCoupon;
+use OrillaCart\Extension\Marketing\NewCoupon;
 use OrillaCart\Extension\Notifications\Emails;
 use OrillaCart\Extension\Order\CreatesOrders;
 use OrillaCart\Extension\Order\NewOrderRequest;
@@ -37,6 +41,10 @@ final class OrderMailQuotaTest extends TestCase
     /** @var list<NewOrderRequest> */
     private array $placed = [];
     private FakeLanguages $shown;
+    /** @var list<NewCoupon> */
+    private array $coupons = [];
+    /** @var list<string> */
+    private array $withdrawn = [];
 
     protected function setUp(): void
     {
@@ -95,6 +103,25 @@ final class OrderMailQuotaTest extends TestCase
         foreach ([['../de', Ops::made(static fn(): null => null, 0, 0), 'not a language'], ['de_DE', 'words', 'Cannot call']] as [$language, $work, $says]) {
             try {
                 $context->call('in_language', [$language, $work]);
+                self::fail('Taken: ' . $says);
+            } catch (ScriptError $e) {
+                self::assertStringContainsString($says, $e->getMessage());
+            }
+        }
+    }
+
+    public function testAnExtensionMakesCouponsOfItsOwnAndEachCountsAgainstTheHour(): void
+    {
+        $context = $this->context(['coupons:make']);
+
+        self::assertSame(['id' => 5, 'code' => 'THANKS-X'], $context->call('shop.coupons.create', [['discount' => 'percent', 'amount' => 10, 'prefix' => 'THANKS', 'uses' => null, 'product_ids' => [3]]]));
+        self::assertTrue($context->call('shop.coupons.withdraw', [5]));
+        self::assertEquals([new NewCoupon('extension:placer', Discount::Percent, '10', 'THANKS', uses: null, productIds: [3])], $this->coupons);
+        self::assertSame(['extension:placer|5'], $this->withdrawn);
+        self::assertSame([HourlyQuota::COUPONS], $this->hits);
+        foreach ([[['discount' => 'buy_get'], 'discount is one of'], [['discount' => 'percent', 'code' => 'FREE'], 'code'], [['discount' => 'percent', 'combines' => 'no'], 'true or false']] as [$coupon, $says]) {
+            try {
+                $context->call('shop.coupons.create', [$coupon]);
                 self::fail('Taken: ' . $says);
             } catch (ScriptError $e) {
                 self::assertStringContainsString($says, $e->getMessage());
@@ -172,6 +199,18 @@ final class OrderMailQuotaTest extends TestCase
             return true;
         });
         $registry->method('emails')->willReturn($emails);
+        $coupons = self::createStub(Coupons::class);
+        $coupons->method('create')->willReturnCallback(function (NewCoupon $coupon): MadeCoupon {
+            $this->coupons[] = $coupon;
+
+            return new MadeCoupon(5, 'THANKS-X');
+        });
+        $coupons->method('withdraw')->willReturnCallback(function (string $madeBy, int $id): bool {
+            $this->withdrawn[] = $madeBy . '|' . $id;
+
+            return true;
+        });
+        $registry->method('coupons')->willReturn($coupons);
         $registry->method('shop')->willReturn(ShopInMemory::with(languages: $this->shown));
         $limiter = new class (function (string $guard): void {
             $this->hits[] = substr($guard, \strlen(AddOnLimits::PREFIX));

@@ -60,10 +60,10 @@ final class InMemoryCouponRepository implements CouponRepository
 
     public function search(?string $search, int $page, int $perPage, bool $automatic = false): array
     {
-        // As the database's LIKE finds it, in the code or the description; nothing to search for finds them all.
+        // As the database's LIKE finds it, in the code or the description; nothing to search for finds all but those add-ons made.
         $search = $search === null ? '' : trim($search);
         $found = array_values(array_filter(array_reverse($this->coupons), static fn(Coupon $coupon): bool => $coupon->isAutomatic() === $automatic
-            && ($search === '' || MappedKeys::contains($coupon->code(), $search) || MappedKeys::contains($coupon->description(), $search))));
+            && ($search === '' ? $coupon->madeBy() === null : (MappedKeys::contains($coupon->code(), $search) || MappedKeys::contains($coupon->description(), $search)))));
 
         return [\array_slice($found, ($page - 1) * $perPage, $perPage), \count($found)];
     }

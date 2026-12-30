@@ -43,6 +43,7 @@ final readonly class PermissionWords
             $permission === 'products:publish' => $this->words->text('it puts products on sale, takes them off sale and moves them to the trash'),
             $permission === 'customers:create' => $this->words->text('it makes customer accounts'),
             $permission === 'customers:group' => $this->words->text('it puts customers in and out of your customer groups, whose prices they then pay'),
+            $permission === 'coupons:make' => $this->words->text('it makes coupon codes, which take money off orders'),
             $permission === 'newsletter:read' => $this->words->text('it sees who is on your newsletter, with their names and emails'),
             $permission === 'prices:change' => $this->words->text('it changes what customers pay: prices, discounts or fees, down to nothing'),
             $permission === 'payments:take' => $this->words->text('it takes customers’ payments, and says which orders are paid'),

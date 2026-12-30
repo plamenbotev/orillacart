@@ -138,6 +138,7 @@ final class Version
      * 61: an email in its reader's language (Notifications\Emails::send), and work done in a language, for the words of
      *     one (Shop::inLanguage).
      * 62: the shop's customer groups, and who is in them (Customer\Customers::groups, joinGroup, leaveGroup).
+     * 63: coupons an add-on makes and takes back (Registry::coupons, Marketing\Coupons).
      */
-    public const int CURRENT = 62;
+    public const int CURRENT = 63;
 }

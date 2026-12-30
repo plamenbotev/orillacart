@@ -36,6 +36,7 @@ use OrillaCart\Extension\Home\HomeContributor;
 use OrillaCart\Extension\Invoice\EInvoiceSender;
 use OrillaCart\Extension\Limit\Limits;
 use OrillaCart\Extension\Limit\RateLimit;
+use OrillaCart\Extension\Marketing\Coupons;
 use OrillaCart\Extension\Marketing\MailingList;
 use OrillaCart\Extension\Marketing\Newsletter;
 use OrillaCart\Extension\Markup\Markup;
@@ -153,6 +154,9 @@ interface Registry
 
     /** Who is on the shop's newsletter. Since version 60. */
     public function newsletter(): Newsletter;
+
+    /** Makes coupons, such as one customer's code for one use, and takes them back. Since version 63. */
+    public function coupons(): Coupons;
 
     /** Sends email in the shop's layout, from its address. Since version 22. */
     public function emails(): Emails;

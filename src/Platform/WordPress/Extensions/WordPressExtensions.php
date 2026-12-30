@@ -12,6 +12,7 @@ use OrillaCart\Catalog\Application\ProductTranslations;
 use OrillaCart\Catalog\Infrastructure\WordPress\AddOnCategories;
 use OrillaCart\Checkout\Application\AddOnOrderPrices;
 use OrillaCart\Checkout\Application\ExtensionOrders;
+use OrillaCart\Coupons\Application\AddOnCoupons;
 use OrillaCart\Customers\Application\CustomerSummaries;
 use OrillaCart\Exchange\Application\AddOnProductWriting;
 use OrillaCart\Extension\Admin\AdminScreen;
@@ -52,6 +53,7 @@ use OrillaCart\Extension\Invoice\EInvoiceSender;
 use OrillaCart\Extension\Limit\Limits;
 use OrillaCart\Extension\Limit\RateLimit;
 use OrillaCart\Extension\Log;
+use OrillaCart\Extension\Marketing\Coupons;
 use OrillaCart\Extension\Marketing\MailingList;
 use OrillaCart\Extension\Marketing\Newsletter;
 use OrillaCart\Extension\Markup\Markup;
@@ -138,6 +140,7 @@ final class WordPressExtensions implements Registry, InstalledExtensions
      * @param \Closure(): ProductLanguages $productLanguages a closure, as orders
      * @param \Closure(): Customers     $customers       a closure, as orders (design 61)
      * @param \Closure(): Newsletter    $newsletter      a closure, as orders
+     * @param \Closure(): Coupons       $coupons         a closure, as orders
      * @param \Closure(): Emails        $emails          a closure, as orders
      * @param \Closure(): CreatesOrders $orderCreation   a closure, as orders
      * @param \Closure(): Templates     $templates       a closure: the storefront's templates are set up with what is registered
@@ -176,6 +179,8 @@ final class WordPressExtensions implements Registry, InstalledExtensions
         private readonly \Closure $customers,
         #[AutowireServiceClosure(AddOnNewsletter::class)]
         private readonly \Closure $newsletter,
+        #[AutowireServiceClosure(AddOnCoupons::class)]
+        private readonly \Closure $coupons,
         #[AutowireServiceClosure(ExtensionEmails::class)]
         private readonly \Closure $emails,
         #[AutowireServiceClosure(ExtensionOrders::class)]
@@ -505,6 +510,11 @@ final class WordPressExtensions implements Registry, InstalledExtensions
     public function newsletter(): Newsletter
     {
         return self::given($this->newsletter, Newsletter::class);
+    }
+
+    public function coupons(): Coupons
+    {
+        return self::given($this->coupons, Coupons::class);
     }
 
     public function emails(): Emails

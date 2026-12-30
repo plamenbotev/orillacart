@@ -24,6 +24,7 @@ use OrillaCart\Shared\Domain\Text;
 #[ORM\Entity]
 #[ORM\Table(name: 'coupons')]
 #[ORM\UniqueConstraint(name: 'coupon_code', columns: ['code'])]
+#[ORM\Index(name: 'coupon_made_by', columns: ['made_by'])]
 class Coupon
 {
     public const int MAX_CODE_LENGTH = 40;
@@ -160,11 +161,16 @@ class Coupon
     #[ORM\Column(options: ['default' => false])]
     private bool $advertised;
 
+    /** The add-on that made it, which may take it back; null for the shop's own. */
+    #[ORM\Column(length: 64, nullable: true)]
+    private ?string $madeBy;
+
     /**
      * @param bool|null $advertised null for the default: an automatic discount is shown to shoppers, a code is not
      */
-    public function __construct(CouponTerms $terms, bool $automatic = false, ?bool $advertised = null)
+    public function __construct(CouponTerms $terms, bool $automatic = false, ?bool $advertised = null, ?string $madeBy = null)
     {
+        $this->madeBy = $madeBy;
         $this->automatic = $automatic;
         $this->advertised = $advertised ?? $automatic;
         $this->change($terms);
@@ -176,6 +182,11 @@ class Coupon
     public function isAutomatic(): bool
     {
         return $this->automatic;
+    }
+
+    public function madeBy(): ?string
+    {
+        return $this->madeBy;
     }
 
     public function isAdvertised(): bool

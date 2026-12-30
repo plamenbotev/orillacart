@@ -942,6 +942,15 @@ if ($registry->version() >= 6) {
   and the new one join. Every shop email to someone subscribed carries a signed link to unsubscribe, which asks
   them to confirm.
 
+### Coupons of your own
+
+`$registry->coupons()->create(new NewCoupon('My add-on', Discount::Percent, '10', prefix: 'THANKS'))` makes a code for
+one order (version 63) and gives its id and code, `THANKS-7KQ2M9XDFR`: the shop makes what follows the prefix, so nobody
+guesses another customer's. `NewCoupon` says when it ends, how many orders may use it, and what it holds for. Made
+inside your transaction it is kept or undone with your own rows. `withdraw($madeBy, $id)` deletes one you made; orders
+that used it keep their discount. The owner's list of coupons leaves out what add-ons made, as there may be one for each
+customer: a search finds them. Name nobody in the description, which an erasure does not reach.
+
 ### Writing to subscribers yourself
 
 An add-on that writes to customers asks who agreed to it (version 60). `$registry->newsletter()` gives:

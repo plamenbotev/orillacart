@@ -1,4 +1,4 @@
-version 20
+version 21
 beside cart-actions
 beside cart-coupons
 beside cart-cross-sells
@@ -411,6 +411,8 @@ function shop.cart.show = 0 to 0 arguments, needs cart:change
 function shop.catalog.list = 0 to 1 arguments, needs nothing
 function shop.categories.ensure = 1 to 1 arguments, needs products:write
 function shop.categories.list = 0 to 1 arguments, needs products:read
+function shop.coupons.create = 1 to 1 arguments, needs coupons:make
+function shop.coupons.withdraw = 1 to 1 arguments, needs coupons:make
 function shop.customers.create = 1 to 1 arguments, needs customers:create
 function shop.customers.find = 1 to 1 arguments, needs customers:read
 function shop.customers.groups = 0 to 0 arguments, needs customers:read
@@ -523,6 +525,7 @@ options shop.attributes.sets = limit, page
 options shop.cart.add = product_id, quantity, option_ids, bundle_choices
 options shop.catalog.list = words, category_id, tag_id, brand_ids, filters, key, price_min, price_max, in_stock, featured, on_sale, sort, page, per_page, facets, cards
 options shop.categories.list = limit, page
+options shop.coupons.create = discount, amount, prefix, description, ends_at, uses, min_subtotal, product_ids, category_ids, exclude_sale_items, combines, first_order_only
 options shop.customers.create = email, first_name, last_name, billing, shipping_address, test
 options shop.customers.search = email, words, limit, page
 options shop.orders.create = email, customer_id, billing, shipping_address, items, product_id, quantity, option_ids, unit_price, shipping_option, payment, paid, note, fields, email_customer, test
@@ -537,6 +540,7 @@ permission browser: keep
 permission cart: change
 permission cart: read
 permission checkout: show
+permission coupons: make
 permission customers: create
 permission customers: group
 permission customers: read

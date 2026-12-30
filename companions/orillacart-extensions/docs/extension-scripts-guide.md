@@ -450,7 +450,7 @@ request, and they are ample for anything an extension should do inline. Work tha
 what is left. A filter that would make more than the bytes left (`json` of a list holding itself, `split` of a
 long text, `join` with a long separator) stops the run before it does; a value nests at most 64 levels for `json`,
 for `unique`, `intersect` and `without`, and for the host. A function of the shop given something that is not
-the whole number it takes (an id, a limit, a count of days: `"12abc"`, `1.9`, `"soon"`) is an error, never 12, 1 or 0. Across runs an extension sends at most 50 emails, makes 500 HTTP calls and places 500 orders an hour; past that the
+the whole number it takes (an id, a limit, a count of days: `"12abc"`, `1.9`, `"soon"`) is an error, never 12, 1 or 0. Across runs an extension sends at most 50 emails, makes 500 HTTP calls, places 500 orders and makes 500 coupons an hour; past that the
 run stops as `unavailable`, with `retry_after` in seconds, and no `catch` sees it. It is no failure of the
 extension's.
 
@@ -462,8 +462,8 @@ Visitors and customers have shares of these: one of them a fifth of the hour at 
 fifths, so that no one uses it up for the others and jobs, shipments and staff always have some left. A payment
 gateway's calls are held to half the hour for one caller instead, as a payment provider tells of every payment from
 the same few addresses. A site changes each with the filter `orillacart_rate_limits`: `addon:extension_http` and
-`addon:extension_http_visitor`, `_visitors` and `_payer`, and the same for `extension_emails`, `extension_jobs` and
-`extension_orders`.
+`addon:extension_http_visitor`, `_visitors` and `_payer`, and the same for `extension_emails`, `extension_jobs`,
+`extension_orders` and `extension_coupons`.
 
 ## 8. Providers
 
@@ -1878,6 +1878,7 @@ also when it was encoded (in an address, as base64 in an `Authorization: Basic` 
 | `shop.customers.create(customer)`                         | `customers: create`        | the customer made, its map      |
 | `shop.customers.groups()`                                 | `customers: read`          | the customer groups, `[{ id, name }]` |
 | `shop.customers.join(id, group_id)`, `leave(id, group_id)` | `customers: group`        | null                            |
+| `shop.coupons.create(coupon)`, `withdraw(id)`             | `coupons: make`            | `{ id, code }` / whether it was its own |
 | `shop.newsletter.is_subscribed(email)`, `find(id)`        | `newsletter: read`         | true or false / the sign-up, or null |
 | `shop.email.send(to, subject, html, reply_to?, language?)` | `email: send`              | true when the mail system took it |
 | `settings.get(key)`                                       |                            | one of the extension's settings |
@@ -1958,6 +1959,15 @@ group_id)` puts a customer in one and `leave` takes them out, each doing nothing
 they are in besides stay. The groups are the owner's: let them choose one in a setting, or list them with
 `shop.customers.groups()`. A customer map's `group_ids` says which they are in. It needs `customers: group`, granted on
 purpose, as prices follow. In a test no one is moved.
+
+**Making a coupon.** `shop.coupons.create({ discount: "percent", amount: "10", prefix: "THANKS", ends_at: "+30 days"
+})` makes a code for one order and answers `{ id, code }`, the code such as `THANKS-7KQ2M9XDFR`: the shop makes the
+rest of it, so nobody guesses another customer's. `discount` is `percent`, `order_amount`, `item_amount` (off each item)
+or `free_shipping`, which takes no `amount`. `uses` says how many orders may use it (1 when left out, `null` for any
+number), `min_subtotal`, `product_ids`, `category_ids`, `exclude_sale_items`, `combines` and `first_order_only` when it
+holds, and `description` is what the shopper reads beside it: name nobody there. `shop.coupons.withdraw(id)` takes back
+one the extension made; orders that used it keep their discount. The owner finds the codes by a search of the
+coupons. It needs `coupons: make`, granted on purpose, as a code is money, and is held to 500 an hour.
 
 **Who is on the newsletter.** Before an email that needs the reader's consent (an offer, a request for a review), ask
 `shop.newsletter.is_subscribed(email)`: true for an address that signed up, confirmed it where the shop asks for that,

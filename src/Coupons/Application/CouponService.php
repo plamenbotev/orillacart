@@ -66,16 +66,18 @@ final readonly class CouponService
     }
 
     /**
+     * @param string|null $madeBy the add-on that makes it; null for the shop
+     *
      * @throws CouponRuleViolation      for terms that do not make a coupon, or a code in use
      * @throws TranslationRuleViolation
      */
-    public function create(SaveCoupon $command): CouponView
+    public function create(SaveCoupon $command, ?string $madeBy = null): CouponView
     {
         $texts = $this->checkedTexts($command);
         $terms = $this->terms($command, $command->automatic && trim($command->code) === '' ? 'AUTO-' . strtoupper(bin2hex(random_bytes(4))) : null);
         $this->requireFreeCode($terms->code, null);
 
-        return $this->saved(new Coupon($terms, $command->automatic, $command->advertised), $texts);
+        return $this->saved(new Coupon($terms, $command->automatic, $command->advertised, $madeBy), $texts);
     }
 
     /**
@@ -108,6 +110,17 @@ final readonly class CouponService
         $this->packages->removed(CouponPackages::KIND, $id);
     }
 
+    /** Deletes a coupon the add-on made; false for none of its own. */
+    public function withdraw(int $id, string $madeBy): bool
+    {
+        if ($this->coupons->find($id)?->madeBy() !== $madeBy) {
+            return false;
+        }
+        $this->delete($id);
+
+        return true;
+    }
+
     /**
      * The description's translations, checked before anything changes; null to keep them as they are.
      *
@@ -133,7 +146,10 @@ final readonly class CouponService
                 $this->texts->write(CouponTranslations::TYPE, $coupon->id(), $texts);
             }
         });
-        $this->packages->changed(CouponPackages::KIND, $coupon->id());
+        // What an add-on made it wrote for who gets it: nothing for the translators.
+        if ($coupon->madeBy() === null) {
+            $this->packages->changed(CouponPackages::KIND, $coupon->id());
+        }
 
         return $this->view($coupon);
     }

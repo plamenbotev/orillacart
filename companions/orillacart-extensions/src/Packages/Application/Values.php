@@ -23,6 +23,8 @@ use OrillaCart\Extension\Catalog\VariationDraft;
 use OrillaCart\Extension\Checkout\FeeQuery;
 use OrillaCart\Extension\Customer\CustomerSummary;
 use OrillaCart\Extension\Customer\NewCustomer;
+use OrillaCart\Extension\Marketing\Discount;
+use OrillaCart\Extension\Marketing\NewCoupon;
 use OrillaCart\Extension\Marketing\Subscription;
 use OrillaCart\Extension\Order\NewOrderItem;
 use OrillaCart\Extension\Order\NewOrderRequest;
@@ -547,6 +549,36 @@ final class Values
         };
 
         return new NewCustomer(self::text($map['email'] ?? ''), self::text($map['first_name'] ?? ''), self::text($map['last_name'] ?? ''), $address('billing'), $address('shipping_address'), Ops::flag($map['test'] ?? false, 'test'));
+    }
+
+    /** What a coupon map may give, for shop.coupons.create. */
+    private const array COUPON_KEYS = ['discount', 'amount', 'prefix', 'description', 'ends_at', 'uses', 'min_subtotal', 'product_ids', 'category_ids', 'exclude_sale_items', 'combines', 'first_order_only'];
+
+    /**
+     * @param array<mixed> $map
+     *
+     * @throws ScriptError for a key the map may not have, or a discount there is not
+     */
+    public static function newCoupon(array $map, string $madeBy, ?\DateTimeImmutable $endsAt): NewCoupon
+    {
+        self::only($map, self::COUPON_KEYS, 'A coupon');
+        $ids = static fn(string $key): array => \is_array($map[$key] ?? []) ? array_values(array_map(Ops::integer(...), $map[$key] ?? [])) : throw new ScriptError(\sprintf('%s is a list of ids.', $key));
+
+        return new NewCoupon(
+            $madeBy,
+            Discount::tryFrom(self::text($map['discount'] ?? '')) ?? throw new ScriptError('discount is one of: ' . implode(', ', array_column(Discount::cases(), 'value')) . '.'),
+            self::text($map['amount'] ?? '0'),
+            self::text($map['prefix'] ?? ''),
+            self::text($map['description'] ?? ''),
+            $endsAt,
+            \array_key_exists('uses', $map) && $map['uses'] === null ? null : Ops::integer($map['uses'] ?? 1),
+            self::optionalText($map['min_subtotal'] ?? null),
+            $ids('product_ids'),
+            $ids('category_ids'),
+            Ops::flag($map['exclude_sale_items'] ?? false, 'exclude_sale_items'),
+            Ops::flag($map['combines'] ?? false, 'combines'),
+            Ops::flag($map['first_order_only'] ?? false, 'first_order_only'),
+        );
     }
 
     /** @return array<string, mixed> */

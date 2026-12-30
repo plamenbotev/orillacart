@@ -101,6 +101,20 @@ abstract class CouponRepositoryContract extends TestCase
         self::assertSame([], self::ids($found), 'a wildcard is a character searched for');
     }
 
+    public function testThoseAddOnsMadeAreFoundByASearchAlone(): void
+    {
+        $coupons = $this->coupons();
+        [, $before] = $coupons->search(null, 1, 1);
+        $own = $this->saved(new Coupon(self::terms('ZZCTOWN')));
+        $made = $this->saved(new Coupon(self::terms('ZZCTMADE'), madeBy: 'Loyalty'));
+
+        [$listed, $count] = $coupons->search(null, 1, 100);
+        self::assertSame($before + 1, $count);
+        self::assertSame([$own->id()], array_values(array_intersect([$own->id(), $made->id()], self::ids($listed))));
+        self::assertSame([$made->id()], self::ids($coupons->search('zzctmade', 1, 10)[0]));
+        self::assertSame(['Loyalty', null], [$coupons->find($made->id())?->madeBy(), $coupons->find($own->id())?->madeBy()]);
+    }
+
     public function testTheAutomaticAndAdvertisedOnesComeOldestFirstWhileSwitchedOn(): void
     {
         $coupons = $this->coupons();

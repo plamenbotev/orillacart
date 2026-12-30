@@ -48,6 +48,8 @@ final readonly class DoctrineCouponRepository implements CouponRepository
             ->where('c.automatic = :automatic')->setParameter('automatic', $automatic);
         if ($search !== null && trim($search) !== '') {
             $builder->andWhere('c.code LIKE :search OR c.description LIKE :search')->setParameter('search', '%' . addcslashes(trim($search), '%_\\') . '%');
+        } else {
+            $builder->andWhere('c.madeBy IS NULL');
         }
         $count = (clone $builder)->select('COUNT(c.id)')->getQuery()->getSingleScalarResult();
         /** @var list<Coupon> $coupons */

@@ -59,6 +59,7 @@ final class Language
      * 18: the event newsletter_changed, and `needs: { newsletter: read }` with shop.newsletter.is_subscribed and find.
      * 19: in_language(), and the language of shop.email.send.
      * 20: `needs: { customers: group }` with shop.customers.join and leave, and shop.customers.groups.
+     * 21: `needs: { coupons: make }` with shop.coupons.create and withdraw.
      */
-    public const int VERSION = 20;
+    public const int VERSION = 21;
 }

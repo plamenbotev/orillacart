@@ -18,7 +18,8 @@ interface CouponRepository
     public function findByCodes(array $codes, bool $lock = false): array;
 
     /**
-     * @return array{list<Coupon>, int} the page, newest first, and how many match
+     * @return array{list<Coupon>, int} the page, newest first, and how many match; those add-ons made,
+     *                                  perhaps one to each customer, only where a search finds them
      */
     public function search(?string $search, int $page, int $perPage, bool $automatic = false): array;
 
