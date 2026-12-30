@@ -36,4 +36,15 @@ final readonly class LegalSettings
             throw new RuleViolation('Choose the page of the terms of sale for checkout to ask for them to be accepted.', 'orillacart_terms_page_missing');
         }
     }
+
+    public function page(LegalPart $part): ?int
+    {
+        return match ($part) {
+            LegalPart::Terms => $this->terms,
+            LegalPart::Withdrawal => $this->withdrawal,
+            LegalPart::WithdrawalForm => $this->withdrawalForm,
+            LegalPart::Delivery => $this->delivery,
+            LegalPart::LegalNotice => $this->legalNotice,
+        };
+    }
 }

@@ -86,8 +86,8 @@ final readonly class CheckoutView
         public string $storeCredit = '0',
         public bool $usingStoreCredit = false,
         /**
-         * The import scheme the goods come under ("ioss"), when one does; with importCharges, the customer pays the
-         * tax and duties at the border instead of here.
+         * The import scheme the goods come under ("ioss"), when one does; and with importCharges, under a scheme or
+         * none, they cross a customs border where the customer may have to pay the tax and duties.
          */
         public ?string $importScheme = null,
         public bool $importCharges = false,

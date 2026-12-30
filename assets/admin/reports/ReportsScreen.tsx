@@ -1140,7 +1140,7 @@ const TAX_LEVELS: Record< TaxRow[ 'level' ], string > = {
 
 /**
  * The tax of the period's paid sales by jurisdiction and rate, for filing returns: taxable and exempt sales,
- * the tax, and what refunds gave back.
+ * and the tax, all after refunds; and what refunds took off.
  * @param props
  * @param props.report
  */
@@ -1162,6 +1162,7 @@ function TaxesTab( { report }: { report: RankingReport< TaxRow > } ) {
 						__( 'Taxable sales', 'orillacart' ),
 						__( 'Exempt sales', 'orillacart' ),
 						__( 'Tax', 'orillacart' ),
+						__( 'Refunded sales', 'orillacart' ),
 						__( 'Refunded tax', 'orillacart' ),
 					] }
 					rows={ report.rows.map( ( row ) => ( {
@@ -1183,10 +1184,17 @@ function TaxesTab( { report }: { report: RankingReport< TaxRow > } ) {
 							money( row.taxable, currency ),
 							money( row.exempt, currency ),
 							money( row.tax, currency ),
-							money( row.refunded, currency ),
+							money( row.refunded_taxable, currency ),
+							money( row.refunded_tax, currency ),
 						],
 					} ) ) }
 				/>
+				<p>
+					{ __(
+						'Sales and tax are after refunds. A refund counts on the day it was made, so one of an order from an earlier period lowers this one.',
+						'orillacart'
+					) }
+				</p>
 			</CardBody>
 		</Card>
 	);
@@ -1633,6 +1641,7 @@ function exportCsv( tab: Tab, report: Reports[ Tab ] ): void {
 						'taxable_sales',
 						'exempt_sales',
 						'tax',
+						'refunded_sales',
 						'refunded_tax',
 					],
 					taxes.rows.map( ( row ) => [
@@ -1646,7 +1655,8 @@ function exportCsv( tab: Tab, report: Reports[ Tab ] ): void {
 						row.taxable,
 						row.exempt,
 						row.tax,
-						row.refunded,
+						row.refunded_taxable,
+						row.refunded_tax,
 					] )
 				)
 			);

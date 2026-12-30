@@ -113,7 +113,8 @@ giving a reason.
 
 Goods sent to EU consumers from outside are taxed on import. Registered for the **Import One-Stop-Shop
 (IOSS)**, you charge the customer's VAT at checkout on consignments up to the scheme's limit, and they pay
-nothing at the door. Enter your number under **Settings › Tax › Import schemes for low-value goods**.
+no VAT at the door. Enter your number under **Settings › Tax › Import schemes for low-value goods**. Give it only to
+the carrier, for customs: the order's page shows it, and the customer's invoice leaves it out.
 
 ## Check it works
 

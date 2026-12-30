@@ -233,6 +233,10 @@ class Order
     #[ORM\Column(length: 20, nullable: true)]
     private ?string $importNumber = null;
 
+    /** Its goods cross a customs border and no scheme took the tax: import VAT and duties may be due on delivery. */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $importCharges = false;
+
     /**
      * Priced in another currency than the shop's: the shop's then, and how many units of the order's currency one
      * of it made, so its invoices can show the VAT in the shop's currency too.
@@ -331,6 +335,7 @@ class Order
         $this->taxProvider = $draft->taxProvider === null ? null : mb_substr($draft->taxProvider, 0, 40);
         $this->importScheme = $draft->importScheme === null ? null : mb_substr($draft->importScheme, 0, 10);
         $this->importNumber = $draft->importScheme === null || $draft->importNumber === null ? null : mb_substr($draft->importNumber, 0, 20);
+        $this->importCharges = $draft->importCharges;
         $reference = $draft->buyerReference === null ? '' : trim((string) preg_replace('/[\x00-\x1F<>]/u', '', $draft->buyerReference));
         $this->buyerReference = $reference === '' ? null : mb_substr($reference, 0, 100);
         if ($draft->shopCurrency !== null && $draft->exchangeRate !== null && $draft->shopCurrency !== $draft->currency) {
@@ -646,6 +651,11 @@ class Order
     public function importNumber(): ?string
     {
         return $this->importNumber;
+    }
+
+    public function importCharges(): bool
+    {
+        return $this->importCharges;
     }
 
     public function taxProvider(): ?string
@@ -1253,6 +1263,7 @@ class Order
         // The import scheme its goods come under now, as a new order keeps it.
         $this->importScheme = $priced->importScheme === null ? null : mb_substr($priced->importScheme, 0, 10);
         $this->importNumber = $priced->importScheme === null || $priced->importNumber === null ? null : mb_substr($priced->importNumber, 0, 20);
+        $this->importCharges = $priced->importCharges;
         if ($taxProvider !== $this->taxProvider) {
             // Another service, or none: what the one before recorded is not this order's any more.
             $this->taxReference = null;

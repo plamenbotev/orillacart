@@ -64,9 +64,15 @@ Registrations kept in Shop → Tax: the EU's IOSS, the UK, Norway's VOEC, Austra
 shop's number there and its limit (the goods' value before shipping and tax, per order or per item, in the shop's
 currency, prefilled when the shop's currency is the scheme's):
 - under the limit, the destination's rates are charged at checkout (as the shop has them), and invoices show the
-  number;
+  number, all but the EU's: an IOSS number in a customer's hands can be used for others' parcels, so the invoice says
+  only that the VAT was collected, and the order's page shows the number to the staff;
 - over it, or without a registration for a country that has one of these schemes, no tax is charged and checkout
   says import taxes and duties may be due on delivery.
+
+Whether import VAT and duties may be due is a question of its own, asked with or without a scheme
+(`CustomsBorder`, PLAN 1535): the goods leave one customs territory for another, the EU with Northern Ireland being
+one. The order keeps the answer (`import_charges`), so its receipt, email and invoice say it whatever the settings
+become. The readiness check names countries whose tax the shop charges on such goods with no scheme listed.
 
 ### 123 · Tax numbers outside the EU
 Checkout's VAT number field becomes a tax number field that business customers can fill in for any country.

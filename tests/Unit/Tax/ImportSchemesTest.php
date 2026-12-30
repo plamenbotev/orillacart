@@ -72,7 +72,8 @@ final class ImportSchemesTest extends TestCase
         $order = $this->shop->orders->order($placed->number);
         self::assertSame(['ioss', 'IM2760000001'], [$order->importScheme, $order->importNumber]);
         $html = $this->shop->templates->render('invoices/document.html.twig', ['document' => ['invoice' => ['number' => 'INV-1', 'kind' => 'invoice', 'amount' => $order->total, 'currency' => $order->currency, 'issued_at' => $order->placedAt], 'seller' => ['legal_name' => 'Shop', 'address' => '', 'vat_number' => '', 'company_number' => '', 'bank_details' => '', 'footer' => ''], 'order' => $order, 'lines' => [], 'taxes' => [], 'corrects' => null, 'decimals' => 2]]);
-        self::assertStringContainsString('IOSS number: IM2760000001', $html);
+        self::assertStringNotContainsString('IM2760000001', $html, 'the customer could send parcels under it (PLAN 1528)');
+        self::assertStringContainsString('under the EU Import One-Stop-Shop (IOSS): none is due on delivery.', $html);
     }
 
     public function testGoodsOverTheLimitGoAsExportsTheCustomerPayingAtTheBorder(): void
@@ -84,6 +85,28 @@ final class ImportSchemesTest extends TestCase
         $summary = $this->summary('DE');
         self::assertSame(['ioss', true], [$summary->importScheme, $summary->importCharges]);
         self::assertStringContainsString('import VAT and duties may be due on delivery', $this->shop->templates->render('storefront/_checkout_place_order.html.twig', ['summary' => $summary, 'address_known' => true]));
+    }
+
+    /** PLAN 1535: only a shop that listed a scheme for the destination said so. */
+    public function testGoodsAcrossACustomsBorderSayWhatMayBeDueWithNoSchemeListed(): void
+    {
+        $notice = 'mport VAT and duties may be due on delivery';
+        self::assertSame([null, true], [$this->summary('DE')->importScheme, $this->summary('DE')->importCharges], 'from the US to Germany');
+        self::assertFalse($this->summary('US')->importCharges, 'at home');
+        self::assertStringContainsString($notice, $this->shop->templates->render('storefront/_checkout_place_order.html.twig', ['summary' => $this->summary('DE'), 'address_known' => true]));
+
+        $placed = $this->shop->placement->placeOrder($this->owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Unter den Linden', 'Berlin', '10117', 'DE', '+49 30 000000'), shippingOption: $this->summary('DE')->shippingOption, payment: 'bank_transfer'));
+        $order = $this->shop->orders->order($placed->number);
+        self::assertTrue($order->importCharges, 'the order keeps it, whatever the settings say later');
+        self::assertStringContainsString($notice, $this->shop->templates->render('storefront/_order_facts.html.twig', ['order' => $order, 'receipt' => true, 'placed' => false]));
+
+        $this->shop->settings->save(new StoreSettings(new Currency('EUR'), 2, WeightUnit::Kilogram, DimensionUnit::Centimetre, 'BG'));
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10))->newToken);
+        $charges = fn(string $country, ?string $postcode = null): bool => $this->shop->checkoutSummary->summary($owner, new CheckoutDetails($country, shippingPostcode: $postcode))->importCharges;
+        self::assertSame([true, false, true, false], [$charges('US'), $charges('DE'), $charges('GB', 'SW1A 1AA'), $charges('GB', 'BT1 1AA')], 'an export, the EU, Great Britain, Northern Ireland');
+
+        $download = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(11))->newToken);
+        self::assertFalse($this->shop->checkoutSummary->summary($download, new CheckoutDetails('US'))->importCharges, 'nothing is sent');
     }
 
     public function testAFeeGoesAsTheGoodsDoUnderAScheme(): void

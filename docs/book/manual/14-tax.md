@@ -127,11 +127,21 @@ when; the registering is yours.
 ## Selling into the EU, the UK and others from outside
 
 **Import schemes for low-value goods.** Registered under a scheme such as the EU's Import One-Stop-Shop
-(IOSS), you charge the destination's VAT or GST at checkout on orders up to the scheme's limit, and your
-number goes on the invoice. Without a number, or over the limit, no tax is charged and the goods travel as
+(IOSS), you charge the destination's VAT or GST at checkout on orders up to the scheme's limit. Your
+number for the UK, Norway, Australia or New Zealand goes on the invoice. Your IOSS number does not: whoever has it
+could send parcels under it, and the tax office would count them as yours. The invoice says that the VAT was
+collected, and the order's page in the admin shows you the number to give to the carrier. Without a number, or over the limit, no tax is charged and the goods travel as
 an export, taxed at the border.
 
 Enter your number for each scheme you are registered under.
+
+**What the customer is told.** Whenever goods cross a customs border and no scheme took the tax, checkout says above
+the order button that import VAT and duties may be due on delivery, and so do the receipt, the email and the invoice.
+It does not matter whether you listed a scheme. Nothing is said inside the EU, from the EU to Northern Ireland, or
+for downloads.
+
+If you have a tax rate for a country across the border and no scheme listed for it, its customers may pay the tax
+twice: to you, and on delivery. The **Open** step of the setup (Chapter 1) names those countries.
 
 ## Checking your setup
 

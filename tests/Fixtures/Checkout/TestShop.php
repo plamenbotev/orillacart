@@ -324,6 +324,7 @@ use OrillaCart\Tests\Fixtures\Payment\InMemoryRefundRepository;
 use OrillaCart\Tests\Fixtures\Records\InMemoryObjectStore;
 use OrillaCart\Tests\Fixtures\Returns\InMemoryReturnRepository;
 use OrillaCart\Tests\Fixtures\Settings\ChosenCurrency;
+use OrillaCart\Tests\Fixtures\Settings\InMemoryLegalPageFaults;
 use OrillaCart\Tests\Fixtures\Settings\InMemoryLegalSettings;
 use OrillaCart\Tests\Fixtures\Settings\InMemoryOpening;
 use OrillaCart\Tests\Fixtures\Settings\InMemorySettingsRepository;
@@ -428,6 +429,7 @@ final class TestShop
     /** The member of staff looking at the reports: a full manager's rights over reports and customers. */
     public readonly FakeAuthorization $staff;
     public readonly InMemoryLegalSettings $legalRecords;
+    public readonly InMemoryLegalPageFaults $legalPageFaults;
     public readonly PaymentOutcomes $outcomes;
     public readonly InMemoryPriceRuleRepository $priceRuleRecords;
     public readonly InMemoryCustomerGroupRepository $customerGroupRecords;
@@ -753,7 +755,7 @@ final class TestShop
         $this->deliveryDays = new DeliveryDays($carrierRecords, $this->deliveryBookings = new InMemoryDeliveryBookings($this->transactions), new SofiaCalendar(), $this->clock);
         $this->addressChecks = new AddressChecks($extensions, $this->logger, $this->closedFailures);
         $this->shownPrices = new ShownPrices($taxes, $this->customers, $settings);
-        $this->legal = new LegalSettingsService($this->legalRecords = new InMemoryLegalSettings(pages: [1, 2, 3, 4]));
+        $this->legal = new LegalSettingsService($this->legalRecords = new InMemoryLegalSettings(pages: [1, 2, 3, 4]), $this->legalPageFaults = new InMemoryLegalPageFaults());
         $this->opening = new ShopOpening(new InMemoryOpening(), $this->visitor = new FakeAuthorization());
         $this->givenItems = new GivenItems($this->cartReads, $this->cartCodes, $this->pricing, $quotes, $this->currencies, $this->discounts);
         $this->emailConfirmations = new EmailConfirmations($this->signatures, $this->jobs->jobs, $this->clock, new InMemoryConfirmedEmails($this->clock));

@@ -223,6 +223,9 @@ export interface Order {
 	/** The business customer's VAT number, and whether it bought without VAT. */
 	vat_number: string | null;
 	reverse_charge: boolean;
+	/** The import scheme its goods came under ("ioss"), and the shop's number there when it charged the tax. */
+	import_scheme?: string | null;
+	import_number?: string | null;
 	/** The customer's details were erased, as a privacy request asked. */
 	anonymised: boolean;
 	/** Placed to try the shop out (design 62): never emailed, not counted. */

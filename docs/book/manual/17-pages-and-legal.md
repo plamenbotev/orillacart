@@ -21,6 +21,11 @@ checkout asks of the customer before an order.
 A draft can be chosen while it is being written. The **Open** step of the setup (Chapter 1) tells you which
 are still unpublished.
 
+Each part needs a page of its own. The settings refuse one the shop or the site uses for something else: the
+products, the cart, checkout, the account or the blog. The **Open** step also stops at a page that is still the
+sample page WordPress made, and at a **Withdraw from contract** page without that block on it. For any of these the
+setup's **Legal** step offers to make the right page; the page chosen before stays on the site.
+
 It also looks at the countries you sell to. A shop outside the EU that sells there is **advised** of what the law
 there asks: the right of withdrawal, the page to withdraw on, and an order button that says ordering means paying.
 This is advice and does not stop the shop, because the law counts for you when you turn to consumers there, not when

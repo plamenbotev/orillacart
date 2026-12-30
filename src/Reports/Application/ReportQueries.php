@@ -84,9 +84,9 @@ interface ReportQueries
 
     /**
      * The tax of the period's sales by jurisdiction and rate, as returns are filed: what it was charged on, what was
-     * sold exempt there, the tax, and what refunds gave back.
+     * sold exempt there and the tax, all after refunds; and what refunds took off the first and the last.
      *
-     * @return list<array{country: string, region: ?string, level: string, code: string, jurisdiction: string, percent: string, orders: int, taxable: string, exempt: string, tax: string, refunded: string}>
+     * @return list<array{country: string, region: ?string, level: string, code: string, jurisdiction: string, percent: string, orders: int, taxable: string, exempt: string, tax: string, refunded_taxable: string, refunded_tax: string}>
      */
     public function taxes(Period $period, string $currency): array;
 
