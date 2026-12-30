@@ -363,7 +363,7 @@ final readonly class ShopFunctions implements HostNamespace
                 $this->quota->take($c, HourlyQuota::COUPONS, 'coupons');
 
                 return $create($c, $coupon);
-            }, 1, 1, 'shop.coupons.create({ discount: percent|order_amount|item_amount|free_shipping, amount, prefix, description, ends_at, uses, min_subtotal, product_ids, category_ids, exclude_sale_items, combines, first_order_only }): makes a coupon and answers { id, code }; the shop makes the code, one nobody can guess, after the prefix; it is for one order unless uses says how many (null: any number). 500 an hour', 'coupons:make', HostFunction::QUERY, $create, writes: true),
+            }, 1, 1, 'shop.coupons.create({ discount: percent|order_amount|item_amount|free_shipping, amount, prefix, description, ends_at, uses, min_subtotal, product_ids, category_ids, exclude_sale_items, combines, first_order_only, group_ids }): makes a coupon and answers { id, code }; the shop makes the code, one nobody can guess, after the prefix; it is for one order unless uses says how many (null: any number). 500 an hour', 'coupons:make', HostFunction::QUERY, $create, writes: true),
             new HostFunction('shop.coupons.withdraw', $withdraw, 1, 1, 'shop.coupons.withdraw(id): takes back a coupon the extension made, whose code no longer works; false for none of its own', 'coupons:make', HostFunction::QUERY, $withdraw, writes: true),
         ];
     }

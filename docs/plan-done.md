@@ -2059,3 +2059,4 @@ sent from a frame stay put off (1290).
 | ✅ | 1511 | P2 | Add-ons put customers in and out of the shop's customer groups, and list the groups; today they only read which ones a customer is in. Scripts too (`shop.customers`), with a permission of its own, granted on purpose: a group's price rules follow |  |
 | ✅ | 1513 | P2 | Add-ons make coupons, such as a personal code for one use, inside their own transaction, and switch off those they made. Scripts too, with a permission of its own and a limit for each run, as a coupon is money |  |
 | ✅ | 1514 | P2 | Add-ons' emails can be laid out by the owner (they go in the reader's language since version 61 of the API): an add-on declares emails of its own, with their values, which the owner lays out in the block editor beside the shop's; scripts too, as a declaration |  |
+| ✅ | 1516 | P3 | A coupon can be kept for customer groups, for customers who are logged in: price rules know groups, coupons do not |  |

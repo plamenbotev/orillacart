@@ -1,4 +1,4 @@
-version 64
+version 65
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -723,12 +723,13 @@ OrillaCart\Extension\Marketing\NewCoupon::$discount: OrillaCart\Extension\Market
 OrillaCart\Extension\Marketing\NewCoupon::$endsAt: ?DateTimeImmutable readonly
 OrillaCart\Extension\Marketing\NewCoupon::$excludeSaleItems: bool readonly
 OrillaCart\Extension\Marketing\NewCoupon::$firstOrderOnly: bool readonly
+OrillaCart\Extension\Marketing\NewCoupon::$groupIds: array readonly
 OrillaCart\Extension\Marketing\NewCoupon::$madeBy: string readonly
 OrillaCart\Extension\Marketing\NewCoupon::$minSubtotal: ?string readonly
 OrillaCart\Extension\Marketing\NewCoupon::$prefix: string readonly
 OrillaCart\Extension\Marketing\NewCoupon::$productIds: array readonly
 OrillaCart\Extension\Marketing\NewCoupon::$uses: ?int readonly
-OrillaCart\Extension\Marketing\NewCoupon::__construct(string $madeBy, OrillaCart\Extension\Marketing\Discount $discount, string $amount = optional, string $prefix = optional, string $description = optional, ?DateTimeImmutable $endsAt = optional, ?int $uses = optional, ?string $minSubtotal = optional, array $productIds = optional, array $categoryIds = optional, bool $excludeSaleItems = optional, bool $combines = optional, bool $firstOrderOnly = optional): mixed
+OrillaCart\Extension\Marketing\NewCoupon::__construct(string $madeBy, OrillaCart\Extension\Marketing\Discount $discount, string $amount = optional, string $prefix = optional, string $description = optional, ?DateTimeImmutable $endsAt = optional, ?int $uses = optional, ?string $minSubtotal = optional, array $productIds = optional, array $categoryIds = optional, bool $excludeSaleItems = optional, bool $combines = optional, bool $firstOrderOnly = optional, array $groupIds = optional): mixed
 OrillaCart\Extension\Marketing\Newsletter is interface
 OrillaCart\Extension\Marketing\Newsletter::find(int $id): ?OrillaCart\Extension\Marketing\Subscription
 OrillaCart\Extension\Marketing\Newsletter::isSubscribed(string $email): bool

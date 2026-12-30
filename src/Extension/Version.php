@@ -141,6 +141,7 @@ final class Version
      * 63: coupons an add-on makes and takes back (Registry::coupons, Marketing\Coupons).
      * 64: emails of an add-on's own that the owner lays out beside the shop's (Registry::ownEmail, Notifications\OwnEmail,
      *     Notifications\Emails::sendOwn).
+     * 65: a coupon for customer groups only (Marketing\NewCoupon::$groupIds).
      */
-    public const int CURRENT = 64;
+    public const int CURRENT = 65;
 }

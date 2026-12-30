@@ -114,9 +114,9 @@ final class OrderMailQuotaTest extends TestCase
     {
         $context = $this->context(['coupons:make']);
 
-        self::assertSame(['id' => 5, 'code' => 'THANKS-X'], $context->call('shop.coupons.create', [['discount' => 'percent', 'amount' => 10, 'prefix' => 'THANKS', 'uses' => null, 'product_ids' => [3]]]));
+        self::assertSame(['id' => 5, 'code' => 'THANKS-X'], $context->call('shop.coupons.create', [['discount' => 'percent', 'amount' => 10, 'prefix' => 'THANKS', 'uses' => null, 'product_ids' => [3], 'group_ids' => [4]]]));
         self::assertTrue($context->call('shop.coupons.withdraw', [5]));
-        self::assertEquals([new NewCoupon('extension:placer', Discount::Percent, '10', 'THANKS', uses: null, productIds: [3])], $this->coupons);
+        self::assertEquals([new NewCoupon('extension:placer', Discount::Percent, '10', 'THANKS', uses: null, productIds: [3], groupIds: [4])], $this->coupons);
         self::assertSame(['extension:placer|5'], $this->withdrawn);
         self::assertSame([HourlyQuota::COUPONS], $this->hits);
         foreach ([[['discount' => 'buy_get'], 'discount is one of'], [['discount' => 'percent', 'code' => 'FREE'], 'code'], [['discount' => 'percent', 'combines' => 'no'], 'true or false']] as [$coupon, $says]) {

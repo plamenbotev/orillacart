@@ -42,6 +42,8 @@ export interface CouponFields {
 	usage_limit: number | null;
 	per_customer_limit: number | null;
 	first_order_only: boolean;
+	/** The customer groups it is kept for; none: everyone. */
+	group_ids: number[];
 	/** No code to enter: it applies wherever it holds. */
 	automatic?: boolean;
 	/** Buy X, get Y: how many to buy and how many it gives, each time; a free gift: how many of it. */
@@ -101,6 +103,7 @@ export const NEW_COUPON: CouponFields = {
 	usage_limit: null,
 	per_customer_limit: null,
 	first_order_only: false,
+	group_ids: [],
 	buy_quantity: 0,
 	get_quantity: 0,
 	get_product_ids: [],

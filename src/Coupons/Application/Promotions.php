@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Coupons\Application;
 
+use OrillaCart\Catalog\Application\ShopperGroups;
 use OrillaCart\Coupons\Application\Dto\AppliedCoupon;
 use OrillaCart\Coupons\Application\Dto\AppliedDiscounts;
 use OrillaCart\Coupons\Application\Dto\DiscountItem;
@@ -36,6 +37,7 @@ final readonly class Promotions
         private OrderService $orders,
         private ContentTranslations $texts,
         private ClockInterface $clock,
+        private ShopperGroups $groups,
     ) {}
 
     /**
@@ -64,6 +66,7 @@ final readonly class Promotions
             $request->customerId,
             $request->email,
             $this->firstOrder($advertised, $known, $request->customerId, $request->email ?? '', $request->orderId),
+            groupIds: $this->groups->groupIdsOf($request->customerId),
         );
         $got = [];
         foreach ($applied->coupons as $coupon) {
@@ -121,7 +124,7 @@ final readonly class Promotions
         }
         $line = $item->line(1, Money::of($item->total), null);
         $known = $customerId !== null;
-        $basket = new Basket([$line], $currency, $rate, $country, $customerId, null, $this->firstOrder($advertised, $known, $customerId, ''));
+        $basket = new Basket([$line], $currency, $rate, $country, $customerId, null, $this->firstOrder($advertised, $known, $customerId, ''), groupIds: $this->groups->groupIdsOf($customerId));
         $words = $this->descriptions($advertised);
         $now = $this->clock->now();
         $views = [];

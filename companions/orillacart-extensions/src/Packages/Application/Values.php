@@ -552,7 +552,7 @@ final class Values
     }
 
     /** What a coupon map may give, for shop.coupons.create. */
-    private const array COUPON_KEYS = ['discount', 'amount', 'prefix', 'description', 'ends_at', 'uses', 'min_subtotal', 'product_ids', 'category_ids', 'exclude_sale_items', 'combines', 'first_order_only'];
+    private const array COUPON_KEYS = ['discount', 'amount', 'prefix', 'description', 'ends_at', 'uses', 'min_subtotal', 'product_ids', 'category_ids', 'exclude_sale_items', 'combines', 'first_order_only', 'group_ids'];
 
     /**
      * @param array<mixed> $map
@@ -578,6 +578,7 @@ final class Values
             Ops::flag($map['exclude_sale_items'] ?? false, 'exclude_sale_items'),
             Ops::flag($map['combines'] ?? false, 'combines'),
             Ops::flag($map['first_order_only'] ?? false, 'first_order_only'),
+            $ids('group_ids'),
         );
     }
 

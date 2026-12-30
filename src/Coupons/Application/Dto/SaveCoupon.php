@@ -102,6 +102,14 @@ final readonly class SaveCoupon
          */
         public ?bool $advertised = null,
         /**
+         * Only for customers in one of these groups, logged in; empty: everyone.
+         *
+         * @var list<int>
+         */
+        #[Assert\Count(max: 1000)]
+        #[Assert\All([new Assert\Type('int'), new Assert\Positive()])]
+        public array $groupIds = [],
+        /**
          * The description in the site's other languages, by field ("description") and locale; left out, the
          * translations stay as they are.
          *

@@ -225,6 +225,7 @@ final readonly class CouponService
             $command->overridesPriceRules,
             $command->freeShippingEveryRate,
             $command->addsItems,
+            $ids($command->groupIds),
         );
     }
 }

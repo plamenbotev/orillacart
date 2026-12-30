@@ -10,7 +10,6 @@ end of `docs/plan-done.md`, marked ✅, in the commit that does it.
 
 | | # | P | What |
 |---|---|---|---|
-| ⬜ | 1516 | P3 | A coupon can be kept for customer groups, for customers who are logged in: price rules know groups, coupons do not |
 | ⬜ | 217 | P3 | Later: a catalog shared by a network's language sites, one stock |
 | 📝 | 694 | P3 | Extensions add capabilities ([design 75](docs/designs/75-shoppers-agents.md)) |
 | ⬜ | 957 | P3 | Opengrep over the codebase: the user runs it (the permission classifier refused installing semgrep here); its findings become rows |

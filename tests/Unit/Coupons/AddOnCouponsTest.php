@@ -31,14 +31,15 @@ final class AddOnCouponsTest extends TestCase
     {
         $ends = new \DateTimeImmutable('2030-02-01 10:00:00 UTC');
         $made = $this->coupons->create(new NewCoupon('Loyalty', Discount::Percent, '10', 'thanks', 'For coming back', $ends, minSubtotal: '20'));
-        $other = $this->coupons->create(new NewCoupon('Loyalty', Discount::FreeShipping, uses: null));
+        $other = $this->coupons->create(new NewCoupon('Loyalty', Discount::FreeShipping, uses: null, groupIds: [4]));
 
         self::assertMatchesRegularExpression('/^THANKS-[A-HJ-NP-Z2-9]{10}\z/', $made->code);
         self::assertMatchesRegularExpression('/^[A-HJ-NP-Z2-9]{10}\z/', $other->code);
         $coupon = $this->shop->coupons->coupon($made->id);
         self::assertSame(['percent', 1, 'For coming back', 'Loyalty', false], [$coupon->kind, $coupon->usageLimit, $coupon->description, $coupon->madeBy, $coupon->advertised]);
         self::assertEquals($ends, new \DateTimeImmutable((string) $coupon->endsAt));
-        self::assertNull($this->shop->coupons->coupon($other->id)->usageLimit);
+        $forGroup = $this->shop->coupons->coupon($other->id);
+        self::assertSame([null, [4], []], [$forGroup->usageLimit, $forGroup->groupIds, $coupon->groupIds]);
     }
 
     public function testTheOwnersListLeavesThemOutAndASearchFindsThem(): void

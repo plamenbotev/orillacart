@@ -947,7 +947,8 @@ if ($registry->version() >= 6) {
 
 `$registry->coupons()->create(new NewCoupon('My add-on', Discount::Percent, '10', prefix: 'THANKS'))` makes a code for
 one order (version 63) and gives its id and code, `THANKS-7KQ2M9XDFR`: the shop makes what follows the prefix, so nobody
-guesses another customer's. `NewCoupon` says when it ends, how many orders may use it, and what it holds for. Made
+guesses another customer's. `NewCoupon` says when it ends, how many orders may use it, what it holds for, and
+(version 65) which customer groups it is kept for, whose customers log in to use it. Made
 inside your transaction it is kept or undone with your own rows. `withdraw($madeBy, $id)` deletes one you made; orders
 that used it keep their discount. The owner's list of coupons leaves out what add-ons made, as there may be one for each
 customer: a search finds them. Name nobody in the description, which an erasure does not reach.

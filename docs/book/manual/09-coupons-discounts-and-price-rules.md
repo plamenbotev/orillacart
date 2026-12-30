@@ -40,6 +40,10 @@ items on sale** keeps it off prices that are already lowered.
 **When it holds.** **Starts** and **Ends**; the **smallest order (before tax)** and the **largest**; how many
 **items it applies to, at least**; and **only for orders shipped to** certain countries.
 
+**Only for these customer groups** keeps it for the customers of the groups you name, who log in to use it: a guest is
+in no group, whatever email they type. An order placed with it keeps its discount when the customer leaves the group
+later. When you delete the group, nobody can use the coupon until you change it.
+
 **Limits**
 
 - **Uses in all** and **Uses per customer**, counted by account, or by email for guests.
@@ -111,6 +115,7 @@ And three guards:
 | 10 % for newsletter readers this month | A coupon: percentage, start and end dates, one use per customer |
 | A welcome offer | A coupon: **First orders only** |
 | Free shipping over 50 | An automatic discount: free shipping, smallest order 50, **Show to shoppers** |
+| A thank-you for your regulars | A customer group, and a coupon or an automatic discount **only for** that group |
 | Third one free | An automatic discount: **Buy X, get Y** |
 | A sample with every order over 80 | An automatic discount: **Free gift**, smallest order 80 |
 | Trade prices | A customer group, and a price rule for it with discounts on top switched off |

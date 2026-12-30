@@ -8,7 +8,7 @@ use OrillaCart\Catalog\Application\ShopperGroups;
 use OrillaCart\Customers\Domain\CustomerGroupRepository;
 
 /**
- * The catalog's prices ask Customers which groups a shopper is in.
+ * The catalog's prices and the coupons ask Customers which groups a shopper is in.
  */
 final readonly class GroupsOfShoppers implements ShopperGroups
 {

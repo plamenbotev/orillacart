@@ -26,6 +26,7 @@ final readonly class CouponTerms
      *                                          them: the matching items, the cheapest first
      * @param list<int>    $getCategoryIds
      * @param int|null     $giftProductId       a free gift: the product given, without variations or options
+     * @param list<int>    $groupIds            only for customers in one of these groups, logged in; none: everyone
      */
     public function __construct(
         public string $code,
@@ -64,5 +65,6 @@ final readonly class CouponTerms
          * shopper may remove; otherwise the shopper adds them.
          */
         public bool $addsItems = true,
+        public array $groupIds = [],
     ) {}
 }

@@ -48,6 +48,9 @@ describe( 'CouponsScreen', () => {
 			) {
 				return Promise.resolve( [] );
 			}
+			if ( request.path === '/orillacart/v1/customer-groups' ) {
+				return Promise.resolve( [ { id: 7, name: 'Trade' } ] );
+			}
 			if ( request.method === 'POST' ) {
 				return Promise.resolve( {
 					...spring,
@@ -71,6 +74,10 @@ describe( 'CouponsScreen', () => {
 		);
 		await fill( user, screen.getByLabelText( 'Code' ), 'welcome' );
 		await user.click( screen.getByLabelText( 'First orders only' ) );
+		await user.type(
+			screen.getByLabelText( 'Only for these customer groups' ),
+			'Trade{Enter}'
+		);
 		await user.click(
 			screen.getByRole( 'button', { name: 'Save the coupon' } )
 		);
@@ -87,6 +94,7 @@ describe( 'CouponsScreen', () => {
 			kind: 'percent',
 			amount: '10',
 			first_order_only: true,
+			group_ids: [ 7 ],
 		} );
 	} );
 

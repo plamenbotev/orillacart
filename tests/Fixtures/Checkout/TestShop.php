@@ -725,9 +725,9 @@ final class TestShop
         $this->events->addListener(OrderAnonymised::class, new ForgetErasedRedemptions($this->redemptions)->anonymised(...));
         $this->coupons = new CouponService($this->couponRecords, $this->productTranslations, $this->contentTranslations, $this->transactions, $this->translationPackages, $this->content, new SofiaCalendar());
         $this->packageSources->append(new CouponPackages($this->couponRecords));
-        $this->discounts = new Discounts($this->couponRecords, $this->redemptions, $this->orders, $this->clock, $this->contentTranslations);
+        $this->discounts = new Discounts($this->couponRecords, $this->redemptions, $this->orders, $this->clock, $this->contentTranslations, new GroupsOfShoppers($this->customerGroupRecords));
         $givenBack->append(new CouponsOfClosedOrders($this->couponRecords, $this->redemptions, $this->orders, $this->discounts));
-        $this->promotions = new Promotions($this->couponRecords, $this->redemptions, $this->orders, $this->contentTranslations, $this->clock);
+        $this->promotions = new Promotions($this->couponRecords, $this->redemptions, $this->orders, $this->contentTranslations, $this->clock, new GroupsOfShoppers($this->customerGroupRecords));
         $releasing = new ReleaseCouponUses($this->discounts);
         $this->events->addListener(OrderStatusChanged::class, $releasing->statusChanged(...));
         $this->events->addListener(OrderDeleted::class, $releasing->deleted(...));

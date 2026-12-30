@@ -63,6 +63,8 @@ final readonly class CouponView
         public array $missingProductIds = [],
         /** The add-on that made it; null for the shop's own. */
         public ?string $madeBy = null,
+        /** @var list<int> the customer groups it is kept for; none: everyone */
+        public array $groupIds = [],
     ) {}
 
     /**
@@ -111,6 +113,7 @@ final readonly class CouponView
             $terms->addsItems,
             $missingProductIds,
             $coupon->madeBy(),
+            $terms->groupIds,
         );
     }
 }

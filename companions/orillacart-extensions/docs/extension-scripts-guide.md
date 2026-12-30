@@ -2005,7 +2005,7 @@ purpose, as prices follow. In a test no one is moved.
 rest of it, so nobody guesses another customer's. `discount` is `percent`, `order_amount`, `item_amount` (off each item)
 or `free_shipping`, which takes no `amount`. `uses` says how many orders may use it (1 when left out, `null` for any
 number), `min_subtotal`, `product_ids`, `category_ids`, `exclude_sale_items`, `combines` and `first_order_only` when it
-holds, and `description` is what the shopper reads beside it: name nobody there. `shop.coupons.withdraw(id)` takes back
+holds, `group_ids` which customer groups it is kept for (their customers log in to use it), and `description` is what the shopper reads beside it: name nobody there. `shop.coupons.withdraw(id)` takes back
 one the extension made; orders that used it keep their discount. The owner finds the codes by a search of the
 coupons. It needs `coupons: make`, granted on purpose, as a code is money, and is held to 500 an hour.
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Coupons\Application;
 
+use OrillaCart\Catalog\Application\ShopperGroups;
 use OrillaCart\Coupons\Application\Dto\AppliedCoupon;
 use OrillaCart\Coupons\Application\Dto\AppliedDiscounts;
 use OrillaCart\Coupons\Application\Dto\DiscountItem;
@@ -42,6 +43,7 @@ final readonly class Discounts
         private OrderService $orders,
         private ClockInterface $clock,
         private ContentTranslations $texts,
+        private ShopperGroups $groups,
     ) {}
 
     /** The code of the coupon a text names, or null where no coupon has it. An automatic discount has no code to enter. */
@@ -71,6 +73,7 @@ final readonly class Discounts
         $words = $this->texts->translated(CouponTranslations::TYPE, array_map(static fn(Coupon $coupon): int => $coupon->id(), [...$automatic, ...array_values($found)]), 'description');
         $email = $request->email ?? '';
         $firstOrder = null;
+        $groupIds = null;
         // An order priced again gives its own uses back when it is (release()): they do not count against it, so
         // it prices the same before its transaction as in it.
         $ownUses = [];
@@ -136,11 +139,12 @@ final readonly class Discounts
                 continue;
             }
             if ($silent && !$known && $coupon->dependsOnWho()) {
-                // A first-order or once-each discount waits for the email: shown before it, the order could cost
+                // A first-order, once-each or group discount waits to know who: shown before it, the order could cost
                 // more than the summary said once a returning customer gives theirs. Given at placing, it costs less.
                 continue;
             }
             $firstOrder ??= !$known || !$this->orders->hasOrdered($request->customerId, $email, $request->orderId);
+            $groupIds ??= $this->groups->groupIdsOf($request->customerId);
             $own = $coupon->code();
             $picks = \in_array($coupon->kind(), [CouponKind::BuyGet, CouponKind::FreeGift], true);
             $givenBy = static fn(DiscountItem $item): ?string => $picks && $item->own && $item->givenBy !== null && $item->givenBy !== $own && !isset($seen[$item->givenBy]) ? null : $item->givenBy;
@@ -155,6 +159,7 @@ final readonly class Discounts
                 $request->email,
                 $firstOrder,
                 $subtotal,
+                $groupIds,
             );
             $refusal = $coupon->refusal($basket, $now, $known ? $this->redemptions->countByCustomer($coupon->id(), $request->customerId, $email) : 0, $ownUses[$coupon->id()] ?? 0);
             if ($refusal !== null) {
@@ -214,7 +219,7 @@ final readonly class Discounts
     }
 
     /**
-     * The automatic discounts that hold whoever orders: not those for first orders or once per customer.
+     * The automatic discounts that hold whoever orders: not those for first orders, once per customer or for customer groups.
      *
      * @return list<string> their codes
      */
@@ -310,9 +315,11 @@ final readonly class Discounts
             $coupon = $locked[$applied->code] ?? throw new CouponRuleViolation('The code %s is no longer valid.', 'orillacart_coupon_refused', values: [$applied->code]);
             $refusal = $this->usedUp($coupon) ? Coupon::USED_BY_CUSTOMER : $this->customerRefusal($coupon, $customerId, $email, !$ordered);
             if ($refusal !== null) {
-                throw $refusal === Coupon::NOT_FIRST_ORDER
-                    ? new CouponRuleViolation('The code %s is for a first order only. Remove it and try again.', 'orillacart_coupon_used_up', values: [$coupon->code()])
-                    : new CouponRuleViolation('The code %s was just used up. Remove it and try again.', 'orillacart_coupon_used_up', values: [$coupon->code()]);
+                throw match ($refusal) {
+                    Coupon::NOT_FIRST_ORDER => new CouponRuleViolation('The code %s is for a first order only. Remove it and try again.', 'orillacart_coupon_used_up', values: [$coupon->code()]),
+                    Coupon::NOT_IN_GROUP => new CouponRuleViolation('The code %s is for certain customers only. Remove it and try again.', 'orillacart_coupon_refused', values: [$coupon->code()]),
+                    Coupon::USED_BY_CUSTOMER => new CouponRuleViolation('The code %s was just used up. Remove it and try again.', 'orillacart_coupon_used_up', values: [$coupon->code()]),
+                };
             }
             $coupon->use();
             $this->coupons->save($coupon);
@@ -349,7 +356,7 @@ final readonly class Discounts
                 if ($this->usedUp($coupon) || $this->customerRefusal($coupon, $order->customerId, $order->email, $firstOrder) === Coupon::USED_BY_CUSTOMER) {
                     throw new CouponRuleViolation('The code %s was used up since this order failed, so it cannot be paid now. Order again from the shop.', 'orillacart_coupon_used_up', values: [$coupon->code()]);
                 }
-                $basket = new Basket([], $order->currency, $order->exchangeRate ?? '1', null, $order->customerId, $order->email, $firstOrder);
+                $basket = new Basket([], $order->currency, $order->exchangeRate ?? '1', null, $order->customerId, $order->email, $firstOrder, groupIds: $this->groups->groupIdsOf($order->customerId));
                 $refusal = $coupon->unavailable($basket, $this->clock->now(), $this->redemptions->countByCustomer($coupon->id(), $order->customerId, $order->email, true));
                 if ($refusal !== null) {
                     throw new CouponRuleViolation('The code %1$s no longer holds for this order: %2$s Order again from the shop.', 'orillacart_coupon_refused', values: [$coupon->code(), $refusal]);
@@ -372,12 +379,14 @@ final readonly class Discounts
     /**
      * Why the coupon does not hold for this customer (Coupon::customerRefusal()), their uses counted as they stand
      * now; null when it does.
+     *
+     * @return Coupon::USED_BY_CUSTOMER|Coupon::NOT_FIRST_ORDER|Coupon::NOT_IN_GROUP|null
      */
     public function customerRefusal(Coupon $coupon, ?int $customerId, string $email, bool $firstOrder): ?string
     {
         $uses = $coupon->terms()->perCustomerLimit === null ? 0 : $this->redemptions->countByCustomer($coupon->id(), $customerId, $email, true);
 
-        return $coupon->customerRefusal($uses, $firstOrder);
+        return $coupon->customerRefusal($uses, $firstOrder, $this->groups->groupIdsOf($customerId));
     }
 
     /**

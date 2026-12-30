@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Catalog\Application;
 
 /**
- * The customer groups a shopper is in, for their prices. Customers keeps the groups.
+ * The customer groups a shopper is in, for their prices and coupons. Customers keeps the groups.
  */
 interface ShopperGroups
 {

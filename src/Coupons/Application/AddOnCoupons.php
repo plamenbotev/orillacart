@@ -42,6 +42,7 @@ final readonly class AddOnCoupons implements Coupons
             combines: $coupon->combines,
             usageLimit: $coupon->uses,
             firstOrderOnly: $coupon->firstOrderOnly,
+            groupIds: $coupon->groupIds,
         );
         $this->checks->check($command);
         try {

@@ -17,9 +17,13 @@ use OrillaCart\Checkout\Application\Dto\PlaceOrder;
 use OrillaCart\Checkout\Domain\CheckoutRuleViolation;
 use OrillaCart\Coupons\Application\Discounts;
 use OrillaCart\Coupons\Application\Dto\AppliedCoupon;
+use OrillaCart\Coupons\Application\Dto\DiscountItem;
+use OrillaCart\Coupons\Application\Dto\DiscountRequest;
 use OrillaCart\Coupons\Application\Dto\SaveCoupon;
 use OrillaCart\Coupons\Domain\CouponRedemption;
 use OrillaCart\Coupons\Domain\CouponRuleViolation;
+use OrillaCart\Customers\Application\Dto\SaveCustomerGroup;
+use OrillaCart\Customers\Application\Dto\SetCustomerGroups;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Inventory\Application\Dto\SaveStockroom;
 use OrillaCart\Inventory\Application\Dto\SetStockLevel;
@@ -30,6 +34,7 @@ use OrillaCart\Payment\Application\Dto\MakeRefund;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Settings\Domain\StoreSettings;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Domain\Text;
 use OrillaCart\Shipping\Application\Dto\SaveCarrier;
 use OrillaCart\Shipping\Application\Dto\SavePickupLocation;
 use OrillaCart\Shipping\Application\Dto\SaveShippingRate;
@@ -257,6 +262,86 @@ final class CouponsAtCheckoutTest extends TestCase
         $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('MINE'));
         $this->expectExceptionMessage('You have already used this code.');
         $this->shop->placement->placeOrder($owner, $this->order());
+    }
+
+    public function testACodeForACustomerGroupIsForItsCustomersLoggedIn(): void
+    {
+        [$ada, $trade] = $this->adaInTrade();
+        $grace = $this->shop->accounts->add('grace@example.com', 'Grace');
+        $this->shop->coupons->create(new SaveCoupon('TRADE', 'percent', '10', groupIds: [$trade]));
+
+        self::assertSame(['TRADE' => 'This code is for certain customers only. Log in to use it if you are one of them.'], $this->refusedFor(null, 'TRADE', 'ada@example.com'), 'an email typed proves no group');
+        self::assertSame(['TRADE' => 'This code is for certain customers only.'], $this->refusedFor($grace, 'TRADE'));
+        self::assertSame([], $this->refusedFor($ada, 'TRADE'));
+
+        $this->shop->customerGroups->delete($trade);
+        self::assertSame(['TRADE'], array_keys($this->refusedFor($ada, 'TRADE')), 'a group deleted opens its coupon to nobody');
+    }
+
+    public function testAnAutomaticDiscountForACustomerGroupIsNotShownToOthers(): void
+    {
+        [$ada, $trade] = $this->adaInTrade();
+        $this->shop->coupons->create(new SaveCoupon('TRADE', 'percent', '10', 'For the trade', automatic: true, groupIds: [$trade]));
+
+        self::assertSame([], $this->shop->discounts->automaticForAnyone());
+        self::assertSame([[], []], [$this->appliedFor(null), $this->appliedFor(null, 'ada@example.com')]);
+        self::assertSame(['TRADE'], $this->appliedFor($ada));
+    }
+
+    public function testACustomerWhoLeftTheGroupKeepsTheDiscountOfAnOrderPaidLateButDoesNotPayAFailedOneAgain(): void
+    {
+        [$ada, $trade] = $this->adaInTrade();
+        $this->shop->coupons->create(new SaveCoupon('TRADE', 'percent', '10', groupIds: [$trade]));
+        $owner = new CartOwner($this->cart([10, 1])->token, $ada);
+        $this->shop->checkoutCodes->applyCoupon($owner, new CouponCode('TRADE'));
+        $placed = $this->shop->placement->placeOrder($owner, $this->order());
+        $this->shop->orderPayments->fail($placed->number, 'The payment failed.');
+        $this->shop->customerGroups->setGroupsOf($ada, new SetCustomerGroups([]));
+
+        try {
+            $this->shop->transactions->run(fn() => $this->shop->discounts->reclaim($placed->number));
+            self::fail('The code is no longer theirs to order with.');
+        } catch (CouponRuleViolation $e) {
+            self::assertStringContainsString('This code is for certain customers only.', $e->getMessage());
+        }
+        self::assertNull($this->shop->orderPayments->paidAfterClosing($placed->number, 'TX-LATE'), 'it was theirs when they ordered');
+    }
+
+    public function testAGroupLeftBeforeTheOrderIsSavedRefusesTheCode(): void
+    {
+        [$ada, $trade] = $this->adaInTrade();
+        $this->shop->coupons->create(new SaveCoupon('TRADE', 'percent', '10', groupIds: [$trade]));
+        $this->shop->customerGroups->setGroupsOf($ada, new SetCustomerGroups([]));
+
+        $this->expectExceptionMessage('The code TRADE is for certain customers only. Remove it and try again.');
+        $this->shop->transactions->run(fn() => $this->shop->discounts->redeem(999, [new AppliedCoupon('TRADE', '', '4', false, [0 => '4'])], $ada, 'ada@example.com'));
+    }
+
+    /** @return array{int, int} the customer and their group */
+    private function adaInTrade(): array
+    {
+        $trade = $this->shop->customerGroups->create(new SaveCustomerGroup('Trade'))->id;
+        $ada = $this->shop->accounts->add('ada@example.com', 'Ada');
+        $this->shop->customerGroups->setGroupsOf($ada, new SetCustomerGroups([$trade]));
+
+        return [$ada, $trade];
+    }
+
+    /** @return array<string, string> why each code does not hold */
+    private function refusedFor(?int $customer, string $code, ?string $email = null): array
+    {
+        return array_map(static fn(Text $why): string => (string) $why, $this->shop->discounts->apply([$code], $this->oneItemFor($customer, $email))->refused);
+    }
+
+    /** @return list<string> */
+    private function appliedFor(?int $customer, ?string $email = null): array
+    {
+        return array_map(static fn(AppliedCoupon $coupon): string => $coupon->code, $this->shop->discounts->apply([], $this->oneItemFor($customer, $email))->coupons);
+    }
+
+    private function oneItemFor(?int $customer, ?string $email): DiscountRequest
+    {
+        return new DiscountRequest([new DiscountItem(10, 1, '40')], 'EUR', customerId: $customer, email: $email);
     }
 
     /** Design 62: a test order makes no customer of anyone, so the first real order still counts as the first. */

@@ -48,7 +48,8 @@ final readonly class CouponsOfClosedOrders implements GivenBackOnClosing
             }
             $firstOrder ??= !$this->orders->hasOrdered($order->customerId, $order->email, $orderId, current: true);
             $refusal = $this->discounts->customerRefusal($coupon, $order->customerId, $order->email, $firstOrder);
-            if ($refusal !== null) {
+            // A group left since takes nothing back, as a coupon that ended since does not: it was theirs when they ordered.
+            if ($refusal !== null && $refusal !== Coupon::NOT_IN_GROUP) {
                 return $refusal === Coupon::NOT_FIRST_ORDER
                     ? \sprintf('the customer ordered since, and the code %s is for a first order only', $coupon->code())
                     : \sprintf('the customer used the code %s, once a customer, on another order since', $coupon->code());

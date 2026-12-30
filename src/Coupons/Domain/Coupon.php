@@ -35,6 +35,9 @@ class Coupon
     /** customerRefusal(): it is for a first order, and this is not the customer's first. */
     public const string NOT_FIRST_ORDER = 'not_first_order';
 
+    /** customerRefusal(): it is for customer groups, and the customer is in none of them, or not logged in. */
+    public const string NOT_IN_GROUP = 'not_in_group';
+
     /** Counted up by every save: a save of a copy changed meanwhile by someone else is refused (design 79). */
     #[ORM\Version]
     #[ORM\Column(type: 'integer', options: ['default' => 1])]
@@ -130,6 +133,10 @@ class Coupon
 
     #[ORM\Column]
     private bool $firstOrderOnly;
+
+    /** @var list<int> the customer groups it is kept for; none: everyone */
+    #[ORM\Column(type: 'json')]
+    private array $groupIds;
 
     /** Orders that use it, not cancelled or failed. */
     #[ORM\Column]
@@ -269,6 +276,7 @@ class Coupon
         $this->usageLimit = $terms->usageLimit;
         $this->perCustomerLimit = $terms->perCustomerLimit;
         $this->firstOrderOnly = $terms->firstOrderOnly;
+        $this->groupIds = self::ids($terms->groupIds);
         $buyGet = $terms->kind === CouponKind::BuyGet;
         $this->buyQuantity = $buyGet ? $terms->buyQuantity : 0;
         $this->getQuantity = $buyGet || $terms->kind === CouponKind::FreeGift ? $terms->getQuantity : 0;
@@ -340,6 +348,7 @@ class Coupon
             $this->overridesPriceRules,
             $this->freeShippingEveryRate,
             $this->addsItems,
+            $this->groupIds,
         );
     }
 
@@ -355,28 +364,31 @@ class Coupon
 
     /**
      * Why it does not hold for this customer, by who they are: they used it as often as each customer may
-     * (USED_BY_CUSTOMER), or it is for a first order and this is not theirs (NOT_FIRST_ORDER); null when it may. The one
+     * (USED_BY_CUSTOMER), it is for a first order and this is not theirs (NOT_FIRST_ORDER), or it is for customer groups
+     * and they are in none of them (NOT_IN_GROUP); null when it may. The one
      * owner of every rule about who the customer is: checkout (unavailable()), counting the uses as the order is saved,
      * paying a failed order again and opening a closed one paid late all ask it, each in its own words.
      *
      * @param int  $customerUses how often this customer used it on orders that stand
      * @param bool $firstOrder   whether the order is the customer's first
+     * @param list<int> $groupIds the customer groups they are in; none for a guest
      *
-     * @return self::USED_BY_CUSTOMER|self::NOT_FIRST_ORDER|null
+     * @return self::USED_BY_CUSTOMER|self::NOT_FIRST_ORDER|self::NOT_IN_GROUP|null
      */
-    public function customerRefusal(int $customerUses, bool $firstOrder): ?string
+    public function customerRefusal(int $customerUses, bool $firstOrder, array $groupIds): ?string
     {
         return match (true) {
             $this->perCustomerLimit !== null && $customerUses >= $this->perCustomerLimit => self::USED_BY_CUSTOMER,
             $this->firstOrderOnly && !$firstOrder => self::NOT_FIRST_ORDER,
+            $this->groupIds !== [] && array_intersect($this->groupIds, $groupIds) === [] => self::NOT_IN_GROUP,
             default => null,
         };
     }
 
-    /** Whether it holds only for some customers, by what they ordered or used before: it waits to know who. */
+    /** Whether it holds only for some customers, by their groups or what they ordered or used before: it waits to know who. */
     public function dependsOnWho(): bool
     {
-        return $this->firstOrderOnly || $this->perCustomerLimit !== null;
+        return $this->firstOrderOnly || $this->perCustomerLimit !== null || $this->groupIds !== [];
     }
 
     /**
@@ -392,7 +404,7 @@ class Coupon
 
     /**
      * Whether the shopper could still have it, whatever the cart holds: on, begun, not ended or used up, theirs to
-     * use (a first order, uses left) and for their country, when known. The promotion blocks show no other.
+     * use (a first order, uses left, their group) and for their country, when known. The promotion blocks show no other.
      *
      * @param int $customerUses how often this customer used it on orders that stand
      */
@@ -449,7 +461,11 @@ class Coupon
             $this->startsAt !== null && $now < $this->startsAt => new Text('This code is not valid yet.'),
             $this->endsAt !== null && $now >= $this->endsAt => new Text('This code has expired.'),
             $this->usageLimit !== null && $this->uses - $ownUses >= $this->usageLimit => new Text('This code has been used up.'),
-            ($customer = $this->customerRefusal(max(0, $customerUses - $ownUses), $basket->firstOrder)) !== null => $customer === self::USED_BY_CUSTOMER ? new Text('You have already used this code.') : new Text('This code is for a first order only.'),
+            ($customer = $this->customerRefusal(max(0, $customerUses - $ownUses), $basket->firstOrder, $basket->groupIds)) !== null => match ($customer) {
+                self::USED_BY_CUSTOMER => new Text('You have already used this code.'),
+                self::NOT_FIRST_ORDER => new Text('This code is for a first order only.'),
+                self::NOT_IN_GROUP => $basket->customerId === null ? new Text('This code is for certain customers only. Log in to use it if you are one of them.') : new Text('This code is for certain customers only.'),
+            },
             $this->countries !== [] && $basket->country !== null && !\in_array($basket->country, $this->countries, true) => new Text('This code is not valid for your country.'),
             default => null,
         };

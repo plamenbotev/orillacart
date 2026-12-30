@@ -942,6 +942,7 @@ The shop adds a coupon code, or an automatic discount that needs no code, with i
   - `free_shipping_every_rate` (bool): default false
   - `adds_items` (bool): default true
   - `advertised` (bool|null)
+  - `group_ids` (array): at most 1000 items; each more than 0
   - `translations` (array|null): stays when left out
 
 ### `GET /coupons/{id}`
@@ -988,6 +989,7 @@ Changes a coupon's code, amount and rules; placed orders keep the code and amoun
   - `free_shipping_every_rate` (bool): default false
   - `adds_items` (bool): default true
   - `advertised` (bool|null)
+  - `group_ids` (array): at most 1000 items; each more than 0
   - `translations` (array|null): stays when left out
 
 ### `DELETE /coupons/{id}`

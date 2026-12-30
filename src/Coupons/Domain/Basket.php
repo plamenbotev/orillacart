@@ -17,6 +17,7 @@ final readonly class Basket
      * @param bool             $firstOrder the customer never ordered before
      * @param Money|null       $itemsSubtotal what the items cost before any discount, for order size rules;
      *                                        the lines' totals when not given
+     * @param list<int>        $groupIds the customer groups they are in; none for a guest
      */
     public function __construct(
         public array $lines,
@@ -28,6 +29,7 @@ final readonly class Basket
         public ?string $email = null,
         public bool $firstOrder = true,
         public ?Money $itemsSubtotal = null,
+        public array $groupIds = [],
     ) {}
 
     /** An amount of the shop's, in the basket's currency. */

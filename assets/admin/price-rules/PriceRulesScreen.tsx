@@ -6,7 +6,6 @@ import {
 	CheckboxControl,
 	Flex,
 	FlexItem,
-	FormTokenField,
 	Notice,
 	SelectControl,
 	TextControl,
@@ -22,7 +21,12 @@ import {
 	discountLabel,
 } from '../discounts/CouponForm';
 import { errorMessage } from '../shared/api';
-import { CatalogScope, fetchTerms, type Named } from '../shared/CatalogTokens';
+import {
+	CatalogScope,
+	fetchTerms,
+	type Named,
+	TermTokens,
+} from '../shared/CatalogTokens';
 import { fromLocal, toLocal } from '../shared/dates';
 import { useConfirm } from '../shared/useConfirm';
 import { useLeaveGuard } from '../shared/useLeaveGuard';
@@ -653,36 +657,14 @@ function RuleForm( {
 					</Button>
 
 					<h3>{ __( 'Who gets it', 'orillacart' ) }</h3>
-					<FormTokenField
-						__next40pxDefaultSize
+					<TermTokens
 						label={ __(
 							'Customer groups (empty: everyone, guests too)',
 							'orillacart'
 						) }
-						value={ fields.group_ids.map(
-							( id ) =>
-								groups.find( ( group ) => group.id === id )
-									?.name ?? `#${ id }`
-						) }
-						suggestions={ groups.map( ( group ) => group.name ) }
-						__experimentalExpandOnFocus
-						onChange={ ( tokens ) =>
-							set(
-								'group_ids',
-								tokens
-									.map(
-										( token ) =>
-											groups.find(
-												( group ) =>
-													group.name ===
-													( typeof token === 'string'
-														? token
-														: token.value )
-											)?.id ?? 0
-									)
-									.filter( ( id ) => id > 0 )
-							)
-						}
+						terms={ groups }
+						ids={ fields.group_ids }
+						onChange={ ( ids ) => set( 'group_ids', ids ) }
 					/>
 					{ groups.length === 0 && (
 						<p>

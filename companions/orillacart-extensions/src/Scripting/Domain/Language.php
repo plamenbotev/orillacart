@@ -61,6 +61,7 @@ final class Language
      * 20: `needs: { customers: group }` with shop.customers.join and leave, and shop.customers.groups.
      * 21: `needs: { coupons: make }` with shop.coupons.create and withdraw.
      * 22: `email`, an email of the extension's own that the owner lays out, sent with shop.email.send_own.
+     * 23: `group_ids` of shop.coupons.create: a coupon for customer groups only.
      */
-    public const int VERSION = 22;
+    public const int VERSION = 23;
 }

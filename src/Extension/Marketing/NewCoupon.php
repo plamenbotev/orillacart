@@ -15,6 +15,7 @@ final readonly class NewCoupon
      * @param int|null  $uses        how many orders may use it; null for any number
      * @param list<int> $productIds  only to these products and categories; none of either: to everything
      * @param list<int> $categoryIds
+     * @param list<int> $groupIds    only for customers in one of these groups, logged in (API 65); none: everyone
      */
     public function __construct(
         public string $madeBy,
@@ -32,5 +33,6 @@ final readonly class NewCoupon
         /** Whether it may be used with other codes that allow it. */
         public bool $combines = false,
         public bool $firstOrderOnly = false,
+        public array $groupIds = [],
     ) {}
 }

@@ -32,6 +32,7 @@ import {
 	saveCoupon,
 } from '../coupons/api';
 import { termsKey } from '../shared/catalogChoices';
+import { customerKeys, fetchGroups } from '../customers/api';
 
 const NO_TERMS: Named[] = [];
 
@@ -175,6 +176,9 @@ export function CouponForm( {
 			() => fetchTerms( 'orillacart_brand' ),
 			{ onError }
 		).data ?? NO_TERMS;
+	const groups =
+		useServer( customerKeys.groups, fetchGroups, { onError } ).data ??
+		NO_TERMS;
 	const formId =
 		coupon === null
 			? 'orillacart-coupon-new'
@@ -670,6 +674,22 @@ export function CouponForm( {
 							) }
 							value={ fields.countries }
 							onChange={ ( codes ) => set( 'countries', codes ) }
+						/>
+					</Field>
+
+					<Field size="l">
+						<TermTokens
+							label={ __(
+								'Only for these customer groups',
+								'orillacart'
+							) }
+							help={ __(
+								'Empty for everyone, guests too. A customer in a group has to be logged in.',
+								'orillacart'
+							) }
+							terms={ groups }
+							ids={ fields.group_ids }
+							onChange={ ( ids ) => set( 'group_ids', ids ) }
 						/>
 					</Field>
 
