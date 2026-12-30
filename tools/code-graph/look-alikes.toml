@@ -175,3 +175,11 @@ functions = [
     "src/Customers/Infrastructure/Doctrine/DoctrineCustomerGroupRepository.php::memberCounts",
     "src/Ordering/Infrastructure/Doctrine/DoctrineOrderRepository.php::countByCustomers",
 ]
+
+[[meant]]
+why = "Each says how its own job ended, and which failure of its own is worth another try: a mailing list's, a reminder's, an order email's; they share only the outcomes a job may have"
+functions = [
+    "src/Newsletter/Application/SyncSubscriber.php::tell",
+    "src/Notifications/Application/SendCartReminder.php::remind",
+    "src/Notifications/Application/SendOrderEmails.php::send",
+]

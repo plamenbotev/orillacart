@@ -27,6 +27,8 @@ final class Parts
             Catalog\Products::class => 'products',
             Customer\Customers::class => 'customers',
             Notifications\Emails::class => 'emails',
+            Marketing\Newsletter::class => 'newsletter',
+            Marketing\Coupons::class => 'coupons',
             Order\CreatesOrders::class => 'orderCreation',
             Catalog\WritesProducts::class => 'productWriting',
             Catalog\AttributeSets::class => 'attributeSets',

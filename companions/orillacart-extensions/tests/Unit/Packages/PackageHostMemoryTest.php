@@ -71,7 +71,7 @@ use Symfony\Component\Clock\MockClock;
 final class PackageHostMemoryTest extends TestCase
 {
     private const string SCRIPT = <<<'OCS'
-        extension "big" { name: "Big", needs: { orders: [read, write, create], customers: [read, create], products: [read, write, publish], email: send, http: ["api.big.example"] } }
+        extension "big" { name: "Big", needs: { orders: [read, write, create], customers: [read, create, group], coupons: make, newsletter: read, products: [read, write, publish], email: send, http: ["api.big.example"] } }
         on person_erased nothing
         settings { token: text { label: "Token" } }
         object "ticket" { fields: { title: text, state: text, tags: list, data: map, count: number }, index: [state] }
@@ -122,7 +122,7 @@ final class PackageHostMemoryTest extends TestCase
     /** Runs in the child PHP. */
     public static function child(): void
     {
-        HostMemory::run(self::catalog(), self::cases(), new Grant('big', ['orders:read', 'orders:write', 'orders:create', 'customers:read', 'customers:create', 'products:read', 'products:write', 'products:publish', 'email:send', 'http'], ['api.big.example']));
+        HostMemory::run(self::catalog(), self::cases(), new Grant('big', ['orders:read', 'orders:write', 'orders:create', 'customers:read', 'customers:create', 'customers:group', 'coupons:make', 'newsletter:read', 'products:read', 'products:write', 'products:publish', 'email:send', 'http'], ['api.big.example']));
     }
 
     /** The extension's templates: one that prints a list, one that prints it many times over. */
@@ -144,7 +144,7 @@ final class PackageHostMemoryTest extends TestCase
         $kept = new ScriptStoreShop($packages, $clock);
         $kept->records->create('big', 'ticket', ['title' => 'One', 'state' => 'open']);
         $limiter = new CountingRateLimiter();
-        $limiter->limits = array_fill_keys(array_map(static fn(string $name): string => AddOnLimits::PREFIX . $name, [HourlyQuota::HTTP, HourlyQuota::JOBS, HourlyQuota::EMAILS, HourlyQuota::ORDERS]), 0);
+        $limiter->limits = array_fill_keys(array_map(static fn(string $name): string => AddOnLimits::PREFIX . $name, [HourlyQuota::HTTP, HourlyQuota::JOBS, HourlyQuota::EMAILS, HourlyQuota::ORDERS, HourlyQuota::COUPONS]), 0);
         $quota = new HourlyQuota(LimitsInMemory::with(ExtensionLimits::register(...), $limiter), self::createStub(WhoAsks::class));
         $shop = static fn(): never => throw new \LogicException(HostMemory::REACHED . 'the catalogue');
         $jobs = self::createStub(Jobs::class);
@@ -252,6 +252,13 @@ final class PackageHostMemoryTest extends TestCase
             'shop.products.find of a long id' => ['shop.products.find', static fn(int $size): array => [str_repeat('9', $size)]],
             'shop.customers.find of a long id' => ['shop.customers.find', static fn(int $size): array => [str_repeat('9', $size)]],
             'shop.customers.create of a long name' => ['shop.customers.create', static fn(int $size): array => [['email' => 'a@shop.example', 'first_name' => $a($size)]]],
+            'shop.customers.join of a long group' => ['shop.customers.join', static fn(int $size): array => [1, str_repeat('9', $size)]],
+            'shop.customers.leave of a long group' => ['shop.customers.leave', static fn(int $size): array => [1, str_repeat('9', $size)]],
+            'shop.newsletter.is_subscribed of a long address' => ['shop.newsletter.is_subscribed', static fn(int $size): array => [$a($size) . '@shop.example']],
+            'shop.newsletter.find of a long id' => ['shop.newsletter.find', static fn(int $size): array => [str_repeat('9', $size)]],
+            'shop.coupons.create of a long description' => ['shop.coupons.create', static fn(int $size): array => [['discount' => 'percent', 'amount' => 10, 'description' => $a($size)]]],
+            'shop.coupons.withdraw of a long id' => ['shop.coupons.withdraw', static fn(int $size): array => [str_repeat('9', $size)]],
+            'in_language of a long language' => ['in_language', static fn(int $size): array => [$a($size), static fn(): null => null]],
             'shop.customers.search of long words' => ['shop.customers.search', static fn(int $size): array => [['words' => $a($size)]]],
             'shop.email.send of a long body' => ['shop.email.send', static fn(int $size): array => ['a@shop.example', 'Hello', $a($size)]],
             'shop.orders.create of many items' => ['shop.orders.create', static fn(int $size): array => [['email' => 'a@shop.example', 'items' => array_fill(0, intdiv($size, 1024), ['product_id' => 1, 'quantity' => 1])]]],
