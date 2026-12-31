@@ -7,6 +7,8 @@ namespace OrillaCart\Tests\Unit\Returns;
 use OrillaCart\Cart\Application\Dto\AddToCart;
 use OrillaCart\Cart\Application\Dto\CartOwner;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
+use OrillaCart\Catalog\Application\Dto\UploadDownload;
+use OrillaCart\Checkout\Application\Dto\CheckoutDetails;
 use OrillaCart\Checkout\Application\Dto\PlaceOrder;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Notifications\Application\Dto\Email;
@@ -18,13 +20,16 @@ use OrillaCart\Returns\Application\Dto\OpenWithdrawal;
 use OrillaCart\Returns\Application\Dto\ReturnItem;
 use OrillaCart\Returns\Application\Dto\SendWithdrawal;
 use OrillaCart\Returns\Application\WithdrawalHandles;
+use OrillaCart\Settings\Application\Dto\UpdateLegalSettings;
 use OrillaCart\Settings\Domain\DimensionUnit;
 use OrillaCart\Settings\Domain\StoreSettings;
 use OrillaCart\Settings\Domain\WeightUnit;
 use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Domain\NotFound;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
+use OrillaCart\Tests\Fixtures\TemporaryPrivateFiles;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Validator\Validation;
 
@@ -69,6 +74,36 @@ final class WithdrawalLinksTest extends TestCase
         self::assertStringContainsString('2 × Lamp', $mail[0]->html);
         self::assertStringContainsString('12:00:00', $mail[0]->html, 'the date and time it was sent');
         self::assertStringNotContainsString('Items chosen on', $mail[0]->html);
+    }
+
+    #[TestWith([null])]
+    #[TestWith(['the guide'])]
+    public function testTheDeclarationPrecedesTheDownloadEvenWhenFiledLater(?string $part): void
+    {
+        $this->shop->legal->update(new UpdateLegalSettings(askDownloadsNow: true));
+        $this->shop->downloadFiles->add(10, new UploadDownload(TemporaryPrivateFiles::upload('the guide'), 'guide.pdf'));
+        $number = $this->anotherOrder();
+        $this->shop->orderPayments->markPaid($number, null);
+        $this->shop->jobs->runAll();
+        $order = $this->shop->orders->order($number);
+        self::assertTrue($order->downloadsNow);
+        $sent = $this->shop->withdrawals->declare(new SendWithdrawal($number, 'ada@example.com', 'Ada Lovelace', $part));
+        $this->shop->clock->modify('+1 minute');
+        $this->shop->downloads->open(substr($order->downloads[0]->url, -64));
+        $this->shop->clock->modify('+1 minute');
+        $this->shop->jobs->runAll();
+        if ($part !== null) {
+            $mail = $this->shop->mail->ofKind('withdrawal_link')[0];
+            self::assertSame(1, preg_match('/orillacart_withdrawal=([0-9.a-f%]+)/', $mail->html, $link));
+            $this->shop->clock->modify('+1 day');
+            $this->shop->withdrawals->withdraw(new ConfirmWithdrawal(rawurldecode($link[1]), 'Ada', 'ada@example.com', [new ReturnItem(0, 1)]));
+        }
+        $this->shop->jobs->runAll();
+        $filed = $this->shop->returns->forOrder($number)->returns[0];
+        self::assertSame($sent->declaredAt, $filed->requestedAt);
+        self::assertSame(1, $filed->items[0]->downloads);
+        self::assertFalse($filed->items[0]->withdrawalLost);
+        self::assertFalse($filed->items[0]->downloadTimingUnknown);
     }
 
     public function testAWithdrawalFromPartIsConfirmedAtOnceAndItsLinkNamesTheItemsLater(): void
@@ -225,8 +260,9 @@ final class WithdrawalLinksTest extends TestCase
     private function anotherOrder(): int
     {
         $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10))->newToken);
+        $files = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails())->downloads;
 
-        return $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer'))->number;
+        return $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Vitosha Blvd', 'Sofia', '1000', 'BG', '+359 2 000 0000'), payment: 'bank_transfer', downloadsNow: $files))->number;
     }
 
     public function testAPagesHandleStandsForTheTokenTheBrowserKeepsForThatOrder(): void

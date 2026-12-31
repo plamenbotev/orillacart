@@ -42,6 +42,10 @@ final class InMemoryDownloadGrantRepository implements DownloadGrantRepository
             return false;
         }
         new \ReflectionProperty(DownloadGrant::class, 'remaining')->setValue($grant, $remaining === null ? null : $remaining - 1);
+        $first = $grant->firstDownloadedAt();
+        if ($grant->downloads() === 0 || ($first !== null && $first > $at)) {
+            new \ReflectionProperty(DownloadGrant::class, 'firstDownloadedAt')->setValue($grant, $at);
+        }
         new \ReflectionProperty(DownloadGrant::class, 'downloads')->setValue($grant, $grant->downloads() + 1);
         new \ReflectionProperty(DownloadGrant::class, 'lastDownloadedAt')->setValue($grant, $at);
         new \ReflectionProperty(DownloadGrant::class, 'lastDownloadedBy')->setValue($grant, $by);

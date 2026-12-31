@@ -134,6 +134,12 @@ final readonly class OrderCustomers implements CustomerOrders
         if ($order->taxExemption !== null) {
             $data[] = ['name' => 'Tax exemption', 'value' => trim("{$order->taxExemption['reason']} {$order->taxExemption['certificate']}")];
         }
+        foreach ($order->downloads as $file) {
+            $first = $file->firstDownloadedAt();
+            if ($first !== null) {
+                $data[] = ['name' => "First download of {$file->name}", 'value' => $first->format(\DATE_ATOM)];
+            }
+        }
         // Those written for the customer: what the staff note for themselves is the shop's own.
         foreach ($order->notes as $note) {
             if ($note->forCustomer) {

@@ -24,13 +24,20 @@ final readonly class OrderDownloadView
         public int $id = 0,
         /** The place of its item in the order. */
         public int $line = 0,
+        /** Kept for withdrawals and the personal data export. A matching accessor name would expose it in JSON. */
+        private ?\DateTimeImmutable $firstStart = null,
     ) {}
+
+    public function firstDownloadedAt(): ?\DateTimeImmutable
+    {
+        return $this->firstStart;
+    }
 
     /**
      * @param \Closure(string): string $url the link of a token
      */
     public static function fromGrant(DownloadGrant $grant, string $product, \Closure $url): self
     {
-        return new self($grant->order()->id(), $product, $grant->name(), $url($grant->token()), $grant->remaining(), $grant->expiresAt()?->format(\DATE_ATOM), $grant->downloads(), $grant->id(), $grant->linePosition());
+        return new self($grant->order()->id(), $product, $grant->name(), $url($grant->token()), $grant->remaining(), $grant->expiresAt()?->format(\DATE_ATOM), $grant->downloads(), $grant->id(), $grant->linePosition(), $grant->firstDownloadedAt());
     }
 }

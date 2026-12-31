@@ -107,14 +107,17 @@ they asked to get it at once **and** accepted that they lose the right, and you 
 on, the shop does all three: checkout asks, the order keeps the answer, and the email that confirms the order says it.
 The setup turns it on for a shop in such a country, or one that names such a country to sell to.
 
-When someone withdraws from an order with files, the return on the order's page says of each whether it was
-downloaded and whether the right is gone:
+On the order's page, each item in a withdrawal shows its total downloads to date. The advice uses the time the
+customer declared the withdrawal, even if the shop processed it or the customer named the items later.
 
-- **Not downloaded**: they may withdraw. Refund it; the links stop working with the refund.
-- **Downloaded, and they had agreed**: you need not refund it. When the same withdrawal has goods too, refund those
-  alone from the order's **Refund**.
-- **Downloaded without agreeing**, as in an order you made by hand: the right stands. So it does for goods that only
-  come with a file, such as a book with its e-book.
+- If the first download was **after the declaration**, it does not change the advice for that withdrawal.
+- If the customer agreed and started a download **before the declaration**, the shop flags that item. Check each
+  item separately when deciding what to refund.
+- If the shop cannot tell which came first, check the timing before deciding. This can happen when both events
+  fall in the same second or the file was already downloaded before the shop began recording the first start.
+- A download without agreement, or a file that comes with physical goods such as a book, leaves the right intact.
+
+The shop leaves the refund decision to staff. Recording a withdrawal alone keeps the download links active.
 
 ## Prices and the law
 

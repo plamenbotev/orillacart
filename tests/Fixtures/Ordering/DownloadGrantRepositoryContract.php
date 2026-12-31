@@ -82,6 +82,22 @@ abstract class DownloadGrantRepositoryContract extends TestCase
         self::assertSame([0, 2, 'browser-a', 200, DownloadGrant::RESUMES], [$kept?->remaining(), $kept?->downloads(), $kept?->lastDownloadedBy(), $kept?->sentUntil(), $kept?->resumesLeft()]);
     }
 
+    public function testTheEarliestCountedStartSurvivesAnotherRequest(): void
+    {
+        $grants = $this->grants();
+        [$grant] = $this->granted('early', 3);
+        $first = new \DateTimeImmutable('2030-01-03 14:00:00+02:00');
+        self::assertNull($grant->firstDownloadedAt());
+        foreach ([1, 0, 2] as $minutes) {
+            $at = $first->modify("+{$minutes} minutes");
+            self::assertTrue($this->inTransaction(static fn(): bool => $grants->consume($grant, $at)));
+        }
+        self::assertFalse($this->inTransaction(static fn(): bool => $grants->consume($grant, $first->modify('-1 minute'))));
+        $this->forget();
+        $kept = $grants->findByToken($grant->token());
+        self::assertSame($first->getTimestamp(), $kept?->firstDownloadedAt()?->getTimestamp());
+    }
+
     public function testAResumeIsTakenByWhoDownloadedFromAboutWhereItStopped(): void
     {
         $grants = $this->grants();
