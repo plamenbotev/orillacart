@@ -8,6 +8,7 @@ use OrillaCart\Catalog\Application\AmountText;
 use OrillaCart\Catalog\Application\Dto\ProductPost;
 use OrillaCart\Catalog\Application\Dto\ProductPostChange;
 use OrillaCart\Catalog\Application\Dto\ProductView;
+use OrillaCart\Catalog\Application\Dto\SafetyWords;
 use OrillaCart\Catalog\Application\Dto\SaleView;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Catalog\Application\Dto\SaveSale;
@@ -18,7 +19,10 @@ use OrillaCart\Catalog\Application\ProductPosts;
 use OrillaCart\Catalog\Application\ProductService;
 use OrillaCart\Catalog\Application\TermNames;
 use OrillaCart\Catalog\Domain\Backorders;
+use OrillaCart\Catalog\Domain\Barcode;
 use OrillaCart\Catalog\Domain\PriceVisibility;
+use OrillaCart\Catalog\Domain\ProductDetails;
+use OrillaCart\Catalog\Domain\SafetyExemption;
 use OrillaCart\Exchange\Application\Dto\Column;
 use OrillaCart\Exchange\Application\Dto\ProductRow;
 use OrillaCart\Exchange\Application\Dto\ReadRow;
@@ -192,7 +196,7 @@ final readonly class ProductRows
     /**
      * @param array<string, string> $row
      *
-     * @return array{price?: string, type?: string, sale?: ?SaveSale, sku?: ?string, taxable?: bool, stockMode?: string, purchasable?: bool, featured?: bool, weight?: ?string, length?: ?string, width?: ?string, height?: ?string, backorders?: string, backorderLimit?: ?int, lowStockThreshold?: ?int, taxCode?: ?string, taxGroupId?: ?int, shippingClassId?: ?int, priceVisibility?: string, downloadLimit?: ?int, downloadExpiryDays?: ?int}
+     * @return array{price?: string, type?: string, sale?: ?SaveSale, sku?: ?string, taxable?: bool, stockMode?: string, purchasable?: bool, featured?: bool, weight?: ?string, length?: ?string, width?: ?string, height?: ?string, backorders?: string, backorderLimit?: ?int, lowStockThreshold?: ?int, taxCode?: ?string, taxGroupId?: ?int, shippingClassId?: ?int, priceVisibility?: string, downloadLimit?: ?int, downloadExpiryDays?: ?int, makerId?: ?int, responsibleId?: ?int, safetyExemption?: ?string, customsCode?: ?string, originCountry?: ?string, customsDescription?: ?string, noBarcode?: bool}
      */
     private function productChanges(array $row, ?SaleView $sale, \DateTimeZone $zone): array
     {
@@ -224,6 +228,27 @@ final readonly class ProductRows
         if (\array_key_exists('download_expiry_days', $row)) {
             $changes['downloadExpiryDays'] = self::number($row['download_expiry_days'], 'download_expiry_days', 1);
         }
+        foreach (['maker' => 'makerId', 'responsible' => 'responsibleId'] as $column => $field) {
+            if (\array_key_exists($column, $row)) {
+                $changes[$field] = $this->groups->maker($row[$column], $column);
+            }
+        }
+        if (\array_key_exists('safety_exemption', $row)) {
+            $changes['safetyExemption'] = $row['safety_exemption'] === '' ? null : self::choice($row['safety_exemption'], SafetyExemption::values(), 'safety_exemption');
+        }
+        // An empty cell takes the value off.
+        if (\array_key_exists('customs_code', $row)) {
+            $changes['customsCode'] = $row['customs_code'] === '' ? null : self::matching($row['customs_code'], ProductDetails::CUSTOMS_CODE, 'customs_code', ProductDetails::CUSTOMS_CODE_MESSAGE);
+        }
+        if (\array_key_exists('origin_country', $row)) {
+            $changes['originCountry'] = $row['origin_country'] === '' ? null : self::matching(strtoupper($row['origin_country']), ProductDetails::COUNTRY, 'origin_country', ProductDetails::COUNTRY_MESSAGE);
+        }
+        if (\array_key_exists('customs_description', $row)) {
+            $changes['customsDescription'] = $row['customs_description'] === '' ? null : $row['customs_description'];
+        }
+        if (($row['no_barcode'] ?? '') !== '') {
+            $changes['noBarcode'] = self::yes($row['no_barcode'], 'no_barcode');
+        }
         // An empty cell takes the code off: the product goes by its tax group's again.
         if (\array_key_exists('tax_code', $row)) {
             try {
@@ -239,7 +264,7 @@ final readonly class ProductRows
     /**
      * @param array<string, string> $row
      *
-     * @return array{price?: string, sale?: ?SaveSale, sku?: ?string, stockMode?: string, weight?: ?string, length?: ?string, width?: ?string, height?: ?string, backorders?: ?string, backorderLimit?: ?int, lowStockThreshold?: ?int}
+     * @return array{price?: string, sale?: ?SaveSale, sku?: ?string, stockMode?: string, weight?: ?string, length?: ?string, width?: ?string, height?: ?string, backorders?: ?string, backorderLimit?: ?int, lowStockThreshold?: ?int, barcode?: ?string, partNumber?: ?string}
      */
     private static function variationChanges(array $row, VariationView $variation, \DateTimeZone $zone): array
     {
@@ -247,6 +272,12 @@ final readonly class ProductRows
         if (\array_key_exists('backorders', $row)) {
             // Empty: as its product.
             $changes['backorders'] = $row['backorders'] === '' ? null : self::choice($row['backorders'], Backorders::values(), 'backorders');
+        }
+        // Checked with the product's (identifiers()).
+        foreach (['gtin' => 'barcode', 'mpn' => 'partNumber'] as $column => $field) {
+            if (\array_key_exists($column, $row)) {
+                $changes[$field] = $row[$column] === '' ? null : $row[$column];
+            }
         }
 
         return $changes;
@@ -292,6 +323,11 @@ final readonly class ProductRows
         return $changes;
     }
 
+    private static function matching(string $value, string $pattern, string $column, string $message): string
+    {
+        return preg_match($pattern, $value) === 1 ? $value : throw new \InvalidArgumentException("{$column}: {$message}");
+    }
+
     /**
      * The categories, brands and tags the row lists, each null when the file has no such column.
      *
@@ -311,24 +347,29 @@ final readonly class ProductRows
     }
 
     /**
-     * The barcode and the part number, each null when the file has no such column.
+     * The barcode, the part number and the safety texts, each null when the file has no such column.
      *
      * @param array<string, string> $row
      *
-     * @return array{barcode: ?string, partNumber: ?string}
+     * @return array{barcode: ?string, partNumber: ?string, warnings: ?string, safetyFiles: ?list<string>}
      */
     private static function identifiers(array $row): array
     {
         $barcode = $row['gtin'] ?? null;
-        if ($barcode !== null && preg_match('/' . ProductPost::BARCODE . '/D', $barcode) !== 1) {
-            throw new \InvalidArgumentException(\sprintf('gtin: "%s" is not one. A barcode has 8, 12, 13 or 14 digits.', $barcode));
+        if (($barcode ?? '') !== '' && !Barcode::isOne((string) $barcode)) {
+            throw new \InvalidArgumentException('gtin: ' . \sprintf(Barcode::MESSAGE, $barcode));
         }
         $partNumber = $row['mpn'] ?? null;
-        if ($partNumber !== null && mb_strlen($partNumber) > ProductPost::PART_NUMBER_MOST) {
-            throw new \InvalidArgumentException(\sprintf('mpn: it has at most %d characters.', ProductPost::PART_NUMBER_MOST));
+        if ($partNumber !== null && mb_strlen($partNumber) > ProductDetails::PART_NUMBER_MOST) {
+            throw new \InvalidArgumentException(\sprintf('mpn: it has at most %d characters.', ProductDetails::PART_NUMBER_MOST));
         }
 
-        return ['barcode' => $barcode, 'partNumber' => $partNumber];
+        $warnings = $row['safety_warnings'] ?? null;
+        if ($warnings !== null && mb_strlen($warnings) > SafetyWords::MOST) {
+            throw new \InvalidArgumentException(\sprintf('safety_warnings: they have at most %d characters.', SafetyWords::MOST));
+        }
+
+        return ['barcode' => $barcode, 'partNumber' => $partNumber, 'warnings' => $warnings, 'safetyFiles' => \array_key_exists('safety_files', $row) ? TermNames::listed($row['safety_files']) : null];
     }
 
     /**
@@ -358,6 +399,8 @@ final readonly class ProductRows
             self::differing($lists['tags'], $post->tags),
             $text($identifiers['barcode'], $post->barcode),
             $text($identifiers['partNumber'], $post->partNumber),
+            $text($identifiers['warnings'], $post->warnings),
+            self::differing($identifiers['safetyFiles'], $post->safetyFiles),
         );
     }
 

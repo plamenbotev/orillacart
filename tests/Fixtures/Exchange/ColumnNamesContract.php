@@ -41,6 +41,6 @@ abstract class ColumnNamesContract extends TestCase
     {
         $shop = new TestShop();
 
-        return [...new OrderColumns($shop->extensions, $shop->logger)->own(), ...new ProductColumns($shop->extensions, $shop->stockrooms, $shop->logger, new NamedGroups($shop->taxGroups, $shop->shippingClasses))->own()];
+        return [...new OrderColumns($shop->extensions, $shop->logger)->own(), ...new ProductColumns($shop->extensions, $shop->stockrooms, $shop->logger, new NamedGroups($shop->taxGroups, $shop->shippingClasses, $shop->makers))->own()];
     }
 }

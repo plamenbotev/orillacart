@@ -18,5 +18,9 @@ final readonly class ProductVariationSummary
         public ?string $regularPrice,
         public bool $forSale,
         public ?int $available,
+        /** Its own barcode; the product's is not its (API 74). */
+        public ?string $barcode = null,
+        /** The maker's number for it; null for the product's (API 74). */
+        public ?string $partNumber = null,
     ) {}
 }

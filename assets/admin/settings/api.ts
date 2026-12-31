@@ -34,6 +34,9 @@ export interface Settings {
 	/** Orders on hold unpaid one shopper may have at once; null for no limit. */
 	unpaid_orders_each: number | null;
 	guests_at_unpaid_limit: 'confirm_email' | 'refuse';
+	/** A product sent to customers is published only once it names its maker. */
+	refuse_without_maker: boolean;
+	goods_from: string | null;
 	/** Customers ask to return items this many days after their order shipped; null takes no returns. */
 	return_days: number | null;
 	/** The least the items may come to, after discounts, to order; null for no least. */

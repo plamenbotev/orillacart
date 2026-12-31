@@ -31,10 +31,12 @@ use OrillaCart\Catalog\Domain\ProductDetails;
 use OrillaCart\Catalog\Domain\ProductNotFound;
 use OrillaCart\Catalog\Domain\ProductRepository;
 use OrillaCart\Catalog\Domain\ProductType;
+use OrillaCart\Catalog\Domain\SafetyExemption;
 use OrillaCart\Catalog\Domain\StockMode;
 use OrillaCart\Catalog\Domain\Variation;
 use OrillaCart\Catalog\Domain\VariationDetails;
 use OrillaCart\Catalog\Domain\VariationNotFound;
+use OrillaCart\Geography\Application\GeographyService;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Translations\Application\TranslationPackages;
@@ -58,6 +60,8 @@ final readonly class ProductService
         private Transactions $transactions,
         private TranslationPackages $packages,
         private ClockInterface $clock,
+        private Makers $makers,
+        private GeographyService $geography,
     ) {}
 
     /**
@@ -123,6 +127,10 @@ final readonly class ProductService
         if ($command->shippingClassId !== null && !$this->shippingClasses->exists($command->shippingClassId)) {
             throw new CatalogRuleViolation('There is no shipping class %d.', 'orillacart_unknown_shipping_class', values: [$command->shippingClassId]);
         }
+        $this->makers->check($command->makerId, $command->responsibleId);
+        if ($command->originCountry !== null && $this->geography->locate($command->originCountry, null) === null) {
+            throw new CatalogRuleViolation('There is no country "%s".', 'orillacart_invalid_origin_country', values: [$command->originCountry]);
+        }
         $sets = array_map(
             fn(int $setId): AttributeSet => $this->sets->find($setId)
                 ?? throw new CatalogRuleViolation('There is no attribute set %d.', 'orillacart_unknown_attribute_set', values: [$setId]),
@@ -150,6 +158,13 @@ final readonly class ProductService
             $command->backorderLimit,
             $command->lowStockThreshold,
             $command->taxCode === null || trim($command->taxCode) === '' ? null : trim($command->taxCode),
+            $command->makerId,
+            $command->responsibleId,
+            $command->safetyExemption === null ? null : SafetyExemption::from($command->safetyExemption),
+            $command->customsCode,
+            $command->originCountry,
+            $command->customsDescription === null ? null : trim($command->customsDescription),
+            $command->noBarcode,
         );
         $texts = $this->texts->check($command->attributes);
         $product = $this->products->find($id);
@@ -336,7 +351,7 @@ final readonly class ProductService
         }
         foreach ($original->variations as $variation) {
             $optionIds = array_map(static fn(int $option): int => $options[$option] ?? $option, $variation->optionIds);
-            $added = $this->addVariation($copy, SaveVariation::unchanged($variation, ['optionIds' => $optionIds, 'sku' => null]));
+            $added = $this->addVariation($copy, SaveVariation::unchanged($variation, ['optionIds' => $optionIds, 'sku' => null, 'barcode' => null, 'partNumber' => null]));
             $this->content->copyVariation($variation->id, $added->id);
         }
 
@@ -455,6 +470,8 @@ final readonly class ProductService
             $command->backorders === null ? null : Backorders::from($command->backorders),
             $command->backorderLimit,
             $command->lowStockThreshold,
+            $command->barcode === '' ? null : $command->barcode,
+            $command->partNumber,
         );
     }
 

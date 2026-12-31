@@ -26,6 +26,7 @@ use OrillaCart\Settings\Application\SettingsService;
 use OrillaCart\Settings\Application\ShopCalendar;
 use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Tax\Application\GoodsOrigin;
 use Psr\Clock\ClockInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 
@@ -45,6 +46,7 @@ final readonly class Invoices
         private InvoiceKeys $keys,
         private EventDispatcherInterface $events,
         private SettingsService $shop,
+        private GoodsOrigin $origin,
     ) {}
 
     /**
@@ -282,8 +284,10 @@ final readonly class Invoices
         $number = $settings->prefix($kind) . ($settings->yearly ? $year . '-' : '') . str_pad((string) $sequence, 5, '0', \STR_PAD_LEFT);
         $order = $this->orders->order($orderId);
         $shop = $this->shop->current();
+        // Goods that never were where the shop is are no export of its: the document keeps that, whatever the settings say later.
+        $goodsFrom = $this->origin->acrossTheBorder();
         $decimals = self::decimals($kind, $order, $amount, $taxes, $shop->decimalsOf($currency));
-        $this->invoices->save(new Invoice($orderId, $kind, $number, $amount, $currency, $settings->seller(), $now, $lines, $taxes, InvoiceBuyer::of($order)->stored(), $decimals, $shop->decimalsOf($order->shopCurrency ?? $currency)));
+        $this->invoices->save(new Invoice($orderId, $kind, $number, $amount, $currency, $settings->seller() + ($goodsFrom === null ? [] : ['goods_from' => $goodsFrom]), $now, $lines, $taxes, InvoiceBuyer::of($order)->stored(), $decimals, $shop->decimalsOf($order->shopCurrency ?? $currency)));
         $this->events->dispatch($kind === InvoiceKind::Invoice ? new InvoiceIssued($orderId, $number) : new CreditNoteIssued($orderId, $number));
 
         return $number;

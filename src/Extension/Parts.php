@@ -33,6 +33,7 @@ final class Parts
             Catalog\WritesProducts::class => 'productWriting',
             Catalog\AttributeSets::class => 'attributeSets',
             Catalog\Brands::class => 'brands',
+            Catalog\Makers::class => 'makers',
             Data\SharedFields::class => 'sharedFields',
             Catalog\Categories::class => 'categories',
             Catalog\Catalog::class => 'catalog',

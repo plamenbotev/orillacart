@@ -15,6 +15,7 @@ use OrillaCart\Setup\Application\Check\CountryNames;
 use OrillaCart\Setup\Application\Check\LegalReadiness;
 use OrillaCart\Setup\Application\Dto\Readiness;
 use OrillaCart\Shared\Domain\Currency;
+use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use OrillaCart\Tests\Fixtures\Geography\InMemoryCountryRepository;
 use OrillaCart\Tests\Fixtures\TemporaryPrivateFiles;
@@ -62,6 +63,42 @@ final class LegalReadinessTest extends TestCase
         $shop->legalRecords->published = [1 => ['title' => 'Right of withdrawal', 'html' => ''], 2 => ['title' => 'Withdraw', 'html' => '']];
 
         self::assertSame([], array_intersect(self::ABROAD, array_column($this->check($shop), 'key')));
+    }
+
+    /** PLAN 1529: a shop whose terms were its checkout page and whose withdrawal link led to the blog was "ready". */
+    public function testAPublishedPageThatIsSomethingElseStopsTheShop(): void
+    {
+        $shop = $this->shop('DE', []);
+        $shop->legal->update(new UpdateLegalSettings(terms: 1, withdrawal: 2, legalNotice: 3, withdrawalForm: 4));
+        $shop->legalRecords->published = array_fill_keys([1, 2, 3, 4], ['title' => 'Page', 'html' => '']);
+        $shop->legalPageFaults->inUse = [1];
+        $shop->legalPageFaults->samples = [3];
+        $shop->legalPageFaults->withoutForm = [2, 4];
+
+        $wrong = array_filter($this->check($shop), static fn(Readiness $one): bool => str_starts_with($one->key, 'legal.page.'));
+
+        self::assertSame([
+            'legal.page.terms' => 'The page chosen for "Terms of sale" is the shop\'s own (products, cart, checkout or account) or the blog\'s. Choose a page of its own.',
+            'legal.page.withdrawal_form' => 'The page chosen for "Withdraw from contract" has no form to withdraw with. Put the block "Withdraw from contract" on it.',
+            'legal.page.legal_notice' => 'The page chosen for "Legal notice" is still the sample page WordPress made. Write it, or choose another.',
+        ], array_combine(array_column($wrong, 'key'), array_map(static fn(Readiness $one): string => (string) $one->message, $wrong)));
+        self::assertSame([true], array_values(array_unique(array_column($wrong, 'stops'))));
+    }
+
+    public function testAPageTheSiteUsesForSomethingElseIsRefusedAsALegalPage(): void
+    {
+        $shop = $this->shop('DE', []);
+        $shop->legalPageFaults->inUse = [2];
+        $shop->legalPageFaults->samples = [3];
+        $shop->legal->update(new UpdateLegalSettings(terms: 3));
+
+        try {
+            $shop->legal->update(new UpdateLegalSettings(terms: 2));
+            self::fail('the cart\'s page is not the terms of sale');
+        } catch (RuleViolation $e) {
+            self::assertSame('orillacart_legal_page_in_use', $e->errorCode);
+        }
+        self::assertSame(3, $shop->legal->current()->terms, 'as it was; a page still to be written may be chosen');
     }
 
     public function testAShopOfDownloadsIsAdvisedToAskTheirBuyers(): void

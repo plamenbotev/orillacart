@@ -19,6 +19,8 @@ export const stored = {
 	currency_position: 'after_space',
 	catalog_only: false,
 	hide_prices: false,
+	refuse_without_maker: false,
+	goods_from: null,
 	show_lowest_price: false,
 	sell_to: [ 'BG' ],
 	history_days: 365,

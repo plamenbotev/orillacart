@@ -93,7 +93,7 @@ export function StockroomsScreen() {
 		<Page
 			title={ __( 'Stockrooms', 'orillacart' ) }
 			description={ __(
-				'Orders take stock from the active stockroom that delivers fastest first. Stock in inactive stockrooms is not sold.',
+				'Orders take stock from the active stockroom that delivers fastest first. Stock in inactive stockrooms is not sold. All stockrooms must be in the country the shop’s settings say goods are sent from.',
 				'orillacart'
 			) }
 		>

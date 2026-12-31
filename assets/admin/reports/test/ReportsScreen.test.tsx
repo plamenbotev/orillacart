@@ -183,6 +183,39 @@ describe( 'ReportsScreen', () => {
 		expect( within( card ).getByText( /2 orders/ ) ).toBeInTheDocument();
 	} );
 
+	it( 'shows sales and tax after refunds, and what was refunded of each', async () => {
+		window.history.replaceState( null, '', '?report=taxes' );
+		mockedFetch.mockResolvedValue( {
+			frame,
+			rows: [
+				{
+					country: 'DE',
+					region: null,
+					level: 'country',
+					code: 'DE',
+					jurisdiction: 'Germany',
+					percent: '20',
+					orders: 2,
+					taxable: '100',
+					exempt: '0',
+					tax: '20',
+					refunded_taxable: '70',
+					refunded_tax: '14',
+				},
+			],
+		} );
+		render( <ReportsScreen /> );
+
+		const row = ( await screen.findByText( 'Germany' ) ).closest( 'tr' );
+		const cells = within( row as HTMLElement )
+			.getAllByRole( 'cell' )
+			.slice( -5 )
+			.map( ( cell ) =>
+				Number( cell.textContent?.replace( /[^\d.]/g, '' ) )
+			);
+		expect( cells ).toEqual( [ 100, 0, 20, 70, 14 ] );
+	} );
+
 	it( 'ranks products and keeps the report in the address', async () => {
 		const user = userEvent.setup( { delay: null } );
 		render( <ReportsScreen /> );
