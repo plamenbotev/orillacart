@@ -154,6 +154,12 @@ final class Version
      *     and hear of when they change (Event\ShopEvent::RecordFieldsChanged); the customer an add-on's event is about
      *     (Event\EventDeclaration's customer).
      * 72: routes another server calls (Rest\Access::Server).
+     * 73: who makes the products and answers for them in the EU, and a product's warnings (Registry::makers, Catalog\Makers,
+     *     Catalog\ProductSummary::$safety, Catalog\ProductDraft::$makerId and the three after it).
+     * 74: what customs is told of a parcel (Shipping\ShipmentRequest::$customs, Shipping\CustomsDeclaration,
+     *     Shipping\CustomsGoods), and a product's and a variation's barcode, part number and customs details
+     *     (Catalog\ProductSummary, Catalog\ProductVariationSummary, Catalog\CustomsSummary, Catalog\ProductDraft,
+     *     Catalog\VariationDraft).
      */
-    public const int CURRENT = 72;
+    public const int CURRENT = 74;
 }

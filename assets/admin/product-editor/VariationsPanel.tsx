@@ -130,6 +130,8 @@ const variationInput = ( variation: Variation | null ): VariationInput => ( {
 	length: variation?.length ?? null,
 	width: variation?.width ?? null,
 	height: variation?.height ?? null,
+	barcode: variation?.barcode ?? null,
+	part_number: variation?.part_number ?? null,
 } );
 
 /** The variation's fields that hold decimals, the sale's price among them. */
@@ -246,6 +248,31 @@ function VariationRow( {
 				value={ draft.sku ?? '' }
 				onChange={ ( sku ) =>
 					setDraft( { ...draft, sku: orNull( sku ) } )
+				}
+			/>
+			<TextControl
+				__next40pxDefaultSize
+				label={ __( 'Barcode (GTIN, EAN, UPC, ISBN)', 'orillacart' ) }
+				help={ __(
+					'Its own: every size and colour has another.',
+					'orillacart'
+				) }
+				inputMode="numeric"
+				value={ draft.barcode ?? '' }
+				onChange={ ( value ) =>
+					setDraft( {
+						...draft,
+						barcode: orNull( value.replace( /\D/g, '' ) ),
+					} )
+				}
+			/>
+			<TextControl
+				__next40pxDefaultSize
+				label={ __( 'Manufacturer part number (MPN)', 'orillacart' ) }
+				help={ __( 'Empty: as the product.', 'orillacart' ) }
+				value={ draft.part_number ?? '' }
+				onChange={ ( value ) =>
+					setDraft( { ...draft, part_number: orNull( value ) } )
 				}
 			/>
 			<SelectControl

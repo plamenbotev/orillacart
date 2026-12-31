@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace OrillaCart\Exchange\Application;
 
+use OrillaCart\Catalog\Application\Makers;
 use OrillaCart\Catalog\Application\ShippingClasses;
 use OrillaCart\Catalog\Application\TaxGroups;
 
-/** The tax groups and shipping classes as the products file writes them: by name, as another shop's ids are others. */
+/** The tax groups, shipping classes and makers as the products file writes them: by name, as another shop's ids are others. */
 final readonly class NamedGroups
 {
-    public function __construct(private TaxGroups $taxGroups, private ShippingClasses $shippingClasses) {}
+    public function __construct(private TaxGroups $taxGroups, private ShippingClasses $shippingClasses, private Makers $makers) {}
 
     /** @return \Closure(?int): string a tax group's name; empty for the shop's default */
     public function taxGroupNames(): \Closure
@@ -22,6 +23,18 @@ final readonly class NamedGroups
     public function shippingClassNames(): \Closure
     {
         return self::written($this->shippingClasses->names());
+    }
+
+    /** @return \Closure(?int): string a maker's name; empty for none */
+    public function makerNames(): \Closure
+    {
+        return self::written($this->makers->names());
+    }
+
+    /** @throws \InvalidArgumentException when the shop has none of the name, or several */
+    public function maker(string $name, string $column): ?int
+    {
+        return self::read($name, $this->makers->names(), $column);
     }
 
     /** @throws \InvalidArgumentException when the shop has none of the name, or several */

@@ -28,7 +28,7 @@ final class PriceShares
     {
         $negative = $amount->isNegative();
         $whole = ($negative ? Money::zero()->subtract($amount) : $amount)->rounded($decimals);
-        $exact = array_map(static fn(Money $part): int => $part->tenThousandths, self::shares($whole, $weights === [] ? [Money::of('1')] : $weights));
+        $exact = array_map(static fn(Money $part): int => $part->tenThousandths, $whole->sharedBy($weights === [] ? [Money::of('1')] : $weights));
 
         return array_map(static fn(int $share): Money => Money::fromTenThousandths($negative ? -$share : $share), self::inCents($exact, $whole->tenThousandths, $decimals));
     }
@@ -84,33 +84,6 @@ final class PriceShares
         }
 
         return $rounded;
-    }
-
-    /**
-     * An amount shared out in proportion to weights, exactly: what proportions leave over goes to the largest.
-     * All of it to the first when the weights add up to nothing.
-     *
-     * @param non-empty-list<Money> $weights
-     *
-     * @return non-empty-list<Money> one share per weight, adding up to the amount
-     */
-    public static function shares(Money $amount, array $weights): array
-    {
-        $whole = array_reduce($weights, static fn(Money $sum, Money $weight): Money => $sum->add($weight), Money::zero());
-        $shares = [];
-        $left = $amount;
-        $largest = 0;
-        foreach ($weights as $index => $weight) {
-            $share = $whole->isZero() ? ($index === 0 ? $amount : Money::zero()) : $amount->proportion($weight, $whole);
-            $shares[] = $share;
-            $left = $left->subtract($share);
-            if ($weight->compare($weights[$largest]) > 0) {
-                $largest = $index;
-            }
-        }
-        $shares[$largest] = $shares[$largest]->add($left);
-
-        return array_values($shares);
     }
 
     /**

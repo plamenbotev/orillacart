@@ -31,5 +31,7 @@ final readonly class OrderShipmentsView
         public bool $sendable = false,
         public ?string $pickup = null,
         public bool $collectable = false,
+        /** @var list<CustomsLackView> what customs asks about what is left to send, and the shop does not say; empty when it crosses no customs border */
+        public array $customsLacking = [],
     ) {}
 }

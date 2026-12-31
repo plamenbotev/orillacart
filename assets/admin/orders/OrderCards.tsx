@@ -6,6 +6,7 @@ import {
 	ComboboxControl,
 	Flex,
 	FlexItem,
+	Notice,
 	TextControl,
 } from '@wordpress/components';
 import { useState } from '@wordpress/element';
@@ -28,6 +29,8 @@ import {
 	sendShipment,
 	shipmentArrived,
 	orderKeys,
+	type CustomsLack,
+	type CustomsLacking,
 	type Order,
 	type OrderShipments,
 	type Shipment,
@@ -539,6 +542,51 @@ function ShipmentRow( {
 	);
 }
 
+const CUSTOMS_LACKS: Record< CustomsLack, string > = {
+	code: __( 'customs code', 'orillacart' ),
+	origin: __( 'country it was made in', 'orillacart' ),
+	description: __( 'description for customs', 'orillacart' ),
+	weight: __( 'weight', 'orillacart' ),
+	part_number: __( 'part number', 'orillacart' ),
+	barcode: __( 'barcode, or that it has none', 'orillacart' ),
+};
+
+/**
+ * What customs asks about the parcel and the products do not say: told before it is sent, and stopping nothing.
+ * @param props
+ * @param props.lacking
+ */
+function CustomsNotice( { lacking }: { lacking: CustomsLacking[] } ) {
+	if ( lacking.length === 0 ) {
+		return null;
+	}
+	return (
+		<Notice status="warning" isDismissible={ false }>
+			<p>
+				{ __(
+					'This parcel crosses a customs border. The courier may refuse it, or customs may hold it, because these products lack:',
+					'orillacart'
+				) }
+			</p>
+			<ul>
+				{ lacking.map( ( item, at ) => (
+					<li key={ at }>
+						<a
+							href={ `post.php?post=${ item.product_id }&action=edit` }
+						>
+							{ item.name }
+						</a>
+						{ ': ' }
+						{ item.lacks
+							.map( ( lack ) => CUSTOMS_LACKS[ lack ] )
+							.join( ', ' ) }
+					</li>
+				) ) }
+			</ul>
+		</Notice>
+	);
+}
+
 /**
  * A shipment of what is left: how many of each item, then booked with the carrier's courier, or recorded as sent
  * by the shop with each parcel's tracking number.
@@ -591,6 +639,7 @@ function NewShipment( {
 	return (
 		<div className="orillacart-new-shipment">
 			<h3>{ __( 'Send', 'orillacart' ) }</h3>
+			<CustomsNotice lacking={ state.customs_lacking } />
 			{ state.left.map( ( item ) => (
 				<TextControl
 					key={ item.line }

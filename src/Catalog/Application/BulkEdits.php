@@ -13,6 +13,8 @@ use OrillaCart\Catalog\Application\Dto\SaveVariation;
 use OrillaCart\Catalog\Application\Dto\VariationView;
 use OrillaCart\Catalog\Domain\Bundle;
 use OrillaCart\Catalog\Domain\CatalogRuleViolation;
+use OrillaCart\Catalog\Domain\ProductDetails;
+use OrillaCart\Catalog\Domain\SafetyExemption;
 use OrillaCart\Inventory\Application\Dto\ChangeStockLevel;
 use OrillaCart\Inventory\Application\Dto\StockItemRef;
 use OrillaCart\Inventory\Application\Dto\StockNote;
@@ -65,6 +67,7 @@ final readonly class BulkEdits
                 // All of it or none: a variation that cannot take its price leaves the product's own unchanged too.
                 $this->transactions->run(function () use ($product, $edit, $levels, $userId): void {
                     $this->prices($product, $edit);
+                    $this->details($product->id, $edit);
                     if ($levels === []) {
                         return;
                     }
@@ -80,6 +83,24 @@ final readonly class BulkEdits
         }
 
         return $refused;
+    }
+
+    /** The product is read again: its prices may have just changed. */
+    private function details(int $id, BulkEdit $edit): void
+    {
+        $changes = [];
+        if ($edit->makerId !== null) {
+            $changes['makerId'] = $edit->makerId === 0 ? null : $edit->makerId;
+        }
+        // "" takes the value away.
+        foreach (['safetyExemption' => $edit->safetyExemption, 'customsCode' => $edit->customsCode, 'originCountry' => $edit->originCountry] as $field => $value) {
+            if ($value !== null) {
+                $changes[$field] = $value === '' ? null : $value;
+            }
+        }
+        if ($changes !== []) {
+            $this->products->save($id, SaveProduct::unchanged($this->products->product($id), $changes));
+        }
     }
 
     private function prices(ProductView $product, BulkEdit $edit): void
@@ -175,6 +196,12 @@ final readonly class BulkEdits
      */
     private static function check(BulkEdit $edit): void
     {
+        if ($edit->safetyExemption !== null && $edit->safetyExemption !== '' && SafetyExemption::tryFrom($edit->safetyExemption) === null) {
+            throw new CatalogRuleViolation('Choose a reason from the list.', 'orillacart_invalid_bulk_edit');
+        }
+        if (($edit->customsCode ?? '') !== '' && preg_match(ProductDetails::CUSTOMS_CODE, (string) $edit->customsCode) !== 1) {
+            throw new CatalogRuleViolation(ProductDetails::CUSTOMS_CODE_MESSAGE, 'orillacart_invalid_bulk_edit');
+        }
         $amount = static fn(string $value): bool => preg_match(SaveProduct::AMOUNT, $value) === 1;
         if ($edit->price !== null && (!\in_array($edit->price, BulkEdit::PRICES, true) || !$amount($edit->priceBy))) {
             throw new CatalogRuleViolation('Give the price change an amount, such as 19.90 or 10 for 10 %.', 'orillacart_invalid_bulk_edit');

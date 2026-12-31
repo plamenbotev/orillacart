@@ -56,7 +56,7 @@ final readonly class ProductPublishDescription implements CallDescription
         // On its way to customers it is read whole: a draft was changed without asking.
         $whole = $becomes !== 'draft' && $becomes !== $post->post_status;
         $now = $this->source->texts($post);
-        foreach (['name', 'categories', 'brands', 'tags', 'image_ids'] as $field) {
+        foreach (['name', 'categories', 'brands', 'tags', 'image_ids', 'safety_warnings'] as $field) {
             $given = \array_key_exists($field, $arguments);
             $value = $given ? $arguments[$field] : $now[$field];
             $changes = $given && !ToldValues::same($value, $now[$field]);

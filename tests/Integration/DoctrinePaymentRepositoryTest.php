@@ -20,14 +20,14 @@ final class DoctrinePaymentRepositoryTest extends PaymentRepositoryContract
         $payments = $this->payments();
         $at = new \DateTimeImmutable('2026-10-17 12:00:00 UTC');
         $payment = new Payment($this->order(), 'contract', Money::of('15'), 'EUR', $at);
-        $payment->refer('form-1529');
+        $payment->refer('form-1541');
         $payment->formNotSaved();
         $this->inTransaction(static fn() => $payments->save($payment));
         $this->forget();
-        $kept = $payments->findByReference('contract', 'form-1529');
+        $kept = $payments->findByReference('contract', 'form-1541');
         self::assertNotNull($kept);
         self::assertTrue($kept->waitsWithoutForm());
-        $kept->complete('paid-1529', $at);
+        $kept->complete('paid-1541', $at);
         self::assertFalse($kept->waitsWithoutForm());
     }
 

@@ -80,6 +80,7 @@ final readonly class Consignments
         private PaymentOptions $payments,
         private Transactions $transactions,
         private OrderRepository $orderRecords,
+        private CustomsContents $customs,
     ) {}
 
     /** The order a shipment is of; null for no such shipment. */
@@ -108,6 +109,7 @@ final readonly class Consignments
             $ships,
             $pickup ? $order->pickupPoint : null,
             $pickup && \in_array($order->status, ['processing', 'shipped'], true),
+            $ships ? $this->customs->lacking($order, $left) : [],
         );
     }
 
@@ -285,6 +287,7 @@ final readonly class Consignments
             $order->paymentGateway === self::CASH_ON_DELIVERY && $order->paidAt === null && !$this->hasShipments($orderId) ? $order->amountDue : null,
             $this->worth($order, $items, true),
             $command->parcels,
+            $this->customs->of($order, $items),
         );
         $reserved = Consignment::booking($orderId, $booking['carrier']->id(), $booking['carrier']->name(), $booking['method']->id(), $this->clock->now(), $items);
         $this->consignments->save($reserved);
@@ -669,12 +672,7 @@ final readonly class Consignments
     {
         $worth = Money::zero();
         foreach ($sending as $position => $quantity) {
-            $line = $order->lines[$position];
-            $paid = Money::of($line->total)->subtract(Money::of($line->discount));
-            if ($withTax !== $order->pricesIncludeTax) {
-                $paid = $withTax ? $paid->add(Money::of($line->tax)) : $paid->subtract(Money::of($line->tax));
-            }
-            $worth = $worth->add($paid->proportion(Money::of((string) $quantity), Money::of((string) $line->quantity)));
+            $worth = $worth->add(SentWorth::of($order, $position, $quantity, $withTax));
         }
 
         return (string) $worth->rounded($this->settings->current()->decimalsOf($order->currency));

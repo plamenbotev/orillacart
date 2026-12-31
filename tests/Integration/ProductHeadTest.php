@@ -122,6 +122,43 @@ final class ProductHeadTest extends RestTestCase
         self::assertStringContainsString('"gtin":"4006381333931"', $head);
     }
 
+    /** A barcode names one size: the product's is not its variations' (design 97). */
+    public function testAVariationIsOfferedUnderItsOwnBarcode(): void
+    {
+        $this->actAs('administrator');
+        $loaded = $this->data($this->request('GET', "/products/{$this->lamp}"))['updated_at'];
+        $saved = $this->data($this->request('PUT', "/products/{$this->lamp}", ['price' => '40', 'sku' => 'LAMP-' . $this->lamp, 'updated_at' => $loaded, 'stock_mode' => 'always_available', 'attributes' => [['name' => 'Size', 'required' => true, 'options' => [['name' => 'S'], ['name' => 'L']]]]], nonce: true));
+        self::assertIsArray($saved['attributes']);
+        self::assertIsArray($saved['attributes'][0]);
+        self::assertIsArray($saved['attributes'][0]['options']);
+        $ids = array_column($saved['attributes'][0]['options'], 'id');
+        $add = fn(int $option, ?string $barcode): int => $this->request('POST', "/products/{$this->lamp}/variations", ['option_ids' => [$ids[$option]], 'price' => '50', 'stock_mode' => 'always_available', 'barcode' => $barcode], nonce: true)->get_status();
+        self::assertSame([422, 201, 201], [$add(0, '96385075'), $add(0, '96385074'), $add(1, null)], 'a mistyped one is refused');
+
+        self::assertSame(1, preg_match('#<script type="application/ld\+json">(.*?)</script>#s', $this->head(), $match));
+        $data = json_decode($match[1], true);
+        self::assertIsArray($data);
+        self::assertIsArray($data['offers']);
+        self::assertIsArray($data['offers']['offers']);
+        self::assertSame(['96385074'], array_column($data['offers']['offers'], 'gtin'));
+    }
+
+    /** What the post editor saves its meta through. */
+    public function testAMistypedBarcodeIsRefusedWhereItIsTyped(): void
+    {
+        $save = function (string $barcode): int {
+            $request = new \WP_REST_Request('POST', "/wp/v2/orillacart_product/{$this->lamp}");
+            $request->set_body_params(['meta' => [ProductIdentifiers::GTIN => $barcode]]);
+
+            return rest_ensure_response(rest_do_request($request))->get_status();
+        };
+        $this->actAs('administrator');
+
+        self::assertSame([422, '4006381333931'], [$save('4006381333932'), ProductIdentifiers::gtinOf($this->lamp)]);
+        self::assertSame([200, '96385074'], [$save('96385074'), ProductIdentifiers::gtinOf($this->lamp)]);
+        self::assertSame([200, ''], [$save(''), ProductIdentifiers::gtinOf($this->lamp)]);
+    }
+
     public function testTheSitemapListsTheProductsImagesAndWhenItChanged(): void
     {
         $provider = new \WP_Sitemaps_Posts();

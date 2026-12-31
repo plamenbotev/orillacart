@@ -310,6 +310,10 @@ const descriptions: Record< string, string > = {
 		'The product’s short description.',
 		'orillacart'
 	),
+	'orillacart/product-safety': __(
+		'Who made the product, who answers for it in the EU, its warnings and its instruction files, once they are filled in.',
+		'orillacart'
+	),
 	'orillacart/product-specifications': __(
 		'The product’s attributes, weight and size.',
 		'orillacart'

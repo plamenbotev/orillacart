@@ -91,7 +91,7 @@ final class SettingsRestTest extends RestTestCase
         self::assertSame(200, $response->get_status());
         self::assertSame(
             array_replace(['currency' => 'EUR', 'price_decimals' => 2, 'weight_unit' => 'kg', 'dimension_unit' => 'cm', 'shop_country' => null, 'shop_state' => null, 'weight_units' => ['kg', 'g', 'lb', 'oz'], 'dimension_units' => ['cm', 'm', 'mm', 'in']]
-                + array_diff_key(self::UNSAID, ['show_lowest_price' => true]) + ['currency_positions' => ['before', 'before_space', 'after', 'after_space'], 'show_lowest_price' => false, 'fewer_decimals' => null, 'currency_decimals' => 2, 'remove_data_on_uninstall' => false, 'low_stock_threshold' => 2, 'unpaid_hold_days' => 7, 'return_days' => null, 'minimum_order' => null, 'report_day' => 'paid', 'free_items_on_return' => 'spread', 'history_days' => 365, 'unpaid_orders_each' => 3, 'guests_at_unpaid_limit' => 'confirm_email'], ['sell_to' => null]), // everywhere, as an update says it
+                + array_diff_key(self::UNSAID, ['show_lowest_price' => true]) + ['currency_positions' => ['before', 'before_space', 'after', 'after_space'], 'show_lowest_price' => false, 'fewer_decimals' => null, 'currency_decimals' => 2, 'remove_data_on_uninstall' => false, 'low_stock_threshold' => 2, 'unpaid_hold_days' => 7, 'return_days' => null, 'minimum_order' => null, 'report_day' => 'paid', 'free_items_on_return' => 'spread', 'history_days' => 365, 'unpaid_orders_each' => 3, 'guests_at_unpaid_limit' => 'confirm_email', 'refuse_without_maker' => false, 'goods_from' => null], ['sell_to' => null]), // everywhere, as an update says it
             $this->data($response),
         );
     }
@@ -131,7 +131,7 @@ final class SettingsRestTest extends RestTestCase
 
         self::assertSame(200, $response->get_status());
         self::assertSame('USD', $this->data($response)['currency']);
-        $rest = ['remove_data_on_uninstall' => false, 'low_stock_threshold' => 2, 'unpaid_hold_days' => 7, 'return_days' => null, 'minimum_order' => null, 'report_day' => 'paid', 'free_items_on_return' => 'spread', 'history_days' => 365, 'unpaid_orders_each' => 3, 'guests_at_unpaid_limit' => 'confirm_email'];
+        $rest = ['remove_data_on_uninstall' => false, 'low_stock_threshold' => 2, 'unpaid_hold_days' => 7, 'return_days' => null, 'minimum_order' => null, 'report_day' => 'paid', 'free_items_on_return' => 'spread', 'history_days' => 365, 'unpaid_orders_each' => 3, 'guests_at_unpaid_limit' => 'confirm_email', 'refuse_without_maker' => false, 'goods_from' => null];
         self::assertSame(self::VALID + self::UNSAID + $rest, get_option(OptionSettingsRepository::OPTION));
         $before = ['currency' => 'EUR', 'fewer_decimals' => null, 'weight_unit' => 'kg', 'dimension_unit' => 'cm', 'shop_country' => null, 'shop_state' => null];
         self::assertSame([[self::VALID + self::UNSAID + $rest + ['price_decimals' => 0], $before + self::UNSAID + $rest + ['price_decimals' => 2]]], $this->announced, 'add-ons hear every setting');
@@ -199,6 +199,7 @@ final class SettingsRestTest extends RestTestCase
         self::assertSame([
             'Stock' => 'admin.php?page=orillacart-stock',
             'Price rules' => 'admin.php?page=orillacart-price-rules',
+            'Makers' => 'admin.php?page=orillacart-makers',
             'Attributes and filters' => 'admin.php?page=orillacart-attribute-sets',
             'Import and export' => 'admin.php?page=orillacart-exchange',
         ], array_column(array_filter($products, static fn(mixed $item): bool => !$isHidden($item)), 2, 0));

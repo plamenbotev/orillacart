@@ -81,6 +81,11 @@ final readonly class UpdateSettings
          */
         #[Assert\Choice(callback: [GuestsAtUnpaidLimit::class, 'values'])]
         public string $guestsAtUnpaidLimit = 'confirm_email',
+        /** A product sent to customers is not published until it names its maker, and who answers for it in the EU (design 96). */
+        public bool $refuseWithoutMaker = false,
+        /** The country the goods leave from, where that is not the shop's own; null for the shop's (PLAN 1538). */
+        #[Assert\Regex('/^[A-Z]{2}$/D', message: 'Use a two-letter country code such as DE.')]
+        public ?string $goodsFrom = null,
     ) {}
 
     /**
@@ -113,6 +118,8 @@ final readonly class UpdateSettings
             historyDays: $current->historyDays,
             unpaidOrdersEach: $current->unpaidOrdersEach,
             guestsAtUnpaidLimit: $current->guestsAtUnpaidLimit,
+            refuseWithoutMaker: $current->refuseWithoutMaker,
+            goodsFrom: $current->goodsFrom,
         );
     }
 

@@ -6,7 +6,12 @@ namespace OrillaCart\Tests\Unit\Shipping;
 
 use OrillaCart\Cart\Application\Dto\AddToCart;
 use OrillaCart\Cart\Application\Dto\CartOwner;
+use OrillaCart\Catalog\Application\Dto\SaveAttribute;
+use OrillaCart\Catalog\Application\Dto\SaveBundle;
+use OrillaCart\Catalog\Application\Dto\SaveBundleItem;
+use OrillaCart\Catalog\Application\Dto\SaveOption;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
+use OrillaCart\Catalog\Application\Dto\SaveVariation;
 use OrillaCart\Checkout\Application\Dto\CheckoutDetails;
 use OrillaCart\Checkout\Application\Dto\CouponCode;
 use OrillaCart\Checkout\Application\Dto\EditedItem;
@@ -15,6 +20,8 @@ use OrillaCart\Checkout\Application\Dto\PlaceOrder;
 use OrillaCart\Checkout\Application\Dto\QuoteOrder;
 use OrillaCart\Checkout\Domain\CheckoutRuleViolation;
 use OrillaCart\Coupons\Application\Dto\SaveCoupon;
+use OrillaCart\Extension\Shipping\CustomsDeclaration;
+use OrillaCart\Extension\Shipping\CustomsGoods;
 use OrillaCart\Extension\Shipping\Tracking;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
@@ -22,8 +29,13 @@ use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Ordering\Application\Dto\ChangeOrderContact;
 use OrillaCart\Ordering\Application\Dto\ChangeOrderStatus;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
+use OrillaCart\Settings\Domain\DimensionUnit;
+use OrillaCart\Settings\Domain\StoreSettings;
+use OrillaCart\Settings\Domain\WeightUnit;
+use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shipping\Application\Dto\BookShipment;
+use OrillaCart\Shipping\Application\Dto\CustomsLackView;
 use OrillaCart\Shipping\Application\Dto\OrderShipmentsView;
 use OrillaCart\Shipping\Application\Dto\SaveCarrier;
 use OrillaCart\Shipping\Application\Dto\SaveParcel;
@@ -39,6 +51,8 @@ use OrillaCart\Shipping\Domain\Consignment;
 use OrillaCart\Shipping\Domain\Event\ConsignmentBooked;
 use OrillaCart\Shipping\Domain\Event\ConsignmentDelivered;
 use OrillaCart\Shipping\Domain\ShippingRuleViolation;
+use OrillaCart\Tax\Application\Dto\SaveImportRegistration;
+use OrillaCart\Tax\Application\Dto\SaveImportSchemes;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use OrillaCart\Tests\Fixtures\Extension\TestShipMethod;
 use OrillaCart\Tests\Fixtures\Jobs\RecordedProgress;
@@ -551,6 +565,56 @@ final class ConsignmentsTest extends TestCase
 
         self::assertSame([['Lamp', 1]], array_map(static fn($item): array => [$item->name, $item->quantity], $this->shop->consignments->forOrder($placed->number)->left));
         self::assertContains('Shipment PS1 came back.', array_column($this->shop->orders->order($placed->number)->notes, 'text'));
+    }
+
+    /** Design 97: the parcel from a shop in the United States to a customer in Germany, and the same inside a country. */
+    public function testTheCourierIsToldWhatCustomsAsksOfAParcelThatCrossesABorder(): void
+    {
+        $this->courier->abroad = true;
+        $this->shop->settings->save(new StoreSettings(new Currency('EUR'), 2, WeightUnit::Kilogram, DimensionUnit::Centimetre, 'US', 'NY'));
+        $this->shop->importSchemes->save(new SaveImportSchemes([new SaveImportRegistration('ioss', 'IM2760000001', '150')]));
+        $this->shop->content->add(21, 'Shirt');
+        $shirt = $this->shop->products->save(21, new SaveProduct('20', weight: '0.3', stockMode: 'always_available', attributes: [new SaveAttribute('Size', [new SaveOption('S')], required: true)], customsCode: '610910', originCountry: 'BG', customsDescription: 'T-shirt, cotton'));
+        $small = $this->shop->products->addVariation(21, new SaveVariation([$shirt->attributes[0]->options[0]->id], '20', sku: 'SHIRT-S', stockMode: 'always_available', barcode: '96385074', partNumber: 'TS-S'));
+        foreach ([22 => ['Charger', '30'], 23 => ['Cable', '10']] as $id => [$name, $price]) {
+            $this->shop->content->add($id, $name);
+            $this->shop->products->save($id, new SaveProduct($price, sku: strtoupper($name), weight: '0.1', stockMode: 'always_available', customsCode: '850440', originCountry: 'US', customsDescription: $name, noBarcode: true));
+            $this->shop->content->identifiers[$id] = ['barcode' => '', 'partNumber' => "P-{$id}"];
+        }
+        $this->shop->content->add(24, 'Travel set');
+        $this->shop->products->save(24, new SaveProduct('40', bundle: new SaveBundle([new SaveBundleItem(22), new SaveBundleItem(23, 2)], 'sum', '20')));
+
+        $owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(21, $small->optionIds, 2))->newToken);
+        $this->shop->cartAdding->add($owner, new AddToCart(24));
+        $berlin = new AddressData('Ada', 'Lovelace', '1 Unter den Linden', 'Berlin', '10117', 'DE', '+49 30 000000');
+        $placed = $this->shop->placement->placeOrder($owner, new PlaceOrder('ada@example.com', $berlin, shippingOption: $this->option('express'), payment: 'bank_transfer'));
+        $this->shop->orders->changeStatus($placed->number, new ChangeOrderStatus('processing'), 7);
+
+        self::assertSame([], $this->shop->consignments->forOrder($placed->number)->customsLacking);
+        $this->shop->consignments->book($placed->number, new BookShipment(1, [new ShipItem(0, 1), new ShipItem(1, 1)]), 7);
+        $customs = $this->courier->booked[0]->customs;
+        self::assertInstanceOf(CustomsDeclaration::class, $customs);
+        self::assertSame(['ioss', 'IM2760000001', 'EUR', 'kg'], [$customs->importScheme, $customs->importNumber, $customs->currency, $customs->weightUnit]);
+        self::assertEquals([
+            new CustomsGoods(21, $small->id, 'Shirt – S', 1, 'T-shirt, cotton', '610910', 'BG', '20', '20', '0.3', 'SHIRT-S', 'TS-S', '96385074', false),
+            new CustomsGoods(22, null, 'Charger', 1, 'Charger', '850440', 'US', '24', '24', '0.1', 'CHARGER', 'P-22', null, true),
+            new CustomsGoods(23, null, 'Cable', 2, 'Cable', '850440', 'US', '8', '16', '0.1', 'CABLE', 'P-23', null, true),
+        ], $customs->goods, 'one shirt of the two, and the set as its parts, its 40 shared by what each costs');
+        self::assertStringNotContainsString('IM2760000001', (string) json_encode([$this->shop->logger->records, $this->shop->consignments->forOrder($placed->number)]), 'nowhere but with the courier');
+
+        // One product says nothing: the shop is told before it books, and may book all the same.
+        $this->shop->products->save(21, SaveProduct::unchanged($this->shop->products->product(21), ['customsCode' => null]));
+        self::assertEquals([new CustomsLackView(21, 'Shirt – S', ['code'])], $this->shop->consignments->forOrder($placed->number)->customsLacking);
+        $this->shop->consignments->book($placed->number, new BookShipment(), 7);
+        self::assertNull($this->courier->booked[1]->customs->goods[0]->customsCode ?? null);
+
+        // From inside the EU it crosses no border.
+        $this->shop->settings->save(new StoreSettings(new Currency('EUR'), 2, WeightUnit::Kilogram, DimensionUnit::Centimetre, 'BG'));
+        $placed = $this->shop->placement->placeOrder($this->cart(), new PlaceOrder('ada@example.com', $berlin, shippingOption: $this->option('express'), payment: 'bank_transfer'));
+        $this->shop->orders->changeStatus($placed->number, new ChangeOrderStatus('processing'), 7);
+        self::assertSame([], $this->shop->consignments->forOrder($placed->number)->customsLacking);
+        $this->shop->consignments->book($placed->number, new BookShipment(), 7);
+        self::assertNull($this->courier->booked[2]->customs);
     }
 
     private function cart(int $quantity = 1): CartOwner
