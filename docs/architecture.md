@@ -296,6 +296,13 @@ One way to load, save and send (design 79), which ESLint holds every script to:
 ## Tests and checks
 
 - **Unit** (`tests/Unit`): no WordPress, fakes in `tests/Fixtures`.
+- **Printed invoice prices** (PLAN 1550). With Poppler's `pdftotext` on the path, run
+  `vendor/bin/phpunit tests/Pdf/InvoicePricesTest.php`. CI runs it after `bin/check php`. It reads the unit prices,
+  line totals and final total from the page and the PDF printed by dompdf for the same order. No shop is needed.
+  For a visual check, open the matching HTML and PDF files in `var/phpunit/`. In `invoice-huf-fractional` the
+  switch to whole forints before payment must leave 10.50 and 19.50 HUF, with a total of 30.00 HUF. In
+  `invoice-huf-whole` the prices are 10 and 20 HUF and the total is 30 HUF. Check that the prices fit in their
+  columns without clipping or overlap on A4.
 - **Integration** (`tests/Integration`): real WordPress and MySQL in wp-env (`npm run test:integration`).
   `self::kernel()` builds a fresh container at each call, and only Application services can be fetched from it.
   Each class leaves the database as it found it (`KeptDatabase`, a PHPUnit extension: the tables are copied to

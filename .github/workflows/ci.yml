@@ -35,6 +35,13 @@ jobs:
       # PHPStan with dead code, both Deptrac configs and the unit tests: one command, the same as on a desk.
       - name: Every check of the PHP (bin/check php)
         run: bin/check php
+      - name: Compare the printed invoice prices with the invoice page
+        run: |
+          if ! command -v pdftotext >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends poppler-utils
+          fi
+          vendor/bin/phpunit tests/Pdf/InvoicePricesTest.php
       # The log needs a login to read; annotations do not.
       - name: Tell of the tests that failed
         if: failure()
