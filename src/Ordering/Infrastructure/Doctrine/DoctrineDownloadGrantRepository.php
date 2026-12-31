@@ -21,9 +21,12 @@ final readonly class DoctrineDownloadGrantRepository implements DownloadGrantRep
 
     public function consume(DownloadGrant $grant, \DateTimeImmutable $at, string $by = '', int $until = 0): bool
     {
-        // One statement, so two downloads at once cannot both take the last one.
+        // Read the count before incrementing it. A file already downloaded with no time recorded stays unknown.
+        // Concurrent requests may reach the update in either order. Keep the earlier start in the same statement.
         $changed = $this->entityManager->createQuery(
-            'UPDATE ' . DownloadGrant::class . ' g SET g.version = g.version + 1, g.downloads = g.downloads + 1, g.lastDownloadedAt = :at, g.lastDownloadedBy = :by, g.resumesLeft = :resumes, g.sentUntil = :until, g.remaining = CASE WHEN g.remaining IS NULL THEN g.remaining ELSE g.remaining - 1 END
+            'UPDATE ' . DownloadGrant::class . ' g SET g.version = g.version + 1,
+             g.firstDownloadedAt = CASE WHEN g.downloads = 0 OR g.firstDownloadedAt > :at THEN :at ELSE g.firstDownloadedAt END,
+             g.downloads = g.downloads + 1, g.lastDownloadedAt = :at, g.lastDownloadedBy = :by, g.resumesLeft = :resumes, g.sentUntil = :until, g.remaining = CASE WHEN g.remaining IS NULL THEN g.remaining ELSE g.remaining - 1 END
              WHERE g.id = :id AND (g.remaining IS NULL OR g.remaining > 0)',
         )->setParameter('id', $grant->id())->setParameter('at', $at, 'datetime_immutable')->setParameter('by', $by)->setParameter('resumes', DownloadGrant::RESUMES)->setParameter('until', $until)->execute();
         $this->entityManager->refresh($grant);

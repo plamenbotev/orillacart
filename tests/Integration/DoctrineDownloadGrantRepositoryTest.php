@@ -40,6 +40,26 @@ final class DoctrineDownloadGrantRepositoryTest extends DownloadGrantRepositoryC
         $wpdb->query((string) $wpdb->prepare('DELETE FROM %i WHERE value LIKE %s', $wpdb->prefix . 'orillacart_order_facets', '%' . $wpdb->esc_like($this->tag) . '%'));
     }
 
+    public function testARepeatDownloadCannotDateAnEarlierDownloadFromBeforeTheUpgrade(): void
+    {
+        [$grant] = $this->granted('old', null);
+        $connection = $this->entities->getConnection();
+        $table = DatabaseConfig::fromWordPress()->tablePrefix . 'download_grants';
+        // An upgraded row has a count but no first time. A new download must not supply the missing evidence.
+        $this->inTransaction(static fn() => $connection->update($table, ['downloads' => 1], ['id' => $grant->id()]));
+        $this->forget();
+        $grants = $this->grants();
+        $old = $grants->findByToken($grant->token());
+        self::assertNotNull($old);
+        $at = new \DateTimeImmutable('2030-01-03 12:00:00 UTC');
+        self::assertTrue($this->inTransaction(static fn(): bool => $grants->consume($old, $at)));
+        $this->forget();
+        $kept = $grants->findByToken($grant->token());
+        self::assertNotNull($kept);
+        self::assertSame(2, $kept->downloads());
+        self::assertNull($kept->firstDownloadedAt());
+    }
+
     protected function grants(): DownloadGrantRepository
     {
         return new DoctrineDownloadGrantRepository($this->entities);

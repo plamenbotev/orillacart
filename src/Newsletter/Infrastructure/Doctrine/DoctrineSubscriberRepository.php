@@ -23,6 +23,14 @@ final readonly class DoctrineSubscriberRepository implements SubscriberRepositor
         return $this->entityManager->getRepository(Subscriber::class)->findOneBy(['email' => Subscriber::normalize($email)]);
     }
 
+    public function isSubscribed(string $email): bool
+    {
+        // A scalar query sees withdrawals made by another request since the worker loaded the subscriber.
+        return (int) $this->entityManager->createQueryBuilder()->select('COUNT(s.id)')->from(Subscriber::class, 's')
+            ->where('s.email = :email')->setParameter('email', Subscriber::normalize($email))
+            ->andWhere('s.unsubscribedAt IS NULL')->andWhere('s.pending = false')->getQuery()->getSingleScalarResult() > 0;
+    }
+
     public function countSubscribed(): int
     {
         return (int) $this->entityManager->createQueryBuilder()->select('COUNT(s.id)')->from(Subscriber::class, 's')

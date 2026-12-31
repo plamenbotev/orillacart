@@ -20,5 +20,7 @@ final readonly class ReturnedItemView
         public ?int $downloads = null,
         /** A download the customer lost the right to withdraw from (OrderView::withdrawalLostAt()). */
         public bool $withdrawalLost = false,
+        /** The shop cannot establish which came first, downloading or declaring the withdrawal. */
+        public bool $downloadTimingUnknown = false,
     ) {}
 }

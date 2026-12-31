@@ -43,6 +43,22 @@ async function removeCoupons( requestUtils: RequestUtils ) {
 	}
 }
 
+/**
+ * An import a run before left waiting would stand in for the upload.
+ * @param requestUtils The admin's API access.
+ */
+async function discardWaitingImport( requestUtils: RequestUtils ) {
+	const left = await requestUtils.rest< {
+		import: { id: number; status: string } | null;
+	} >( { path: '/orillacart/v1/imports/products/latest' } );
+	if ( left.import?.status === 'ready' ) {
+		await remove(
+			requestUtils,
+			`/orillacart/v1/imports/products/${ left.import.id }`
+		);
+	}
+}
+
 test.describe( 'The admin', () => {
 	test( 'opens on Home, with the figures, what needs the shop and the latest orders', async ( {
 		admin,
@@ -669,16 +685,7 @@ test.describe( 'The admin', () => {
 			price: '9',
 			sku: 'E2E-IMPORTED',
 		} );
-		// An import a run before left waiting would stand in for the upload.
-		const left = await requestUtils.rest< {
-			import: { id: number; status: string } | null;
-		} >( { path: '/orillacart/v1/imports/products/latest' } );
-		if ( left.import?.status === 'ready' ) {
-			await remove(
-				requestUtils,
-				`/orillacart/v1/imports/products/${ left.import.id }`
-			);
-		}
+		await discardWaitingImport( requestUtils );
 		try {
 			await admin.visitAdminPage(
 				'admin.php',
@@ -727,6 +734,38 @@ test.describe( 'The admin', () => {
 				`/wp/v2/orillacart_product/${ mug.id }?force=true`
 			);
 		}
+	} );
+
+	test( 'counts all 201 refused rows but lists only the first 200 reasons', async ( {
+		admin,
+		page,
+		requestUtils,
+	} ) => {
+		await discardWaitingImport( requestUtils );
+		await admin.visitAdminPage( 'admin.php', 'page=orillacart-exchange' );
+		const rows = Array.from(
+			{ length: 201 },
+			( _, i ) => `E2E-BAD-${ i },abc`
+		);
+		await page.locator( 'input[type="file"]' ).setInputFiles( {
+			name: 'refused.csv',
+			mimeType: 'text/csv',
+			buffer: Buffer.from( [ 'sku,price', ...rows ].join( '\n' ) ),
+		} );
+		await expect(
+			page.getByText( 'refused.csv has 201 rows. It changes:' )
+		).toBeVisible();
+		await page.getByRole( 'button', { name: 'Start the import' } ).click();
+		runJobs();
+		await expect(
+			page.getByText(
+				'Showing reasons for the first 200 of 201 refused rows.'
+			)
+		).toBeVisible( { timeout: 30000 } );
+		const reasons = page.locator( '.orillacart-import-errors li' );
+		await expect( reasons ).toHaveCount( 200 );
+		await expect( reasons.first() ).toHaveText( /^Row 2:/ );
+		await expect( reasons.last() ).toHaveText( /^Row 201:/ );
 	} );
 
 	test( 'keeps the amounts typed on the Stock screen when a sale moved a level, and saves them once asked', async ( {

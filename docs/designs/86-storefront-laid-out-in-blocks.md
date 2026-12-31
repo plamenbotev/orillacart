@@ -68,6 +68,10 @@ The Products block's on/off settings go: a part is there when its block is.
   layout is never asked what an order costs or which fields it must have.
 - **Private pages stay private.** The container marks the page as not to be cached, as the blocks do today.
 - **Labels and errors.** Each part keeps the labels, the messages and the focus of its fields, whatever is around it.
+  When a shipping or payment choice is refused, focus goes to the chosen option, or to the first available one
+  when none is chosen, with the error as part of its description. If none is available, the message itself receives focus. Changing the choice clears that
+  error and keeps the help text and any separate error on the delivery date. Hidden groups leave their message
+  to the form's alert.
 
 ## The script
 

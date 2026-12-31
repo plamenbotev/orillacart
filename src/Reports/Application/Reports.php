@@ -224,7 +224,7 @@ final readonly class Reports
             default => $period->previous(),
         };
         $interval = $query->interval === null ? Interval::suiting($period) : Interval::from($query->interval);
-        $currency = $this->settings->current()->currency;
+        $settings = $this->settings->current();
 
         return [
             new ReportFrame(
@@ -233,8 +233,9 @@ final readonly class Reports
                 $interval->value,
                 $previous?->from->format('Y-m-d'),
                 $previous?->to->format('Y-m-d'),
-                $currency,
-                array_values(array_diff($this->queries->currencies($period), [$currency])),
+                $settings->currency,
+                $settings->reportDay,
+                array_values(array_diff($this->queries->currencies($period), [$settings->currency])),
                 // Orders not counted yet, those whose counting failed included: the report is short of them.
                 $this->jobs->unfinished(ProjectOrders::TYPE) + $this->jobs->pending(RebuildReports::TYPE),
             ),

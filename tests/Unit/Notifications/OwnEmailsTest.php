@@ -30,6 +30,24 @@ final class OwnEmailsTest extends TestCase
         $this->emails = new ExtensionEmails(new EmailDelivery($shop->writer, $shop->mail, $shop->logger), self::createStub(HtmlCleaner::class), $shop->addOnEmailParts, $shop->emailLook, $shop->editableEmails, new GettextTranslations(), new LaidOutEmails($shop->editedEmails, $shop->contentTranslations, $shop->transactions, $shop->translationPackages), $shop->site);
     }
 
+    public function testTheSubscriptionConditionBelongsToOneSenderOnly(): void
+    {
+        $only = $this->emails->forSubscribers('example_skipped', [51]);
+        self::assertTrue($only->sendOwn('loyalty_birthday', 'ada@shop.example'));
+        self::assertTrue($only->send('ada@shop.example', 'News', '<p>Hi</p>'));
+        self::assertTrue($this->emails->sendOwn('loyalty_birthday', 'ada@shop.example'));
+        [$own, $plain, $ordinary] = $this->shop->mail->emails;
+        self::assertSame('example_skipped', $own->subscribers?->job);
+        self::assertSame([51], $plain->subscribers?->arguments);
+        self::assertNull($ordinary->subscribers);
+
+        $this->shop->mail->accepts = false;
+        self::assertFalse($only->send('ada@shop.example', 'News', '<p>Hi</p>'));
+        self::assertSame([], $this->shop->logger->records, 'a missing subscription can also return false');
+        self::assertFalse($this->emails->send('ada@shop.example', 'Receipt', '<p>Paid</p>'));
+        self::assertContains('warning', array_column($this->shop->logger->records, 'level'));
+    }
+
     public function testItGoesAsItStartsWithItsValuesAsText(): void
     {
         self::assertTrue($this->emails->sendOwn('loyalty_birthday', 'ada@shop.example', ['first_name' => '<b>Ada</b> {code}', 'code' => 'HB-1', 'gift' => 'https://gifts.example/a?b=1&c=2'], language: 'de_DE'));

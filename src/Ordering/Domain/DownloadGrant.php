@@ -34,6 +34,10 @@ class DownloadGrant
     #[ORM\Column]
     private int $downloads = 0;
 
+    /** Null before the first counted download and for files already downloaded before PLAN 1539. */
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $firstDownloadedAt = null;
+
     /** When a download was last counted: a browser resuming it soon after is not counted again. */
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $lastDownloadedAt = null;
@@ -130,6 +134,11 @@ class DownloadGrant
     public function downloads(): int
     {
         return $this->downloads;
+    }
+
+    public function firstDownloadedAt(): ?\DateTimeImmutable
+    {
+        return $this->firstDownloadedAt;
     }
 
     /**

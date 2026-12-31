@@ -305,7 +305,7 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   jobs it runs. PHPUnit takes over the error log after `setUp()` (PLAN 1226).
   The usual site keeps what earlier runs left, and a test may pass there only because of it:
   `npm run test:integration:clean` runs them on a site made new, as CI does.
-- **Checkout on the oldest supported WordPress** (PLAN 1539). With Docker running and the dependencies and
+- **Checkout on the oldest supported WordPress** (PLAN 1547). With Docker running and the dependencies and
   assets built (`composer install`, `npm ci`, `npm run build`), run `time bin/test-clean-site --checkout-smoke 6.7.12`
   and then `time bin/test-clean-site --checkout-smoke default`. Use a published 6.7.x patch number for the first
   run. The second follows wp-env's usual release. Each run creates and removes its own site, prints the WordPress

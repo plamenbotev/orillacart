@@ -1186,6 +1186,8 @@ export interface ItemReturn {
 		downloads: number | null;
 		/** A download the customer lost the right to withdraw from. */
 		withdrawal_lost: boolean;
+		/** A download was counted but its timing relative to the withdrawal is uncertain. */
+		download_timing_unknown: boolean;
 	}[];
 	reason: string;
 	reason_label: string;

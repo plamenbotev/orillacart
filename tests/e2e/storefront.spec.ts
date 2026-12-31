@@ -542,6 +542,45 @@ test.describe( 'A visitor', () => {
 		).toBeVisible();
 	} );
 
+	test( 'returns keyboard focus to a refused payment choice with its error', async ( {
+		page,
+	} ) => {
+		await page.goto( shop.lampUrl );
+		await page.getByRole( 'button', { name: 'Add to cart' } ).click();
+		await expect( page.getByRole( 'status' ) ).toHaveText( /Added/ );
+		await page.goto( shop.urls.checkout );
+		await fillBilling( page, 'choice@example.com' );
+		const payment = page.getByRole( 'radio', { name: 'Bank transfer' } );
+		await payment.check();
+
+		// The shop preselects a method. Refuse it locally without placing an order.
+		const message = 'Choose another way to pay.';
+		await page.route(
+			( url ) =>
+				url.pathname.endsWith( '/orillacart/v1/checkout' ) ||
+				url.searchParams.get( 'rest_route' ) ===
+					'/orillacart/v1/checkout',
+			( route ) =>
+				route.fulfill( {
+					status: 422,
+					json: {
+						code: 'orillacart_invalid_input',
+						message: 'Some fields are not valid.',
+						data: {
+							status: 422,
+							violations: [ { field: 'payment', message } ],
+						},
+					},
+				} )
+		);
+		await page
+			.getByRole( 'button', { name: 'Place order' } )
+			.press( 'Enter' );
+		await expect( page.getByText( message ) ).toBeVisible();
+		await expect( payment ).toBeFocused();
+		await expect( payment ).toHaveAccessibleDescription( message );
+	} );
+
 	test( 'makes an account while ordering, then finds the order in it', async ( {
 		page,
 	} ) => {

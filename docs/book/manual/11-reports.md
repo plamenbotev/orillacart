@@ -20,8 +20,9 @@ compared period. In days without a paid order the report says so instead.
 Compare with **the same days a year before** for anything seasonal. December against November tells you it is
 December.
 
-**Download CSV**, beside the title, gives the figures you see as a file. The address of the page keeps your choices, so a report
-can be bookmarked.
+**Download CSV**, beside the title, gives the figures you see as a file. The page address keeps the exact dates
+for a bookmark. If you leave the report open overnight, those dates stay put. Choose **Today** or another
+period to count from the current day in the shop's time zone.
 
 ## What counts
 
@@ -30,7 +31,8 @@ Four rules decide what is in every figure. Know them before quoting a number to 
 1. **Only paid orders count.** An order waiting for a bank transfer is not a sale yet.
 2. **The day an order counts on is your choice**: **Settings › General › Reports count an order on**. *The day
    it was paid* suits periods you file with the tax office. *The day it was placed* shows when customers
-   ordered. The report states which one is in force.
+   ordered. The report names the active rule beside the date range. For example, a bank transfer order
+   placed on Monday and paid on Tuesday counts on Tuesday by payment date or Monday by order date.
 3. **Refunds count on the day the money went back**, not on the day of the original order. A refund in March
    of a February order lowers March.
 4. **Test orders are never counted.**

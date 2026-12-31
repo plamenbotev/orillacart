@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Integration;
 use Doctrine\ORM\EntityManagerInterface;
 use OrillaCart\Jobs\Application\JobRunner;
 use OrillaCart\Jobs\Application\Jobs;
+use OrillaCart\Newsletter\Infrastructure\Doctrine\DoctrineSubscriberRepository;
 use OrillaCart\Notifications\Application\Dto\Email;
 use OrillaCart\Notifications\Application\Mailer;
 use OrillaCart\Notifications\Application\OutboxMailer;
@@ -136,7 +137,9 @@ final class MailOutboxTest extends RestTestCase
         $entities = new \ReflectionProperty(DoctrineTransactions::class, 'entityManager')->getValue($this->transactions());
         self::assertInstanceOf(EntityManagerInterface::class, $entities);
 
-        return new OutboxMailer(new WordPressMailer(new NullLogger()), $this->transactions(), $this->jobs(), new DoctrineQueuedMails($entities, new DoctrineLoadedEntities($entities)), new NativeClock());
+        $loaded = new DoctrineLoadedEntities($entities);
+
+        return new OutboxMailer(new WordPressMailer(new NullLogger()), $this->transactions(), $this->jobs(), new DoctrineQueuedMails($entities, $loaded), new NativeClock(), new DoctrineSubscriberRepository($entities, $loaded));
     }
 
     private function transactions(): Transactions

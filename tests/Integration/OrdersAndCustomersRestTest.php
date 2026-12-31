@@ -732,6 +732,10 @@ final class OrdersAndCustomersRestTest extends RestTestCase
         self::assertIsString($url);
         $opened = $files->open(substr($url, -64));
         self::assertSame('%PDF guide', file_get_contents($opened->path));
+        $downloaded = $this->rows($this->data($this->request('GET', '/account/downloads')))[0];
+        self::assertSame(1, $downloaded['downloads']);
+        self::assertArrayNotHasKey('first_downloaded_at', $downloaded);
+        self::assertArrayNotHasKey('first_start', $downloaded);
         self::assertStringStartsWith(rtrim($this->text($storage['directory']), '/') . '/', $opened->path);
         self::assertStringStartsNotWith(rtrim(ABSPATH, '/') . '/wp-content/uploads/' . basename($opened->path), $opened->path);
 

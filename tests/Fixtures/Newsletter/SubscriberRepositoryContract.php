@@ -67,6 +67,10 @@ abstract class SubscriberRepositoryContract extends TestCase
         $this->forget();
         $first = self::kept($subscribers->findByEmail(self::EMAIL . 'ann@example.com'))->id() - 1;
 
+        self::assertTrue($subscribers->isSubscribed(' ' . self::EMAIL . 'ANN@example.com '));
+        foreach ([$pending, $left, $gone, 'missing@example.com'] as $email) {
+            self::assertFalse($subscribers->isSubscribed(self::EMAIL . $email));
+        }
         self::assertSame($before + 3, $subscribers->countSubscribed(), 'neither the one waiting to confirm nor those who left');
         self::assertSame([$ann, $bob], self::emails($subscribers->subscribed($first, 2)), 'oldest first, as many as asked');
         $after = self::kept($subscribers->findByEmail(self::EMAIL . $bob))->id();

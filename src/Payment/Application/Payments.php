@@ -104,7 +104,29 @@ final readonly class Payments
 
         $url = $start->redirectUrl;
 
-        return new PaymentStartView($payment->id(), $url === null || $start->fields === null ? $url : $this->forms->keep(new PaymentForm($url, $start->fields)));
+        if ($url !== null && $start->fields !== null) {
+            $url = $this->kept(new PaymentForm($url, $start->fields));
+            if ($url === null) {
+                // Nobody was given the form, so nobody can pay with it: the payment ends as one its provider could not start.
+                $this->logger->error('The form that takes the customer to {gateway} for order {order} could not be kept.', ['gateway' => $gateway->id(), 'order' => $command->orderId]);
+                $payment->fail(null, $this->clock->now());
+                $this->keep($payment);
+
+                throw new PaymentProviderUnavailable($method->name(), 'The shop could not keep the form that takes the customer to the provider.');
+            }
+        }
+
+        return new PaymentStartView($payment->id(), $url);
+    }
+
+    /** The address of the form; null when it could not be kept. A cache's own error is not passed on: it may hold the form's values. */
+    private function kept(PaymentForm $form): ?string
+    {
+        try {
+            return $this->forms->keep($form);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     /**

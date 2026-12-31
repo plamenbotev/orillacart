@@ -25,6 +25,6 @@ final class CustomersReportRightsTest extends TestCase
 
     private static function frame(): ReportFrame
     {
-        return new ReportFrame('2026-12-01', '2026-12-20', 'day', null, null, 'EUR', [], 0);
+        return new ReportFrame('2026-12-01', '2026-12-20', 'day', null, null, 'EUR', 'paid', [], 0);
     }
 }

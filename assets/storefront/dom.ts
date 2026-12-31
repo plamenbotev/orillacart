@@ -373,16 +373,49 @@ function toggleToken(
 	}
 }
 
-export function clearErrors( form: HTMLElement ): void {
-	form.querySelectorAll( '.orillacart-field__error' ).forEach( ( error ) => {
-		form.querySelectorAll( '[aria-describedby]' ).forEach( ( field ) =>
-			toggleToken( field, 'aria-describedby', error.id, false )
-		);
-		error.remove();
-	} );
-	form.querySelectorAll( '[aria-invalid]' ).forEach( ( field ) => {
+function removeError( form: HTMLElement, error: Element ): void {
+	form.querySelectorAll(
+		`[aria-describedby~="${ CSS.escape( error.id ) }"]`
+	).forEach( ( field ) => {
+		toggleToken( field, 'aria-describedby', error.id, false );
 		field.removeAttribute( 'aria-invalid' );
 	} );
+	error.remove();
+}
+
+function choiceChanged( this: HTMLElement, event: Event ): void {
+	const choice = event.target;
+	if ( ! ( choice instanceof HTMLInputElement ) || choice.type !== 'radio' ) {
+		return;
+	}
+	const group = choice.closest( 'fieldset' );
+	if ( group?.dataset.orillacartField === choice.name ) {
+		// A delivery date inside the shipping group can have its own error.
+		group
+			.querySelectorAll( ':scope > .orillacart-field__error' )
+			.forEach( ( error ) => removeError( this, error ) );
+	}
+}
+
+export function clearErrors( form: HTMLElement ): void {
+	form.removeEventListener( 'change', choiceChanged );
+	form.querySelectorAll( '.orillacart-field__error' ).forEach( ( error ) =>
+		removeError( form, error )
+	);
+}
+
+function hidden( field: HTMLElement ): boolean {
+	// Only choices need a visible box. A file field puts its error next to a hidden value.
+	return (
+		field.closest( '[hidden], [inert], [aria-hidden="true"]' ) !== null ||
+		( field.matches( 'fieldset, input[type="radio"]' ) &&
+			field.checkVisibility?.( { visibilityProperty: true } ) === false )
+	);
+}
+
+function markInvalid( field: HTMLElement, error: HTMLElement ): void {
+	field.setAttribute( 'aria-invalid', 'true' );
+	toggleToken( field, 'aria-describedby', error.id, true );
 }
 
 /**
@@ -399,7 +432,7 @@ export function showErrors(
 		const field = form.querySelector< HTMLElement >(
 			`[data-orillacart-field="${ CSS.escape( violation.field ) }"]`
 		);
-		if ( ! field || field.closest( '[hidden]' ) ) {
+		if ( ! field || hidden( field ) ) {
 			unplaced.push( violation );
 			return;
 		}
@@ -407,14 +440,32 @@ export function showErrors(
 		error.className = 'orillacart-field__error';
 		error.id = `orillacart-error-${ index }`;
 		error.textContent = violation.message;
-		field.setAttribute( 'aria-invalid', 'true' );
-		toggleToken( field, 'aria-describedby', error.id, true );
-		( field.tagName === 'FIELDSET'
-			? field
-			: ( field.parentElement ?? field )
-		).append( error );
+		markInvalid( field, error );
+		if ( field instanceof HTMLFieldSetElement ) {
+			field.append( error );
+			const choices = Array.from(
+				field.querySelectorAll< HTMLInputElement >(
+					'input[type="radio"]:not(:disabled)'
+				)
+			).filter(
+				( input ) => input.name === violation.field && ! hidden( input )
+			);
+			// Where the keyboard enters a group: the chosen option, else the first.
+			const choice =
+				choices.find( ( input ) => input.checked ) ?? choices[ 0 ];
+			if ( choice ) {
+				markInvalid( choice, error );
+				form.addEventListener( 'change', choiceChanged );
+			} else {
+				error.tabIndex = -1;
+			}
+		} else {
+			( field.parentElement ?? field ).append( error );
+		}
 	} );
-	form.querySelector< HTMLElement >( '[aria-invalid="true"]' )?.focus();
+	form.querySelector< HTMLElement >(
+		'[aria-invalid="true"]:not(fieldset), .orillacart-field__error[tabindex]'
+	)?.focus();
 	return unplaced;
 }
 

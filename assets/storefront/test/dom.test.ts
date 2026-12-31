@@ -113,6 +113,7 @@ describe( 'field errors', () => {
 		const field = form.querySelector( 'input' ) as HTMLInputElement;
 
 		showErrors( form, [ { field: 'vat_number', message: 'Not valid.' } ] );
+		expect( form.ownerDocument.activeElement ).toBe( field );
 		expect( field.getAttribute( 'aria-describedby' ) ).toBe(
 			'vat-help orillacart-error-0'
 		);
@@ -120,6 +121,100 @@ describe( 'field errors', () => {
 		clearErrors( form );
 		expect( field.getAttribute( 'aria-describedby' ) ).toBe( 'vat-help' );
 		expect( field.hasAttribute( 'aria-invalid' ) ).toBe( false );
+	} );
+
+	it( 'focuses the first usable choice and clears only its group error on a new choice', () => {
+		document.body.innerHTML = `
+			<form>
+				<fieldset data-orillacart-field="shipping_option" aria-describedby="shipping-help">
+					<legend>Shipping</legend>
+					<input type="radio" name="shipping_option" disabled>
+					<div hidden><input type="radio" name="shipping_option"></div>
+					<input id="post" type="radio" name="shipping_option" aria-describedby="post-help">
+					<input id="pickup" type="radio" name="shipping_option">
+					<p><select data-orillacart-field="delivery_date"></select></p>
+				</fieldset>
+				<small id="shipping-help">Choose one.</small>
+				<small id="post-help">Two days.</small>
+			</form>`;
+		const form = document.querySelector( 'form' ) as HTMLFormElement;
+		const group = form.querySelector( 'fieldset' ) as HTMLFieldSetElement;
+		const post = form.querySelector( '#post' ) as HTMLInputElement;
+		const date = form.querySelector( 'select' ) as HTMLSelectElement;
+
+		showErrors( form, [
+			{ field: 'delivery_date', message: 'Choose a date.' },
+			{ field: 'shipping_option', message: 'Choose how to ship.' },
+		] );
+		expect( form.ownerDocument.activeElement ).toBe( post );
+		expect( post.getAttribute( 'aria-invalid' ) ).toBe( 'true' );
+		expect( post.getAttribute( 'aria-describedby' ) ).toBe(
+			'post-help orillacart-error-1'
+		);
+		date.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+		expect( group.getAttribute( 'aria-invalid' ) ).toBe( 'true' );
+
+		form.querySelector< HTMLInputElement >( '#pickup' )?.click();
+		expect( form.textContent ).not.toContain( 'Choose how to ship.' );
+		expect( group.hasAttribute( 'aria-invalid' ) ).toBe( false );
+		expect( group.getAttribute( 'aria-describedby' ) ).toBe(
+			'shipping-help'
+		);
+		expect( post.getAttribute( 'aria-describedby' ) ).toBe( 'post-help' );
+		expect( post.hasAttribute( 'aria-invalid' ) ).toBe( false );
+		expect( date.getAttribute( 'aria-invalid' ) ).toBe( 'true' );
+		expect( form.textContent ).toContain( 'Choose a date.' );
+	} );
+
+	it( 'focuses the chosen option when that is the one refused', () => {
+		document.body.innerHTML = `
+			<form><fieldset data-orillacart-field="payment">
+				<input id="card" type="radio" name="payment">
+				<input id="transfer" type="radio" name="payment" checked>
+			</fieldset></form>`;
+		const form = document.querySelector( 'form' ) as HTMLFormElement;
+		showErrors( form, [
+			{ field: 'payment', message: 'Choose another way to pay.' },
+		] );
+		const chosen = form.querySelector( '#transfer' );
+		expect( form.ownerDocument.activeElement ).toBe( chosen );
+		expect( chosen?.getAttribute( 'aria-invalid' ) ).toBe( 'true' );
+	} );
+
+	it.each( [ '', '<input type="radio" name="payment" disabled>' ] )(
+		'focuses the explanation when no choice is available (%s)',
+		( choices ) => {
+			document.body.innerHTML = `
+				<form><fieldset data-orillacart-field="payment">${ choices }</fieldset></form>`;
+			const form = document.querySelector( 'form' ) as HTMLFormElement;
+			showErrors( form, [
+				{ field: 'payment', message: 'No way to pay.' },
+			] );
+			const error = form.querySelector( '.orillacart-field__error' );
+			expect( form.ownerDocument.activeElement ).toBe( error );
+			expect( error?.textContent ).toBe( 'No way to pay.' );
+			clearErrors( form );
+			expect( form.querySelector( '[aria-describedby]' ) ).toBeNull();
+		}
+	);
+
+	it( 'leaves a hidden group to the alert and focuses the next field', () => {
+		document.body.innerHTML = `
+			<form>
+				<div hidden><fieldset data-orillacart-field="payment"><input type="radio" name="payment"></fieldset></div>
+				<p><input data-orillacart-field="email"></p>
+			</form>`;
+		const form = document.querySelector( 'form' ) as HTMLFormElement;
+		const hidden = { field: 'payment', message: 'Choose how to pay.' };
+		expect(
+			showErrors( form, [
+				hidden,
+				{ field: 'email', message: 'Enter an email.' },
+			] )
+		).toEqual( [ hidden ] );
+		expect( form.ownerDocument.activeElement ).toBe(
+			form.querySelector( 'p input' )
+		);
 	} );
 } );
 

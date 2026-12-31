@@ -71,6 +71,7 @@ final readonly class EmailWriter implements ShopEmail
             $regarding?->replyTo,
             $message->kind,
             $regarding?->orderNumber,
+            subscribers: $regarding?->subscribers,
         );
     }
 

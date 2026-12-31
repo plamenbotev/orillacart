@@ -64,6 +64,7 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   69 since emails the owner makes in the add-on (`ownEmailsFrom()`, `Emails::laidOut()`, `layoutUrl()`, `forgetOwn()`);
   70 since the shop's brands (`brands()`);
   73 since who makes the products (`makers()`, `ProductSummary::$safety`);
+  75 since delivery only to current subscribers (`Emails::forSubscribers()`);
   50 since whether an id is registered already (`isTaken()`); 51 since objects made one at a time (`inTurn()`);
   41 since routes (`Rest\Route`) and staff rights (`staffRight()`);
   42 since being asked before a change (`Event\Asked`), the events of shipments, returns, invoices and customers,
@@ -386,6 +387,9 @@ Version 34 lets the shop close a payment the customer left open before the order
   whether anything was taken, since the shop never takes money for a payment it closed. Without it, a customer who
   left a payment open and pays again may pay twice, and the order is flagged for the shop to give one back.
 
+When the shop cannot keep the form of a `PaymentStart::post()`, the customer is not sent on: the payment is marked
+failed and the customer is told to try again, as when `start()` throws `ProviderUnavailable`.
+
 A gateway whose settings can point at different accounts or modes of the provider (a sandbox and live, another
 app) implements `NamesAccounts` (version 11): `account($settings)` names the one they point at. Each payment
 keeps it; while the settings point elsewhere the shop does not ask about the payment, take its notifications,
@@ -664,6 +668,17 @@ From API 22, `$registry->products()->find($id)` gives a `ProductSummary` (today'
 variations), `$registry->customers()->find($id)` a `CustomerSummary`, `$registry->emails()->send($to, $subject,
 $html)` sends in the shop's layout, and `$registry->orderCreation()->create(new NewOrderRequest(…))` places an
 order as the shop does by hand.
+
+From API 75, use `$registry->emails()->forSubscribers()` for messages that require a current newsletter subscription.
+The returned copy checks the recipient before each `send()` or `sendOwn()` delivery attempt. Other mail, such as a
+receipt to the same address, is independent. A direct send returns false without a subscription. In a transaction,
+true means queued. The worker checks the subscription on every attempt, including retries after a transport refusal.
+A missing, pending or withdrawn subscription ends delivery without a sent mark.
+
+To reconcile your records for a queued message, use `forSubscribers('acme_skipped', [$messageId])`. The shop
+queues your registered job in the same transaction that discards the email. Pass up to 16 integer ids or nulls.
+As with other jobs, make it safe to run twice. No address or message is added to the job. Messages queued before
+this API carry no condition. This option is available to PHP add-ons only. OrillaScript has no corresponding call.
 
 `$registry->orders()->find($number)` gives an `OrderSummary`: number, status, dates, email, customer,
 addresses, lines, totals, refunds, currency, payment, shipping, the customer's note and the field answers, and

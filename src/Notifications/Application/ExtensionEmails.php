@@ -9,6 +9,7 @@ use OrillaCart\Extension\Notifications\Emails;
 use OrillaCart\Extension\Notifications\OwnEmail;
 use OrillaCart\Extension\Notifications\ShownEmail;
 use OrillaCart\Notifications\Application\Dto\EmailRegarding;
+use OrillaCart\Notifications\Application\Dto\SubscriberMail;
 use OrillaCart\Notifications\Application\Messages\EmailMessage;
 use OrillaCart\Notifications\Application\Messages\EmailMessages;
 use OrillaCart\Notifications\Domain\EmailLookRepository;
@@ -26,6 +27,8 @@ final readonly class ExtensionEmails implements Emails
     public const int MAX_SUBJECT = 200;
     public const int MAX_BODY = 64 * 1024;
 
+    private ?SubscriberMail $subscribers;
+
     public function __construct(
         private EmailDelivery $delivery,
         private HtmlCleaner $cleaner,
@@ -35,7 +38,14 @@ final readonly class ExtensionEmails implements Emails
         private Translations $words,
         private LaidOutEmails $laidOut,
         private Site $site,
-    ) {}
+    ) {
+        $this->subscribers = null;
+    }
+
+    public function forSubscribers(?string $ifSkipped = null, array $arguments = []): self
+    {
+        return clone($this, ['subscribers' => SubscriberMail::from($ifSkipped, $arguments)]);
+    }
 
     public function check(string $to, string $subject, string $html, ?string $replyTo = null, ?string $language = null): void
     {
@@ -46,7 +56,7 @@ final readonly class ExtensionEmails implements Emails
     {
         [$to, $subject] = self::checked($to, $subject, $html, $replyTo, $language);
 
-        return $this->delivery->send(EmailMessages::EXTENSION, $to, $language, ['subject' => $subject, 'body' => $this->cleaner->clean($html)], self::replies($replyTo));
+        return $this->delivery->send(EmailMessages::EXTENSION, $to, $language, ['subject' => $subject, 'body' => $this->cleaner->clean($html)], $this->replies($replyTo));
     }
 
     public function sendOwn(string $id, string $to, array $values = [], ?string $replyTo = null, ?string $language = null): bool
@@ -54,7 +64,7 @@ final readonly class ExtensionEmails implements Emails
         $email = $this->editable->declared($id) ?? throw new \InvalidArgumentException(\sprintf('No email "%s" is declared.', $id));
         $to = self::address($to, $replyTo, $language);
         try {
-            return $this->delivery->send($this->editable->message($email), $to, $language, $this->editable->context($email, $values), self::replies($replyTo));
+            return $this->delivery->send($this->editable->message($email), $to, $language, $this->editable->context($email, $values), $this->replies($replyTo));
         } catch (EmailRuleViolation $e) {
             throw new \InvalidArgumentException($e->getMessage(), 0, $e);
         }
@@ -142,8 +152,8 @@ final readonly class ExtensionEmails implements Emails
         return $to;
     }
 
-    private static function replies(?string $to): EmailRegarding
+    private function replies(?string $to): EmailRegarding
     {
-        return EmailRegarding::replyTo($to === null ? null : trim($to));
+        return EmailRegarding::replyTo($to === null ? null : trim($to), $this->subscribers);
     }
 }
