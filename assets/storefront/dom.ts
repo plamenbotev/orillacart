@@ -443,13 +443,16 @@ export function showErrors(
 		markInvalid( field, error );
 		if ( field instanceof HTMLFieldSetElement ) {
 			field.append( error );
-			const choice = Array.from(
+			const choices = Array.from(
 				field.querySelectorAll< HTMLInputElement >(
 					'input[type="radio"]:not(:disabled)'
 				)
-			).find(
+			).filter(
 				( input ) => input.name === violation.field && ! hidden( input )
 			);
+			// Where the keyboard enters a group: the chosen option, else the first.
+			const choice =
+				choices.find( ( input ) => input.checked ) ?? choices[ 0 ];
 			if ( choice ) {
 				markInvalid( choice, error );
 				form.addEventListener( 'change', choiceChanged );

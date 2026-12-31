@@ -166,6 +166,21 @@ describe( 'field errors', () => {
 		expect( form.textContent ).toContain( 'Choose a date.' );
 	} );
 
+	it( 'focuses the chosen option when that is the one refused', () => {
+		document.body.innerHTML = `
+			<form><fieldset data-orillacart-field="payment">
+				<input id="card" type="radio" name="payment">
+				<input id="transfer" type="radio" name="payment" checked>
+			</fieldset></form>`;
+		const form = document.querySelector( 'form' ) as HTMLFormElement;
+		showErrors( form, [
+			{ field: 'payment', message: 'Choose another way to pay.' },
+		] );
+		const chosen = form.querySelector( '#transfer' );
+		expect( form.ownerDocument.activeElement ).toBe( chosen );
+		expect( chosen?.getAttribute( 'aria-invalid' ) ).toBe( 'true' );
+	} );
+
 	it.each( [ '', '<input type="radio" name="payment" disabled>' ] )(
 		'focuses the explanation when no choice is available (%s)',
 		( choices ) => {
