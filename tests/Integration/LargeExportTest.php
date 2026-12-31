@@ -20,15 +20,22 @@ use OrillaCart\Shared\Files\CsvFile;
  */
 final class LargeExportTest extends RestTestCase
 {
-    private const int ORDERS = 230;
-
     private int $product = 0;
+    /** @var array<int, int> item counts by order number */
+    private array $items = [];
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->clean();
         delete_option(OptionExportChoices::OPTION);
+        $this->actAs('administrator');
+        $this->request('PUT', '/payment-methods/bank_transfer', ['name' => 'Bank transfer', 'active' => true], nonce: true);
+        $id = wp_insert_post(['post_type' => ProductPostType::NAME, 'post_title' => 'Lamp', 'post_status' => 'publish']);
+        self::assertIsInt($id);
+        $this->product = $id;
+        $saved = $this->request('PUT', "/products/{$id}", ['price' => '30', 'type' => 'virtual'], nonce: true);
+        self::assertSame(200, $saved->get_status(), (string) wp_json_encode($saved->get_data()));
     }
 
     protected function tearDown(): void
@@ -42,13 +49,9 @@ final class LargeExportTest extends RestTestCase
 
     public function testEveryOrderIsWrittenOnceInTheListsOrderAndEachBatchIsForgotten(): void
     {
-        $this->actAs('administrator');
-        $this->request('PUT', '/payment-methods/bank_transfer', ['name' => 'Bank transfer', 'active' => true], nonce: true);
         $first = $this->order();
-        $numbers = [$first, ...$this->copies($first, self::ORDERS - 1)];
-        $export = self::kernel()->container()->get(OrdersExport::class);
-        self::assertInstanceOf(OrdersExport::class, $export);
-        $export->choose(new ChooseColumns(['number', 'items']));
+        $numbers = [$first, ...$this->copies($first, 229)];
+        $export = $this->export();
         $entities = self::entityManager($export);
 
         $kept = [];
@@ -59,29 +62,64 @@ final class LargeExportTest extends RestTestCase
         rsort($numbers);
         self::assertSame($numbers, $newestFirst, 'each order once, newest first');
         self::assertSame([0, 0, 0], $kept, 'three batches, each forgotten once written');
-        $this->assertMiddlePage($newestFirst, 11, 'order_by=number&order=desc');
+        $this->assertPage($newestFirst, 11, 'order_by=number&order=desc');
 
         // Every total the same: the number tells them apart, so a batch neither repeats nor skips one.
         sort($numbers);
         $byTotal = $this->numbers($export, new OrderQuery(order: 'asc', orderBy: OrderSearch::BY_TOTAL));
         self::assertSame($numbers, $byTotal);
-        $this->assertMiddlePage($byTotal, 13, 'order_by=total&order=asc');
+        $this->assertPage($byTotal, 13, 'order_by=total&order=asc');
     }
 
-    /**
-     * PLAN 1186: pages 11 and 13 of 23 each skip 100 orders, from opposite ends of the list.
-     *
-     * @param list<int> $exported
-     */
-    private function assertMiddlePage(array $exported, int $page, string $sort): void
+    public function testEveryFilteredOrderPageMatchesTheExportInBothDirections(): void
     {
-        $response = $this->request('GET', "/orders?per_page=10&page={$page}&{$sort}");
-        self::assertSame(200, $response->get_status());
+        $this->request('PUT', '/payment-methods/cheque', ['name' => 'Cheque', 'active' => true], nonce: true);
+        // The first number has the higher total. Two cheques fall just before the 100th matching order.
+        $two = $this->order(2);
+        $one = $this->order();
+        $cheque = $this->order(payment: 'cheque');
+        $first99 = [$one, ...$this->copies($one, 98)];
+        $cheques = [$cheque, ...$this->copies($cheque, 2)];
+        $ascending = [...$first99, ...$this->copies($one, 18), $two, ...$this->copies($two, 117)];
+        self::assertCount(235, $ascending);
+        $this->assertPage($cheques, 1, 'payment=cheque&order_by=number&order=asc');
+
+        $export = $this->export();
+        foreach (['asc' => $ascending, 'desc' => array_reverse($ascending)] as $direction => $expected) {
+            $numbers = $this->numbers($export, new OrderQuery(payment: 'bank_transfer', orderBy: OrderSearch::BY_TOTAL, order: $direction, test: 'no'));
+            self::assertSame($expected, $numbers, $direction);
+
+            // Pages 10 and 11 skip 90 and 100 from the front, 13 and 14 skip 105 and 95 from the back.
+            for ($page = 1; $page <= 24; ++$page) {
+                $this->assertPage($numbers, $page, "payment=bank_transfer&test=no&order_by=total&order={$direction}");
+            }
+        }
+    }
+
+    private function export(): OrdersExport
+    {
+        $export = self::kernel()->container()->get(OrdersExport::class);
+        self::assertInstanceOf(OrdersExport::class, $export);
+        $export->choose(new ChooseColumns(['number', 'items']));
+
+        return $export;
+    }
+
+    /** @param list<int> $exported */
+    private function assertPage(array $exported, int $page, string $query): void
+    {
+        $url = "/orders?per_page=10&page={$page}&{$query}";
+        $response = $this->request('GET', $url);
+        self::assertSame(200, $response->get_status(), $url);
         $data = $this->data($response);
-        self::assertSame(self::ORDERS, $data['total']);
+        self::assertSame(\count($exported), $data['total'], $url);
+        self::assertSame($page, $data['page'], $url);
+        self::assertSame((int) ceil(\count($exported) / 10), $data['pages'], $url);
         self::assertIsArray($data['orders']);
-        self::assertSame(\array_slice($exported, ($page - 1) * 10, 10), array_column($data['orders'], 'number'));
-        self::assertSame(array_fill(0, 10, 1), array_column($data['orders'], 'items'));
+        $expected = \array_slice($exported, ($page - 1) * 10, 10);
+        self::assertCount(\count($expected), $data['orders'], $url);
+        self::assertSame($expected, array_column($data['orders'], 'number'), $url);
+        self::assertSame(array_map(fn(int $id): int => $this->items[$id], $expected), array_column($data['orders'], 'items'), $url);
     }
 
     /**
@@ -96,11 +134,14 @@ final class LargeExportTest extends RestTestCase
         $export->export($query, new CsvFile($stream), $between);
         rewind($stream);
         $lines = \array_slice(explode("\n", trim(substr((string) stream_get_contents($stream), 3))), 1);
+        $numbers = [];
         foreach ($lines as $line) {
-            self::assertStringEndsWith(',"1 × Lamp"', $line, 'its items read with it');
+            $number = (int) explode(',', $line)[0];
+            self::assertStringEndsWith(',"' . $this->items[$number] . ' × Lamp"', $line, 'its items read with it');
+            $numbers[] = $number;
         }
 
-        return array_map(static fn(string $line): int => (int) explode(',', $line)[0], $lines);
+        return $numbers;
     }
 
     /**
@@ -126,22 +167,18 @@ final class LargeExportTest extends RestTestCase
             $wpdb->query("INSERT INTO {$orders} ({$orderColumns}) SELECT {$orderColumns} FROM {$orders} WHERE id = {$order}");
             $copy = (int) $wpdb->insert_id;
             $wpdb->query("INSERT INTO {$lines} ({$lineColumns}, order_id) SELECT {$lineColumns}, {$copy} FROM {$lines} WHERE order_id = {$order}");
+            $this->items[$copy] = $this->items[$order];
             $copies[] = $copy;
         }
 
         return $copies;
     }
 
-    private function order(): int
+    private function order(int $quantity = 1, string $payment = 'bank_transfer'): int
     {
-        $id = wp_insert_post(['post_type' => ProductPostType::NAME, 'post_title' => 'Lamp', 'post_status' => 'publish']);
-        self::assertIsInt($id);
-        $this->product = $id;
-        $saved = $this->request('PUT', "/products/{$id}", ['price' => '30', 'type' => 'virtual'], nonce: true);
-        self::assertSame(200, $saved->get_status(), (string) wp_json_encode($saved->get_data()));
         wp_set_current_user(0);
         unset($_COOKIE[CartCookie::NAME]);
-        $added = $this->request('POST', '/cart/items', ['product_id' => $id, 'quantity' => 1], nonce: true);
+        $added = $this->request('POST', '/cart/items', ['product_id' => $this->product, 'quantity' => $quantity], nonce: true);
         $cookie = $added->get_headers()['Set-Cookie'] ?? null;
         if (\is_string($cookie)) {
             $_COOKIE[CartCookie::NAME] = substr($cookie, \strlen(CartCookie::NAME) + 1, 64);
@@ -149,11 +186,12 @@ final class LargeExportTest extends RestTestCase
         $placed = $this->request('POST', '/checkout', [
             'email' => 'ada@example.com',
             'billing' => ['first_name' => 'Ada', 'last_name' => 'Lovelace', 'street' => '1 Vitosha Blvd', 'city' => 'Sofia', 'postcode' => '1000', 'country' => 'BG', 'phone' => '+359 2 000 0000'],
-            'payment' => 'bank_transfer',
+            'payment' => $payment,
         ], nonce: true);
         self::assertSame(201, $placed->get_status(), (string) wp_json_encode($placed->get_data()));
         $number = $this->data($placed)['number'];
         self::assertIsInt($number);
+        $this->items[$number] = $quantity;
         $this->actAs('administrator');
 
         return $number;
