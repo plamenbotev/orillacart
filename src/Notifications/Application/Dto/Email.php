@@ -23,11 +23,12 @@ final readonly class Email
         public ?int $orderNumber = null,
         /** @var list<EmailAttachment> */
         public array $attachments = [],
+        public ?SubscriberMail $subscribers = null,
     ) {}
 
     /** @param list<EmailAttachment> $attachments */
     public function with(array $attachments): self
     {
-        return new self($this->to, $this->subject, $this->html, $this->text, $this->fromName, $this->fromAddress, $this->replyTo, $this->kind, $this->orderNumber, [...$this->attachments, ...$attachments]);
+        return clone($this, ['attachments' => [...$this->attachments, ...$attachments]]);
     }
 }

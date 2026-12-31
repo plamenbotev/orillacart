@@ -110,7 +110,7 @@ final readonly class Newsletter
 
     public function isSubscribed(string $email): bool
     {
-        return $this->subscribers->findByEmail($email)?->isSubscribed() ?? false;
+        return $this->subscribers->isSubscribed($email);
     }
 
     public function subscription(string $email): ?SubscriptionView

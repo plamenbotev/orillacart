@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Notifications\Application;
 
 use OrillaCart\Jobs\Application\Jobs;
+use OrillaCart\Newsletter\Domain\SubscriberRepository;
 use OrillaCart\Notifications\Application\Dto\Email;
 use OrillaCart\Notifications\Domain\QueuedMail;
 use OrillaCart\Notifications\Domain\QueuedMails;
@@ -34,13 +35,15 @@ final readonly class OutboxMailer implements Mailer
         private Jobs $jobs,
         private QueuedMails $mails,
         private ClockInterface $clock,
+        private SubscriberRepository $subscribers,
         private ?Signatures $signatures = null,
     ) {}
 
     public function send(Email $email): bool
     {
         if (!$this->transactions->isOpen()) {
-            return $this->mailer->send($email);
+            return ($email->subscribers === null || $this->subscribers->isSubscribed($email->to))
+                && $this->mailer->send($email);
         }
         $mail = $this->mails->keep(new QueuedMail(SendQueuedEmail::payload($email), $this->clock->now(), LoggedText::aboutMark($this->signatures, $email->to) ?? ''));
         $this->jobs->push(SendQueuedEmail::TYPE, SendQueuedEmail::job($mail, $email));

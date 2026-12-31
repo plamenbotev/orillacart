@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Notifications;
 
+use OrillaCart\Extension\Background\Jobs;
 use OrillaCart\Jobs\Application\Dto\FailedJobQuery;
 use OrillaCart\Jobs\Application\Dto\FailedJobView;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
@@ -19,6 +20,7 @@ use OrillaCart\Shared\Security\ShownRights;
 use OrillaCart\Shared\Security\Signatures;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Jobs\TestJobs;
+use OrillaCart\Tests\Fixtures\Newsletter\InMemorySubscribers;
 use OrillaCart\Tests\Fixtures\Notifications\InMemoryQueuedMails;
 use OrillaCart\Tests\Fixtures\Notifications\InMemorySentEmails;
 use OrillaCart\Tests\Fixtures\Notifications\SentMail;
@@ -48,12 +50,12 @@ final class QueuedMailShownTest extends TestCase
         $sent = new InMemorySentEmails();
         // Every store with the shop's transactions, so a write outside one is refused (PLAN 1190).
         $this->mail->transactions = $this->jobs->transactions = $this->mails->transactions = $sent->transactions = $this->transactions;
-        $this->jobs->with(new SendQueuedEmail($this->mail, $sent, $this->jobs->clock, $this->transactions, $this->mails), self::privateJob());
+        $this->jobs->with(new SendQueuedEmail($this->mail, $sent, $this->jobs->clock, $this->transactions, $this->mails, new InMemorySubscribers(), self::createStub(Jobs::class)), self::privateJob());
     }
 
     public function testTheQueuedJobNamesOnlyTheMailItsRowKeeps(): void
     {
-        $outbox = new OutboxMailer($this->mail, $this->transactions, $this->jobs->jobs, $this->mails, $this->jobs->clock);
+        $outbox = new OutboxMailer($this->mail, $this->transactions, $this->jobs->jobs, $this->mails, $this->jobs->clock, new InMemorySubscribers());
 
         $this->transactions->run(static fn(): bool => $outbox->send(self::email()));
 
@@ -71,8 +73,8 @@ final class QueuedMailShownTest extends TestCase
     public function testAPersonErasedIsNotWrittenToAfterwards(): void
     {
         $signatures = new Signatures('site-key');
-        $queued = new SendQueuedEmail($this->mail, new InMemorySentEmails(), $this->jobs->clock, $this->transactions, $this->mails);
-        $outbox = new OutboxMailer($this->mail, $this->transactions, $this->jobs->jobs, $this->mails, $this->jobs->clock, $signatures);
+        $queued = new SendQueuedEmail($this->mail, new InMemorySentEmails(), $this->jobs->clock, $this->transactions, $this->mails, new InMemorySubscribers(), self::createStub(Jobs::class));
+        $outbox = new OutboxMailer($this->mail, $this->transactions, $this->jobs->jobs, $this->mails, $this->jobs->clock, new InMemorySubscribers(), $signatures);
         $this->transactions->run(static fn(): bool => $outbox->send(self::email()));
         $this->transactions->run(static fn(): bool => $outbox->send(new Email('grace@example.com', 'Hello', '<p>Hi</p>', 'Hi', 'Shop', 'shop@example.com')));
 

@@ -160,6 +160,7 @@ final class Version
      *     Shipping\CustomsGoods), and a product's and a variation's barcode, part number and customs details
      *     (Catalog\ProductSummary, Catalog\ProductVariationSummary, Catalog\CustomsSummary, Catalog\ProductDraft,
      *     Catalog\VariationDraft).
+     * 75: email only for current newsletter subscribers (Notifications\Emails::forSubscribers).
      */
-    public const int CURRENT = 74;
+    public const int CURRENT = 75;
 }
