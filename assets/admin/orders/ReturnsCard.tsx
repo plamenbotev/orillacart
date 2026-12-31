@@ -115,11 +115,13 @@ export function ReturnsCard( {
  * What the shop is to know of a download someone withdraws from: whether they have it, and whether the right to
  * withdraw from it is gone.
  *
- * @param name  The item's name.
- * @param times How many times its files were downloaded.
- * @param lost  Whether the customer lost the right.
+ * @param item The item and what was known at the time of withdrawal.
  */
-function downloaded( name: string, times: number, lost: boolean ): string {
+function downloaded( item: ItemReturn[ 'items' ][ number ] ): string {
+	const { name, downloads: times } = item;
+	if ( times === null ) {
+		return '';
+	}
 	if ( times === 0 ) {
 		return sprintf(
 			/* translators: %s: the item's name */
@@ -130,12 +132,25 @@ function downloaded( name: string, times: number, lost: boolean ): string {
 			name
 		);
 	}
-	return lost
+	if ( item.download_timing_unknown ) {
+		return sprintf(
+			/* translators: 1: the item's name, 2: how many times */
+			_n(
+				'“%1$s” was downloaded %2$d time in total. The shop cannot tell whether the download started before the withdrawal. Check the timing before deciding on a refund.',
+				'“%1$s” was downloaded %2$d times in total. The shop cannot tell whether the download started before the withdrawal. Check the timing before deciding on a refund.',
+				times,
+				'orillacart'
+			),
+			name,
+			times
+		);
+	}
+	return item.withdrawal_lost
 		? sprintf(
 				/* translators: 1: the item's name, 2: how many times */
 				_n(
-					'“%1$s” was downloaded %2$d time. The customer asked for it at once and accepted that they lose the right to withdraw once they start it, so you need not refund it.',
-					'“%1$s” was downloaded %2$d times. The customer asked for it at once and accepted that they lose the right to withdraw once they start it, so you need not refund it.',
+					'“%1$s” was downloaded %2$d time in total. The first download started before the withdrawal. The customer agreed to immediate delivery and accepted losing the right to withdraw, so you need not refund it.',
+					'“%1$s” was downloaded %2$d times in total. The first download started before the withdrawal. The customer agreed to immediate delivery and accepted losing the right to withdraw, so you need not refund it.',
 					times,
 					'orillacart'
 				),
@@ -145,8 +160,8 @@ function downloaded( name: string, times: number, lost: boolean ): string {
 		: sprintf(
 				/* translators: 1: the item's name, 2: how many times */
 				_n(
-					'“%1$s” was downloaded %2$d time. The right to withdraw from it stands all the same.',
-					'“%1$s” was downloaded %2$d times. The right to withdraw from it stands all the same.',
+					'“%1$s” was downloaded %2$d time in total. The right to withdraw from it stands all the same.',
+					'“%1$s” was downloaded %2$d times in total. The right to withdraw from it stands all the same.',
 					times,
 					'orillacart'
 				),
@@ -208,13 +223,7 @@ function ReturnRow( {
 				itemReturn.items.map(
 					( item ) =>
 						item.downloads !== null && (
-							<p key={ item.line }>
-								{ downloaded(
-									item.name,
-									item.downloads,
-									item.withdrawal_lost
-								) }
-							</p>
+							<p key={ item.line }>{ downloaded( item ) }</p>
 						)
 				) }
 			{ itemReturn.answer !== '' && (

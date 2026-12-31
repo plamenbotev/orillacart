@@ -26,6 +26,7 @@ const asked: ItemReturn = {
 			quantity: 1,
 			downloads: null,
 			withdrawal_lost: false,
+			download_timing_unknown: false,
 		},
 	],
 	reason: 'damaged',
@@ -137,12 +138,18 @@ describe( 'ReturnsCard', () => {
 	} );
 
 	it.each( [
-		[ 0, false, /was not downloaded: the customer may withdraw/ ],
-		[ 2, true, /was downloaded 2 times.*you need not refund it/ ],
-		[ 1, false, /was downloaded 1 time\. The right to withdraw.*stands/ ],
+		[ 0, false, false, /was not downloaded: the customer may withdraw/ ],
+		[
+			2,
+			true,
+			false,
+			/2 times in total.*before the withdrawal.*you need not refund it/,
+		],
+		[ 1, false, false, /1 time in total\. The right to withdraw.*stands/ ],
+		[ 1, false, true, /1 time in total.*cannot tell.*Check the timing/ ],
 	] )(
-		'says of a download withdrawn from, downloaded %d times, whether the right is lost: %s',
-		async ( downloads, lost, says ) => {
+		'downloads: %d, right lost: %s, timing unknown: %s',
+		async ( downloads, lost, unknown, says ) => {
 			mockedFetch.mockResolvedValue( {
 				accepting: true,
 				until: null,
@@ -158,6 +165,7 @@ describe( 'ReturnsCard', () => {
 								quantity: 1,
 								downloads,
 								withdrawal_lost: lost,
+								download_timing_unknown: unknown,
 							},
 						],
 					},
@@ -172,6 +180,9 @@ describe( 'ReturnsCard', () => {
 			);
 
 			expect( await screen.findByText( says ) ).toBeVisible();
+			expect( screen.queryAllByText( /need not refund/ ) ).toHaveLength(
+				lost ? 1 : 0
+			);
 		}
 	);
 } );

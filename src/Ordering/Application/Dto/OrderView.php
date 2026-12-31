@@ -180,12 +180,30 @@ final readonly class OrderView
     }
 
     /**
-     * Whether the customer lost the right to withdraw from the item at a place: a download they asked for at once,
-     * accepting it, and then started. Goods with files beside them keep it.
+     * Only a file started before the declaration counts. A missing time or a tie at the precision the shop
+     * keeps leaves it for staff to check, unless another file of the same item was already started.
      */
-    public function withdrawalLostAt(int $position): bool
+    public function withdrawalLostAt(int $position, \DateTimeImmutable $declaredAt): ?bool
     {
-        return $this->downloadsNow && $this->lineAt($position)?->ships === false && ($this->downloadsAt($position) ?? 0) > 0;
+        if (!$this->downloadsNow || $this->lineAt($position)?->ships !== false) {
+            return false;
+        }
+
+        $declared = $declaredAt->getTimestamp();
+        $unknown = false;
+        foreach ($this->downloads as $file) {
+            if ($file->line !== $position || $file->downloads === 0) {
+                continue;
+            }
+            $first = $file->firstDownloadedAt()?->getTimestamp();
+            if ($first === null || $first === $declared) {
+                $unknown = true;
+            } elseif ($first < $declared) {
+                return true;
+            }
+        }
+
+        return $unknown ? null : false;
     }
 
     /**
