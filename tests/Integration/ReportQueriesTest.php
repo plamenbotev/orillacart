@@ -11,6 +11,7 @@ use OrillaCart\Platform\Doctrine\AfterCommit;
 use OrillaCart\Platform\Doctrine\DatabaseConfig;
 use OrillaCart\Platform\Doctrine\DoctrineTransactions;
 use OrillaCart\Platform\Doctrine\EntityManagerFactory;
+use OrillaCart\Platform\WordPress\Security\ShopCapabilities;
 use OrillaCart\Reports\Domain\CollectedTax;
 use OrillaCart\Reports\Domain\GivenRefund;
 use OrillaCart\Reports\Domain\Interval;
@@ -22,6 +23,8 @@ use OrillaCart\Reports\Domain\UsedCoupon;
 use OrillaCart\Reports\Infrastructure\Doctrine\DbalReportQueries;
 use OrillaCart\Reports\Infrastructure\Doctrine\DbalReportStore;
 use OrillaCart\Reports\Infrastructure\Doctrine\ReportTables;
+use OrillaCart\Settings\Domain\StoreSettings;
+use OrillaCart\Settings\Infrastructure\WordPress\OptionSettingsRepository;
 use OrillaCart\Shared\Domain\Money;
 
 /**
@@ -286,6 +289,24 @@ final class ReportQueriesTest extends RestTestCase
         self::assertSame([['currency' => 'EUR', 'country' => 'DE', 'sales' => '-50', 'orders' => 0, 'rated' => false]], $this->queries->consumerSales($april, ['DE']), 'distance sales less what was given back before tax');
         self::assertSame([['currency' => 'EUR', 'country' => 'DE', 'sales' => '100', 'orders' => 1, 'rated' => false]], $this->queries->consumerSales(new Period(new \DateTimeImmutable('2030-03-01'), new \DateTimeImmutable('2030-03-31')), ['DE']));
         self::assertSame([['currency' => 'USD', 'state' => 'TX', 'sales' => '30', 'orders' => 1, 'rated' => false]], $this->queries->stateSales($april, 'US'), 'nexus sales less refunds');
+    }
+
+    public function testTheReportTellsABookkeeperWhichDayCountsWithoutGivingAccessToSettings(): void
+    {
+        $this->actAs(ShopCapabilities::BOOKKEEPER);
+        self::assertSame(403, $this->request('GET', '/settings')->get_status());
+
+        foreach (['paid', 'placed'] as $day) {
+            $settings = static fn(): array => ['report_day' => $day] + StoreSettings::defaults()->values();
+            add_filter('pre_option_' . OptionSettingsRepository::OPTION, $settings);
+            try {
+                $report = $this->data($this->request('GET', '/reports/sales'));
+                self::assertIsArray($report['frame']);
+                self::assertSame($day, $report['frame']['report_day'] ?? null);
+            } finally {
+                remove_filter('pre_option_' . OptionSettingsRepository::OPTION, $settings);
+            }
+        }
     }
 
     public function testAYearBeforeComparesEachDayWithTheSameDayOverALeapDay(): void

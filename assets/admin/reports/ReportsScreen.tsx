@@ -498,8 +498,14 @@ function FrameNotices( {
 							dayText( frame.from ),
 							dayText( frame.to )
 						) }{ ' ' }
+				{ frame.report_day === 'paid'
+					? __( 'Sales count on the payment date.', 'orillacart' )
+					: __(
+							'Sales count on the order date.',
+							'orillacart'
+						) }{ ' ' }
 				{ __(
-					'Paid orders count on the day they were placed; refunds on the day the money went back.',
+					'Refunds count on the day the money went back.',
 					'orillacart'
 				) }{ ' ' }
 				<Button variant="link" onClick={ onRebuild }>
