@@ -257,6 +257,7 @@ final readonly class OrderEditing
                 $this->pricing->taxProvider($priced),
                 $priced['import']->scheme,
                 $priced['import']->charges ? $priced['import']->number : null,
+                $priced['import']->dueAtBorder,
             ), $userId);
         }));
     }

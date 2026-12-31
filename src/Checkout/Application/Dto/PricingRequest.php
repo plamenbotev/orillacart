@@ -114,7 +114,7 @@ final readonly class PricingRequest
             $automatic,
             charges: self::chargesOf($order),
             fields: $fields,
-            import: $order->importScheme === null ? new ImportDecision() : new ImportDecision($order->importScheme, $order->importNumber, $order->importNumber !== null),
+            import: new ImportDecision($order->importScheme, $order->importNumber, $order->importNumber !== null, $order->importCharges),
             kept: $order,
         );
     }

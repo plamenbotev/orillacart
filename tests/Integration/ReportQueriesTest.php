@@ -285,7 +285,7 @@ final class ReportQueriesTest extends RestTestCase
         ]);
         $april = new Period(new \DateTimeImmutable('2030-04-01'), new \DateTimeImmutable('2030-04-30'));
 
-        self::assertSame([['DE', 0, '-50', '0', '9.5']], array_map(static fn(array $row): array => [$row['code'], $row['orders'], $row['taxable'], $row['tax'], $row['refunded']], $this->queries->taxes($april, 'EUR')), 'April gives back the tax and the base of what it refunded; the order counts in March');
+        self::assertSame([['DE', 0, '-50', '-9.5', '50', '9.5']], array_map(static fn(array $row): array => [$row['code'], $row['orders'], $row['taxable'], $row['tax'], $row['refunded_taxable'], $row['refunded_tax']], $this->queries->taxes($april, 'EUR')), 'April gives back the tax and the base of what it refunded; the order counts in March');
         self::assertSame([['currency' => 'EUR', 'country' => 'DE', 'sales' => '-50', 'orders' => 0, 'rated' => false]], $this->queries->consumerSales($april, ['DE']), 'distance sales less what was given back before tax');
         self::assertSame([['currency' => 'EUR', 'country' => 'DE', 'sales' => '100', 'orders' => 1, 'rated' => false]], $this->queries->consumerSales(new Period(new \DateTimeImmutable('2030-03-01'), new \DateTimeImmutable('2030-03-31')), ['DE']));
         self::assertSame([['currency' => 'USD', 'state' => 'TX', 'sales' => '30', 'orders' => 1, 'rated' => false]], $this->queries->stateSales($april, 'US'), 'nexus sales less refunds');
@@ -349,7 +349,7 @@ final class ReportQueriesTest extends RestTestCase
             $exempt,
         );
         $this->store->replace(self::ORDERS, [
-            $this->facts(990001, '2030-04-02', 'c7', '100', currency: 'USD', taxes: [$tax(990001, 'US-CA', 'region', '6', 'item', '100', '6', '1.2'), $tax(990001, 'CA-LA', 'local', '2.5', 'item', '100', '2.5'), $tax(990001, 'US-CA', 'region', '6', 'shipping', '10', '0.6')]),
+            $this->facts(990001, '2030-04-02', 'c7', '100', currency: 'USD', taxes: [$tax(990001, 'US-CA', 'region', '6', 'item', '100', '6'), $tax(990001, 'US-CA', 'region', '6', 'item', '0', '0', '1.2'), $tax(990001, 'US-CA', 'region', '6', 'item', '-20', '0'), $tax(990001, 'CA-LA', 'local', '2.5', 'item', '100', '2.5'), $tax(990001, 'US-CA', 'region', '6', 'shipping', '10', '0.6')]),
             $this->facts(990002, '2030-04-02', 'c8', '40', currency: 'USD', taxes: [$tax(990002, 'US-CA', 'region', '6', 'item', '40', '0', exempt: true)]),
             $this->facts(990003, '2030-04-02', 'c9', '50', currency: 'USD', counted: false, taxes: [$tax(990003, 'US-CA', 'region', '6', 'item', '50', '3', counted: false)]),
         ]);
@@ -357,9 +357,9 @@ final class ReportQueriesTest extends RestTestCase
         $rows = $this->queries->taxes(new Period(new \DateTimeImmutable('2030-04-01'), new \DateTimeImmutable('2030-04-30')), 'USD');
 
         self::assertSame([
-            ['US-CA', 'region', '6', 2, '110', '40', '6.6', '1.2'],
-            ['CA-LA', 'local', '2.5', 1, '100', '0', '2.5', '0'],
-        ], array_map(static fn(array $row): array => [$row['code'], $row['level'], $row['percent'], $row['orders'], $row['taxable'], $row['exempt'], $row['tax'], $row['refunded']], $rows), 'the state first, then its places; unpaid orders do not count');
+            ['US-CA', 'region', '6', 2, '90', '40', '5.4', '20', '1.2'],
+            ['CA-LA', 'local', '2.5', 1, '100', '0', '2.5', '0', '0'],
+        ], array_map(static fn(array $row): array => [$row['code'], $row['level'], $row['percent'], $row['orders'], $row['taxable'], $row['exempt'], $row['tax'], $row['refunded_taxable'], $row['refunded_tax']], $rows), 'the state first, then its places; sales and tax both after the refund, 6 % of 90; unpaid orders do not count');
     }
 
     public function testSalesAddUpByStateBeforeTaxForEconomicNexus(): void

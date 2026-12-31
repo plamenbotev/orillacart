@@ -402,6 +402,42 @@ export function SettingsScreen() {
 								/>
 							</Field>
 						</Row>
+						<Field size="m">
+							<SelectControl
+								__next40pxDefaultSize
+								label={ __(
+									'Goods are sent from',
+									'orillacart'
+								) }
+								help={
+									fieldError( 'goods_from' ) ??
+									__(
+										'Choose a country only if your goods leave from another one than the shop’s, such as a supplier abroad who sends straight to your customers. All your stockrooms must be there: goods from outside the EU are taxed as imports.',
+										'orillacart'
+									)
+								}
+								value={ form.goods_from ?? '' }
+								options={ [
+									{
+										value: '',
+										label: __(
+											'The shop’s country',
+											'orillacart'
+										),
+									},
+									...countries.map( ( one ) => ( {
+										value: one.code,
+										label: one.name,
+									} ) ),
+								] }
+								onChange={ ( value ) =>
+									update(
+										'goods_from',
+										value === '' ? null : value
+									)
+								}
+							/>
+						</Field>
 					</Section>
 					<Section title={ __( 'Selling', 'orillacart' ) }>
 						<Field size="l">
@@ -462,6 +498,20 @@ export function SettingsScreen() {
 							checked={ form.hide_prices }
 							onChange={ ( value ) =>
 								update( 'hide_prices', value )
+							}
+						/>
+						<CheckboxControl
+							label={ __(
+								'Publish a product only once its maker is named',
+								'orillacart'
+							) }
+							help={ __(
+								'And, for a maker outside the EU, a responsible person there: the EU asks every offer to show both. It holds for the editor, imports, add-ons and the assistant. Products already published stay so; the products list finds those with missing safety details.',
+								'orillacart'
+							) }
+							checked={ form.refuse_without_maker }
+							onChange={ ( value ) =>
+								update( 'refuse_without_maker', value )
 							}
 						/>
 						<CheckboxControl

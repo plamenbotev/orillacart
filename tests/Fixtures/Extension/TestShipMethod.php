@@ -42,6 +42,8 @@ final class TestShipMethod implements ShippingMethod, OffersPickupPoints, Create
     public array $tracking = [];
     /** A shipment whose courier cannot say where it is. */
     public ?string $trackingDown = null;
+    /** It carries parcels to other countries too. */
+    public bool $abroad = false;
     /** The add-on breaks when it is asked whether it is ready. */
     public bool $broken = false;
 
@@ -81,7 +83,7 @@ final class TestShipMethod implements ShippingMethod, OffersPickupPoints, Create
         if ($shipment->postcode === '9999') {
             throw new ProviderUnavailable('Test Ship', 'The courier is down.');
         }
-        if ($shipment->country !== 'BG') {
+        if ($shipment->country !== 'BG' && !$this->abroad) {
             return [];
         }
         $perKg = $settings->text('per_kg') === '' ? 1.0 : (float) $settings->text('per_kg');

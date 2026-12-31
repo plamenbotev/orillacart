@@ -219,7 +219,7 @@ final readonly class ScriptReference
         'orders: read' => 'shop.orders.find, search, is_marked, quote; the order map in handlers (order_action, order_column)',
         'orders: write' => 'shop.orders.mark and unmark',
         'orders: create' => 'shop.orders.create: places real orders and takes stock; with email_customer it emails the customer, which needs email: send too; its own permission, granted on purpose',
-        'products: read' => 'shop.products.find, search, is_marked; shop.attributes.sets, shop.categories.list, shop.brands.list',
+        'products: read' => 'shop.products.find, search, is_marked; shop.attributes.sets, shop.categories.list, shop.brands.list, shop.makers.list',
         'products: write' => 'shop.products.mark and unmark; create, change, add_variation and change_variation (drafts until published); shop.attributes.save_set, shop.categories.ensure',
         'products: publish' => 'shop.products.publish, unpublish and trash: what shoppers see; its own permission, granted on purpose',
         'customers: read' => 'shop.customers.find, search, groups; the customer in handlers (order_adjuster, a checkout_field\'s check, the account_after slot)',

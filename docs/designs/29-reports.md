@@ -42,7 +42,9 @@ placed, the lower number first on the same second). The store marks it as it wri
 orders of the batch it reads every paid order of the customers they were and are of, locked, through the
 `(customer_key, counted, placed_at)` index, so a cancelled, refunded, erased, deleted or test order moves the mark,
 and two workers writing one customer's orders wait for each other. The reports only sum the mark. Figures are in the shop's currency; orders paid in others are left out and
-named. Categories are the products' current ones; a product in two categories counts in both.
+named. In the
+tax report, sales and tax are both after refunds, each refund on its own day, with what refunds took off beside them.
+Categories are the products' current ones; a product in two categories counts in both.
 
 ## Screen (Shop → Reports)
 

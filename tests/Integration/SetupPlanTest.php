@@ -361,6 +361,23 @@ final class SetupPlanTest extends RestTestCase
         self::assertSame([], array_values(array_filter(array_column(self::changes($this->data($this->request('POST', '/setup/plan', nonce: true))), 'key'), static fn(string $key): bool => str_starts_with($key, 'legal.'))), 'set up');
     }
 
+    public function testALegalPageThatIsTheShopsCartIsOfferedAnew(): void
+    {
+        $this->business('DE', 'EUR');
+        $this->request('PUT', '/setup/answers/legal', [], nonce: true);
+        $cart = $this->data($this->request('GET', '/shop-pages'))['cart'];
+        self::assertIsInt($cart);
+        self::assertSame(422, $this->request('PUT', '/legal-settings', ['terms' => $cart], nonce: true)->get_status(), 'refused where it is chosen');
+        update_option(OptionLegalSettingsRepository::OPTION, ['terms' => $cart]);
+
+        $plan = $this->data($this->request('POST', '/setup/plan', nonce: true));
+        self::assertSame('A draft page "Terms of sale" for you to check and publish.', self::change(self::changes($plan), 'legal.page.terms')['summary']);
+        $this->request('POST', '/setup/apply', ['fingerprint' => $plan['fingerprint']], nonce: true);
+
+        self::assertNotSame($cart, $this->data($this->request('GET', '/legal-settings'))['terms']);
+        self::assertSame('publish', get_post_status($cart), 'the cart stays');
+    }
+
     public function testEmailsFromAnotherDomainThanTheSitesAreAWarning(): void
     {
         $this->request('PUT', '/setup/answers/emails', ['from_name' => 'Acme', 'from_address' => 'shop@example.com'], nonce: true);

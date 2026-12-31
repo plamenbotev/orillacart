@@ -127,11 +127,40 @@ when; the registering is yours.
 ## Selling into the EU, the UK and others from outside
 
 **Import schemes for low-value goods.** Registered under a scheme such as the EU's Import One-Stop-Shop
-(IOSS), you charge the destination's VAT or GST at checkout on orders up to the scheme's limit, and your
-number goes on the invoice. Without a number, or over the limit, no tax is charged and the goods travel as
+(IOSS), you charge the destination's VAT or GST at checkout on orders up to the scheme's limit. Your
+number for the UK, Norway, Australia or New Zealand goes on the invoice. Your IOSS number does not: whoever has it
+could send parcels under it, and the tax office would count them as yours. The invoice says that the VAT was
+collected, and the order's page in the admin shows you the number to give to the carrier. Without a number, or over the limit, no tax is charged and the goods travel as
 an export, taxed at the border.
 
 Enter your number for each scheme you are registered under.
+
+**When your goods are sent from another country than your shop's.** A shop in Bulgaria may have a supplier in China who
+sends straight to its customers. Choose that country under **Settings › General › Goods are sent from**. Then:
+
+- List the import scheme here. For the EU it is IOSS. With your number, VAT is charged at checkout up to the limit, to
+  customers in your own country too. Without a number, or over the limit, none is charged and the customer is told that
+  import VAT and duties may be due.
+- A business with a VAT number gets no reverse charge on those goods: they are an import.
+- The invoice does not call them an export, because they never left your country.
+
+**Make sure the courier gets your IOSS number.** Customs knows that the VAT is paid only when the number is in the
+parcel's customs data; without it your customer may pay the VAT again. The shop gives the number to the add-on that books
+the parcel, but the add-on must be written to pass it on. Ask its maker. Until it does, or when you book parcels
+yourself, give the courier the number from the order's page.
+
+All your stockrooms must be in that one country. A shop that sends some goods from Bulgaria and others from China
+cannot be taxed correctly for both: sell one of the two in a shop of its own. The table of sales to other EU countries
+still counts these sales, so it may say you passed the EU's threshold too early.
+
+**What the customer is told.** Whenever goods cross a customs border and no scheme took the tax, checkout says above
+the order button that import VAT and duties may be due on delivery, and so do the receipt, the email and the invoice.
+It does not matter whether you listed a scheme. When the order has no VAT and your shop has a VAT number, the invoice
+calls it a *VAT-exempt export*, because an invoice without VAT must say why. Nothing is said inside the EU, from the EU to Northern Ireland, or
+for downloads.
+
+If you have a tax rate for a country across the border and no scheme listed for it, its customers may pay the tax
+twice: to you, and on delivery. The **Open** step of the setup (Chapter 1) names those countries.
 
 ## Checking your setup
 

@@ -24,8 +24,6 @@ final readonly class ShownPage implements Page
         StorefrontEmailConfirmationLinks::QUERY,
         StorefrontWithdrawalLinks::QUERY,
     ];
-    /** A synced pattern in a post's content, by the post that holds its blocks. */
-    private const string PATTERN = '/<!-- wp:(?:core\/)?block \{.*?"ref":(\d+)/s';
 
     public function __construct(
         private ShopLinks $links,
@@ -53,7 +51,7 @@ final readonly class ShownPage implements Page
         return $this->links->isPage('checkout')
             || $this->links->isPage('account')
             || $this->links->isShown($this->legal->current()->withdrawalForm)
-            || ($shown instanceof \WP_Post && self::holds(self::PRIVATE_BLOCKS, $shown->post_content));
+            || ($shown instanceof \WP_Post && HeldBlocks::any(self::PRIVATE_BLOCKS, $shown->post_content));
     }
 
     public function isCheckout(): bool
@@ -64,10 +62,10 @@ final readonly class ShownPage implements Page
         $shown = get_queried_object();
         $content = $shown instanceof \WP_Post ? $shown->post_content : '';
 
-        return ($this->links->isPage('checkout') || self::holds([self::CHECKOUT], $content))
+        return ($this->links->isPage('checkout') || HeldBlocks::any([self::CHECKOUT], $content))
             && !$this->links->isPage('account')
             && !$this->links->isShown($this->legal->current()->withdrawalForm)
-            && !self::holds(array_values(array_diff(self::PRIVATE_BLOCKS, [self::CHECKOUT])), $content);
+            && !HeldBlocks::any(array_values(array_diff(self::PRIVATE_BLOCKS, [self::CHECKOUT])), $content);
     }
 
     /** Whether a link of the shop's to something of one person's opened the page. */
@@ -82,25 +80,5 @@ final readonly class ShownPage implements Page
         $query = $GLOBALS['wp_query'] ?? null;
 
         return !is_admin() && $query instanceof \WP_Query && isset($query->query);
-    }
-
-    /**
-     * @param list<string> $blocks any of these
-     * @param list<int>    $within the synced patterns this content is in, so one that holds itself ends
-     */
-    private static function holds(array $blocks, string $content, array $within = []): bool
-    {
-        if (array_any($blocks, static fn(string $block): bool => has_block($block, $content))) {
-            return true;
-        }
-        preg_match_all(self::PATTERN, $content, $found);
-        foreach (array_diff(array_map(intval(...), $found[1]), $within) as $id) {
-            $pattern = get_post($id);
-            if ($pattern instanceof \WP_Post && self::holds($blocks, $pattern->post_content, [...$within, $id])) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

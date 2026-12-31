@@ -49,6 +49,11 @@ final class InMemoryProductContentTest extends ProductContentContract
         return $this->next++;
     }
 
+    protected function identify(int $productId, string $barcode, string $partNumber): void
+    {
+        $this->content->identifiers[$productId] = ['barcode' => $barcode, 'partNumber' => $partNumber];
+    }
+
     protected function file(int $productId, array $categories, array $brands): void
     {
         $this->content->terms[$productId] = ['categories' => $categories, 'brands' => $brands];
