@@ -25,6 +25,7 @@ const frame = {
 	previous_from: '2030-01-29',
 	previous_to: '2030-02-28',
 	currency: 'EUR',
+	report_day: 'paid' as const,
 	other_currencies: [ 'USD' ],
 	pending: 3,
 };
@@ -108,6 +109,32 @@ describe( 'ReportsScreen', () => {
 			)
 		);
 	} );
+
+	it.each( [
+		[ 'paid', 'Sales count on the payment date.' ],
+		[ 'placed', 'Sales count on the order date.' ],
+	] )(
+		'explains the %s rule and keeps refunds on their own date',
+		async ( reportDay, caption ) => {
+			mockedFetch.mockImplementation( () =>
+				Promise.resolve( {
+					...sales,
+					frame: { ...frame, report_day: reportDay },
+				} )
+			);
+			render( <ReportsScreen /> );
+
+			const about = (
+				await screen.findByRole( 'button', {
+					name: 'Count every order again',
+				} )
+			).closest( 'p' );
+			expect( about ).toHaveTextContent( caption );
+			expect( about ).toHaveTextContent(
+				'Refunds count on the day the money went back.'
+			);
+		}
+	);
 
 	it( 'says once that no order was paid, without a fall in every figure', async () => {
 		mockedFetch.mockImplementation( () =>

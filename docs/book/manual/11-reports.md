@@ -30,7 +30,8 @@ Four rules decide what is in every figure. Know them before quoting a number to 
 1. **Only paid orders count.** An order waiting for a bank transfer is not a sale yet.
 2. **The day an order counts on is your choice**: **Settings › General › Reports count an order on**. *The day
    it was paid* suits periods you file with the tax office. *The day it was placed* shows when customers
-   ordered. The report states which one is in force.
+   ordered. The report names the active rule beside the date range. For example, a bank transfer order
+   placed on Monday and paid on Tuesday counts on Tuesday by payment date or Monday by order date.
 3. **Refunds count on the day the money went back**, not on the day of the original order. A refund in March
    of a February order lowers March.
 4. **Test orders are never counted.**

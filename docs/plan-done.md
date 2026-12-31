@@ -2082,3 +2082,4 @@ sent from a frame stay put off (1290).
 | ✅ | 1539 | P1 | A later download could change the refund advice on an earlier withdrawal. The shop now compares the first download of each file with the original declaration and asks staff to check uncertain cases |  |
 | ✅ | 1540 | P2 | When the shop could not save a payment form it gave the customer a broken link. The receipt now keeps the order and explains how to continue without starting another payment while the first may still take money |  |
 | ✅ | 1541 | P1 | A subscriber could leave after an add-on queued an email. API 75 lets PHP add-ons require a current subscription at every delivery attempt and queue a job when the email is withheld. Ordinary mail is unchanged. OrillaScript has no corresponding call. |
+| ✅ | 1542 | P2 | Reports said every sale counted on the order date even when the shop counted it on the payment date. Each report now states the chosen day. Refunds keep their own date (#10) |

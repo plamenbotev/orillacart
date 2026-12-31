@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Reports\Application\Dto;
 
 /**
- * What every report says of itself: its days, the days it is compared with, its currency, and whether it is
- * up to date.
+ * The days a report covers and compares, its currency, which day counts for sales and how current it is.
  */
 final readonly class ReportFrame
 {
@@ -21,6 +20,7 @@ final readonly class ReportFrame
         public ?string $previousFrom,
         public ?string $previousTo,
         public string $currency,
+        public string $reportDay,
         public array $otherCurrencies,
         public int $pending,
     ) {}

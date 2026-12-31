@@ -1,6 +1,8 @@
 import apiFetch from '@wordpress/api-fetch';
 import { addQueryArgs } from '@wordpress/url';
 
+import type { Settings } from '../settings/api';
+
 export type Interval = 'day' | 'week' | 'month';
 export type Compare = 'previous' | 'year' | 'none';
 export type Tab =
@@ -31,6 +33,7 @@ export interface Frame {
 	previous_from: string | null;
 	previous_to: string | null;
 	currency: string;
+	report_day: Settings[ 'report_day' ];
 	/** Currencies of paid orders the report leaves out. */
 	other_currencies: string[];
 	/** Orders changed but not counted yet. */
