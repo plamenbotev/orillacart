@@ -338,9 +338,8 @@ final class StorefrontTest extends RestTestCase
         $this->keepCookie($added);
         self::assertStringContainsString('Brass lamp', do_blocks('<!-- wp:orillacart/cart /-->'), 'show the lamp in the cart');
 
-        $noRequests = static function (): never {
-            self::fail('A bank transfer must not contact a payment provider.');
-        };
+        $requests = did_filter('pre_http_request');
+        $noRequests = static fn(): \WP_Error => new \WP_Error('unexpected_request', 'HTTP blocked during checkout');
         add_filter('pre_http_request', $noRequests);
         try {
             $placed = $this->request('POST', '/checkout', [
@@ -351,6 +350,7 @@ final class StorefrontTest extends RestTestCase
             ], nonce: true);
             self::assertSame(201, $placed->get_status(), 'place the order by bank transfer');
             self::assertSame([], $this->sentMail(), 'the test order sends no mail');
+            self::assertSame($requests, did_filter('pre_http_request'), 'a bank transfer makes no HTTP requests');
         } finally {
             remove_filter('pre_http_request', $noRequests);
         }
