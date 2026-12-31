@@ -67,7 +67,7 @@ use Psr\Clock\ClockInterface;
  *
  * How a discount reaches the tax, in order: the coupons' shares of each line are made whole cents that add up to what
  * each coupon takes (PriceShares::roundedCoupons()); the shop's and add-ons' price changes join them, and no line goes
- * below zero; a bundle's discount is shared among its items by what they cost (PriceShares::shares()), as each has
+ * below zero; a bundle's discount is shared among its items by what they cost (Money::sharedBy()), as each has
  * its own rates; the Bill takes each part's discount off before its tax.
  *
  * @phpstan-type PricedLine array{quote: ItemQuote, option_ids: list<int>, bundle_choices: list<int>, quantity: int, unit_price: string, total: Money, discount: Money, tax: Money, places: list<int>, given: ?string, own: bool, set: bool, plain: bool, add_on: array{type: string, label: string}|null, personalisation: list<array{id: string, label: string, answer: string, value: string, price: ?string, upload_id: ?int}>}
@@ -344,7 +344,7 @@ final readonly class OrderPricing
         }
         // The order's own decision while its goods are the same: its kept prices are what the customer paid, not
         // what the goods were worth when it was made.
-        $import = $goodsReverse ? new ImportDecision() : $request->import ?? $this->importDecision($request, $quoted, $taxAt, $currency, $inclusive);
+        $import = $goodsReverse || $handedOver !== null ? new ImportDecision() : $request->import ?? $this->importDecision($request, $quoted, $taxAt, $currency, $inclusive);
         foreach ($items as $index => $line) {
             $quote = $quoted[$index];
             // Goods shipped under an import scheme: taxed at the destination when the shop charges it, otherwise not.
@@ -355,7 +355,7 @@ final readonly class OrderPricing
             // in the currency's cents, as the shop can charge it: 1.2345 given is 1.23.
             $given = isset($line['unit_price']);
             $unitPrice = $given ? Money::of($line['unit_price'])->rounded($decimals) : $this->currencies->price(Money::of($quote->unitPrice), $currency);
-            $units = PriceShares::shares($unitPrice, $quote->contents === [] ? [Money::of('1')] : array_map(static fn(QuotedBundleItem $item): Money => Money::of($item->price), $quote->contents));
+            $units = $unitPrice->sharedBy($quote->contents === [] ? [Money::of('1')] : array_map(static fn(QuotedBundleItem $item): Money => Money::of($item->price), $quote->contents));
             foreach ($quote->contents === [] ? [[$quote->taxable, $quote->taxGroupId, $quote->taxCode]] : array_map(static fn(QuotedBundleItem $item): array => [$item->taxable, $item->taxGroupId, $item->taxCode], $quote->contents) as $part => [$taxable, $groupId, $taxCode]) {
                 // Taxed unless it is not taxable, sold under the reverse charge, or imported without the destination's tax.
                 $taxed = $taxable && !($quote->type === 'physical' ? $goodsReverse : $reverseCharge) && (!$imported || $import->chargesTax());
@@ -401,7 +401,7 @@ final readonly class OrderPricing
                 throw new CheckoutRuleViolation('The changes to the price of %s take off more than it costs.', 'orillacart_invalid_price_change', values: [$lines[$index]['quote']->name]);
             }
             $parts = $taxesOf[$index];
-            $discountShares = PriceShares::shares($lines[$index]['discount'], array_map(static fn(array $part): Money => $part['total'], $parts));
+            $discountShares = $lines[$index]['discount']->sharedBy(array_map(static fn(array $part): Money => $part['total'], $parts));
             foreach ($parts as $part => ['total' => $partTotal, 'taxes' => $taxes, 'group' => $groupId, 'tax_code' => $taxCode, 'taxed' => $taxed]) {
                 $places[$index][] = $bill->addItem($partTotal, $taxes, $discountShares[$part], $line['quote']->name);
                 // A tax service hears 'none' for what is not taxed (a gift card, a line under the reverse charge
@@ -461,7 +461,7 @@ final readonly class OrderPricing
                     $ratesOf = [];
                     $exact = Money::zero();
                     $largest = 0;
-                    foreach (PriceShares::shares($price, array_column($asItems, 'weight')) as $index => $share) {
+                    foreach ($price->sharedBy(array_column($asItems, 'weight')) as $index => $share) {
                         // The rates of the items' group that apply to shipping; none for untaxed items.
                         $shareTaxes = $goodsReverse || $asItems[$index]['taxes'] === [] ? [] : $this->taxes($asItems[$index]['group'], $taxAt, $billing, $exempt, true);
                         $paid = $inclusive ? Tax::asPaid($share, $shareTaxes, $this->shopTaxes($asItems[$index]['group'], true), $samePrice) : $share;

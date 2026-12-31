@@ -43,6 +43,35 @@ final class InMemoryProductRepository implements ProductRepository
         return \count(array_filter($this->products, static fn(Product $product): bool => $product->details()->taxGroupId === $taxGroupId));
     }
 
+    public function countNamingMaker(int $makerId): int
+    {
+        return \count(array_filter($this->products, static fn(Product $product): bool => \in_array($makerId, [$product->details()->makerId, $product->details()->responsibleId], true)));
+    }
+
+    public function goodsForCustoms(): array
+    {
+        $products = array_filter($this->products, static fn(Product $product): bool => $product->details()->type === ProductType::Physical && $product->bundle() === null);
+        ksort($products);
+
+        return array_values(array_map(static fn(Product $product): array => [
+            'id' => $product->id(),
+            'code' => $product->details()->customsCode,
+            'origin' => $product->details()->originCountry,
+            'description' => $product->details()->customsDescription,
+            'weight' => $product->details()->weight,
+            'noBarcode' => $product->details()->noBarcode,
+            'variations' => array_map(static fn(Variation $one): array => ['weight' => $one->weight(), 'barcode' => $one->barcode(), 'partNumber' => $one->partNumber()], $product->variations()),
+        ], $products));
+    }
+
+    public function underSafetyRules(): array
+    {
+        $products = array_filter($this->products, static fn(Product $product): bool => $product->details()->type === ProductType::Physical && $product->details()->safetyExemption === null);
+        ksort($products);
+
+        return array_values(array_map(static fn(Product $product): array => ['id' => $product->id(), 'maker' => $product->details()->makerId, 'responsible' => $product->details()->responsibleId, 'bundle' => $product->bundle() !== null], $products));
+    }
+
     public function find(int $id): ?Product
     {
         return $this->products[$id] ?? null;

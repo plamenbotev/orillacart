@@ -23,8 +23,9 @@ final class ProductPageLayout
         <!-- wp:orillacart/delivery-estimate /-->
         HTML;
 
-    /** The products beside it, and the reviews. */
+    /** Who made it and its warnings, the products beside it, and the reviews. */
     public const string AFTER = <<<'HTML'
+        <!-- wp:orillacart/product-safety {"align":"wide"} /-->
         <!-- wp:orillacart/related-products {"kind":"upsells","align":"wide"} /-->
         <!-- wp:orillacart/related-products {"align":"wide"} /-->
         <!-- wp:orillacart/recently-viewed {"align":"wide"} /-->

@@ -134,7 +134,8 @@ final readonly class Reports
     }
 
     /**
-     * The period's tax by jurisdiction and rate, for filing returns: taxable and exempt sales, tax, refunds.
+     * The period's tax by jurisdiction and rate, for filing returns: taxable and exempt sales and tax after refunds, and
+     * what was refunded.
      *
      * @throws InvalidPeriod
      */
