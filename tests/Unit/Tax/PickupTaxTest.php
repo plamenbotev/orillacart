@@ -73,7 +73,7 @@ final class PickupTaxTest extends TestCase
 
         $collected = $this->summary($owner, 'FR', $this->pickup, 'FR40303265045');
         self::assertSame([false, [['ДДС', '6']]], [$collected->reverseCharge, self::taxes($collected)]);
-        self::assertSame('The goods are delivered in the shop\'s own country, so VAT is charged, even with a VAT number of another EU country.', $collected->vatMessage);
+        self::assertSame('The goods are delivered in the country they are sent from, so VAT is charged, even with a VAT number of another EU country.', $collected->vatMessage);
 
         $placed = $this->shop->placement->placeOrder($owner, new PlaceOrder('achats@exemple.fr', self::french(), shippingOption: $this->pickup, payment: 'bank_transfer', vatNumber: 'FR40303265045'));
         $order = $this->shop->orders->order($placed->number);

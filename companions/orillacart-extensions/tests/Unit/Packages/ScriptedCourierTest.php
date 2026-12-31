@@ -7,6 +7,8 @@ namespace OrillaCartExtensions\Tests\Unit\Packages;
 use OrillaCart\Extension\ProviderUnavailable;
 use OrillaCart\Extension\Settings;
 use OrillaCart\Extension\Shipping\BookedShipment;
+use OrillaCart\Extension\Shipping\CustomsDeclaration;
+use OrillaCart\Extension\Shipping\CustomsGoods;
 use OrillaCart\Extension\Shipping\Shipment;
 use OrillaCart\Extension\Shipping\ShipmentRefused;
 use OrillaCart\Extension\Shipping\ShipmentRequest;
@@ -62,6 +64,10 @@ final class ScriptedCourierTest extends TestCase
               log.info("from " ~ settings.depot ~ " with " ~ settings.api_key)
               fail unavailable("No answer to " ~ settings.api_key ~ ".")
             }
+            if request.customs != null {
+              let one = request.customs.goods[0]
+              return shipping.booked([request.customs.import_scheme, request.customs.import_number, one.customs_code, one.origin_country, one.quantity, one.value|amount, one.seller_number, one.part_number, one.no_barcode ? "none" : one.barcode]|join(" "))
+            }
             return shipping.booked("R-" ~ request.reference)
           }
         }
@@ -105,6 +111,15 @@ final class ScriptedCourierTest extends TestCase
         self::assertSame([['level' => 'info', 'message' => 'from Sofia-West with •••']], $kept->used()['log'] ?? null);
     }
 
+    /** Design 97: a parcel that crosses a customs border comes with what to declare. */
+    public function testTheScriptIsToldWhatCustomsAsks(): void
+    {
+        $goods = new CustomsGoods(10, 11, 'Shirt – S', 2, 'T-shirt, cotton', '610910', 'BG', '20', '40', '0.3', 'SHIRT-S', 'TS-S', null, true);
+        $customs = new CustomsDeclaration('ioss', 'IM2760000001', 'EUR', 'kg', [$goods]);
+
+        self::assertSame('ioss IM2760000001 610910 BG 2 40.00 SHIRT-S TS-S none', $this->courier()->createShipment($this->request('1000', $customs), new Settings([]))->number);
+    }
+
     /** The courier has booked by now: a link nobody agreed to goes, and the number stays. */
     public function testATrackingLinkIsOfTheShopOrOfASiteAgreedTo(): void
     {
@@ -131,9 +146,9 @@ final class ScriptedCourierTest extends TestCase
         self::assertStringContainsString('The tracking link is left out: https://evil.example/login', implode('', array_column($context->log(), 'message')));
     }
 
-    private function request(string $postcode): ShipmentRequest
+    private function request(string $postcode, ?CustomsDeclaration $customs = null): ShipmentRequest
     {
-        return new ShipmentRequest('100', 'economy', 'Ada', '+359', 'ada@example.com', '1 Street', 'Sofia', $postcode, 'BG', null, null, new Shipment('BG', null, $postcode, [], '40.00', 'EUR', 'kg', 'cm'), null, '40.00');
+        return new ShipmentRequest('100', 'economy', 'Ada', '+359', 'ada@example.com', '1 Street', 'Sofia', $postcode, 'BG', null, null, new Shipment('BG', null, $postcode, [], '40.00', 'EUR', 'kg', 'cm'), null, '40.00', customs: $customs);
     }
 
     private function courier(?InMemoryRunLog $runs = null): ScriptedCourier

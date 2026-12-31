@@ -1127,6 +1127,19 @@ function Summary( { order, action }: { order: Order; action?: ReactNode } ) {
 						) }
 				</p>
 			) }
+			{ order.import_scheme && order.import_number && (
+				<p>
+					{ sprintf(
+						/* translators: 1: import scheme, such as IOSS, 2: the shop's number in it */
+						__(
+							'Import VAT or GST collected under %1$s, number %2$s, which the carrier gives to customs.',
+							'orillacart'
+						),
+						order.import_scheme.toUpperCase(),
+						order.import_number
+					) }
+				</p>
+			) }
 			{ order.anonymised && (
 				<p>
 					{ __(

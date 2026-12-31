@@ -48,6 +48,7 @@ you reach for when you want a page to be different.
 | **Product button** | In a list: add to cart, choose options, or details |
 | **In the box**, **Back in stock email**, **Wishlist button** | What a bundle holds; the form to hear when a sold-out product is back; the button that saves it for later |
 | **Product specifications** | A table of its attributes, weight and size |
+| **Product safety** | Who made it, who answers for it in the EU, its part number, barcode, warnings and instructions (Chapter 3). A bundle shows its parts' |
 | **Product reviews**, **Product downloads**, **Product share** | Reviews and the form to write one; the files a buyer gets; links to share |
 | **Delivery estimate** | By when it arrives, ordered now |
 | **Related products** | Products like this one, or its upsells |

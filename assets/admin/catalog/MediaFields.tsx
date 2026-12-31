@@ -1,11 +1,17 @@
 import { MediaUpload, MediaUploadCheck } from '@wordpress/block-editor';
 import { BaseControl, Button, Flex } from '@wordpress/components';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 import { useServer } from '../shared/query';
-import { fetchThumbnails, type Thumbnail } from './media';
+import {
+	fetchFileNames,
+	fetchThumbnails,
+	type MediaFile,
+	type Thumbnail,
+} from './media';
 
 const NONE: Thumbnail[] = [];
+const NO_FILES: MediaFile[] = [];
 
 /**
  * Small previews of media library images, in the order of the ids.
@@ -159,6 +165,89 @@ export function GalleryField( {
 								</Button>
 							) }
 						</Flex>
+					) }
+				/>
+			</MediaUploadCheck>
+		</BaseControl>
+	);
+}
+
+/**
+ * PDF files from the media library, such as a product's instructions, by name.
+ *
+ * @param props          The field's properties.
+ * @param props.label    The field's label.
+ * @param props.value    Media library ids, in order.
+ * @param props.onChange Receives the new list.
+ */
+export function PdfFilesField( {
+	label,
+	value,
+	onChange,
+}: {
+	label: string;
+	value: number[];
+	onChange: ( ids: number[] ) => void;
+} ) {
+	const files =
+		useServer(
+			[ 'media-files', value.join( ',' ) ],
+			() => fetchFileNames( value ),
+			{ enabled: value.length > 0 }
+		).data ?? NO_FILES;
+
+	return (
+		<BaseControl __nextHasNoMarginBottom id="" label={ label }>
+			<MediaUploadCheck>
+				{ value.map( ( id ) => {
+					const name =
+						files.find( ( file ) => file.id === id )?.name ??
+						`#${ id }`;
+					return (
+						<Flex key={ id } justify="space-between">
+							<span>{ name }</span>
+							<Button
+								variant="tertiary"
+								size="compact"
+								isDestructive
+								aria-label={ sprintf(
+									/* translators: %s: a file's name */
+									__( 'Remove %s', 'orillacart' ),
+									name
+								) }
+								onClick={ () =>
+									onChange(
+										value.filter( ( one ) => one !== id )
+									)
+								}
+							>
+								{ __( 'Remove', 'orillacart' ) }
+							</Button>
+						</Flex>
+					);
+				} ) }
+				<MediaUpload
+					title={ label }
+					allowedTypes={ [ 'application/pdf' ] }
+					onSelect={ ( media ) =>
+						onChange( [
+							...new Set( [
+								...value,
+								...( Array.isArray( media )
+									? media
+									: [ media ]
+								).map( ( item ) => item.id ),
+							] ),
+						] )
+					}
+					render={ ( { open } ) => (
+						<Button
+							variant="secondary"
+							size="compact"
+							onClick={ open }
+						>
+							{ __( 'Add a PDF', 'orillacart' ) }
+						</Button>
 					) }
 				/>
 			</MediaUploadCheck>

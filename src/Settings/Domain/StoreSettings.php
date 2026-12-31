@@ -79,6 +79,10 @@ final readonly class StoreSettings
         public ?int $unpaidOrdersEach = self::DEFAULT_UNPAID_ORDERS_EACH,
         /** What a guest is told once the place they order from holds that many: confirm your email, or no. */
         public GuestsAtUnpaidLimit $guestsAtUnpaidLimit = GuestsAtUnpaidLimit::ConfirmEmail,
+        /** A product sent to customers is not published until it names its maker, and who answers for it in the EU (design 96). */
+        public bool $refuseWithoutMaker = false,
+        /** The country the goods leave from, where that is not the shop's own; null for the shop's (PLAN 1538). */
+        public ?string $goodsFrom = null,
     ) {
         if ($minimumOrder !== null && ($minimumOrder->isNegative() || $minimumOrder->isZero())) {
             throw new RuleViolation('A minimum order is more than nothing; leave it empty for none.', 'orillacart_invalid_minimum_order');
@@ -146,7 +150,7 @@ final readonly class StoreSettings
     /**
      * Every setting by its name, as plain values: what the shop keeps, and what add-ons hear of a change.
      *
-     * @return array{currency: string, fewer_decimals: ?int, weight_unit: string, dimension_unit: string, shop_country: ?string, shop_state: ?string, shop_postcode: ?string, currency_sign: string, currency_position: string, catalog_only: bool, hide_prices: bool, sell_to: list<string>, show_lowest_price: bool, remove_data_on_uninstall: bool, low_stock_threshold: int, unpaid_hold_days: ?int, return_days: ?int, minimum_order: ?string, report_day: string, free_items_on_return: string, history_days: int, unpaid_orders_each: ?int, guests_at_unpaid_limit: string}
+     * @return array{currency: string, fewer_decimals: ?int, weight_unit: string, dimension_unit: string, shop_country: ?string, shop_state: ?string, shop_postcode: ?string, currency_sign: string, currency_position: string, catalog_only: bool, hide_prices: bool, sell_to: list<string>, show_lowest_price: bool, remove_data_on_uninstall: bool, low_stock_threshold: int, unpaid_hold_days: ?int, return_days: ?int, minimum_order: ?string, report_day: string, free_items_on_return: string, history_days: int, unpaid_orders_each: ?int, guests_at_unpaid_limit: string, refuse_without_maker: bool, goods_from: ?string}
      */
     public function values(): array
     {
@@ -174,6 +178,8 @@ final readonly class StoreSettings
             'history_days' => $this->historyDays,
             'unpaid_orders_each' => $this->unpaidOrdersEach,
             'guests_at_unpaid_limit' => $this->guestsAtUnpaidLimit->value,
+            'refuse_without_maker' => $this->refuseWithoutMaker,
+            'goods_from' => $this->goodsFrom,
         ];
     }
 }

@@ -62,6 +62,8 @@ final readonly class OptionSettingsRepository implements SettingsRepository, Lif
                 // Stored empty, the shop chose no limit; not stored, the default.
                 \array_key_exists('unpaid_orders_each', $stored) ? self::optionalInt($stored, 'unpaid_orders_each') : StoreSettings::DEFAULT_UNPAID_ORDERS_EACH,
                 GuestsAtUnpaidLimit::tryFrom(self::optionalString($stored, 'guests_at_unpaid_limit') ?? '') ?? GuestsAtUnpaidLimit::ConfirmEmail,
+                ($stored['refuse_without_maker'] ?? false) === true,
+                self::optionalString($stored, 'goods_from'),
             );
         } catch (RuleViolation|\ValueError|\UnexpectedValueException $e) {
             $this->logger->warning('Stored shop settings are not valid, using the defaults: {message}', ['message' => $e->getMessage(), 'exception' => $e]);

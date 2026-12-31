@@ -128,6 +128,11 @@ for (days)**.
 the report for your tax return. Set the period to the one you file, and make sure the shop counts orders on
 the day they were paid (point 2 above) if that is what your tax office asks.
 
+**Taxable sales**, **Exempt sales** and **Tax** are after refunds: these are the figures to file. **Refunded sales**
+and **Refunded tax** say what refunds took off them; add them back for the figures before refunds. Two sales of
+100.00 at 20 %, one of them refunded, read: taxable sales 100.00, tax 20.00, refunded sales 100.00, refunded tax
+20.00. A refund counts on the day it was made, so a period with more refunds than sales can be below zero.
+
 ## Good practice
 
 - **Decide which day an order counts on once**, with your accountant, and leave it.

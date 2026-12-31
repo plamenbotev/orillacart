@@ -223,6 +223,9 @@ export interface Order {
 	/** The business customer's VAT number, and whether it bought without VAT. */
 	vat_number: string | null;
 	reverse_charge: boolean;
+	/** The import scheme its goods came under ("ioss"), and the shop's number there when it charged the tax. */
+	import_scheme?: string | null;
+	import_number?: string | null;
 	/** The customer's details were erased, as a privacy request asked. */
 	anonymised: boolean;
 	/** Placed to try the shop out (design 62): never emailed, not counted. */
@@ -987,6 +990,15 @@ export interface Shipment {
 	sent_by_shop: boolean;
 }
 
+export type CustomsLack =
+	'code' | 'origin' | 'description' | 'weight' | 'part_number' | 'barcode';
+
+export interface CustomsLacking {
+	product_id: number;
+	name: string;
+	lacks: CustomsLack[];
+}
+
 export interface OrderShipments {
 	/** Whether the order's carrier books shipments with its courier. */
 	bookable: boolean;
@@ -1000,6 +1012,8 @@ export interface OrderShipments {
 	pickup: string | null;
 	/** Whether the shop can say it is ready there, and that it was collected. */
 	collectable: boolean;
+	/** What customs asks about what is left to send, and the shop does not say; empty when it crosses no border. */
+	customs_lacking: CustomsLacking[];
 }
 
 export function fetchShipments( orderId: number ): Promise< OrderShipments > {

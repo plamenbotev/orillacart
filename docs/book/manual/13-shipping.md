@@ -126,6 +126,17 @@ active, so checkout leaves the carrier out.* If the courier's system does not an
 carrier out and offers the others. **Have at least one carrier with its own rates**, so that there is always
 a way to ship.
 
+## Parcels that cross a customs border
+
+When you book such a parcel, the courier is given what customs asks: for each product its customs code, where it was
+made, its description, value, weight and numbers (Chapter 3), and, for an order sold under an import scheme such as
+IOSS, the scheme and your number there. A bundle goes as the products in it. The value is what the customer paid
+before tax, after discounts. A shipment of part of an order has only what is in it.
+
+If something is missing, the order's **Shipments** name the product and what it lacks. You can send the parcel all the
+same; the courier or customs may refuse it. A courier's add-on passes on what it supports: ask its maker if a
+declaration comes out empty.
+
 ## Good practice
 
 - **Enter the weight of every shipped product** (Chapter 3). A rate by weight treats a missing weight as none.

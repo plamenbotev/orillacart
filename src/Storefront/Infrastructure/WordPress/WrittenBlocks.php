@@ -39,7 +39,7 @@ final readonly class WrittenBlocks
         'orillacart/product-card', 'orillacart/product-categories', 'orillacart/product-downloads', 'orillacart/product-excerpt',
         'orillacart/product-filters', 'orillacart/product-gallery', 'orillacart/product-image', 'orillacart/product-price', 'orillacart/product-promotions',
         'orillacart/product-rating', 'orillacart/product-reviews', 'orillacart/product-row', 'orillacart/product-search', 'orillacart/product-share', 'orillacart/product-sku',
-        'orillacart/product-specifications', 'orillacart/product-stock', 'orillacart/product-title', 'orillacart/products', 'orillacart/products-categories', 'orillacart/products-count', 'orillacart/products-layouts', 'orillacart/products-list', 'orillacart/products-none',
+        'orillacart/product-safety', 'orillacart/product-specifications', 'orillacart/product-stock', 'orillacart/product-title', 'orillacart/products', 'orillacart/products-categories', 'orillacart/products-count', 'orillacart/products-layouts', 'orillacart/products-list', 'orillacart/products-none',
         'orillacart/products-pagination', 'orillacart/products-sort', 'orillacart/promotion-progress', 'orillacart/recently-viewed',
         'orillacart/related-products', 'orillacart/shipping-payment', 'orillacart/store-notice',
     ];

@@ -32,7 +32,7 @@ final readonly class ProductFilter
         public ?int $shippingClass = null,
         #[Assert\Positive]
         public ?int $attributeSet = null,
-        #[Assert\Choice(choices: ProductCriteria::MISSING)]
+        #[Assert\Choice(choices: [...ProductCriteria::MISSING, ProductCriteria::NO_SAFETY])]
         public ?string $missing = null,
         /** An add-on's filter, by its id. */
         #[Assert\Regex(pattern: '/^[a-z][a-z0-9_]{0,39}$/')]

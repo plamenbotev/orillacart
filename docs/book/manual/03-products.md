@@ -155,7 +155,59 @@ Related products, by category and tag, show by themselves; you list nothing for 
 ## Barcode and part number
 
 The **Barcode and part number** panel takes a **Barcode (GTIN, EAN, UPC, ISBN)** of 8, 12, 13 or 14 digits and
-a **Manufacturer part number (MPN)**. Search engines and marketplaces use them to recognise the product.
+a **Manufacturer part number (MPN)**. Search engines and marketplaces use them to recognise the product, and customs
+asks for them (below). The barcode's last digit is worked out from the others, so one mistyped is refused.
+
+A variation has its own: every size and colour has another barcode. Its part number is the product's until you give it
+one; its barcode never is.
+
+## Safety: who made it, and its warnings
+
+Every offer to consumers in the EU and Northern Ireland must show who made the product, with a postal address and an
+email or web page. If the maker is outside the EU, it must show the same of a **responsible person** in the EU. It
+must show the product's warnings too, in the buyer's language. The rules (GPSR) cover new and used goods.
+
+**Products › Makers** keeps each company once. **We make it: fill in our own details** copies your own from the invoice
+settings. Everyone who opens a product page sees the address. For a maker outside the EU, first add the importer, or
+whoever the maker appointed, as a maker of their own, then choose them as **Responsible person in the EU**.
+
+A maker says what it makes: **everything of these brands**, **everything in these categories**, or **every product no
+other maker is named for**. The nearest answer counts: the product's own, its brand's, its category's, the shop's. Two
+brands of one product with different makers leave it with none, and the shop asks you to choose on the product.
+
+On the product:
+
+- **Product data › Safety** shows which maker it has and what is missing, and lets you choose another. It also takes
+  the reason why the rules do not cover it, such as food or medicine, which have rules of their own.
+- The **Warnings and instructions** panel takes the warnings as text, and instructions as PDF files. In a shop with
+  several languages, write the warnings on each translation; until then its page shows the original's.
+
+The product page shows all of it in the block **Product safety** (Chapter 15). To find what is missing, filter the
+products list by **Missing safety details**; to put many right at once, use **Bulk edit** or the products file. The
+**Status** screen counts them. **Settings › General › Publish a product only once its maker is named** refuses to
+publish one without, or one whose maker needs a responsible person and has none; products already published stay.
+
+## Customs: parcels to other countries
+
+A parcel that crosses a customs border, such as from Serbia to Germany or from Bulgaria to Switzerland, is declared by
+the courier from what your shop tells it. **Product data › Customs** takes what it asks, for the product and all its
+variations:
+
+- **Customs code (HS)**: 6 to 10 digits that say what kind of goods it is. Countries share the first six. Your supplier
+  usually knows it.
+- **Made in**: where it was made, not where you send it from.
+- **Description for customs**: what it is, in English. "USB-C wall charger, 65 W" passes; "gift" or "accessories" is
+  held.
+- **No barcode exists for it**: tick it for what has none, such as something you make yourself. An empty barcode alone
+  does not say so.
+
+Its weight, barcode and part number go along. The SKU is your own number for it. A bundle is declared as the products
+in it, so fill in theirs.
+
+Nothing stops you selling a product that lacks some of this. Filter the products list by **Missing customs details
+(ships)** to find them; **Bulk edit** sets the code and the country for many, and the products file has every field. The
+**Status** screen counts them once you sell to a country across a customs border, and an order's **Shipments** say what
+its parcel lacks before you send it (Chapter 13).
 
 ## Brands, categories and tags
 
@@ -181,7 +233,7 @@ the attribute set, and what matters when you tidy a catalogue:
 | **Kind** | Ships, does not ship, with variations, bundle, with download files |
 | **Stock** | In stock, low, partly or wholly out, sold below zero, always available, not for sale |
 | **What is shown** | On sale now, featured, price hidden, not purchasable |
-| **What is missing** | A SKU, a picture, a category, a price, a weight |
+| **What is missing** | A SKU, a picture, a category, a price, a weight, safety details, customs details |
 
 **Duplicate**, under a
 product's name, makes a copy to start a similar product from. **Bulk edit** changes many at once.

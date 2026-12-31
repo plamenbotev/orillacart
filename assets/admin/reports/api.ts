@@ -119,12 +119,15 @@ export interface TaxRow {
 	jurisdiction: string;
 	percent: string;
 	orders: number;
-	/** Sales it was charged on, before tax. */
+	/** Sales it was charged on, before tax and after refunds. */
 	taxable: string;
 	/** Sales made there without tax, under customers' exemptions. */
 	exempt: string;
+	/** The tax after refunds: what is owed. */
 	tax: string;
-	refunded: string;
+	/** What refunds took off the taxable sales and the tax. */
+	refunded_taxable: string;
+	refunded_tax: string;
 }
 
 export interface RankingReport< Row > {

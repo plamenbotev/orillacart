@@ -158,13 +158,15 @@ final readonly class AddOnProductWriting implements WritesProducts
     private function row(ProductDraft $draft): array
     {
         $row = [];
-        foreach (['name' => $draft->name, 'price' => $draft->price, 'type' => $draft->type, 'sku' => $draft->sku, 'sale_price' => $draft->salePrice, 'description' => $draft->description, 'short_description' => $draft->shortDescription, 'stock_mode' => $draft->stockMode, 'weight' => $draft->weight] as $column => $value) {
+        foreach (['name' => $draft->name, 'price' => $draft->price, 'type' => $draft->type, 'sku' => $draft->sku, 'sale_price' => $draft->salePrice, 'description' => $draft->description, 'short_description' => $draft->shortDescription, 'stock_mode' => $draft->stockMode, 'weight' => $draft->weight, 'safety_exemption' => $draft->safetyExemption, 'safety_warnings' => $draft->safetyWarnings, 'gtin' => $draft->barcode, 'mpn' => $draft->partNumber, 'customs_code' => $draft->customsCode, 'origin_country' => $draft->originCountry, 'customs_description' => $draft->customsDescription] as $column => $value) {
             if ($value !== null) {
                 $row[$column] = $value;
             }
         }
-        if ($draft->featured !== null) {
-            $row['featured'] = $draft->featured ? 'yes' : 'no';
+        foreach (['featured' => $draft->featured, 'no_barcode' => $draft->noBarcode] as $column => $value) {
+            if ($value !== null) {
+                $row[$column] = $value ? 'yes' : 'no';
+            }
         }
         // Written as the export writes them (TermNames): a "|" in a tag is part of its name, and a path is read
         // and written anew, so one with a "|" names one category.
@@ -182,7 +184,7 @@ final readonly class AddOnProductWriting implements WritesProducts
     private function variationCells(VariationDraft $draft, bool $withPrice): array
     {
         $cells = [];
-        foreach (['price' => $withPrice ? $draft->price : null, 'sku' => $withPrice ? $draft->sku : null, 'sale_price' => $draft->salePrice] as $column => $value) {
+        foreach (['price' => $withPrice ? $draft->price : null, 'sku' => $withPrice ? $draft->sku : null, 'sale_price' => $draft->salePrice, 'gtin' => $draft->barcode, 'mpn' => $draft->partNumber] as $column => $value) {
             if ($value !== null) {
                 $cells[$column] = $value;
             }
@@ -218,10 +220,10 @@ final readonly class AddOnProductWriting implements WritesProducts
         return $cells;
     }
 
-    /** The product's own attributes and its sets, saved as the product editor saves them. */
+    /** The product's own attributes, its sets and its maker, by their ids, saved as the product editor saves them. */
     private function details(int $productId, ProductDraft $draft): void
     {
-        if ($draft->attributes === null && $draft->attributeSetIds === null) {
+        if ($draft->attributes === null && $draft->attributeSetIds === null && $draft->makerId === null && $draft->responsibleId === null) {
             return;
         }
         $view = $this->products->product($productId);
@@ -231,6 +233,12 @@ final readonly class AddOnProductWriting implements WritesProducts
         }
         if ($draft->attributeSetIds !== null) {
             $changes['setIds'] = array_values(array_unique($draft->attributeSetIds));
+        }
+        if ($draft->makerId !== null) {
+            $changes['makerId'] = $draft->makerId === 0 ? null : $draft->makerId;
+        }
+        if ($draft->responsibleId !== null) {
+            $changes['responsibleId'] = $draft->responsibleId === 0 ? null : $draft->responsibleId;
         }
         $command = SaveProduct::unchanged($view, $changes);
         $this->checks->check($command);

@@ -17,6 +17,7 @@ use OrillaCart\Extension\Catalog\Brands;
 use OrillaCart\Extension\Catalog\Catalog;
 use OrillaCart\Extension\Catalog\Categories;
 use OrillaCart\Extension\Catalog\FindsProducts;
+use OrillaCart\Extension\Catalog\Makers;
 use OrillaCart\Extension\Catalog\ProductColumn;
 use OrillaCart\Extension\Catalog\ProductFilter;
 use OrillaCart\Extension\Catalog\ProductLanguages;
@@ -181,6 +182,9 @@ interface Registry
 
     /** The shop's brands. Since version 70. */
     public function brands(): Brands;
+
+    /** Who makes the shop's products. Since version 73. */
+    public function makers(): Makers;
 
     /** The shop's products as shoppers find them: its listing, filters and counts (API 29). */
     public function catalog(): Catalog;

@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Unit\Exchange;
 use OrillaCart\Audit\Application\ChangeLog;
 use OrillaCart\Catalog\Application\Dto\ProductPostChange;
 use OrillaCart\Catalog\Application\Dto\SaveAttribute;
+use OrillaCart\Catalog\Application\Dto\SaveMaker;
 use OrillaCart\Catalog\Application\Dto\SaveOption;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Catalog\Application\Dto\SaveVariation;
@@ -62,14 +63,14 @@ final class ProductImportsTest extends TestCase
         $this->posts = new InMemoryProductPosts($this->shop->content);
         $this->records = new InMemoryProductImports();
         $this->records->transactions = $this->shop->transactions;
-        $columns = new ProductColumns($this->shop->extensions, $this->shop->stockrooms, $this->shop->logger, new NamedGroups($this->shop->taxGroups, $this->shop->shippingClasses));
+        $columns = new ProductColumns($this->shop->extensions, $this->shop->stockrooms, $this->shop->logger, new NamedGroups($this->shop->taxGroups, $this->shop->shippingClasses, $this->shop->makers));
         $calendar = new class implements ShopCalendar {
             public function timezone(): \DateTimeZone
             {
                 return new \DateTimeZone('Europe/Sofia');
             }
         };
-        $rows = new ProductRows($this->shop->products, new ProductLookup($this->shop->productRecords, $this->shop->content), $this->posts, $this->shop->stock, $columns, $calendar, $this->shop->transactions, new NamedGroups($this->shop->taxGroups, $this->shop->shippingClasses));
+        $rows = new ProductRows($this->shop->products, new ProductLookup($this->shop->productRecords, $this->shop->content), $this->posts, $this->shop->stock, $columns, $calendar, $this->shop->transactions, new NamedGroups($this->shop->taxGroups, $this->shop->shippingClasses, $this->shop->makers));
         $this->imports = new ProductImports($this->records, $columns, new ColumnChoice(new InMemoryExportChoices(), new EnglishColumnNames()), $rows, $this->posts, $this->shop->files, $this->shop->jobs->jobs, $this->shop->transactions, $this->shop->clock, $this->shop->logger, $this->shop->transactions, self::texts(), new ChangeLog($this->changes = new InMemoryChangeRecords(), new FixedUserNames([7 => 'Ada']), $this->shop->clock, $this->shop->transactions));
         $this->shop->jobs->with(new ImportProducts($this->imports, $this->shop->clock));
         $barcodes = &$this->barcodes;
@@ -127,6 +128,22 @@ final class ProductImportsTest extends TestCase
         foreach (['has 2 called', 'none called \\"Furniture', 'none called \\"Bulky', '12, 13 or 14 digits'] as $why) {
             self::assertStringContainsString($why, $said);
         }
+    }
+
+    public function testAMakerIsNamedNeverMade(): void
+    {
+        $acme = $this->shop->makers->create(new SaveMaker('Acme', '1 Road', 'DE', 'acme@example.com'))->id;
+
+        $view = $this->upload("name,sku,price,maker,safety_exemption\nLamp,LAMP,3,Acme,\nChair,CHAIR,3,Acne,\nVase,VASE,3,,because\n");
+        $this->imports->start($view->id);
+        $done = $this->imports->import($view->id);
+
+        self::assertSame([1, 2], [$done->created, $done->failed]);
+        self::assertStringContainsString('Acne', (string) json_encode($done->errors));
+        self::assertCount(1, $this->shop->makers->makers());
+        $lamp = $this->shop->productRecords->withSku('LAMP');
+        self::assertNotNull($lamp);
+        self::assertSame($acme, $this->shop->products->product($lamp[0])->makerId);
     }
 
     public function testRowsUpdateTheirProductsAddNewOnesAndReportWhatTheyRefuse(): void
@@ -268,12 +285,12 @@ final class ProductImportsTest extends TestCase
     {
         $this->shop->content->add(10, 'Lamp');
         $this->shop->products->save(10, new SaveProduct('30', sku: 'LAMP'));
-        $rows = new ProductRows($this->shop->products, new ProductLookup($this->shop->productRecords, $this->shop->content), $this->posts, $this->shop->stock, new ProductColumns($this->shop->extensions, $this->shop->stockrooms, $this->shop->logger, new NamedGroups($this->shop->taxGroups, $this->shop->shippingClasses)), new class implements ShopCalendar {
+        $rows = new ProductRows($this->shop->products, new ProductLookup($this->shop->productRecords, $this->shop->content), $this->posts, $this->shop->stock, new ProductColumns($this->shop->extensions, $this->shop->stockrooms, $this->shop->logger, new NamedGroups($this->shop->taxGroups, $this->shop->shippingClasses, $this->shop->makers)), new class implements ShopCalendar {
             public function timezone(): \DateTimeZone
             {
                 return new \DateTimeZone('UTC');
             }
-        }, $this->shop->transactions, new NamedGroups($this->shop->taxGroups, $this->shop->shippingClasses));
+        }, $this->shop->transactions, new NamedGroups($this->shop->taxGroups, $this->shop->shippingClasses, $this->shop->makers));
         $before = $this->shop->transactions->outermost;
 
         $rows->import(['id' => '10', 'price' => '31', 'status' => 'draft', "stock_{$this->sofia}" => '3']);

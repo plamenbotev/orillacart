@@ -67,5 +67,7 @@ final readonly class NewOrder
         public ?string $callerKey = null,
         /** The customer asked for its downloads at once, and accepted that they lose the right to withdraw from one they start. */
         public bool $downloadsNow = false,
+        /** Its goods cross a customs border and no scheme took the tax: import VAT and duties may be due on delivery. */
+        public bool $importCharges = false,
     ) {}
 }

@@ -34,6 +34,9 @@ final readonly class VariationView
         public ?int $backorderLimit = null,
         /** null when it follows the product */
         public ?int $lowStockThreshold = null,
+        public ?string $barcode = null,
+        /** null when it is the product's */
+        public ?string $partNumber = null,
     ) {}
 
     public static function fromVariation(Variation $variation): self
@@ -55,6 +58,8 @@ final readonly class VariationView
             $variation->backorders()?->value,
             $variation->backorderLimit(),
             $variation->lowStockThreshold(),
+            $variation->barcode(),
+            $variation->partNumber(),
         );
     }
 }

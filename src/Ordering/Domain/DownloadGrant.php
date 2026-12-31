@@ -34,7 +34,7 @@ class DownloadGrant
     #[ORM\Column]
     private int $downloads = 0;
 
-    /** Null before the first counted download and for files already downloaded before PLAN 1528. */
+    /** Null before the first counted download and for files already downloaded before PLAN 1540. */
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $firstDownloadedAt = null;
 

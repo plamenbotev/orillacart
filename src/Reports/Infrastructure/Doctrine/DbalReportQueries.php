@@ -383,13 +383,16 @@ final readonly class DbalReportQueries implements ReportQueries
             'taxable' => self::money($row['taxable']),
             'exempt' => self::money($row['exempt']),
             'tax' => self::money($row['tax']),
-            'refunded' => self::money($row['refunded']),
+            'refunded_taxable' => self::money($row['refunded_taxable']),
+            'refunded_tax' => self::money($row['refunded_tax']),
         ], $this->tables->connection()->fetchAllAssociative(
             // A refund's rows count on its own day, not as an order of that period: the tax it gave back, and the base
-            // it lowered by what it refunded.
+            // it lowered by what it refunded. Its base is the only one below nothing. Sales and tax are both after
+            // refunds, so that the rate times the one is the other.
             "SELECT t.country, t.region, t.level, t.code, MAX(t.jurisdiction) AS jurisdiction, t.percent, COUNT(DISTINCT CASE WHEN t.taxable > 0 OR t.amount <> 0 THEN t.order_id END) AS orders,
                     SUM(CASE WHEN t.exempt = 1 THEN 0 ELSE t.taxable END) AS taxable, SUM(CASE WHEN t.exempt = 1 THEN t.taxable ELSE 0 END) AS exempt,
-                    SUM(t.amount) AS tax, SUM(t.refunded) AS refunded
+                    SUM(t.amount) - SUM(t.refunded) AS tax,
+                    -SUM(CASE WHEN t.exempt = 0 AND t.taxable < 0 THEN t.taxable ELSE 0 END) AS refunded_taxable, SUM(t.refunded) AS refunded_tax
              FROM {$this->tables->taxes()} t
              WHERE t.counted = 1 AND t.currency = ? AND t.day BETWEEN ? AND ?
              GROUP BY t.country, t.region, t.level, t.code, t.percent

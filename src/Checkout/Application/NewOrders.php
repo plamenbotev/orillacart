@@ -73,6 +73,7 @@ final readonly class NewOrders
             test: $test,
             callerKey: $callerKey,
             downloadsNow: $downloadsNow,
+            importCharges: $priced['import']->dueAtBorder,
         );
     }
 }

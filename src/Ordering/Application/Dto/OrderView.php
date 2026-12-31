@@ -134,6 +134,8 @@ final readonly class OrderView
         public bool $downloadsNow = false,
         /** Its money can still come, so the shop may mark it paid (Order::canBePaid()); for the shop only. */
         public bool $unpaid = false,
+        /** Its goods cross a customs border and no scheme took the tax: import VAT and duties may be due on delivery. */
+        public bool $importCharges = false,
     ) {}
 
     /**
@@ -308,6 +310,7 @@ final readonly class OrderView
             purchase: $order->isPurchase(),
             downloadsNow: $order->downloadsNow(),
             unpaid: $forShop && $order->canBePaid(),
+            importCharges: $order->importCharges(),
         );
     }
 }
