@@ -1,11 +1,11 @@
 import type { MockedFunction } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 
 import { ReportsScreen } from '../ReportsScreen';
 import type { RankingReport, ProductRow, SalesReport, Totals } from '../api';
-import { splitsCsv, toCsv } from '../csv';
+import * as csv from '../csv';
 import { change, day, presetOf } from '../periods';
 
 vi.mock( '@wordpress/api-fetch' );
@@ -264,12 +264,97 @@ describe( 'ReportsScreen', () => {
 			'compare=year'
 		);
 	} );
+
+	describe( 'across midnight in the shop', () => {
+		beforeEach( () => {
+			window.orillacartTimeZone = 'Europe/Sofia';
+			vi.useFakeTimers( { toFake: [ 'Date' ] } ).setSystemTime(
+				new Date( '2026-12-31T21:59:00Z' )
+			);
+		} );
+
+		afterEach( () => {
+			vi.useRealTimers();
+			vi.restoreAllMocks();
+			delete window.orillacartTimeZone;
+		} );
+
+		it.each( [
+			[ 'today', '2027-01-01' ],
+			[ 'yesterday', '2026-12-31' ],
+			[ 'year', '2027-01-01' ],
+		] )(
+			'uses the day when choosing %s for the report, address and CSV',
+			async ( key, date ) => {
+				window.history.replaceState(
+					null,
+					'',
+					'?page=orillacart-reports'
+				);
+				const download = vi
+					.spyOn( csv, 'download' )
+					.mockImplementation( () => {} );
+				const user = userEvent.setup( { delay: null } );
+				render( <ReportsScreen /> );
+				await screen.findByText( 'Bank transfer' );
+				const period = screen.getByLabelText( 'Period' );
+				expect( period ).toHaveValue( '30d' );
+				await user.click( period );
+
+				vi.setSystemTime( new Date( '2026-12-31T22:01:00Z' ) );
+				mockedFetch.mockImplementationOnce( () =>
+					Promise.resolve( {
+						...sales,
+						frame: { ...frame, from: date, to: date },
+						series: [ { ...sales.series[ 0 ]!, date } ],
+					} )
+				);
+				await user.selectOptions( period, key );
+
+				const range = `from=${ date }&to=${ date }`;
+				expect( mockedFetch.mock.lastCall?.[ 0 ].path ).toContain(
+					range
+				);
+				expect( window.location.search ).toContain( range );
+				const button = screen.getByRole( 'button', {
+					name: 'Download CSV',
+				} );
+				await waitFor( () => expect( button ).toBeEnabled() );
+				await user.click( button );
+				expect( download ).toHaveBeenCalledWith(
+					`orillacart-sales-${ date }-${ date }.csv`,
+					expect.stringContaining( `\r\n${ date },` )
+				);
+			}
+		);
+
+		it( 'keeps the dates in a saved address when Today becomes Yesterday', async () => {
+			const range = 'from=2026-12-31&to=2026-12-31';
+			window.history.replaceState(
+				null,
+				'',
+				`?page=orillacart-reports&${ range }`
+			);
+			const user = userEvent.setup( { delay: null } );
+			render( <ReportsScreen /> );
+			await screen.findByText( 'Bank transfer' );
+			const period = screen.getByLabelText( 'Period' );
+			expect( period ).toHaveValue( 'today' );
+
+			vi.setSystemTime( new Date( '2026-12-31T22:01:00Z' ) );
+			await user.click( period );
+
+			expect( period ).toHaveValue( 'yesterday' );
+			expect( window.location.search ).toContain( range );
+			expect( mockedFetch ).toHaveBeenCalledTimes( 1 );
+		} );
+	} );
 } );
 
 describe( 'report helpers', () => {
 	it( 'puts the sales splits in one file, a row for each share', () => {
 		expect(
-			splitsCsv( {
+			csv.splitsCsv( {
 				...sales,
 				payments: [ { key: 'stripe', orders: 2, total: '40.00' } ],
 				countries: [ { key: 'BG', orders: 2, total: '40.00' } ],
@@ -291,7 +376,7 @@ describe( 'report helpers', () => {
 
 	it( 'writes CSV that spreadsheets open safely', () => {
 		expect(
-			toCsv(
+			csv.toCsv(
 				[ 'name', 'net' ],
 				[
 					[ 'Lamp, large', '-5' ],
@@ -303,7 +388,7 @@ describe( 'report helpers', () => {
 
 	it( 'escapes a formula that starts like a number, or with a tab or CR', () => {
 		expect(
-			toCsv(
+			csv.toCsv(
 				[ 'a' ],
 				[
 					[ "-1+1+cmd|' /C calc'!A0" ],

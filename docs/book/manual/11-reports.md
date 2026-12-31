@@ -20,8 +20,9 @@ compared period. In days without a paid order the report says so instead.
 Compare with **the same days a year before** for anything seasonal. December against November tells you it is
 December.
 
-**Download CSV**, beside the title, gives the figures you see as a file. The address of the page keeps your choices, so a report
-can be bookmarked.
+**Download CSV**, beside the title, gives the figures you see as a file. The page address keeps the exact dates
+for a bookmark. If you leave the report open overnight, those dates stay put. Choose **Today** or another
+period to count from the current day in the shop's time zone.
 
 ## What counts
 

@@ -129,7 +129,7 @@ const dayText = ( iso: string ) => shopDate( `${ iso }T12:00:00Z`, 'UTC' );
  * background, so the screen is quick however many orders the shop has.
  */
 export function ReportsScreen() {
-	const [ today ] = useState( () => shopToday() );
+	const [ today, setToday ] = useState( () => shopToday() );
 	const [ initial ] = useState( () => fromAddress( today ) );
 	const [ tab, setTab ] = useState< Tab >( initial.tab );
 	const [ query, setQuery ] = useState< ReportQuery >( initial.query );
@@ -150,6 +150,14 @@ export function ReportsScreen() {
 	const update = ( changes: Partial< ReportQuery > ) =>
 		setQuery( { ...query, ...changes } );
 	const preset = presetOf( query.from, query.to, today );
+	// A report can stay open overnight. Refresh the label on focus and count from the day of the choice.
+	const refreshToday = () => {
+		const current = shopToday();
+		if ( current.getTime() !== today.getTime() ) {
+			setToday( current );
+		}
+		return current;
+	};
 
 	return (
 		<Page
@@ -195,6 +203,7 @@ export function ReportsScreen() {
 							__next40pxDefaultSize
 							label={ __( 'Period', 'orillacart' ) }
 							value={ preset }
+							onFocus={ refreshToday }
 							options={ [
 								...PRESETS.map( ( item ) => ( {
 									value: item.key,
@@ -211,7 +220,7 @@ export function ReportsScreen() {
 								);
 								if ( chosen ) {
 									const [ start, end ] =
-										chosen.range( today );
+										chosen.range( refreshToday() );
 									update( {
 										from: day( start ),
 										to: day( end ),
