@@ -2794,6 +2794,7 @@ Replaces all the shop's settings in one go: a field left out goes back to its de
   - `unpaid_orders_each` (int|null): 1 to 100; default 3
   - `guests_at_unpaid_limit` (string): one of confirm_email, refuse; default 'confirm_email'
   - `refuse_without_maker` (bool): default false
+  - `goods_from` (string|null): matches `/^[A-Z]{2}$/D`
 
 ## /settings-archive
 

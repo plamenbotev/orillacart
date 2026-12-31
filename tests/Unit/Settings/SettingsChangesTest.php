@@ -16,7 +16,7 @@ final class SettingsChangesTest extends TestCase
     {
         $settings = new TestShop()->settingsService;
         // Every field other than its default, so one that is not kept shows.
-        $all = new UpdateSettings('USD', 1, 'lb', 'in', 'US', 'NY', '10001', '$', 'before', true, true, ['US', 'BG'], true, true, 5, 9, 20, '15.5', 'placed', 'charged', 400, 7, 'refuse', true);
+        $all = new UpdateSettings('USD', 1, 'lb', 'in', 'US', 'NY', '10001', '$', 'before', true, true, ['US', 'BG'], true, true, 5, 9, 20, '15.5', 'placed', 'charged', 400, 7, 'refuse', true, 'JP');
         $defaults = new UpdateSettings('EUR', null, 'kg', 'cm', null, null);
         foreach (get_object_vars($all) as $field => $value) {
             self::assertNotSame(get_object_vars($defaults)[$field], $value, "{$field} is set to other than its default");

@@ -37,6 +37,7 @@ final readonly class VatNumbers
         private TaxSettingsRepository $settings,
         private SettingsService $shop,
         private GeographyService $geography,
+        private GoodsOrigin $origin,
     ) {}
 
     /** Whether checkout asks business customers for their VAT number. */
@@ -46,8 +47,9 @@ final readonly class VatNumbers
     }
 
     /**
-     * Goods sold under the reverse charge leave for another EU country: delivered in the shop's own country they
-     * are a sale at home, VAT due; sent out of the EU they are an export, taxed as the rates there say.
+     * Goods sold under the reverse charge leave one EU country for another: delivered in the country they leave from
+     * they are a sale at home, VAT due; sent out of the EU they are an export, taxed as the rates there say; sent from
+     * outside it they are an import, whose VAT is the import scheme's or due at the border (PLAN 1538).
      *
      * Northern Ireland is in the EU for goods (NorthernIreland).
      *
@@ -59,14 +61,18 @@ final readonly class VatNumbers
         if (!$reverse->applies || $country === null) {
             return $reverse;
         }
-        $shopCountry = $this->shop->current()->shopCountry;
-        $location = $this->geography->locate($country, null);
-        $inEu = ($location instanceof LocationView && $location->inEu) || NorthernIreland::covers($country, $to?->postcode);
-        if ($inEu && $country !== $shopCountry) {
+        $from = $this->origin->country();
+        $inEu = $this->origin->euForGoods($country, $to->postcode);
+        $imported = $inEu && $from !== null && !$this->origin->inEu();
+        if ($inEu && !$imported && $country !== $from) {
             return $reverse;
         }
 
-        return new ReverseCharge(false, $reverse->number, registeredName: $reverse->registeredName, message: $country === $shopCountry ? 'The goods are delivered in the shop\'s own country, so VAT is charged, even with a VAT number of another EU country.' : null);
+        return new ReverseCharge(false, $reverse->number, registeredName: $reverse->registeredName, message: match (true) {
+            $imported => 'The goods are sent from outside the EU, so the reverse charge does not apply to them.',
+            $country === $from => 'The goods are delivered in the country they are sent from, so VAT is charged, even with a VAT number of another EU country.',
+            default => null,
+        });
     }
 
     public function reverseCharge(?string $billingCountry, ?string $vatNumber): ReverseCharge

@@ -15,7 +15,6 @@ end of `docs/plan-done.md`, marked ✅, in the commit that does it.
 | ⬜ | 957 | P3 | Opengrep over the codebase: the user runs it (the permission classifier refused installing semgrep here); its findings become rows |
 | ⬜ | 1178 | P3 | Left by 1021: an agent cannot pass on the buyer's answers (a gift note) or choices (a bundle's parts, a text to print); a protocol extension of the shop's own would carry them. Deferred by the owner (2026-12-29); it needs a web address its description is published at, not chosen yet |
 | ⬜ | 1449 | P3 | Later, once a shop uses two or more live couriers (decided 2026-12-29): the checkout calls all its live couriers asynchronously, at the same time, and waits once. Measured 2026-12-29: it asks them one after another, and a script adds 1 ms to a courier's answer, so three couriers that take 0.4 s each hold a new address or cart for 1.24 s where 0.42 s would do (the answers are then kept ten minutes). A shop with one live courier gains nothing. Two scripts may not be half done at once, as a script's limits are one set for the process (`Ops`): either those limits move into the run, or a courier says its request and reads its answer in two functions, and the shop sends all the requests together. Each request stays held to today's rules (hosts granted, public addresses only, counted). A script sending several of its own at once (`http.all([…])`) could use the same sending |
-| 📝 | 1538 | P2 | Goods sent from another country than the shop's: a shop in Bulgaria that sends straight from China is judged as if it sent from Bulgaria, so its orders miss the import scheme (IOSS) and the import warning. Needs a design: it changes how tax is decided at checkout |
 | 📝 | 1537 | P2 | A commercial invoice for a parcel that crosses a customs border, as an extension on the public API (decided 2026-12-31: only shops that ship outside the EU need it, and many couriers make it). Reads the customs data of 1532; what the API lacks for it is added there |
 | 📝 | 1534 | P2 | The OSS return by quarter and the IOSS return by month as files to send in: sales and VAT by customer's country and rate, corrections of earlier periods apart. Today the tax report has the figures and does not split them by scheme. As an extension on the public API (decided 2026-12-31: only some shops file them, and the formats are each country's) |
 | 📝 | 1536 | P2 | Recalls (GPSR, articles 35 and 36): when a product turns out to be dangerous, the shop must write to every buyer it can identify, and has no tool for it. Find the orders of a product, prepare the notice with what the law wants in it, and send it only once the owner confirms. Needs a design. As an extension on the public API (decided 2026-12-31: rarely used, a tool of its own) |
@@ -70,6 +69,16 @@ end of `docs/plan-done.md`, marked ✅, in the commit that does it.
 | | # | P | What |
 |---|---|---|---|
 | ➖ | 1290 | P3 | File uploads from an extension's frame: put off by the owner (2026-12-22), since a stranger's file stays on the server; what it needs first is in design 83, "Put off" |
+
+### Selling in the EU and across borders (2026-12-31)
+
+They wait for a shop that needs them (the owner, 2026-12-31): the core does what the law asks of nearly every shop.
+
+| | # | P | What |
+|---|---|---|---|
+| ➖ | 1534 | P2 | The OSS return by quarter and the IOSS return by month as files to send in: sales and VAT by customer's country and rate, corrections of earlier periods apart. Today the tax report has the figures and does not split them by scheme. As an extension on the public API (decided 2026-12-31: only some shops file them, and the formats are each country's) |
+| ➖ | 1536 | P2 | Recalls (GPSR, articles 35 and 36): when a product turns out to be dangerous, the shop must write to every buyer it can identify, and has no tool for it. Find the orders of a product, prepare the notice with what the law wants in it, and send it only once the owner confirms. Needs a design. As an extension on the public API (decided 2026-12-31: rarely used, a tool of its own) |
+| ➖ | 1537 | P2 | A commercial invoice for a parcel that crosses a customs border, as an extension on the public API (decided 2026-12-31: only shops that ship outside the EU need it, and many couriers make it). Reads the customs data of 1532; what the API lacks for it is added there |
 
 ## Waiting on others
 

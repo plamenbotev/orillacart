@@ -119,6 +119,9 @@ no VAT at the door. Enter your number under **Settings › Tax › Import scheme
 the carrier, for customs: the order's page shows it, and the customer's invoice leaves it out. A courier that books
 parcels from the order is given it with the parcel.
 
+This is for a shop in the EU too, when its goods go to customers straight from outside: name the country under
+**Settings › General › Goods are sent from** (Chapter 14).
+
 Since 1 November 2026, customs asks for each product's numbers too: yours (the SKU), the maker's, and the barcode, or that
 none exists. Fill in **Product data › Customs** and the barcodes before you send (Chapter 3), and filter the
 products list by **Missing customs details (ships)** to see what is left.

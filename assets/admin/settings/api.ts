@@ -36,6 +36,7 @@ export interface Settings {
 	guests_at_unpaid_limit: 'confirm_email' | 'refuse';
 	/** A product sent to customers is published only once it names its maker. */
 	refuse_without_maker: boolean;
+	goods_from: string | null;
 	/** Customers ask to return items this many days after their order shipped; null takes no returns. */
 	return_days: number | null;
 	/** The least the items may come to, after discounts, to order; null for no least. */

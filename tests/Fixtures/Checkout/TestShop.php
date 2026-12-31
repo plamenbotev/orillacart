@@ -253,6 +253,7 @@ use OrillaCart\Shipping\Infrastructure\Events\ConvertMeasures as ConvertRateMeas
 use OrillaCart\Shipping\Infrastructure\Events\ForgetDeletedShippingClass;
 use OrillaCart\Shipping\Infrastructure\Events\HoldDeliverySlots;
 use OrillaCart\Shipping\Infrastructure\Events\KeepShippedOrders;
+use OrillaCart\Tax\Application\GoodsOrigin;
 use OrillaCart\Tax\Application\ImportSchemes;
 use OrillaCart\Tax\Application\ProductTaxGroups;
 use OrillaCart\Tax\Application\TaxCalculator;
@@ -756,8 +757,8 @@ final class TestShop
         $this->taxServices = new TaxServices($this->taxSettings, $extensions, $this->logger, $this->failures, $taxGroupRecords, $this->taxQuotes = new MemoryTaxQuoteCache($this->clock));
         $importRegistrations = new InMemoryImportRegistrations();
         $importRegistrations->transactions = $this->transactions;
-        $this->importSchemes = new ImportSchemes($importRegistrations, $settings, $geography);
-        $vatNumbers = new VatNumbers($this->vies = new FakeVatRegistry($this->clock), $this->taxSettings, $settings, $geography);
+        $this->importSchemes = new ImportSchemes($importRegistrations, $settings, $geography, $origin = new GoodsOrigin($settings, $geography));
+        $vatNumbers = new VatNumbers($this->vies = new FakeVatRegistry($this->clock), $this->taxSettings, $settings, $geography, $origin);
         $this->pricing = new OrderPricing($quotes, $taxes, $shippingQuotes, $settings, $this->discounts, $fees, $this->currencies, $this->taxServices, $this->clock, $this->importSchemes, new SofiaCalendar(), $giftCardProducts = new GiftCardProducts($this->giftCardSettings), new ExtensionPriceChanges($extensions, $this->logger, $this->failures), $vatNumbers);
         $orderLines = new PricedOrderLines($this->stock, $this->shopForms);
         $checkoutFields = new CheckoutFields($extensions, $this->logger, $this->failures, $this->shopForms, $this->fieldAnswers, $this->closedFailures);
@@ -802,7 +803,7 @@ final class TestShop
         $this->payNow = new PayNow($this->orders, $this->orderPayments, $paymentOptions, $payments, $links, $fees, $this->currencies, $this->pricing, $settings, new CallerKeys($this->signatures), $this->shopperLocks, $checkoutFields);
         $this->invoiceRecords = new InMemoryInvoices($this->transactions);
         $this->invoiceSettings = new MemoryInvoiceSettings();
-        $this->invoices = new Invoices($this->invoiceRecords, $this->invoiceSettings, $this->orders, new FakeInvoiceLinks(), new SofiaCalendar(), $this->clock, $this->invoiceKeys = new InvoiceKeys($this->signatures, $this->clock), $this->events, $settings);
+        $this->invoices = new Invoices($this->invoiceRecords, $this->invoiceSettings, $this->orders, new FakeInvoiceLinks(), new SofiaCalendar(), $this->clock, $this->invoiceKeys = new InvoiceKeys($this->signatures, $this->clock), $this->events, $settings, $origin);
 
         $this->mail = new SentMail();
         $this->mail->transactions = $this->transactions;

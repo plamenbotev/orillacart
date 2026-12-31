@@ -13,7 +13,6 @@ use OrillaCart\Tax\Application\Dto\ImportDecision;
 use OrillaCart\Tax\Application\Dto\ImportSchemesView;
 use OrillaCart\Tax\Application\Dto\SaveImportSchemes;
 use OrillaCart\Tax\Application\Dto\TaxAddress;
-use OrillaCart\Tax\Domain\CustomsBorder;
 use OrillaCart\Tax\Domain\ImportRegistration;
 use OrillaCart\Tax\Domain\ImportRegistrationsRepository;
 use OrillaCart\Tax\Domain\ImportScheme;
@@ -21,7 +20,7 @@ use OrillaCart\Tax\Domain\NorthernIreland;
 
 /**
  * Low-value goods shipped into a country with an import scheme (the EU's IOSS, the UK, Norway, Australia, New
- * Zealand), from a shop outside it: under a scheme the shop sells under, its goods are taxed at the destination at
+ * Zealand), from outside it (GoodsOrigin): under a scheme the shop sells under, its goods are taxed at the destination at
  * checkout when the shop is registered and they are worth no more than the limit; otherwise they go untaxed, as
  * exports, and the customer pays the tax and duties at the border. Schemes the shop does not list change nothing.
  */
@@ -31,6 +30,7 @@ final readonly class ImportSchemes
         private ImportRegistrationsRepository $registrations,
         private SettingsService $shop,
         private GeographyService $geography,
+        private GoodsOrigin $origin,
     ) {}
 
     public function current(): ImportSchemesView
@@ -67,12 +67,7 @@ final readonly class ImportSchemes
      */
     public function crossesBorder(TaxAddress $shipping): bool
     {
-        $shop = $this->shop->current();
-        $from = $this->geography->locate($shop->shopCountry, null);
-        $to = $this->geography->locate($shipping->country, null);
-
-        return $from instanceof LocationView && $to instanceof LocationView
-            && CustomsBorder::between($from->country, $from->inEu || NorthernIreland::covers($shop->shopCountry, $shop->shopPostcode), $to->country, $to->inEu || NorthernIreland::covers($shipping->country, $shipping->postcode));
+        return $this->origin->crossesTo($shipping->country, $shipping->postcode);
     }
 
     /**
@@ -90,14 +85,14 @@ final readonly class ImportSchemes
         $to = $this->geography->locate($shipping->country, null);
         // Goods for Northern Ireland are goods for the EU: its import scheme (IOSS), not the United Kingdom's.
         $northernIreland = NorthernIreland::covers($shipping->country, $shipping->postcode);
-        $from = $this->geography->locate($this->shop->current()->shopCountry, null);
+        $from = $this->origin->country();
         $crosses = $this->crossesBorder($shipping);
         foreach ($registrations as $registration) {
             if (!$to instanceof LocationView || !$registration->scheme->covers($northernIreland ? NorthernIreland::VIES_PREFIX : $to->country, $to->inEu || $northernIreland)) {
                 continue;
             }
-            // A shop inside the scheme's countries sells there as at home.
-            if ($from instanceof LocationView && $registration->scheme->covers($from->country, $from->inEu)) {
+            // Goods that leave from inside the scheme's countries are sold there as at home.
+            if ($from !== null && $registration->scheme->covers($from, $this->origin->inEu())) {
                 return new ImportDecision(dueAtBorder: $crosses);
             }
             $limit = Money::of($registration->limit);

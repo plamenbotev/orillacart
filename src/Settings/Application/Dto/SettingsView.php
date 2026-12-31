@@ -63,6 +63,8 @@ final readonly class SettingsView
         public string $guestsAtUnpaidLimit = 'confirm_email',
         /** A product sent to customers is not published until it names its maker, and who answers for it in the EU (design 96). */
         public bool $refuseWithoutMaker = false,
+        /** The country the goods leave from, where that is not the shop's own; null for the shop's (PLAN 1538). */
+        public ?string $goodsFrom = null,
     ) {}
 
     /**
@@ -108,6 +110,7 @@ final readonly class SettingsView
             $settings->unpaidOrdersEach,
             $settings->guestsAtUnpaidLimit->value,
             $settings->refuseWithoutMaker,
+            $settings->goodsFrom,
         );
     }
 

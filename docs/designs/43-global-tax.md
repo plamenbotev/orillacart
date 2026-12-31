@@ -74,6 +74,12 @@ Whether import VAT and duties may be due is a question of its own, asked with or
 one. The order keeps the answer (`import_charges`), so its receipt, email and invoice say it whatever the settings
 become. The readiness check names countries whose tax the shop charges on such goods with no scheme listed.
 
+Where the goods leave from is the shop's country, or the one **Goods are sent from** names (`GoodsOrigin`, PLAN 1538),
+one for the whole shop: its stockrooms have no country of their own, so no order leaves from two. Goods that leave from
+outside the EU are an import in every EU country, the shop's own too: the scheme's VAT or none is charged, never the
+reverse charge, and the invoice, which keeps the country, calls them no export. Goods collected at the shop are sold at
+home. Left out: stock in two countries, which would tax one cart as two parcels.
+
 ### 123 · Tax numbers outside the EU
 Checkout's VAT number field becomes a tax number field that business customers can fill in for any country.
 The format is checked, and the checksum where the country has one: the UK's VAT, Switzerland's UID, Norway's MVA,
@@ -133,7 +139,7 @@ point, a service, so it is left to add-ons. The XML is offered through the exten
   Checking each document as it is issued is for an add-on (typical hosting has no Java), or the access point's.
 
 - **136** (second audit): the reverse charge needs the goods to leave for another EU country. Goods delivered in
-  the shop's own country are a sale at home and pay VAT, whatever VAT number the buyer gives (checkout says why);
+  the country they leave from are a sale at home and pay VAT, whatever VAT number the buyer gives (checkout says why);
   goods sent out of the EU are an export, taxed as the rates say. An order with nothing that ships goes by the
   billing country, as before.
 - **146** (second audit): an invoice or credit note keeps whom it was issued to (`InvoiceBuyer`): a changed contact

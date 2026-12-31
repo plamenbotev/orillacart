@@ -344,7 +344,7 @@ final readonly class OrderPricing
         }
         // The order's own decision while its goods are the same: its kept prices are what the customer paid, not
         // what the goods were worth when it was made.
-        $import = $goodsReverse ? new ImportDecision() : $request->import ?? $this->importDecision($request, $quoted, $taxAt, $currency, $inclusive);
+        $import = $goodsReverse || $handedOver !== null ? new ImportDecision() : $request->import ?? $this->importDecision($request, $quoted, $taxAt, $currency, $inclusive);
         foreach ($items as $index => $line) {
             $quote = $quoted[$index];
             // Goods shipped under an import scheme: taxed at the destination when the shop charges it, otherwise not.

@@ -89,6 +89,7 @@ describe( 'SettingsScreen', () => {
 				catalog_only: false,
 				hide_prices: false,
 				refuse_without_maker: false,
+				goods_from: null,
 				show_lowest_price: false,
 				sell_to: [ 'BG' ],
 				history_days: 365,
@@ -209,6 +210,10 @@ describe( 'SettingsScreen', () => {
 		// The states load once the country is chosen.
 		await screen.findByRole( 'option', { name: 'New York' } );
 		await user.selectOptions( screen.getByLabelText( 'Shop state' ), 'NY' );
+		await user.selectOptions(
+			screen.getByLabelText( 'Goods are sent from' ),
+			'BG'
+		);
 		await user.click(
 			screen.getByRole( 'button', { name: 'Save settings' } )
 		);
@@ -219,6 +224,7 @@ describe( 'SettingsScreen', () => {
 				data: expect.objectContaining( {
 					shop_country: 'US',
 					shop_state: 'NY',
+					goods_from: 'BG',
 				} ),
 			} )
 		);

@@ -29,12 +29,14 @@ another.
 | **Low stock at** | When this stockroom's stock counts as low. Empty: the shop's setting. |
 | **Active** | Whether its stock is sold |
 
-Two rules, both stated on the screen:
+Three rules, all stated on the screen:
 
 - **Orders take stock from the active stockroom that delivers fastest first.** So the delivery time is not
   decoration: it decides which shelf a sale empties.
 - **Stock in an inactive stockroom is not sold.** Switch a stockroom off while you count it, or when a
   supplier is closed, and its pieces leave the storefront without anything being deleted.
+- **All stockrooms are in one country**, the one under **Settings › General › Goods are sent from** (Chapter 14): the
+  tax of an order depends on it.
 
 ## The stock sheet
 

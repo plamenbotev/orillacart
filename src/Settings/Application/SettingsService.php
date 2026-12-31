@@ -48,6 +48,9 @@ final readonly class SettingsService
         if ($command->shopCountry !== null) {
             $this->geography->require($command->shopCountry, $command->shopState);
         }
+        if ($command->goodsFrom !== null) {
+            $this->geography->require($command->goodsFrom, null);
+        }
         if ($command->sellTo === []) {
             // An empty list names no country: everywhere is the field left out (PLAN 1141).
             throw new RuleViolation('Name at least one country to sell to, or leave the countries out to sell everywhere.', 'orillacart_invalid_sell_to');
@@ -82,6 +85,7 @@ final readonly class SettingsService
             $command->unpaidOrdersEach,
             GuestsAtUnpaidLimit::from($command->guestsAtUnpaidLimit),
             $command->refuseWithoutMaker,
+            $command->goodsFrom,
         );
 
         // The settings and what changing them sets off (the catalog's and the carriers' measures converted to a new

@@ -69,6 +69,15 @@ final class TaxReadinessTest extends TestCase
         self::assertSame(['CA'], $shop->importSchemes->taxedTwice(['US', 'DE', 'CA']));
     }
 
+    /** PLAN 1538: sent straight from abroad, goods are imported in the shop's own country too. */
+    public function testGoodsSentFromAbroadAreTaxedTwiceAtHomeToo(): void
+    {
+        $shop = new TestShop();
+        $shop->settings->save(new StoreSettings(new Currency('EUR'), 2, WeightUnit::Kilogram, DimensionUnit::Centimetre, 'BG', goodsFrom: 'JP'));
+
+        self::assertSame(['BG', 'DE'], $shop->importSchemes->taxedTwice(['BG', 'DE', 'JP']));
+    }
+
     /** @return iterable<string, array{0: string, 1: list<string>, 2: TaxBasis, 3: list<string>, 4: list<string>, 5?: string}> */
     public static function shops(): iterable
     {

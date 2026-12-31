@@ -177,8 +177,9 @@
                 {{ __('Total tax') }}: {{ (credit ? '−' : '') ~ converted.total|money(converted.currency, converted.decimals) }}
             </p>
         {% endif %}
-        {# An invoice says why it has no VAT; a shop without a VAT number charges none anywhere, so this is not its reason. #}
-        {% if order.import_charges and seller.vat_number and order.tax == 0 %}<p>{{ __('VAT-exempt export: import VAT and duties, where due, are paid by the customer on delivery.') }}</p>
+        {# An invoice says why it has no VAT; a shop without a VAT number charges none anywhere, so this is not its reason. Goods sent straight from abroad never left the shop's country: no export of its. #}
+        {% if order.import_charges and seller.goods_from|default('') %}<p>{{ __('Import VAT and duties, where due, are paid by the customer on delivery.') }}</p>
+        {%- elseif order.import_charges and seller.vat_number and order.tax == 0 %}<p>{{ __('VAT-exempt export: import VAT and duties, where due, are paid by the customer on delivery.') }}</p>
         {%- elseif order.import_charges %}<p>{{ __('Shipped as an export: import VAT and duties, where due, are paid by the customer on delivery.') }}</p>{% endif %}
         {% if order.import_scheme == 'ioss' and order.import_number and not credit %}<p>{{ __('Import VAT was collected with this order under the EU Import One-Stop-Shop (IOSS): none is due on delivery.') }}</p>{% endif %}
         {% if order.reverse_charge %}<p><strong>{{ __('Reverse charge: VAT to be accounted for by the customer (Article 196 of Directive 2006/112/EC).') }}</strong></p>{% endif %}
