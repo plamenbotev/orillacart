@@ -91,6 +91,17 @@ final readonly class SaveProduct
         /** Why the EU's product safety rules do not cover it, such as "food"; null when they do. */
         #[Assert\Choice(callback: [SafetyExemption::class, 'values'])]
         public ?string $safetyExemption = null,
+        /** Its customs (HS) code, for parcels that cross a customs border: 6 to 10 digits, as text. */
+        #[Assert\Regex(ProductDetails::CUSTOMS_CODE, message: ProductDetails::CUSTOMS_CODE_MESSAGE)]
+        public ?string $customsCode = null,
+        /** The country it was made in, as two letters; not the one it is sent from. */
+        #[Assert\Regex(ProductDetails::COUNTRY, message: ProductDetails::COUNTRY_MESSAGE)]
+        public ?string $originCountry = null,
+        /** What it is, for customs, in English: "USB-C wall charger, 65 W". */
+        #[Assert\Length(min: 1, max: ProductDetails::CUSTOMS_DESCRIPTION_MOST)]
+        public ?string $customsDescription = null,
+        /** No barcode exists for it, which customs is told; an empty barcode alone says only that none was typed in. */
+        public bool $noBarcode = false,
         /**
          * The product's updated_at as it was loaded, null for one never saved: a product saved since is refused (409
          * orillacart_product_changed) rather than overwritten. The assistant may leave it out to save over whatever
@@ -104,7 +115,7 @@ final readonly class SaveProduct
      * The command that saves the product as it is, but for the changes, by argument name: what an import row
      * changes of it.
      *
-     * @param array{price?: string, type?: string, sale?: ?SaveSale, sku?: ?string, taxable?: bool, stockMode?: string, purchasable?: bool, featured?: bool, weight?: ?string, length?: ?string, width?: ?string, height?: ?string, backorders?: string, backorderLimit?: ?int, lowStockThreshold?: ?int, taxCode?: ?string, makerId?: ?int, responsibleId?: ?int, safetyExemption?: ?string, taxGroupId?: ?int, shippingClassId?: ?int, priceVisibility?: string, downloadLimit?: ?int, downloadExpiryDays?: ?int, attributes?: list<SaveAttribute>, setIds?: list<int>} $changes
+     * @param array{price?: string, type?: string, sale?: ?SaveSale, sku?: ?string, taxable?: bool, stockMode?: string, purchasable?: bool, featured?: bool, weight?: ?string, length?: ?string, width?: ?string, height?: ?string, backorders?: string, backorderLimit?: ?int, lowStockThreshold?: ?int, taxCode?: ?string, makerId?: ?int, responsibleId?: ?int, safetyExemption?: ?string, customsCode?: ?string, originCountry?: ?string, customsDescription?: ?string, noBarcode?: bool, taxGroupId?: ?int, shippingClassId?: ?int, priceVisibility?: string, downloadLimit?: ?int, downloadExpiryDays?: ?int, attributes?: list<SaveAttribute>, setIds?: list<int>} $changes
      */
     public static function unchanged(ProductView $view, array $changes = []): self
     {
@@ -141,6 +152,10 @@ final readonly class SaveProduct
             'makerId' => $view->makerId,
             'responsibleId' => $view->responsibleId,
             'safetyExemption' => $view->safetyExemption,
+            'customsCode' => $view->customsCode,
+            'originCountry' => $view->originCountry,
+            'customsDescription' => $view->customsDescription,
+            'noBarcode' => $view->noBarcode,
         ];
 
         return new self(...array_merge($arguments, $changes));

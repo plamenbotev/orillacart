@@ -409,6 +409,7 @@ final readonly class ShopCatalog
             $onBackorder,
             $regular === null ? null : ($lowest["variation:{$variation->id()}"] ?? null),
             $sellable && $available === 0,
+            barcode: $variation->barcode(),
         );
     }
 

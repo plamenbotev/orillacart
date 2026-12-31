@@ -16,6 +16,9 @@ first row names the columns.
 - **Makers are named, never made.** The columns **Maker** and **Responsible person in the EU** take a name from
   **Products › Makers** (Chapter 3); a name that is not there refuses the row. **Safety warnings** is plain text, and
   **Safety files** takes addresses of PDF files in the media library.
+- **Customs code**, **Made in** (a country's two letters), **Customs description** and **Has no barcode** are the
+  product's (Chapter 3). **Barcode** and **Part number** on a variation's row are the variation's. A spreadsheet may drop
+  the zero a code starts with: format that column as text.
 - **A row changes only the columns the file has.** A file with `sku` and `price` changes prices and nothing
   else. This is what makes a file safe: leave out what you do not mean to touch.
 - **An empty cell clears the value**, where the value may be empty. An empty `sale_price` ends the sale.

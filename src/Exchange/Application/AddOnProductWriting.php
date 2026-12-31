@@ -158,13 +158,15 @@ final readonly class AddOnProductWriting implements WritesProducts
     private function row(ProductDraft $draft): array
     {
         $row = [];
-        foreach (['name' => $draft->name, 'price' => $draft->price, 'type' => $draft->type, 'sku' => $draft->sku, 'sale_price' => $draft->salePrice, 'description' => $draft->description, 'short_description' => $draft->shortDescription, 'stock_mode' => $draft->stockMode, 'weight' => $draft->weight, 'safety_exemption' => $draft->safetyExemption, 'safety_warnings' => $draft->safetyWarnings] as $column => $value) {
+        foreach (['name' => $draft->name, 'price' => $draft->price, 'type' => $draft->type, 'sku' => $draft->sku, 'sale_price' => $draft->salePrice, 'description' => $draft->description, 'short_description' => $draft->shortDescription, 'stock_mode' => $draft->stockMode, 'weight' => $draft->weight, 'safety_exemption' => $draft->safetyExemption, 'safety_warnings' => $draft->safetyWarnings, 'gtin' => $draft->barcode, 'mpn' => $draft->partNumber, 'customs_code' => $draft->customsCode, 'origin_country' => $draft->originCountry, 'customs_description' => $draft->customsDescription] as $column => $value) {
             if ($value !== null) {
                 $row[$column] = $value;
             }
         }
-        if ($draft->featured !== null) {
-            $row['featured'] = $draft->featured ? 'yes' : 'no';
+        foreach (['featured' => $draft->featured, 'no_barcode' => $draft->noBarcode] as $column => $value) {
+            if ($value !== null) {
+                $row[$column] = $value ? 'yes' : 'no';
+            }
         }
         // Written as the export writes them (TermNames): a "|" in a tag is part of its name, and a path is read
         // and written anew, so one with a "|" names one category.
@@ -182,7 +184,7 @@ final readonly class AddOnProductWriting implements WritesProducts
     private function variationCells(VariationDraft $draft, bool $withPrice): array
     {
         $cells = [];
-        foreach (['price' => $withPrice ? $draft->price : null, 'sku' => $withPrice ? $draft->sku : null, 'sale_price' => $draft->salePrice] as $column => $value) {
+        foreach (['price' => $withPrice ? $draft->price : null, 'sku' => $withPrice ? $draft->sku : null, 'sale_price' => $draft->salePrice, 'gtin' => $draft->barcode, 'mpn' => $draft->partNumber] as $column => $value) {
             if ($value !== null) {
                 $cells[$column] = $value;
             }

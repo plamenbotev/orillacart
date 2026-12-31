@@ -12,6 +12,8 @@ namespace OrillaCart\Catalog\Application\Dto;
  * @param string|null $sale  set (to the amount), percent_off (the price less it), or remove
  * @param int|null    $makerId         who made them; 0 for the maker of each one's brand or category
  * @param string|null $safetyExemption why the EU's product safety rules do not cover them (SafetyExemption); "" when they do
+ * @param string|null $customsCode     their customs (HS) code; "" for none
+ * @param string|null $originCountry   the country they were made in, as two letters; "" for none
  * @param string|null $stock set (the stockroom's level to the number) or add (it, below zero to take)
  */
 final readonly class BulkEdit
@@ -30,5 +32,7 @@ final readonly class BulkEdit
         public int $stockBy = 0,
         public ?int $makerId = null,
         public ?string $safetyExemption = null,
+        public ?string $customsCode = null,
+        public ?string $originCountry = null,
     ) {}
 }

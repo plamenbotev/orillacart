@@ -39,5 +39,10 @@ final readonly class ProductSummary
         public array $brandIds = [],
         /** Its maker, warnings and instructions (API 73; null before). */
         public ?SafetySummary $safety = null,
+        /** Its own barcode and the maker's part number, null where it has none; its variations have theirs (API 74). */
+        public ?string $barcode = null,
+        public ?string $partNumber = null,
+        /** What customs is told of it (API 74; null before). */
+        public ?CustomsSummary $customs = null,
     ) {}
 }

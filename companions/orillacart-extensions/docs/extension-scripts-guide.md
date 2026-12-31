@@ -624,7 +624,7 @@ shipping_method "post" {
 | `quote(shipment, settings)`          | `shipment`: country, state, postcode, items[{quantity, weight, length, width, height, name}], subtotal, currency, weight_unit, dimension_unit, weight (the total). Weights and sizes are decimal text (`"3.5"`, null when a product has none): `num()` makes a number of one | a list of `shipping.rate(code, name, price, delivery_days?, to_pickup_point?)`; `[]` when the method does not serve the destination |
 | `is_ready(settings)`                 | the settings                                                                                                                                                                                                      | whether the method may be offered; without it, filled required settings suffice                                                     |
 | `pickup_points(query, settings)`     | `query`: service, country, postcode, city                                                                                                                                                                         | a list of `shipping.pickup_point(id, name, address, hours?)`                                                                        |
-| `create_shipment(request, settings)` | `request`: reference, service (the rate's code), recipient_name, phone, email, street, city, postcode, country, state, pickup_point_id, contents (a shipment as above), cash_on_delivery, declared_value, parcels | `shipping.booked(number, tracking_url?, parcels?)`                                                                                  |
+| `create_shipment(request, settings)` | `request`: reference, service (the rate's code), recipient_name, phone, email, street, city, postcode, country, state, pickup_point_id, contents (a shipment as above), cash_on_delivery, declared_value, parcels, customs (below) | `shipping.booked(number, tracking_url?, parcels?)`                                                                                  |
 | `label(number, settings)`            | the booked number                                                                                                                                                                                                 | `shipping.label(content, mime_type?)`, the file's bytes                                                                             |
 | `cancel_shipment(number, settings)`  | the booked number                                                                                                                                                                                                 | anything; a failure says why not                                                                                                    |
 | `track(number, settings)`            | the booked number                                                                                                                                                                                                 | `shipping.tracking(status, description?)`, status `booked`, `on_the_way`, `delivered` or `returned`                                 |
@@ -637,6 +637,23 @@ booked it, so the shop keeps the shipment as unanswered, its items held, until s
 cancelled it or used its booking. A label that is a PDF, PNG, GIF or JPEG opens to print; any other type
 (ZPL, HTML, SVG) is downloaded as a file. The tracking link customers follow is of the shop's site, or of a host under
 `needs.http` or `needs.embed`: any other is left out, with a line in the run's log, and the shipment stands. A plain method has `quote` alone.
+
+**Customs.** `request.customs` is null for a parcel that crosses no customs border. Otherwise it is `{ import_scheme,
+import_number, currency, weight_unit, goods }`: the scheme the order was sold under (`"ioss"`) with the shop's number
+there, or null for either, and the goods line by line, a bundle as the products in it: `{ product_id, variation_id,
+name, quantity, description, customs_code, origin_country, unit_value, value, unit_weight, seller_number, part_number,
+barcode, no_barcode }`. The values are money before tax; what the shop did not fill in is null. The scheme's number
+belongs to the courier alone: do not log it or keep it.
+
+```
+fn customs_lines(customs) {
+  if customs == null { return [] }
+  return customs.goods|map(fn(one) {
+    if one.customs_code == null { fail refused(__("Fill in the customs code of this product first: ") ~ one.name) }
+    return { hs: one.customs_code|slice(0, 6), text: one.description, pieces: one.quantity, value: one.value, sku: one.seller_number }
+  })
+}
+```
 
 ### Rules, fees and adjusters
 
@@ -2102,15 +2119,18 @@ subtotal, shipping, tax, total, currency }` for it, nothing placed, so a script 
 categories: ["Lighting > Desk lamps"], tags, stock, stockrooms: { "2": 5 }, stock_mode (`tracked`,
 `always_available` or `unavailable`), weight, featured,
 attributes: [{ name: "Colour", options: ["Red", "Blue"], required: true }], attribute_set_ids, maker_id,
-responsible_id, safety_exemption, safety_warnings })` makes the product
+responsible_id, safety_exemption, safety_warnings, barcode, part_number, no_barcode, customs_code, origin_country,
+customs_description })` makes the product
 as one row of an import would: every value checked as a cell is, a refused call changing nothing, categories made
 with their parents where missing, `stock` the level in the shop's first stockroom. It is a draft, seen by nobody but
 the shop, until `shop.products.publish(id)`, which needs `products: publish` of its own, as do `unpublish` and
 `trash`. `maker_id` is one of `shop.makers.list()`, 0 for its brand's or
-category's; `safety_warnings` is the plain text its page shows; both come back in the product's `safety`. A `price` or a `sale_price` is in the shop's currency: money in another (`money("5", "USD")` in a shop
+category's; `safety_warnings` is the plain text its page shows; both come back in the product's `safety`.
+`customs_code` (6 to 10 digits, as text), `origin_country` (two letters) and `customs_description` (in English) are what
+customs asks, and `no_barcode: true` says that none exists; they come back in its `customs`. A `price` or a `sale_price` is in the shop's currency: money in another (`money("5", "USD")` in a shop
 of euros) is an error. `change(id, { … })` changes what the map gives; `attributes` replace the product's own and keep the ids
 of those named alike, so variations and orders naming their options stay right. `add_variation(id, { options:
-{ Colour: "Blue" }, price, sku, sale_price, stock })` adds one of the options the product offers.
+{ Colour: "Blue" }, price, sku, sale_price, stock, barcode, part_number })` adds one of the options the product offers.
 `shop.attributes.save_set({ id, name, attributes, active })` makes a set (no id) or replaces one's attributes the
 same way, and `shop.categories.ensure("A > B")` answers a category's id, made where missing (a name's own `>`,
 `|` or backslash is written `\>`, `\|` or `\\` in a path). Descriptions take the

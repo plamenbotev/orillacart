@@ -39,6 +39,7 @@ test.describe( 'The product’s edit screen', () => {
 			'Price and tax',
 			'Weight and size',
 			'Safety',
+			'Customs',
 			'Stock',
 			'Attributes',
 			'Downloads',

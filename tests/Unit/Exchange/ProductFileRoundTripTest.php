@@ -61,7 +61,7 @@ final class ProductFileRoundTripTest extends TestCase
         $shop->jobs->with(new ImportProducts($imports, $shop->clock));
 
         $shop->content->add(10, "=Tables & Chairs' \"best\"");
-        $shop->products->save(10, new SaveProduct('1299', sku: 'T|1', weight: '2.5', taxGroupId: $books = $shop->taxGroups->create(new SaveTaxGroup('Books & maps'))->id, shippingClassId: $bulky = $shop->shippingClasses->create(new SaveShippingClass('Bulky'))->id, priceVisibility: 'hidden', makerId: $acme = $shop->makers->create(new SaveMaker('Acme | Co', '1 Road', 'CN', 'a@example.com'))->id, responsibleId: $acmeEu = $shop->makers->create(new SaveMaker('Acme EU', '1 Weg', 'DE', 'eu@example.com'))->id, safetyExemption: 'antique'));
+        $shop->products->save(10, new SaveProduct('1299', sku: 'T|1', weight: '2.5', taxGroupId: $books = $shop->taxGroups->create(new SaveTaxGroup('Books & maps'))->id, shippingClassId: $bulky = $shop->shippingClasses->create(new SaveShippingClass('Bulky'))->id, priceVisibility: 'hidden', makerId: $acme = $shop->makers->create(new SaveMaker('Acme | Co', '1 Road', 'CN', 'a@example.com'))->id, responsibleId: $acmeEu = $shop->makers->create(new SaveMaker('Acme EU', '1 Weg', 'DE', 'eu@example.com'))->id, safetyExemption: 'antique', customsCode: '0409001000', originCountry: 'BG', customsDescription: 'Oak table, not folding', noBarcode: true));
         $posts->posts[10] = new ProductPost(
             'private',
             '<p>Oak & ash</p>',
@@ -75,7 +75,7 @@ final class ProductFileRoundTripTest extends TestCase
             ['https://shop.test/files/manual.pdf', 'https://shop.test/files/a|b.pdf'],
         );
         $wanted = $posts->posts[10];
-        $export->choose(new ChooseColumns(['id', 'name', 'status', 'sku', 'price', 'weight', 'categories', 'brands', 'tags', 'description', 'tax_group', 'shipping_class', 'price_visibility', 'download_limit', 'download_expiry_days', 'gtin', 'mpn', 'maker', 'responsible', 'safety_exemption', 'safety_warnings', 'safety_files']));
+        $export->choose(new ChooseColumns(['id', 'name', 'status', 'sku', 'price', 'weight', 'categories', 'brands', 'tags', 'description', 'tax_group', 'shipping_class', 'price_visibility', 'download_limit', 'download_expiry_days', 'gtin', 'mpn', 'no_barcode', 'customs_code', 'origin_country', 'customs_description', 'maker', 'responsible', 'safety_exemption', 'safety_warnings', 'safety_files']));
 
         $stream = fopen('php://memory', 'w+b');
         self::assertIsResource($stream);
@@ -94,6 +94,7 @@ final class ProductFileRoundTripTest extends TestCase
         self::assertSame(["=Tables & Chairs' \"best\"", '1299', 'T|1', '2.5'], [$product->name, $product->price, $product->sku, $product->weight]);
         self::assertSame([$books, $bulky, 'hidden', null, null], [$product->taxGroupId, $product->shippingClassId, $product->priceVisibility, $product->downloadLimit, $product->downloadExpiryDays]);
         self::assertSame([$acme, $acmeEu, 'antique'], [$product->makerId, $product->responsibleId, $product->safetyExemption]);
+        self::assertSame(['0409001000', 'BG', 'Oak table, not folding', true], [$product->customsCode, $product->originCountry, $product->customsDescription, $product->noBarcode]);
     }
 
     /** Whatever is added to a product is in its file, or is left out here with why. */

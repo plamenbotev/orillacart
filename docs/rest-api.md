@@ -2319,6 +2319,10 @@ Saves a product's shop details all at once: price, sale, tax, stock, shipping, i
   - `maker_id` (int|null): more than 0
   - `responsible_id` (int|null): more than 0
   - `safety_exemption` (string|null): one of medicine, food, feed, living, animal_by_product, plant_protection, aircraft, antique
+  - `customs_code` (string|null): matches `/^\d{6,10}\z/`
+  - `origin_country` (string|null): matches `/^[A-Z]{2}\z/`
+  - `customs_description` (string|null): 1 to 100 characters
+  - `no_barcode` (bool): default false
   - `updated_at` (string|null): stays when left out
 
 ### `POST /products/{id}/bundle-quote`
@@ -2391,6 +2395,8 @@ Adds a variation to a product, one option of each attribute it differs in, with 
   - `backorders` (string|null): one of no, yes, notify
   - `backorder_limit` (int|null): more than 0
   - `low_stock_threshold` (int|null): 0 or more
+  - `barcode` (string|null): matches `/^([0-9]{8}|[0-9]{12,14})?$/D`
+  - `part_number` (string|null): 1 to 70 characters
 
 ### `PUT /products/{id}/variations/{variation}`
 
@@ -2410,6 +2416,8 @@ Changes a product's variation: its options, price, sale, stock and measures.
   - `backorders` (string|null): one of no, yes, notify
   - `backorder_limit` (int|null): more than 0
   - `low_stock_threshold` (int|null): 0 or more
+  - `barcode` (string|null): matches `/^([0-9]{8}|[0-9]{12,14})?$/D`
+  - `part_number` (string|null): 1 to 70 characters
 
 ### `DELETE /products/{id}/variations/{variation}`
 

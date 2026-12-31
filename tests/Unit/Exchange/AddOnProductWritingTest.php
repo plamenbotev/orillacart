@@ -16,6 +16,7 @@ use OrillaCart\Exchange\Application\NamedGroups;
 use OrillaCart\Exchange\Application\ProductColumns;
 use OrillaCart\Exchange\Application\ProductRows;
 use OrillaCart\Extension\Catalog\AttributeDraft;
+use OrillaCart\Extension\Catalog\CustomsSummary;
 use OrillaCart\Extension\Catalog\MakerDraft;
 use OrillaCart\Extension\Catalog\ProductDraft;
 use OrillaCart\Extension\Catalog\SafetySummary;
@@ -105,5 +106,17 @@ final class AddOnProductWritingTest extends TestCase
                 self::assertNotSame('', $e->getMessage());
             }
         }
+    }
+
+    public function testAnAddOnSaysWhatCustomsIsTold(): void
+    {
+        $change = new ProductDraft(barcode: '4006381333931', partNumber: 'CH-65', noBarcode: false, customsCode: '850440', originCountry: 'us', customsDescription: 'USB-C charger');
+        self::assertEquals(new CustomsSummary('850440', 'US', 'USB-C charger', false), $this->writing->change(10, $change)->customs);
+        self::assertSame(['4006381333931', 'CH-65'], [$this->posts->posts[10]->barcode, $this->posts->posts[10]->partNumber]);
+        self::assertEquals(new CustomsSummary(null, 'US', 'USB-C charger', true), $this->writing->change(10, new ProductDraft(noBarcode: true, customsCode: ''))->customs);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('4006381333932');
+        $this->writing->change(10, new ProductDraft(barcode: '4006381333932'));
     }
 }

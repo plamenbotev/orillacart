@@ -26,6 +26,15 @@ interface ProductContent
     public function idsNamed(string $words, int $limit, bool $publishedOnly = false): array;
 
     /**
+     * The products' own barcodes and part numbers, "" for none; a product with neither may be left out.
+     *
+     * @param list<int> $productIds
+     *
+     * @return array<int, array{barcode: string, partNumber: string}> by product id
+     */
+    public function identifiers(array $productIds): array;
+
+    /**
      * The product's category and brand ids, each with every term above it, so a rule about a category holds
      * for its subcategories.
      *

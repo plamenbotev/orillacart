@@ -92,6 +92,10 @@ export interface Variation {
 	length: string | null;
 	width: string | null;
 	height: string | null;
+	/** Its own barcode; the product's is not its. */
+	barcode: string | null;
+	/** The maker's number for it; null for the product's. */
+	part_number: string | null;
 }
 
 export type VariationInput = Omit< Variation, 'id' | 'label' >;
@@ -133,6 +137,14 @@ export interface Product {
 	responsible_id: number | null;
 	/** Why the EU's product safety rules do not cover it; null when they do. */
 	safety_exemption: string | null;
+	/** Its customs (HS) code, 6 to 10 digits; null for none. */
+	customs_code: string | null;
+	/** The country it was made in, as two letters. */
+	origin_country: string | null;
+	/** What it is, for customs, in English. */
+	customs_description: string | null;
+	/** The shop says that no barcode exists for it. */
+	no_barcode: boolean;
 	set_ids: number[];
 	/** The product's own attributes. */
 	attributes: Attribute[];
@@ -266,6 +278,10 @@ export function toProductInput( product: Product ): ProductInput {
 		maker_id: product.maker_id,
 		responsible_id: product.responsible_id,
 		safety_exemption: product.safety_exemption,
+		customs_code: product.customs_code,
+		origin_country: product.origin_country,
+		customs_description: product.customs_description,
+		no_barcode: product.no_barcode,
 		set_ids: product.set_ids,
 		attributes: product.attributes.map( toAttributeInput ),
 		download_limit: product.download_limit,

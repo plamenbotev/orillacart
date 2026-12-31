@@ -33,6 +33,7 @@ use OrillaCart\Catalog\Application\PriceHistory;
 use OrillaCart\Catalog\Application\PriceResolver;
 use OrillaCart\Catalog\Application\PriceRules;
 use OrillaCart\Catalog\Application\ProductAttributePackages;
+use OrillaCart\Catalog\Application\ProductCustoms;
 use OrillaCart\Catalog\Application\ProductFinder;
 use OrillaCart\Catalog\Application\ProductQuotes;
 use OrillaCart\Catalog\Application\ProductSafety;
@@ -234,6 +235,7 @@ use OrillaCart\Shipping\Application\CarrierPackages;
 use OrillaCart\Shipping\Application\CarrierService;
 use OrillaCart\Shipping\Application\CarrierTranslations;
 use OrillaCart\Shipping\Application\Consignments;
+use OrillaCart\Shipping\Application\CustomsContents;
 use OrillaCart\Shipping\Application\DeliveryDays;
 use OrillaCart\Shipping\Application\RateTranslations;
 use OrillaCart\Shipping\Application\ShipmentNumbers;
@@ -441,6 +443,7 @@ final class TestShop
     public readonly InMemoryMakerRepository $makerRecords;
     public readonly Makers $makers;
     public readonly ProductSafety $productSafety;
+    public readonly ProductCustoms $productCustoms;
     public readonly InMemorySafetyPosts $safetyPosts;
     public readonly ProductQuotes $quotes;
     public readonly CustomerGroups $customerGroups;
@@ -630,7 +633,7 @@ final class TestShop
         $setRecords->transactions = $this->transactions;
         $setRecords->products = $productRecords;
         $productRecords->sets = $setRecords;
-        $this->products = new ProductService($productRecords, $setRecords, $this->content, $this->taxGroups, $this->shippingClasses, $this->events, $this->productTranslations, $this->attributeTexts = new AttributeTexts($this->contentTranslations), $this->transactions, $this->translationPackages, $this->clock, $this->makers = new Makers($this->makerRecords = new InMemoryMakerRepository($this->transactions), $productRecords, $geography, $this->transactions));
+        $this->products = new ProductService($productRecords, $setRecords, $this->content, $this->taxGroups, $this->shippingClasses, $this->events, $this->productTranslations, $this->attributeTexts = new AttributeTexts($this->contentTranslations), $this->transactions, $this->translationPackages, $this->clock, $this->makers = new Makers($this->makerRecords = new InMemoryMakerRepository($this->transactions), $productRecords, $geography, $this->transactions), $geography);
         $this->productSafety = new ProductSafety($productRecords, $this->makerRecords, $this->content, $this->makers, $this->safetyPosts = new InMemorySafetyPosts($this->content), $this->productTranslations);
         $this->packageSources->append(new ProductAttributePackages($productRecords, $this->content));
         $this->events->addListener(SettingsChanged::class, new ConvertProductMeasures($this->products)(...));
@@ -649,7 +652,7 @@ final class TestShop
         $this->priceHistory = new PriceHistory($this->pricePoints = new InMemoryPriceHistory($this->transactions), $this->clock, $this->transactions);
         $this->catalog = new ShopCatalog($productRecords, $this->content, $this->stock, $this->clock, $settings, $prices, $quotes, $this->priceHistory, $this->productTranslations, $this->attributeNames);
         $this->events->addListener(ProductChanged::class, new RecordPriceChanges($this->catalog, $this->priceHistory)(...));
-        $this->productFinder = new ProductFinder($productRecords, $this->stock, new LowStock($productRecords, new StockItemNames($productRecords, $this->content), $this->stock, $this->stockrooms, $settings), $settings, $extensions, new FoundIds($this->logger), $this->clock, $this->productSafety);
+        $this->productFinder = new ProductFinder($productRecords, $this->stock, new LowStock($productRecords, new StockItemNames($productRecords, $this->content), $this->stock, $this->stockrooms, $settings), $settings, $extensions, new FoundIds($this->logger), $this->clock, $this->productSafety, $this->productCustoms = new ProductCustoms($productRecords, $this->content, $this->safetyPosts, $this->productTranslations));
 
         $this->paymentMethodRecords = $methodRecords = new InMemoryPaymentMethodRepository();
         $methodRecords->transactions = $this->transactions;
@@ -837,7 +840,7 @@ final class TestShop
         $this->events->addListener(OrderDeleting::class, $withPayments->deleting(...));
         $this->events->addListener(OrderRepricing::class, $withPayments->repricing(...));
         $this->events->addListener(OrderMarkingPaid::class, $withPayments->markingPaid(...));
-        $this->consignments = new Consignments($this->consignmentRecords, $carrierRecords, $shippingMethodList, $this->orders, $quotes, $settings, $this->clock, $this->logger, $this->events, $this->paymentOptions, $this->transactions, $this->orderRecords);
+        $this->consignments = new Consignments($this->consignmentRecords, $carrierRecords, $shippingMethodList, $this->orders, $quotes, $settings, $this->clock, $this->logger, $this->events, $this->paymentOptions, $this->transactions, $this->orderRecords, new CustomsContents($this->importSchemes, $this->productCustoms, $quotes, $settings));
         $this->sentEmails = new InMemorySentEmails();
         $this->sentEmails->transactions = $this->transactions;
         $this->writer = new EmailWriter($this->emailComposer, $this->emailSettings, $this->site, $this->languages, $this->emailPreviews);

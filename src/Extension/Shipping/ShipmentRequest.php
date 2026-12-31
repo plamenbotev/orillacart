@@ -17,6 +17,7 @@ final readonly class ShipmentRequest
      * @param string|null $cashOnDelivery   the amount the courier collects, when the customer pays on delivery
      * @param string      $declaredValue    what the items are worth, for the courier's insurance
      * @param int         $parcels          how many parcels the shop packs it in
+     * @param CustomsDeclaration|null $customs what customs is told; null when it crosses no customs border (API 74)
      */
     public function __construct(
         public string $reference,
@@ -34,5 +35,6 @@ final readonly class ShipmentRequest
         public ?string $cashOnDelivery,
         public string $declaredValue,
         public int $parcels = 1,
+        public ?CustomsDeclaration $customs = null,
     ) {}
 }

@@ -92,6 +92,18 @@ class Product
     #[ORM\Column(length: 20, nullable: true, enumType: SafetyExemption::class)]
     private ?SafetyExemption $safetyExemption = null;
 
+    #[ORM\Column(length: 10, nullable: true)]
+    private ?string $customsCode = null;
+
+    #[ORM\Column(length: 2, nullable: true)]
+    private ?string $originCountry = null;
+
+    #[ORM\Column(length: ProductDetails::CUSTOMS_DESCRIPTION_MOST, nullable: true)]
+    private ?string $customsDescription = null;
+
+    #[ORM\Column(options: ['default' => false])]
+    private bool $noBarcode = false;
+
     #[ORM\Column(nullable: true)]
     private ?int $downloadLimit = null;
 
@@ -175,6 +187,10 @@ class Product
             $this->makerId,
             $this->responsibleId,
             $this->safetyExemption,
+            $this->customsCode,
+            $this->originCountry,
+            $this->customsDescription,
+            $this->noBarcode,
         );
     }
 
@@ -203,6 +219,10 @@ class Product
         $this->makerId = $details->makerId;
         $this->responsibleId = $details->responsibleId;
         $this->safetyExemption = $details->safetyExemption;
+        $this->customsCode = $details->customsCode;
+        $this->originCountry = $details->originCountry;
+        $this->customsDescription = $details->customsDescription;
+        $this->noBarcode = $details->noBarcode;
     }
 
     /**

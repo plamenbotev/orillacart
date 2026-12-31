@@ -116,7 +116,12 @@ giving a reason.
 Goods sent to EU consumers from outside are taxed on import. Registered for the **Import One-Stop-Shop
 (IOSS)**, you charge the customer's VAT at checkout on consignments up to the scheme's limit, and they pay
 no VAT at the door. Enter your number under **Settings › Tax › Import schemes for low-value goods**. Give it only to
-the carrier, for customs: the order's page shows it, and the customer's invoice leaves it out.
+the carrier, for customs: the order's page shows it, and the customer's invoice leaves it out. A courier that books
+parcels from the order is given it with the parcel.
+
+Since 1 November 2026, customs asks for each product's numbers too: yours (the SKU), the maker's, and the barcode, or that
+none exists. Fill in **Product data › Customs** and the barcodes before you send (Chapter 3), and filter the
+products list by **Missing customs details (ships)** to see what is left.
 
 ## Check it works
 

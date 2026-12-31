@@ -1,4 +1,4 @@
-version 30
+version 31
 beside cart-actions
 beside cart-coupons
 beside cart-cross-sells
@@ -552,8 +552,8 @@ options shop.customers.search = email, words, limit, page
 options shop.email.send_own = to, value, reply_to
 options shop.orders.create = email, customer_id, billing, shipping_address, items, product_id, quantity, option_ids, unit_price, shipping_option, payment, paid, note, fields, email_customer, test
 options shop.orders.search = status, text, customer_id, placed_from, placed_before, paid, test, limit, before
-options shop.products.add_variation = options, price, sku, sale_price, stock
-options shop.products.create = name, price, type, sku, sale_price, description, short_description, categories, tags, stock, stockrooms, id, stock_mode, weight, featured, attributes, options, required, attribute_set_ids, maker_id, responsible_id, safety_exemption, safety_warnings
+options shop.products.add_variation = options, price, sku, sale_price, stock, barcode, part_number
+options shop.products.create = name, price, type, sku, sale_price, description, short_description, categories, tags, stock, stockrooms, id, stock_mode, weight, featured, attributes, options, required, attribute_set_ids, maker_id, responsible_id, safety_exemption, safety_warnings, barcode, part_number, no_barcode, customs_code, origin_country, customs_description
 options shop.products.search = sku, words, category_id, limit, page
 options url.query = key
 options views.show = name, settings, query, arguments, product

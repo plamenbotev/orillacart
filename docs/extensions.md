@@ -447,6 +447,14 @@ orders shipped by the carrier's services:
   the service, the recipient and address, the pickup point, the contents as a `Shipment`, the number of
   parcels, the declared value (what the customer paid for the items in this shipment, tax included) and, for an
   unpaid cash-on-delivery order, the amount the courier collects.
+  Since version 74 its `customs` says what to declare, and is null for a parcel that crosses no customs border. The
+  `CustomsDeclaration` has the import scheme the order was sold under and the shop's number there, the currency, the
+  weight unit and the goods. Each `CustomsGoods` has the quantity, the description in English, the customs (HS) code of
+  6 to 10 digits (send as many as the declaration takes), the country it was made in, the value of one and of them all
+  before tax, the weight of one, and the numbers customs asks for: `sellerNumber`, `partNumber` and `barcode`, or
+  `noBarcode` where the shop says that none exists. A bundle is the products in it. What the shop did not fill in is
+  null: refuse with `ShipmentRefused` what the courier would refuse, naming the product. Whoever has the scheme's
+  number can send parcels in the shop's name: pass it to the courier, and do not store or log it.
   Return a `BookedShipment` with the courier's number and the tracking link, and since version 5 each parcel's
   own number when the courier gives them (`parcels`). Throw `ShipmentRefused` (since version 37) with the
   courier's reason when it answered that it will not book it: the shop manager sees it, and the items are free
@@ -723,6 +731,11 @@ Who made a product and its warnings are in `ProductSummary::$safety` (version 73
 marketplace asks for them too. `$registry->makers()` lists the companies it names by id, and adds and changes them.
 `ProductDraft` takes `makerId`, `responsibleId`, `safetyExemption` and `safetyWarnings`. Where the owner asks for a
 maker before a product is published, `publish()` refuses one without, with `\InvalidArgumentException`.
+
+What customs asks of a product (version 74) is `barcode`, `partNumber`, `noBarcode`, `customsCode`, `originCountry` and
+`customsDescription` of a `ProductDraft`, and a variation's own `barcode` and `partNumber` of a `VariationDraft`; `""`
+takes one off. A barcode whose last digit does not fit is refused. A `ProductSummary` and its variations give them back,
+the customs details as `customs`.
 
 ## Listing products for shoppers
 

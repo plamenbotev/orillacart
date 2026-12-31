@@ -296,6 +296,31 @@ abstract class ProductRepositoryContract extends TestCase
         self::assertSame(SafetyExemption::Food, $products->find($this->id(4))?->details()->safetyExemption);
     }
 
+    public function testWhatCustomsIsToldOfEveryProductSentAndItsVariations(): void
+    {
+        $products = $this->products();
+        $told = ['weight' => '1', 'customsCode' => '0409001000', 'originCountry' => 'BG', 'customsDescription' => 'Honey', 'noBarcode' => true];
+        $this->saved($this->product(0, details: $told));
+        $varied = $this->product(1);
+        $sizes = $this->set('Honey', 'Jar', ['S', 'L']);
+        $this->savedSet($sizes);
+        $varied->replaceAttributes([], [$sizes]);
+        [$small, $large] = array_map(static fn(AttributeOption $option): int => $option->id(), $sizes->ownAttributes()[0]->options());
+        $varied->addVariation($this->id(50), new VariationDetails([$small], new Pricing(Money::of('12')), weight: '0.3', barcode: '96385074', partNumber: 'P-S'));
+        $varied->addVariation($this->id(51), new VariationDetails([$large], new Pricing(Money::of('12'))));
+        $this->saved($varied);
+        $this->saved($this->product(2, details: ['type' => ProductType::Virtual]));
+        $this->saved($this->bundle(3, [0], Bundle::SUM));
+        $this->forget();
+
+        $found = array_values(array_filter($products->goodsForCustoms(), fn(array $one): bool => $this->own([$one['id']]) !== []));
+        self::assertSame([$this->id(0), $this->id(1)], array_column($found, 'id'), 'neither what is not sent nor a bundle, which is its parts');
+        self::assertSame(['0409001000', 'BG', 'Honey', true, 1.0, []], [$found[0]['code'], $found[0]['origin'], $found[0]['description'], $found[0]['noBarcode'], (float) $found[0]['weight'], $found[0]['variations']]);
+        self::assertSame([null, null, null, false, null], [$found[1]['code'], $found[1]['origin'], $found[1]['description'], $found[1]['noBarcode'], $found[1]['weight']]);
+        self::assertSame([['96385074', 'P-S', 0.3], [null, null, 0.0]], array_map(static fn(array $one): array => [$one['barcode'], $one['partNumber'], (float) $one['weight']], $found[1]['variations']));
+        self::assertSame(['0409001000', '96385074'], [$products->find($this->id(0))?->details()->customsCode, $products->find($this->id(1))?->variations()[0]->barcode()]);
+    }
+
     public function testALockedReadNeedsATransaction(): void
     {
         $products = $this->products();
@@ -487,7 +512,7 @@ abstract class ProductRepositoryContract extends TestCase
     }
 
     /**
-     * @param array{taxGroupId?: int, shippingClassId?: int, type?: ProductType, price?: string, sale?: Sale, purchasable?: bool, featured?: bool, visibility?: PriceVisibility, weight?: string, length?: string, height?: string, lowStockThreshold?: int, makerId?: int, responsibleId?: int, safetyExemption?: SafetyExemption} $details
+     * @param array{taxGroupId?: int, shippingClassId?: int, type?: ProductType, price?: string, sale?: Sale, purchasable?: bool, featured?: bool, visibility?: PriceVisibility, weight?: string, length?: string, height?: string, lowStockThreshold?: int, makerId?: int, responsibleId?: int, safetyExemption?: SafetyExemption, customsCode?: string, originCountry?: string, customsDescription?: string, noBarcode?: bool} $details
      */
     private function product(int $n, ?string $sku = null, StockMode $stock = StockMode::Tracked, array $details = []): Product
     {
@@ -508,6 +533,10 @@ abstract class ProductRepositoryContract extends TestCase
             makerId: $details['makerId'] ?? null,
             responsibleId: $details['responsibleId'] ?? null,
             safetyExemption: $details['safetyExemption'] ?? null,
+            customsCode: $details['customsCode'] ?? null,
+            originCountry: $details['originCountry'] ?? null,
+            customsDescription: $details['customsDescription'] ?? null,
+            noBarcode: $details['noBarcode'] ?? false,
         ));
     }
 

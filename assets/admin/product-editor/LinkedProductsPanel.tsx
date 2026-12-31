@@ -65,7 +65,10 @@ export function IdentifiersFields() {
 			<TextControl
 				__next40pxDefaultSize
 				label={ __( 'Barcode (GTIN, EAN, UPC, ISBN)', 'orillacart' ) }
-				help={ __( '8, 12, 13 or 14 digits.', 'orillacart' ) }
+				help={ __(
+					'8, 12, 13 or 14 digits; the last one shows when one is mistyped. A variation has its own.',
+					'orillacart'
+				) }
 				inputMode="numeric"
 				value={ meta.orillacart_gtin ?? '' }
 				onChange={ ( value ) =>

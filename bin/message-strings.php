@@ -10,6 +10,7 @@ declare(strict_types=1);
  * - Text: new Text('…'), Text::of('…'), and the literals a match or a ternary in them chooses from;
  * - what goes through Translations::text('…'), the refuse('…') helpers that make violations, and $t('…')
  *   closures that translate;
+ * - in each of them, a message kept in a constant (self::MESSAGE);
  * - the validation messages of the #[Assert\…] attributes on DTOs: those given, and Symfony's defaults.
  *
  * A note for translators is a comment on the line before the call, as "// translators: …"; without one, words with
@@ -46,11 +47,13 @@ $collector = new class extends NodeVisitorAbstract {
     /** @var list<string> the lines of the file */
     public array $lines = [];
     private ?string $parent = null;
+    private string $class = '';
 
     public function enterNode(Node $node)
     {
-        if ($node instanceof Node\Stmt\Class_) {
-            $this->parent = $node->extends === null ? null : self::name($node->extends);
+        if ($node instanceof Node\Stmt\ClassLike) {
+            $this->parent = $node instanceof Node\Stmt\Class_ && $node->extends !== null ? self::name($node->extends) : null;
+            $this->class = $node->namespacedName?->toString() ?? '';
         }
         if ($node instanceof Node\Expr\New_ && $node->class instanceof Node\Name) {
             $class = self::name($node->class);
@@ -78,6 +81,11 @@ $collector = new class extends NodeVisitorAbstract {
         if ($node instanceof Node\Expr\FuncCall && $node->name instanceof Node\Expr\Variable && \in_array($node->name->name, ['refuse', 'refused', 't'], true)) {
             $this->literals(self::argument($node->args, 0, 'message'), $node);
         }
+        // make-pot reads __('…') itself, but not __(self::MESSAGE, …).
+        if ($node instanceof Node\Expr\FuncCall && $node->name instanceof Node\Name && $node->name->toLowerString() === '__') {
+            $kept = self::argument($node->args, 0, 'text');
+            $this->literals($kept instanceof Node\Expr\ClassConstFetch ? $kept : null, $node);
+        }
         if ($node instanceof Node\Attribute) {
             $class = self::name($node->name);
             if (self::exists($class) && is_subclass_of($class, Constraint::class)) {
@@ -99,6 +107,13 @@ $collector = new class extends NodeVisitorAbstract {
             $this->messages[$expression->value] ??= "{$this->file}:{$at->getStartLine()}";
             if (preg_match('~^\s*// (translators: .+)$~', $this->lines[$at->getStartLine() - 2] ?? '', $note) === 1) {
                 $this->notes[$expression->value] ??= str_replace('*/', '* /', trim($note[1]));
+            }
+        } elseif ($expression instanceof Node\Expr\ClassConstFetch && $expression->class instanceof Node\Name && $expression->name instanceof Node\Identifier) {
+            // A message two places say, kept once (Barcode::MESSAGE).
+            $class = \in_array($expression->class->toLowerString(), ['self', 'static'], true) ? $this->class : self::name($expression->class);
+            $value = (self::exists($class) || interface_exists($class)) && \defined("{$class}::{$expression->name}") ? \constant("{$class}::{$expression->name}") : null;
+            if (\is_string($value)) {
+                $this->messages[$value] ??= "{$this->file}:{$at->getStartLine()}";
             }
         } elseif ($expression instanceof Node\Expr\Ternary) {
             $this->literals($expression->if, $at);
@@ -149,7 +164,9 @@ $collector = new class extends NodeVisitorAbstract {
 };
 
 $parser = (new ParserFactory())->createForHostVersion();
-$traverser = new NodeTraverser(new NameResolver(null, ['replaceNodes' => false]), $collector);
+// Every name is resolved before the collector looks: at a call, the names in its arguments are not yet.
+$names = new NodeTraverser(new NameResolver(null, ['replaceNodes' => false]));
+$traverser = new NodeTraverser($collector);
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
 $paths = [];
 foreach ($files as $file) {
@@ -162,7 +179,7 @@ foreach ($paths as $path) {
     $collector->file = $path;
     $code = (string) file_get_contents($path);
     $collector->lines = explode("\n", $code);
-    $traverser->traverse($parser->parse($code) ?? []);
+    $traverser->traverse($names->traverse($parser->parse($code) ?? []));
 }
 
 // Symfony's own messages, for the constraints the DTOs use.

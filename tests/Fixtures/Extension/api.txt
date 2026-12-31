@@ -1,4 +1,4 @@
-version 73
+version 74
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -247,6 +247,12 @@ OrillaCart\Extension\Catalog\CategorySummary::$parentId: int readonly
 OrillaCart\Extension\Catalog\CategorySummary::$path: string readonly
 OrillaCart\Extension\Catalog\CategorySummary::$products: int readonly
 OrillaCart\Extension\Catalog\CategorySummary::__construct(int $id, string $name, int $parentId, string $path, int $products): mixed
+OrillaCart\Extension\Catalog\CustomsSummary is final readonly class
+OrillaCart\Extension\Catalog\CustomsSummary::$code: ?string readonly
+OrillaCart\Extension\Catalog\CustomsSummary::$description: ?string readonly
+OrillaCart\Extension\Catalog\CustomsSummary::$noBarcode: bool readonly
+OrillaCart\Extension\Catalog\CustomsSummary::$originCountry: ?string readonly
+OrillaCart\Extension\Catalog\CustomsSummary::__construct(?string $code, ?string $originCountry, ?string $description, bool $noBarcode): mixed
 OrillaCart\Extension\Catalog\FindsProducts is interface
 OrillaCart\Extension\Catalog\FindsProducts::findProducts(string $text): array
 OrillaCart\Extension\Catalog\FindsProducts::id(): string
@@ -285,11 +291,17 @@ OrillaCart\Extension\Catalog\ProductColumn::value(OrillaCart\Extension\Catalog\P
 OrillaCart\Extension\Catalog\ProductDraft is final readonly class
 OrillaCart\Extension\Catalog\ProductDraft::$attributeSetIds: ?array readonly
 OrillaCart\Extension\Catalog\ProductDraft::$attributes: ?array readonly
+OrillaCart\Extension\Catalog\ProductDraft::$barcode: ?string readonly
 OrillaCart\Extension\Catalog\ProductDraft::$categories: ?array readonly
+OrillaCart\Extension\Catalog\ProductDraft::$customsCode: ?string readonly
+OrillaCart\Extension\Catalog\ProductDraft::$customsDescription: ?string readonly
 OrillaCart\Extension\Catalog\ProductDraft::$description: ?string readonly
 OrillaCart\Extension\Catalog\ProductDraft::$featured: ?bool readonly
 OrillaCart\Extension\Catalog\ProductDraft::$makerId: ?int readonly
 OrillaCart\Extension\Catalog\ProductDraft::$name: ?string readonly
+OrillaCart\Extension\Catalog\ProductDraft::$noBarcode: ?bool readonly
+OrillaCart\Extension\Catalog\ProductDraft::$originCountry: ?string readonly
+OrillaCart\Extension\Catalog\ProductDraft::$partNumber: ?string readonly
 OrillaCart\Extension\Catalog\ProductDraft::$price: ?string readonly
 OrillaCart\Extension\Catalog\ProductDraft::$responsibleId: ?int readonly
 OrillaCart\Extension\Catalog\ProductDraft::$safetyExemption: ?string readonly
@@ -303,7 +315,7 @@ OrillaCart\Extension\Catalog\ProductDraft::$stockrooms: ?array readonly
 OrillaCart\Extension\Catalog\ProductDraft::$tags: ?array readonly
 OrillaCart\Extension\Catalog\ProductDraft::$type: ?string readonly
 OrillaCart\Extension\Catalog\ProductDraft::$weight: ?string readonly
-OrillaCart\Extension\Catalog\ProductDraft::__construct(?string $name = optional, ?string $price = optional, ?string $type = optional, ?string $sku = optional, ?string $salePrice = optional, ?string $description = optional, ?string $shortDescription = optional, ?array $categories = optional, ?array $tags = optional, ?int $stock = optional, ?array $stockrooms = optional, ?string $stockMode = optional, ?string $weight = optional, ?bool $featured = optional, ?array $attributes = optional, ?array $attributeSetIds = optional, ?int $makerId = optional, ?int $responsibleId = optional, ?string $safetyExemption = optional, ?string $safetyWarnings = optional): mixed
+OrillaCart\Extension\Catalog\ProductDraft::__construct(?string $name = optional, ?string $price = optional, ?string $type = optional, ?string $sku = optional, ?string $salePrice = optional, ?string $description = optional, ?string $shortDescription = optional, ?array $categories = optional, ?array $tags = optional, ?int $stock = optional, ?array $stockrooms = optional, ?string $stockMode = optional, ?string $weight = optional, ?bool $featured = optional, ?array $attributes = optional, ?array $attributeSetIds = optional, ?int $makerId = optional, ?int $responsibleId = optional, ?string $safetyExemption = optional, ?string $safetyWarnings = optional, ?string $barcode = optional, ?string $partNumber = optional, ?bool $noBarcode = optional, ?string $customsCode = optional, ?string $originCountry = optional, ?string $customsDescription = optional): mixed
 OrillaCart\Extension\Catalog\ProductFilter is interface
 OrillaCart\Extension\Catalog\ProductFilter::id(): string
 OrillaCart\Extension\Catalog\ProductFilter::label(): string
@@ -321,12 +333,15 @@ OrillaCart\Extension\Catalog\ProductLanguages::shown(int $productId, ?string $lo
 OrillaCart\Extension\Catalog\ProductSummary is final readonly class
 OrillaCart\Extension\Catalog\ProductSummary::$attributes: array readonly
 OrillaCart\Extension\Catalog\ProductSummary::$available: ?int readonly
+OrillaCart\Extension\Catalog\ProductSummary::$barcode: ?string readonly
 OrillaCart\Extension\Catalog\ProductSummary::$brandIds: array readonly
 OrillaCart\Extension\Catalog\ProductSummary::$categoryIds: array readonly
+OrillaCart\Extension\Catalog\ProductSummary::$customs: ?OrillaCart\Extension\Catalog\CustomsSummary readonly
 OrillaCart\Extension\Catalog\ProductSummary::$forSale: bool readonly
 OrillaCart\Extension\Catalog\ProductSummary::$id: int readonly
 OrillaCart\Extension\Catalog\ProductSummary::$name: string readonly
 OrillaCart\Extension\Catalog\ProductSummary::$onBackorder: bool readonly
+OrillaCart\Extension\Catalog\ProductSummary::$partNumber: ?string readonly
 OrillaCart\Extension\Catalog\ProductSummary::$price: string readonly
 OrillaCart\Extension\Catalog\ProductSummary::$published: ?bool readonly
 OrillaCart\Extension\Catalog\ProductSummary::$regularPrice: ?string readonly
@@ -334,16 +349,18 @@ OrillaCart\Extension\Catalog\ProductSummary::$safety: ?OrillaCart\Extension\Cata
 OrillaCart\Extension\Catalog\ProductSummary::$sku: ?string readonly
 OrillaCart\Extension\Catalog\ProductSummary::$type: string readonly
 OrillaCart\Extension\Catalog\ProductSummary::$variations: array readonly
-OrillaCart\Extension\Catalog\ProductSummary::__construct(int $id, string $name, string $type, ?string $sku, string $price, ?string $regularPrice, bool $forSale, ?int $available, bool $onBackorder, array $variations = optional, ?bool $published = optional, array $attributes = optional, array $categoryIds = optional, array $brandIds = optional, ?OrillaCart\Extension\Catalog\SafetySummary $safety = optional): mixed
+OrillaCart\Extension\Catalog\ProductSummary::__construct(int $id, string $name, string $type, ?string $sku, string $price, ?string $regularPrice, bool $forSale, ?int $available, bool $onBackorder, array $variations = optional, ?bool $published = optional, array $attributes = optional, array $categoryIds = optional, array $brandIds = optional, ?OrillaCart\Extension\Catalog\SafetySummary $safety = optional, ?string $barcode = optional, ?string $partNumber = optional, ?OrillaCart\Extension\Catalog\CustomsSummary $customs = optional): mixed
 OrillaCart\Extension\Catalog\ProductVariationSummary is final readonly class
 OrillaCart\Extension\Catalog\ProductVariationSummary::$available: ?int readonly
+OrillaCart\Extension\Catalog\ProductVariationSummary::$barcode: ?string readonly
 OrillaCart\Extension\Catalog\ProductVariationSummary::$forSale: bool readonly
 OrillaCart\Extension\Catalog\ProductVariationSummary::$id: int readonly
 OrillaCart\Extension\Catalog\ProductVariationSummary::$label: string readonly
+OrillaCart\Extension\Catalog\ProductVariationSummary::$partNumber: ?string readonly
 OrillaCart\Extension\Catalog\ProductVariationSummary::$price: string readonly
 OrillaCart\Extension\Catalog\ProductVariationSummary::$regularPrice: ?string readonly
 OrillaCart\Extension\Catalog\ProductVariationSummary::$sku: ?string readonly
-OrillaCart\Extension\Catalog\ProductVariationSummary::__construct(int $id, string $label, ?string $sku, string $price, ?string $regularPrice, bool $forSale, ?int $available): mixed
+OrillaCart\Extension\Catalog\ProductVariationSummary::__construct(int $id, string $label, ?string $sku, string $price, ?string $regularPrice, bool $forSale, ?int $available, ?string $barcode = optional, ?string $partNumber = optional): mixed
 OrillaCart\Extension\Catalog\Products is interface
 OrillaCart\Extension\Catalog\Products::find(int $productId): ?OrillaCart\Extension\Catalog\ProductSummary
 OrillaCart\Extension\Catalog\Products::found(?string $sku = optional, ?string $words = optional, ?int $categoryId = optional, int $limit = optional, int $page = optional): OrillaCart\Extension\Catalog\ProductsFound
@@ -363,12 +380,14 @@ OrillaCart\Extension\Catalog\SafetySummary::$responsibleId: ?int readonly
 OrillaCart\Extension\Catalog\SafetySummary::$warnings: string readonly
 OrillaCart\Extension\Catalog\SafetySummary::__construct(?int $makerId, ?int $responsibleId, ?string $exemption, string $warnings, array $files): mixed
 OrillaCart\Extension\Catalog\VariationDraft is final readonly class
+OrillaCart\Extension\Catalog\VariationDraft::$barcode: ?string readonly
 OrillaCart\Extension\Catalog\VariationDraft::$options: array readonly
+OrillaCart\Extension\Catalog\VariationDraft::$partNumber: ?string readonly
 OrillaCart\Extension\Catalog\VariationDraft::$price: ?string readonly
 OrillaCart\Extension\Catalog\VariationDraft::$salePrice: ?string readonly
 OrillaCart\Extension\Catalog\VariationDraft::$sku: ?string readonly
 OrillaCart\Extension\Catalog\VariationDraft::$stock: ?int readonly
-OrillaCart\Extension\Catalog\VariationDraft::__construct(array $options = optional, ?string $price = optional, ?string $sku = optional, ?string $salePrice = optional, ?int $stock = optional): mixed
+OrillaCart\Extension\Catalog\VariationDraft::__construct(array $options = optional, ?string $price = optional, ?string $sku = optional, ?string $salePrice = optional, ?int $stock = optional, ?string $barcode = optional, ?string $partNumber = optional): mixed
 OrillaCart\Extension\Catalog\WritesProducts is interface
 OrillaCart\Extension\Catalog\WritesProducts::addVariation(int $productId, OrillaCart\Extension\Catalog\VariationDraft $draft): OrillaCart\Extension\Catalog\ProductVariationSummary
 OrillaCart\Extension\Catalog\WritesProducts::change(int $productId, OrillaCart\Extension\Catalog\ProductDraft $changes): OrillaCart\Extension\Catalog\ProductSummary
@@ -1392,6 +1411,29 @@ OrillaCart\Extension\Shipping\CreatesShipments is interface
 OrillaCart\Extension\Shipping\CreatesShipments::cancelShipment(string $shipmentNumber, OrillaCart\Extension\Settings $settings): void
 OrillaCart\Extension\Shipping\CreatesShipments::createShipment(OrillaCart\Extension\Shipping\ShipmentRequest $request, OrillaCart\Extension\Settings $settings): OrillaCart\Extension\Shipping\BookedShipment
 OrillaCart\Extension\Shipping\CreatesShipments::label(string $shipmentNumber, OrillaCart\Extension\Settings $settings): OrillaCart\Extension\Shipping\Label
+OrillaCart\Extension\Shipping\CustomsDeclaration is final readonly class
+OrillaCart\Extension\Shipping\CustomsDeclaration::$currency: string readonly
+OrillaCart\Extension\Shipping\CustomsDeclaration::$goods: array readonly
+OrillaCart\Extension\Shipping\CustomsDeclaration::$importNumber: ?string readonly
+OrillaCart\Extension\Shipping\CustomsDeclaration::$importScheme: ?string readonly
+OrillaCart\Extension\Shipping\CustomsDeclaration::$weightUnit: string readonly
+OrillaCart\Extension\Shipping\CustomsDeclaration::__construct(?string $importScheme, ?string $importNumber, string $currency, string $weightUnit, array $goods): mixed
+OrillaCart\Extension\Shipping\CustomsGoods is final readonly class
+OrillaCart\Extension\Shipping\CustomsGoods::$barcode: ?string readonly
+OrillaCart\Extension\Shipping\CustomsGoods::$customsCode: ?string readonly
+OrillaCart\Extension\Shipping\CustomsGoods::$description: ?string readonly
+OrillaCart\Extension\Shipping\CustomsGoods::$name: string readonly
+OrillaCart\Extension\Shipping\CustomsGoods::$noBarcode: bool readonly
+OrillaCart\Extension\Shipping\CustomsGoods::$originCountry: ?string readonly
+OrillaCart\Extension\Shipping\CustomsGoods::$partNumber: ?string readonly
+OrillaCart\Extension\Shipping\CustomsGoods::$productId: int readonly
+OrillaCart\Extension\Shipping\CustomsGoods::$quantity: int readonly
+OrillaCart\Extension\Shipping\CustomsGoods::$sellerNumber: string readonly
+OrillaCart\Extension\Shipping\CustomsGoods::$unitValue: string readonly
+OrillaCart\Extension\Shipping\CustomsGoods::$unitWeight: ?string readonly
+OrillaCart\Extension\Shipping\CustomsGoods::$value: string readonly
+OrillaCart\Extension\Shipping\CustomsGoods::$variationId: ?int readonly
+OrillaCart\Extension\Shipping\CustomsGoods::__construct(int $productId, ?int $variationId, string $name, int $quantity, ?string $description, ?string $customsCode, ?string $originCountry, string $unitValue, string $value, ?string $unitWeight, string $sellerNumber, ?string $partNumber, ?string $barcode, bool $noBarcode): mixed
 OrillaCart\Extension\Shipping\Label is final readonly class
 OrillaCart\Extension\Shipping\Label::$content: string readonly
 OrillaCart\Extension\Shipping\Label::$mimeType: string readonly
@@ -1444,6 +1486,7 @@ OrillaCart\Extension\Shipping\ShipmentRequest::$cashOnDelivery: ?string readonly
 OrillaCart\Extension\Shipping\ShipmentRequest::$city: string readonly
 OrillaCart\Extension\Shipping\ShipmentRequest::$contents: OrillaCart\Extension\Shipping\Shipment readonly
 OrillaCart\Extension\Shipping\ShipmentRequest::$country: string readonly
+OrillaCart\Extension\Shipping\ShipmentRequest::$customs: ?OrillaCart\Extension\Shipping\CustomsDeclaration readonly
 OrillaCart\Extension\Shipping\ShipmentRequest::$declaredValue: string readonly
 OrillaCart\Extension\Shipping\ShipmentRequest::$email: string readonly
 OrillaCart\Extension\Shipping\ShipmentRequest::$parcels: int readonly
@@ -1455,7 +1498,7 @@ OrillaCart\Extension\Shipping\ShipmentRequest::$reference: string readonly
 OrillaCart\Extension\Shipping\ShipmentRequest::$service: string readonly
 OrillaCart\Extension\Shipping\ShipmentRequest::$state: ?string readonly
 OrillaCart\Extension\Shipping\ShipmentRequest::$street: string readonly
-OrillaCart\Extension\Shipping\ShipmentRequest::__construct(string $reference, string $service, string $recipientName, string $phone, string $email, string $street, string $city, string $postcode, string $country, ?string $state, ?string $pickupPointId, OrillaCart\Extension\Shipping\Shipment $contents, ?string $cashOnDelivery, string $declaredValue, int $parcels = optional): mixed
+OrillaCart\Extension\Shipping\ShipmentRequest::__construct(string $reference, string $service, string $recipientName, string $phone, string $email, string $street, string $city, string $postcode, string $country, ?string $state, ?string $pickupPointId, OrillaCart\Extension\Shipping\Shipment $contents, ?string $cashOnDelivery, string $declaredValue, int $parcels = optional, ?OrillaCart\Extension\Shipping\CustomsDeclaration $customs = optional): mixed
 OrillaCart\Extension\Shipping\ShippingMethod is interface
 OrillaCart\Extension\Shipping\ShippingMethod::id(): string
 OrillaCart\Extension\Shipping\ShippingMethod::isReady(OrillaCart\Extension\Settings $settings): bool

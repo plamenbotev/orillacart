@@ -118,6 +118,20 @@ final class BulkEditsTest extends TestCase
         $this->edits->apply([10], new BulkEdit(safetyExemption: 'because'));
     }
 
+    public function testTheCustomsCodeAndTheCountryAreSetTakenOffOrLeft(): void
+    {
+        $said = fn(): array => [$this->shop->products->product(10)->customsCode, $this->shop->products->product(10)->originCountry];
+
+        self::assertSame([], $this->edits->apply([10], new BulkEdit(customsCode: '850440', originCountry: 'US')));
+        self::assertSame(['850440', 'US'], $said());
+        self::assertSame([], $this->edits->apply([10], new BulkEdit(originCountry: '')));
+        self::assertSame(['850440', null], $said());
+        self::assertCount(1, $this->edits->apply([10], new BulkEdit(originCountry: 'ZZ')), 'no such country');
+
+        $this->expectException(CatalogRuleViolation::class);
+        $this->edits->apply([10], new BulkEdit(customsCode: '85.04'));
+    }
+
     public function testAChangeThatIsNotOneIsRefused(): void
     {
         $this->expectException(CatalogRuleViolation::class);

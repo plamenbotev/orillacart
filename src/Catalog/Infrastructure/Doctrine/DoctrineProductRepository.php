@@ -534,6 +534,32 @@ final readonly class DoctrineProductRepository implements ProductRepository
         return array_map(static fn(array $row): array => ['id' => (int) $row['id'], 'maker' => $row['maker'] === null ? null : (int) $row['maker'], 'responsible' => $row['responsible'] === null ? null : (int) $row['responsible'], 'bundle' => (int) $row['bundle'] === 1], $rows);
     }
 
+    public function goodsForCustoms(): array
+    {
+        /** @var list<array{product: int, weight: ?string, barcode: ?string, partNumber: ?string}> $variations */
+        $variations = $this->entityManager->createQueryBuilder()
+            ->select('IDENTITY(v.product) AS product', 'v.weight AS weight', 'v.barcode AS barcode', 'v.partNumber AS partNumber')
+            ->from(Variation::class, 'v')
+            ->orderBy('v.id')
+            ->getQuery()
+            ->getScalarResult();
+        $of = [];
+        foreach ($variations as $row) {
+            $of[(int) $row['product']][] = ['weight' => $row['weight'], 'barcode' => $row['barcode'], 'partNumber' => $row['partNumber']];
+        }
+        /** @var list<array{id: int, code: ?string, origin: ?string, description: ?string, weight: ?string, noBarcode: bool|int|string}> $rows */
+        $rows = $this->entityManager->createQueryBuilder()
+            ->select('p.id AS id', 'p.customsCode AS code', 'p.originCountry AS origin', 'p.customsDescription AS description', 'p.weight AS weight', 'p.noBarcode AS noBarcode')
+            ->from(Product::class, 'p')
+            ->where('p.type = :type AND p.bundle IS NULL')
+            ->setParameter('type', ProductType::Physical->value)
+            ->orderBy('p.id')
+            ->getQuery()
+            ->getScalarResult();
+
+        return array_map(static fn(array $row): array => ['id' => (int) $row['id'], 'code' => $row['code'], 'origin' => $row['origin'], 'description' => $row['description'], 'weight' => $row['weight'], 'noBarcode' => (bool) $row['noBarcode'], 'variations' => $of[(int) $row['id']] ?? []], $rows);
+    }
+
     public function countNamingMaker(int $makerId): int
     {
         return (int) $this->entityManager->createQueryBuilder()

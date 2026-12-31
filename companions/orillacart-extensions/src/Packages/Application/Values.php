@@ -42,6 +42,8 @@ use OrillaCart\Extension\Payment\RefundRequest;
 use OrillaCart\Extension\Pricing\AdjustmentQuery;
 use OrillaCart\Extension\Pricing\PriceQuery;
 use OrillaCart\Extension\Settings;
+use OrillaCart\Extension\Shipping\CustomsDeclaration;
+use OrillaCart\Extension\Shipping\CustomsGoods;
 use OrillaCart\Extension\Shipping\PickupQuery;
 use OrillaCart\Extension\Shipping\Shipment;
 use OrillaCart\Extension\Shipping\ShipmentItem;
@@ -209,6 +211,34 @@ final class Values
             'cash_on_delivery' => $request->cashOnDelivery === null ? null : Money::of($request->cashOnDelivery),
             'declared_value' => Money::of($request->declaredValue),
             'parcels' => $request->parcels,
+            'customs' => $request->customs === null ? null : self::customs($request->customs),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function customs(CustomsDeclaration $customs): array
+    {
+        return [
+            'import_scheme' => $customs->importScheme,
+            'import_number' => $customs->importNumber,
+            'currency' => $customs->currency,
+            'weight_unit' => $customs->weightUnit,
+            'goods' => array_map(static fn(CustomsGoods $one): array => [
+                'product_id' => $one->productId,
+                'variation_id' => $one->variationId,
+                'name' => $one->name,
+                'quantity' => $one->quantity,
+                'description' => $one->description,
+                'customs_code' => $one->customsCode,
+                'origin_country' => $one->originCountry,
+                'unit_value' => Ops::inCurrency(Money::of($one->unitValue), $customs->currency),
+                'value' => Ops::inCurrency(Money::of($one->value), $customs->currency),
+                'unit_weight' => $one->unitWeight,
+                'seller_number' => $one->sellerNumber,
+                'part_number' => $one->partNumber,
+                'barcode' => $one->barcode,
+                'no_barcode' => $one->noBarcode,
+            ], $customs->goods),
         ];
     }
 
@@ -287,6 +317,14 @@ final class Values
                 'warnings' => $product->safety->warnings,
                 'files' => $product->safety->files,
             ],
+            'barcode' => $product->barcode,
+            'part_number' => $product->partNumber,
+            'customs' => $product->customs === null ? null : [
+                'code' => $product->customs->code,
+                'origin_country' => $product->customs->originCountry,
+                'description' => $product->customs->description,
+                'no_barcode' => $product->customs->noBarcode,
+            ],
         ];
     }
 
@@ -301,6 +339,8 @@ final class Values
             'regular_price' => $variation->regularPrice === null ? null : Money::of($variation->regularPrice),
             'for_sale' => $variation->forSale,
             'available' => $variation->available,
+            'barcode' => $variation->barcode,
+            'part_number' => $variation->partNumber,
         ];
     }
 
@@ -397,10 +437,10 @@ final class Values
     }
 
     /** What a product map may give, for shop.products.create and change (design 69). */
-    public const array PRODUCT_KEYS = ['name', 'price', 'type', 'sku', 'sale_price', 'description', 'short_description', 'categories', 'tags', 'stock', 'stockrooms', 'stock_mode', 'weight', 'featured', 'attributes', 'attribute_set_ids', 'maker_id', 'responsible_id', 'safety_exemption', 'safety_warnings'];
+    public const array PRODUCT_KEYS = ['name', 'price', 'type', 'sku', 'sale_price', 'description', 'short_description', 'categories', 'tags', 'stock', 'stockrooms', 'stock_mode', 'weight', 'featured', 'attributes', 'attribute_set_ids', 'maker_id', 'responsible_id', 'safety_exemption', 'safety_warnings', 'barcode', 'part_number', 'no_barcode', 'customs_code', 'origin_country', 'customs_description'];
 
     /** What a variation map may give, for shop.products.add_variation and change_variation. */
-    public const array VARIATION_KEYS = ['options', 'price', 'sku', 'sale_price', 'stock'];
+    public const array VARIATION_KEYS = ['options', 'price', 'sku', 'sale_price', 'stock', 'barcode', 'part_number'];
 
     /**
      * @param array<mixed> $map
@@ -442,6 +482,12 @@ final class Values
             responsibleId: isset($map['responsible_id']) ? self::whole($map['responsible_id'], 'responsible_id') : null,
             safetyExemption: self::optionalText($map['safety_exemption'] ?? null),
             safetyWarnings: self::optionalText($map['safety_warnings'] ?? null),
+            barcode: self::optionalText($map['barcode'] ?? null),
+            partNumber: self::optionalText($map['part_number'] ?? null),
+            noBarcode: isset($map['no_barcode']) ? Ops::flag($map['no_barcode'], 'no_barcode') : null,
+            customsCode: self::optionalText($map['customs_code'] ?? null),
+            originCountry: self::optionalText($map['origin_country'] ?? null),
+            customsDescription: self::optionalText($map['customs_description'] ?? null),
         );
     }
 
@@ -469,6 +515,8 @@ final class Values
             self::optionalText($map['sku'] ?? null),
             \array_key_exists('sale_price', $map) ? (self::amount($map['sale_price']) ?? '') : null,
             isset($map['stock']) ? self::whole($map['stock'], 'stock') : null,
+            self::optionalText($map['barcode'] ?? null),
+            self::optionalText($map['part_number'] ?? null),
         );
     }
 

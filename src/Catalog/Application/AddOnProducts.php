@@ -9,6 +9,7 @@ use OrillaCart\Catalog\Domain\MarkedProduct;
 use OrillaCart\Catalog\Domain\ProductContent;
 use OrillaCart\Catalog\Domain\ProductNotFound;
 use OrillaCart\Catalog\Domain\ProductRepository;
+use OrillaCart\Extension\Catalog\CustomsSummary;
 use OrillaCart\Extension\Catalog\Products;
 use OrillaCart\Extension\Catalog\ProductsFound;
 use OrillaCart\Extension\Catalog\ProductSummary;
@@ -48,6 +49,9 @@ final readonly class AddOnProducts implements Products
             return null;
         }
         $terms = $this->content->termIds($offer->id);
+        $details = $this->details->product($offer->id);
+        $known = $this->content->identifiers([$offer->id])[$offer->id] ?? ['barcode' => '', 'partNumber' => ''];
+        $partNumbers = array_column($details->variations, 'partNumber', 'id');
 
         return new ProductSummary(
             $offer->id,
@@ -59,12 +63,15 @@ final readonly class AddOnProducts implements Products
             $offer->forSale,
             $offer->available,
             $offer->onBackorder,
-            array_map(static fn(OfferedVariation $variation): ProductVariationSummary => new ProductVariationSummary($variation->id, $variation->label, $variation->sku, $variation->price, $variation->regularPrice, $variation->forSale, $variation->available), $offer->variations),
+            array_map(static fn(OfferedVariation $variation): ProductVariationSummary => new ProductVariationSummary($variation->id, $variation->label, $variation->sku, $variation->price, $variation->regularPrice, $variation->forSale, $variation->available, $variation->barcode, $partNumbers[$variation->id] ?? null), $offer->variations),
             $this->content->isPublished($offer->id),
-            array_map(AddOnAttributeSets::attribute(...), $this->details->product($offer->id)->offered),
+            array_map(AddOnAttributeSets::attribute(...), $details->offered),
             $terms['categories'],
             $terms['brands'],
             $this->safetyOf($offer->id),
+            $known['barcode'] === '' ? null : $known['barcode'],
+            $known['partNumber'] === '' ? null : $known['partNumber'],
+            new CustomsSummary($details->customsCode, $details->originCountry, $details->customsDescription, $details->noBarcode),
         );
     }
 

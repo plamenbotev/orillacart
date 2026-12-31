@@ -10,6 +10,7 @@ use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\VariationPostType;
 use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\LinkedProducts;
+use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\ProductIdentifiers;
 use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\SafetyMeta;
 use OrillaCart\Shared\I18n\ContentLanguages;
 
@@ -57,6 +58,35 @@ final readonly class WordPressProductContent implements ProductContent
         ]);
 
         return array_values(array_map(intval(...), array_filter($ids, is_numeric(...))));
+    }
+
+    public function identifiers(array $productIds): array
+    {
+        global $wpdb;
+        $found = [];
+        if (!$wpdb instanceof \wpdb) {
+            return $found;
+        }
+        // Only these two of each post's meta: a shop's whole catalog is asked for at once.
+        foreach (array_chunk($productIds, 1000) as $some) {
+            $rows = $wpdb->get_results($wpdb->prepare(
+                'SELECT post_id, meta_key, meta_value FROM %i WHERE meta_key IN (%s, %s) AND post_id IN (' . implode(', ', array_fill(0, \count($some), '%d')) . ')', // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders
+                $wpdb->postmeta,
+                ProductIdentifiers::GTIN,
+                ProductIdentifiers::MPN,
+                ...$some,
+            ), ARRAY_A); // phpcs:ignore WordPress.DB
+            foreach (\is_array($rows) ? $rows : [] as $row) {
+                if (!\is_array($row) || !is_numeric($row['post_id'] ?? null) || !\is_string($row['meta_value'] ?? null)) {
+                    continue;
+                }
+                $id = (int) $row['post_id'];
+                $found[$id] ??= ['barcode' => '', 'partNumber' => ''];
+                $found[$id][($row['meta_key'] ?? null) === ProductIdentifiers::GTIN ? 'barcode' : 'partNumber'] = $row['meta_value'];
+            }
+        }
+
+        return $found;
     }
 
     public function termIds(int $productId): array

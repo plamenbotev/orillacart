@@ -92,6 +92,10 @@ const product = {
 	maker_id: null,
 	responsible_id: null,
 	safety_exemption: null,
+	customs_code: null,
+	origin_country: null,
+	customs_description: null,
+	no_barcode: false,
 	set_ids: [],
 	attributes: [],
 	offered: [],
@@ -280,6 +284,43 @@ describe( 'ProductPanels', () => {
 		} );
 	} );
 
+	it( 'takes what customs asks, the code as digits alone', async () => {
+		const sent: Request[] = [];
+		serve( ( request ) => {
+			sent.push( request );
+			return Promise.resolve( product );
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render( <ProductPanels /> );
+
+		await user.click(
+			await screen.findByRole( 'tab', { name: 'Customs' } )
+		);
+		await user.type(
+			screen.getByLabelText( 'Customs code (HS)' ),
+			'8504.40'
+		);
+		await user.type(
+			screen.getByLabelText( 'Description for customs' ),
+			'Wall charger'
+		);
+		await user.click( screen.getByLabelText( 'No barcode exists for it' ) );
+		await user.click(
+			screen.getByRole( 'tab', { name: 'Price and tax' } )
+		);
+		await user.click(
+			screen.getByRole( 'button', { name: 'Save product details' } )
+		);
+
+		await waitFor( () => expect( sent ).toHaveLength( 1 ) );
+		expect( sent[ 0 ]?.data ).toMatchObject( {
+			customs_code: '850440',
+			origin_country: null,
+			customs_description: 'Wall charger',
+			no_barcode: true,
+		} );
+	} );
+
 	it( 'lists its sections as tabs beside the one open, keeping what is typed in the others', async () => {
 		serve( () => Promise.resolve( product ) );
 		const user = userEvent.setup( { delay: null } );
@@ -292,6 +333,7 @@ describe( 'ProductPanels', () => {
 			'Price and tax',
 			'Weight and size',
 			'Safety',
+			'Customs',
 			'Stock',
 			'Attributes',
 			'Downloads',

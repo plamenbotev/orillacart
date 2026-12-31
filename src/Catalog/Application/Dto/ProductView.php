@@ -70,6 +70,14 @@ final readonly class ProductView
         public ?int $responsibleId = null,
         /** Why the EU's product safety rules do not cover it; null when they do. */
         public ?string $safetyExemption = null,
+        /** Its customs (HS) code. */
+        public ?string $customsCode = null,
+        /** The country it was made in. */
+        public ?string $originCountry = null,
+        /** What it is, for customs, in English. */
+        public ?string $customsDescription = null,
+        /** The shop says that no barcode exists for it. */
+        public bool $noBarcode = false,
     ) {}
 
     /**
@@ -126,6 +134,10 @@ final readonly class ProductView
             makerId: $details->makerId,
             responsibleId: $details->responsibleId,
             safetyExemption: $details->safetyExemption?->value,
+            customsCode: $details->customsCode,
+            originCountry: $details->originCountry,
+            customsDescription: $details->customsDescription,
+            noBarcode: $details->noBarcode,
         );
     }
 

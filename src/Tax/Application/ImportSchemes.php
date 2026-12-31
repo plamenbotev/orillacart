@@ -62,6 +62,20 @@ final readonly class ImportSchemes
     }
 
     /**
+     * Whether goods the shop sends there cross a customs border: unknown for a shop or an address without a country, and
+     * then taken for no.
+     */
+    public function crossesBorder(TaxAddress $shipping): bool
+    {
+        $shop = $this->shop->current();
+        $from = $this->geography->locate($shop->shopCountry, null);
+        $to = $this->geography->locate($shipping->country, null);
+
+        return $from instanceof LocationView && $to instanceof LocationView
+            && CustomsBorder::between($from->country, $from->inEu || NorthernIreland::covers($shop->shopCountry, $shop->shopPostcode), $to->country, $to->inEu || NorthernIreland::covers($shipping->country, $shipping->postcode));
+    }
+
+    /**
      * The scheme an order's goods come under, shipped to this address.
      *
      * @param Money $goods   what they are worth before shipping and tax, in the shop's currency
@@ -76,10 +90,8 @@ final readonly class ImportSchemes
         $to = $this->geography->locate($shipping->country, null);
         // Goods for Northern Ireland are goods for the EU: its import scheme (IOSS), not the United Kingdom's.
         $northernIreland = NorthernIreland::covers($shipping->country, $shipping->postcode);
-        $shop = $this->shop->current();
-        $from = $shop->shopCountry === null || $shop->shopCountry === '' ? null : $this->geography->locate($shop->shopCountry, null);
-        $crosses = $from instanceof LocationView && $to instanceof LocationView
-            && CustomsBorder::between($from->country, $from->inEu || NorthernIreland::covers($shop->shopCountry, $shop->shopPostcode), $to->country, $to->inEu || $northernIreland);
+        $from = $this->geography->locate($this->shop->current()->shopCountry, null);
+        $crosses = $this->crossesBorder($shipping);
         foreach ($registrations as $registration) {
             if (!$to instanceof LocationView || !$registration->scheme->covers($northernIreland ? NorthernIreland::VIES_PREFIX : $to->country, $to->inEu || $northernIreland)) {
                 continue;

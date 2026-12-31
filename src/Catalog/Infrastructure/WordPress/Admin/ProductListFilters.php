@@ -250,6 +250,7 @@ final class ProductListFilters
             ProductCriteria::NO_PRICE => __('Missing a price (zero)', 'orillacart'),
             ProductCriteria::NO_WEIGHT => __('Missing a weight (ships)', 'orillacart'),
             ProductCriteria::NO_SAFETY => __('Missing safety details', 'orillacart'),
+            ProductCriteria::NO_CUSTOMS => __('Missing customs details (ships)', 'orillacart'),
         ];
     }
 

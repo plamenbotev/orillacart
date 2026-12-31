@@ -19,6 +19,8 @@ use OrillaCart\Catalog\Domain\SafetyExemption;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductTagTaxonomy;
 use OrillaCart\Extension\Markup\PageText;
+use OrillaCart\Geography\Application\Dto\CountryView;
+use OrillaCart\Geography\Application\GeographyService;
 use OrillaCart\Inventory\Application\StockroomService;
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\I18n\Translations;
@@ -68,6 +70,7 @@ final class ProductList
         private readonly ChangeLog $changeLog,
         private readonly LoggerInterface $logger,
         private readonly Makers $makers,
+        private readonly GeographyService $geography,
     ) {}
 
     /**
@@ -208,7 +211,7 @@ final class ProductList
             $rooms[$room->id] = $room->name;
         }
         printf(
-            '<fieldset class="inline-edit-col-right"><div class="inline-edit-col"><label class="alignleft"><span class="title">%s</span>%s %s</label><label class="alignleft"><span class="title">%s</span>%s %s</label><label class="alignleft"><span class="title">%s</span>%s %s %s</label><label class="alignleft"><span class="title">%s</span>%s</label><label class="alignleft"><span class="title">%s</span>%s</label><p class="howto">%s</p></div></fieldset>',
+            '<fieldset class="inline-edit-col-right"><div class="inline-edit-col"><label class="alignleft"><span class="title">%s</span>%s %s</label><label class="alignleft"><span class="title">%s</span>%s %s</label><label class="alignleft"><span class="title">%s</span>%s %s %s</label><label class="alignleft"><span class="title">%s</span>%s</label><label class="alignleft"><span class="title">%s</span>%s</label><br class="clear"><label class="alignleft"><span class="title">%s</span>%s</label><br class="clear"><label class="alignleft"><span class="title">%s</span>%s</label><br class="clear"><p class="howto">%s</p></div></fieldset>',
             esc_html__('Price', 'orillacart'),
             $select('price', ['' => __('— No change —', 'orillacart'), 'set' => __('Set to', 'orillacart'), 'raise' => __('Raise by', 'orillacart'), 'lower' => __('Lower by', 'orillacart'), 'raise_percent' => __('Raise by %', 'orillacart'), 'lower_percent' => __('Lower by %', 'orillacart')]),
             $input('price_by'),
@@ -223,6 +226,10 @@ final class ProductList
             $select('maker', ['' => __('— No change —', 'orillacart'), '0' => __('As the brand or category says', 'orillacart')] + $this->makers->names()),
             esc_html__('EU product safety', 'orillacart'),
             $select('safety', ['' => __('— No change —', 'orillacart'), 'covered' => __('Covered', 'orillacart')] + $this->exemptions()),
+            esc_html__('Customs code', 'orillacart'),
+            $input('customs_code', 'numeric'),
+            esc_html__('Made in', 'orillacart'),
+            $select('origin', ['' => __('— No change —', 'orillacart'), 'none' => __('— None —', 'orillacart')] + $this->countries()),
             esc_html__('Products with variations change each variation, from its own price and stock.', 'orillacart'),
         );
     }
@@ -254,11 +261,13 @@ final class ProductList
             preg_match('/^-?\d{1,9}$/D', $text('stock_by')) === 1 ? (int) $text('stock_by') : 0,
             ctype_digit($text('maker')) ? (int) $text('maker') : null,
             $text('safety') === '' ? null : ($text('safety') === 'covered' ? '' : $text('safety')),
+            $text('customs_code') === '' ? null : $text('customs_code'),
+            $text('origin') === '' ? null : ($text('origin') === 'none' ? '' : $text('origin')),
         );
         $products = array_values(array_filter(array_map(intval(...), $updated), static fn(int $id): bool => get_post_type($id) === ProductPostType::NAME));
         // WordPress's own fields, which it changed already: what it left as it was it took out.
         $wordpress = array_intersect_key($shared, array_flip(self::BULK_FIELDS));
-        if ($edit->price === null && $edit->sale === null && $edit->stock === null && $edit->makerId === null && $edit->safetyExemption === null) {
+        if ($edit->price === null && $edit->sale === null && $edit->stock === null && $edit->makerId === null && $edit->safetyExemption === null && $edit->customsCode === null && $edit->originCountry === null) {
             if ($wordpress !== [] && $products !== []) {
                 $this->logChange('PUT', '/products/bulk-edit', '/products/bulk-edit', ['products' => $products] + $wordpress);
             }
@@ -274,6 +283,8 @@ final class ProductList
                 'stock' => $edit->stock === null ? null : [$edit->stock, $edit->stockroomId, $edit->stockBy],
                 'maker' => $edit->makerId,
                 'safety_exemption' => $edit->safetyExemption,
+                'customs_code' => $edit->customsCode,
+                'origin_country' => $edit->originCountry,
                 'refused' => $refused === [] ? null : $refused,
             ], static fn(mixed $value): bool => $value !== null));
         } catch (RuleViolation $e) {
@@ -294,6 +305,12 @@ final class ProductList
         }
 
         return $reasons;
+    }
+
+    /** @return array<string, string> the countries' names by their codes */
+    private function countries(): array
+    {
+        return array_column(array_map(static fn(CountryView $one): array => [$one->code, $one->name], $this->geography->countries()), 1, 0);
     }
 
     public function bulkNotice(): void

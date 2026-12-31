@@ -54,6 +54,7 @@ import {
 } from '../shared/ExtensionFields';
 import { ProductSections, Section } from './ProductSections';
 import { SafetySection } from './SafetySection';
+import { CustomsSection } from './CustomsSection';
 
 const NO_SETS: AttributeSet[] = [];
 const NO_GROUPS: TaxGroup[] = [];
@@ -572,6 +573,19 @@ export function ProductPanels() {
 					</Section>
 				) }
 
+				{ draft.type === 'physical' && (
+					<Section
+						name="orillacart-customs"
+						title={ __( 'Customs', 'orillacart' ) }
+					>
+						<CustomsSection
+							fields={ draft }
+							onChange={ change }
+							onError={ fail }
+						/>
+					</Section>
+				) }
+
 				<Section
 					name="orillacart-stock"
 					title={ __( 'Stock', 'orillacart' ) }
@@ -815,6 +829,9 @@ const LABELS: FieldLabels = {
 	maker_id: __( 'Maker', 'orillacart' ),
 	responsible_id: __( 'Responsible person in the EU', 'orillacart' ),
 	safety_exemption: __( 'EU product safety rules', 'orillacart' ),
+	customs_code: __( 'Customs code (HS)', 'orillacart' ),
+	origin_country: __( 'Made in', 'orillacart' ),
+	customs_description: __( 'Description for customs', 'orillacart' ),
 	stock_mode: __( 'Stock', 'orillacart' ),
 	backorders: __( 'When out of stock', 'orillacart' ),
 	backorder_limit: __( 'Owe at most', 'orillacart' ),

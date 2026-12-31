@@ -77,6 +77,12 @@ final class WordPressProductContentTest extends ProductContentContract
         return $this->term($name, ProductBrandTaxonomy::NAME, null);
     }
 
+    protected function identify(int $productId, string $barcode, string $partNumber): void
+    {
+        update_post_meta($productId, ProductIdentifiers::GTIN, $barcode);
+        update_post_meta($productId, ProductIdentifiers::MPN, wp_slash($partNumber));
+    }
+
     protected function file(int $productId, array $categories, array $brands): void
     {
         wp_set_object_terms($productId, $categories, ProductCategoryTaxonomy::NAME);

@@ -32,6 +32,8 @@ final readonly class OfferedVariation
         /** Once ShownPrices showed it: its price with and without tax. */
         public ?string $priceWithTax = null,
         public ?string $priceWithoutTax = null,
+        /** Its own barcode, for search engines and marketplaces. */
+        public ?string $barcode = null,
     ) {}
 
     /**

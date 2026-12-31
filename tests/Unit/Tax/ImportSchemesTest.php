@@ -22,6 +22,7 @@ use OrillaCart\Tax\Application\Dto\SaveImportRegistration;
 use OrillaCart\Tax\Application\Dto\SaveImportSchemes;
 use OrillaCart\Tax\Application\Dto\SaveTaxGroup;
 use OrillaCart\Tax\Application\Dto\SaveTaxRate;
+use OrillaCart\Tax\Application\Dto\TaxAddress;
 use OrillaCart\Tax\Domain\TaxBasis;
 use OrillaCart\Tax\Domain\TaxSettings;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
@@ -107,6 +108,16 @@ final class ImportSchemesTest extends TestCase
 
         $download = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(11))->newToken);
         self::assertFalse($this->shop->checkoutSummary->summary($download, new CheckoutDetails('US'))->importCharges, 'nothing is sent');
+    }
+
+    public function testGoodsCrossACustomsBorderWhateverSchemesAreListed(): void
+    {
+        $crosses = fn(string ...$to): bool => $this->shop->importSchemes->crossesBorder(new TaxAddress($to[0], postcode: $to[1] ?? null));
+        self::assertSame([true, false], [$crosses('DE'), $crosses('US')]);
+
+        $this->shop->settings->save(new StoreSettings(new Currency('EUR'), 2, WeightUnit::Kilogram, DimensionUnit::Centimetre, 'BG'));
+        $this->schemes(new SaveImportRegistration('uk', null, '135'));
+        self::assertSame([false, true, false], [$crosses('DE'), $crosses('GB', 'SW1A 1AA'), $crosses('GB', 'BT1 1AA')]);
     }
 
     public function testAFeeGoesAsTheGoodsDoUnderAScheme(): void

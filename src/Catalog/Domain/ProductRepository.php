@@ -143,6 +143,13 @@ interface ProductRepository
     public function underSafetyRules(): array;
 
     /**
+     * What customs is told of the products sent to customers, bundles aside, with what each of their variations says itself.
+     *
+     * @return list<array{id: int, code: ?string, origin: ?string, description: ?string, weight: ?string, noBarcode: bool, variations: list<array{weight: ?string, barcode: ?string, partNumber: ?string}>}> by id, variations too
+     */
+    public function goodsForCustoms(): array;
+
+    /**
      * Saves the product with its attributes and variations; new ones have their ids afterwards.
      */
     public function save(Product $product): void;
