@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Catalog\Application\Dto;
 
 use OrillaCart\Catalog\Domain\Backorders;
+use OrillaCart\Catalog\Domain\Barcode;
 use OrillaCart\Catalog\Domain\ProductDetails;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -46,12 +47,18 @@ final readonly class SaveVariation
         /** Null to follow the product. */
         #[Assert\PositiveOrZero]
         public ?int $lowStockThreshold = null,
+        /** Its own barcode (GTIN: EAN, UPC or ISBN); null when none is known, whatever the product's is. */
+        #[Assert\Regex('/' . Barcode::PATTERN . '/D')]
+        public ?string $barcode = null,
+        /** The maker's number for it; null for the product's. */
+        #[Assert\Length(min: 1, max: ProductDetails::PART_NUMBER_MOST)]
+        public ?string $partNumber = null,
     ) {}
 
     /**
      * The command that saves the variation as it is, but for the changes, by argument name.
      *
-     * @param array{optionIds?: list<int>, price?: string, sale?: ?SaveSale, sku?: ?string, stockMode?: string, weight?: ?string, length?: ?string, width?: ?string, height?: ?string, backorders?: ?string, backorderLimit?: ?int, lowStockThreshold?: ?int} $changes
+     * @param array{optionIds?: list<int>, price?: string, sale?: ?SaveSale, sku?: ?string, stockMode?: string, weight?: ?string, length?: ?string, width?: ?string, height?: ?string, backorders?: ?string, backorderLimit?: ?int, lowStockThreshold?: ?int, barcode?: ?string, partNumber?: ?string} $changes
      */
     public static function unchanged(VariationView $view, array $changes = []): self
     {
@@ -68,6 +75,8 @@ final readonly class SaveVariation
             'backorders' => $view->backorders,
             'backorderLimit' => $view->backorderLimit,
             'lowStockThreshold' => $view->lowStockThreshold,
+            'barcode' => $view->barcode,
+            'partNumber' => $view->partNumber,
         ], $changes));
     }
 }

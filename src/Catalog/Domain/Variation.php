@@ -46,6 +46,13 @@ class Variation
     #[ORM\Column(nullable: true)]
     private ?int $lowStockThreshold = null;
 
+    #[ORM\Column(length: 14, nullable: true)]
+    private ?string $barcode = null;
+
+    /** Null for its product's. */
+    #[ORM\Column(length: ProductDetails::PART_NUMBER_MOST, nullable: true)]
+    private ?string $partNumber = null;
+
     #[ORM\Column(type: 'decimal', precision: 12, scale: 4, nullable: true)]
     private ?string $weight = null;
 
@@ -135,6 +142,18 @@ class Variation
         return $this->lowStockThreshold;
     }
 
+    /** Its own; null when none is known, whatever its product's is. */
+    public function barcode(): ?string
+    {
+        return $this->barcode;
+    }
+
+    /** The maker's number for it, or null for the product's. */
+    public function partNumber(): ?string
+    {
+        return $this->partNumber;
+    }
+
     /** Its own weight, or null for the product's. */
     public function weight(): ?string
     {
@@ -198,6 +217,8 @@ class Variation
         $this->backorders = $details->backorders;
         $this->backorderLimit = $details->backorderLimit;
         $this->lowStockThreshold = $details->lowStockThreshold;
+        $this->barcode = $details->barcode;
+        $this->partNumber = $details->partNumber;
         $this->weight = $details->weight;
         $this->length = $details->length;
         $this->width = $details->width;

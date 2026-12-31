@@ -24,5 +24,7 @@ final readonly class ItemsPriced
         /** The import scheme its goods came under ("ioss"), and the shop's number there when it charges the tax. */
         public ?string $importScheme = null,
         public ?string $importNumber = null,
+        /** Its goods cross a customs border and no scheme took the tax: import VAT and duties may be due on delivery. */
+        public bool $importCharges = false,
     ) {}
 }

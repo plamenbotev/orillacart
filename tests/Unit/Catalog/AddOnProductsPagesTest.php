@@ -23,7 +23,7 @@ final class AddOnProductsPagesTest extends TestCase
                 $shop->products->save($id, new SaveProduct('5'));
             }
         }
-        $products = new AddOnProducts($shop->productRecords, $shop->productTranslations, $shop->catalog, $shop->content, $shop->products, $shop->transactions);
+        $products = new AddOnProducts($shop->productRecords, $shop->productTranslations, $shop->catalog, $shop->content, $shop->products, $shop->transactions, $shop->productSafety, $shop->safetyPosts);
 
         $first = $products->found(words: 'Mug', limit: 10, page: 1);
         self::assertCount(9, $first->products);
@@ -42,7 +42,7 @@ final class AddOnProductsPagesTest extends TestCase
         $shop->products->save(1, new SaveProduct('5'));
         $shop->content->terms[1] = ['categories' => [32], 'brands' => [7]];
         $shop->content->parents = [32 => 30];
-        $products = new AddOnProducts($shop->productRecords, $shop->productTranslations, $shop->catalog, $shop->content, $shop->products, $shop->transactions);
+        $products = new AddOnProducts($shop->productRecords, $shop->productTranslations, $shop->catalog, $shop->content, $shop->products, $shop->transactions, $shop->productSafety, $shop->safetyPosts);
 
         self::assertSame([[32, 30], [7]], [$products->find(1)?->categoryIds, $products->find(1)?->brandIds]);
     }
@@ -60,7 +60,7 @@ final class AddOnProductsPagesTest extends TestCase
             $shop->content->add($en + 2, 'Mug fr ' . $n);
             $shop->contentLanguages->translate(['en' => $en, 'de' => $en + 1, 'fr' => $en + 2]);
         }
-        $products = new AddOnProducts($shop->productRecords, $shop->productTranslations, $shop->catalog, $shop->content, $shop->products, $shop->transactions);
+        $products = new AddOnProducts($shop->productRecords, $shop->productTranslations, $shop->catalog, $shop->content, $shop->products, $shop->transactions, $shop->productSafety, $shop->safetyPosts);
 
         $ids = [];
         $page = 1;

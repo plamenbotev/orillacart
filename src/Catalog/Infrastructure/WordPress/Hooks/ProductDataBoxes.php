@@ -10,7 +10,7 @@ use OrillaCart\Shared\WordPress\AsHook;
 /**
  * The product's edit screen in either editor: the product's data in a wide box below the post (the block editor
  * shows boxes in its panel under the content, which can be made taller; the classic screen under the editor),
- * and on the classic screen the gallery, linked products and identifiers in boxes beside it, which the block
+ * and on the classic screen the gallery, linked products, identifiers and warnings in boxes beside it, which the block
  * editor has in its sidebar instead. The product editor script renders into them.
  */
 #[AsHook('add_meta_boxes_' . ProductPostType::NAME, method: 'add')]
@@ -18,7 +18,7 @@ use OrillaCart\Shared\WordPress\AsHook;
 final readonly class ProductDataBoxes
 {
     /** The meta the boxes edit, which the classic screen's Custom Fields box would otherwise list and send back. */
-    private const array META = [ProductGallery::META, LinkedProducts::UPSELLS, LinkedProducts::CROSS_SELLS, ProductIdentifiers::GTIN, ProductIdentifiers::MPN];
+    private const array META = [ProductGallery::META, LinkedProducts::UPSELLS, LinkedProducts::CROSS_SELLS, ProductIdentifiers::GTIN, ProductIdentifiers::MPN, SafetyMeta::WARNINGS, SafetyMeta::FILES];
 
     public function add(): void
     {
@@ -28,6 +28,7 @@ final readonly class ProductDataBoxes
             'orillacart-gallery' => __('Gallery', 'orillacart'),
             'orillacart-linked-products' => __('Linked products', 'orillacart'),
             'orillacart-identifiers' => __('Barcode and part number', 'orillacart'),
+            'orillacart-warnings' => __('Warnings and instructions', 'orillacart'),
         ] as $id => $title) {
             add_meta_box($id, $title, self::root($id . '-root'), ProductPostType::NAME, 'side', 'default', ['__back_compat_meta_box' => true]);
         }

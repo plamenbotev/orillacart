@@ -29,6 +29,14 @@ final class InMemoryProductContent implements ProductContent
     /** @var array<int, int> each category below another, with the one above it */
     public array $parents = [];
 
+    /** @var array<int, array{barcode: string, partNumber: string}> by product id */
+    public array $identifiers = [];
+
+    public function identifiers(array $productIds): array
+    {
+        return array_intersect_key($this->identifiers, array_flip($productIds));
+    }
+
     public function copy(int $productId): int
     {
         if (!$this->exists($productId)) {
@@ -95,6 +103,20 @@ final class InMemoryProductContent implements ProductContent
         }
 
         return ['categories' => array_keys($categories), 'brands' => $terms['brands']];
+    }
+
+    public function categoryLines(int $productId): array
+    {
+        $lines = [];
+        foreach ($this->terms[$productId]['categories'] ?? [] as $category) {
+            $line = [];
+            for ($term = $category; $term !== null && !\in_array([$term], $line, true); $term = $this->parents[$term] ?? null) {
+                $line[] = [$term];
+            }
+            $lines[] = $line;
+        }
+
+        return $lines;
     }
 
     public function productIdsInTerms(array $categoryIds, array $brandIds): array

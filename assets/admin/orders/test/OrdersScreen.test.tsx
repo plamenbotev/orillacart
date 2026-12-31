@@ -278,6 +278,19 @@ describe( 'OrdersScreen', () => {
 		expect( screen.getByLabelText( 'Quantity' ) ).toHaveValue( 1 );
 	} );
 
+	it( 'gives the staff the import number the invoice keeps from the customer', async () => {
+		answerDetail( () => ( {
+			...order,
+			import_scheme: 'ioss',
+			import_number: 'IM2760000001',
+		} ) );
+		render( <OrderDetail id={ 7 } onBack={ () => {} } /> );
+
+		expect(
+			await screen.findByText( /under IOSS, number IM2760000001/ )
+		).toBeVisible();
+	} );
+
 	it( "shows the answers to add-ons' questions and runs their actions", async () => {
 		answerDetail( ( request ) => {
 			if ( request.path.endsWith( '/actions' ) ) {

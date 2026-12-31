@@ -82,6 +82,8 @@ final class InMemoryProductPosts implements ProductPosts
             $change->tags === null ? $post->tags : self::terms($change->tags),
             $change->barcode ?? $post->barcode,
             $change->partNumber ?? $post->partNumber,
+            $change->warnings ?? $post->warnings,
+            $change->safetyFiles ?? $post->safetyFiles,
         );
         if ($this->content?->exists($id) === true) {
             $this->content->add($id, $change->name ?? $this->content->name($id), $this->posts[$id]->status === 'publish');
@@ -123,7 +125,7 @@ final class InMemoryProductPosts implements ProductPosts
         if ($post === null || $post->status === 'trash') {
             throw new \InvalidArgumentException(\sprintf('Product %d could not be moved to the trash.', $id));
         }
-        $this->posts[$id] = new ProductPost('trash', $post->description, $post->shortDescription, $post->categories, $post->brands, $post->tags, $post->barcode, $post->partNumber);
+        $this->posts[$id] = new ProductPost('trash', $post->description, $post->shortDescription, $post->categories, $post->brands, $post->tags, $post->barcode, $post->partNumber, $post->warnings, $post->safetyFiles);
         if ($this->content?->exists($id) === true) {
             $this->content->add($id, $this->content->name($id), false);
         }

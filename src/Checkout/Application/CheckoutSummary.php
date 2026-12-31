@@ -150,7 +150,7 @@ final readonly class CheckoutSummary
             storeCredit: $plan->storeCredit,
             usingStoreCredit: $contents->useStoreCredit && array_any($plan->uses, static fn(GiftCardUse $use): bool => $use->code === null),
             importScheme: $priced['import']->scheme,
-            importCharges: $priced['import']->applies() && !$priced['import']->charges,
+            importCharges: $priced['import']->dueAtBorder,
             freeShippingFrom: $priced['free_from'],
             downloads: ItemQuote::downloadsOf(array_column($priced['lines'], 'quote')),
         );

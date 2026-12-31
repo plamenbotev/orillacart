@@ -61,7 +61,7 @@ final class ReverseChargeTest extends TestCase
 
         $home = $this->shop->checkoutSummary->summary($owner, new CheckoutDetails('BG', null, 'DE', shippingOption: "rate:{$rate}", vatNumber: 'DE123456789'));
         self::assertFalse($home->reverseCharge, 'a German business taking the lamp in Sofia: a sale in Bulgaria');
-        self::assertSame('The goods are delivered in the shop\'s own country, so VAT is charged, even with a VAT number of another EU country.', $home->vatMessage);
+        self::assertSame('The goods are delivered in the country they are sent from, so VAT is charged, even with a VAT number of another EU country.', $home->vatMessage);
 
         self::assertTrue($this->shop->checkoutSummary->summary($owner, new CheckoutDetails('DE', null, 'DE', shippingOption: "rate:{$rate}", vatNumber: 'DE123456789'))->reverseCharge, 'sent to Germany');
     }

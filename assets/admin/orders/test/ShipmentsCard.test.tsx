@@ -38,6 +38,7 @@ const waiting: OrderShipments = {
 	sendable: true,
 	pickup: null,
 	collectable: false,
+	customs_lacking: [],
 };
 
 type Request = { path: string; method?: string; data?: unknown };
@@ -45,6 +46,25 @@ type Request = { path: string; method?: string; data?: unknown };
 describe( 'ShipmentsCard', () => {
 	afterEach( () => {
 		mockedFetch.mockReset();
+	} );
+
+	it( 'says what customs will miss before the parcel is sent', async () => {
+		mockedFetch.mockResolvedValue( {
+			...waiting,
+			customs_lacking: [
+				{ product_id: 10, name: 'Lamp', lacks: [ 'code', 'barcode' ] },
+			],
+		} );
+		render( <ShipmentsCard order={ order } onError={ vi.fn() } /> );
+
+		const lamp = await screen.findByRole( 'link', { name: 'Lamp' } );
+		expect( lamp ).toHaveAttribute(
+			'href',
+			'post.php?post=10&action=edit'
+		);
+		expect( lamp.closest( 'li' ) ).toHaveTextContent(
+			'Lamp: customs code, barcode, or that it has none'
+		);
 	} );
 
 	it( 'records a shipment of some of the items, in two parcels with their tracking numbers', async () => {

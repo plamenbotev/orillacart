@@ -102,6 +102,33 @@ final readonly class Money implements \Stringable
         return new self(self::multiplyDivide($this->tenThousandths, $part->tenThousandths, $whole->tenThousandths));
     }
 
+    /**
+     * The amount shared out in proportion to weights, exactly: what proportions leave over goes to the largest.
+     * All of it to the first when the weights add up to nothing.
+     *
+     * @param non-empty-list<self> $weights
+     *
+     * @return non-empty-list<self> one share per weight, adding up to the amount
+     */
+    public function sharedBy(array $weights): array
+    {
+        $whole = self::sum($weights, static fn(self $weight): self => $weight);
+        $shares = [];
+        $left = $this;
+        $largest = 0;
+        foreach ($weights as $index => $weight) {
+            $share = $whole->isZero() ? ($index === 0 ? $this : self::zero()) : $this->proportion($weight, $whole);
+            $shares[] = $share;
+            $left = $left->subtract($share);
+            if ($weight->compare($weights[$largest]) > 0) {
+                $largest = $index;
+            }
+        }
+        $shares[$largest] = $shares[$largest]->add($left);
+
+        return array_values($shares);
+    }
+
     /** Whether this is a percentage taken off a price, as tiers, bundles and coupons take: from 0 to 100. */
     public function isPercentOff(): bool
     {
