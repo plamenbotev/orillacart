@@ -23,7 +23,7 @@ final class TransientPaymentFormsTest extends PaymentFormsContract
 
     public function testTheShopGivesNoAddressWhenWordPressCannotKeepTheForm(): void
     {
-        global $wp_object_cache;
+        global $_wp_using_ext_object_cache, $wp_object_cache;
         $previous = $wp_object_cache;
         $external = wp_using_ext_object_cache();
         try {
@@ -37,7 +37,8 @@ final class TransientPaymentFormsTest extends PaymentFormsContract
             $url = $this->forms()->keep(new PaymentForm('https://pay.example/', ['Amount' => '15']));
         } finally {
             $wp_object_cache = $previous;
-            wp_using_ext_object_cache($external);
+            // WordPress can start with null. Passing null to the setter only reads the current flag.
+            $_wp_using_ext_object_cache = $external;
         }
         self::assertNull($url);
     }
