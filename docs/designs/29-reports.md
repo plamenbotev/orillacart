@@ -34,6 +34,11 @@ from the two tables together, so it recreates missing groups and removes obsolet
 before replacing the corresponding days. Once those totals agree, the rebuild queues every order a thousand
 at a time as before, including after a change of time zone.
 
+Changing the time zone in WordPress starts this rebuild automatically. With sales counted on payment,
+EUR 30 paid at 22:30 UTC on 15 January 2026 moves to 16 January when the shop switches from UTC to
+Europe/Sofia. A EUR 5 refund at noon UTC on 17 January stays on the 17th. The three days still show
+one sale and EUR 25 after the refund, even after another rebuild (`ReportTimeZoneTest`, PLAN 1551).
+
 ## Figures
 
 Net sales = gross − discounts − refunds. Total sales = what customers paid − refunds. Average order = what customers
