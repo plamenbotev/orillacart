@@ -59,6 +59,7 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   (`Orders::search` with an `OrderQuery`); 39 since classes with attributes (`add()`);
   40 since work in the background (`jobs()`);
   46 since parts of the shop's emails (`emailPart()`);
+  73 since delivery only to current subscribers (`Emails::forSubscribers()`);
   64 since emails of the add-on's own that the owner lays out (`ownEmail()`, `Emails::sendOwn()`);
   67 since where the shop's own emails go (`Emails::shopAddress()`);
   69 since emails the owner makes in the add-on (`ownEmailsFrom()`, `Emails::laidOut()`, `layoutUrl()`, `forgetOwn()`);
@@ -655,6 +656,17 @@ From API 22, `$registry->products()->find($id)` gives a `ProductSummary` (today'
 variations), `$registry->customers()->find($id)` a `CustomerSummary`, `$registry->emails()->send($to, $subject,
 $html)` sends in the shop's layout, and `$registry->orderCreation()->create(new NewOrderRequest(…))` places an
 order as the shop does by hand.
+
+From API 73, use `$registry->emails()->forSubscribers()` for messages that require a current newsletter subscription.
+The returned copy checks the recipient before each `send()` or `sendOwn()` delivery attempt. Other mail, such as a
+receipt to the same address, is independent. A direct send returns false without a subscription. In a transaction,
+true means queued. The worker checks the subscription on every attempt, including retries after a transport refusal.
+A missing, pending or withdrawn subscription ends delivery without a sent mark.
+
+To reconcile your records for a queued message, use `forSubscribers('acme_skipped', [$messageId])`. The shop
+queues your registered job in the same transaction that discards the email. Pass up to 16 integer ids or nulls.
+As with other jobs, make it safe to run twice. No address or message is added to the job. Messages queued before
+this API carry no condition. This option is available to PHP add-ons only. OrillaScript has no corresponding call.
 
 `$registry->orders()->find($number)` gives an `OrderSummary`: number, status, dates, email, customer,
 addresses, lines, totals, refunds, currency, payment, shipping, the customer's note and the field answers, and

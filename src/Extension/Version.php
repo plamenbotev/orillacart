@@ -154,6 +154,7 @@ final class Version
      *     and hear of when they change (Event\ShopEvent::RecordFieldsChanged); the customer an add-on's event is about
      *     (Event\EventDeclaration's customer).
      * 72: routes another server calls (Rest\Access::Server).
+     * 73: email only for current newsletter subscribers (Notifications\Emails::forSubscribers).
      */
-    public const int CURRENT = 72;
+    public const int CURRENT = 73;
 }

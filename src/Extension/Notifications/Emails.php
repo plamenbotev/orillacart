@@ -11,6 +11,16 @@ namespace OrillaCart\Extension\Notifications;
 interface Emails
 {
     /**
+     * A copy whose send() and sendOwn() check the newsletter before each delivery attempt. Since version 73.
+     * Outside a transaction they return false for a non-subscriber. In one, true means queued. If the reader is
+     * no longer subscribed when the job runs, the shop drops the email and queues $ifSkipped, if given.
+     *
+     * @param string|null    $ifSkipped an add-on job (Background\Job)
+     * @param list<int|null> $arguments up to 16 ids for that job, in order
+     */
+    public function forSubscribers(?string $ifSkipped = null, array $arguments = []): self;
+
+    /**
      * @param string      $html    the body: paragraphs, lists, links and tables; scripts and the like are taken out
      * @param string|null $replyTo where an answer goes, when not to the shop
      * @param string|null $language the reader's, as a WordPress locale ("de_DE", an order's `language`): what the shop's layout says is in

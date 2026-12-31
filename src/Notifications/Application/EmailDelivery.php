@@ -42,7 +42,10 @@ final readonly class EmailDelivery
             return false;
         }
         if (!$this->mailer->send($written)) {
-            $this->logger->warning('The {kind} email was not sent: the mail system refused it.', ['kind' => $name]);
+            // A subscriber-only send can return false without calling the mail system.
+            if ($written->subscribers === null) {
+                $this->logger->warning('The {kind} email was not sent: the mail system refused it.', ['kind' => $name]);
+            }
 
             return false;
         }

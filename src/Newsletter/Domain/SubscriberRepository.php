@@ -10,6 +10,9 @@ interface SubscriberRepository
 
     public function findByEmail(string $email): ?Subscriber;
 
+    /** Reads the current status even when a worker has already loaded this address. */
+    public function isSubscribed(string $email): bool;
+
     /** How many are subscribed now. */
     public function countSubscribed(): int;
 

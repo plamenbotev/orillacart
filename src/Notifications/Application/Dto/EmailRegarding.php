@@ -13,6 +13,7 @@ final readonly class EmailRegarding
     private function __construct(
         public ?int $orderNumber,
         public ?string $replyTo,
+        public ?SubscriberMail $subscribers = null,
     ) {}
 
     /** An order's email; a reply goes to $replyTo when given (the customer, for the shop's own copy). */
@@ -22,8 +23,8 @@ final readonly class EmailRegarding
     }
 
     /** An email of no order whose replies go to $replyTo; null for the shop's address as usual. */
-    public static function replyTo(?string $replyTo): self
+    public static function replyTo(?string $replyTo, ?SubscriberMail $subscribers = null): self
     {
-        return new self(null, $replyTo);
+        return new self(null, $replyTo, $subscribers);
     }
 }

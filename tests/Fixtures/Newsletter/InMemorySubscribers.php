@@ -34,6 +34,11 @@ final class InMemorySubscribers implements SubscriberRepository
         return null;
     }
 
+    public function isSubscribed(string $email): bool
+    {
+        return $this->findByEmail($email)?->isSubscribed() ?? false;
+    }
+
     public function countSubscribed(): int
     {
         return \count(array_filter($this->subscribers, static fn(Subscriber $subscriber): bool => $subscriber->isSubscribed()));

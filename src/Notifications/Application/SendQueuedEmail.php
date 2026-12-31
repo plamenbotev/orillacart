@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace OrillaCart\Notifications\Application;
 
+use OrillaCart\Extension\Background\Jobs;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Jobs\Application\TriesAsMail;
+use OrillaCart\Newsletter\Domain\SubscriberRepository;
 use OrillaCart\Notifications\Application\Dto\Email;
 use OrillaCart\Notifications\Application\Dto\EmailAttachment;
+use OrillaCart\Notifications\Application\Dto\SubscriberMail;
 use OrillaCart\Notifications\Domain\QueuedMails;
 use OrillaCart\Notifications\Domain\SentEmail;
 use OrillaCart\Notifications\Domain\SentEmails;
@@ -43,6 +46,8 @@ final readonly class SendQueuedEmail implements JobHandler, ShowsPayload
         private ClockInterface $clock,
         private Transactions $transactions,
         private QueuedMails $mails,
+        private SubscriberRepository $subscribers,
+        private Jobs $jobs,
     ) {}
 
     /**
@@ -72,6 +77,7 @@ final readonly class SendQueuedEmail implements JobHandler, ShowsPayload
             'reply_to' => $email->replyTo,
             'kind' => $email->kind,
             'order' => $email->orderNumber,
+            ...($email->subscribers === null ? [] : ['subscribers' => ['job' => $email->subscribers->job, 'arguments' => $email->subscribers->arguments]]),
             'attachments' => array_map(static fn(EmailAttachment $file): array => ['name' => $file->filename, 'content' => base64_encode($file->content)], $email->attachments),
         ];
     }
@@ -101,9 +107,21 @@ final readonly class SendQueuedEmail implements JobHandler, ShowsPayload
             }
             $files[] = new EmailAttachment($file['name'], $content);
         }
+        $subscribers = null;
+        if (\array_key_exists('subscribers', $payload)) {
+            $only = $payload['subscribers'];
+            if (!\is_array($only) || !\array_key_exists('job', $only)) {
+                return null;
+            }
+            try {
+                $subscribers = SubscriberMail::from($only['job'], $only['arguments'] ?? null);
+            } catch (\InvalidArgumentException) {
+                return null;
+            }
+        }
         $order = $payload['order'] ?? null;
 
-        return new Email($to, $subject, $html, $plain, $fromName, $fromAddress, $text('reply_to'), $text('kind'), \is_int($order) ? $order : null, $files);
+        return new Email($to, $subject, $html, $plain, $fromName, $fromAddress, $text('reply_to'), $text('kind'), \is_int($order) ? $order : null, $files, $subscribers);
     }
 
     public static function type(): string
@@ -137,6 +155,18 @@ final readonly class SendQueuedEmail implements JobHandler, ShowsPayload
         }
         $mark = "queued:{$job->id}:{$job->version}";
         if ($this->sent->wasSent($mark)) {
+            return null;
+        }
+        // A refusal by the transport leaves the condition in place for the next attempt.
+        $only = $email->subscribers;
+        if ($only !== null && !$this->subscribers->isSubscribed($email->to)) {
+            $this->transactions->run(function () use ($row, $only): void {
+                $this->mails->forget($row);
+                if ($only->job !== null) {
+                    $this->jobs->push($only->job, $only->arguments);
+                }
+            });
+
             return null;
         }
         if (!$this->mailer->send($email)) {
