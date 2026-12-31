@@ -63,8 +63,8 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   67 since where the shop's own emails go (`Emails::shopAddress()`);
   69 since emails the owner makes in the add-on (`ownEmailsFrom()`, `Emails::laidOut()`, `layoutUrl()`, `forgetOwn()`);
   70 since the shop's brands (`brands()`);
-  75 since delivery only to current subscribers (`Emails::forSubscribers()`);
   73 since who makes the products (`makers()`, `ProductSummary::$safety`);
+  75 since delivery only to current subscribers (`Emails::forSubscribers()`);
   50 since whether an id is registered already (`isTaken()`); 51 since objects made one at a time (`inTurn()`);
   41 since routes (`Rest\Route`) and staff rights (`staffRight()`);
   42 since being asked before a change (`Event\Asked`), the events of shipments, returns, invoices and customers,
@@ -387,11 +387,8 @@ Version 34 lets the shop close a payment the customer left open before the order
   whether anything was taken, since the shop never takes money for a payment it closed. Without it, a customer who
   left a payment open and pays again may pay twice, and the order is flagged for the shop to give one back.
 
-For a payment started with `PaymentStart::post()`, the shop can fail to save the temporary form after the provider
-opened the payment. Checkout and Pay now then return the same order's `receipt_url` with `redirect_url` set to
-`null` and `payment_form_unavailable` set to `true`. Send the customer to that receipt. The reference stays on the
-pending payment. Until the provider confirms that it can no longer take money, the shop starts no replacement.
-If the gateway cannot close it, the receipt asks the customer to contact the shop.
+When the shop cannot keep the form of a `PaymentStart::post()`, the customer is not sent on: the payment is marked
+failed and the customer is told to try again, as when `start()` throws `ProviderUnavailable`.
 
 A gateway whose settings can point at different accounts or modes of the provider (a sandbox and live, another
 app) implements `NamesAccounts` (version 11): `account($settings)` names the one they point at. Each payment

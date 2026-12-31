@@ -9,7 +9,6 @@ use OrillaCart\Catalog\Application\DownloadService;
 use OrillaCart\Catalog\Application\Dto\UploadDownload;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Checkout\Application\Dto\ShippingChoiceView;
-use OrillaCart\Payment\Application\Dto\PaymentOptionView;
 use OrillaCart\Settings\Infrastructure\WordPress\OptionLegalSettingsRepository;
 use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Tests\Fixtures\TemporaryPrivateFiles;
@@ -60,24 +59,6 @@ final class CheckoutInBlocksTest extends RestTestCase
         preg_match_all('/data-orillacart-part="([a-z-]+)"/', $checkout, $redrawn);
         self::assertSame(['checkout-shipping', 'checkout-payment', 'checkout-items', 'checkout-coupons', 'checkout-gift-cards', 'checkout-totals', 'checkout-place-order'], $redrawn[1], 'what the shopper fills in is not drawn anew');
         self::assertTakesAnOrder($checkout);
-    }
-
-    public function testTheReceiptSaysHowToContinueWhenTheShopCouldNotSaveAPaymentForm(): void
-    {
-        $templates = self::kernel()->container()->get(TemplateRenderer::class);
-        self::assertInstanceOf(TemplateRenderer::class, $templates);
-        $draw = static fn(bool $retry): string => $templates->render('storefront/_order_pay_now.html.twig', [
-            'payment_form_unavailable' => true,
-            'order' => ['payment_gateway' => 'card', 'amount_due' => '15', 'currency' => 'EUR'],
-            'receipt' => 'the-order',
-            'pay_methods' => $retry ? [new PaymentOptionView('card', 'Card', '')] : [],
-        ]);
-        $retry = $draw(true);
-        self::assertStringContainsString('The shop will check the earlier payment first.', $retry);
-        self::assertStringContainsString('data-orillacart-pay-now="the-order"', $retry);
-        $wait = $draw(false);
-        self::assertStringContainsString('Contact the shop about this order before paying again.', $wait);
-        self::assertStringNotContainsString('data-orillacart-pay-now', $wait);
     }
 
     public function testAWayToShipCostsWhatTheTotalsCountForIt(): void

@@ -103,43 +103,37 @@ final readonly class Payments
         }
 
         $url = $start->redirectUrl;
-        $missing = false;
+
         if ($url !== null && $start->fields !== null) {
-            // The provider already opened the payment. A local failure must not undo the order or lose the reference.
-            try {
-                $url = $this->forms->keep(new PaymentForm($url, $start->fields));
-            } catch (\Throwable) {
-                // A cache can throw instead of returning false. Its error can contain the form's values.
-                $url = null;
-            }
-            $missing = $url === null;
-            if ($missing) {
-                $this->markMissingForm($payment->id());
-                $this->logger->warning('The shop could not keep the form for payment {payment} of order {order}.', ['payment' => $payment->id(), 'order' => $payment->orderId()]);
+            $url = $this->kept(new PaymentForm($url, $start->fields));
+            if ($url === null) {
+                // Nobody was given the form, so nobody can pay with it: the payment ends as one its provider could not start.
+                $this->logger->error('The form that takes the customer to {gateway} for order {order} could not be kept.', ['gateway' => $gateway->id(), 'order' => $command->orderId]);
+                $payment->fail(null, $this->clock->now());
+                $this->keep($payment);
+
+                throw new PaymentProviderUnavailable($method->name(), 'The shop could not keep the form that takes the customer to the provider.');
             }
         }
 
-        return new PaymentStartView($payment->id(), $url, $missing);
+        return new PaymentStartView($payment->id(), $url);
     }
 
-    /** A notification may have settled the payment while the form was being saved. */
-    private function markMissingForm(int $id): void
+    /** The address of the form; null when it could not be kept. A cache's own error is not passed on: it may hold the form's values. */
+    private function kept(PaymentForm $form): ?string
     {
-        $this->transactions->run(function () use ($id): void {
-            $payment = $this->payments->find($id, true);
-            if ($payment !== null && !$payment->isSettled()) {
-                $payment->formNotSaved();
-                $this->payments->save($payment);
-            }
-        });
+        try {
+            return $this->forms->keep($form);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     /**
      * An order has one payment the customer may still finish (PLAN 1007): the ones it had are closed at their
      * provider before another starts, so a customer who left one open and pays again is not charged twice. None
      * starts while one may have taken the money, or its provider cannot be asked. One whose gateway cannot close
-     * it is left, except when the shop lost the form: then the customer cannot finish that attempt from the
-     * receipt and the shop must check it before offering a replacement.
+     * it is left: should both be paid, the order is flagged for the shop to give one back.
      *
      * @throws PaymentRuleViolation       when an earlier payment was paid, or may have been
      * @throws PaymentProviderUnavailable when its provider cannot be asked now
@@ -151,14 +145,15 @@ final readonly class Payments
             if ($open->isSettled() || $reference === null) {
                 continue;
             }
-            $closer = $this->closer($open);
-            if ($closer === null || PaymentAccount::left($open, $closer[0], $closer[1])) {
-                if ($open->waitsWithoutForm()) {
-                    throw new PaymentRuleViolation('The shop could not check the earlier payment. Contact the shop about this order before paying again.', 'orillacart_earlier_payment_open');
-                }
+            try {
+                $gateway = $this->gateways->get($open->gateway());
+            } catch (PaymentMethodNotFound) {
                 continue;
             }
-            [$gateway, $settings] = $closer;
+            $settings = Gateways::settings($gateway, $this->methods->findByGateway($open->gateway())) ?? new Settings([]);
+            if (!$gateway instanceof ClosesPayments || PaymentAccount::left($open, $gateway, $settings)) {
+                continue;
+            }
             try {
                 $closed = $gateway->close($reference, $settings);
             } catch (ProviderUnavailable $e) {
@@ -173,38 +168,6 @@ final readonly class Payments
                 throw new PaymentRuleViolation('The payment started before for this order may have gone through. Look at the order in a few minutes: if it still waits for payment, pay it then.', 'orillacart_earlier_payment_open');
             }
         }
-    }
-
-    /** @return array{ClosesPayments, Settings}|null */
-    private function closer(Payment $payment): ?array
-    {
-        try {
-            $gateway = $this->gateways->get($payment->gateway());
-        } catch (PaymentMethodNotFound) {
-            return null;
-        }
-
-        if (!$gateway instanceof ClosesPayments) {
-            return null;
-        }
-        $settings = Gateways::settings($gateway, $this->methods->findByGateway($payment->gateway()));
-        if ($settings === null && $payment->waitsWithoutForm()) {
-            return null;
-        }
-
-        return [$gateway, $settings ?? new Settings([])];
-    }
-
-    /** For the receipt: null when no form was lost, otherwise whether paying again can close the earlier attempt. */
-    public function canRetryMissingForm(int $orderId): ?bool
-    {
-        foreach ($this->payments->ofOrder($orderId) as $payment) {
-            if ($payment->waitsWithoutForm()) {
-                return $this->closer($payment) !== null;
-            }
-        }
-
-        return null;
     }
 
     /** "Including VAT (20%): €1.72", a rate after the other; null when the amount holds no tax to name. */

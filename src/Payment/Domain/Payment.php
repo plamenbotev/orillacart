@@ -41,10 +41,6 @@ class Payment
     #[ORM\Column(length: ProviderId::LENGTH, nullable: true)]
     private ?string $reference = null;
 
-    /** The provider opened a session but the shop could not keep the form that leads to it. */
-    #[ORM\Column(options: ['default' => false])]
-    private bool $formUnavailable = false;
-
     /** The provider's id of the money movement, such as a PayPal capture id. */
     #[ORM\Column(length: ProviderId::LENGTH, nullable: true)]
     private ?string $transactionId = null;
@@ -145,16 +141,6 @@ class Payment
     public function refer(string $reference): void
     {
         $this->reference = ProviderId::kept($reference);
-    }
-
-    public function formNotSaved(): void
-    {
-        $this->formUnavailable = true;
-    }
-
-    public function waitsWithoutForm(): bool
-    {
-        return $this->formUnavailable && !$this->isSettled();
     }
 
     /**

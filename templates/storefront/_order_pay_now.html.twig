@@ -2,11 +2,7 @@
 {% if pay_methods ?? [] %}
     <form class="orillacart-pay-now" id="pay" data-orillacart-pay-now="{{ receipt }}">
         <h3 class="orillacart-heading">{{ __('Pay now') }}</h3>
-        {% if payment_form_unavailable ?? false %}
-            <p role="alert">{{ __('Your order is saved. The shop could not open the payment form. Try paying for this order again below. The shop will check the earlier payment first.') }}</p>
-        {% else %}
-            <p>{{ order.status == 'failed' ? __('The payment did not go through. Try again, with the same or another way to pay.') : __('The order waits for its payment. Pay it now, or choose another way to pay.') }}</p>
-        {% endif %}
+        <p>{{ order.status == 'failed' ? __('The payment did not go through. Try again, with the same or another way to pay.') : __('The order waits for its payment. Pay it now, or choose another way to pay.') }}</p>
         <fieldset class="orillacart-choices" data-orillacart-field="payment">
             <legend>{{ __('Payment') }}</legend>
             {% set gateways = pay_methods|map(method => method.gateway) %}
@@ -23,6 +19,4 @@
         {# translators: %s: the order's total -#}
         <button type="submit" class="wp-element-button orillacart-button">{{ __('Pay %s')|format(order.amount_due|money(order.currency)) }}</button>
     </form>
-{% elseif payment_form_unavailable ?? false %}
-    <p role="alert">{{ __('Your order is saved. The shop could not open the payment form. Contact the shop about this order before paying again.') }}</p>
 {% endif %}
