@@ -29,7 +29,7 @@ const POLL = 2000;
 /**
  * Imports a products file, as the export writes it: the shop manager uploads it, sees which columns it changes
  * and which it leaves, and starts it; the shop imports it in the background and the card shows how far it got,
- * then what came of each row it refused.
+ * then the totals and the reasons kept for refused rows.
  *
  * @param props          The card's properties.
  * @param props.interval How often a running import is looked at again, in milliseconds.
@@ -207,58 +207,9 @@ export function ImportCard( { interval = POLL }: { interval?: number } ) {
 						) }
 					</>
 				) }
-				{ current?.status === 'done' && (
-					<>
-						<Notice
-							status={
-								current.failed > 0 ? 'warning' : 'success'
-							}
-							isDismissible={ false }
-						>
-							{ sprintf(
-								/* translators: 1: file name, 2: products added, 3: rows updated, 4: rows refused */
-								__(
-									'%1$s is imported: %2$d added, %3$d updated, %4$d refused.',
-									'orillacart'
-								),
-								current.filename,
-								current.created,
-								current.updated,
-								current.failed
-							) }
-						</Notice>
-						{ current.errors.length > 0 && (
-							<ul className="orillacart-import-errors">
-								{ current.errors.map( ( message, index ) => (
-									<li key={ index }>{ message }</li>
-								) ) }
-							</ul>
-						) }
-					</>
-				) }
-				{ current?.status === 'failed' && (
-					<>
-						<Notice status="error" isDismissible={ false }>
-							{ sprintf(
-								/* translators: 1: file name, 2: products added, 3: rows updated, 4: rows refused */
-								__(
-									'The import of %1$s stopped before its end: %2$d added, %3$d updated, %4$d refused.',
-									'orillacart'
-								),
-								current.filename,
-								current.created,
-								current.updated,
-								current.failed
-							) }
-						</Notice>
-						{ current.errors.length > 0 && (
-							<ul className="orillacart-import-errors">
-								{ current.errors.map( ( message, index ) => (
-									<li key={ index }>{ message }</li>
-								) ) }
-							</ul>
-						) }
-					</>
+				{ ( current?.status === 'done' ||
+					current?.status === 'failed' ) && (
+					<ImportResult current={ current } />
 				) }
 				{ current?.status !== 'ready' &&
 					current?.status !== 'running' && (
@@ -281,5 +232,64 @@ export function ImportCard( { interval = POLL }: { interval?: number } ) {
 					) }
 			</CardBody>
 		</Card>
+	);
+}
+
+/**
+ * @param props         The result's properties.
+ * @param props.current The finished or stopped import.
+ */
+function ImportResult( { current }: { current: ProductImport } ) {
+	const stopped = current.status === 'failed';
+	const outcome = current.failed > 0 ? 'warning' : 'success';
+	const reasons = stopped ? current.errors.slice( 0, -1 ) : current.errors;
+	const summary = stopped
+		? /* translators: 1: file name, 2: products added, 3: rows updated, 4: rows refused */
+			__(
+				'The import of %1$s stopped before its end: %2$d added, %3$d updated, %4$d refused.',
+				'orillacart'
+			)
+		: /* translators: 1: file name, 2: products added, 3: rows updated, 4: rows refused */
+			__(
+				'%1$s is imported: %2$d added, %3$d updated, %4$d refused.',
+				'orillacart'
+			);
+
+	return (
+		<>
+			<Notice
+				status={ stopped ? 'error' : outcome }
+				isDismissible={ false }
+			>
+				{ sprintf(
+					summary,
+					current.filename,
+					current.created,
+					current.updated,
+					current.failed
+				) }
+			</Notice>
+			{ stopped && <p>{ current.errors.at( -1 ) }</p> }
+			{ reasons.length < current.failed && (
+				<p role="status">
+					{ sprintf(
+						/* translators: 1: number of reasons shown, 2: total rows refused */
+						__(
+							'Showing reasons for the first %1$d of %2$d refused rows.',
+							'orillacart'
+						),
+						reasons.length,
+						current.failed
+					) }
+				</p>
+			) }
+			{ reasons.length > 0 && (
+				<ul className="orillacart-import-errors">
+					{ reasons.map( ( message, index ) => (
+						<li key={ index }>{ message }</li>
+					) ) }
+				</ul>
+			) }
+		</>
 	);
 }

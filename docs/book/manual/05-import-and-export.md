@@ -34,10 +34,14 @@ first row names the columns.
    not mean to change, press **Choose another file**.
 3. Press **Start the import**. The rows are worked through in the background (*Importing: 0 of 2 rows*); you
    may leave the screen.
-4. The result says how many rows were added, updated and refused, and why each refused row was refused:
+4. The result shows how many rows were added, updated and refused. It lists the line number and reason for
+   each of the first 200 refused rows.
 
    > import.csv is imported: 1 added, 0 updated, 1 refused.
    > Row 3: price: "abc" is not an amount such as 19.90.
+
+If more than 200 rows were refused, the result tells you how many reasons you can see out of the total.
+If the import stopped early, the reason it stopped appears separately above the list.
 
 A refused row changes nothing, and the other rows are not held up by it. Correct the row in the file and
 import the file again: rows already done find their products and are simply updated.
