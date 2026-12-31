@@ -386,6 +386,12 @@ Version 34 lets the shop close a payment the customer left open before the order
   whether anything was taken, since the shop never takes money for a payment it closed. Without it, a customer who
   left a payment open and pays again may pay twice, and the order is flagged for the shop to give one back.
 
+For a payment started with `PaymentStart::post()`, the shop can fail to save the temporary form after the provider
+opened the payment. Checkout and Pay now then return the same order's `receipt_url` with `redirect_url` set to
+`null` and `payment_form_unavailable` set to `true`. Send the customer to that receipt. The reference stays on the
+pending payment. Until the provider confirms that it can no longer take money, the shop starts no replacement.
+If the gateway cannot close it, the receipt asks the customer to contact the shop.
+
 A gateway whose settings can point at different accounts or modes of the provider (a sandbox and live, another
 app) implements `NamesAccounts` (version 11): `account($settings)` names the one they point at. Each payment
 keeps it; while the settings point elsewhere the shop does not ask about the payment, take its notifications,

@@ -67,7 +67,7 @@ final readonly class OrderPaymentStart
             $this->clearing->clear($contents->cartId, $order->number, $order->total, $order->currency);
             $ordered();
 
-            return $this->placed($order->number, $receiptUrl, null);
+            return PlacedOrderView::forOrder($this->orders->order($order->number), $receiptUrl, null);
         }
         try {
             $payment = $this->payments->start(StartPayment::forOrder($order, $gateway));
@@ -93,13 +93,6 @@ final readonly class OrderPaymentStart
             $this->orderPayments->hold($order->number);
         }
 
-        return $this->placed($order->number, $receiptUrl, $payment->redirectUrl);
-    }
-
-    private function placed(int $number, string $receiptUrl, ?string $redirectUrl): PlacedOrderView
-    {
-        $order = $this->orders->order($number);
-
-        return new PlacedOrderView($order->number, $order->status, $order->total, $receiptUrl, $redirectUrl);
+        return PlacedOrderView::forOrder($this->orders->order($order->number), $receiptUrl, $payment);
     }
 }

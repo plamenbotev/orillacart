@@ -14,10 +14,12 @@ final readonly class TransientPaymentForms implements PaymentForms
 {
     private const string KEY = 'orillacart_payform_';
 
-    public function keep(PaymentForm $form): string
+    public function keep(PaymentForm $form): ?string
     {
         $token = bin2hex(random_bytes(32));
-        Transients::keep(self::KEY . IssuedTokens::digest($token), ['action' => $form->action, 'fields' => $form->fields], self::SECONDS);
+        if (!Transients::keep(self::KEY . IssuedTokens::digest($token), ['action' => $form->action, 'fields' => $form->fields], self::SECONDS)) {
+            return null;
+        }
 
         return add_query_arg(self::TOKEN, $token, home_url('/'));
     }

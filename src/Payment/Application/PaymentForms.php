@@ -18,8 +18,8 @@ interface PaymentForms
     /** How long the address works: a form holds what the customer typed, and a provider takes no old one. */
     public const int SECONDS = 3600;
 
-    /** @return string the address whose page posts the form */
-    public function keep(PaymentForm $form): string;
+    /** The address whose page posts the form, or null when the shop could not keep it. */
+    public function keep(PaymentForm $form): ?string;
 
     /** The form kept under the token; null when there is none, or its time is over. */
     public function find(#[\SensitiveParameter] string $token): ?PaymentForm;

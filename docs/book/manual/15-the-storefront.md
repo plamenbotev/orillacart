@@ -158,6 +158,10 @@ to answer. A part with nothing to say for an order, such as *Order downloads* fo
 
 Keep *Pay now* and *Order notices*: they are how a customer pays an order that still waits for its money.
 
+If the shop cannot save the form that takes the customer to a payment provider, the order stays on the receipt.
+The customer can try again there when the shop can check and close the earlier payment first. Otherwise the
+receipt asks them to contact you. Check the payment at the provider before asking them to pay again.
+
 In their account, customers see the same parts. They are arranged there, on the account page.
 
 ### Arranging the account

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Storefront\Infrastructure\WordPress\Blocks;
 
 use OrillaCart\Checkout\Application\PayNow;
+use OrillaCart\Payment\Application\Payments;
 use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Storefront\Infrastructure\WordPress\OrderOnPage;
 
@@ -17,6 +18,7 @@ final readonly class OrderPayNowBlock extends OrderPartBlock
         OrderOnPage $orderPage,
         TemplateRenderer $templates,
         private PayNow $payNow,
+        private Payments $payments,
     ) {
         parent::__construct($orderPage, $templates);
     }
@@ -30,6 +32,14 @@ final readonly class OrderPayNowBlock extends OrderPartBlock
     {
         $order = $this->orderPage->order();
 
-        return $order === null ? [] : ['pay_methods' => $this->payNow->methods($order)];
+        if ($order === null || !$order->payable) {
+            return [];
+        }
+        $retry = $this->payments->canRetryMissingForm($order->number);
+
+        return [
+            'pay_methods' => $retry === false ? [] : $this->payNow->methods($order),
+            'payment_form_unavailable' => $retry !== null,
+        ];
     }
 }

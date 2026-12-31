@@ -9,11 +9,20 @@ use OrillaCart\Payment\Application\PaymentForms;
 
 final class InMemoryPaymentForms implements PaymentForms
 {
+    public bool $refuse = false;
+    public ?\Throwable $failure = null;
+
     /** @var array<string, PaymentForm> */
     private array $forms = [];
 
-    public function keep(PaymentForm $form): string
+    public function keep(PaymentForm $form): ?string
     {
+        if ($this->failure !== null) {
+            throw $this->failure;
+        }
+        if ($this->refuse) {
+            return null;
+        }
         $token = bin2hex(random_bytes(32));
         $this->forms[$token] = $form;
 

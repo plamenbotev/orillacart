@@ -24,6 +24,7 @@ abstract class PaymentFormsContract extends TestCase
 
         $url = $forms->keep(new PaymentForm('https://pay.example/form?a=1&b=2', $fields));
 
+        self::assertNotNull($url);
         ReadLink::assertWhole($url);
         $kept = $forms->find((string) ReadLink::value($url, PaymentForms::TOKEN));
         self::assertSame(['https://pay.example/form?a=1&b=2', $fields], [$kept?->action, $kept?->fields]);
@@ -33,10 +34,14 @@ abstract class PaymentFormsContract extends TestCase
     {
         $forms = $this->forms();
         $form = new PaymentForm('https://pay.example/', ['a' => '1']);
-        $token = (string) ReadLink::value($forms->keep($form), PaymentForms::TOKEN);
+        $first = $forms->keep($form);
+        $second = $forms->keep($form);
+        self::assertNotNull($first);
+        self::assertNotNull($second);
+        $token = (string) ReadLink::value($first, PaymentForms::TOKEN);
 
         self::assertMatchesRegularExpression('/\A[a-f0-9]{64}\z/', $token);
-        self::assertNotSame($token, ReadLink::value($forms->keep($form), PaymentForms::TOKEN));
+        self::assertNotSame($token, ReadLink::value($second, PaymentForms::TOKEN));
         self::assertNull($forms->find(str_repeat('0', 64)));
         self::assertNull($forms->find(''));
         self::assertNull($forms->find($token . "\n"));
