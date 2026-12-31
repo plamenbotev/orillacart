@@ -16,7 +16,7 @@ export interface ProductImport {
 	created: number;
 	updated: number;
 	failed: number;
-	/** "Row 7: …", the first two hundred. */
+	/** The first row reasons kept, followed by the reason for stopping only when status is failed. */
 	errors: string[];
 	created_at: string;
 	finished_at: string | null;

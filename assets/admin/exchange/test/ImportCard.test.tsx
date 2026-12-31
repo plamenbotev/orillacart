@@ -116,6 +116,57 @@ describe( 'ImportCard', () => {
 		expect( polls ).toBe( 1 );
 	} );
 
+	it.each( [
+		{ status: 'done', failed: 0, shown: 0 },
+		{ status: 'done', failed: 200, shown: 200 },
+		{ status: 'done', failed: 201, shown: 200 },
+		{ status: 'failed', failed: 0, shown: 0 },
+		{ status: 'failed', failed: 200, shown: 200 },
+		{ status: 'failed', failed: 201, shown: 200 },
+	] )(
+		'shows $shown row reasons for $failed refusals when the import is $status',
+		async ( { status, failed, shown } ) => {
+			const errors = Array.from(
+				{ length: shown },
+				( _, index ) => `Row ${ index + 2 }: invalid price.`
+			);
+			const stopped = status === 'failed';
+			const reason = `Row ${ failed + 3 }: the import stopped here: file unreadable.`;
+			mockedFetch.mockResolvedValue( {
+				import: {
+					...ready,
+					status,
+					rows: failed + ( stopped ? 2 : 1 ),
+					done: failed + 1,
+					updated: 1,
+					failed,
+					errors: stopped ? [ ...errors, reason ] : errors,
+				},
+			} );
+			render( <ImportCard /> );
+
+			expect(
+				await screen.findByText(
+					new RegExp( `1 updated, ${ failed } refused` ),
+					{
+						selector: '.components-notice__content',
+					}
+				)
+			).toBeVisible();
+			expect(
+				screen.queryByText( /^Showing reasons for/ )?.textContent
+			).toBe(
+				shown < failed
+					? 'Showing reasons for the first 200 of 201 refused rows.'
+					: undefined
+			);
+			expect( screen.queryAllByRole( 'listitem' ) ).toHaveLength( shown );
+			expect( screen.queryAllByText( reason ) ).toHaveLength(
+				stopped ? 1 : 0
+			);
+		}
+	);
+
 	it( 'discards an import whose worker stopped for good', async () => {
 		const calls: string[] = [];
 		mockedFetch.mockImplementation( ( options ) => {

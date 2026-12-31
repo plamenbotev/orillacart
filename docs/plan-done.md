@@ -2084,3 +2084,4 @@ sent from a frame stay put off (1290).
 | ✅ | 1541 | P1 | A subscriber could leave after an add-on queued an email. API 75 lets PHP add-ons require a current subscription at every delivery attempt and queue a job when the email is withheld. Ordinary mail is unchanged. OrillaScript has no corresponding call. |
 | ✅ | 1542 | P2 | Reports said every sale counted on the order date even when the shop counted it on the payment date. Each report now states the chosen day. Refunds keep their own date (#10) |
 | ✅ | 1543 | P2 | After midnight, choosing Today or another period in an open report still counted from the day it was opened. The shop's day at the time of the choice now sets the dates (#11). |  |
+| ✅ | 1544 | P2 | Product imports now say how many refused rows have a reason shown when the list is incomplete. An early stop has its own explanation above the list (#12). |  |

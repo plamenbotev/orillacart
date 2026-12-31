@@ -16,7 +16,7 @@ final readonly class ImportView
     /**
      * @param list<ColumnView> $columns the file's columns the import reads
      * @param list<string>     $ignored the file's columns it does not: unknown, or only exported
-     * @param list<string>     $errors  "Row 7: …", the first ProductImport::MAX_ERRORS of them
+     * @param list<string>     $errors  up to ProductImport::MAX_ERRORS row reasons, then the reason for stopping if failed
      */
     public function __construct(
         public int $id,

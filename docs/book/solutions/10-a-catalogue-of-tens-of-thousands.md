@@ -76,7 +76,8 @@ Size is also a problem of work, not only of speed.
 
 - Import changes only the columns in the file. A nightly file from your supplier with `sku`, `price` and the
   stock columns updates those and nothing else.
-- Rows are worked through in the background. A row that is refused says why, and holds nothing else up.
+- Rows are worked through in the background. The shop counts every refusal, lists the first 200 reasons
+  and goes on to the next row.
 - From the command line or a script, the same import runs through the shop's API (Chapter 21).
 
 **Use attribute sets** (Chapter 3). Ten thousand products with their own "Size" are ten thousand things to
