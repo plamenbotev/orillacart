@@ -137,7 +137,8 @@ Enter your number for each scheme you are registered under.
 
 **What the customer is told.** Whenever goods cross a customs border and no scheme took the tax, checkout says above
 the order button that import VAT and duties may be due on delivery, and so do the receipt, the email and the invoice.
-It does not matter whether you listed a scheme. Nothing is said inside the EU, from the EU to Northern Ireland, or
+It does not matter whether you listed a scheme. When the order has no VAT and your shop has a VAT number, the invoice
+calls it a *VAT-exempt export*, because an invoice without VAT must say why. Nothing is said inside the EU, from the EU to Northern Ireland, or
 for downloads.
 
 If you have a tax rate for a country across the border and no scheme listed for it, its customers may pay the tax

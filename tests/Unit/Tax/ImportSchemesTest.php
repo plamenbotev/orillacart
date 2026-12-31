@@ -10,6 +10,7 @@ use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Checkout\Application\Dto\CheckoutDetails;
 use OrillaCart\Checkout\Application\Dto\PlaceOrder;
 use OrillaCart\Geography\Application\Dto\AddressData;
+use OrillaCart\Ordering\Application\Dto\OrderView;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Settings\Domain\DimensionUnit;
 use OrillaCart\Settings\Domain\StoreSettings;
@@ -72,7 +73,7 @@ final class ImportSchemesTest extends TestCase
         $placed = $this->shop->placement->placeOrder($this->owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Unter den Linden', 'Berlin', '10117', 'DE', '+49 30 000000'), shippingOption: $this->summary('DE')->shippingOption, payment: 'bank_transfer'));
         $order = $this->shop->orders->order($placed->number);
         self::assertSame(['ioss', 'IM2760000001'], [$order->importScheme, $order->importNumber]);
-        $html = $this->shop->templates->render('invoices/document.html.twig', ['document' => ['invoice' => ['number' => 'INV-1', 'kind' => 'invoice', 'amount' => $order->total, 'currency' => $order->currency, 'issued_at' => $order->placedAt], 'seller' => ['legal_name' => 'Shop', 'address' => '', 'vat_number' => '', 'company_number' => '', 'bank_details' => '', 'footer' => ''], 'order' => $order, 'lines' => [], 'taxes' => [], 'corrects' => null, 'decimals' => 2]]);
+        $html = $this->invoice($order, '');
         self::assertStringNotContainsString('IM2760000001', $html, 'the customer could send parcels under it (PLAN 1528)');
         self::assertStringContainsString('under the EU Import One-Stop-Shop (IOSS): none is due on delivery.', $html);
     }
@@ -108,6 +109,24 @@ final class ImportSchemesTest extends TestCase
 
         $download = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(11))->newToken);
         self::assertFalse($this->shop->checkoutSummary->summary($download, new CheckoutDetails('US'))->importCharges, 'nothing is sent');
+    }
+
+    /** PLAN 1533: an invoice without VAT must say why. */
+    public function testAnExportsInvoiceSaysItIsExemptOnlyWhereThatIsWhyItHasNoVat(): void
+    {
+        $placed = $this->shop->placement->placeOrder($this->owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Unter den Linden', 'Berlin', '10117', 'DE', '+49 30 000000'), shippingOption: $this->summary('DE')->shippingOption, payment: 'bank_transfer'));
+        $taxed = $this->shop->orders->order($placed->number);
+        self::assertSame([true, false], [$taxed->importCharges, $taxed->tax === '0']);
+        self::assertStringContainsString('Shipped as an export: import VAT', $this->invoice($taxed, 'DE123456789'), 'VAT was charged');
+
+        $this->owner = new CartOwner($this->shop->cartAdding->add(new CartOwner(null), new AddToCart(10))->newToken);
+        $this->shop->settings->save(new StoreSettings(new Currency('EUR'), 2, WeightUnit::Kilogram, DimensionUnit::Centimetre, 'BG'));
+        $placed = $this->shop->placement->placeOrder($this->owner, new PlaceOrder('ada@example.com', new AddressData('Ada', 'Lovelace', '1 Main Street', 'Albany', '12207', 'US', '+1 518 0000000', state: 'NY'), shippingOption: $this->summary('US')->shippingOption, payment: 'bank_transfer'));
+        $exported = $this->shop->orders->order($placed->number);
+        self::assertSame([true, '0'], [$exported->importCharges, $exported->tax]);
+
+        self::assertStringContainsString('VAT-exempt export: import VAT', $this->invoice($exported, 'BG123456789'));
+        self::assertStringContainsString('Shipped as an export: import VAT', $this->invoice($exported, ''), 'a shop without a VAT number charges none anywhere');
     }
 
     public function testGoodsCrossACustomsBorderWhateverSchemesAreListed(): void
@@ -190,6 +209,11 @@ final class ImportSchemesTest extends TestCase
         }
         self::assertSame([], $this->shop->importSchemes->current()->schemes);
         self::assertSame(['voec', '2024123', '3000'], array_values($this->schemes(new SaveImportRegistration('voec', '2024-123', '3000'))[0]));
+    }
+
+    private function invoice(OrderView $order, string $vat): string
+    {
+        return $this->shop->templates->render('invoices/document.html.twig', ['document' => ['invoice' => ['number' => 'INV-1', 'kind' => 'invoice', 'amount' => $order->total, 'currency' => $order->currency, 'issued_at' => $order->placedAt], 'seller' => ['legal_name' => 'Shop', 'address' => '', 'vat_number' => $vat, 'company_number' => '', 'bank_details' => '', 'footer' => ''], 'order' => $order, 'lines' => [], 'taxes' => [], 'corrects' => null, 'decimals' => 2]]);
     }
 
     /** @return list<array{scheme: string, number: ?string, limit: string}> */
