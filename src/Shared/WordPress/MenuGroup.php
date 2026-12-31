@@ -20,6 +20,7 @@ enum MenuGroup: string
     case System = 'system';
     case Stock = 'stock';
     case PriceRules = 'price-rules';
+    case Makers = 'makers';
     case Attributes = 'attributes';
     case Exchange = 'exchange';
     case Hidden = 'hidden';
@@ -28,7 +29,7 @@ enum MenuGroup: string
     public function isAboutProducts(): bool
     {
         return match ($this) {
-            self::Stock, self::PriceRules, self::Attributes, self::Exchange => true,
+            self::Stock, self::PriceRules, self::Makers, self::Attributes, self::Exchange => true,
             default => false,
         };
     }
@@ -45,6 +46,7 @@ enum MenuGroup: string
             self::System => __('System', 'orillacart'),
             self::Stock => __('Stock', 'orillacart'),
             self::PriceRules => __('Price rules', 'orillacart'),
+            self::Makers => __('Makers', 'orillacart'),
             self::Attributes => __('Attributes and filters', 'orillacart'),
             self::Exchange => __('Import and export', 'orillacart'),
             self::Hidden => '',
@@ -64,6 +66,7 @@ enum MenuGroup: string
             self::System => 70,
             self::Stock => 100,
             self::PriceRules => 110,
+            self::Makers => 115,
             self::Attributes => 120,
             self::Exchange => 130,
             self::Hidden => 1000,

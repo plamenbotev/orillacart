@@ -81,6 +81,7 @@ final readonly class SettingsService
             $command->historyDays,
             $command->unpaidOrdersEach,
             GuestsAtUnpaidLimit::from($command->guestsAtUnpaidLimit),
+            $command->refuseWithoutMaker,
         );
 
         // The settings and what changing them sets off (the catalog's and the carriers' measures converted to a new

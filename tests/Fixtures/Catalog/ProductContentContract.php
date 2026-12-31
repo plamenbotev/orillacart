@@ -102,6 +102,7 @@ abstract class ProductContentContract extends TestCase
         $terms = $content->termIds($mug);
         self::assertSame([[$kitchen, $mugs], [$brand]], [self::sorted($terms['categories']), $terms['brands']], 'a category with every one above it');
         self::assertSame(['categories' => [], 'brands' => []], $content->termIds($plain));
+        self::assertSame([[[[$mugs], [$kitchen]]], []], [$content->categoryLines($mug), $content->categoryLines($plain)], 'each category with those above it, the nearest first');
         self::assertSame([$mug], $this->own($content->productIdsInTerms([$kitchen], [])), 'and the products of those below it');
         self::assertSame([$mug, $spade], self::sorted($this->own($content->productIdsInTerms([$garden], [$brand]))), 'in any of them');
         self::assertSame([], $this->own($content->productIdsInTerms([], [])));

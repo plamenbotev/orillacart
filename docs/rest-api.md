@@ -1658,6 +1658,50 @@ Sets the shop's legal pages, whether checkout asks to accept the terms, and what
   - `withdrawal_form` (int|null): more than 0
   - `ask_downloads_now` (bool): default false
 
+## /makers
+
+### `GET /makers`
+
+The makers of the shop's products and their responsible persons in the EU, by name, with the brands and categories each makes; nothing changes.
+
+- Who: staff who may see the catalog (`orillacart_view_catalog`)
+
+### `POST /makers`
+
+The shop adds a maker: its name, postal address and email or web page, which the product pages show to everyone, and the brands and categories it makes. One outside the EU names its responsible person there.
+
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
+- Body (JSON):
+  - `name` (string): required; not empty; at most 200 characters
+  - `address` (string): required; not empty; at most 500 characters
+  - `country` (string): required; matches `/^[A-Z]{2}\z/`
+  - `contact` (string): required; not empty; at most 200 characters
+  - `responsible_id` (int|null): more than 0
+  - `brand_ids` (list<int>): at most 1000 items; each more than 0
+  - `category_ids` (list<int>): at most 1000 items; each more than 0
+  - `makes_the_rest` (bool): default false
+
+### `PUT /makers/{id}`
+
+Changes a maker's name, address, contact, responsible person and what it makes: every product page that names it shows the change.
+
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
+- Body (JSON):
+  - `name` (string): required; not empty; at most 200 characters
+  - `address` (string): required; not empty; at most 500 characters
+  - `country` (string): required; matches `/^[A-Z]{2}\z/`
+  - `contact` (string): required; not empty; at most 200 characters
+  - `responsible_id` (int|null): more than 0
+  - `brand_ids` (list<int>): at most 1000 items; each more than 0
+  - `category_ids` (list<int>): at most 1000 items; each more than 0
+  - `makes_the_rest` (bool): default false
+
+### `DELETE /makers/{id}`
+
+Deletes a maker that no product and no other maker names.
+
+- Who: staff who may change the catalog (`orillacart_catalog`); needs a nonce (not with an API key)
+
 ## /mcp
 
 ### `GET /mcp`
@@ -2272,6 +2316,9 @@ Saves a product's shop details all at once: price, sale, tax, stock, shipping, i
   - `bundle` (SaveBundle|null)
   - `low_stock_threshold` (int|null): 0 or more
   - `tax_code` (string|null): matches `/^[A-Za-z0-9][A-Za-z0-9._:-]{0,39}$/D`
+  - `maker_id` (int|null): more than 0
+  - `responsible_id` (int|null): more than 0
+  - `safety_exemption` (string|null): one of medicine, food, feed, living, animal_by_product, plant_protection, aircraft, antique
   - `updated_at` (string|null): stays when left out
 
 ### `POST /products/{id}/bundle-quote`
@@ -2319,6 +2366,12 @@ A visitor reviews a product, as the shop's policy and the site's discussion sett
   - `name` (string|null): at most 100 characters
   - `email` (string|null): an email; at most 100 characters
   - `token` (string|null): matches `/^[0-9]{1,10}-[0-9]{1,20}-[0-9]{1,6}-[a-f0-9]{32}$/`
+
+### `GET /products/{id}/safety`
+
+Who made a product and who answers for it in the EU, whether the product, its brand, its category or the shop's default says so, and what it lacks of what the EU's product safety rules ask an offer to show; nothing changes.
+
+- Who: staff who may see the catalog (`orillacart_view_catalog`)
 
 ### `POST /products/{id}/variations`
 
@@ -2732,6 +2785,7 @@ Replaces all the shop's settings in one go: a field left out goes back to its de
   - `history_days` (int): 90 to 3650; default 365
   - `unpaid_orders_each` (int|null): 1 to 100; default 3
   - `guests_at_unpaid_limit` (string): one of confirm_email, refuse; default 'confirm_email'
+  - `refuse_without_maker` (bool): default false
 
 ## /settings-archive
 

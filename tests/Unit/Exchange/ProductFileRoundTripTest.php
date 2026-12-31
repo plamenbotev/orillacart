@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Unit\Exchange;
 
 use OrillaCart\Audit\Application\ChangeLog;
 use OrillaCart\Catalog\Application\Dto\ProductPost;
+use OrillaCart\Catalog\Application\Dto\SaveMaker;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Catalog\Application\ProductLookup;
 use OrillaCart\Catalog\Application\TermNames;
@@ -43,7 +44,7 @@ final class ProductFileRoundTripTest extends TestCase
     {
         $shop = new TestShop();
         $posts = new InMemoryProductPosts($shop->content);
-        $columns = new ProductColumns($shop->extensions, $shop->stockrooms, $shop->logger, new NamedGroups($shop->taxGroups, $shop->shippingClasses));
+        $columns = new ProductColumns($shop->extensions, $shop->stockrooms, $shop->logger, new NamedGroups($shop->taxGroups, $shop->shippingClasses, $shop->makers));
         $choice = new ColumnChoice(new InMemoryExportChoices(), new EnglishColumnNames());
         $export = new ProductsExport($columns, $choice, new ProductLookup($shop->productRecords, $shop->content), $shop->products, $posts, $shop->stock, new CountedForgets(), $shop->logger);
         $calendar = new class implements ShopCalendar {
@@ -52,7 +53,7 @@ final class ProductFileRoundTripTest extends TestCase
                 return new \DateTimeZone('UTC');
             }
         };
-        $rows = new ProductRows($shop->products, new ProductLookup($shop->productRecords, $shop->content), $posts, $shop->stock, $columns, $calendar, $shop->transactions, new NamedGroups($shop->taxGroups, $shop->shippingClasses));
+        $rows = new ProductRows($shop->products, new ProductLookup($shop->productRecords, $shop->content), $posts, $shop->stock, $columns, $calendar, $shop->transactions, new NamedGroups($shop->taxGroups, $shop->shippingClasses, $shop->makers));
         $records = new InMemoryProductImports();
         // The shop's transactions, as the import's table is: a write outside one is refused (PLAN 1196).
         $records->transactions = $shop->transactions;
@@ -60,7 +61,7 @@ final class ProductFileRoundTripTest extends TestCase
         $shop->jobs->with(new ImportProducts($imports, $shop->clock));
 
         $shop->content->add(10, "=Tables & Chairs' \"best\"");
-        $shop->products->save(10, new SaveProduct('1299', sku: 'T|1', weight: '2.5', taxGroupId: $books = $shop->taxGroups->create(new SaveTaxGroup('Books & maps'))->id, shippingClassId: $bulky = $shop->shippingClasses->create(new SaveShippingClass('Bulky'))->id, priceVisibility: 'hidden'));
+        $shop->products->save(10, new SaveProduct('1299', sku: 'T|1', weight: '2.5', taxGroupId: $books = $shop->taxGroups->create(new SaveTaxGroup('Books & maps'))->id, shippingClassId: $bulky = $shop->shippingClasses->create(new SaveShippingClass('Bulky'))->id, priceVisibility: 'hidden', makerId: $acme = $shop->makers->create(new SaveMaker('Acme | Co', '1 Road', 'CN', 'a@example.com'))->id, responsibleId: $acmeEu = $shop->makers->create(new SaveMaker('Acme EU', '1 Weg', 'DE', 'eu@example.com'))->id, safetyExemption: 'antique'));
         $posts->posts[10] = new ProductPost(
             'private',
             '<p>Oak & ash</p>',
@@ -70,9 +71,11 @@ final class ProductFileRoundTripTest extends TestCase
             ['A | B', 'x\\y', 'plain'],
             '4006381333931',
             'MPN\\7',
+            "Hot.\nKeep away from children.",
+            ['https://shop.test/files/manual.pdf', 'https://shop.test/files/a|b.pdf'],
         );
         $wanted = $posts->posts[10];
-        $export->choose(new ChooseColumns(['id', 'name', 'status', 'sku', 'price', 'weight', 'categories', 'brands', 'tags', 'description', 'tax_group', 'shipping_class', 'price_visibility', 'download_limit', 'download_expiry_days', 'gtin', 'mpn']));
+        $export->choose(new ChooseColumns(['id', 'name', 'status', 'sku', 'price', 'weight', 'categories', 'brands', 'tags', 'description', 'tax_group', 'shipping_class', 'price_visibility', 'download_limit', 'download_expiry_days', 'gtin', 'mpn', 'maker', 'responsible', 'safety_exemption', 'safety_warnings', 'safety_files']));
 
         $stream = fopen('php://memory', 'w+b');
         self::assertIsResource($stream);
@@ -90,20 +93,21 @@ final class ProductFileRoundTripTest extends TestCase
         $product = $shop->products->product(10);
         self::assertSame(["=Tables & Chairs' \"best\"", '1299', 'T|1', '2.5'], [$product->name, $product->price, $product->sku, $product->weight]);
         self::assertSame([$books, $bulky, 'hidden', null, null], [$product->taxGroupId, $product->shippingClassId, $product->priceVisibility, $product->downloadLimit, $product->downloadExpiryDays]);
+        self::assertSame([$acme, $acmeEu, 'antique'], [$product->makerId, $product->responsibleId, $product->safetyExemption]);
     }
 
     /** Whatever is added to a product is in its file, or is left out here with why. */
     public function testEveryFieldOfAProductIsAColumnOrLeftOutOnPurpose(): void
     {
         $shop = new TestShop();
-        $columns = array_map(static fn(Column $column): string => $column->id, new ProductColumns($shop->extensions, $shop->stockrooms, $shop->logger, new NamedGroups($shop->taxGroups, $shop->shippingClasses))->own());
+        $columns = array_map(static fn(Column $column): string => $column->id, new ProductColumns($shop->extensions, $shop->stockrooms, $shop->logger, new NamedGroups($shop->taxGroups, $shop->shippingClasses, $shop->makers))->own());
         $leftOut = [
             'setIds' => 'made on the product\'s screen, as its attributes are',
             'attributes' => 'shown in the options column, changed on the product\'s screen',
             'bundle' => 'made on the product\'s screen',
             'updatedAt' => 'no field of the product: what a save is checked against',
         ];
-        $written = ['sale' => 'sale_price', 'taxGroupId' => 'tax_group', 'shippingClassId' => 'shipping_class'];
+        $written = ['sale' => 'sale_price', 'taxGroupId' => 'tax_group', 'shippingClassId' => 'shipping_class', 'makerId' => 'maker', 'responsibleId' => 'responsible'];
         $missing = [];
         foreach (new \ReflectionMethod(SaveProduct::class, '__construct')->getParameters() as $field) {
             $name = $field->getName();

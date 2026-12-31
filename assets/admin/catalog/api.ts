@@ -127,6 +127,12 @@ export interface Product {
 	length: string | null;
 	width: string | null;
 	height: string | null;
+	/** Who made it, over its brand's, category's or the shop's maker; null for theirs. */
+	maker_id: number | null;
+	/** Who answers for it in the EU, over its maker's own responsible person. */
+	responsible_id: number | null;
+	/** Why the EU's product safety rules do not cover it; null when they do. */
+	safety_exemption: string | null;
 	set_ids: number[];
 	/** The product's own attributes. */
 	attributes: Attribute[];
@@ -257,6 +263,9 @@ export function toProductInput( product: Product ): ProductInput {
 		length: product.length,
 		width: product.width,
 		height: product.height,
+		maker_id: product.maker_id,
+		responsible_id: product.responsible_id,
+		safety_exemption: product.safety_exemption,
 		set_ids: product.set_ids,
 		attributes: product.attributes.map( toAttributeInput ),
 		download_limit: product.download_limit,

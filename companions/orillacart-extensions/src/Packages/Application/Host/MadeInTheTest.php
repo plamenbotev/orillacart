@@ -114,6 +114,8 @@ final readonly class MadeInTheTest
                 $f->name === 'shop.cart.add' => fn(Context $c, mixed $item, mixed ...$rest): mixed => $does($c, \is_array($item) ? $this->ofItsOwn($c, $item) : $item, ...$rest),
                 $f->name === 'shop.orders.quote' => fn(Context $c, mixed $order, mixed ...$rest): mixed => $does($c, $this->order($c, $order), ...$rest),
                 isset(self::MAKES[$f->name]) => $this->making($does, ...self::MAKES[$f->name]),
+                // No function of a script's makes one, so a test has none, whatever the shop it runs in has.
+                $f->name === 'shop.makers.list' => static fn(Context $c): array => [],
                 $f->name === 'shop.catalog.list' => fn(Context $c, mixed $query = null): array => $c->measured(Values::catalogPage($this->mockups->list(self::asked($query)))),
                 default => $f->inTests,
             };

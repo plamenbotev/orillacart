@@ -38,6 +38,7 @@ test.describe( 'The product’s edit screen', () => {
 		await expect( box.getByRole( 'tab' ) ).toHaveText( [
 			'Price and tax',
 			'Weight and size',
+			'Safety',
 			'Stock',
 			'Attributes',
 			'Downloads',
@@ -104,7 +105,9 @@ test.describe( 'The product’s edit screen', () => {
 			// A refusal keeps the page, with the reasons in the box.
 			await page.locator( '#publish' ).click();
 			await expect(
-				box.locator( '.components-notice__content' )
+				box
+					.locator( '.components-notice__content' )
+					.filter( { hasText: 'Some fields are not valid' } )
 			).toContainText( 'Price:' );
 			await expect( page ).toHaveURL( /action=edit/ );
 

@@ -24,6 +24,9 @@ final readonly class ProductDetails
      * @param int|null    $backorderLimit      how many it may owe at most, as variations do unless they say; null for no limit
      * @param int|null    $lowStockThreshold   the shop hears when a stockroom holds this many or fewer, as of variations
      *                                         unless they say; null for the stockroom's or the shop's
+     * @param int|null    $makerId             who made it; null for the maker of its brand or category (ProductSafety)
+     * @param int|null    $responsibleId       who answers for it in the EU, over the maker's own; null for the maker's
+     * @param SafetyExemption|null $safetyExemption why the EU's product safety rules do not cover it; null when they do
      * @param string|null $taxCode             what tax services call it, over its tax group's; null for the group's
      */
     public function __construct(
@@ -47,6 +50,9 @@ final readonly class ProductDetails
         public ?int $backorderLimit = null,
         public ?int $lowStockThreshold = null,
         public ?string $taxCode = null,
+        public ?int $makerId = null,
+        public ?int $responsibleId = null,
+        public ?SafetyExemption $safetyExemption = null,
     ) {
         self::validSku($sku);
         if ($taxCode !== null && preg_match(TaxCode::PATTERN, $taxCode) !== 1) {

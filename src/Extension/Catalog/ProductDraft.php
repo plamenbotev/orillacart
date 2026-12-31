@@ -21,6 +21,10 @@ final readonly class ProductDraft
      * @param string|null                $stockMode    tracked, always_available (never runs out) or unavailable
      * @param list<AttributeDraft>|null  $attributes   the product's own attributes, in order; replaces those it had, keeping the ids of those named alike
      * @param list<int>|null             $attributeSetIds the attribute sets whose attributes it offers
+     * @param int|null                   $makerId      who made it, by Makers; 0 for its brand's, category's or the shop's (API 73)
+     * @param int|null                   $responsibleId who answers for it in the EU, over its maker's own; 0 for that one (API 73)
+     * @param string|null                $safetyExemption why the EU's product safety rules do not cover it, such as "food"; "" when they do (API 73)
+     * @param string|null                $safetyWarnings the warnings its page shows, as plain text (API 73)
      */
     public function __construct(
         public ?string $name = null,
@@ -39,5 +43,9 @@ final readonly class ProductDraft
         public ?bool $featured = null,
         public ?array $attributes = null,
         public ?array $attributeSetIds = null,
+        public ?int $makerId = null,
+        public ?int $responsibleId = null,
+        public ?string $safetyExemption = null,
+        public ?string $safetyWarnings = null,
     ) {}
 }

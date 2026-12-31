@@ -49,6 +49,8 @@ A business in your own country pays VAT as a consumer does.
 
 - **Prices include tax**: ticked. Consumers in the EU are shown the price they pay.
 - **Text after prices**: *incl. VAT*, so that it is said.
+- **Products › Makers**: who made what you sell and, for makers outside the EU, who answers for it in the EU. The
+  product pages must show both, with the product's warnings (manual, Chapter 3).
 - **Show the lowest price of the last 30 days on sales** (**Settings › General › Selling**): on, at least 30
   days before your first sale (Solution 6).
 - **Delivery costs before the order.** The **Shipping and payment** page and the cart must show them. The

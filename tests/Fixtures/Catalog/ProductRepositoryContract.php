@@ -19,6 +19,7 @@ use OrillaCart\Catalog\Domain\ProductCriteria;
 use OrillaCart\Catalog\Domain\ProductDetails;
 use OrillaCart\Catalog\Domain\ProductRepository;
 use OrillaCart\Catalog\Domain\ProductType;
+use OrillaCart\Catalog\Domain\SafetyExemption;
 use OrillaCart\Catalog\Domain\Sale;
 use OrillaCart\Catalog\Domain\StockMode;
 use OrillaCart\Catalog\Domain\VariationDetails;
@@ -48,6 +49,9 @@ abstract class ProductRepositoryContract extends TestCase
 
     /** The attribute sets, kept where the products are: the products' sets and their options are theirs. */
     abstract protected function sets(): AttributeSetRepository;
+
+    /** The id of a maker that is there: a product names no other. */
+    abstract protected function maker(): int;
 
     /**
      * Runs the work as the shop does: in a transaction.
@@ -270,6 +274,28 @@ abstract class ProductRepositoryContract extends TestCase
         self::assertSame($group + 1, $products->find($this->id(2))?->details()->shippingClassId, 'another class kept');
     }
 
+    public function testTheProductsTheSafetyRulesAskAboutAndThoseThatNameAMaker(): void
+    {
+        $products = $this->products();
+        $maker = $this->maker();
+        $this->saved($this->product(0, details: ['makerId' => $maker]));
+        $this->saved($this->product(1, details: ['responsibleId' => $maker]));
+        $this->saved($this->product(2));
+        $this->saved($this->product(3, details: ['type' => ProductType::Virtual]));
+        $this->saved($this->product(4, details: ['makerId' => $maker, 'safetyExemption' => SafetyExemption::Food]));
+        $this->saved($this->bundle(5, [0], Bundle::SUM));
+        $this->forget();
+
+        self::assertSame(3, $products->countNamingMaker($maker), 'as the maker or the responsible person, not covered ones too');
+        self::assertSame([
+            ['id' => $this->id(0), 'maker' => $maker, 'responsible' => null, 'bundle' => false],
+            ['id' => $this->id(1), 'maker' => null, 'responsible' => $maker, 'bundle' => false],
+            ['id' => $this->id(2), 'maker' => null, 'responsible' => null, 'bundle' => false],
+            ['id' => $this->id(5), 'maker' => null, 'responsible' => null, 'bundle' => true],
+        ], array_values(array_filter($products->underSafetyRules(), fn(array $one): bool => $this->own([$one['id']]) !== [])), 'neither what is not sent nor what the rules do not cover');
+        self::assertSame(SafetyExemption::Food, $products->find($this->id(4))?->details()->safetyExemption);
+    }
+
     public function testALockedReadNeedsATransaction(): void
     {
         $products = $this->products();
@@ -461,7 +487,7 @@ abstract class ProductRepositoryContract extends TestCase
     }
 
     /**
-     * @param array{taxGroupId?: int, shippingClassId?: int, type?: ProductType, price?: string, sale?: Sale, purchasable?: bool, featured?: bool, visibility?: PriceVisibility, weight?: string, length?: string, height?: string, lowStockThreshold?: int} $details
+     * @param array{taxGroupId?: int, shippingClassId?: int, type?: ProductType, price?: string, sale?: Sale, purchasable?: bool, featured?: bool, visibility?: PriceVisibility, weight?: string, length?: string, height?: string, lowStockThreshold?: int, makerId?: int, responsibleId?: int, safetyExemption?: SafetyExemption} $details
      */
     private function product(int $n, ?string $sku = null, StockMode $stock = StockMode::Tracked, array $details = []): Product
     {
@@ -479,6 +505,9 @@ abstract class ProductRepositoryContract extends TestCase
             priceVisibility: $details['visibility'] ?? PriceVisibility::Shop,
             shippingClassId: $details['shippingClassId'] ?? null,
             lowStockThreshold: $details['lowStockThreshold'] ?? null,
+            makerId: $details['makerId'] ?? null,
+            responsibleId: $details['responsibleId'] ?? null,
+            safetyExemption: $details['safetyExemption'] ?? null,
         ));
     }
 

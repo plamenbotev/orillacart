@@ -13,6 +13,7 @@ use OrillaCart\Catalog\Application\Dto\SaveOption;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Catalog\Application\Dto\SaveSale;
 use OrillaCart\Catalog\Application\Dto\SaveVariation;
+use OrillaCart\Catalog\Application\Makers;
 use OrillaCart\Catalog\Application\OptionTranslations;
 use OrillaCart\Catalog\Application\ProductChangedMeanwhile;
 use OrillaCart\Catalog\Application\ProductService;
@@ -28,6 +29,7 @@ use OrillaCart\Tax\Application\Dto\SaveTaxGroup;
 use OrillaCart\Tax\Application\TaxGroupService;
 use OrillaCart\Tests\Fixtures\Catalog\CatalogIds;
 use OrillaCart\Tests\Fixtures\Catalog\InMemoryAttributeSetRepository;
+use OrillaCart\Tests\Fixtures\Catalog\InMemoryMakerRepository;
 use OrillaCart\Tests\Fixtures\Catalog\InMemoryProductContent;
 use OrillaCart\Tests\Fixtures\Catalog\InMemoryProductRepository;
 use OrillaCart\Tests\Fixtures\FakeLanguages;
@@ -69,7 +71,7 @@ final class ProductServiceTest extends TestCase
         $carriers = new InMemoryCarrierRepository();
         $groups->transactions = $classes->transactions = $carriers->transactions = $transactions;
         $this->taxGroups = new TaxGroupService($groups, new InMemoryTaxSettingsRepository(), new GeographyService(new InMemoryCountryRepository()), $this->events, $transactions);
-        $this->products = new ProductService($productRepository, $setRepository, $this->content, $this->taxGroups, new ShippingClassService($classes, $carriers, $this->events, $transactions), $this->events, new ProductTranslations(new FakeContentLanguages([]), $productRepository, $this->content), $texts = new AttributeTexts(new ContentTranslations($records = new InMemoryTranslations()->in($transactions)->add(new AttributeTranslations(), new OptionTranslations()), $records, new FakeContentLanguages([]), new FakeLanguages())), $transactions, FakeTranslationService::none(), new \Symfony\Component\Clock\NativeClock());
+        $this->products = new ProductService($productRepository, $setRepository, $this->content, $this->taxGroups, new ShippingClassService($classes, $carriers, $this->events, $transactions), $this->events, new ProductTranslations(new FakeContentLanguages([]), $productRepository, $this->content), $texts = new AttributeTexts(new ContentTranslations($records = new InMemoryTranslations()->in($transactions)->add(new AttributeTranslations(), new OptionTranslations()), $records, new FakeContentLanguages([]), new FakeLanguages())), $transactions, FakeTranslationService::none(), new \Symfony\Component\Clock\NativeClock(), new Makers(new InMemoryMakerRepository($transactions), $productRepository, new GeographyService(new InMemoryCountryRepository()), $transactions));
         $this->sets = new AttributeSetService($setRepository, $productRepository, $this->events, $texts, $transactions, FakeTranslationService::none());
     }
 

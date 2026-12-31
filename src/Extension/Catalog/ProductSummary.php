@@ -37,5 +37,7 @@ final readonly class ProductSummary
         public array $attributes = [],
         public array $categoryIds = [],
         public array $brandIds = [],
+        /** Its maker, warnings and instructions (API 73; null before). */
+        public ?SafetySummary $safety = null,
     ) {}
 }

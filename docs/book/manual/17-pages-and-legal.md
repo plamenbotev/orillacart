@@ -123,6 +123,7 @@ Three settings elsewhere exist because of consumer law:
 | Setting | Where | Why |
 | --- | --- | --- |
 | **Show the lowest price of the last 30 days on sales** | **Settings › General › Selling** | The EU's Omnibus directive asks it of shops that announce a price reduction |
+| **Publish a product only once its maker is named** | **Settings › General › Selling** | The EU asks every offer to show who made the product (Chapter 3) |
 | **Text after prices**, such as *incl. VAT* | **Settings › Tax** | Consumers must see whether tax is included |
 | Verified buyers on reviews | **Settings › Storefront › Reviews** | Shops must say whether reviews come from real buyers |
 

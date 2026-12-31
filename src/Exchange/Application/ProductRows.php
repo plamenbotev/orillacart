@@ -8,6 +8,7 @@ use OrillaCart\Catalog\Application\AmountText;
 use OrillaCart\Catalog\Application\Dto\ProductPost;
 use OrillaCart\Catalog\Application\Dto\ProductPostChange;
 use OrillaCart\Catalog\Application\Dto\ProductView;
+use OrillaCart\Catalog\Application\Dto\SafetyWords;
 use OrillaCart\Catalog\Application\Dto\SaleView;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Catalog\Application\Dto\SaveSale;
@@ -19,6 +20,7 @@ use OrillaCart\Catalog\Application\ProductService;
 use OrillaCart\Catalog\Application\TermNames;
 use OrillaCart\Catalog\Domain\Backorders;
 use OrillaCart\Catalog\Domain\PriceVisibility;
+use OrillaCart\Catalog\Domain\SafetyExemption;
 use OrillaCart\Exchange\Application\Dto\Column;
 use OrillaCart\Exchange\Application\Dto\ProductRow;
 use OrillaCart\Exchange\Application\Dto\ReadRow;
@@ -192,7 +194,7 @@ final readonly class ProductRows
     /**
      * @param array<string, string> $row
      *
-     * @return array{price?: string, type?: string, sale?: ?SaveSale, sku?: ?string, taxable?: bool, stockMode?: string, purchasable?: bool, featured?: bool, weight?: ?string, length?: ?string, width?: ?string, height?: ?string, backorders?: string, backorderLimit?: ?int, lowStockThreshold?: ?int, taxCode?: ?string, taxGroupId?: ?int, shippingClassId?: ?int, priceVisibility?: string, downloadLimit?: ?int, downloadExpiryDays?: ?int}
+     * @return array{price?: string, type?: string, sale?: ?SaveSale, sku?: ?string, taxable?: bool, stockMode?: string, purchasable?: bool, featured?: bool, weight?: ?string, length?: ?string, width?: ?string, height?: ?string, backorders?: string, backorderLimit?: ?int, lowStockThreshold?: ?int, taxCode?: ?string, taxGroupId?: ?int, shippingClassId?: ?int, priceVisibility?: string, downloadLimit?: ?int, downloadExpiryDays?: ?int, makerId?: ?int, responsibleId?: ?int, safetyExemption?: ?string}
      */
     private function productChanges(array $row, ?SaleView $sale, \DateTimeZone $zone): array
     {
@@ -223,6 +225,14 @@ final readonly class ProductRows
         }
         if (\array_key_exists('download_expiry_days', $row)) {
             $changes['downloadExpiryDays'] = self::number($row['download_expiry_days'], 'download_expiry_days', 1);
+        }
+        foreach (['maker' => 'makerId', 'responsible' => 'responsibleId'] as $column => $field) {
+            if (\array_key_exists($column, $row)) {
+                $changes[$field] = $this->groups->maker($row[$column], $column);
+            }
+        }
+        if (\array_key_exists('safety_exemption', $row)) {
+            $changes['safetyExemption'] = $row['safety_exemption'] === '' ? null : self::choice($row['safety_exemption'], SafetyExemption::values(), 'safety_exemption');
         }
         // An empty cell takes the code off: the product goes by its tax group's again.
         if (\array_key_exists('tax_code', $row)) {
@@ -311,11 +321,11 @@ final readonly class ProductRows
     }
 
     /**
-     * The barcode and the part number, each null when the file has no such column.
+     * The barcode, the part number and the safety texts, each null when the file has no such column.
      *
      * @param array<string, string> $row
      *
-     * @return array{barcode: ?string, partNumber: ?string}
+     * @return array{barcode: ?string, partNumber: ?string, warnings: ?string, safetyFiles: ?list<string>}
      */
     private static function identifiers(array $row): array
     {
@@ -328,7 +338,12 @@ final readonly class ProductRows
             throw new \InvalidArgumentException(\sprintf('mpn: it has at most %d characters.', ProductPost::PART_NUMBER_MOST));
         }
 
-        return ['barcode' => $barcode, 'partNumber' => $partNumber];
+        $warnings = $row['safety_warnings'] ?? null;
+        if ($warnings !== null && mb_strlen($warnings) > SafetyWords::MOST) {
+            throw new \InvalidArgumentException(\sprintf('safety_warnings: they have at most %d characters.', SafetyWords::MOST));
+        }
+
+        return ['barcode' => $barcode, 'partNumber' => $partNumber, 'warnings' => $warnings, 'safetyFiles' => \array_key_exists('safety_files', $row) ? TermNames::listed($row['safety_files']) : null];
     }
 
     /**
@@ -358,6 +373,8 @@ final readonly class ProductRows
             self::differing($lists['tags'], $post->tags),
             $text($identifiers['barcode'], $post->barcode),
             $text($identifiers['partNumber'], $post->partNumber),
+            $text($identifiers['warnings'], $post->warnings),
+            self::differing($identifiers['safetyFiles'], $post->safetyFiles),
         );
     }
 

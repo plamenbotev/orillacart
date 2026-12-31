@@ -46,3 +46,27 @@ export function fetchThumbnails( ids: number[] ): Promise< Thumbnail[] > {
 		} )
 		.catch( () => [] );
 }
+
+/** A file of the media library that is no picture, such as a manual. */
+export type MediaFile = { id: number; name: string };
+
+/**
+ * The names of media library files, in the order of the ids; one gone from the library is left out.
+ *
+ * @param ids Media library ids.
+ */
+export function fetchFileNames( ids: number[] ): Promise< MediaFile[] > {
+	return apiFetch< { id: number; source_url: string }[] >( {
+		path: addQueryArgs( '/wp/v2/media', {
+			include: ids.join( ',' ),
+			orderby: 'include',
+			per_page: 100,
+			_fields: 'id,source_url',
+		} ),
+	} ).then( ( media ) =>
+		media.map( ( { id, source_url: url } ) => ( {
+			id,
+			name: decodeURIComponent( url.split( '/' ).pop() ?? '' ),
+		} ) )
+	);
+}

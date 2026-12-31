@@ -131,6 +131,17 @@ interface ProductRepository
     /** How many products the tax group taxes (bundles and variations take their product's). */
     public function countTaxedBy(int $taxGroupId): int;
 
+    /** How many products name the maker themselves, as their maker or their responsible person. */
+    public function countNamingMaker(int $makerId): int;
+
+    /**
+     * The products the EU's product safety rules may ask about: those sent to customers that say no reason why the
+     * rules do not cover them, with the maker and the responsible person each names itself.
+     *
+     * @return list<array{id: int, maker: ?int, responsible: ?int, bundle: bool}> by id
+     */
+    public function underSafetyRules(): array;
+
     /**
      * Saves the product with its attributes and variations; new ones have their ids afterwards.
      */

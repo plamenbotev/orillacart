@@ -9,6 +9,7 @@ use OrillaCart\Extension\Catalog\CatalogProduct;
 use OrillaCart\Extension\Catalog\CatalogQuery;
 use OrillaCart\Extension\Catalog\ProductSummary;
 use OrillaCart\Extension\Catalog\ProductVariationSummary;
+use OrillaCart\Extension\Catalog\SafetySummary;
 use OrillaCart\Extension\Storefront\ShownProduct;
 
 /**
@@ -86,7 +87,7 @@ final readonly class ProductMockups
             new ProductVariationSummary($id * 10 + 2, 'Large', "MOCKUP-{$id}-L", $product->highestPrice, null, false, 0),
         ];
 
-        return new ProductSummary($id, $product->name, $product->type, "MOCKUP-{$id}", $product->price ?? '0', $product->regularPrice, $product->forSale, $product->inStock ? ($product->type === 'virtual' ? null : 5) : 0, $product->onBackorder, $variations, true);
+        return new ProductSummary($id, $product->name, $product->type, "MOCKUP-{$id}", $product->price ?? '0', $product->regularPrice, $product->forSale, $product->inStock ? ($product->type === 'virtual' ? null : 5) : 0, $product->onBackorder, $variations, true, safety: new SafetySummary(null, null, null, '', []));
     }
 
     /** One of them as the shop hands a product page's block its product. */

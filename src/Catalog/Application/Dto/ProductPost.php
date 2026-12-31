@@ -28,5 +28,9 @@ final readonly class ProductPost
         public array $tags,
         public string $barcode = '',
         public string $partNumber = '',
+        /** The warnings buyers must see, as plain text. */
+        public string $warnings = '',
+        /** @var list<string> the addresses of its instruction files, PDFs of the media library */
+        public array $safetyFiles = [],
     ) {}
 }

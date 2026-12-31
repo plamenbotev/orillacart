@@ -53,6 +53,7 @@ import {
 	useRecordFields,
 } from '../shared/ExtensionFields';
 import { ProductSections, Section } from './ProductSections';
+import { SafetySection } from './SafetySection';
 
 const NO_SETS: AttributeSet[] = [];
 const NO_GROUPS: TaxGroup[] = [];
@@ -556,6 +557,21 @@ export function ProductPanels() {
 					</div>
 				</Section>
 
+				{ draft.type === 'physical' && (
+					<Section
+						name="orillacart-safety"
+						title={ __( 'Safety', 'orillacart' ) }
+					>
+						<SafetySection
+							productId={ productId }
+							savedAt={ product.updated_at ?? null }
+							fields={ draft }
+							onChange={ change }
+							onError={ fail }
+						/>
+					</Section>
+				) }
+
 				<Section
 					name="orillacart-stock"
 					title={ __( 'Stock', 'orillacart' ) }
@@ -796,6 +812,9 @@ const LABELS: FieldLabels = {
 	length: __( 'Length', 'orillacart' ),
 	width: __( 'Width', 'orillacart' ),
 	height: __( 'Height', 'orillacart' ),
+	maker_id: __( 'Maker', 'orillacart' ),
+	responsible_id: __( 'Responsible person in the EU', 'orillacart' ),
+	safety_exemption: __( 'EU product safety rules', 'orillacart' ),
 	stock_mode: __( 'Stock', 'orillacart' ),
 	backorders: __( 'When out of stock', 'orillacart' ),
 	backorder_limit: __( 'Owe at most', 'orillacart' ),

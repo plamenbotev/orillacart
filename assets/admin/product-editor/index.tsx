@@ -15,6 +15,7 @@ import {
 import { IdentifiersFields, LinkedProductsFields } from './LinkedProductsPanel';
 import { ProductPanels } from './ProductPanels';
 import { ServerData } from '../shared/query';
+import { WarningsFields } from './WarningsPanel';
 
 // Loaded on a product's edit screen, the block editor's or the classic one (EditorPanelRegistrar). The product's
 // data is a wide box below the post in both (ProductDataBoxes); the small panels sit in the block editor's sidebar,
@@ -30,6 +31,11 @@ const SMALL: [ string, string, () => ReactNode ][] = [
 		'orillacart-identifiers',
 		__( 'Barcode and part number', 'orillacart' ),
 		IdentifiersFields,
+	],
+	[
+		'orillacart-warnings',
+		__( 'Warnings and instructions', 'orillacart' ),
+		WarningsFields,
 	],
 ];
 

@@ -34,6 +34,14 @@ interface ProductContent
     public function termIds(int $productId): array;
 
     /**
+     * Each category the product is filed in with those above it, the nearest first; each step is the category's ids, its
+     * translations' too, as whoever named it may have done so in another language.
+     *
+     * @return list<list<list<int>>>
+     */
+    public function categoryLines(int $productId): array;
+
+    /**
      * Ids of the products in any of the categories, or the categories below them, or in any of the brands.
      *
      * @param list<int> $categoryIds

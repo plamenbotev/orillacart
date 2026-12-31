@@ -70,6 +70,8 @@ final class Language
      * 28: events of the extension's own, `event "name" { says, values }` and events.announce; fields other add-ons may read,
      *     `shared: true`, and on record_fields_changed.
      * 29: `who: server` of a route, for a webhook.
+     * 30: shop.makers.list, `safety` of a product, and maker_id, responsible_id, safety_exemption and safety_warnings of
+     *     shop.products.create and change.
      */
-    public const int VERSION = 29;
+    public const int VERSION = 30;
 }

@@ -8,6 +8,7 @@ use OrillaCart\Catalog\Domain\Backorders;
 use OrillaCart\Catalog\Domain\PriceVisibility;
 use OrillaCart\Catalog\Domain\ProductDetails;
 use OrillaCart\Catalog\Domain\ProductType;
+use OrillaCart\Catalog\Domain\SafetyExemption;
 use OrillaCart\Catalog\Domain\StockMode;
 use OrillaCart\Shared\Domain\TaxCode;
 use OrillaCart\Shared\Validation\StaysWhenLeftOut;
@@ -81,6 +82,15 @@ final readonly class SaveProduct
         /** What tax services call it, over its tax group's code; null for the group's. */
         #[Assert\Regex(TaxCode::PATTERN, message: TaxCode::MESSAGE)]
         public ?string $taxCode = null,
+        /** Who made it, one of the shop's makers; null for the maker of its brand or category. */
+        #[Assert\Positive]
+        public ?int $makerId = null,
+        /** Who answers for it in the EU, over its maker's own; null for the maker's. */
+        #[Assert\Positive]
+        public ?int $responsibleId = null,
+        /** Why the EU's product safety rules do not cover it, such as "food"; null when they do. */
+        #[Assert\Choice(callback: [SafetyExemption::class, 'values'])]
+        public ?string $safetyExemption = null,
         /**
          * The product's updated_at as it was loaded, null for one never saved: a product saved since is refused (409
          * orillacart_product_changed) rather than overwritten. The assistant may leave it out to save over whatever
@@ -94,7 +104,7 @@ final readonly class SaveProduct
      * The command that saves the product as it is, but for the changes, by argument name: what an import row
      * changes of it.
      *
-     * @param array{price?: string, type?: string, sale?: ?SaveSale, sku?: ?string, taxable?: bool, stockMode?: string, purchasable?: bool, featured?: bool, weight?: ?string, length?: ?string, width?: ?string, height?: ?string, backorders?: string, backorderLimit?: ?int, lowStockThreshold?: ?int, taxCode?: ?string, taxGroupId?: ?int, shippingClassId?: ?int, priceVisibility?: string, downloadLimit?: ?int, downloadExpiryDays?: ?int, attributes?: list<SaveAttribute>, setIds?: list<int>} $changes
+     * @param array{price?: string, type?: string, sale?: ?SaveSale, sku?: ?string, taxable?: bool, stockMode?: string, purchasable?: bool, featured?: bool, weight?: ?string, length?: ?string, width?: ?string, height?: ?string, backorders?: string, backorderLimit?: ?int, lowStockThreshold?: ?int, taxCode?: ?string, makerId?: ?int, responsibleId?: ?int, safetyExemption?: ?string, taxGroupId?: ?int, shippingClassId?: ?int, priceVisibility?: string, downloadLimit?: ?int, downloadExpiryDays?: ?int, attributes?: list<SaveAttribute>, setIds?: list<int>} $changes
      */
     public static function unchanged(ProductView $view, array $changes = []): self
     {
@@ -128,6 +138,9 @@ final readonly class SaveProduct
             'bundle' => $bundle,
             'lowStockThreshold' => $view->lowStockThreshold,
             'taxCode' => $view->taxCode,
+            'makerId' => $view->makerId,
+            'responsibleId' => $view->responsibleId,
+            'safetyExemption' => $view->safetyExemption,
         ];
 
         return new self(...array_merge($arguments, $changes));

@@ -13,6 +13,9 @@ first row names the columns.
 **Import products** reads such a file back. The rules are few, and worth knowing by heart:
 
 - **A row finds its product** by `variation_id`, by `id`, or by SKU, in that order.
+- **Makers are named, never made.** The columns **Maker** and **Responsible person in the EU** take a name from
+  **Products › Makers** (Chapter 3); a name that is not there refuses the row. **Safety warnings** is plain text, and
+  **Safety files** takes addresses of PDF files in the media library.
 - **A row changes only the columns the file has.** A file with `sku` and `price` changes prices and nothing
   else. This is what makes a file safe: leave out what you do not mean to touch.
 - **An empty cell clears the value**, where the value may be empty. An empty `sale_price` ends the sale.

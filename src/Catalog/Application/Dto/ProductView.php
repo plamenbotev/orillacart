@@ -64,6 +64,12 @@ final readonly class ProductView
         public ?string $updatedAt = null,
         /** @var array<string, array<string, mixed>>|null the enabled extensions' fields on it, by extension (design 56); only in one record's view */
         public ?array $extensions = null,
+        /** The maker the product itself names; null for its brand's or category's. */
+        public ?int $makerId = null,
+        /** The responsible person in the EU the product itself names; null for its maker's. */
+        public ?int $responsibleId = null,
+        /** Why the EU's product safety rules do not cover it; null when they do. */
+        public ?string $safetyExemption = null,
     ) {}
 
     /**
@@ -117,6 +123,9 @@ final readonly class ProductView
             $details->lowStockThreshold,
             $details->taxCode,
             $product->updatedAt(),
+            makerId: $details->makerId,
+            responsibleId: $details->responsibleId,
+            safetyExemption: $details->safetyExemption?->value,
         );
     }
 

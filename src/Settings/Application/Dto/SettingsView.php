@@ -61,6 +61,8 @@ final readonly class SettingsView
         public ?int $unpaidOrdersEach = StoreSettings::DEFAULT_UNPAID_ORDERS_EACH,
         /** What a guest is told once the place they order from holds that many: "confirm_email" or "refuse". */
         public string $guestsAtUnpaidLimit = 'confirm_email',
+        /** A product sent to customers is not published until it names its maker, and who answers for it in the EU (design 96). */
+        public bool $refuseWithoutMaker = false,
     ) {}
 
     /**
@@ -105,6 +107,7 @@ final readonly class SettingsView
             $settings->historyDays,
             $settings->unpaidOrdersEach,
             $settings->guestsAtUnpaidLimit->value,
+            $settings->refuseWithoutMaker,
         );
     }
 

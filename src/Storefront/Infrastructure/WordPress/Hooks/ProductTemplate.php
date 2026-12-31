@@ -84,7 +84,7 @@ final readonly class ProductTemplate
      * The header, the page's main part (with a class for the theme) holding the breadcrumbs and these blocks, and
      * the footer. BUY: the name, stars, categories, price, promotions, short description, buying form and delivery
      * estimate;
-     * AFTER: the upsells, related and recently viewed products, and the reviews.
+     * AFTER: the safety details, the upsells, related and recently viewed products, and the reviews.
      */
     private static function page(string $class, string $blocks): string
     {

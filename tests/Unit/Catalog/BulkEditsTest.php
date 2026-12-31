@@ -9,6 +9,7 @@ use OrillaCart\Catalog\Application\Dto\BulkEdit;
 use OrillaCart\Catalog\Application\Dto\SaveAttribute;
 use OrillaCart\Catalog\Application\Dto\SaveBundle;
 use OrillaCart\Catalog\Application\Dto\SaveBundleItem;
+use OrillaCart\Catalog\Application\Dto\SaveMaker;
 use OrillaCart\Catalog\Application\Dto\SaveOption;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Catalog\Application\Dto\SaveSale;
@@ -98,6 +99,23 @@ final class BulkEditsTest extends TestCase
 
         $this->edits->apply([11], new BulkEdit(stock: 'set', stockroomId: $this->room, stockBy: 6, sale: 'remove'));
         self::assertSame([$this->room => 6], $this->shop->stock->levelsOf([StockItemRef::variation($this->small)])["variation:{$this->small}"]);
+    }
+
+    public function testTheMakerAndTheReasonNotCoveredAreSetAndTakenAway(): void
+    {
+        $maker = $this->shop->makers->create(new SaveMaker('Acme', '1 Road', 'DE', 'acme@example.com'))->id;
+        $said = fn(): array => [$this->shop->products->product(10)->makerId, $this->shop->products->product(10)->safetyExemption];
+
+        self::assertSame([], $this->edits->apply([10], new BulkEdit(makerId: $maker, safetyExemption: 'antique')));
+        self::assertSame([$maker, 'antique'], $said());
+        self::assertSame([], $this->edits->apply([10], new BulkEdit(price: 'raise', priceBy: '1')));
+        self::assertSame([$maker, 'antique'], $said(), 'left alone');
+        self::assertSame([], $this->edits->apply([10], new BulkEdit(makerId: 0, safetyExemption: '')));
+        self::assertSame([null, null], $said());
+
+        self::assertCount(1, $this->edits->apply([10], new BulkEdit(makerId: 999)), 'no such maker');
+        $this->expectException(CatalogRuleViolation::class);
+        $this->edits->apply([10], new BulkEdit(safetyExemption: 'because'));
     }
 
     public function testAChangeThatIsNotOneIsRefused(): void

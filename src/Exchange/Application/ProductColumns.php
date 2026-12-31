@@ -41,6 +41,7 @@ final readonly class ProductColumns
         $sale = static fn(ProductRow $row): ?SaleView => $row->variation === null ? $row->product->sale : $row->variation->sale;
         $taxGroup = $this->groups->taxGroupNames();
         $shippingClass = $this->groups->shippingClassNames();
+        $maker = $this->groups->makerNames();
         $columns = [
             new Column('id', 'Product ID', static fn(ProductRow $row): string => (string) $row->product->id),
             new Column('variation_id', 'Variation ID', static fn(ProductRow $row): string => $row->variation === null ? '' : (string) $row->variation->id),
@@ -69,6 +70,11 @@ final readonly class ProductColumns
             new Column('download_expiry_days', 'Days to download', self::productOnly(static fn(ProductRow $row): string => self::number($row->product->downloadExpiryDays)), true),
             new Column('gtin', 'Barcode', self::productOnly(static fn(ProductRow $row): string => $row->post->barcode), true),
             new Column('mpn', 'Part number', self::productOnly(static fn(ProductRow $row): string => $row->post->partNumber), true),
+            new Column('maker', 'Maker', self::productOnly(static fn(ProductRow $row): string => $maker($row->product->makerId)), true),
+            new Column('responsible', 'Responsible person in the EU', self::productOnly(static fn(ProductRow $row): string => $maker($row->product->responsibleId)), true),
+            new Column('safety_exemption', 'Not covered by product safety', self::productOnly(static fn(ProductRow $row): string => $row->product->safetyExemption ?? ''), true),
+            new Column('safety_warnings', 'Safety warnings', self::productOnly(static fn(ProductRow $row): string => $row->post->warnings), true),
+            new Column('safety_files', 'Safety files', self::productOnly(static fn(ProductRow $row): string => TermNames::list($row->post->safetyFiles)), true),
             new Column('purchasable', 'Purchasable', self::productOnly(static fn(ProductRow $row): string => $bool($row->product->purchasable)), true),
             new Column('featured', 'Featured', self::productOnly(static fn(ProductRow $row): string => $bool($row->product->featured)), true),
             new Column('categories', 'Categories', self::productOnly(static fn(ProductRow $row): string => TermNames::paths($row->post->categories)), true),

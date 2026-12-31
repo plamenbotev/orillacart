@@ -466,6 +466,20 @@ export function SettingsScreen() {
 						/>
 						<CheckboxControl
 							label={ __(
+								'Publish a product only once its maker is named',
+								'orillacart'
+							) }
+							help={ __(
+								'And, for a maker outside the EU, a responsible person there: the EU asks every offer to show both. It holds for the editor, imports, add-ons and the assistant. Products already published stay so; the products list finds those with missing safety details.',
+								'orillacart'
+							) }
+							checked={ form.refuse_without_maker }
+							onChange={ ( value ) =>
+								update( 'refuse_without_maker', value )
+							}
+						/>
+						<CheckboxControl
+							label={ __(
 								'Show the lowest price of the last 30 days on sales',
 								'orillacart'
 							) }

@@ -97,6 +97,20 @@ final class InMemoryProductContent implements ProductContent
         return ['categories' => array_keys($categories), 'brands' => $terms['brands']];
     }
 
+    public function categoryLines(int $productId): array
+    {
+        $lines = [];
+        foreach ($this->terms[$productId]['categories'] ?? [] as $category) {
+            $line = [];
+            for ($term = $category; $term !== null && !\in_array([$term], $line, true); $term = $this->parents[$term] ?? null) {
+                $line[] = [$term];
+            }
+            $lines[] = $line;
+        }
+
+        return $lines;
+    }
+
     public function productIdsInTerms(array $categoryIds, array $brandIds): array
     {
         $ids = [];

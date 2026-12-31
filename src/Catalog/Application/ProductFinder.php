@@ -43,6 +43,7 @@ final readonly class ProductFinder
         private InstalledExtensions $extensions,
         private FoundIds $found,
         private ClockInterface $clock,
+        private ProductSafety $safety,
     ) {}
 
     /**
@@ -94,11 +95,15 @@ final readonly class ProductFinder
             $filter->maxPrice === null ? null : Money::of($filter->maxPrice),
             $filter->shippingClass,
             $filter->attributeSet,
-            $filter->missing,
+            $filter->missing === ProductCriteria::NO_SAFETY ? null : $filter->missing,
             $filter->shown === ProductCriteria::PRICE_HIDDEN && $this->settings->current()->hidePrices,
             addOnMark: $filter->addOn,
         );
         $ids = $criteria->narrows() ? $this->products->idsMatching($criteria) : null;
+        if ($filter->missing === ProductCriteria::NO_SAFETY) {
+            $lacking = $this->safety->lacking();
+            $ids = $ids === null ? $lacking : array_values(array_intersect($ids, $lacking));
+        }
         $stock = $filter->stock ?? ($filter->stockroom === null ? null : self::IN_STOCK);
         if ($stock !== null) {
             $stocked = $this->stocked($stock, $filter->stockroom);

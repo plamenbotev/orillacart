@@ -154,6 +154,8 @@ final class Version
      *     and hear of when they change (Event\ShopEvent::RecordFieldsChanged); the customer an add-on's event is about
      *     (Event\EventDeclaration's customer).
      * 72: routes another server calls (Rest\Access::Server).
+     * 73: who makes the products and answers for them in the EU, and a product's warnings (Registry::makers, Catalog\Makers,
+     *     Catalog\ProductSummary::$safety, Catalog\ProductDraft::$makerId and the three after it).
      */
-    public const int CURRENT = 72;
+    public const int CURRENT = 73;
 }

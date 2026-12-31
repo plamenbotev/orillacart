@@ -89,6 +89,9 @@ const product = {
 	length: null,
 	width: null,
 	height: null,
+	maker_id: null,
+	responsible_id: null,
+	safety_exemption: null,
 	set_ids: [],
 	attributes: [],
 	offered: [],
@@ -97,6 +100,17 @@ const product = {
 	download_expiry_days: null,
 	downloads: [],
 	updated_at: '2026-10-30T08:00:00+00:00',
+};
+
+const safety = {
+	maker_id: null,
+	maker: null,
+	responsible_id: null,
+	responsible: null,
+	from: null,
+	exemption: null,
+	lacks: [ 'No maker is named for it.' ],
+	exemptions: [ { value: 'food', label: 'Food' } ],
 };
 
 type Request = { path: string; method?: string; data?: unknown };
@@ -119,6 +133,10 @@ function serve( write: ( request: Request ) => Promise< unknown > ) {
 					levels: [ { stockroom_id: 1, quantity: 4 } ],
 					available: 4,
 				} );
+			case '/orillacart/v1/makers':
+				return Promise.resolve( [] );
+			case '/orillacart/v1/products/10/safety':
+				return Promise.resolve( safety );
 			case '/orillacart/v1/stockrooms':
 				return Promise.resolve( [
 					{
@@ -180,6 +198,10 @@ describe( 'ProductPanels', () => {
 						levels: [ { stockroom_id: 1, quantity: 2 } ],
 						available: 2,
 					} );
+				case '/orillacart/v1/makers':
+					return Promise.resolve( [] );
+				case '/orillacart/v1/products/7/safety':
+					return Promise.resolve( safety );
 				case '/orillacart/v1/stockrooms':
 					return Promise.resolve( [
 						{
@@ -225,6 +247,39 @@ describe( 'ProductPanels', () => {
 		).not.toBeInTheDocument();
 	} );
 
+	it( 'says what the product lacks for the EU, and saves why the rules do not cover it', async () => {
+		const sent: Request[] = [];
+		serve( ( request ) => {
+			sent.push( request );
+			return Promise.resolve( { ...product, safety_exemption: 'food' } );
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render( <ProductPanels /> );
+
+		await user.click(
+			await screen.findByRole( 'tab', { name: 'Safety' } )
+		);
+		expect(
+			await screen.findByText( 'No maker is named for it.' )
+		).toBeVisible();
+		await user.selectOptions(
+			screen.getByLabelText( 'EU product safety rules' ),
+			'food'
+		);
+		await user.click(
+			screen.getByRole( 'tab', { name: 'Price and tax' } )
+		);
+		await user.click(
+			screen.getByRole( 'button', { name: 'Save product details' } )
+		);
+
+		await waitFor( () => expect( sent ).toHaveLength( 1 ) );
+		expect( sent[ 0 ]?.data ).toMatchObject( {
+			maker_id: null,
+			safety_exemption: 'food',
+		} );
+	} );
+
 	it( 'lists its sections as tabs beside the one open, keeping what is typed in the others', async () => {
 		serve( () => Promise.resolve( product ) );
 		const user = userEvent.setup( { delay: null } );
@@ -236,6 +291,7 @@ describe( 'ProductPanels', () => {
 		).toEqual( [
 			'Price and tax',
 			'Weight and size',
+			'Safety',
 			'Stock',
 			'Attributes',
 			'Downloads',
@@ -526,6 +582,9 @@ describe( 'ProductPanels', () => {
 			if ( request.path === '/orillacart/v1/products/10' ) {
 				return Promise.resolve( withVariation );
 			}
+			if ( request.path === '/orillacart/v1/products/10/safety' ) {
+				return Promise.resolve( safety );
+			}
 			if ( request.path.startsWith( '/orillacart/v1/stock/' ) ) {
 				return Promise.resolve( {
 					item: 'variation:20',
@@ -598,6 +657,9 @@ describe( 'ProductPanels', () => {
 							}
 						: withFile
 				);
+			}
+			if ( request.path === '/orillacart/v1/products/10/safety' ) {
+				return Promise.resolve( safety );
 			}
 			return Promise.resolve( [] );
 		} );

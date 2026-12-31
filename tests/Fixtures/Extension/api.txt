@@ -1,4 +1,4 @@
-version 72
+version 73
 OrillaCart\Extension\Admin\AdminScreen is final readonly class
 OrillaCart\Extension\Admin\AdminScreen::$access: OrillaCart\Extension\Rest\Access|string readonly
 OrillaCart\Extension\Admin\AdminScreen::$dependencies: array readonly
@@ -252,6 +252,32 @@ OrillaCart\Extension\Catalog\FindsProducts::findProducts(string $text): array
 OrillaCart\Extension\Catalog\FindsProducts::id(): string
 OrillaCart\Extension\Catalog\ImportsProductColumn is interface extends OrillaCart\Extension\Catalog\ProductColumn
 OrillaCart\Extension\Catalog\ImportsProductColumn::import(OrillaCart\Extension\Catalog\ProductItem $item, string $value): void
+OrillaCart\Extension\Catalog\MakerDraft is final readonly class
+OrillaCart\Extension\Catalog\MakerDraft::$address: ?string readonly
+OrillaCart\Extension\Catalog\MakerDraft::$brandIds: ?array readonly
+OrillaCart\Extension\Catalog\MakerDraft::$categoryIds: ?array readonly
+OrillaCart\Extension\Catalog\MakerDraft::$contact: ?string readonly
+OrillaCart\Extension\Catalog\MakerDraft::$country: ?string readonly
+OrillaCart\Extension\Catalog\MakerDraft::$makesTheRest: ?bool readonly
+OrillaCart\Extension\Catalog\MakerDraft::$name: ?string readonly
+OrillaCart\Extension\Catalog\MakerDraft::$responsibleId: ?int readonly
+OrillaCart\Extension\Catalog\MakerDraft::__construct(?string $name = optional, ?string $address = optional, ?string $country = optional, ?string $contact = optional, ?int $responsibleId = optional, ?array $brandIds = optional, ?array $categoryIds = optional, ?bool $makesTheRest = optional): mixed
+OrillaCart\Extension\Catalog\MakerSummary is final readonly class
+OrillaCart\Extension\Catalog\MakerSummary::$address: string readonly
+OrillaCart\Extension\Catalog\MakerSummary::$brandIds: array readonly
+OrillaCart\Extension\Catalog\MakerSummary::$categoryIds: array readonly
+OrillaCart\Extension\Catalog\MakerSummary::$contact: string readonly
+OrillaCart\Extension\Catalog\MakerSummary::$country: string readonly
+OrillaCart\Extension\Catalog\MakerSummary::$id: int readonly
+OrillaCart\Extension\Catalog\MakerSummary::$inEu: bool readonly
+OrillaCart\Extension\Catalog\MakerSummary::$makesTheRest: bool readonly
+OrillaCart\Extension\Catalog\MakerSummary::$name: string readonly
+OrillaCart\Extension\Catalog\MakerSummary::$responsibleId: ?int readonly
+OrillaCart\Extension\Catalog\MakerSummary::__construct(int $id, string $name, string $address, string $country, string $contact, ?int $responsibleId, bool $inEu, array $brandIds, array $categoryIds, bool $makesTheRest): mixed
+OrillaCart\Extension\Catalog\Makers is interface
+OrillaCart\Extension\Catalog\Makers::add(OrillaCart\Extension\Catalog\MakerDraft $maker): OrillaCart\Extension\Catalog\MakerSummary
+OrillaCart\Extension\Catalog\Makers::all(): array
+OrillaCart\Extension\Catalog\Makers::change(int $id, OrillaCart\Extension\Catalog\MakerDraft $changes): OrillaCart\Extension\Catalog\MakerSummary
 OrillaCart\Extension\Catalog\ProductColumn is interface
 OrillaCart\Extension\Catalog\ProductColumn::id(): string
 OrillaCart\Extension\Catalog\ProductColumn::label(): string
@@ -262,8 +288,12 @@ OrillaCart\Extension\Catalog\ProductDraft::$attributes: ?array readonly
 OrillaCart\Extension\Catalog\ProductDraft::$categories: ?array readonly
 OrillaCart\Extension\Catalog\ProductDraft::$description: ?string readonly
 OrillaCart\Extension\Catalog\ProductDraft::$featured: ?bool readonly
+OrillaCart\Extension\Catalog\ProductDraft::$makerId: ?int readonly
 OrillaCart\Extension\Catalog\ProductDraft::$name: ?string readonly
 OrillaCart\Extension\Catalog\ProductDraft::$price: ?string readonly
+OrillaCart\Extension\Catalog\ProductDraft::$responsibleId: ?int readonly
+OrillaCart\Extension\Catalog\ProductDraft::$safetyExemption: ?string readonly
+OrillaCart\Extension\Catalog\ProductDraft::$safetyWarnings: ?string readonly
 OrillaCart\Extension\Catalog\ProductDraft::$salePrice: ?string readonly
 OrillaCart\Extension\Catalog\ProductDraft::$shortDescription: ?string readonly
 OrillaCart\Extension\Catalog\ProductDraft::$sku: ?string readonly
@@ -273,7 +303,7 @@ OrillaCart\Extension\Catalog\ProductDraft::$stockrooms: ?array readonly
 OrillaCart\Extension\Catalog\ProductDraft::$tags: ?array readonly
 OrillaCart\Extension\Catalog\ProductDraft::$type: ?string readonly
 OrillaCart\Extension\Catalog\ProductDraft::$weight: ?string readonly
-OrillaCart\Extension\Catalog\ProductDraft::__construct(?string $name = optional, ?string $price = optional, ?string $type = optional, ?string $sku = optional, ?string $salePrice = optional, ?string $description = optional, ?string $shortDescription = optional, ?array $categories = optional, ?array $tags = optional, ?int $stock = optional, ?array $stockrooms = optional, ?string $stockMode = optional, ?string $weight = optional, ?bool $featured = optional, ?array $attributes = optional, ?array $attributeSetIds = optional): mixed
+OrillaCart\Extension\Catalog\ProductDraft::__construct(?string $name = optional, ?string $price = optional, ?string $type = optional, ?string $sku = optional, ?string $salePrice = optional, ?string $description = optional, ?string $shortDescription = optional, ?array $categories = optional, ?array $tags = optional, ?int $stock = optional, ?array $stockrooms = optional, ?string $stockMode = optional, ?string $weight = optional, ?bool $featured = optional, ?array $attributes = optional, ?array $attributeSetIds = optional, ?int $makerId = optional, ?int $responsibleId = optional, ?string $safetyExemption = optional, ?string $safetyWarnings = optional): mixed
 OrillaCart\Extension\Catalog\ProductFilter is interface
 OrillaCart\Extension\Catalog\ProductFilter::id(): string
 OrillaCart\Extension\Catalog\ProductFilter::label(): string
@@ -300,10 +330,11 @@ OrillaCart\Extension\Catalog\ProductSummary::$onBackorder: bool readonly
 OrillaCart\Extension\Catalog\ProductSummary::$price: string readonly
 OrillaCart\Extension\Catalog\ProductSummary::$published: ?bool readonly
 OrillaCart\Extension\Catalog\ProductSummary::$regularPrice: ?string readonly
+OrillaCart\Extension\Catalog\ProductSummary::$safety: ?OrillaCart\Extension\Catalog\SafetySummary readonly
 OrillaCart\Extension\Catalog\ProductSummary::$sku: ?string readonly
 OrillaCart\Extension\Catalog\ProductSummary::$type: string readonly
 OrillaCart\Extension\Catalog\ProductSummary::$variations: array readonly
-OrillaCart\Extension\Catalog\ProductSummary::__construct(int $id, string $name, string $type, ?string $sku, string $price, ?string $regularPrice, bool $forSale, ?int $available, bool $onBackorder, array $variations = optional, ?bool $published = optional, array $attributes = optional, array $categoryIds = optional, array $brandIds = optional): mixed
+OrillaCart\Extension\Catalog\ProductSummary::__construct(int $id, string $name, string $type, ?string $sku, string $price, ?string $regularPrice, bool $forSale, ?int $available, bool $onBackorder, array $variations = optional, ?bool $published = optional, array $attributes = optional, array $categoryIds = optional, array $brandIds = optional, ?OrillaCart\Extension\Catalog\SafetySummary $safety = optional): mixed
 OrillaCart\Extension\Catalog\ProductVariationSummary is final readonly class
 OrillaCart\Extension\Catalog\ProductVariationSummary::$available: ?int readonly
 OrillaCart\Extension\Catalog\ProductVariationSummary::$forSale: bool readonly
@@ -324,6 +355,13 @@ OrillaCart\Extension\Catalog\ProductsFound is final readonly class
 OrillaCart\Extension\Catalog\ProductsFound::$more: bool readonly
 OrillaCart\Extension\Catalog\ProductsFound::$products: array readonly
 OrillaCart\Extension\Catalog\ProductsFound::__construct(array $products, bool $more): mixed
+OrillaCart\Extension\Catalog\SafetySummary is final readonly class
+OrillaCart\Extension\Catalog\SafetySummary::$exemption: ?string readonly
+OrillaCart\Extension\Catalog\SafetySummary::$files: array readonly
+OrillaCart\Extension\Catalog\SafetySummary::$makerId: ?int readonly
+OrillaCart\Extension\Catalog\SafetySummary::$responsibleId: ?int readonly
+OrillaCart\Extension\Catalog\SafetySummary::$warnings: string readonly
+OrillaCart\Extension\Catalog\SafetySummary::__construct(?int $makerId, ?int $responsibleId, ?string $exemption, string $warnings, array $files): mixed
 OrillaCart\Extension\Catalog\VariationDraft is final readonly class
 OrillaCart\Extension\Catalog\VariationDraft::$options: array readonly
 OrillaCart\Extension\Catalog\VariationDraft::$price: ?string readonly
@@ -1187,6 +1225,7 @@ OrillaCart\Extension\Registry::keepsNoPersonalData(): void
 OrillaCart\Extension\Registry::limits(): OrillaCart\Extension\Limit\Limits
 OrillaCart\Extension\Registry::log(): OrillaCart\Extension\Log
 OrillaCart\Extension\Registry::mailingList(OrillaCart\Extension\Marketing\MailingList $list): void
+OrillaCart\Extension\Registry::makers(): OrillaCart\Extension\Catalog\Makers
 OrillaCart\Extension\Registry::markup(string $id): OrillaCart\Extension\Markup\Markup
 OrillaCart\Extension\Registry::newsletter(): OrillaCart\Extension\Marketing\Newsletter
 OrillaCart\Extension\Registry::orderAction(OrillaCart\Extension\Order\OrderAction $action): void

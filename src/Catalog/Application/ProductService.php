@@ -31,6 +31,7 @@ use OrillaCart\Catalog\Domain\ProductDetails;
 use OrillaCart\Catalog\Domain\ProductNotFound;
 use OrillaCart\Catalog\Domain\ProductRepository;
 use OrillaCart\Catalog\Domain\ProductType;
+use OrillaCart\Catalog\Domain\SafetyExemption;
 use OrillaCart\Catalog\Domain\StockMode;
 use OrillaCart\Catalog\Domain\Variation;
 use OrillaCart\Catalog\Domain\VariationDetails;
@@ -58,6 +59,7 @@ final readonly class ProductService
         private Transactions $transactions,
         private TranslationPackages $packages,
         private ClockInterface $clock,
+        private Makers $makers,
     ) {}
 
     /**
@@ -123,6 +125,7 @@ final readonly class ProductService
         if ($command->shippingClassId !== null && !$this->shippingClasses->exists($command->shippingClassId)) {
             throw new CatalogRuleViolation('There is no shipping class %d.', 'orillacart_unknown_shipping_class', values: [$command->shippingClassId]);
         }
+        $this->makers->check($command->makerId, $command->responsibleId);
         $sets = array_map(
             fn(int $setId): AttributeSet => $this->sets->find($setId)
                 ?? throw new CatalogRuleViolation('There is no attribute set %d.', 'orillacart_unknown_attribute_set', values: [$setId]),
@@ -150,6 +153,9 @@ final readonly class ProductService
             $command->backorderLimit,
             $command->lowStockThreshold,
             $command->taxCode === null || trim($command->taxCode) === '' ? null : trim($command->taxCode),
+            $command->makerId,
+            $command->responsibleId,
+            $command->safetyExemption === null ? null : SafetyExemption::from($command->safetyExemption),
         );
         $texts = $this->texts->check($command->attributes);
         $product = $this->products->find($id);

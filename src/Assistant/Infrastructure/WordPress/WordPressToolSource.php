@@ -11,6 +11,7 @@ use OrillaCart\Assistant\Application\InputSchemas;
 use OrillaCart\Assistant\Application\ToolSource;
 use OrillaCart\Assistant\Infrastructure\ToolCallLog;
 use OrillaCart\Catalog\Application\Dto\ProductPostChange;
+use OrillaCart\Catalog\Application\Dto\SafetyWords;
 use OrillaCart\Catalog\Application\ProductPosts;
 use OrillaCart\Catalog\Application\ProductTranslations;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
@@ -65,6 +66,7 @@ final readonly class WordPressToolSource implements ToolSource
             'categories' => ['description' => 'Its categories, each as its path ("Lighting > Desk lamps"); a missing one is made. Replaces the categories it had.', 'type' => 'array', 'items' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 400], 'maxItems' => 50],
             'brands' => ['description' => 'Its brands by name; replaces the ones it had.', 'type' => 'array', 'items' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 200], 'maxItems' => 20],
             'tags' => ['description' => 'Its tags by name; replaces the ones it had.', 'type' => 'array', 'items' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 200], 'maxItems' => 50],
+            'safety_warnings' => ['description' => 'The warnings its page shows, plain text, as they are on the product or its box; never made up. Who made it is save_product\'s maker_id.', 'type' => 'string', 'maxLength' => SafetyWords::MOST],
             'image_ids' => ['description' => 'Its pictures from the media library (upload_image gives an id): the first is the main picture, the rest the gallery. Replaces the ones it had.', 'type' => 'array', 'items' => $id, 'maxItems' => 50],
         ];
 
@@ -243,15 +245,15 @@ final readonly class WordPressToolSource implements ToolSource
     }
 
     /**
-     * The product's name, terms and pictures, as the tools' arguments give them.
+     * The product's name, terms, pictures and warnings, as the tools' arguments give them.
      *
-     * @return array{name: string, categories: list<string>, brands: list<string>, tags: list<string>, image_ids: list<int>}
+     * @return array{name: string, categories: list<string>, brands: list<string>, tags: list<string>, image_ids: list<int>, safety_warnings: string}
      */
     public function texts(\WP_Post $post): array
     {
         $texts = $this->posts->of([$post->ID])[$post->ID] ?? null;
 
-        return ['name' => $post->post_title, 'categories' => $texts->categories ?? [], 'brands' => $texts->brands ?? [], 'tags' => $texts->tags ?? [], 'image_ids' => self::pictures($post)];
+        return ['name' => $post->post_title, 'categories' => $texts->categories ?? [], 'brands' => $texts->brands ?? [], 'tags' => $texts->tags ?? [], 'image_ids' => self::pictures($post), 'safety_warnings' => $texts->warnings ?? ''];
     }
 
     /**
@@ -473,6 +475,7 @@ final readonly class WordPressToolSource implements ToolSource
             ToolArguments::strings($arguments, 'categories'),
             ToolArguments::strings($arguments, 'brands'),
             ToolArguments::strings($arguments, 'tags'),
+            warnings: ToolArguments::optionalString($arguments, 'safety_warnings'),
         );
     }
 

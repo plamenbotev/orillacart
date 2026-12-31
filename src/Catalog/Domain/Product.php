@@ -9,6 +9,7 @@ use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use OrillaCart\Shared\Domain\MeasureConversion;
 use OrillaCart\Shared\Domain\Money;
+use OrillaCart\Shared\Domain\References;
 
 /**
  * What the shop sells: the commerce side of a product post, which keeps the name, description and images.
@@ -79,6 +80,17 @@ class Product
 
     #[ORM\Column(length: 40, nullable: true)]
     private ?string $taxCode = null;
+
+    #[ORM\Column(nullable: true)]
+    #[References('product_makers')]
+    private ?int $makerId = null;
+
+    #[ORM\Column(nullable: true)]
+    #[References('product_makers')]
+    private ?int $responsibleId = null;
+
+    #[ORM\Column(length: 20, nullable: true, enumType: SafetyExemption::class)]
+    private ?SafetyExemption $safetyExemption = null;
 
     #[ORM\Column(nullable: true)]
     private ?int $downloadLimit = null;
@@ -160,6 +172,9 @@ class Product
             $this->backorderLimit,
             $this->lowStockThreshold,
             $this->taxCode,
+            $this->makerId,
+            $this->responsibleId,
+            $this->safetyExemption,
         );
     }
 
@@ -185,6 +200,9 @@ class Product
         $this->backorderLimit = $details->backorderLimit;
         $this->lowStockThreshold = $details->lowStockThreshold;
         $this->taxCode = $details->taxCode;
+        $this->makerId = $details->makerId;
+        $this->responsibleId = $details->responsibleId;
+        $this->safetyExemption = $details->safetyExemption;
     }
 
     /**

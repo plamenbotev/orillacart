@@ -1943,6 +1943,7 @@ also when it was encoded (in an address, as base64 in an `Authorization: Basic` 
 | `shop.attributes.sets({ limit, page })`, `save_set(set)`  | `products: read` / `write` | `{ sets, next }`, or all as a list without a map |
 | `shop.categories.list({ limit, page })`, `ensure(path)`   | `products: read` / `write` | `{ categories, next }`, or all as a list without a map / the id |
 | `shop.brands.list({ limit, page })`                       | `products: read`           | `{ brands, next }`, or all as a list without a map |
+| `shop.makers.list()`                                      | `products: read`           | who makes the products, by name: `[{ id, name, address, country, contact, responsible_id, in_eu }]` |
 | `shop.customers.find(id)`                                 | `customers: read`          | the customer map, or null       |
 | `shop.customers.search({ email, words, limit, page })`    | `customers: read`          | `{ customers, next }`           |
 | `shop.customers.create(customer)`                         | `customers: create`        | the customer made, its map      |
@@ -2100,11 +2101,13 @@ subtotal, shipping, tax, total, currency }` for it, nothing placed, so a script 
 **Making products.** `shop.products.create({ name, price, type, sku, sale_price, description, short_description,
 categories: ["Lighting > Desk lamps"], tags, stock, stockrooms: { "2": 5 }, stock_mode (`tracked`,
 `always_available` or `unavailable`), weight, featured,
-attributes: [{ name: "Colour", options: ["Red", "Blue"], required: true }], attribute_set_ids })` makes the product
+attributes: [{ name: "Colour", options: ["Red", "Blue"], required: true }], attribute_set_ids, maker_id,
+responsible_id, safety_exemption, safety_warnings })` makes the product
 as one row of an import would: every value checked as a cell is, a refused call changing nothing, categories made
 with their parents where missing, `stock` the level in the shop's first stockroom. It is a draft, seen by nobody but
 the shop, until `shop.products.publish(id)`, which needs `products: publish` of its own, as do `unpublish` and
-`trash`. A `price` or a `sale_price` is in the shop's currency: money in another (`money("5", "USD")` in a shop
+`trash`. `maker_id` is one of `shop.makers.list()`, 0 for its brand's or
+category's; `safety_warnings` is the plain text its page shows; both come back in the product's `safety`. A `price` or a `sale_price` is in the shop's currency: money in another (`money("5", "USD")` in a shop
 of euros) is an error. `change(id, { … })` changes what the map gives; `attributes` replace the product's own and keep the ids
 of those named alike, so variations and orders naming their options stay right. `add_variation(id, { options:
 { Colour: "Blue" }, price, sku, sale_price, stock })` adds one of the options the product offers.

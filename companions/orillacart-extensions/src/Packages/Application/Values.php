@@ -17,6 +17,7 @@ use OrillaCart\Extension\Catalog\CatalogPage;
 use OrillaCart\Extension\Catalog\CatalogProduct;
 use OrillaCart\Extension\Catalog\CatalogQuery;
 use OrillaCart\Extension\Catalog\CategorySummary;
+use OrillaCart\Extension\Catalog\MakerSummary;
 use OrillaCart\Extension\Catalog\ProductDraft;
 use OrillaCart\Extension\Catalog\ProductSummary;
 use OrillaCart\Extension\Catalog\ProductVariationSummary;
@@ -279,6 +280,13 @@ final class Values
             'attributes' => array_map(self::attribute(...), $product->attributes),
             'category_ids' => $product->categoryIds,
             'brand_ids' => $product->brandIds,
+            'safety' => $product->safety === null ? null : [
+                'maker_id' => $product->safety->makerId,
+                'responsible_id' => $product->safety->responsibleId,
+                'exemption' => $product->safety->exemption,
+                'warnings' => $product->safety->warnings,
+                'files' => $product->safety->files,
+            ],
         ];
     }
 
@@ -324,6 +332,12 @@ final class Values
     public static function brand(BrandSummary $brand): array
     {
         return ['id' => $brand->id, 'name' => $brand->name, 'parent_id' => $brand->parentId, 'path' => $brand->path, 'products' => $brand->products];
+    }
+
+    /** @return array<string, mixed> */
+    public static function maker(MakerSummary $maker): array
+    {
+        return ['id' => $maker->id, 'name' => $maker->name, 'address' => $maker->address, 'country' => $maker->country, 'contact' => $maker->contact, 'responsible_id' => $maker->responsibleId, 'in_eu' => $maker->inEu];
     }
 
     /** What a catalogue query map may give, for shop.catalog.list (design 74). */
@@ -383,7 +397,7 @@ final class Values
     }
 
     /** What a product map may give, for shop.products.create and change (design 69). */
-    public const array PRODUCT_KEYS = ['name', 'price', 'type', 'sku', 'sale_price', 'description', 'short_description', 'categories', 'tags', 'stock', 'stockrooms', 'stock_mode', 'weight', 'featured', 'attributes', 'attribute_set_ids'];
+    public const array PRODUCT_KEYS = ['name', 'price', 'type', 'sku', 'sale_price', 'description', 'short_description', 'categories', 'tags', 'stock', 'stockrooms', 'stock_mode', 'weight', 'featured', 'attributes', 'attribute_set_ids', 'maker_id', 'responsible_id', 'safety_exemption', 'safety_warnings'];
 
     /** What a variation map may give, for shop.products.add_variation and change_variation. */
     public const array VARIATION_KEYS = ['options', 'price', 'sku', 'sale_price', 'stock'];
@@ -424,6 +438,10 @@ final class Values
             featured: isset($map['featured']) ? Ops::flag($map['featured'], 'featured') : null,
             attributes: isset($map['attributes']) ? self::attributeDrafts($map['attributes']) : null,
             attributeSetIds: isset($map['attribute_set_ids']) ? array_map(static fn(mixed $id): int => self::whole($id, 'attribute_set_ids'), \is_array($map['attribute_set_ids']) ? array_values($map['attribute_set_ids']) : throw new ScriptError('attribute_set_ids is a list of ids.')) : null,
+            makerId: isset($map['maker_id']) ? self::whole($map['maker_id'], 'maker_id') : null,
+            responsibleId: isset($map['responsible_id']) ? self::whole($map['responsible_id'], 'responsible_id') : null,
+            safetyExemption: self::optionalText($map['safety_exemption'] ?? null),
+            safetyWarnings: self::optionalText($map['safety_warnings'] ?? null),
         );
     }
 
