@@ -214,6 +214,7 @@ final readonly class ManualOrders
                 taxProvider: $this->pricing->taxProvider($priced),
                 importScheme: $priced['import']->scheme,
                 importNumber: $priced['import']->charges ? $priced['import']->number : null,
+                importCharges: $priced['import']->dueAtBorder,
                 shopFields: $shopAnswers,
                 test: $test,
             ));

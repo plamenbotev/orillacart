@@ -7,13 +7,16 @@ namespace OrillaCart\Catalog\Infrastructure\WordPress;
 use OrillaCart\Catalog\Application\Dto\ProductPost;
 use OrillaCart\Catalog\Application\Dto\ProductPostChange;
 use OrillaCart\Catalog\Application\ProductPosts;
+use OrillaCart\Catalog\Application\SafePublishing;
 use OrillaCart\Catalog\Application\TermNames;
+use OrillaCart\Catalog\Domain\CatalogRuleViolation;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductCategoryTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductTagTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\AskBeforeDeletingProducts;
 use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\ProductIdentifiers;
+use OrillaCart\Catalog\Infrastructure\WordPress\Hooks\SafetyMeta;
 use OrillaCart\Shared\WordPress\WordPressIds;
 
 /**
@@ -44,6 +47,8 @@ final readonly class WordPressProductPosts implements ProductPosts
                 self::names($post->ID, ProductTagTaxonomy::NAME),
                 ProductIdentifiers::gtinOf($post->ID),
                 ProductIdentifiers::mpnOf($post->ID),
+                SafetyMeta::warningsOf($post->ID),
+                array_values(array_filter(array_map(wp_get_attachment_url(...), SafetyMeta::filesOf($post->ID)), \is_string(...))),
             );
         }
 
@@ -68,13 +73,7 @@ final readonly class WordPressProductPosts implements ProductPosts
             'post_content' => $change->description,
             'post_excerpt' => $change->shortDescription,
         ], static fn(?string $value): bool => $value !== null);
-        if ($post !== []) {
-            $updated = wp_update_post(wp_slash(['ID' => $id] + $post), true);
-            if ($updated instanceof \WP_Error) {
-                throw new \RuntimeException($updated->get_error_message());
-            }
-        }
-        foreach ([ProductIdentifiers::GTIN => $change->barcode, ProductIdentifiers::MPN => $change->partNumber] as $key => $value) {
+        foreach ([ProductIdentifiers::GTIN => $change->barcode, ProductIdentifiers::MPN => $change->partNumber, SafetyMeta::WARNINGS => $change->warnings] as $key => $value) {
             if ($value !== null) {
                 update_post_meta($id, $key, wp_slash($value));
             }
@@ -87,6 +86,19 @@ final readonly class WordPressProductPosts implements ProductPosts
         }
         if ($change->tags !== null) {
             wp_set_object_terms($id, array_map(self::term(...), $change->tags), ProductTagTaxonomy::NAME);
+        }
+        if ($change->safetyFiles !== null) {
+            update_post_meta($id, SafetyMeta::FILES, array_map(self::fileOf(...), $change->safetyFiles));
+        }
+        // Last: whether it may be published goes by its brands and categories too (KeepUnsafeProductsDrafts).
+        if ($post !== []) {
+            $updated = wp_update_post(wp_slash(['ID' => $id] + $post), true);
+            if ($updated instanceof \WP_Error) {
+                throw new \RuntimeException($updated->get_error_message());
+            }
+        }
+        if ($change->status === 'publish' && get_post_status($id) !== 'publish') {
+            throw new CatalogRuleViolation(SafePublishing::MESSAGE, SafePublishing::REFUSED);
         }
     }
 
@@ -112,6 +124,17 @@ final readonly class WordPressProductPosts implements ProductPosts
         } finally {
             wp_set_current_user($was);
         }
+    }
+
+    /** The PDF file of the media library at the address. */
+    private static function fileOf(string $url): int
+    {
+        $id = attachment_url_to_postid($url);
+        if ($id === 0 || get_post_mime_type($id) !== 'application/pdf') {
+            throw new \InvalidArgumentException(\sprintf('safety_files: "%s" is no PDF file of the media library. Upload it first, and give its address there.', $url));
+        }
+
+        return $id;
     }
 
     /** A brand or tag by name, made where missing; its name slashed for WordPress, which unslashes it. */

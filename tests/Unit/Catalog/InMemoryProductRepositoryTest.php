@@ -40,6 +40,11 @@ final class InMemoryProductRepositoryTest extends ProductRepositoryContract
         return $this->sets;
     }
 
+    protected function maker(): int
+    {
+        return 7;
+    }
+
     protected function inTransaction(\Closure $work): mixed
     {
         return $this->transactions->run($work);

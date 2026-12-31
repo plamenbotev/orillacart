@@ -139,7 +139,7 @@ final class ProductListFilters
             self::price(self::MAX_PRICE),
             ctype_digit($class) ? (int) $class : null,
             ctype_digit($set) && (int) $set > 0 ? (int) $set : null,
-            \in_array($missing, ProductCriteria::MISSING, true) ? $missing : null,
+            \in_array($missing, [...ProductCriteria::MISSING, ProductCriteria::NO_SAFETY], true) ? $missing : null,
             self::chosen(self::ADD_ON, $this->finder->addOnFilters()),
         ));
         if ($ids === null) {
@@ -249,6 +249,8 @@ final class ProductListFilters
             self::NO_CATEGORY => __('Missing a category', 'orillacart'),
             ProductCriteria::NO_PRICE => __('Missing a price (zero)', 'orillacart'),
             ProductCriteria::NO_WEIGHT => __('Missing a weight (ships)', 'orillacart'),
+            ProductCriteria::NO_SAFETY => __('Missing safety details', 'orillacart'),
+            ProductCriteria::NO_CUSTOMS => __('Missing customs details (ships)', 'orillacart'),
         ];
     }
 

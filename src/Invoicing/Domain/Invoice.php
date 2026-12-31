@@ -28,7 +28,7 @@ class Invoice
     private string $amount;
 
     /**
-     * @param array<string, string>           $seller   InvoiceSettings::seller() when it was issued
+     * @param array<string, string>           $seller   InvoiceSettings::seller() when it was issued; goods_from is the country its goods leave from, when across a customs border
      * @param list<array{line: int, quantity: int}> $lines the order lines a credit note gives back, if any
      * @param list<array{name: string, percent: string, amount: string}> $taxes the tax a credit note gives back, by rate
      * @param array<mixed>|null                                          $buyer  whom it is issued to (InvoiceBuyer::stored())

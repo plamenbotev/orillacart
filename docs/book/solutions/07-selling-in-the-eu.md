@@ -49,6 +49,8 @@ A business in your own country pays VAT as a consumer does.
 
 - **Prices include tax**: ticked. Consumers in the EU are shown the price they pay.
 - **Text after prices**: *incl. VAT*, so that it is said.
+- **Products › Makers**: who made what you sell and, for makers outside the EU, who answers for it in the EU. The
+  product pages must show both, with the product's warnings (manual, Chapter 3).
 - **Show the lowest price of the last 30 days on sales** (**Settings › General › Selling**): on, at least 30
   days before your first sale (Solution 6).
 - **Delivery costs before the order.** The **Shipping and payment** page and the cart must show them. The
@@ -113,7 +115,16 @@ giving a reason.
 
 Goods sent to EU consumers from outside are taxed on import. Registered for the **Import One-Stop-Shop
 (IOSS)**, you charge the customer's VAT at checkout on consignments up to the scheme's limit, and they pay
-nothing at the door. Enter your number under **Settings › Tax › Import schemes for low-value goods**.
+no VAT at the door. Enter your number under **Settings › Tax › Import schemes for low-value goods**. Give it only to
+the carrier, for customs: the order's page shows it, and the customer's invoice leaves it out. A courier that books
+parcels from the order is given it with the parcel.
+
+This is for a shop in the EU too, when its goods go to customers straight from outside: name the country under
+**Settings › General › Goods are sent from** (Chapter 14).
+
+Since 1 November 2026, customs asks for each product's numbers too: yours (the SKU), the maker's, and the barcode, or that
+none exists. Fill in **Product data › Customs** and the barcodes before you send (Chapter 3), and filter the
+products list by **Missing customs details (ships)** to see what is left.
 
 ## Check it works
 

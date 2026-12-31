@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace OrillaCart\Catalog\Infrastructure\WordPress\Hooks;
 
-use OrillaCart\Catalog\Application\Dto\ProductPost;
+use OrillaCart\Catalog\Domain\Barcode;
+use OrillaCart\Catalog\Domain\ProductDetails;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
 use OrillaCart\Shared\WordPress\AsHook;
 
@@ -13,6 +14,7 @@ use OrillaCart\Shared\WordPress\AsHook;
  * UPC or ISBN, 8 to 14 digits) and the maker's part number (MPN). Post meta the editor sets through the REST API.
  */
 #[AsHook('init', priority: 20)]
+#[AsHook('rest_pre_insert_' . ProductPostType::NAME, method: 'refuseMistyped', filter: true, arguments: 2)]
 final readonly class ProductIdentifiers
 {
     public const string GTIN = 'orillacart_gtin';
@@ -39,7 +41,7 @@ final readonly class ProductIdentifiers
             'type' => 'string',
             'single' => true,
             'default' => '',
-            'show_in_rest' => ['schema' => ['type' => 'string', 'pattern' => ProductPost::BARCODE]],
+            'show_in_rest' => ['schema' => ['type' => 'string', 'pattern' => Barcode::PATTERN]],
             'auth_callback' => $edit,
             'sanitize_callback' => static fn(mixed $value): string => \is_string($value) ? (string) preg_replace('/\D/', '', $value) : '',
         ]);
@@ -47,9 +49,21 @@ final readonly class ProductIdentifiers
             'type' => 'string',
             'single' => true,
             'default' => '',
-            'show_in_rest' => ['schema' => ['type' => 'string', 'maxLength' => ProductPost::PART_NUMBER_MOST]],
+            'show_in_rest' => ['schema' => ['type' => 'string', 'maxLength' => ProductDetails::PART_NUMBER_MOST]],
             'auth_callback' => $edit,
-            'sanitize_callback' => static fn(mixed $value): string => \is_string($value) ? mb_substr(sanitize_text_field($value), 0, ProductPost::PART_NUMBER_MOST) : '',
+            'sanitize_callback' => static fn(mixed $value): string => \is_string($value) ? mb_substr(sanitize_text_field($value), 0, ProductDetails::PART_NUMBER_MOST) : '',
         ]);
+    }
+
+    /** The schema tells a barcode's shape; whether its last digit fits is told here, before the post is written. */
+    public function refuseMistyped(mixed $post, mixed $request): mixed
+    {
+        $meta = $request instanceof \WP_REST_Request ? $request->get_param('meta') : null;
+        $barcode = \is_array($meta) && \is_string($meta[self::GTIN] ?? null) ? $meta[self::GTIN] : '';
+        if (is_wp_error($post) || $barcode === '' || Barcode::isOne($barcode)) {
+            return $post;
+        }
+
+        return new \WP_Error(Barcode::REFUSED, \sprintf(__(Barcode::MESSAGE, 'orillacart'), $barcode), ['status' => 422]); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText
     }
 }

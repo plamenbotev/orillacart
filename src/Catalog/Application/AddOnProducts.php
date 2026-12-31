@@ -9,10 +9,12 @@ use OrillaCart\Catalog\Domain\MarkedProduct;
 use OrillaCart\Catalog\Domain\ProductContent;
 use OrillaCart\Catalog\Domain\ProductNotFound;
 use OrillaCart\Catalog\Domain\ProductRepository;
+use OrillaCart\Extension\Catalog\CustomsSummary;
 use OrillaCart\Extension\Catalog\Products;
 use OrillaCart\Extension\Catalog\ProductsFound;
 use OrillaCart\Extension\Catalog\ProductSummary;
 use OrillaCart\Extension\Catalog\ProductVariationSummary;
+use OrillaCart\Extension\Catalog\SafetySummary;
 use OrillaCart\Shared\Persistence\Transactions;
 
 /**
@@ -28,6 +30,8 @@ final readonly class AddOnProducts implements Products
         private ProductContent $content,
         private ProductService $details,
         private Transactions $transactions,
+        private ProductSafety $safety,
+        private SafetyPosts $safetyPosts,
     ) {}
 
     /** At most this many found, whatever is asked. */
@@ -45,6 +49,9 @@ final readonly class AddOnProducts implements Products
             return null;
         }
         $terms = $this->content->termIds($offer->id);
+        $details = $this->details->product($offer->id);
+        $known = $this->content->identifiers([$offer->id])[$offer->id] ?? ['barcode' => '', 'partNumber' => ''];
+        $partNumbers = array_column($details->variations, 'partNumber', 'id');
 
         return new ProductSummary(
             $offer->id,
@@ -56,12 +63,24 @@ final readonly class AddOnProducts implements Products
             $offer->forSale,
             $offer->available,
             $offer->onBackorder,
-            array_map(static fn(OfferedVariation $variation): ProductVariationSummary => new ProductVariationSummary($variation->id, $variation->label, $variation->sku, $variation->price, $variation->regularPrice, $variation->forSale, $variation->available), $offer->variations),
+            array_map(static fn(OfferedVariation $variation): ProductVariationSummary => new ProductVariationSummary($variation->id, $variation->label, $variation->sku, $variation->price, $variation->regularPrice, $variation->forSale, $variation->available, $variation->barcode, $partNumbers[$variation->id] ?? null), $offer->variations),
             $this->content->isPublished($offer->id),
-            array_map(AddOnAttributeSets::attribute(...), $this->details->product($offer->id)->offered),
+            array_map(AddOnAttributeSets::attribute(...), $details->offered),
             $terms['categories'],
             $terms['brands'],
+            $this->safetyOf($offer->id),
+            $known['barcode'] === '' ? null : $known['barcode'],
+            $known['partNumber'] === '' ? null : $known['partNumber'],
+            new CustomsSummary($details->customsCode, $details->originCountry, $details->customsDescription, $details->noBarcode),
         );
+    }
+
+    private function safetyOf(int $id): SafetySummary
+    {
+        $facts = $this->safety->of($id);
+        $words = $this->safetyPosts->words($id);
+
+        return new SafetySummary($facts->maker?->id(), $facts->responsible?->id(), $facts->exemption?->value, $words->warnings, array_column($words->files, 'url'));
     }
 
     public function search(?string $sku = null, ?string $words = null, ?int $categoryId = null, int $limit = 20, int $page = 1): array

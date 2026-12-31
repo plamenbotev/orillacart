@@ -143,6 +143,7 @@ final readonly class OrderService
             $command->shopPaymentName,
             $command->shopFields,
             $command->downloadsNow,
+            $command->importCharges,
         ));
         $order->record('Order placed.', $this->clock->now());
         if ($command->downloadsNow) {
@@ -901,7 +902,7 @@ final readonly class OrderService
             self::lineDrafts($command->lines),
             self::shippingChoice($command->shipping),
             ($command->shippingAddress === null ? null : OrderAddresses::address($command->shippingAddress)),
-            new ItemsPriced(Money::of($command->total), $command->pricesIncludeTax, $command->taxExemption, $command->taxProvider, $command->importScheme, $command->importNumber),
+            new ItemsPriced(Money::of($command->total), $command->pricesIncludeTax, $command->taxExemption, $command->taxProvider, $command->importScheme, $command->importNumber, $command->importCharges),
         );
         $order->record(\sprintf('The items were changed; the total went from %s to %s %s.', $before, (string) $order->total(), $order->currency()), $this->clock->now(), $userId);
         $this->orders->save($order);
