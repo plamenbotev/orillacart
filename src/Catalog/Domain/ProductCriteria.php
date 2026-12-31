@@ -27,6 +27,10 @@ final readonly class ProductCriteria
     public const string NO_SKU = 'sku';
     public const string NO_PRICE = 'price';
     public const string NO_WEIGHT = 'weight';
+    /** Its maker, who answers for it in the EU, a picture or its warnings' translations: ProductSafety's to say. */
+    public const string NO_SAFETY = 'safety';
+    /** What a parcel that crosses a customs border says of it: ProductCustoms's to say. */
+    public const string NO_CUSTOMS = 'customs';
     /** What the product itself keeps; a picture and a category are its content's. */
     public const array MISSING = [self::NO_SKU, self::NO_PRICE, self::NO_WEIGHT];
 

@@ -6,6 +6,9 @@ namespace OrillaCart\Settings\Application;
 
 use OrillaCart\Settings\Application\Dto\LegalSettingsView;
 use OrillaCart\Settings\Application\Dto\UpdateLegalSettings;
+use OrillaCart\Settings\Domain\LegalPageFault;
+use OrillaCart\Settings\Domain\LegalPageFaults;
+use OrillaCart\Settings\Domain\LegalPart;
 use OrillaCart\Settings\Domain\LegalSettings;
 use OrillaCart\Settings\Domain\LegalSettingsRepository;
 use OrillaCart\Settings\Domain\OrderButton;
@@ -16,7 +19,10 @@ use OrillaCart\Shared\Domain\RuleViolation;
  */
 final readonly class LegalSettingsService
 {
-    public function __construct(private LegalSettingsRepository $settings) {}
+    public function __construct(
+        private LegalSettingsRepository $settings,
+        private LegalPageFaults $faults,
+    ) {}
 
     public function current(): LegalSettingsView
     {
@@ -44,6 +50,26 @@ final readonly class LegalSettingsService
     }
 
     /**
+     * What is wrong with the pages chosen, by part: the cart's page as the terms of sale, for one.
+     *
+     * @return array<string, LegalPageFault> by LegalPart's value
+     */
+    public function faults(): array
+    {
+        $settings = $this->settings->load();
+        $faults = [];
+        foreach (LegalPart::cases() as $part) {
+            $page = $settings->page($part);
+            $fault = $page === null ? null : $this->faults->of($part, $page);
+            if ($fault !== null) {
+                $faults[$part->value] = $fault;
+            }
+        }
+
+        return $faults;
+    }
+
+    /**
      * The terms of sale and the right of withdrawal, published, for the order confirmation to carry: the law asks
      * that a consumer gets them on a durable medium, such as an email.
      *
@@ -64,7 +90,8 @@ final readonly class LegalSettingsService
     }
 
     /**
-     * @throws RuleViolation for an id that is not a page, or accepting terms without their page
+     * @throws RuleViolation for an id that is not a page, a page the site uses for something else, or accepting
+     *                       terms without their page
      */
     public function update(UpdateLegalSettings $command): LegalSettingsView
     {
@@ -74,6 +101,12 @@ final readonly class LegalSettingsService
             }
         }
         $settings = new LegalSettings($command->terms, $command->withdrawal, $command->delivery, $command->legalNotice, $command->acceptTerms, OrderButton::from($command->orderButton), $command->withdrawalForm, $command->askDownloadsNow);
+        foreach (LegalPart::cases() as $part) {
+            $page = $settings->page($part);
+            if ($page !== null && $this->faults->of($part, $page) === LegalPageFault::InUse) {
+                throw new RuleViolation(LegalPageFault::InUse->told($part), 'orillacart_legal_page_in_use');
+            }
+        }
         $this->settings->save($settings);
 
         return LegalSettingsView::fromSettings($settings);

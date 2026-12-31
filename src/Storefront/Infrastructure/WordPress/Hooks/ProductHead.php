@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Storefront\Infrastructure\WordPress\Hooks;
 
+use OrillaCart\Catalog\Application\Dto\OfferedVariation;
 use OrillaCart\Catalog\Application\Dto\ProductOffer;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductBrandTaxonomy;
 use OrillaCart\Catalog\Infrastructure\WordPress\Content\ProductPostType;
@@ -96,8 +97,10 @@ final readonly class ProductHead
         }
         if (!$offer->priceHidden) {
             $currency = $this->shop->current()->currency;
-            $data['offers'] = $offer->highestPrice !== null
-                ? ['@type' => 'AggregateOffer', 'lowPrice' => $offer->price, 'highPrice' => $offer->highestPrice, 'offerCount' => \count($offer->variations), 'priceCurrency' => $currency, 'availability' => self::availability($offer)]
+            // Sizes at one price are offers of their own too, once each has a barcode.
+            $each = self::variationOffers($offer, $currency);
+            $data['offers'] = $offer->highestPrice !== null || $each !== []
+                ? ['@type' => 'AggregateOffer', 'lowPrice' => $offer->price, 'highPrice' => $offer->highestPrice ?? $offer->price, 'offerCount' => \count($offer->variations), 'priceCurrency' => $currency, 'availability' => self::availability($offer)] + $each
                 : ['@type' => 'Offer', 'price' => $offer->price, 'priceCurrency' => $currency, 'availability' => self::availability($offer), 'itemCondition' => 'https://schema.org/NewCondition', 'url' => $url];
         }
         $page = $this->reviews->shown() ? $this->reviews->page($id) : null;
@@ -113,6 +116,23 @@ final readonly class ProductHead
         }
 
         return $data;
+    }
+
+    /**
+     * The variations known by a barcode of their own, for who lists each size or colour apart.
+     *
+     * @return array{offers?: list<array<string, string>>}
+     */
+    private static function variationOffers(ProductOffer $offer, string $currency): array
+    {
+        $offers = [];
+        foreach ($offer->variations as $one) {
+            if ($one->barcode !== null) {
+                $offers[] = array_filter(['@type' => 'Offer', 'name' => $one->label, 'sku' => $one->sku ?? '', 'gtin' => $one->barcode, 'price' => $one->price, 'priceCurrency' => $currency, 'availability' => self::availability($one)], static fn(string $value): bool => $value !== '');
+            }
+        }
+
+        return $offers === [] ? [] : ['offers' => $offers];
     }
 
     /**
@@ -144,7 +164,7 @@ final readonly class ProductHead
         return array_filter($tags, static fn(string $content): bool => $content !== '');
     }
 
-    private static function availability(ProductOffer $offer): string
+    private static function availability(ProductOffer|OfferedVariation $offer): string
     {
         return match (true) {
             !$offer->forSale, $offer->soldOut => 'https://schema.org/OutOfStock',

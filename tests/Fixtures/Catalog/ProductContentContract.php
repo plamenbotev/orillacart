@@ -33,6 +33,9 @@ abstract class ProductContentContract extends TestCase
 
     abstract protected function brand(string $name): int;
 
+    /** The product's own barcode and part number, as its editor saves them. */
+    abstract protected function identify(int $productId, string $barcode, string $partNumber): void;
+
     /**
      * Files the product in the categories and brands, those alone.
      *
@@ -44,6 +47,22 @@ abstract class ProductContentContract extends TestCase
     protected function setUp(): void
     {
         $this->tag = 'zzpc' . bin2hex(random_bytes(3));
+    }
+
+    public function testTheProductsBarcodesAndPartNumbersAreReadAtOnce(): void
+    {
+        $content = $this->content();
+        $both = $this->made($this->post("Both {$this->tag}"));
+        $one = $this->made($this->post("One {$this->tag}", 'draft'));
+        $none = $this->made($this->post("None {$this->tag}"));
+        $this->identify($both, '4006381333931', 'CH\\65');
+        $this->identify($one, '', 'P-1');
+
+        $found = $content->identifiers([$both, $one, $none]);
+        ksort($found);
+        self::assertSame([$both => ['barcode' => '4006381333931', 'partNumber' => 'CH\\65'], $one => ['barcode' => '', 'partNumber' => 'P-1']], $found);
+        self::assertSame([$one], array_keys($content->identifiers([$one])), 'those asked for alone');
+        self::assertSame([], $content->identifiers([]));
     }
 
     public function testAProductsPostIsFoundWithItsStatusAndPlainName(): void
@@ -102,6 +121,7 @@ abstract class ProductContentContract extends TestCase
         $terms = $content->termIds($mug);
         self::assertSame([[$kitchen, $mugs], [$brand]], [self::sorted($terms['categories']), $terms['brands']], 'a category with every one above it');
         self::assertSame(['categories' => [], 'brands' => []], $content->termIds($plain));
+        self::assertSame([[[[$mugs], [$kitchen]]], []], [$content->categoryLines($mug), $content->categoryLines($plain)], 'each category with those above it, the nearest first');
         self::assertSame([$mug], $this->own($content->productIdsInTerms([$kitchen], [])), 'and the products of those below it');
         self::assertSame([$mug, $spade], self::sorted($this->own($content->productIdsInTerms([$garden], [$brand]))), 'in any of them');
         self::assertSame([], $this->own($content->productIdsInTerms([], [])));

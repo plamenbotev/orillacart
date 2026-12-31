@@ -59,11 +59,12 @@ add_action('orillacart_extensions', static function (OrillaCart\Extension\Regist
   (`Orders::search` with an `OrderQuery`); 39 since classes with attributes (`add()`);
   40 since work in the background (`jobs()`);
   46 since parts of the shop's emails (`emailPart()`);
-  73 since delivery only to current subscribers (`Emails::forSubscribers()`);
+  75 since delivery only to current subscribers (`Emails::forSubscribers()`);
   64 since emails of the add-on's own that the owner lays out (`ownEmail()`, `Emails::sendOwn()`);
   67 since where the shop's own emails go (`Emails::shopAddress()`);
   69 since emails the owner makes in the add-on (`ownEmailsFrom()`, `Emails::laidOut()`, `layoutUrl()`, `forgetOwn()`);
   70 since the shop's brands (`brands()`);
+  73 since who makes the products (`makers()`, `ProductSummary::$safety`);
   50 since whether an id is registered already (`isTaken()`); 51 since objects made one at a time (`inTurn()`);
   41 since routes (`Rest\Route`) and staff rights (`staffRight()`);
   42 since being asked before a change (`Event\Asked`), the events of shipments, returns, invoices and customers,
@@ -447,6 +448,14 @@ orders shipped by the carrier's services:
   the service, the recipient and address, the pickup point, the contents as a `Shipment`, the number of
   parcels, the declared value (what the customer paid for the items in this shipment, tax included) and, for an
   unpaid cash-on-delivery order, the amount the courier collects.
+  Since version 74 its `customs` says what to declare, and is null for a parcel that crosses no customs border. The
+  `CustomsDeclaration` has the import scheme the order was sold under and the shop's number there, the currency, the
+  weight unit and the goods. Each `CustomsGoods` has the quantity, the description in English, the customs (HS) code of
+  6 to 10 digits (send as many as the declaration takes), the country it was made in, the value of one and of them all
+  before tax, the weight of one, and the numbers customs asks for: `sellerNumber`, `partNumber` and `barcode`, or
+  `noBarcode` where the shop says that none exists. A bundle is the products in it. What the shop did not fill in is
+  null: refuse with `ShipmentRefused` what the courier would refuse, naming the product. Whoever has the scheme's
+  number can send parcels in the shop's name: pass it to the courier, and do not store or log it.
   Return a `BookedShipment` with the courier's number and the tracking link, and since version 5 each parcel's
   own number when the courier gives them (`parcels`). Throw `ShipmentRefused` (since version 37) with the
   courier's reason when it answered that it will not book it: the shop manager sees it, and the items are free
@@ -657,7 +666,7 @@ variations), `$registry->customers()->find($id)` a `CustomerSummary`, `$registry
 $html)` sends in the shop's layout, and `$registry->orderCreation()->create(new NewOrderRequest(…))` places an
 order as the shop does by hand.
 
-From API 73, use `$registry->emails()->forSubscribers()` for messages that require a current newsletter subscription.
+From API 75, use `$registry->emails()->forSubscribers()` for messages that require a current newsletter subscription.
 The returned copy checks the recipient before each `send()` or `sendOwn()` delivery attempt. Other mail, such as a
 receipt to the same address, is independent. A direct send returns false without a subscription. In a transaction,
 true means queued. The worker checks the subscription on every attempt, including retries after a transport refusal.
@@ -729,6 +738,16 @@ $name, $attributes, $active)`, a null id making one) attribute sets, keeping ids
 (`ensure('Kitchen > Mugs')`). In a path a name's own `>`, `|` or backslash is written `\>`, `\|` or `\\`, as the
 products file writes them; a tag with a `|` is one tag. `$registry->brands()` lists the brands the same way (version 70); a
 product's are `ProductSummary::$brandIds`.
+
+Who made a product and its warnings are in `ProductSummary::$safety` (version 73), as its page shows them: a feed or a
+marketplace asks for them too. `$registry->makers()` lists the companies it names by id, and adds and changes them.
+`ProductDraft` takes `makerId`, `responsibleId`, `safetyExemption` and `safetyWarnings`. Where the owner asks for a
+maker before a product is published, `publish()` refuses one without, with `\InvalidArgumentException`.
+
+What customs asks of a product (version 74) is `barcode`, `partNumber`, `noBarcode`, `customsCode`, `originCountry` and
+`customsDescription` of a `ProductDraft`, and a variation's own `barcode` and `partNumber` of a `VariationDraft`; `""`
+takes one off. A barcode whose last digit does not fit is refused. A `ProductSummary` and its variations give them back,
+the customs details as `customs`.
 
 ## Listing products for shoppers
 

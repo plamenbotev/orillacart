@@ -69,6 +69,8 @@ final readonly class LegalStep implements SetupStep, AskedByCountry
         $current = $this->legal->current();
         $changes = [];
         if ($legal->pages) {
+            // One that is something else, such as the cart's page, is as good as none: the setup offers a new one.
+            $faults = $this->legal->faults();
             foreach ($this->pages($profile) as $part => [$title, $draft]) {
                 $chosen = match ($part) {
                     'terms' => $current->terms,
@@ -77,7 +79,7 @@ final readonly class LegalStep implements SetupStep, AskedByCountry
                     'delivery' => $current->delivery,
                     default => $current->legalNotice,
                 };
-                if ($chosen === null) {
+                if ($chosen === null || isset($faults[$part])) {
                     $changes[] = new PlannedChange(self::PAGE . $part, self::KEY, $draft
                         ? Text::of('A draft page "%s" for you to check and publish.', $title)
                         : Text::of('A page "%s", kept up to date from the shop\'s settings.', $title), data: ['title' => $title]);

@@ -88,6 +88,7 @@ final class ProductFinderTest extends TestCase
         yield 'missing a SKU, a variation too' => [new ProductFilter(missing: ProductCriteria::NO_SKU), [self::SHIRT, self::POSTER]];
         yield 'missing a price, not a bundle priced by its items' => [new ProductFilter(missing: ProductCriteria::NO_PRICE), [self::POSTER]];
         yield 'missing a weight' => [new ProductFilter(missing: ProductCriteria::NO_WEIGHT), [self::SHIRT, self::POSTER]];
+        yield 'missing safety details, of what is sent' => [new ProductFilter(missing: ProductCriteria::NO_SAFETY), [self::CAMERA, self::BATTERY, self::SHIRT, self::POSTER, self::SPEAKER]];
         yield 'in stock' => [new ProductFilter(stock: ProductFinder::IN_STOCK), [self::CAMERA, self::BATTERY, self::SHIRT, self::EBOOK]];
         yield 'some variations out' => [new ProductFilter(stock: ProductFinder::SOME_OUT), [self::SHIRT]];
         yield 'out of stock, the kit short of batteries' => [new ProductFilter(stock: ProductFinder::OUT_OF_STOCK), [self::POSTER, self::KIT, self::SPEAKER]];
@@ -162,7 +163,7 @@ final class ProductFinderTest extends TestCase
                 }
             },
         ];
-        $products = new AddOnProducts($this->shop->productRecords, $this->shop->productTranslations, $this->shop->catalog, $this->shop->content, $this->shop->products, $this->shop->transactions);
+        $products = new AddOnProducts($this->shop->productRecords, $this->shop->productTranslations, $this->shop->catalog, $this->shop->content, $this->shop->products, $this->shop->transactions, $this->shop->productSafety, $this->shop->safetyPosts);
         $finder = $this->shop->productFinder;
 
         self::assertTrue($products->mark(self::CAMERA, 'marketplace'));

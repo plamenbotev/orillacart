@@ -11,7 +11,7 @@ namespace OrillaCart\Extension\Notifications;
 interface Emails
 {
     /**
-     * A copy whose send() and sendOwn() check the newsletter before each delivery attempt. Since version 73.
+     * A copy whose send() and sendOwn() check the newsletter before each delivery attempt. Since version 75.
      * Outside a transaction they return false for a non-subscriber. In one, true means queued. If the reader is
      * no longer subscribed when the job runs, the shop drops the email and queues $ifSkipped, if given.
      *

@@ -24,10 +24,13 @@ final readonly class ProductPostChange
         public ?array $tags = null,
         public ?string $barcode = null,
         public ?string $partNumber = null,
+        public ?string $warnings = null,
+        /** @var list<string>|null addresses of PDF files in the media library */
+        public ?array $safetyFiles = null,
     ) {}
 
     public function isEmpty(): bool
     {
-        return array_filter([$this->name, $this->status, $this->description, $this->shortDescription, $this->categories, $this->brands, $this->tags, $this->barcode, $this->partNumber], static fn(mixed $value): bool => $value !== null) === [];
+        return array_filter([$this->name, $this->status, $this->description, $this->shortDescription, $this->categories, $this->brands, $this->tags, $this->barcode, $this->partNumber, $this->warnings, $this->safetyFiles], static fn(mixed $value): bool => $value !== null) === [];
     }
 }

@@ -20,7 +20,7 @@ use OrillaCart\Tax\Domain\NorthernIreland;
 
 /**
  * Low-value goods shipped into a country with an import scheme (the EU's IOSS, the UK, Norway, Australia, New
- * Zealand), from a shop outside it: under a scheme the shop sells under, its goods are taxed at the destination at
+ * Zealand), from outside it (GoodsOrigin): under a scheme the shop sells under, its goods are taxed at the destination at
  * checkout when the shop is registered and they are worth no more than the limit; otherwise they go untaxed, as
  * exports, and the customer pays the tax and duties at the border. Schemes the shop does not list change nothing.
  */
@@ -30,6 +30,7 @@ final readonly class ImportSchemes
         private ImportRegistrationsRepository $registrations,
         private SettingsService $shop,
         private GeographyService $geography,
+        private GoodsOrigin $origin,
     ) {}
 
     public function current(): ImportSchemesView
@@ -61,6 +62,15 @@ final readonly class ImportSchemes
     }
 
     /**
+     * Whether goods the shop sends there cross a customs border: unknown for a shop or an address without a country, and
+     * then taken for no.
+     */
+    public function crossesBorder(TaxAddress $shipping): bool
+    {
+        return $this->origin->crossesTo($shipping->country, $shipping->postcode);
+    }
+
+    /**
      * The scheme an order's goods come under, shipped to this address.
      *
      * @param Money $goods   what they are worth before shipping and tax, in the shop's currency
@@ -69,30 +79,50 @@ final readonly class ImportSchemes
     public function decide(?TaxAddress $shipping, Money $goods, Money $highest): ImportDecision
     {
         $registrations = $this->registrations->load();
-        if ($shipping === null || $shipping->country === null || $registrations === []) {
+        if ($shipping === null || $shipping->country === null) {
             return new ImportDecision();
         }
         $to = $this->geography->locate($shipping->country, null);
         // Goods for Northern Ireland are goods for the EU: its import scheme (IOSS), not the United Kingdom's.
         $northernIreland = NorthernIreland::covers($shipping->country, $shipping->postcode);
-        $shop = $this->shop->current();
-        $from = $shop->shopCountry === null || $shop->shopCountry === '' ? null : $this->geography->locate($shop->shopCountry, null);
+        $from = $this->origin->country();
+        $crosses = $this->crossesBorder($shipping);
         foreach ($registrations as $registration) {
             if (!$to instanceof LocationView || !$registration->scheme->covers($northernIreland ? NorthernIreland::VIES_PREFIX : $to->country, $to->inEu || $northernIreland)) {
                 continue;
             }
-            // A shop inside the scheme's countries sells there as at home.
-            if ($from instanceof LocationView && $registration->scheme->covers($from->country, $from->inEu)) {
-                return new ImportDecision();
+            // Goods that leave from inside the scheme's countries are sold there as at home.
+            if ($from !== null && $registration->scheme->covers($from, $this->origin->inEu())) {
+                return new ImportDecision(dueAtBorder: $crosses);
             }
             $limit = Money::of($registration->limit);
             $within = ($registration->scheme->perItem() ? $highest : $goods)->compare($limit) <= 0;
 
             return $registration->number !== null && $within
                 ? new ImportDecision($registration->scheme->value, $registration->number, true)
-                : new ImportDecision($registration->scheme->value);
+                : new ImportDecision($registration->scheme->value, dueAtBorder: true);
         }
 
-        return new ImportDecision();
+        return new ImportDecision(dueAtBorder: $crosses);
+    }
+
+    /**
+     * The countries of these whose tax the shop would charge on goods from abroad with no scheme of theirs listed: it
+     * is due at the border as well, unless the shop is registered there some other way.
+     *
+     * @param list<string> $countries
+     *
+     * @return list<string>
+     */
+    public function taxedTwice(array $countries): array
+    {
+        $listed = array_map(static fn(ImportRegistration $registration): ImportScheme => $registration->scheme, array_values($this->registrations->load()));
+
+        return array_values(array_filter($countries, function (string $country) use ($listed): bool {
+            $inEu = $this->geography->locate($country, null)?->inEu === true;
+
+            return !array_any($listed, static fn(ImportScheme $scheme): bool => $scheme->covers($country, $inEu))
+                && $this->decide(new TaxAddress($country), Money::zero(), Money::zero())->dueAtBorder;
+        }));
     }
 }

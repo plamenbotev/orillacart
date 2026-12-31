@@ -20,6 +20,7 @@ const SCREENS: { slug: string; group: string; menu?: string }[] = [
 		menu: PRODUCTS,
 	},
 	{ slug: 'orillacart-price-rules', group: 'Price rules', menu: PRODUCTS },
+	{ slug: 'orillacart-makers', group: 'Makers', menu: PRODUCTS },
 	{ slug: 'orillacart-exchange', group: 'Import and export', menu: PRODUCTS },
 	{
 		slug: 'orillacart-filters',

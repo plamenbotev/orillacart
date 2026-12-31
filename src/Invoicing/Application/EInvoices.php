@@ -351,6 +351,11 @@ final readonly class EInvoices
         if ($order->reverseCharge) {
             return 'AE';
         }
+        $untaxed = ($document->seller['vat_number'] ?? '') === '' ? 'O' : 'E';
+        if (isset($document->seller['goods_from'])) {
+            // Sent straight from abroad, they never left the shop's country: no export.
+            return $untaxed;
+        }
         $shop = $this->shop->current();
         $from = $shop->shopCountry === null ? null : $this->geography->locate($shop->shopCountry, null);
         $to = $this->geography->locate(($document->buyer()->shippingAddress ?? $document->buyer()->billing)->country, null);
@@ -358,7 +363,7 @@ final readonly class EInvoices
             return 'G';
         }
 
-        return ($document->seller['vat_number'] ?? '') === '' ? 'O' : 'E';
+        return $untaxed;
     }
 
     /**

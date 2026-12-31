@@ -21,5 +21,9 @@ final readonly class VariationDraft
         public ?string $sku = null,
         public ?string $salePrice = null,
         public ?int $stock = null,
+        /** Its own barcode; "" for none (API 74). */
+        public ?string $barcode = null,
+        /** The maker's number for it; "" for the product's (API 74). */
+        public ?string $partNumber = null,
     ) {}
 }

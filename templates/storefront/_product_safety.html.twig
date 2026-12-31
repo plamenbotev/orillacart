@@ -1,0 +1,44 @@
+{#
+ # Who made a product, who answers for it in the EU, and its warnings, none of it folded away (design 96). items: the
+ # product's own, then a bundle's parts, each [name, maker, responsible, part_number, barcode, warnings, files];
+ # name: a part's, null for the product of the page.
+ #}
+{% macro company(title, company) %}
+    <div class="orillacart-safety__company">
+        <h3>{{ title }}</h3>
+        <address>
+            <strong>{{ company.name }}</strong><br>
+            {% for line in company.address %}{{ line }}<br>{% endfor %}
+            <a href="{{ company.email ? 'mailto:' ~ company.contact : company.contact }}"{% if not company.email %} rel="nofollow noopener"{% endif %}>{{ company.contact }}</a>
+        </address>
+    </div>
+{% endmacro %}
+<section class="orillacart-safety">
+    <h2 class="orillacart-heading">{{ __('Product safety') }}</h2>
+    {% for item in items %}
+        {% if item.name %}<p class="orillacart-safety__part"><strong>{{ item.name }}</strong></p>{% endif %}
+        {% if item.warnings %}
+            <div class="orillacart-safety__warnings">
+                <h3>{{ __('Warnings and safety information') }}</h3>
+                <p>{{ item.warnings|nl2br }}</p>
+            </div>
+        {% endif %}
+        {% if item.maker or item.responsible %}
+            <div class="orillacart-safety__companies">
+                {% if item.maker %}{{ _self.company(__('Manufacturer'), item.maker) }}{% endif %}
+                {% if item.responsible %}{{ _self.company(__('Responsible person in the EU'), item.responsible) }}{% endif %}
+            </div>
+        {% endif %}
+        {% if item.part_number or item.barcode %}
+            <p class="orillacart-safety__identifiers">
+                {% if item.part_number %}<span>{{ __('Model or part number: %s')|format(item.part_number) }}</span>{% endif %}
+                {% if item.barcode %}<span>{{ __('Barcode: %s')|format(item.barcode) }}</span>{% endif %}
+            </p>
+        {% endif %}
+        {% if item.files %}
+            <ul class="orillacart-safety__files">
+                {% for file in item.files %}<li><a href="{{ file.url }}">{{ file.name }} (PDF)</a></li>{% endfor %}
+            </ul>
+        {% endif %}
+    {% endfor %}
+</section>

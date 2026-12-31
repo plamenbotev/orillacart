@@ -8,6 +8,7 @@ use OrillaCart\Catalog\Domain\ProductCriteria;
 use OrillaCart\Catalog\Domain\ProductRepository;
 use OrillaCart\Settings\Application\LegalSettingsService;
 use OrillaCart\Settings\Application\SettingsService;
+use OrillaCart\Settings\Domain\LegalPart;
 use OrillaCart\Setup\Application\Dto\Readiness;
 use OrillaCart\Setup\Application\ReadinessCheck;
 use OrillaCart\Setup\Domain\LegalProfiles;
@@ -61,6 +62,10 @@ final readonly class LegalReadiness implements ReadinessCheck
         }
         if (!$page($legal->delivery)) {
             $found[] = Readiness::advice('legal.delivery', Text::of('No page tells customers where the shop ships and what it costs.'), 'settings');
+        }
+        foreach ($this->legal->faults() as $part => $fault) {
+            // There, and not what its link promises: wrong wherever the shop sells.
+            $found[] = Readiness::stop("legal.page.{$part}", $fault->told(LegalPart::from($part)), 'settings');
         }
 
         // What the shop's own country asks already is not said again for the others.
