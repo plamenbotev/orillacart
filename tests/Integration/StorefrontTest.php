@@ -319,6 +319,48 @@ final class StorefrontTest extends RestTestCase
         $_GET = [];
     }
 
+    /** Also run alone by bin/test-clean-site on the oldest supported WordPress. */
+    public function testATestCustomerOrdersTheProductShownOnThePage(): void
+    {
+        $this->actAs('administrator');
+        $email = 'shopper-' . bin2hex(random_bytes(5)) . '@example.com';
+        $made = $this->request('POST', '/customers', ['email' => $email, 'first_name' => 'Ada', 'last_name' => 'Lovelace', 'test' => true], nonce: true);
+        self::assertSame(201, $made->get_status(), 'create a test customer');
+        $customer = $this->data($made)['id'];
+        self::assertIsInt($customer);
+        wp_set_current_user($customer);
+
+        $page = $this->productPage($this->lamp, '');
+        self::assertStringContainsString('data-orillacart-add-to-cart', $page, 'show the buying form');
+        self::assertStringContainsString('name="product_id" value="' . $this->lamp . '"', $page, 'show the lamp');
+        $added = $this->request('POST', '/cart/items', ['product_id' => $this->lamp, 'quantity' => 1], nonce: true);
+        self::assertSame(201, $added->get_status(), 'add the lamp');
+        $this->keepCookie($added);
+        self::assertStringContainsString('Brass lamp', do_blocks('<!-- wp:orillacart/cart /-->'), 'show the lamp in the cart');
+
+        $requests = did_filter('pre_http_request');
+        $noRequests = static fn(): \WP_Error => new \WP_Error('unexpected_request', 'HTTP blocked during checkout');
+        add_filter('pre_http_request', $noRequests);
+        try {
+            $placed = $this->request('POST', '/checkout', [
+                'email' => $email,
+                'billing' => ['first_name' => 'Ada', 'last_name' => 'Lovelace', 'street' => '1 Vitosha Blvd', 'city' => 'Sofia', 'postcode' => '1000', 'country' => 'BG', 'phone' => '+359 2 000 0000'],
+                'shipping_option' => 'rate:' . $this->rate,
+                'payment' => 'bank_transfer',
+            ], nonce: true);
+            self::assertSame(201, $placed->get_status(), 'place the order by bank transfer');
+            self::assertSame([], $this->sentMail(), 'the test order sends no mail');
+            self::assertSame($requests, did_filter('pre_http_request'), 'a bank transfer makes no HTTP requests');
+        } finally {
+            remove_filter('pre_http_request', $noRequests);
+        }
+
+        $number = $this->data($placed)['number'];
+        self::assertIsInt($number);
+        $this->actAs('administrator');
+        self::assertTrue($this->data($this->request('GET', "/orders/{$number}"))['test'], 'the order is marked as a test');
+    }
+
     public function testACustomersOrderInTheAccountShowsWhatItsReceiptDoes(): void
     {
         $this->actAs('administrator');

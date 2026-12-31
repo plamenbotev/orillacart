@@ -2087,3 +2087,4 @@ sent from a frame stay put off (1290).
 | ✅ | 1544 | P2 | Product imports now say how many refused rows have a reason shown when the list is incomplete. An early stop has its own explanation above the list (#12). |  |
 | ✅ | 1545 | P2 | When checkout refused a shipping or payment choice, the keyboard focus missed the choices. It now goes to the chosen option, or the first available one, with its error, or to the explanation if none is available (#13). |  |
 | ✅ | 1546 | P2 | [Design 75](designs/75-shoppers-agents.md) now distinguishes the cart, account linking and order updates the shop offers from the proposals still waiting for a decision. The buyer pays at the shop (#14). |  |
+| ✅ | 1547 | P2 | The usual integration run did not cover the oldest supported WordPress. A separate command now checks activation, the product page, the cart and a test order without mail or a payment provider on either a 6.7 patch or the usual release (#15). |  |
