@@ -202,9 +202,8 @@ final readonly class PayNow
             // The shop heard of the order when it was placed.
             $this->orderPayments->hold($order->number, told: WhoIsTold::Customer);
         }
-        $placed = $this->orders->order($order->number);
 
-        return new PlacedOrderView($placed->number, $placed->status, $placed->total, $receiptUrl, $payment->redirectUrl);
+        return PlacedOrderView::forOrder($this->orders->order($order->number), $receiptUrl, $payment);
     }
 
     /**
