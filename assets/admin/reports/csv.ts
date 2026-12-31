@@ -1,3 +1,4 @@
+import { downloadText } from '../shared/exports';
 import type { SalesReport } from './api';
 
 /**
@@ -37,16 +38,7 @@ export function toCsv(
  * @param text The file's text.
  */
 export function download( name: string, text: string ): void {
-	const url = URL.createObjectURL(
-		new Blob( [ text ], { type: 'text/csv;charset=utf-8' } )
-	);
-	const link = document.createElement( 'a' );
-	link.href = url;
-	link.download = name;
-	document.body.appendChild( link );
-	link.click();
-	link.remove();
-	URL.revokeObjectURL( url );
+	downloadText( name, text, 'csv' );
 }
 
 /**

@@ -2088,3 +2088,4 @@ sent from a frame stay put off (1290).
 | ✅ | 1545 | P2 | When checkout refused a shipping or payment choice, the keyboard focus missed the choices. It now goes to the chosen option, or the first available one, with its error, or to the explanation if none is available (#13). |  |
 | ✅ | 1546 | P2 | [Design 75](designs/75-shoppers-agents.md) now distinguishes the cart, account linking and order updates the shop offers from the proposals still waiting for a decision. The buyer pays at the shop (#14). |  |
 | ✅ | 1547 | P2 | The usual integration run did not cover the oldest supported WordPress. A separate command now checks activation, the product page, the cart and a test order without mail or a payment provider on either a 6.7 patch or the usual release (#15). |  |
+| ✅ | 1548 | P3 | Staff can save the visible product import errors as a UTF-8 text file, including the totals, the reason for stopping and how many refused rows have a reason shown (#16). |  |

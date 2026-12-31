@@ -49,6 +49,11 @@ first row names the columns.
 If more than 200 rows were refused, the result tells you how many reasons you can see out of the total.
 If the import stopped early, the reason it stopped appears separately above the list.
 
+When the result includes a message, choose **Download error summary** to save `product-import-errors.txt`.
+This UTF-8 text file contains the totals, any reason the import stopped and the same row numbers and reasons
+you see on screen. If the list is incomplete, the file says how many reasons are shown out of the total.
+Your browser saves the summary without running the import again or downloading the original CSV.
+
 A refused row changes nothing, and the other rows are not held up by it. Correct the row in the file and
 import the file again: rows already done find their products and are simply updated.
 

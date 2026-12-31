@@ -23,6 +23,33 @@ export interface ExportColumn {
 const BASE = '/orillacart/v1/exports';
 
 /**
+ * Saves text that the screen already has, without another request.
+ *
+ * @param name   The file name.
+ * @param text   The file's contents.
+ * @param format Plain text or CSV.
+ */
+export function downloadText(
+	name: string,
+	text: string,
+	format: 'plain' | 'csv'
+): void {
+	const link = document.createElement( 'a' );
+	const url = URL.createObjectURL(
+		new Blob( [ text ], { type: `text/${ format };charset=utf-8` } )
+	);
+	try {
+		link.href = url;
+		link.download = name;
+		document.body.appendChild( link );
+		link.click();
+	} finally {
+		link.remove();
+		URL.revokeObjectURL( url );
+	}
+}
+
+/**
  * The address of a download from admin-post.php, with the nonce of its own action.
  *
  * @param action The admin-post action.

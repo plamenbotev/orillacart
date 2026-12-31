@@ -2,6 +2,7 @@
  * The shop's other admin screens, each through its main task, as the shop manager works them: what is made here
  * is removed again through the API.
  */
+import { readFileSync } from 'fs';
 import {
 	expect,
 	test,
@@ -748,12 +749,12 @@ test.describe( 'The admin', () => {
 			( _, i ) => `E2E-BAD-${ i },abc`
 		);
 		await page.locator( 'input[type="file"]' ).setInputFiles( {
-			name: 'refused.csv',
+			name: 'цени.csv',
 			mimeType: 'text/csv',
 			buffer: Buffer.from( [ 'sku,price', ...rows ].join( '\n' ) ),
 		} );
 		await expect(
-			page.getByText( 'refused.csv has 201 rows. It changes:' )
+			page.getByText( 'цени.csv has 201 rows. It changes:' )
 		).toBeVisible();
 		await page.getByRole( 'button', { name: 'Start the import' } ).click();
 		runJobs();
@@ -766,6 +767,20 @@ test.describe( 'The admin', () => {
 		await expect( reasons ).toHaveCount( 200 );
 		await expect( reasons.first() ).toHaveText( /^Row 2:/ );
 		await expect( reasons.last() ).toHaveText( /^Row 201:/ );
+
+		const downloading = page.waitForEvent( 'download' );
+		await page
+			.getByRole( 'button', { name: 'Download error summary' } )
+			.press( 'Enter' );
+		const file = await downloading;
+		expect( file.suggestedFilename() ).toBe( 'product-import-errors.txt' );
+		expect( readFileSync( await file.path(), 'utf8' ) ).toBe(
+			[
+				'цени.csv is imported: 0 added, 0 updated, 201 refused.',
+				'Showing reasons for the first 200 of 201 refused rows.',
+				...( await reasons.allTextContents() ),
+			].join( '\n' )
+		);
 	} );
 
 	test( 'keeps the amounts typed on the Stock screen when a sale moved a level, and saves them once asked', async ( {
