@@ -2087,3 +2087,4 @@ sent from a frame stay put off (1290).
 | ✅ | 1544 | P2 | Product imports now say how many refused rows have a reason shown when the list is incomplete. An early stop has its own explanation above the list (#12). |  |
 | ✅ | 1545 | P2 | When checkout refused a shipping or payment choice, the keyboard focus missed the choices. It now goes to the chosen option, or the first available one, with its error, or to the explanation if none is available (#13). |  |
 | ✅ | 1546 | P2 | [Design 75](designs/75-shoppers-agents.md) now distinguishes the cart, account linking and order updates the shop offers from the proposals still waiting for a decision. The buyer pays at the shop (#14). |  |
+| ✅ | 1548 | P3 | Staff can save the visible product import errors as a UTF-8 text file, including the totals, the reason for stopping and how many refused rows have a reason shown (#16). |  |

@@ -12,6 +12,7 @@ import { useEffect, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { errorMessage } from '../shared/api';
+import { downloadText } from '../shared/exports';
 import { remember, useServer } from '../shared/query';
 import {
 	discardImport,
@@ -243,7 +244,8 @@ function ImportResult( { current }: { current: ProductImport } ) {
 	const stopped = current.status === 'failed';
 	const outcome = current.failed > 0 ? 'warning' : 'success';
 	const reasons = stopped ? current.errors.slice( 0, -1 ) : current.errors;
-	const summary = stopped
+	const stopReason = stopped ? current.errors.at( -1 ) : undefined;
+	const format = stopped
 		? /* translators: 1: file name, 2: products added, 3: rows updated, 4: rows refused */
 			__(
 				'The import of %1$s stopped before its end: %2$d added, %3$d updated, %4$d refused.',
@@ -254,6 +256,33 @@ function ImportResult( { current }: { current: ProductImport } ) {
 				'%1$s is imported: %2$d added, %3$d updated, %4$d refused.',
 				'orillacart'
 			);
+	const summary = sprintf(
+		format,
+		current.filename,
+		current.created,
+		current.updated,
+		current.failed
+	);
+	const partial =
+		reasons.length < current.failed
+			? sprintf(
+					/* translators: 1: number of reasons shown, 2: total rows refused */
+					__(
+						'Showing reasons for the first %1$d of %2$d refused rows.',
+						'orillacart'
+					),
+					reasons.length,
+					current.failed
+				)
+			: null;
+	const download = () =>
+		downloadText(
+			'product-import-errors.txt',
+			[ summary, stopReason, partial, ...reasons ]
+				.filter( Boolean )
+				.join( '\n' ),
+			'plain'
+		);
 
 	return (
 		<>
@@ -261,27 +290,14 @@ function ImportResult( { current }: { current: ProductImport } ) {
 				status={ stopped ? 'error' : outcome }
 				isDismissible={ false }
 			>
-				{ sprintf(
-					summary,
-					current.filename,
-					current.created,
-					current.updated,
-					current.failed
-				) }
+				{ summary }
 			</Notice>
-			{ stopped && <p>{ current.errors.at( -1 ) }</p> }
-			{ reasons.length < current.failed && (
-				<p role="status">
-					{ sprintf(
-						/* translators: 1: number of reasons shown, 2: total rows refused */
-						__(
-							'Showing reasons for the first %1$d of %2$d refused rows.',
-							'orillacart'
-						),
-						reasons.length,
-						current.failed
-					) }
-				</p>
+			{ stopReason && <p>{ stopReason }</p> }
+			{ partial && <p role="status">{ partial }</p> }
+			{ current.errors.length > 0 && (
+				<Button variant="secondary" onClick={ download }>
+					{ __( 'Download error summary', 'orillacart' ) }
+				</Button>
 			) }
 			{ reasons.length > 0 && (
 				<ul className="orillacart-import-errors">

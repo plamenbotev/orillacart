@@ -3,9 +3,11 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 
+import { downloadText } from '../../shared/exports';
 import { ImportCard } from '../ImportCard';
 
 vi.mock( '@wordpress/api-fetch' );
+vi.mock( '../../shared/exports' );
 const mockedFetch = apiFetch as MockedFunction< typeof apiFetch >;
 
 const ready = {
@@ -43,6 +45,7 @@ const ready = {
 describe( 'ImportCard', () => {
 	afterEach( () => {
 		mockedFetch.mockReset();
+		vi.mocked( downloadText ).mockClear();
 	} );
 
 	it( 'uploads a file, starts it and shows what came of its rows', async () => {
@@ -97,6 +100,9 @@ describe( 'ImportCard', () => {
 			screen.getByText( 'Product ID (finds the row)' )
 		).toBeVisible();
 		expect( screen.getByText( 'Left as they are: colour.' ) ).toBeVisible();
+		expect(
+			screen.queryByRole( 'button', { name: 'Download error summary' } )
+		).not.toBeInTheDocument();
 		await user.click(
 			screen.getByRole( 'button', { name: 'Start the import' } )
 		);
@@ -164,8 +170,49 @@ describe( 'ImportCard', () => {
 			expect( screen.queryAllByText( reason ) ).toHaveLength(
 				stopped ? 1 : 0
 			);
+			const downloads = screen.queryAllByRole( 'button', {
+				name: 'Download error summary',
+			} );
+			expect( downloads ).toHaveLength( stopped || shown > 0 ? 1 : 0 );
 		}
 	);
+
+	it( 'saves only the visible summary by keyboard without another request', async () => {
+		const row = 'Ред 27: невалидна цена.';
+		const stopped = 'Файлът не може да бъде прочетен.';
+		mockedFetch.mockResolvedValue( {
+			import: {
+				...ready,
+				filename: 'цени.csv',
+				status: 'failed',
+				rows: 30,
+				done: 26,
+				created: 23,
+				updated: 2,
+				failed: 1,
+				errors: [ row, stopped ],
+			},
+		} );
+		const user = userEvent.setup( { delay: null } );
+		render( <ImportCard /> );
+		const button = await screen.findByRole( 'button', {
+			name: 'Download error summary',
+		} );
+		button.focus();
+		await user.keyboard( '{Enter}' );
+
+		expect( downloadText ).toHaveBeenCalledTimes( 1 );
+		expect( downloadText ).toHaveBeenCalledWith(
+			'product-import-errors.txt',
+			[
+				'The import of цени.csv stopped before its end: 23 added, 2 updated, 1 refused.',
+				stopped,
+				row,
+			].join( '\n' ),
+			'plain'
+		);
+		expect( mockedFetch ).toHaveBeenCalledTimes( 1 );
+	} );
 
 	it( 'discards an import whose worker stopped for good', async () => {
 		const calls: string[] = [];
@@ -190,9 +237,13 @@ describe( 'ImportCard', () => {
 		const user = userEvent.setup( { delay: null } );
 		render( <ImportCard interval={ 10 } /> );
 
-		await user.click(
-			await screen.findByRole( 'button', { name: 'Discard the import' } )
-		);
+		const discard = await screen.findByRole( 'button', {
+			name: 'Discard the import',
+		} );
+		expect(
+			screen.queryByRole( 'button', { name: 'Download error summary' } )
+		).not.toBeInTheDocument();
+		await user.click( discard );
 
 		expect(
 			await screen.findByText( 'Choose a products file' )
