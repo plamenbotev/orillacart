@@ -2086,3 +2086,4 @@ sent from a frame stay put off (1290).
 | ✅ | 1543 | P2 | After midnight, choosing Today or another period in an open report still counted from the day it was opened. The shop's day at the time of the choice now sets the dates (#11). |  |
 | ✅ | 1544 | P2 | Product imports now say how many refused rows have a reason shown when the list is incomplete. An early stop has its own explanation above the list (#12). |  |
 | ✅ | 1545 | P2 | When checkout refused a shipping or payment choice, the keyboard focus missed the choices. It now goes to the first available option with its error, or to the explanation if none is available (#13). |  |
+| ✅ | 1546 | P2 | [Design 75](designs/75-shoppers-agents.md) now distinguishes the cart, account linking and order updates the shop offers from the proposals still waiting for a decision. The buyer pays at the shop (#14). |  |
