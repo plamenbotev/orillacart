@@ -314,9 +314,12 @@ One way to load, save and send (design 79), which ESLint holds every script to:
   checkout. Time the whole command to include setup and cleanup. The extra 6.7 run is manual.
 - **Language plugins** (PLAN 1204). CI caches the Polylang ZIP by version and checks its SHA-256 sum before every
   installation, including on a cache hit. The integration job finishes by installing it on its disposable test site,
-  adding English and German and running `npm run test:languages -- polylang`. This runs the content and locale
-  contracts alone, including finding both pages of a translation from either page and restoring the previous locale
-  after a failure. The command checks the plugin and requires at least two languages.
+  adding English and German and running `npm run test:languages -- polylang`. For either plugin the command checks
+  that it is active and has at least two languages, then runs the content and locale contracts. These include
+  finding both pages of a translation from either page and restoring the previous locale after a failure.
+  The Polylang run also links two products saved with different prices and stock in German (`de_DE`) and English
+  (`en_US`). Trashing or deleting the translation leaves the older product on sale. The translation follows the
+  original to the trash and back unless already trashed, and goes with it on permanent deletion (PLAN 1549).
   To run either plugin locally, use a separate wp-env test site (`tests-cli`, normally port 8889). Activate only
   the chosen language plugin alongside the shop and set up English and German on the same domain. For WPML, install
   your licensed WPML Multilingual CMS through the test site's admin, finish its language setup, then run

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run only the two language contracts on the wp-env test site, with one configured language plugin.
+# Run the language contracts and the tests for the configured language plugin on the wp-env test site.
 set -euo pipefail
 
 if [[ $# != 1 || ( "$1" != polylang && "$1" != wpml ) ]]; then
@@ -7,6 +7,11 @@ if [[ $# != 1 || ( "$1" != polylang && "$1" != wpml ) ]]; then
     exit 2
 fi
 
+tests=(tests/Integration/WordPressContentLanguagesTest.php tests/Integration/WordPressLanguagesTest.php)
+if [[ $1 == polylang ]]; then
+    tests+=(tests/Polylang/ProductLifecycleTest.php)
+fi
+
 exec wp-env run tests-cli --env-cwd=wp-content/plugins/orillacart \
     env ORILLACART_WP_LOAD=/var/www/html/wp-load.php ORILLACART_LANGUAGE_PLUGIN="$1" \
-    vendor/bin/phpunit tests/Integration/WordPressContentLanguagesTest.php tests/Integration/WordPressLanguagesTest.php
+    vendor/bin/phpunit "${tests[@]}"
