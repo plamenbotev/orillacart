@@ -13,14 +13,17 @@ use OrillaCart\Jobs\Application\Dto\WaitingJobs;
 /**
  * Where jobs wait. Pushing inside a database transaction makes the job part of it: a job about an order exists
  * only if the order does. Any number of workers claim at once, each different jobs, and counts an attempt as
- * it claims, so a worker that dies still used one.
+ * it claims, so a worker that dies still used one. A worker slower than its lock may find a job taken over by
+ * another: what it then says of that job (hold, complete, reschedule, retry, fail) changes nothing of it, as it is the
+ * other's to settle.
  */
 interface JobQueue
 {
     /**
      * Adds the jobs. A job with a unique key whose type already has one pending counts up that one's version
      * and makes it due by the sooner of the two times, with its attempts reset. One that runs now is run again after,
-     * at the time given: so a job can push itself for later.
+     * at the time given: so a job can push itself for later. Its attempts start over once that run is settled, unless it
+     * is to be retried: one that pushes itself and then fails, or stops its worker, is still given up in the end.
      *
      * @param list<NewJob> $jobs
      */
@@ -54,11 +57,14 @@ interface JobQueue
     public function claim(array $queues, int $limit, string $worker, \DateTimeImmutable $now, \DateTimeImmutable $lockedUntil): array;
 
     /**
-     * The worker keeps the jobs it claimed until then, as their handler needs that long.
+     * The worker keeps the jobs it claimed until then, as their handler needs that long; those it still has, without
+     * the ones another worker took over or that were taken back.
      *
      * @param list<QueuedJob> $jobs
+     *
+     * @return list<QueuedJob>
      */
-    public function hold(array $jobs, \DateTimeImmutable $until): void;
+    public function hold(array $jobs, \DateTimeImmutable $until): array;
 
     /**
      * The jobs are done: they leave the queue, unless pushed again while they ran, which leaves them to run again.

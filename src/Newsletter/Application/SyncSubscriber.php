@@ -63,7 +63,7 @@ final readonly class SyncSubscriber implements JobHandler, NamesPeople, ShowsPay
     public function handle(array $jobs, JobProgress $progress): array
     {
         // Each email is settled as its list is told, so a worker killed mid-batch tells one list again, not all.
-        foreach ($jobs as $job) {
+        foreach ($progress->oneByOne($jobs) as $job) {
             $progress->done($job, $this->tell($job));
         }
 

@@ -63,7 +63,7 @@ final readonly class FinishErasure implements JobHandler, NamesPeople, ShowsPayl
 
     public function handle(array $jobs, JobProgress $progress): array
     {
-        foreach ($jobs as $job) {
+        foreach ($progress->oneByOne($jobs) as $job) {
             $progress->done($job, $this->finish($job));
         }
 

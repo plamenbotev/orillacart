@@ -45,9 +45,9 @@ final class CountingJobQueue implements JobQueue
         return $this->queue->claim($queues, $limit, $worker, $now, $lockedUntil);
     }
 
-    public function hold(array $jobs, \DateTimeImmutable $until): void
+    public function hold(array $jobs, \DateTimeImmutable $until): array
     {
-        $this->queue->hold($jobs, $until);
+        return $this->queue->hold($jobs, $until);
     }
 
     public function complete(array $jobs): void

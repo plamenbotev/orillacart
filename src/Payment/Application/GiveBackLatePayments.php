@@ -50,7 +50,7 @@ final readonly class GiveBackLatePayments implements JobHandler, ShowsPayload
     public function handle(array $jobs, JobProgress $progress): array
     {
         // Each payment is settled as its refund is asked for, so a worker killed mid-batch asks for one again, not all.
-        foreach ($jobs as $job) {
+        foreach ($progress->oneByOne($jobs) as $job) {
             $payment = $job->payload['payment'] ?? null;
             if (!\is_int($payment)) {
                 $progress->done($job, JobOutcome::fail('The job does not name a payment.'));

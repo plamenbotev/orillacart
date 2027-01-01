@@ -56,7 +56,7 @@ final readonly class FollowEmailChangeOnOtherShops implements JobHandler, NamesP
 
     public function handle(array $jobs, JobProgress $progress): array
     {
-        foreach ($jobs as $job) {
+        foreach ($progress->oneByOne($jobs) as $job) {
             $from = $job->payload['from'] ?? null;
             $to = $job->payload['to'] ?? null;
             if (\is_string($from) && \is_string($to)) {

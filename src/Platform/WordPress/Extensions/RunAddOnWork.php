@@ -53,7 +53,7 @@ final readonly class RunAddOnWork implements JobHandler, LeavesNoFailedJob, Show
 
     public function handle(array $jobs, JobProgress $progress): array
     {
-        foreach ($jobs as $job) {
+        foreach ($progress->oneByOne($jobs) as $job) {
             $call = self::callIn($job->payload);
             $method = $this->extensions->call($call);
             $outcome = null;

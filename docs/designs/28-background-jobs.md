@@ -28,7 +28,8 @@ One queue for all background work, in `jobs`:
 | type | what to do: `search.index`, `mail.order` |
 | unique_key | one pending job per key and type (a product to index): a second push only counts up its version |
 | payload | JSON the handler reads: `{"order": 1042, "kind": "order_received"}`; ids and amounts, never personal data |
-| version, available_at, attempts, locked_until, locked_by | as the index queue has them |
+| version, available_at, attempts, locked_until | as the index queue has them |
+| locked_by, claimed_version | the claim that has the job (its worker and a word of its own) and the version it took |
 | last_error, created_at | a done job is deleted, so it has no finish time |
 
 - **Handlers**: one class per type implements `JobHandler` (`type()`, `handle(list<Job>)`, batching when it can,
@@ -37,6 +38,14 @@ One queue for all background work, in `jobs`:
   lane (`queue()`). Emails become a job pushed after the order's transaction commits, with five attempts and a
   growing delay between them. A keyed push again gives the waiting job its payload; `Jobs::pushUnlessQueued()`
   adds one only when none of its key waits or runs, so a job that walks pages keeps its page (PLAN 1098).
+- **Claims**: a lock ends by time, so a worker slower than its lock can find its job taken over. Each claim has a name of
+  its own, and only it holds, settles or frees the job (PLAN 1553). A worker holds the jobs waiting behind the one it
+  starts for as long as that one may take, and leaves those another worker took over all the same to it (PLAN 1554). Run
+  twice at once is then only the one job that outran its own lock: a handler's `lockSeconds()` is longer than its
+  slowest job.
+- **Pushed while it runs**: the job runs again after, at the time given, or sooner when the run failed and its retry is
+  due before. Its attempts start over once the run is settled, not at the push, so one that pushes itself and then stops
+  its worker is given up in the end (PLAN 1557).
 - **Retries**: each type has its attempts and back-off; a job that used them up is **failed**, kept in
   `failed_jobs` with its payload and error until the shop retries or deletes it, or for 30 days.
 - **Done jobs** are deleted; per type and hour, a counter row (`job_stats`: done, retried, failed, run time)

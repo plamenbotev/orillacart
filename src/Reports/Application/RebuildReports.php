@@ -56,7 +56,7 @@ final readonly class RebuildReports implements JobHandler, ShowsPayload
     public function handle(array $jobs, JobProgress $progress): array
     {
         // Settle each step as soon as it finishes so retrying another cannot queue its orders twice.
-        foreach ($jobs as $job) {
+        foreach ($progress->oneByOne($jobs) as $job) {
             $this->step($job);
             $progress->done($job);
         }

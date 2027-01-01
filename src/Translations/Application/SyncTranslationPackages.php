@@ -108,7 +108,7 @@ final readonly class SyncTranslationPackages implements JobHandler, ShowsPayload
     public function handle(array $jobs, JobProgress $progress): array
     {
         // Each job is settled as its exchange with the service is over, so a worker killed mid-batch repeats one.
-        foreach ($jobs as $job) {
+        foreach ($progress->oneByOne($jobs) as $job) {
             $payload = $job->payload;
             $kind = \is_string($payload['kind'] ?? null) ? $payload['kind'] : null;
             $after = \is_int($payload['after'] ?? null) ? $payload['after'] : 0;

@@ -7,9 +7,10 @@ namespace OrillaCart\Notifications\Application;
 use OrillaCart\Checkout\Application\EmailConfirmationLinks;
 use OrillaCart\Checkout\Application\EmailConfirmations;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
+use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
-use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\NamesPeople;
+use OrillaCart\Jobs\Application\RunsOneByOne;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Jobs\Application\TriesAsMail;
 use OrillaCart\Notifications\Application\Dto\Email;
@@ -20,6 +21,7 @@ use OrillaCart\Notifications\Application\Dto\Email;
  */
 final readonly class SendEmailConfirmation implements JobHandler, NamesPeople, ShowsPayload
 {
+    use RunsOneByOne;
     use TriesAsMail;
 
     public function __construct(
@@ -38,21 +40,16 @@ final readonly class SendEmailConfirmation implements JobHandler, NamesPeople, S
         return [$payload['email'] ?? null];
     }
 
-    public function handle(array $jobs, JobProgress $progress): array
+    private function one(QueuedJob $job): ?JobOutcome
     {
-        foreach ($jobs as $job) {
-            $email = $job->payload['email'] ?? null;
-            $token = $job->payload['token'] ?? null;
-            $locale = $job->payload['locale'] ?? null;
-            if (!\is_string($email) || !\is_string($token)) {
-                $progress->done($job, JobOutcome::fail('The job names no email or link.'));
-                continue;
-            }
-            $write = fn(): Email => $this->writer->write('email-confirmation', $email, \is_string($locale) ? $locale : null, fn(): array => ['link' => $this->links->url($token), 'hours' => EmailConfirmations::VALID_HOURS]);
-            $progress->done($job, LetterOutcome::of($write, $this->mailer, 'The link to confirm the email was not sent: the mail system refused it.'));
+        $email = $job->payload['email'] ?? null;
+        $token = $job->payload['token'] ?? null;
+        $locale = $job->payload['locale'] ?? null;
+        if (!\is_string($email) || !\is_string($token)) {
+            return JobOutcome::fail('The job names no email or link.');
         }
-
-        return [];
+        $write = fn(): Email => $this->writer->write('email-confirmation', $email, \is_string($locale) ? $locale : null, fn(): array => ['link' => $this->links->url($token), 'hours' => EmailConfirmations::VALID_HOURS]);
+        return LetterOutcome::of($write, $this->mailer, 'The link to confirm the email was not sent: the mail system refused it.');
     }
 
     public function shownPayload(array $payload): array

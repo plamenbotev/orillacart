@@ -8,6 +8,7 @@ use OrillaCart\Jobs\Application\Dto\NewJob;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\FailedJobs;
 use OrillaCart\Jobs\Application\JobQueue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -121,6 +122,85 @@ abstract class JobQueueContract extends TestCase
 
         $taken = $queue->claim(['test'], 10, 'two', $this->lockedUntil, $this->lockedUntil->modify('+5 minutes'));
         self::assertSame([2, 2], array_map(static fn(QueuedJob $job): int => $job->attempts, $taken), 'its worker died: each used an attempt');
+    }
+
+    /**
+     * PLAN 1553: a worker slower than its lock settled, freed or held on the job another had taken over since, so a
+     * third could take it while the second ran it.
+     *
+     * @param \Closure(JobQueue, QueuedJob, \DateTimeImmutable): mixed $settle
+     */
+    #[DataProvider('whatAWorkerDoesWithItsJob')]
+    public function testAWorkerWhoseJobWasTakenOverNoLongerChangesIt(\Closure $settle, bool $pushed): void
+    {
+        $queue = $this->queue();
+        $queue->push([$this->job('1')], $this->now);
+        $slow = $queue->claim(['test'], 1, 'cron:7', $this->now, $this->lockedUntil)[0];
+        if ($pushed) {
+            $queue->push([$this->job('1')], $this->now);
+        }
+        // The same name, as workers of two servers may have: each claim is one of its own all the same.
+        $until = $this->lockedUntil->modify('+5 minutes');
+        $taken = $queue->claim(['test'], 1, 'cron:7', $this->lockedUntil, $until);
+        self::assertCount(1, $taken);
+
+        $settle($queue, $slow, $this->lockedUntil->modify('+1 hour'));
+
+        self::assertSame(1, $queue->pending('test.job'), 'still there');
+        self::assertSame(0, $this->failed()->count('test.job'));
+        self::assertSame([], $queue->claim(['test'], 1, 'three', $until->modify('-1 second'), $until), 'the second worker has it');
+        $died = $queue->claim(['test'], 1, 'three', $until, $until->modify('+5 minutes'));
+        self::assertCount(1, $died, 'until its own lock ends, not the first one\'s');
+        $queue->complete($died);
+        self::assertSame(0, $queue->pending('test.job'));
+    }
+
+    /** @return iterable<string, array{\Closure(JobQueue, QueuedJob, \DateTimeImmutable): mixed, bool}> */
+    public static function whatAWorkerDoesWithItsJob(): iterable
+    {
+        $ways = [
+            'done' => static function (JobQueue $queue, QueuedJob $job, \DateTimeImmutable $at): void {
+                $queue->complete([$job]);
+            },
+            'due again' => static function (JobQueue $queue, QueuedJob $job, \DateTimeImmutable $at): void {
+                $queue->reschedule($job, $at);
+            },
+            'to retry' => static function (JobQueue $queue, QueuedJob $job, \DateTimeImmutable $at): void {
+                $queue->retry($job, 'Timeout', $at);
+            },
+            'failed' => static function (JobQueue $queue, QueuedJob $job, \DateTimeImmutable $at): void {
+                $queue->fail($job, 'Broken', $at);
+            },
+            'held on' => static fn(JobQueue $queue, QueuedJob $job, \DateTimeImmutable $at): mixed => $queue->hold([$job], $at),
+        ];
+        foreach ($ways as $name => $way) {
+            yield $name => [$way, false];
+            yield "{$name}, pushed again meanwhile" => [$way, true];
+        }
+    }
+
+    /**
+     * PLAN 1557: a job that pushes itself and then stops its worker, or fails, had fresh attempts each time and was
+     * never given up.
+     */
+    public function testAPushWhileAJobRunsGivesItFreshAttemptsOnlyOnceThatRunIsSettled(): void
+    {
+        $queue = $this->queue();
+        $queue->push([$this->job('1')], $this->now);
+        $queue->claim(['test'], 1, 'one', $this->now, $this->lockedUntil);
+        $queue->push([$this->job('1')], $this->now);
+
+        $at = $this->lockedUntil;
+        $second = $queue->claim(['test'], 1, 'two', $at, $at->modify('+5 minutes'))[0];
+        self::assertSame(2, $second->attempts, 'its worker died');
+        $queue->push([$this->job('1')], $at);
+        $queue->retry($second, 'It broke.', $at);
+        $third = $queue->claim(['test'], 1, 'three', $at, $at->modify('+5 minutes'))[0];
+        self::assertSame(3, $third->attempts, 'it failed');
+
+        $queue->push([$this->job('1')], $at);
+        $queue->complete([$third]);
+        self::assertSame(1, $queue->claim(['test'], 1, 'four', $at, $at->modify('+5 minutes'))[0]->attempts, 'done: what was pushed since is work of its own');
     }
 
     public function testAPendingJobIsCancelledByItsKey(): void

@@ -9,8 +9,8 @@ use OrillaCart\Jobs\Application\Dto\QueuedJob;
 
 /**
  * Does one type of job. Workers hand it the jobs of its type they claimed together, so it can read and write
- * for many at once; one that does them one by one reports each as it finishes it (JobProgress), so it is settled
- * at once and the rest stay held. A handler that throws has its batch run again job by job, so only the bad job
+ * for many at once; one that does them one by one takes them from JobProgress::oneByOne() and reports each as it
+ * finishes it, so it is settled at once and the rest stay held. A handler that throws has its batch run again job by job, so only the bad job
  * is retried. Tagged by the Kernel, so the container finds every handler.
  */
 interface JobHandler

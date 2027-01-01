@@ -39,7 +39,7 @@ final readonly class SendBackInStock implements JobHandler, ShowsPayload
     public function handle(array $jobs, JobProgress $progress): array
     {
         // Each item's emails are settled as they are sent: a batch of many items outlives one job's lock otherwise.
-        foreach ($jobs as $job) {
+        foreach ($progress->oneByOne($jobs) as $job) {
             $item = $job->payload['item'] ?? null;
             if (!\is_string($item)) {
                 $progress->done($job, JobOutcome::fail('The job names no item.'));

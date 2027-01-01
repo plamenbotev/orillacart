@@ -59,7 +59,7 @@ final class RecordingHandler implements JobHandler
             ($this->during)($jobs);
         }
         $outcomes = [];
-        foreach ($jobs as $job) {
+        foreach ($progress->oneByOne($jobs) as $job) {
             if ($this->before !== null) {
                 ($this->before)($job);
             }

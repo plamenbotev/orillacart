@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace OrillaCart\Notifications\Application;
 
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
+use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
-use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\NamesPeople;
+use OrillaCart\Jobs\Application\RunsOneByOne;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Jobs\Application\TriesAsMail;
 use OrillaCart\Notifications\Application\Dto\Email;
@@ -21,6 +22,7 @@ use OrillaCart\Returns\Application\WithdrawalRequests;
  */
 final readonly class SendUnmatchedWithdrawal implements JobHandler, NamesPeople, ShowsPayload
 {
+    use RunsOneByOne;
     use TriesAsMail;
 
     public function __construct(
@@ -38,33 +40,28 @@ final readonly class SendUnmatchedWithdrawal implements JobHandler, NamesPeople,
         return [$payload['email'] ?? null];
     }
 
-    public function handle(array $jobs, JobProgress $progress): array
+    private function one(QueuedJob $job): ?JobOutcome
     {
-        foreach ($jobs as $job) {
-            $number = $job->payload['order'] ?? null;
-            $email = $job->payload['email'] ?? null;
-            $declaredAt = $job->payload['declared_at'] ?? null;
-            if (!\is_int($number) || !\is_string($email) || !\is_int($declaredAt)) {
-                $progress->done($job, JobOutcome::fail('The job does not hold a declaration.'));
-                continue;
-            }
-            $at = gmdate(\DATE_ATOM, $declaredAt);
-            // The language they declared in: there is no order to take it from.
-            $locale = \is_string($job->payload['locale'] ?? null) ? $job->payload['locale'] : null;
-            $write = ($job->payload['to_shop'] ?? null) === true
-                ? fn(): Email => $this->writer->write('withdrawal-unmatched', $this->writer->shopAddress(), null, [
-                    'number' => $number,
-                    'name' => $job->payload['name'] ?? '',
-                    'described' => $job->payload['part'] ?? null,
-                    'items' => [],
-                    'declared_at' => $at,
-                    'confirmation_email' => $email,
-                ], EmailRegarding::replyTo($email))
-                : fn(): Email => $this->writer->write('withdrawal-not-found', $email, $locale, ['number' => $number, 'asked_at' => $at]);
-            $progress->done($job, LetterOutcome::of($write, $this->mailer, 'The email about a withdrawal without an order was not sent: the mail system refused it.'));
+        $number = $job->payload['order'] ?? null;
+        $email = $job->payload['email'] ?? null;
+        $declaredAt = $job->payload['declared_at'] ?? null;
+        if (!\is_int($number) || !\is_string($email) || !\is_int($declaredAt)) {
+            return JobOutcome::fail('The job does not hold a declaration.');
         }
-
-        return [];
+        $at = gmdate(\DATE_ATOM, $declaredAt);
+        // The language they declared in: there is no order to take it from.
+        $locale = \is_string($job->payload['locale'] ?? null) ? $job->payload['locale'] : null;
+        $write = ($job->payload['to_shop'] ?? null) === true
+            ? fn(): Email => $this->writer->write('withdrawal-unmatched', $this->writer->shopAddress(), null, [
+                'number' => $number,
+                'name' => $job->payload['name'] ?? '',
+                'described' => $job->payload['part'] ?? null,
+                'items' => [],
+                'declared_at' => $at,
+                'confirmation_email' => $email,
+            ], EmailRegarding::replyTo($email))
+            : fn(): Email => $this->writer->write('withdrawal-not-found', $email, $locale, ['number' => $number, 'asked_at' => $at]);
+        return LetterOutcome::of($write, $this->mailer, 'The email about a withdrawal without an order was not sent: the mail system refused it.');
     }
 
     public function shownPayload(array $payload): array

@@ -31,7 +31,7 @@ final readonly class SendCartReminder implements JobHandler, ShowsPayload
     public function handle(array $jobs, JobProgress $progress): array
     {
         // Each reminder is settled as it is sent, so a worker killed mid-batch leaves one to do again.
-        foreach ($jobs as $job) {
+        foreach ($progress->oneByOne($jobs) as $job) {
             $progress->done($job, $this->remind($job));
         }
 

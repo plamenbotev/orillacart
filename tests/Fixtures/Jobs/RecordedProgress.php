@@ -24,7 +24,7 @@ final class RecordedProgress
             $this->outcomes[$job->id] = $outcome;
         }, function (): void {
             ++$this->holds;
-        });
+        }, static fn(QueuedJob $job): bool => false);
     }
 
     /** One for a handler whose reports a test does not read. */

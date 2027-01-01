@@ -49,7 +49,7 @@ final readonly class TrackConsignments implements JobHandler, ShowsPayload
     public function handle(array $jobs, JobProgress $progress): array
     {
         // Each shipment is settled as its courier answered, so a worker killed mid-batch asks one again, not all.
-        foreach ($jobs as $job) {
+        foreach ($progress->oneByOne($jobs) as $job) {
             try {
                 $this->consignments->track((int) $job->uniqueKey);
             } catch (\Throwable $e) {

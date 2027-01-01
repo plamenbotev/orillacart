@@ -54,7 +54,7 @@ final readonly class SendWithdrawalAcknowledgements implements JobHandler, Names
 
     public function handle(array $jobs, JobProgress $progress): array
     {
-        foreach ($jobs as $job) {
+        foreach ($progress->oneByOne($jobs) as $job) {
             $orderId = $job->payload['order'] ?? null;
             $returnId = $job->payload['return'] ?? null;
             if (!\is_int($orderId) || !\is_int($returnId)) {

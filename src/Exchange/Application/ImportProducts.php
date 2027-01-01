@@ -54,7 +54,7 @@ final readonly class ImportProducts implements JobHandler, ShowsPayload
 
     public function handle(array $jobs, JobProgress $progress): array
     {
-        foreach ($jobs as $job) {
+        foreach ($progress->oneByOne($jobs) as $job) {
             $progress->done($job, $this->step($job));
         }
 

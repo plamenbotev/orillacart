@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace OrillaCart\Notifications\Application;
 
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
+use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
-use OrillaCart\Jobs\Application\JobProgress;
+use OrillaCart\Jobs\Application\RunsOneByOne;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Jobs\Application\TriesAsMail;
 use OrillaCart\Notifications\Application\Dto\Email;
@@ -23,6 +24,7 @@ use OrillaCart\Returns\Application\WithdrawalRequests;
  */
 final readonly class SendWithdrawalLink implements JobHandler, ShowsPayload
 {
+    use RunsOneByOne;
     use TriesAsMail;
 
     public function __construct(
@@ -37,39 +39,32 @@ final readonly class SendWithdrawalLink implements JobHandler, ShowsPayload
         return WithdrawalRequests::LINK_JOB;
     }
 
-    public function handle(array $jobs, JobProgress $progress): array
+    private function one(QueuedJob $job): ?JobOutcome
     {
-        foreach ($jobs as $job) {
-            $number = $job->payload['order'] ?? null;
-            $token = $job->payload['token'] ?? null;
-            if (!\is_int($number) || !\is_string($token)) {
-                $progress->done($job, JobOutcome::fail('The job names no order or link.'));
-                continue;
-            }
-            try {
-                $order = $this->orders->order($number);
-            } catch (OrderNotFound) {
-                $progress->done($job, null);
-                continue;
-            }
-            if ($order->test) {
-                $progress->done($job, null);
-                continue;
-            }
-            $declaredAt = explode('.', $token)[1] ?? '';
-            $write = fn(): Email => $this->writer->write('withdrawal-link', $order->email, $order->locale, [
-                'number' => $order->number,
-                'link' => $this->links->url($token),
-                'name' => $job->payload['name'] ?? '',
-                'described' => $job->payload['part'] ?? null,
-                'items' => [],
-                'declared_at' => is_numeric($declaredAt) ? gmdate(\DATE_ATOM, (int) $declaredAt) : '',
-                'confirmation_email' => $order->email,
-            ], EmailRegarding::order($order->number));
-            $progress->done($job, LetterOutcome::of($write, $this->mailer, 'The acknowledgement of the withdrawal was not sent: the mail system refused it.'));
+        $number = $job->payload['order'] ?? null;
+        $token = $job->payload['token'] ?? null;
+        if (!\is_int($number) || !\is_string($token)) {
+            return JobOutcome::fail('The job names no order or link.');
         }
-
-        return [];
+        try {
+            $order = $this->orders->order($number);
+        } catch (OrderNotFound) {
+            return null;
+        }
+        if ($order->test) {
+            return null;
+        }
+        $declaredAt = explode('.', $token)[1] ?? '';
+        $write = fn(): Email => $this->writer->write('withdrawal-link', $order->email, $order->locale, [
+            'number' => $order->number,
+            'link' => $this->links->url($token),
+            'name' => $job->payload['name'] ?? '',
+            'described' => $job->payload['part'] ?? null,
+            'items' => [],
+            'declared_at' => is_numeric($declaredAt) ? gmdate(\DATE_ATOM, (int) $declaredAt) : '',
+            'confirmation_email' => $order->email,
+        ], EmailRegarding::order($order->number));
+        return LetterOutcome::of($write, $this->mailer, 'The acknowledgement of the withdrawal was not sent: the mail system refused it.');
     }
 
     public function shownPayload(array $payload): array

@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace OrillaCart\Notifications\Application;
 
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
+use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
-use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\NamesPeople;
+use OrillaCart\Jobs\Application\RunsOneByOne;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Jobs\Application\TriesAsMail;
 use OrillaCart\Newsletter\Application\ConfirmLinks;
@@ -20,6 +21,7 @@ use OrillaCart\Notifications\Application\Dto\Email;
  */
 final readonly class SendNewsletterConfirmation implements JobHandler, NamesPeople, ShowsPayload
 {
+    use RunsOneByOne;
     use TriesAsMail;
 
     public function __construct(
@@ -39,25 +41,19 @@ final readonly class SendNewsletterConfirmation implements JobHandler, NamesPeop
         return [$payload['email'] ?? null];
     }
 
-    public function handle(array $jobs, JobProgress $progress): array
+    private function one(QueuedJob $job): ?JobOutcome
     {
-        foreach ($jobs as $job) {
-            $email = $job->payload['email'] ?? null;
-            $locale = $job->payload['locale'] ?? null;
-            if (!\is_string($email)) {
-                $progress->done($job, JobOutcome::fail('The job names no email.'));
-                continue;
-            }
-            if (!$this->newsletter->isPending($email)) {
-                $progress->done($job, null);
-                continue;
-            }
-            // Anyone can type any address: nothing they typed goes in it but the address.
-            $write = fn(): Email => $this->writer->write('newsletter-confirm', $email, \is_string($locale) ? $locale : null, ['link' => $this->links->for($email)]);
-            $progress->done($job, LetterOutcome::of($write, $this->mailer, 'The newsletter confirmation email was not sent: the mail system refused it.'));
+        $email = $job->payload['email'] ?? null;
+        $locale = $job->payload['locale'] ?? null;
+        if (!\is_string($email)) {
+            return JobOutcome::fail('The job names no email.');
         }
-
-        return [];
+        if (!$this->newsletter->isPending($email)) {
+            return null;
+        }
+        // Anyone can type any address: nothing they typed goes in it but the address.
+        $write = fn(): Email => $this->writer->write('newsletter-confirm', $email, \is_string($locale) ? $locale : null, ['link' => $this->links->for($email)]);
+        return LetterOutcome::of($write, $this->mailer, 'The newsletter confirmation email was not sent: the mail system refused it.');
     }
 
     public function shownPayload(array $payload): array

@@ -37,8 +37,13 @@ class Job
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $lockedUntil = null;
 
+    /** The claim that has it: its worker's name and a word of its own, as workers of two servers can have one name. */
     #[ORM\Column(length: 100, nullable: true)]
     private ?string $lockedBy = null;
+
+    /** The version that claim took: another one now means the job was pushed since. */
+    #[ORM\Column(nullable: true)]
+    private ?int $claimedVersion = null;
 
     #[ORM\Column(type: 'text', nullable: true)]
     private ?string $lastError = null;

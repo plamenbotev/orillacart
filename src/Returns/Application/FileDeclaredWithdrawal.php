@@ -55,7 +55,7 @@ final readonly class FileDeclaredWithdrawal implements JobHandler, NamesPeople, 
 
     public function handle(array $jobs, JobProgress $progress): array
     {
-        foreach ($jobs as $job) {
+        foreach ($progress->oneByOne($jobs) as $job) {
             $number = $job->payload['order'] ?? null;
             $email = $job->payload['email'] ?? null;
             $name = $job->payload['name'] ?? null;

@@ -56,7 +56,7 @@ final readonly class SendOrderEmails implements JobHandler, ShowsPayload
     public function handle(array $jobs, JobProgress $progress): array
     {
         // Each mail is settled as it goes out: a worker killed mid-batch leaves one job to do again, not the batch.
-        foreach ($jobs as $job) {
+        foreach ($progress->oneByOne($jobs) as $job) {
             $progress->done($job, $this->send($job));
         }
 

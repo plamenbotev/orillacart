@@ -60,6 +60,21 @@ abstract class FailedJobsContract extends TestCase
         $queue->complete($claimed);
     }
 
+    /** PLAN 1557: as a push does, a retry leaves the attempts of a run going on, which count if its worker dies. */
+    public function testARetryIntoAJobThatRunsLeavesThatRunItsAttempts(): void
+    {
+        $queue = $this->queue();
+        $this->fails(self::TYPE, 'again', [], '1990-01-01 10:00:00');
+        $now = new \DateTimeImmutable('2030-01-01 12:00:00');
+        $queue->push([new NewJob('test', self::TYPE, [], 'again', $now)], $now);
+        $queue->claim(['test'], 1, 'one', $now, $now->modify('+5 minutes'));
+
+        self::assertSame(1, $this->failedJobs()->retry([$this->failedJobs()->list(self::TYPE, 1)[0]->id], $now));
+        $taken = $queue->claim(['test'], 1, 'two', $now->modify('+5 minutes'), $now->modify('+10 minutes'));
+        self::assertSame([2], array_map(static fn(QueuedJob $job): int => $job->attempts, $taken));
+        $queue->complete($taken);
+    }
+
     public function testTheOldArePrunedButForTheTypesKept(): void
     {
         $failed = $this->failedJobs();

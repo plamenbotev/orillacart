@@ -90,12 +90,19 @@ final readonly class JobRunner
             return ['done' => 0, 'retried' => 0, 'failed' => \count($jobs)];
         }
 
+        $held = new Hold($this->queue, $jobs, $this->clock->now(), $handler->lockSeconds());
+        $held->renew($this->clock->now());
+        $waiting->extend($this->clock->now(), $handler->lockSeconds());
+
         // A job claimed more often than its attempts allow was never finished: its worker stopped mid-way.
         $runnable = [];
         $counts = ['done' => 0, 'retried' => 0, 'failed' => 0];
         foreach ($jobs as $job) {
-            if ($job->attempts > $handler->maxAttempts()) {
+            if ($held->lost($job)) {
+                $this->leftToAnother($job);
+            } elseif ($job->attempts > $handler->maxAttempts()) {
                 $this->fail($handler, $job, \sprintf('Not finished in %d attempts: its worker stopped while running it.', $handler->maxAttempts()));
+                $held->release([$job]);
                 ++$counts['failed'];
             } else {
                 $runnable[] = $job;
@@ -104,20 +111,18 @@ final readonly class JobRunner
         if ($runnable === []) {
             return $counts;
         }
-        $held = new Hold($this->queue, $runnable, $this->clock->now(), $handler->lockSeconds());
-        $held->renew($this->clock->now());
         $settle = function (QueuedJob $job, JobOutcome $outcome) use ($handler, $held, &$counts): void {
             $held->release([$job]);
             ++$counts[$this->settle($handler, $job, $outcome)];
         };
         // Once a job is reported the next one starts: the jobs still to run get a full lock again.
-        $holdOn = function () use ($held, $waiting): void {
+        $holdOn = function () use ($held, $waiting, $handler): void {
             $now = $this->clock->now();
             $held->renew($now);
-            $waiting->extend($now);
+            $waiting->extend($now, $handler->lockSeconds());
         };
 
-        $progress = new JobProgress($settle, $holdOn);
+        $progress = new JobProgress($settle, $holdOn, $held->lost(...));
         try {
             $outcomes = $handler->handle($runnable, $progress);
         } catch (\Throwable $e) {
@@ -130,6 +135,9 @@ final readonly class JobRunner
                 }
                 try {
                     $holdOn();
+                    if ($held->lost($job)) {
+                        continue;
+                    }
                     $outcomes += $handler->handle([$job], $progress);
                 } catch (\Throwable $e) {
                     $this->logger->error('Job {type} {key} failed: {message}', ['type' => $type, 'key' => $job->uniqueKey ?? $job->id, 'message' => $e->getMessage(), 'exception' => $e]);
@@ -141,12 +149,22 @@ final readonly class JobRunner
         // The batch returned: the jobs it did not report are only being settled, so no lock is renewed for them.
         $held->release($runnable);
         foreach ($runnable as $job) {
-            if (!$progress->reported($job)) {
+            if ($progress->reported($job)) {
+                continue;
+            }
+            if ($held->lost($job)) {
+                $this->leftToAnother($job);
+            } else {
                 $progress->done($job, $outcomes[$job->id] ?? null);
             }
         }
 
         return $counts;
+    }
+
+    private function leftToAnother(QueuedJob $job): void
+    {
+        $this->logger->warning('Job {type} {key} was not run here: another worker took it over, as what ran before it took longer than its lock, or it was taken back.', ['type' => $job->type, 'key' => $job->uniqueKey ?? $job->id]);
     }
 
     /**

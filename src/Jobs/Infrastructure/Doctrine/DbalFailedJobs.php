@@ -66,8 +66,8 @@ final readonly class DbalFailedJobs implements FailedJobs
             $connection->executeStatement(
                 "INSERT INTO {$jobs} (queue, type, unique_key, payload, available_at, created_at, version, attempts)
                  SELECT queue, type, unique_key, payload, ?, ?, 1, 0 FROM {$failed}{$where}
-                 ON DUPLICATE KEY UPDATE version = {$jobs}.version + 1, available_at = LEAST({$jobs}.available_at, VALUES(available_at)), attempts = 0, last_error = NULL",
-                [$moment, $moment, ...$params],
+                 ON DUPLICATE KEY UPDATE version = {$jobs}.version + 1, available_at = LEAST({$jobs}.available_at, VALUES(available_at)), attempts = IF({$jobs}.locked_until > ?, {$jobs}.attempts, 0), last_error = NULL",
+                [$moment, $moment, ...$params, $moment],
             );
 
             return (int) $connection->executeStatement("DELETE FROM {$failed}{$where}", $params);

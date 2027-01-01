@@ -22,7 +22,7 @@ final class MemoryJobQueue implements JobQueue
 {
     use RolledBackWithTransactions;
 
-    /** @var array<int, array{queue: string, type: string, key: ?string, payload: array<string, mixed>, version: int, attempts: int, at: \DateTimeImmutable, lockedUntil: ?\DateTimeImmutable, error: ?string}> by id */
+    /** @var array<int, array{queue: string, type: string, key: ?string, payload: array<string, mixed>, version: int, attempts: int, at: \DateTimeImmutable, lockedUntil: ?\DateTimeImmutable, error: ?string, claim: ?string, claimedVersion: ?int}> by id */
     public array $jobs = [];
     public MemoryFailedJobs $failed;
     /** @var array<string, array<string, array{done: int, retried: int, failed: int, ms: int}>> by hour, then type */
@@ -30,6 +30,7 @@ final class MemoryJobQueue implements JobQueue
     /** @var list<array{list<?string>, \DateTimeImmutable}> each hold: the keys held and until when */
     public array $held = [];
     private int $nextId = 1;
+    private int $claims = 0;
 
     public function __construct()
     {
@@ -42,11 +43,11 @@ final class MemoryJobQueue implements JobQueue
             $existing = $job->uniqueKey === null ? null : $this->find($job->type, $job->uniqueKey);
             if ($existing !== null) {
                 $old = $this->jobs[$existing];
-                $runs = $old['lockedUntil'] !== null && $old['lockedUntil'] > $now && $old['attempts'] > 0;
-                $this->set($existing, ['version' => $old['version'] + 1, 'payload' => $job->payload, 'attempts' => 0, 'error' => null, 'at' => $runs ? $job->availableAt : min($old['at'], $job->availableAt)]);
+                $runs = $old['lockedUntil'] !== null && $old['lockedUntil'] > $now;
+                $this->set($existing, ['version' => $old['version'] + 1, 'payload' => $job->payload, 'attempts' => $runs ? $old['attempts'] : 0, 'error' => null, 'at' => $runs && $old['version'] === $old['claimedVersion'] ? $job->availableAt : min($old['at'], $job->availableAt)]);
                 continue;
             }
-            $this->jobs[$this->nextId++] = ['queue' => $job->queue, 'type' => $job->type, 'key' => $job->uniqueKey, 'payload' => $job->payload, 'version' => 1, 'attempts' => 0, 'at' => $job->availableAt, 'lockedUntil' => null, 'error' => null];
+            $this->jobs[$this->nextId++] = ['queue' => $job->queue, 'type' => $job->type, 'key' => $job->uniqueKey, 'payload' => $job->payload, 'version' => 1, 'attempts' => 0, 'at' => $job->availableAt, 'lockedUntil' => null, 'error' => null, 'claim' => null, 'claimedVersion' => null];
         }
     }
 
@@ -95,22 +96,24 @@ final class MemoryJobQueue implements JobQueue
         $due = array_filter($this->jobs, static fn(array $job): bool => ($queues === [] || \in_array($job['queue'], $queues, true)) && $job['at'] <= $now && ($job['lockedUntil'] === null || $job['lockedUntil'] <= $now));
         uasort($due, static fn(array $a, array $b): int => $a['at'] <=> $b['at']);
         $claimed = [];
+        $claim = $worker . ' ' . ++$this->claims;
         foreach (\array_slice($due, 0, $limit, true) as $id => $job) {
-            $this->set($id, ['lockedUntil' => $lockedUntil, 'attempts' => $job['attempts'] + 1]);
-            $claimed[] = new QueuedJob((string) $id, $job['queue'], $job['type'], $job['key'], $job['payload'], $job['version'], $job['attempts'] + 1);
+            $this->set($id, ['lockedUntil' => $lockedUntil, 'attempts' => $job['attempts'] + 1, 'claim' => $claim, 'claimedVersion' => $job['version']]);
+            $claimed[] = new QueuedJob((string) $id, $job['queue'], $job['type'], $job['key'], $job['payload'], $job['version'], $job['attempts'] + 1, $claim);
         }
 
         return $claimed;
     }
 
-    public function hold(array $jobs, \DateTimeImmutable $until): void
+    public function hold(array $jobs, \DateTimeImmutable $until): array
     {
         $this->held[] = [array_map(static fn(QueuedJob $job): ?string => $job->uniqueKey, $jobs), $until];
-        foreach ($jobs as $job) {
-            if (isset($this->jobs[(int) $job->id])) {
-                $this->set((int) $job->id, ['lockedUntil' => $until]);
-            }
+        $held = array_values(array_filter($jobs, $this->claimed(...)));
+        foreach ($held as $job) {
+            $this->set((int) $job->id, ['lockedUntil' => $until]);
         }
+
+        return $held;
     }
 
     public function complete(array $jobs): void
@@ -130,7 +133,7 @@ final class MemoryJobQueue implements JobQueue
     public function reschedule(QueuedJob $job, \DateTimeImmutable $at): void
     {
         if ($this->current($job)) {
-            $this->set((int) $job->id, ['at' => $at, 'attempts' => 0, 'lockedUntil' => null, 'error' => null]);
+            $this->set((int) $job->id, ['at' => $at, 'attempts' => 0, 'lockedUntil' => null, 'claim' => null, 'error' => null]);
         } else {
             $this->release($job);
         }
@@ -139,12 +142,10 @@ final class MemoryJobQueue implements JobQueue
     public function retry(QueuedJob $job, string $error, \DateTimeImmutable $at): void
     {
         if ($this->current($job)) {
-            $this->set((int) $job->id, ['at' => $at, 'lockedUntil' => null, 'error' => $error]);
-        } else {
-            if (isset($this->jobs[(int) $job->id])) {
-                $this->set((int) $job->id, ['at' => min($this->jobs[(int) $job->id]['at'], $at)]);
-            }
-            $this->release($job);
+            $this->set((int) $job->id, ['at' => $at, 'lockedUntil' => null, 'claim' => null, 'error' => $error]);
+        } elseif ($this->claimed($job)) {
+            // Pushed again while it ran: its attempts still count.
+            $this->set((int) $job->id, ['at' => min($this->jobs[(int) $job->id]['at'], $at), 'lockedUntil' => null, 'claim' => null]);
         }
     }
 
@@ -234,7 +235,7 @@ final class MemoryJobQueue implements JobQueue
     }
 
     /**
-     * @param array{version?: int, attempts?: int, at?: \DateTimeImmutable, lockedUntil?: ?\DateTimeImmutable, error?: ?string} $changes
+     * @param array{version?: int, attempts?: int, at?: \DateTimeImmutable, payload?: array<string, mixed>, lockedUntil?: ?\DateTimeImmutable, error?: ?string, claim?: ?string, claimedVersion?: int} $changes
      */
     private function set(int $id, array $changes): void
     {
@@ -249,18 +250,26 @@ final class MemoryJobQueue implements JobQueue
             'at' => $changes['at'] ?? $job['at'],
             'lockedUntil' => \array_key_exists('lockedUntil', $changes) ? $changes['lockedUntil'] : $job['lockedUntil'],
             'error' => \array_key_exists('error', $changes) ? $changes['error'] : $job['error'],
+            'claim' => \array_key_exists('claim', $changes) ? $changes['claim'] : $job['claim'],
+            'claimedVersion' => $changes['claimedVersion'] ?? $job['claimedVersion'],
         ];
     }
 
     private function current(QueuedJob $job): bool
     {
-        return ($this->jobs[(int) $job->id]['version'] ?? null) === $job->version;
+        return $this->claimed($job) && $this->jobs[(int) $job->id]['version'] === $job->version;
+    }
+
+    /** Whether the job is still this claim's. */
+    private function claimed(QueuedJob $job): bool
+    {
+        return ($this->jobs[(int) $job->id]['claim'] ?? null) === $job->claim;
     }
 
     private function release(QueuedJob $job): void
     {
-        if (isset($this->jobs[(int) $job->id])) {
-            $this->set((int) $job->id, ['lockedUntil' => null]);
+        if ($this->claimed($job)) {
+            $this->set((int) $job->id, ['lockedUntil' => null, 'claim' => null, 'attempts' => 0]);
         }
     }
 

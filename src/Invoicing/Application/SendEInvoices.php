@@ -72,7 +72,7 @@ final readonly class SendEInvoices implements JobHandler, ShowsPayload
     public function handle(array $jobs, JobProgress $progress): array
     {
         // Each document is settled as its sender took it, so a worker killed mid-batch hands none on twice.
-        foreach ($jobs as $job) {
+        foreach ($progress->oneByOne($jobs) as $job) {
             $progress->done($job, $this->run($job));
         }
 
