@@ -2091,3 +2091,4 @@ sent from a frame stay put off (1290).
 | ✅ | 1548 | P3 | Staff can save the visible product import errors as a UTF-8 text file, including the totals, the reason for stopping and how many refused rows have a reason shown (#16). |  |
 | ✅ | 1549 | P2 | The Polylang run now checks that trashing or deleting a translation leaves the original product's price and stock intact, that restoring a product brings back only the pages it took to the trash, and that deleting it removes both posts (#17). |  |
 | ✅ | 1550 | P2 | Check the actual PDF against the invoice page when two half forints add up to a whole and the shop changes its decimals before payment. Check a whole-forint order alongside it (#18). |  |
+| ✅ | 1551 | P2 | An integration test follows a WordPress time zone change through the report jobs and checks the sale, refund and daily totals against the order and refund facts, including a repeat rebuild (#19). |  |
