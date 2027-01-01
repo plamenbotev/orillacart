@@ -2112,3 +2112,4 @@ sent from a frame stay put off (1290).
 | ✅ | 1569 | P2 | The queue is tested with 1,800 random steps against a simple model of it, on the fake and on the database alike. |  |
 | ✅ | 1570 | P1 | Two orders, or an order and a worker, can no longer end in a database deadlock over the queue: a job is found and locked by its id alone, which is made of its type and key. Eight processes on 20 jobs gave some 440 deadlocks in 15 seconds before this, none after, and adding jobs no longer locks their neighbours. |  |
 | ✅ | 1571 | P1 | The same work queued again after it was done is told apart from the first, so an email sent again for the same order is not taken for one already sent. |  |
+| ✅ | 1572 | P2 | No known vulnerability in any package the project installs: `js-yaml` and `ws`, which only the development tools use, are at their fixed versions. |  |
