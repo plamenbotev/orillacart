@@ -227,6 +227,11 @@ When a numbered page skips at least 100 orders from the nearer end, the shop now
 page first. It reads the full orders only for those numbers, with the same filters and sort. Near either end
 and for next and previous it still reads the page directly.
 
+`LargeExportTest` checks both ways of reading a page against the CSV export (PLAN 1552). With 235 orders
+matching the payment filter and ten per page, pages 11–13 use the extra read. The test checks all 24 pages
+in both directions by total. Equal totals are ordered by order number in the same direction. The last page
+holds five orders.
+
 On a separate local MariaDB run with 100 000 orders, page 2500 took 41 ms before and 22 ms after this change
 by order number, and 70 ms before and 14 ms after by total (median of five calls after warming up). The work
 still grows with the number of rows skipped. `bin/load-measure.php` includes both requests.
