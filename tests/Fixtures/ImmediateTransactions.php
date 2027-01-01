@@ -30,6 +30,8 @@ final class ImmediateTransactions implements Transactions, OnceKept, AddOnTransa
     private array $kept = [];
     /** @var list<list<\Closure(): void>> what waits for each open transaction to end, whatever its outcome */
     private array $ended = [];
+    /** @var list<array<string, array{write: \Closure, all: list<mixed>}>> what each open transaction writes last, innermost last */
+    private array $last = [];
     /** @var array<string, int> the rows read without a lock, by the outermost transaction they were read in */
     private array $readUnlocked = [];
     /** @var array<string, int> the rows locked, by the outermost transaction that holds them */
@@ -59,15 +61,18 @@ final class ImmediateTransactions implements Transactions, OnceKept, AddOnTransa
         ++self::$open;
         $this->kept[] = [];
         $this->ended[] = [];
+        $this->last[] = [];
         $this->held[] = $this->holding();
         try {
             $result = $work();
+            $this->writeLast();
         } catch (\Throwable $e) {
             // Rolled back (to its savepoint): the stores hold again what they held when it began, and what waited
             // for it to be kept goes with it.
             --$this->depth;
             --self::$open;
             array_pop($this->kept);
+            array_pop($this->last);
             foreach (array_pop($this->held) ?? [] as $state) {
                 self::restore($state);
             }
@@ -79,6 +84,7 @@ final class ImmediateTransactions implements Transactions, OnceKept, AddOnTransa
         --$this->depth;
         --self::$open;
         array_pop($this->held);
+        array_pop($this->last);
         $failure = $this->end(array_pop($this->kept) ?? [], array_pop($this->ended) ?? []);
         // As DoctrineTransactions: the work is kept, so its answer stands; what failed after it is logged there,
         // and kept here for the test to read (PLAN 1227).
@@ -118,6 +124,35 @@ final class ImmediateTransactions implements Transactions, OnceKept, AddOnTransa
         }
 
         return $failure;
+    }
+
+    public function last(string $what, mixed $one, \Closure $write): void
+    {
+        $this->requireOpen();
+        $open = \count($this->last) - 1;
+        $this->last[$open][$what] = ['write' => $write, 'all' => [...$this->last[$open][$what]['all'] ?? [], $one]];
+    }
+
+    public function gathered(string $what): array
+    {
+        return array_merge(...array_map(static fn(array $open): array => $open[$what]['all'] ?? [], $this->last));
+    }
+
+    /** As AfterCommit: the outermost transaction writes it, a savepoint hands it on to the one around it. */
+    private function writeLast(): void
+    {
+        $open = \count($this->last) - 1;
+        while (($this->last[$open] ?? []) !== []) {
+            $last = $this->last[$open];
+            $this->last[$open] = [];
+            foreach ($last as $what => $gathered) {
+                if ($open === 0) {
+                    ($gathered['write'])($gathered['all']);
+                } else {
+                    $this->last[$open - 1][$what] = ['write' => $gathered['write'], 'all' => [...$this->last[$open - 1][$what]['all'] ?? [], ...$gathered['all']]];
+                }
+            }
+        }
     }
 
     public function afterwards(\Closure $work): void
@@ -238,14 +273,14 @@ final class ImmediateTransactions implements Transactions, OnceKept, AddOnTransa
      */
     public function apart(\Closure $work): mixed
     {
-        $saved = [$this->depth, $this->kept, $this->ended, $this->held];
-        [$this->depth, $this->kept, $this->ended, $this->held] = [0, [], [], []];
+        $saved = [$this->depth, $this->kept, $this->ended, $this->held, $this->last];
+        [$this->depth, $this->kept, $this->ended, $this->held, $this->last] = [0, [], [], [], []];
         self::$open -= $saved[0];
         try {
             return $work();
         } finally {
             self::$open += $saved[0];
-            [$this->depth, $this->kept, $this->ended, $this->held] = $saved;
+            [$this->depth, $this->kept, $this->ended, $this->held, $this->last] = $saved;
         }
     }
 

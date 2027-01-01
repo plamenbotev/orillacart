@@ -6,6 +6,7 @@ export interface Lane {
 	types: string[];
 	due: number;
 	running: number;
+	retrying: number;
 	later: number;
 	oldest_at: string | null;
 	next_at: string | null;
@@ -17,6 +18,7 @@ export interface JobType {
 	queue: string;
 	due: number;
 	running: number;
+	retrying: number;
 	later: number;
 	failed: number;
 }

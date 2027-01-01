@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Fixtures\Jobs;
 
 use OrillaCart\Jobs\Application\Dto\Heartbeat;
+use OrillaCart\Jobs\Application\Dto\StartedJob;
 use OrillaCart\Jobs\Application\Dto\WorkerView;
 use OrillaCart\Jobs\Application\WorkerRegistry;
 use PHPUnit\Framework\TestCase;
@@ -27,14 +28,18 @@ abstract class WorkerRegistryContract extends TestCase
         $registry = $this->registry();
         $sofia = new \DateTimeZone('Europe/Sofia');
         $registry->heartbeat(new Heartbeat(self::WORKER . 'b', ['default'], new \DateTimeImmutable('2030-01-01 11:00:00', $sofia), new \DateTimeImmutable('2030-01-01 12:00:00.750', $sofia), null, 3, 1024));
-        $registry->heartbeat(new Heartbeat(self::WORKER . 'a', ['mail', 'default'], new \DateTimeImmutable('2030-01-01 09:00:00'), new \DateTimeImmutable('2030-01-01 09:30:00'), 'mail.send', 0, 2048));
-        $registry->heartbeat(new Heartbeat(self::WORKER . 'b', ['default'], new \DateTimeImmutable('2030-01-01 11:00:00', $sofia), new \DateTimeImmutable('2030-01-01 12:05:00', $sofia), 'order.paid', 4, 4096));
+        $registry->heartbeat(new Heartbeat(self::WORKER . 'a', ['mail', 'default'], new \DateTimeImmutable('2030-01-01 09:00:00'), new \DateTimeImmutable('2030-01-01 09:30:00'), new StartedJob('mail.send', 3600), 0, 2048));
+        $registry->heartbeat(new Heartbeat(self::WORKER . 'b', ['default'], new \DateTimeImmutable('2030-01-01 11:00:00', $sofia), new \DateTimeImmutable('2030-01-01 12:05:00', $sofia), new StartedJob('order.paid', 60), 4, 4096));
         $registry->heartbeat(new Heartbeat(self::WORKER . 'old', [], new \DateTimeImmutable('2030-01-01 07:00:00'), new \DateTimeImmutable('2030-01-01 08:00:00'), null, 0, 0));
 
         self::assertSame([
             [self::WORKER . 'a', ['mail', 'default'], '2030-01-01T09:00:00+00:00', '2030-01-01T09:30:00+00:00', 'mail.send', 0, 2048],
             [self::WORKER . 'b', ['default'], '2030-01-01T09:00:00+00:00', '2030-01-01T10:05:00+00:00', 'order.paid', 4, 4096],
         ], $this->own($registry->workers(new \DateTimeImmutable('2030-01-01 09:30:00'))), 'by name, in UTC, the last beat of each');
+
+        $running = static fn(string $now): array => array_column($registry->workers(new \DateTimeImmutable('2030-01-01 10:00:00'), new \DateTimeImmutable($now)), 'name');
+        self::assertContains(self::WORKER . 'a', $running('2030-01-01 10:29:59'), 'not seen since, but its job may take an hour (PLAN 1566)');
+        self::assertNotContains(self::WORKER . 'a', $running('2030-01-01 10:30:00'), 'and no longer');
 
         $registry->prune(new \DateTimeImmutable('2030-01-01 09:30:00'));
         self::assertSame([self::WORKER . 'a', self::WORKER . 'b'], array_column($this->own($registry->workers(new \DateTimeImmutable('2000-01-01'))), 0), 'one seen at that moment stays');

@@ -9,7 +9,6 @@ use OrillaCart\Integrations\Application\WebhookSender;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
-use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use Psr\Clock\ClockInterface;
 
@@ -65,15 +64,6 @@ final readonly class TellAgentOfOrder implements JobHandler, ShowsPayload
         return 45;
     }
 
-    public function handle(array $jobs, JobProgress $progress): array
-    {
-        foreach ($progress->oneByOne($jobs) as $job) {
-            $progress->done($job, $this->deliver($job));
-        }
-
-        return [];
-    }
-
     public function shownPayload(array $payload): array
     {
         return array_intersect_key($payload, ['order' => true, 'event' => true]);
@@ -90,7 +80,7 @@ final readonly class TellAgentOfOrder implements JobHandler, ShowsPayload
         return \sprintf('Tell the agent of order #%s how it stands', is_numeric($payload['order'] ?? null) ? (string) $payload['order'] : '?');
     }
 
-    private function deliver(QueuedJob $job): JobOutcome
+    public function handle(QueuedJob $job): JobOutcome
     {
         $session = \is_string($job->payload['session'] ?? null) ? $this->sessions->find($job->payload['session']) : null;
         $order = is_numeric($job->payload['order'] ?? null) ? (int) $job->payload['order'] : 0;

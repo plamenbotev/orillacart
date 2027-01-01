@@ -17,8 +17,12 @@ interface WorkerRegistry
 
     public function forget(string $worker): void;
 
-    /** @return list<WorkerView> seen since $since, by name */
-    public function workers(\DateTimeImmutable $since): array;
+    /**
+     * @param \DateTimeImmutable|null $now with it, those too whose job may take until after then, however long ago they were seen
+     *
+     * @return list<WorkerView> seen since $since, by name
+     */
+    public function workers(\DateTimeImmutable $since, ?\DateTimeImmutable $now = null): array;
 
     /** Removes workers not seen since $before. */
     public function prune(\DateTimeImmutable $before): void;

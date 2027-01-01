@@ -13,7 +13,7 @@ use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Notifications\Application\SendCartReminder;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
-use OrillaCart\Tests\Fixtures\Jobs\RecordedProgress;
+use OrillaCart\Tests\Fixtures\Jobs\Handled;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -46,40 +46,21 @@ final class SendCartReminderTest extends TestCase
 
     public function testEachReminderIsReportedAsItIsSent(): void
     {
-        $progress = new RecordedProgress();
-        self::assertSame([], $this->shop->jobs->get(SendCartReminder::TYPE)->handle([$this->job('ada', $this->abandoned[0]), $this->job('grace', $this->abandoned[1])], $progress->progress));
+        $outcomes = Handled::by($this->shop->jobs->get(SendCartReminder::TYPE), $this->job('ada', $this->abandoned[0]), $this->job('grace', $this->abandoned[1]));
 
-        self::assertSame(['ada' => 'done', 'grace' => 'done'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $progress->outcomes));
+        self::assertSame(['ada' => 'done', 'grace' => 'done'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $outcomes));
         self::assertSame(['ada@example.com: [Lamp Shop] Your cart is waiting for you', 'grace@example.com: [Lamp Shop] Your cart is waiting for you'], $this->shop->mail->summary());
-    }
-
-    public function testAReminderThatBreaksLeavesTheOneBeforeItSettled(): void
-    {
-        $this->shop->mail->breaksFor = 'grace@example.com';
-        $progress = new RecordedProgress();
-
-        try {
-            $this->shop->jobs->get(SendCartReminder::TYPE)->handle([$this->job('ada', $this->abandoned[0]), $this->job('grace', $this->abandoned[1])], $progress->progress);
-            self::fail('the second reminder broke the mail system');
-        } catch (\RuntimeException $e) {
-            self::assertSame('The mail system broke.', $e->getMessage());
-        }
-
-        self::assertSame(['ada' => 'done'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $progress->outcomes), 'the first went and was settled; the runner tries the second alone');
-        self::assertSame(['ada@example.com: [Lamp Shop] Your cart is waiting for you'], $this->shop->mail->summary());
     }
 
     public function testARefusedOrNamelessReminderIsSettledOnItsOwn(): void
     {
-        $progress = new RecordedProgress();
         $handler = $this->shop->jobs->get(SendCartReminder::TYPE);
-        $handler->handle([$this->job('ada', $this->abandoned[0]), new QueuedJob('nameless', 'mail', SendCartReminder::TYPE, null, [], 1, 1)], $progress->progress);
-        self::assertSame(['ada' => 'done', 'nameless' => 'fail'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $progress->outcomes));
+        $outcomes = Handled::by($handler, $this->job('ada', $this->abandoned[0]), new QueuedJob('nameless', 'mail', SendCartReminder::TYPE, null, [], 1, 1));
+        self::assertSame(['ada' => 'done', 'nameless' => 'fail'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $outcomes));
 
         $this->shop->mail->accepts = false;
-        $progress = new RecordedProgress();
-        $handler->handle([$this->job('refused', $this->abandoned[1])], $progress->progress);
-        self::assertTrue($progress->outcomes['refused']->isRetry(), 'the mail system refused it: tried again later');
+        $outcomes = Handled::by($handler, $this->job('refused', $this->abandoned[1]));
+        self::assertTrue($outcomes['refused']->isRetry(), 'the mail system refused it: tried again later');
     }
 
     private function job(string $id, int $abandoned): QueuedJob

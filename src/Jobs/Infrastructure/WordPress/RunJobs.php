@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Jobs\Infrastructure\WordPress;
 
+use OrillaCart\Jobs\Application\Dto\StartedJob;
 use OrillaCart\Jobs\Application\JobHandlers;
 use OrillaCart\Jobs\Application\JobRunner;
 use OrillaCart\Jobs\Application\JobWorkers;
@@ -16,8 +17,6 @@ use OrillaCart\Shared\WordPress\ScheduledTask;
 final readonly class RunJobs implements ScheduledTask
 {
     private const int SECONDS = 20;
-    /** Small: a batch is done or tried again as one, and a host's time limit cut through a big one again and again. */
-    private const int BATCH = 10;
 
     public function __construct(
         private JobRunner $runner,
@@ -42,14 +41,18 @@ final readonly class RunJobs implements ScheduledTask
         if ($lanes === []) {
             return;
         }
-        // A slow batch (PDFs, the search index) may run past twenty seconds: the host's limit must not stop it halfway.
-        // Each job is settled as it is done, so a kill costs the job it was on one try, not the whole batch.
-        if (\function_exists('set_time_limit')) {
-            set_time_limit(self::SECONDS + 60);
-        }
         $until = microtime(true) + self::SECONDS;
-        do {
-            $run = $this->runner->work($lanes, self::BATCH, 'cron:' . getmypid());
-        } while ($run->count() > 0 && microtime(true) < $until);
+        $this->runner->work(
+            $lanes,
+            \PHP_INT_MAX,
+            'cron:' . getmypid(),
+            // Each job has the time its handler says it may take: the host's limit must not stop it halfway.
+            static function (StartedJob $started): void {
+                if (\function_exists('set_time_limit')) {
+                    set_time_limit($started->seconds + 60);
+                }
+            },
+            static fn(): bool => microtime(true) < $until,
+        );
     }
 }

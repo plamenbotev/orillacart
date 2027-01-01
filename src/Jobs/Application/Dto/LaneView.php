@@ -20,6 +20,7 @@ final readonly class LaneView
         public array $types,
         public int $due,
         public int $running,
+        public int $retrying,
         public int $later,
         public ?string $oldestAt,
         public ?string $nextAt,

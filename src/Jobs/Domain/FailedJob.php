@@ -16,17 +16,17 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'failed_job_type', columns: ['type'])]
 class FailedJob
 {
+    /** The job's own: one failure is kept of each work, and a retry puts it back under it. */
     #[ORM\Id]
-    #[ORM\GeneratedValue]
-    #[ORM\Column(type: 'bigint')]
-    private ?int $id = null;
+    #[ORM\Column(type: 'binary', length: 32, options: ['fixed' => true])]
+    private string $id;
 
     public function __construct(
         #[ORM\Column(length: 40)]
         private string $queue,
         #[ORM\Column(length: Job::MAX_TYPE_LENGTH)]
         private string $type,
-        #[ORM\Column(length: Job::MAX_KEY_LENGTH, nullable: true)]
+        #[ORM\Column(type: 'binary', length: Job::MAX_KEY_LENGTH, nullable: true)]
         private ?string $uniqueKey,
         #[ORM\Column(type: 'text')]
         private string $payload,
@@ -36,9 +36,11 @@ class FailedJob
         private int $attempts,
         #[ORM\Column]
         private \DateTimeImmutable $failedAt,
-    ) {}
+    ) {
+        $this->id = JobKey::id($type, $uniqueKey);
+    }
 
-    public function id(): ?int
+    public function id(): string
     {
         return $this->id;
     }

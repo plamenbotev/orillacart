@@ -9,205 +9,382 @@ use OrillaCart\Jobs\Application\Dto\JobCounts;
 use OrillaCart\Jobs\Application\Dto\NewJob;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\Dto\ScheduledJobView;
+use OrillaCart\Jobs\Application\Dto\StartedJob;
 use OrillaCart\Jobs\Application\Dto\WaitingJobs;
 use OrillaCart\Jobs\Application\JobQueue;
+use OrillaCart\Jobs\Domain\JobKey;
 use OrillaCart\Shared\Persistence\Doctrine\UtcDateTimeType;
 use OrillaCart\Shared\Persistence\Transactions;
 
 /**
  * The queue in the jobs table (MySQL 8.0, MariaDB 10.6). Unique jobs upsert one row per type and key and count
- * up its version; workers claim with FOR UPDATE SKIP LOCKED in a short transaction, so each takes different
- * jobs and none waits for another. Each claim has a name of its own (locked_by), and only it holds, settles or frees
- * its jobs (PLAN 1553); it finishes one only at the version it claimed. Every write is a few
- * statements for a whole batch, whatever its size, in the shop's transaction (PLAN 1159): the work's own when one is
- * open, so a job pushed with an order is kept or dropped with it, else one of its own around the queue's change,
- * as a worker's claim, hold and settling are each kept at once whatever the jobs do next.
+ * up its version; workers look for what is due without a lock, then lock the job they take by its id with FOR UPDATE SKIP LOCKED
+ * in a short transaction, so each takes different jobs and none waits for another. Each claim has a name of its own (locked_by), and only it settles its job (PLAN
+ * 1553); it finishes one only at the version it claimed. Every write is in the shop's transaction (PLAN 1159): the
+ * work's own when one is open, so a job pushed with an order is kept or dropped with it, else one of its own.
+ *
+ * The keyed jobs a transaction pushes are written at its very end, sorted (Transactions::last()): their rows are
+ * shared by many requests, and one pushed early in a checkout would keep every other that pushes it waiting until the
+ * order is saved, or end in a deadlock. What a transaction reads of the queue, it reads with what it pushed.
  */
 final readonly class DbalJobQueue implements JobQueue
 {
     private const int CHUNK = 500;
+    /** How many jobs due a claim looks at, and how often: as many workers can take one each without looking again. */
+    private const int SEEN = 20;
+    private const int LOOKS = 5;
 
     public function __construct(private JobTables $tables, private Transactions $transactions) {}
 
     public function push(array $jobs, \DateTimeImmutable $now): void
     {
-        $this->transactions->run(fn() => $this->pushNow($jobs, $now));
+        $this->transactions->run(function () use ($jobs, $now): void {
+            // One without a key is a row of its own, which nobody else waits for.
+            $this->insert(array_values(array_filter($jobs, static fn(NewJob $job): bool => $job->uniqueKey === null)), $now);
+            foreach ($jobs as $job) {
+                if ($job->uniqueKey !== null) {
+                    $this->atTheEnd(QueueChange::push($job, $now));
+                }
+            }
+        });
     }
 
-    /** @param list<NewJob> $jobs */
-    private function pushNow(array $jobs, \DateTimeImmutable $now): void
+    private function atTheEnd(QueueChange $change): void
     {
-        $connection = $this->tables->connection();
-        $created = UtcDateTimeType::text($now);
-        $unique = [];
-        $plain = [];
-        foreach ($jobs as $job) {
-            $row = [$job->queue, $job->type, $job->uniqueKey, (string) wp_json_encode((object) $job->payload), UtcDateTimeType::text($job->availableAt), $created];
-            if ($job->uniqueKey === null) {
-                $plain[] = $row;
-            } else {
-                // Grouped by due time, which the upsert compares with the one there.
-                $unique[$row[4]][] = $row;
-            }
+        $this->transactions->last($this->tables->jobs(), $change, $this->write(...));
+    }
+
+    /** @return list<mixed> what the transaction open now did to the keyed jobs and has not written yet */
+    private function gathered(): array
+    {
+        return $this->transactions->isOpen() ? $this->transactions->gathered($this->tables->jobs()) : [];
+    }
+
+    /** Before a transaction reads the queue: what it pushed is there to read. Its end writes the same again. */
+    private function writePushed(): void
+    {
+        $this->write($this->gathered());
+    }
+
+    /** @param list<mixed> $changes */
+    private function write(array $changes): void
+    {
+        $now = QueueChange::at($changes);
+        if ($now !== null) {
+            $this->upsert(QueueChange::jobs($changes), $now);
         }
-        $columns = '(queue, type, unique_key, payload, available_at, created_at, version, attempts)';
-        $placeholders = static fn(int $count): string => implode(', ', array_fill(0, $count, '(?, ?, ?, ?, ?, ?, 1, 0)'));
-        foreach (array_chunk($plain, self::CHUNK) as $chunk) {
-            $connection->executeStatement("INSERT INTO {$this->tables->jobs()} {$columns} VALUES {$placeholders(\count($chunk))}", array_merge(...$chunk));
+    }
+
+    /** @param list<NewJob> $jobs without a key */
+    private function insert(array $jobs, \DateTimeImmutable $now): void
+    {
+        foreach (array_chunk($jobs, self::CHUNK) as $chunk) {
+            [$values, $parameters] = self::values($chunk, $now, array_fill(0, \count($chunk), 0));
+            $this->tables->connection()->executeStatement("INSERT INTO {$this->tables->jobs()} {$values}", $parameters);
         }
+    }
+
+    /**
+     * Written sorted by id, so everyone locks the jobs in one order, each with its place as it was pushed.
+     *
+     * @param array<string, NewJob> $jobs by id, as they were pushed
+     */
+    private function upsert(array $jobs, \DateTimeImmutable $now): void
+    {
         $table = $this->tables->jobs();
         $runs = "{$table}.locked_until > ?";
         // Not pushed since it was claimed: its time is that of the run going on, and past.
         $unchanged = "{$table}.version = {$table}.claimed_version";
-        foreach ($unique as $rows) {
-            foreach (array_chunk($rows, self::CHUNK) as $chunk) {
-                $connection->executeStatement(
-                    "INSERT INTO {$this->tables->jobs()} {$columns} VALUES {$placeholders(\count($chunk))}
-                     ON DUPLICATE KEY UPDATE available_at = IF({$runs} AND {$unchanged}, VALUES(available_at), LEAST(available_at, VALUES(available_at))),
-                         attempts = IF({$runs}, attempts, 0), payload = VALUES(payload), last_error = NULL, version = version + 1",
-                    [...array_merge(...$chunk), $created, $created],
-                );
-            }
+        $moment = UtcDateTimeType::text($now);
+        $pushed = array_flip(array_keys($jobs));
+        ksort($jobs, \SORT_STRING);
+        $ahead = array_map(static fn(string $id, int $written): int => $pushed[$id] - $written, array_keys($jobs), array_keys(array_values($jobs)));
+        foreach (array_chunk(array_values($jobs), self::CHUNK) as $at => $chunk) {
+            [$values, $parameters] = self::values($chunk, $now, \array_slice($ahead, $at * self::CHUNK, self::CHUNK));
+            $this->tables->connection()->executeStatement(
+                "INSERT INTO {$table} {$values}
+                 ON DUPLICATE KEY UPDATE available_at = IF({$runs} AND {$unchanged}, VALUES(available_at), LEAST(available_at, VALUES(available_at))),
+                     attempts = IF({$runs}, attempts, 0), payload = VALUES(payload), last_error = NULL, version = version + 1",
+                [...$parameters, $moment, $moment],
+            );
         }
+    }
+
+    /**
+     * @param non-empty-list<NewJob> $jobs
+     * @param list<int>              $ahead by how many places each was pushed after where it is written (before: negative)
+     *
+     * @return array{string, list<?string>} the columns and rows of an INSERT, and their values
+     */
+    private static function values(array $jobs, \DateTimeImmutable $now, array $ahead): array
+    {
+        $created = UtcDateTimeType::text($now);
+
+        return [
+            '(id, queue, type, unique_key, payload, available_at, created_at, version, attempts, place) VALUES ' . implode(', ', array_map(static fn(int $ahead): string => \sprintf('(?, ?, ?, ?, ?, ?, ?, ' . JobTables::NEW_VERSION . ', 0, UUID_SHORT() %+d)', $ahead), $ahead)),
+            array_merge(...array_map(static fn(NewJob $job): array => [JobKey::id($job->type, $job->uniqueKey), $job->queue, $job->type, $job->uniqueKey, self::json($job->payload), UtcDateTimeType::text($job->availableAt), $created], $jobs)),
+        ];
     }
 
     public function add(NewJob $job, \DateTimeImmutable $now): bool
     {
-        // INSERT IGNORE: the unique key (type, unique_key) decides, so two adding at once add one.
-        return $this->transactions->run(fn(): bool => $this->tables->connection()->executeStatement(
-            "INSERT IGNORE INTO {$this->tables->jobs()} (queue, type, unique_key, payload, available_at, created_at, version, attempts) VALUES (?, ?, ?, ?, ?, ?, 1, 0)",
-            [$job->queue, $job->type, $job->uniqueKey, (string) wp_json_encode((object) $job->payload), UtcDateTimeType::text($job->availableAt), UtcDateTimeType::text($now)],
-        ) > 0);
-    }
-
-    public function hold(array $jobs, \DateTimeImmutable $until): array
-    {
-        if ($jobs === []) {
-            return [];
+        if (array_any(QueueChange::jobs($this->gathered()), static fn(NewJob $pushed): bool => $pushed->type === $job->type && $pushed->uniqueKey === $job->uniqueKey)) {
+            return false;
         }
 
-        return $this->transactions->run(function () use ($jobs, $until): array {
-            $connection = $this->tables->connection();
-            [$claimed, $values] = self::claimed($jobs);
-            $held = $connection->executeStatement("UPDATE {$this->tables->jobs()} SET locked_until = ? WHERE {$claimed}", [UtcDateTimeType::text($until), ...$values]);
-            if ($held === \count($jobs)) {
-                return $jobs;
-            }
-            // MySQL counts the rows it changed, not one held until then already: which are still the worker's is read.
-            $ids = array_map(self::int(...), $connection->fetchFirstColumn("SELECT id FROM {$this->tables->jobs()} WHERE {$claimed} FOR UPDATE", $values));
+        // INSERT IGNORE: the primary key, made of the type and key, decides, so two adding at once add one.
+        return $this->transactions->run(function () use ($job, $now): bool {
+            [$values, $parameters] = self::values([$job], $now, [0]);
 
-            return array_values(array_filter($jobs, static fn(QueuedJob $job): bool => \in_array((int) $job->id, $ids, true)));
+            return $this->tables->connection()->executeStatement("INSERT IGNORE INTO {$this->tables->jobs()} {$values}", $parameters) > 0;
         });
     }
 
-    public function claim(array $queues, int $limit, string $worker, \DateTimeImmutable $now, \DateTimeImmutable $lockedUntil): array
+    public function claim(array $queues, string $worker, \DateTimeImmutable $now, \Closure $terms): array
     {
-        $connection = $this->tables->connection();
-        $jobs = $this->tables->jobs();
         $moment = UtcDateTimeType::text($now);
         $claim = mb_substr($worker, 0, 80) . ' ' . bin2hex(random_bytes(8));
-
-        return $this->transactions->run(static function () use ($connection, $jobs, $queues, $moment, $limit, $claim, $lockedUntil): array {
-            $lanes = $queues === [] ? '' : 'queue IN (' . implode(', ', array_fill(0, \count($queues), '?')) . ') AND ';
-            $rows = $connection->fetchAllAssociative(
-                \sprintf(
-                    'SELECT id, queue, type, unique_key, payload, version, attempts FROM %s
-                     WHERE %savailable_at <= ? AND (locked_until IS NULL OR locked_until <= ?)
-                     ORDER BY available_at, id LIMIT %d FOR UPDATE SKIP LOCKED',
-                    $jobs,
-                    $lanes,
-                    max(1, $limit),
-                ),
-                [...$queues, $moment, $moment],
-            );
-            if ($rows === []) {
+        for ($look = 0; $look < self::LOOKS; ++$look) {
+            $due = $this->longestDue($queues, $moment);
+            if ($due === []) {
                 return [];
             }
-            $ids = array_map(static fn(array $row): int => self::int($row['id']), $rows);
-            $connection->executeStatement(
-                "UPDATE {$jobs} SET locked_until = ?, locked_by = ?, claimed_version = version, attempts = attempts + 1 WHERE id IN (" . implode(', ', array_fill(0, \count($ids), '?')) . ')',
-                [UtcDateTimeType::text($lockedUntil), $claim, ...$ids],
-            );
+            $taken = $this->transactions->run(fn(): array => $this->take($due, $moment, $claim, $now, $terms));
+            if ($taken !== []) {
+                return $taken;
+            }
+            // Others took every one of them meanwhile: look at those due after them.
+        }
 
-            return array_map(static fn(array $row): QueuedJob => new QueuedJob(
-                (string) self::int($row['id']),
-                \is_string($row['queue']) ? $row['queue'] : '',
-                \is_string($row['type']) ? $row['type'] : '',
-                \is_string($row['unique_key']) ? $row['unique_key'] : null,
-                self::payload($row['payload']),
-                self::int($row['version']),
-                self::int($row['attempts']) + 1,
-                $claim,
-            ), $rows);
+        return [];
+    }
+
+    /**
+     * Takes the first of the jobs seen due that nobody took since and, where its handler works in batches, others of
+     * its type never tried.
+     *
+     * @param list<string>                  $due
+     * @param \Closure(string): StartedJob $terms
+     *
+     * @return list<QueuedJob>
+     */
+    private function take(array $due, string $moment, string $claim, \DateTimeImmutable $now, \Closure $terms): array
+    {
+        $rows = [];
+        foreach ($due as $id) {
+            $rows = $this->lock([$id], $moment);
+            if ($rows !== []) {
+                break;
+            }
+        }
+        if ($rows === []) {
+            return [];
+        }
+        [$lane, $type] = [self::text($rows[0]['queue']), self::text($rows[0]['type'])];
+        $started = $terms($type);
+        if ($started->most > 1 && self::int($rows[0]['attempts']) === 0) {
+            $more = $this->seen('type = ? AND queue = ? AND attempts = 0 AND id <> ? AND ', [$type, $lane, self::text($rows[0]['id'])], $moment, $started->most - 1);
+            $rows = [...$rows, ...array_filter($this->lock($more, $moment), static fn(array $row): bool => self::int($row['attempts']) === 0)];
+        }
+        $ids = array_map(static fn(array $row): string => self::text($row['id']), $rows);
+        $this->tables->connection()->executeStatement(
+            "UPDATE {$this->tables->jobs()} SET locked_until = ?, locked_by = ?, claimed_version = version, attempts = attempts + 1 WHERE id IN (?)",
+            [UtcDateTimeType::text($now->modify(\sprintf('+%d seconds', $started->seconds))), $claim, $ids],
+            [2 => ArrayParameterType::STRING],
+        );
+
+        return array_map(static fn(array $row): QueuedJob => new QueuedJob(
+            self::text($row['id']),
+            self::text($row['queue']),
+            self::text($row['type']),
+            \is_string($row['unique_key']) ? $row['unique_key'] : null,
+            self::payload($row['payload']),
+            self::int($row['version']),
+            self::int($row['attempts']) + 1,
+            $claim,
+        ), $rows);
+    }
+
+    /**
+     * The jobs due longest in the lanes, or in all of them, read without a lock: a seek in an index for each lane.
+     *
+     * @param list<string> $queues
+     *
+     * @return list<string>
+     */
+    private function longestDue(array $queues, string $moment): array
+    {
+        if ($queues === []) {
+            return $this->seen('', [], $moment, self::SEEN);
+        }
+        $one = "(SELECT id, available_at, place FROM {$this->tables->jobs()} WHERE queue = ? AND available_at <= ? AND (locked_until IS NULL OR locked_until <= ?) ORDER BY available_at, place LIMIT " . self::SEEN . ')';
+
+        return array_map(self::text(...), $this->tables->connection()->fetchFirstColumn(
+            implode(' UNION ALL ', array_fill(0, \count($queues), $one)) . ' ORDER BY available_at, place LIMIT ' . self::SEEN,
+            array_merge(...array_map(static fn(string $queue): array => [$queue, $moment, $moment], $queues)),
+        ));
+    }
+
+    /**
+     * The jobs due that no worker has, the longest due first, read without a lock.
+     *
+     * @param list<int|string> $parameters the condition's
+     *
+     * @return list<string>
+     */
+    private function seen(string $condition, array $parameters, string $moment, int $limit): array
+    {
+        return array_map(self::text(...), $this->tables->connection()->fetchFirstColumn(
+            "SELECT id FROM {$this->tables->jobs()} WHERE {$condition}available_at <= ? AND (locked_until IS NULL OR locked_until <= ?) ORDER BY available_at, place LIMIT {$limit}",
+            [...$parameters, $moment, $moment],
+        ));
+    }
+
+    /**
+     * Locks those of the jobs still due and free, without waiting for one being taken. By id and nothing else: a
+     * locking read that looks for what is due locks every entry of the index it passes, the jobs just finished
+     * too, and two such reads, or one and a push, end in a deadlock.
+     *
+     * @param list<string> $ids
+     *
+     * @return list<array<string, mixed>> the longest due first
+     */
+    private function lock(array $ids, string $moment): array
+    {
+        return $ids === [] ? [] : $this->tables->connection()->fetchAllAssociative(
+            "SELECT id, queue, type, unique_key, payload, version, attempts FROM {$this->tables->jobs()} FORCE INDEX (PRIMARY)
+             WHERE id IN (?) AND available_at <= ? AND (locked_until IS NULL OR locked_until <= ?) ORDER BY available_at, place FOR UPDATE SKIP LOCKED",
+            [$ids, $moment, $moment],
+            [ArrayParameterType::STRING],
+        );
+    }
+
+    public function complete(QueuedJob $job): bool
+    {
+        return $this->transactions->run(function () use ($job): bool {
+            $done = $this->settled($job, "DELETE FROM {$this->tables->jobs()}") || $this->release($job);
+            if ($done && $this->failedBefore($job) === true) {
+                // The same work failed before: done now, so the shop is no longer told it is waiting.
+                $this->tables->connection()->executeStatement("DELETE FROM {$this->tables->failed()} WHERE id = ?", [$job->id]);
+            }
+
+            return $done;
         });
     }
 
-    public function complete(array $jobs): void
+    public function next(QueuedJob $job, array $payload, \DateTimeImmutable $now): bool
     {
-        if ($jobs !== []) {
-            $this->transactions->run(fn() => $this->completeNow($jobs));
-        }
+        return $this->transactions->run(fn(): bool => $this->settled(
+            $job,
+            "UPDATE {$this->tables->jobs()} SET payload = ?, available_at = ?, attempts = 0, locked_until = NULL, locked_by = NULL, last_error = NULL",
+            [self::json($payload), UtcDateTimeType::text($now)],
+        ) || $this->release($job));
     }
 
-    /** @param non-empty-list<QueuedJob> $jobs */
-    private function completeNow(array $jobs): void
+    public function reschedule(QueuedJob $job, \DateTimeImmutable $at): bool
+    {
+        return $this->transactions->run(fn(): bool => $this->settled(
+            $job,
+            "UPDATE {$this->tables->jobs()} SET available_at = ?, attempts = 0, locked_until = NULL, locked_by = NULL, last_error = NULL",
+            [UtcDateTimeType::text($at)],
+        ) || $this->release($job));
+    }
+
+    public function retry(QueuedJob $job, string $error, \DateTimeImmutable $at): bool
+    {
+        return $this->transactions->run(fn(): bool => $this->settled(
+            $job,
+            "UPDATE {$this->tables->jobs()} SET available_at = ?, last_error = ?, locked_until = NULL, locked_by = NULL",
+            [UtcDateTimeType::text($at), $error],
+            // Pushed again while it ran, for later maybe: what failed is still tried again when it would have been, and
+            // its attempts still count, or one that pushes itself and fails would never be given up.
+        ) || $this->mine($job, "UPDATE {$this->tables->jobs()} SET available_at = LEAST(available_at, ?), locked_until = NULL, locked_by = NULL", [UtcDateTimeType::text($at)]));
+    }
+
+    public function fail(QueuedJob $job, string $error, \DateTimeImmutable $at): bool
+    {
+        return $this->transactions->run(function () use ($job, $error, $at): bool {
+            $mine = $this->tables->connection()->fetchOne("SELECT 1 FROM {$this->tables->jobs()} WHERE id = ? AND locked_by = ? AND version = claimed_version FOR UPDATE", [$job->id, $job->claim]) !== false;
+            if (!$mine || $this->failedBefore($job) === false) {
+                // Pushed again while it ran, or its earlier failure is being retried: that deserves its own attempts.
+                return $this->release($job);
+            }
+            $this->settled($job, "DELETE FROM {$this->tables->jobs()}");
+            $this->tables->connection()->executeStatement(
+                "INSERT INTO {$this->tables->failed()} (id, queue, type, unique_key, payload, error, attempts, failed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE queue = VALUES(queue), payload = VALUES(payload), error = VALUES(error), attempts = VALUES(attempts), failed_at = VALUES(failed_at)",
+                [$job->id, $job->queue, $job->type, $job->uniqueKey, self::json($job->payload), $error === '' ? 'No reason given.' : $error, $job->attempts, UtcDateTimeType::text($at)],
+            );
+
+            return true;
+        });
+    }
+
+    /**
+     * The earlier failure of a job this transaction has locked: locked too (true), none (null), or had by another, as a
+     * shop that retries it (false). Never waited for: a retry has the failures first and waits for the jobs.
+     */
+    private function failedBefore(QueuedJob $job): ?bool
     {
         $connection = $this->tables->connection();
-        foreach (array_chunk($jobs, self::CHUNK) as $chunk) {
-            [$claimed, $values] = self::claimed($chunk);
-            $connection->executeStatement("DELETE FROM {$this->tables->jobs()} WHERE {$claimed} AND version = claimed_version", $values);
-            // Pushed again while they ran: left for the next run, due as the push made them.
-            $this->release($chunk);
-            // The same work failed before: done now, so the shop is no longer told it is waiting.
-            $keyed = array_values(array_filter($chunk, static fn(QueuedJob $job): bool => $job->uniqueKey !== null));
-            if ($keyed !== []) {
-                $connection->executeStatement(
-                    "DELETE FROM {$this->tables->failed()} WHERE (type, unique_key) IN (" . implode(', ', array_fill(0, \count($keyed), '(?, ?)')) . ')',
-                    array_merge(...array_map(static fn(QueuedJob $job): array => [$job->type, (string) $job->uniqueKey], $keyed)),
-                );
-            }
+        if ($connection->fetchOne("SELECT 1 FROM {$this->tables->failed()} WHERE id = ?", [$job->id]) === false) {
+            return null;
         }
+
+        return $connection->fetchOne("SELECT 1 FROM {$this->tables->failed()} WHERE id = ? FOR UPDATE SKIP LOCKED", [$job->id]) !== false;
     }
 
-    public function reschedule(QueuedJob $job, \DateTimeImmutable $at): void
+    /**
+     * Ends the run of a job not pushed again since, when it is still this claim's: whether it was.
+     *
+     * @param list<string> $parameters the statement's
+     */
+    private function settled(QueuedJob $job, string $statement, array $parameters = []): bool
     {
-        $this->transactions->run(function () use ($job, $at): void {
-            [$claimed, $values] = self::claimed([$job]);
-            $changed = $this->tables->connection()->executeStatement(
-                "UPDATE {$this->tables->jobs()} SET available_at = ?, attempts = 0, locked_until = NULL, locked_by = NULL, last_error = NULL WHERE {$claimed} AND version = claimed_version",
-                [UtcDateTimeType::text($at), ...$values],
-            );
-            if ($changed === 0) {
-                $this->release([$job]);
-            }
-        });
+        return $this->mine($job, $statement, $parameters, ' AND version = claimed_version');
     }
 
-    public function retry(QueuedJob $job, string $error, \DateTimeImmutable $at): void
+    /** Ends the run of a job pushed again while it ran: what was pushed has attempts of its own. */
+    private function release(QueuedJob $job): bool
     {
-        $this->transactions->run(function () use ($job, $error, $at): void {
-            [$claimed, $values] = self::claimed([$job]);
-            $changed = $this->tables->connection()->executeStatement(
-                "UPDATE {$this->tables->jobs()} SET available_at = ?, last_error = ?, locked_until = NULL, locked_by = NULL WHERE {$claimed} AND version = claimed_version",
-                [UtcDateTimeType::text($at), $error, ...$values],
-            );
-            if ($changed === 0) {
-                // Pushed again while it ran, for later maybe: what failed is still tried again when it would have been,
-                // and its attempts still count, or one that pushes itself and fails would never be given up.
-                $this->tables->connection()->executeStatement(
-                    "UPDATE {$this->tables->jobs()} SET available_at = LEAST(available_at, ?), locked_until = NULL, locked_by = NULL WHERE {$claimed}",
-                    [UtcDateTimeType::text($at), ...$values],
-                );
-            }
-        });
+        return $this->mine($job, "UPDATE {$this->tables->jobs()} SET locked_until = NULL, locked_by = NULL, attempts = 0");
+    }
+
+    /** @param list<string> $parameters */
+    private function mine(QueuedJob $job, string $statement, array $parameters = [], string $and = ''): bool
+    {
+        return $this->tables->connection()->executeStatement("{$statement} WHERE id = ? AND locked_by = ?{$and}", [...$parameters, $job->id, $job->claim]) > 0;
     }
 
     public function cancel(string $type, string $uniqueKey, \DateTimeImmutable $now): bool
     {
-        return $this->transactions->run(fn(): bool => $this->tables->connection()->executeStatement(
-            "DELETE FROM {$this->tables->jobs()} WHERE type = ? AND unique_key = ? AND (locked_until IS NULL OR locked_until <= ?)",
-            [$type, $uniqueKey, UtcDateTimeType::text($now)],
-        ) > 0);
+        return $this->transactions->run(function () use ($type, $uniqueKey, $now): bool {
+            $pushed = $this->takeBack(static fn(NewJob $job): bool => $job->type === $type && $job->uniqueKey === $uniqueKey);
+
+            $id = JobKey::id($type, $uniqueKey);
+            // Looked for first: a delete that finds nothing locks the gap where others push until the transaction ends.
+            $there = $this->tables->connection()->fetchOne("SELECT 1 FROM {$this->tables->jobs()} WHERE id = ?", [$id]) !== false;
+
+            return ($there && $this->tables->connection()->executeStatement(
+                "DELETE FROM {$this->tables->jobs()} WHERE id = ? AND (locked_until IS NULL OR locked_until <= ?)",
+                [$id, UtcDateTimeType::text($now)],
+            ) > 0) || $pushed > 0;
+        });
+    }
+
+    /**
+     * Takes back what the open transaction has pushed of those and not written yet; how many.
+     *
+     * @param \Closure(NewJob): bool $which
+     */
+    private function takeBack(\Closure $which): int
+    {
+        $pushed = \count(array_filter(QueueChange::jobs($this->gathered()), $which));
+        if ($pushed > 0) {
+            $this->atTheEnd(QueueChange::takeBack($which));
+        }
+
+        return $pushed;
     }
 
     public function forgetWith(string $type, array $having): int
@@ -219,81 +396,49 @@ final readonly class DbalJobQueue implements JobQueue
             $likes[] = '%' . addcslashes(mb_strtolower(trim((string) json_encode($value), '"')), '%_\\') . '%';
         });
 
-        return $this->forgetWhich($type, [implode(' AND ', array_fill(0, \count($likes), 'LOWER(payload) LIKE ?')), $likes], static fn(string $payload): bool => self::has($payload, $having));
+        return $this->forgetWhich($type, [implode(' AND ', array_fill(0, \count($likes), 'LOWER(payload) LIKE ?')), $likes], static fn(array $payload): bool => array_replace_recursive($payload, $having) === $payload);
     }
 
-    /**
-     * Whether the payload has these values where they are here.
-     *
-     * @param array<array-key, mixed> $having
-     */
-    private static function has(string $payload, array $having): bool
+    public function forgetWhere(string $type, \Closure $which): int
     {
-        $read = json_decode($payload, true);
-
-        return \is_array($read) && array_replace_recursive($read, $having) === $read;
+        return $this->forgetWhich($type, ['', []], $which);
     }
 
     /**
-     * @param array{string, list<string>} $where a condition on the payload, and its values
-     * @param \Closure(string): bool      $which given the payload as stored
+     * @param array{string, list<string>}           $where a condition on the payload, and its values
+     * @param \Closure(array<string, mixed>): bool $which given the payload
      */
     private function forgetWhich(string $type, array $where, \Closure $which): int
     {
+        $this->writePushed();
         $connection = $this->tables->connection();
         $jobs = $this->tables->jobs();
         $ids = [];
-        $rows = $connection->iterateAssociative(
-            "SELECT id, payload FROM {$this->tables->jobs()} WHERE type = ?" . ($where[0] === '' ? '' : ' AND ' . $where[0]),
-            [$type, ...$where[1]],
-        );
+        $rows = $connection->iterateAssociative("SELECT id, payload FROM {$jobs} WHERE type = ?" . ($where[0] === '' ? '' : ' AND ' . $where[0]), [$type, ...$where[1]]);
         foreach ($rows as $row) {
-            if ($which(\is_string($row['payload']) ? $row['payload'] : '')) {
-                $ids[] = is_numeric($row['id']) ? (int) $row['id'] : 0;
+            if ($which(self::payload($row['payload']))) {
+                $ids[] = self::text($row['id']);
             }
         }
-        sort($ids);
+        sort($ids, \SORT_STRING);
 
         // Read again under a lock, by id: one pushed since may be about somebody else now (PLAN 1555).
-        return $this->transactions->run(static function () use ($connection, $ids, $jobs, $which): int {
+        return $this->transactions->run(function () use ($connection, $ids, $jobs, $type, $which): int {
+            $this->takeBack(static fn(NewJob $job): bool => $job->type === $type && $which($job->payload));
             $forgotten = 0;
             foreach (array_chunk($ids, self::CHUNK) as $chunk) {
                 $still = [];
-                foreach ($connection->fetchAllAssociative("SELECT id, payload FROM {$jobs} WHERE id IN (?) ORDER BY id FOR UPDATE", [$chunk], [ArrayParameterType::INTEGER]) as $row) {
-                    if ($which(\is_string($row['payload']) ? $row['payload'] : '')) {
-                        $still[] = self::int($row['id']);
+                foreach ($connection->fetchAllAssociative("SELECT id, payload FROM {$jobs} WHERE id IN (?) ORDER BY id FOR UPDATE", [$chunk], [ArrayParameterType::STRING]) as $row) {
+                    if ($which(self::payload($row['payload']))) {
+                        $still[] = self::text($row['id']);
                     }
                 }
                 if ($still !== []) {
-                    $forgotten += (int) $connection->executeStatement("DELETE FROM {$jobs} WHERE id IN (?)", [$still], [ArrayParameterType::INTEGER]);
+                    $forgotten += (int) $connection->executeStatement("DELETE FROM {$jobs} WHERE id IN (?)", [$still], [ArrayParameterType::STRING]);
                 }
             }
 
             return $forgotten;
-        });
-    }
-
-    public function fail(QueuedJob $job, string $error, \DateTimeImmutable $at): void
-    {
-        $this->transactions->run(function () use ($job, $error, $at): void {
-            $connection = $this->tables->connection();
-            [$claimed, $values] = self::claimed([$job]);
-            $removed = $connection->executeStatement("DELETE FROM {$this->tables->jobs()} WHERE {$claimed} AND version = claimed_version", $values);
-            if ($removed === 0) {
-                // Pushed again while it ran: the change deserves its own attempts.
-                $this->release([$job]);
-
-                return;
-            }
-            $connection->insert($this->tables->failed(), [
-                'queue' => $job->queue,
-                'type' => $job->type,
-                'unique_key' => $job->uniqueKey,
-                'payload' => (string) wp_json_encode((object) $job->payload),
-                'error' => $error === '' ? 'No reason given.' : $error,
-                'attempts' => $job->attempts,
-                'failed_at' => UtcDateTimeType::text($at),
-            ]);
         });
     }
 
@@ -312,6 +457,8 @@ final readonly class DbalJobQueue implements JobQueue
 
     public function pending(string $type): int
     {
+        $this->writePushed();
+
         return self::int($this->tables->connection()->fetchOne("SELECT COUNT(*) FROM {$this->tables->jobs()} WHERE type = ?", [$type]));
     }
 
@@ -330,7 +477,7 @@ final readonly class DbalJobQueue implements JobQueue
         $moment = UtcDateTimeType::text($now);
         $rows = $this->tables->connection()->fetchAllAssociative(
             \sprintf(
-                'SELECT id, type, unique_key, payload, available_at FROM %s WHERE available_at > ? AND (locked_until IS NULL OR locked_until <= ?) ORDER BY available_at, id LIMIT %d',
+                'SELECT id, type, unique_key, payload, available_at FROM %s WHERE available_at > ? AND (locked_until IS NULL OR locked_until <= ?) ORDER BY available_at, place LIMIT %d',
                 $this->tables->jobs(),
                 max(1, $limit),
             ),
@@ -338,7 +485,7 @@ final readonly class DbalJobQueue implements JobQueue
         );
 
         return array_map(static fn(array $row): ScheduledJobView => new ScheduledJobView(
-            (string) self::int($row['id']),
+            self::text($row['id']),
             \is_string($row['type']) ? $row['type'] : '',
             \is_string($row['unique_key']) ? $row['unique_key'] : null,
             self::payload($row['payload']),
@@ -386,6 +533,7 @@ final readonly class DbalJobQueue implements JobQueue
      */
     private function waiting(string $by, \DateTimeImmutable $now, ?string $only = null): array
     {
+        $this->writePushed();
         $moment = UtcDateTimeType::text($now);
         // Those ahead that failed before (a retry sets last_error, a reschedule clears it): a range of the index
         // over what is scheduled ahead, usually few, then their rows.
@@ -402,10 +550,10 @@ final readonly class DbalJobQueue implements JobQueue
                     SUM(available_at <= ? AND (locked_until IS NULL OR locked_until <= ?)) AS due,
                     SUM(locked_until > ?) AS running,
                     SUM(available_at > ? AND (locked_until IS NULL OR locked_until <= ?)) AS later,
-                    MIN(CASE WHEN available_at > ? THEN available_at END) AS next_at,
-                    MIN(CASE WHEN available_at <= ? THEN available_at END) AS oldest_at
+                    MIN(CASE WHEN available_at > ? AND (locked_until IS NULL OR locked_until <= ?) THEN available_at END) AS next_at,
+                    MIN(CASE WHEN available_at <= ? AND (locked_until IS NULL OR locked_until <= ?) THEN available_at END) AS oldest_at
              FROM {$this->tables->jobs()}" . ($only === null ? '' : " WHERE {$by} = ?") . " GROUP BY {$by} ORDER BY {$by}",
-            [$moment, $moment, $moment, $moment, $moment, $moment, $moment, ...($only === null ? [] : [$only])],
+            [...array_fill(0, 9, $moment), ...($only === null ? [] : [$only])],
         );
         $waiting = [];
         foreach ($rows as $row) {
@@ -423,33 +571,11 @@ final readonly class DbalJobQueue implements JobQueue
         return $waiting;
     }
 
-    /**
-     * Frees the jobs pushed again while they ran, now that the run is over: what was pushed has attempts of its own.
-     *
-     * @param non-empty-list<QueuedJob> $jobs
-     */
-    private function release(array $jobs): void
+    /** @param array<string, mixed> $payload */
+    private static function json(array $payload): string
     {
-        [$claimed, $values] = self::claimed($jobs);
-        $this->tables->connection()->executeStatement("UPDATE {$this->tables->jobs()} SET locked_until = NULL, locked_by = NULL, attempts = 0 WHERE {$claimed}", $values);
-    }
-
-    /**
-     * The condition for the jobs that are still these claims', and its values. The ids alone too: MySQL finds the rows by
-     * them, where pairs would have it read, and lock, the whole table.
-     *
-     * @param non-empty-list<QueuedJob> $jobs
-     *
-     * @return array{string, list<int|string>}
-     */
-    private static function claimed(array $jobs): array
-    {
-        $ids = array_map(static fn(QueuedJob $job): int => (int) $job->id, $jobs);
-
-        return [
-            'id IN (' . implode(', ', array_fill(0, \count($jobs), '?')) . ') AND (id, locked_by) IN (' . implode(', ', array_fill(0, \count($jobs), '(?, ?)')) . ')',
-            [...$ids, ...array_merge(...array_map(static fn(QueuedJob $job): array => [(int) $job->id, $job->claim], $jobs))],
-        ];
+        // Never stored as nothing: a text that is not UTF-8 keeps the rest of it, and what JSON cannot hold is refused.
+        return json_encode((object) $payload, \JSON_THROW_ON_ERROR | \JSON_INVALID_UTF8_SUBSTITUTE | \JSON_PRESERVE_ZERO_FRACTION);
     }
 
     /**
@@ -478,5 +604,10 @@ final readonly class DbalJobQueue implements JobQueue
     private static function int(mixed $value): int
     {
         return is_numeric($value) ? (int) $value : 0;
+    }
+
+    private static function text(mixed $value): string
+    {
+        return \is_string($value) ? $value : '';
     }
 }

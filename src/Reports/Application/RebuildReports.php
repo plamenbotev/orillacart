@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace OrillaCart\Reports\Application;
 
+use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
-use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\Jobs;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Ordering\Application\OrderService;
 
 /**
  * Repair the daily totals from the facts first, then count every order again. One step repairs a page of days
- * or queues the next thousand orders, so a large shop holds neither a request nor a worker for long.
+ * or queues the next thousand orders, so a large shop holds neither a request nor a worker for long. One asked for while it
+ * runs starts it again from the beginning.
  */
 final readonly class RebuildReports implements JobHandler, ShowsPayload
 {
@@ -53,17 +54,6 @@ final readonly class RebuildReports implements JobHandler, ShowsPayload
         return 1800;
     }
 
-    public function handle(array $jobs, JobProgress $progress): array
-    {
-        // Settle each step as soon as it finishes so retrying another cannot queue its orders twice.
-        foreach ($progress->oneByOne($jobs) as $job) {
-            $this->step($job);
-            $progress->done($job);
-        }
-
-        return [];
-    }
-
     public function shownPayload(array $payload): array
     {
         return array_intersect_key($payload, ['after' => true, 'currency' => true, 'through' => true]);
@@ -84,7 +74,7 @@ final readonly class RebuildReports implements JobHandler, ShowsPayload
         return \sprintf('Counting the orders after #%d again', \is_int($after) ? $after : 0);
     }
 
-    private function step(QueuedJob $job): void
+    public function handle(QueuedJob $job): JobOutcome
     {
         $after = \is_int($job->payload['after'] ?? null) ? $job->payload['after'] : 0;
         if ($after === 0) {
@@ -93,15 +83,12 @@ final readonly class RebuildReports implements JobHandler, ShowsPayload
                 \is_string($job->payload['through'] ?? null) ? $job->payload['through'] : '',
             );
             if ($next !== null) {
-                $this->jobs->push(self::TYPE, $next, self::KEY);
-
-                return;
+                return JobOutcome::next($next);
             }
         }
         $ids = $this->orders->ids($after, self::BATCH);
         $this->jobs->pushMany(ProjectOrders::TYPE, array_map(static fn(int $id): array => ['key' => (string) $id, 'payload' => []], $ids));
-        if (\count($ids) === self::BATCH) {
-            $this->jobs->push(self::TYPE, ['after' => $ids[\count($ids) - 1]], self::KEY);
-        }
+
+        return \count($ids) === self::BATCH ? JobOutcome::next(['after' => $ids[\count($ids) - 1]]) : JobOutcome::done();
     }
 }

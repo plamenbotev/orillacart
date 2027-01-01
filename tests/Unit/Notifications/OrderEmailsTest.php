@@ -13,6 +13,7 @@ use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Notifications\Application\Dto\SendOrderEmail;
+use OrillaCart\Notifications\Application\MailedOnce;
 use OrillaCart\Notifications\Application\PaymentReminders;
 use OrillaCart\Notifications\Application\SendOrderEmails;
 use OrillaCart\Notifications\Domain\EmailKind;
@@ -24,7 +25,7 @@ use OrillaCart\Ordering\Application\ReceiptLinkExpired;
 use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
-use OrillaCart\Tests\Fixtures\Jobs\RecordedProgress;
+use OrillaCart\Tests\Fixtures\Jobs\Handled;
 use OrillaCart\Tests\Fixtures\Payment\PayPalNotifications;
 use PHPUnit\Framework\TestCase;
 
@@ -270,8 +271,8 @@ final class OrderEmailsTest extends TestCase
         $handler = $this->shop->jobs->get(SendOrderEmails::TYPE);
 
         // Its worker stopped after the mail went out, so another worker claims it again.
-        $handler->handle([$job], RecordedProgress::none());
-        $handler->handle([$job], RecordedProgress::none());
+        Handled::by($handler, $job);
+        Handled::by($handler, $job);
 
         self::assertCount($sent + 1, $this->shop->mail->emails);
     }
@@ -305,41 +306,42 @@ final class OrderEmailsTest extends TestCase
                 return 0;
             }
         };
-        $handler = new SendOrderEmails($this->shop->emails, $marks, $this->shop->clock, $this->shop->logger, $this->shop->transactions);
+        $handler = new SendOrderEmails($this->shop->emails, new MailedOnce($marks, $this->shop->mail, $this->shop->clock, $this->shop->transactions, $this->shop->logger));
         $job = new QueuedJob('marked', 'mail', SendOrderEmails::TYPE, null, ['order' => $order->number, 'kind' => 'order_received'], 1, 1);
 
-        $handler->handle([$job], ($progress = new RecordedProgress())->progress);
+        $outcomes = Handled::by($handler, $job);
         self::assertCount($sent + 1, $this->shop->mail->emails, 'it went out once');
-        self::assertArrayHasKey('marked', $progress->outcomes);
-        $outcome = $progress->outcomes['marked'];
+        self::assertArrayHasKey('marked', $outcomes);
+        $outcome = $outcomes['marked'];
         self::assertFalse($outcome->isDone() || $outcome->isRetry() || $outcome->isRescheduled(), 'failed, for the shop to look at, not tried again');
-        self::assertStringContainsString('it may have reached the customer', $outcome->error);
+        self::assertStringContainsString('it may have arrived', $outcome->error);
 
         // The mail system refusing it is still tried again, and once taken and marked it goes no more.
         $marks->fails = false;
         $this->shop->mail->accepts = false;
         $again = new QueuedJob('refused', 'mail', SendOrderEmails::TYPE, null, ['order' => $order->number, 'kind' => 'order_received'], 1, 1);
-        $handler->handle([$again], ($progress = new RecordedProgress())->progress);
-        self::assertArrayHasKey('refused', $progress->outcomes);
-        self::assertTrue($progress->outcomes['refused']->isRetry());
+        $outcomes = Handled::by($handler, $again);
+        self::assertArrayHasKey('refused', $outcomes);
+        self::assertTrue($outcomes['refused']->isRetry());
         $this->shop->mail->accepts = true;
-        $handler->handle([$again], RecordedProgress::none());
-        $handler->handle([$again], RecordedProgress::none());
+        Handled::by($handler, $again);
+        Handled::by($handler, $again);
         self::assertCount($sent + 2, $this->shop->mail->emails);
     }
 
-    public function testAnEmailThatBreaksStaysWithItsJobAndTheOthersGoOutOnce(): void
+    public function testAnEmailThatBreaksIsTriedAgainAndTheOthersGoOutOnce(): void
     {
         $order = $this->place('bank_transfer');
+        $this->shop->jobs->runAll();
         $sent = \count($this->shop->mail->emails);
         $this->shop->mail->breaksFor = 'owner@shop.test';
-        $customer = new QueuedJob('customer', 'mail', SendOrderEmails::TYPE, null, ['order' => $order->number, 'kind' => 'order_received'], 1, 1);
-        $shop = new QueuedJob('shop', 'mail', SendOrderEmails::TYPE, null, ['order' => $order->number, 'kind' => 'new_order'], 1, 1);
+        foreach (['order_received', 'new_order'] as $kind) {
+            $this->shop->jobs->jobs->push(SendOrderEmails::TYPE, ['order' => $order->number, 'kind' => $kind]);
+        }
 
-        $progress = new RecordedProgress();
-        self::assertSame([], $this->shop->jobs->get(SendOrderEmails::TYPE)->handle([$customer, $shop], $progress->progress), 'each job is reported as its mail went');
+        $this->shop->jobs->runAll();
 
-        self::assertSame(['customer' => 'done', 'shop' => 'retry'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $progress->outcomes), 'the customer\'s was settled before the shop\'s was tried, and only the broken one is tried again');
+        self::assertSame(['new_order'], array_map(static fn(array $job): mixed => $job['payload']['kind'] ?? null, array_values($this->shop->jobs->queue->jobs)), 'only the broken one is tried again');
         self::assertCount($sent + 1, $this->shop->mail->emails);
     }
 
@@ -350,10 +352,9 @@ final class OrderEmailsTest extends TestCase
         $good = new QueuedJob('good', 'mail', SendOrderEmails::TYPE, null, ['order' => $order->number, 'kind' => 'order_received'], 1, 1);
         $bad = new QueuedJob('bad', 'mail', SendOrderEmails::TYPE, null, ['kind' => 'order_received'], 1, 1);
 
-        $progress = new RecordedProgress();
-        $this->shop->jobs->get(SendOrderEmails::TYPE)->handle([$good, $bad], $progress->progress);
+        $outcomes = Handled::by($this->shop->jobs->get(SendOrderEmails::TYPE), $good, $bad);
 
-        self::assertSame(['good' => 'done', 'bad' => 'fail'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $progress->outcomes));
+        self::assertSame(['good' => 'done', 'bad' => 'fail'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $outcomes));
         self::assertCount($sent + 1, $this->shop->mail->emails);
     }
 

@@ -5,14 +5,13 @@ declare(strict_types=1);
 namespace OrillaCart\Shipping\Application;
 
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
+use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
-use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\ShowsPayload;
 
 /**
  * Asks the couriers where shipments are, one job per shipment on its way, queued every hour (TrackShipments). A
- * courier that cannot answer is asked again after 5, 10 and 20 minutes; the next hour queues it afresh anyway. Each
- * shipment is reported as its courier answered.
+ * courier that cannot answer is asked again after 5, 10 and 20 minutes; the next hour queues it afresh anyway.
  */
 final readonly class TrackConsignments implements JobHandler, ShowsPayload
 {
@@ -46,20 +45,15 @@ final readonly class TrackConsignments implements JobHandler, ShowsPayload
         return 120;
     }
 
-    public function handle(array $jobs, JobProgress $progress): array
+    public function handle(QueuedJob $job): JobOutcome
     {
-        // Each shipment is settled as its courier answered, so a worker killed mid-batch asks one again, not all.
-        foreach ($progress->oneByOne($jobs) as $job) {
-            try {
-                $this->consignments->track((int) $job->uniqueKey);
-            } catch (\Throwable $e) {
-                $progress->done($job, JobOutcome::retry($e->getMessage()));
-                continue;
-            }
-            $progress->done($job);
+        try {
+            $this->consignments->track((int) $job->uniqueKey);
+        } catch (\Throwable $e) {
+            return JobOutcome::retry($e->getMessage());
         }
 
-        return [];
+        return JobOutcome::done();
     }
 
     public function shownPayload(array $payload): array

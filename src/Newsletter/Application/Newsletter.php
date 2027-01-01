@@ -208,7 +208,7 @@ final readonly class Newsletter
             $this->subscribers->remove($subscriber);
             $settings = $this->settings->load();
             foreach (array_keys($settings->lists + $settings->left) as $list) {
-                $this->jobs->push(SyncSubscriber::TYPE, ['list' => $list, 'email' => $subscriber->email(), 'forget' => true], "forget:{$list}:{$subscriber->email()}");
+                $this->jobs->push(SyncSubscriber::TYPE, ['list' => $list, 'email' => $subscriber->email(), 'forget' => true], SyncSubscriber::keyOf($list, $subscriber->email()));
             }
 
             return true;
@@ -279,7 +279,7 @@ final readonly class Newsletter
     {
         $this->events->dispatch(new NewsletterChanged($id, $subscribed));
         foreach (array_keys($this->settings->load()->lists) as $list) {
-            $this->jobs->push(SyncSubscriber::TYPE, ['list' => $list, 'email' => $email], "{$list}:{$email}");
+            $this->jobs->push(SyncSubscriber::TYPE, ['list' => $list, 'email' => $email], SyncSubscriber::keyOf($list, $email));
         }
     }
 
@@ -293,7 +293,7 @@ final readonly class Newsletter
             $after = 0;
             do {
                 $page = $pages($after, self::BATCH);
-                $this->jobs->pushMany(SyncSubscriber::TYPE, array_map(static fn(Subscriber $subscriber): array => ['key' => "{$list}:{$subscriber->email()}", 'payload' => ['list' => $list, 'email' => $subscriber->email()]], $page));
+                $this->jobs->pushMany(SyncSubscriber::TYPE, array_map(static fn(Subscriber $subscriber): array => ['key' => SyncSubscriber::keyOf($list, $subscriber->email()), 'payload' => ['list' => $list, 'email' => $subscriber->email()]], $page));
                 $after = $page === [] ? $after : $page[\count($page) - 1]->id();
             } while (\count($page) === self::BATCH);
         }

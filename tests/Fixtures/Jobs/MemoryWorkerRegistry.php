@@ -18,6 +18,8 @@ final class MemoryWorkerRegistry implements WorkerRegistry
     public bool $cronOff = false;
     /** @var array<string, WorkerView> */
     public array $workers = [];
+    /** @var array<string, ?\DateTimeImmutable> by worker */
+    private array $busyUntil = [];
     public ?\DateTimeImmutable $restart = null;
     public ?\DateTimeImmutable $cron = null;
     /** @var array{worker: string, reason: string, at: \DateTimeImmutable}|null */
@@ -37,7 +39,8 @@ final class MemoryWorkerRegistry implements WorkerRegistry
     {
         $name = mb_substr($beat->worker, 0, 100);
         $queues = array_values(array_filter(explode(',', mb_substr(implode(',', $beat->queues), 0, 255)), static fn(string $queue): bool => $queue !== ''));
-        $this->workers[$name] = new WorkerView($name, $queues, self::second($beat->startedAt)->format(\DATE_ATOM), self::second($beat->now)->format(\DATE_ATOM), $beat->working, $beat->jobsDone, $beat->memory);
+        $this->workers[$name] = new WorkerView($name, $queues, self::second($beat->startedAt)->format(\DATE_ATOM), self::second($beat->now)->format(\DATE_ATOM), $beat->working?->type, $beat->jobsDone, $beat->memory);
+        $this->busyUntil[$name] = $beat->busyUntil();
         uksort($this->workers, MappedKeys::order(...));
     }
 
@@ -46,9 +49,9 @@ final class MemoryWorkerRegistry implements WorkerRegistry
         unset($this->workers[$worker]);
     }
 
-    public function workers(\DateTimeImmutable $since): array
+    public function workers(\DateTimeImmutable $since, ?\DateTimeImmutable $now = null): array
     {
-        return array_values(array_filter($this->workers, static fn(WorkerView $worker): bool => new \DateTimeImmutable($worker->seenAt) >= $since));
+        return array_values(array_filter($this->workers, fn(WorkerView $worker): bool => new \DateTimeImmutable($worker->seenAt) >= $since || ($now !== null && ($this->busyUntil[$worker->name] ?? null) > $now)));
     }
 
     public function prune(\DateTimeImmutable $before): void

@@ -18,6 +18,8 @@ use OrillaCart\Shared\Persistence\Transactions;
  */
 final readonly class DbalFailedJobs implements FailedJobs
 {
+    private const int CHUNK = 500;
+
     public function __construct(private JobTables $tables, private Transactions $transactions) {}
 
     public function list(?string $type, int $limit, int $offset = 0): array
@@ -30,7 +32,7 @@ final readonly class DbalFailedJobs implements FailedJobs
 
         return array_map(static function (array $row): FailedJobView {
             return new FailedJobView(
-                (string) (is_numeric($row['id']) ? (int) $row['id'] : 0),
+                \is_string($row['id']) ? $row['id'] : '',
                 \is_string($row['queue']) ? $row['queue'] : '',
                 \is_string($row['type']) ? $row['type'] : '',
                 \is_string($row['unique_key']) ? $row['unique_key'] : null,
@@ -55,23 +57,38 @@ final readonly class DbalFailedJobs implements FailedJobs
         if ($ids === []) {
             return 0;
         }
-        $jobs = $this->tables->jobs();
-        $failed = $this->tables->failed();
-        $moment = UtcDateTimeType::text($now);
-
         $connection = $this->tables->connection();
+        $failed = $this->tables->failed();
+        // Read first, then locked by id: a lock on all of them would keep a worker from adding one meanwhile.
+        $ids ??= array_values(array_filter($connection->fetchFirstColumn("SELECT id FROM {$failed}"), is_string(...)));
+        sort($ids, \SORT_STRING);
 
-        return $this->transactions->run(static function () use ($connection, $ids, $jobs, $failed, $moment): int {
-            [$where, $params] = self::which($ids);
-            $connection->executeStatement(
-                "INSERT INTO {$jobs} (queue, type, unique_key, payload, available_at, created_at, version, attempts)
-                 SELECT queue, type, unique_key, payload, ?, ?, 1, 0 FROM {$failed}{$where}
-                 ON DUPLICATE KEY UPDATE version = {$jobs}.version + 1, available_at = LEAST({$jobs}.available_at, VALUES(available_at)), attempts = IF({$jobs}.locked_until > ?, {$jobs}.attempts, 0), last_error = NULL",
-                [$moment, $moment, ...$params, $moment],
-            );
+        return $this->transactions->run(function () use ($connection, $failed, $ids, $now): int {
+            // The failures first, all of them, then the jobs: DbalJobQueue never waits for a failure while it has a job.
+            $theirs = [];
+            foreach (array_chunk($ids, self::CHUNK) as $chunk) {
+                $theirs[] = $connection->fetchFirstColumn("SELECT id FROM {$failed} WHERE id IN (?) ORDER BY id FOR UPDATE", [$chunk], [ArrayParameterType::STRING]);
+            }
+            foreach (array_filter($theirs) as $chunk) {
+                $this->putBack($chunk, UtcDateTimeType::text($now));
+                $connection->executeStatement("DELETE FROM {$failed} WHERE id IN (?)", [$chunk], [ArrayParameterType::STRING]);
+            }
 
-            return (int) $connection->executeStatement("DELETE FROM {$failed}{$where}", $params);
+            return \count(array_merge(...$theirs));
         });
+    }
+
+    /** @param list<mixed> $ids */
+    private function putBack(array $ids, string $moment): void
+    {
+        $jobs = $this->tables->jobs();
+        $this->tables->connection()->executeStatement(
+            "INSERT INTO {$jobs} (id, queue, type, unique_key, payload, available_at, created_at, version, attempts, place)
+             SELECT id, queue, type, unique_key, payload, ?, ?, " . JobTables::NEW_VERSION . ", 0, UUID_SHORT() FROM {$this->tables->failed()} WHERE id IN (?) ORDER BY id
+             ON DUPLICATE KEY UPDATE version = {$jobs}.version + 1, available_at = LEAST({$jobs}.available_at, VALUES(available_at)), attempts = IF({$jobs}.locked_until > ?, {$jobs}.attempts, 0), last_error = NULL",
+            [$moment, $moment, $ids, $moment],
+            [2 => ArrayParameterType::STRING],
+        );
     }
 
     public function forget(?array $ids): int
@@ -79,24 +96,26 @@ final readonly class DbalFailedJobs implements FailedJobs
         if ($ids === []) {
             return 0;
         }
-        [$where, $params] = self::which($ids);
+        $failed = $this->tables->failed();
 
-        return $this->transactions->run(fn(): int => (int) $this->tables->connection()->executeStatement("DELETE FROM {$this->tables->failed()}{$where}", $params));
+        return $this->transactions->run(fn(): int => (int) ($ids === null
+            ? $this->tables->connection()->executeStatement("DELETE FROM {$failed}")
+            : $this->tables->connection()->executeStatement("DELETE FROM {$failed} WHERE id IN (?)", [$ids], [ArrayParameterType::STRING])));
     }
 
     public function forgetWhere(string $type, \Closure $which): int
     {
         $ids = [];
         foreach ($this->tables->connection()->iterateAssociative("SELECT id, payload FROM {$this->tables->failed()} WHERE type = ?", [$type]) as $row) {
-            if (is_numeric($row['id']) && $which(self::payload($row['payload']))) {
-                $ids[] = (int) $row['id'];
+            if (\is_string($row['id']) && $which(self::payload($row['payload']))) {
+                $ids[] = $row['id'];
             }
         }
         $failed = $this->tables->failed();
         $connection = $this->tables->connection();
         $this->transactions->run(static function () use ($connection, $ids, $failed): void {
-            foreach (array_chunk($ids, 500) as $chunk) {
-                $connection->executeStatement("DELETE FROM {$failed} WHERE id IN (?)", [$chunk], [ArrayParameterType::INTEGER]);
+            foreach (array_chunk($ids, self::CHUNK) as $chunk) {
+                $connection->executeStatement("DELETE FROM {$failed} WHERE id IN (?)", [$chunk], [ArrayParameterType::STRING]);
             }
         });
 
@@ -124,19 +143,5 @@ final readonly class DbalFailedJobs implements FailedJobs
                 [UtcDateTimeType::text($before), $keep],
                 [ParameterType::STRING, ArrayParameterType::STRING],
             ));
-    }
-
-    /**
-     * @param list<string>|null $ids
-     *
-     * @return array{string, list<int>}
-     */
-    private static function which(?array $ids): array
-    {
-        if ($ids === null) {
-            return ['', []];
-        }
-
-        return [' WHERE id IN (' . implode(', ', array_fill(0, \count($ids), '?')) . ')', array_map(intval(...), $ids)];
     }
 }

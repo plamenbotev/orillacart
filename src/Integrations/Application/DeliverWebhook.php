@@ -10,7 +10,6 @@ use OrillaCart\Integrations\Domain\WebhookRepository;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
-use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Security\Capability;
@@ -24,8 +23,7 @@ use Psr\Log\LoggerInterface;
  * with the webhook's secret, of "<time>.<body>", so the receiver knows the shop sent it, and when. An answer
  * other than 2xx is tried again later; each try is kept for the screen. An event every try of which failed counts
  * against the webhook, which the shop switches off at its limit of such events in a row, and tells the shop of. A
- * webhook goes on only while the shop manager it was saved by manages the shop. Each delivery is reported as it is
- * done, and the lock covers one of them, extended as the batch goes on.
+ * webhook goes on only while the shop manager it was saved by manages the shop.
  */
 final readonly class DeliverWebhook implements JobHandler, ShowsPayload
 {
@@ -68,17 +66,7 @@ final readonly class DeliverWebhook implements JobHandler, ShowsPayload
         return 30;
     }
 
-    public function handle(array $jobs, JobProgress $progress): array
-    {
-        foreach ($progress->oneByOne($jobs) as $job) {
-            $progress->done($job, $this->deliver($job));
-        }
-
-        return [];
-    }
-
-    /** One delivery. */
-    private function deliver(QueuedJob $job): JobOutcome
+    public function handle(QueuedJob $job): JobOutcome
     {
         $webhook = is_numeric($job->payload['webhook'] ?? null) ? $this->webhooks->find((int) $job->payload['webhook']) : null;
         $topic = \is_string($job->payload['topic'] ?? null) ? $job->payload['topic'] : '';

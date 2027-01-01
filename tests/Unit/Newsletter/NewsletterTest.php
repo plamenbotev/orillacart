@@ -21,7 +21,7 @@ use OrillaCart\Newsletter\Domain\NewsletterRuleViolation;
 use OrillaCart\Newsletter\Domain\SignUpSource;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
-use OrillaCart\Tests\Fixtures\Jobs\RecordedProgress;
+use OrillaCart\Tests\Fixtures\Jobs\Handled;
 use OrillaCart\Tests\Fixtures\Newsletter\ForgettingMailingList;
 use OrillaCart\Tests\Fixtures\Newsletter\RecordingMailingList;
 use PHPUnit\Framework\TestCase;
@@ -174,6 +174,30 @@ final class NewsletterTest extends TestCase
         self::assertSame(['ada@example.com'], $forgetting->forgotten, 'a list the sign-ups no longer go to deletes them too');
         self::assertSame([], $this->list->members, 'one that cannot delete takes them off');
         self::assertSame([], $never->heard, 'one the owner never turned on is given no address');
+    }
+
+    /**
+     * PLAN 1565: the erasure and the new sign-up were two jobs, and the erasure, tried again after the list was down,
+     * took off the one who had signed up since.
+     */
+    public function testOneErasedWhoSignsUpAgainBeforeTheListHeardStaysOnIt(): void
+    {
+        $this->shop->newsletter->updateSettings(new UpdateNewsletterSettings(true, 'News.', ['test_list'], confirmNew: false));
+        $this->order('ada@example.com');
+        $this->shop->jobs->runAll();
+        $this->list->down = true;
+        $this->shop->personalData->erase('ada@example.com', 1);
+        $this->shop->jobs->runAll();
+        self::assertSame(1, $this->shop->jobs->jobs->waiting(SyncSubscriber::TYPE)->retrying, 'the list is down');
+
+        $this->list->down = false;
+        $this->order('ada@example.com');
+        $this->shop->jobs->runAll();
+        $this->shop->clock->modify('+1 day');
+        $this->shop->jobs->runAll();
+
+        self::assertSame(0, $this->shop->jobs->jobs->pending(SyncSubscriber::TYPE));
+        self::assertSame(['ada@example.com'], array_keys($this->list->members));
     }
 
     /** The owner turned on a list, not an id: another add-on's that takes the id gets nobody until it is turned on itself. */
@@ -408,10 +432,9 @@ final class NewsletterTest extends TestCase
         $other->down = true;
         $job = static fn(string $id, string $list): QueuedJob => new QueuedJob($id, 'mail', SyncSubscriber::TYPE, null, ['email' => 'ada@example.com', 'list' => $list], 1, 1);
 
-        $progress = new RecordedProgress();
-        self::assertSame([], $this->shop->jobs->get(SyncSubscriber::TYPE)->handle([$job('first', 'test_list'), $job('second', 'other_list'), $job('third', 'gone_list')], $progress->progress));
+        $outcomes = Handled::by($this->shop->jobs->get(SyncSubscriber::TYPE), $job('first', 'test_list'), $job('second', 'other_list'), $job('third', 'gone_list'));
 
-        self::assertSame(['first' => 'done', 'second' => 'retry', 'third' => 'done'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $progress->outcomes), 'the first list was settled before the second was asked; a list gone is left alone');
+        self::assertSame(['first' => 'done', 'second' => 'retry', 'third' => 'done'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $outcomes), 'the first list was settled before the second was asked; a list gone is left alone');
         self::assertSame([['+ada@example.com'], []], [\array_slice($this->list->heard, $heard), \array_slice($other->heard, $otherHeard)]);
     }
 }

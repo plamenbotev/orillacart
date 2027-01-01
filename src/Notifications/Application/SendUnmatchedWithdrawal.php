@@ -7,8 +7,7 @@ namespace OrillaCart\Notifications\Application;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
-use OrillaCart\Jobs\Application\NamesPeople;
-use OrillaCart\Jobs\Application\RunsOneByOne;
+use OrillaCart\Jobs\Application\KeptAtErasure;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Jobs\Application\TriesAsMail;
 use OrillaCart\Notifications\Application\Dto\Email;
@@ -20,14 +19,13 @@ use OrillaCart\Returns\Application\WithdrawalRequests;
  * mistyped, and the shop, so it can look for the order. Anyone can type any address, so the consumer's email repeats
  * neither the name nor the words typed.
  */
-final readonly class SendUnmatchedWithdrawal implements JobHandler, NamesPeople, ShowsPayload
+final readonly class SendUnmatchedWithdrawal implements JobHandler, KeptAtErasure, ShowsPayload
 {
-    use RunsOneByOne;
     use TriesAsMail;
 
     public function __construct(
         private EmailWriter $writer,
-        private Mailer $mailer,
+        private MailedOnce $once,
     ) {}
 
     public static function type(): string
@@ -40,7 +38,7 @@ final readonly class SendUnmatchedWithdrawal implements JobHandler, NamesPeople,
         return [$payload['email'] ?? null];
     }
 
-    private function one(QueuedJob $job): ?JobOutcome
+    public function handle(QueuedJob $job): JobOutcome
     {
         $number = $job->payload['order'] ?? null;
         $email = $job->payload['email'] ?? null;
@@ -61,7 +59,8 @@ final readonly class SendUnmatchedWithdrawal implements JobHandler, NamesPeople,
                 'confirmation_email' => $email,
             ], EmailRegarding::replyTo($email))
             : fn(): Email => $this->writer->write('withdrawal-not-found', $email, $locale, ['number' => $number, 'asked_at' => $at]);
-        return LetterOutcome::of($write, $this->mailer, 'The email about a withdrawal without an order was not sent: the mail system refused it.');
+
+        return $this->once->letter($job, $write, 'The email about a withdrawal without an order was not sent: the mail system refused it.');
     }
 
     public function shownPayload(array $payload): array

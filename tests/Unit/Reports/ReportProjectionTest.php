@@ -37,7 +37,7 @@ use OrillaCart\Tax\Application\Dto\SaveTaxRate;
 use OrillaCart\Tax\Domain\TaxBasis;
 use OrillaCart\Tax\Domain\TaxSettings;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
-use OrillaCart\Tests\Fixtures\Jobs\RecordedProgress;
+use OrillaCart\Tests\Fixtures\Jobs\Handled;
 use OrillaCart\Tests\Fixtures\Reports\InMemoryReportStore;
 use PHPUnit\Framework\TestCase;
 
@@ -210,15 +210,13 @@ final class ReportProjectionTest extends TestCase
         $second = $this->place(2);
         $this->store->facts = [];
 
-        $progress = new RecordedProgress();
-        self::assertSame([], $this->shop->jobs->get(ProjectOrders::TYPE)->handle([self::job('first', ProjectOrders::TYPE, (string) $first->number), self::job('second', ProjectOrders::TYPE, (string) $second->number)], $progress->progress));
-        self::assertSame(['first' => 'done', 'second' => 'done'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $progress->outcomes), 'both reported after the one write');
+        $outcomes = Handled::by($this->shop->jobs->get(ProjectOrders::TYPE), self::job('first', ProjectOrders::TYPE, (string) $first->number), self::job('second', ProjectOrders::TYPE, (string) $second->number));
+        self::assertSame(['first' => 'done', 'second' => 'done'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $outcomes), 'both reported after the one write');
         self::assertSame([$first->number, $second->number], array_keys($this->store->facts));
 
         $this->store->facts = [];
-        $progress = new RecordedProgress();
-        self::assertSame([], $this->shop->jobs->get(RebuildReports::TYPE)->handle([self::job('third', RebuildReports::TYPE, RebuildReports::KEY, ['after' => 0]), self::job('fourth', RebuildReports::TYPE, RebuildReports::KEY, ['after' => $first->number])], $progress->progress));
-        self::assertSame(['third' => 'done', 'fourth' => 'done'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $progress->outcomes), 'each step reported as its orders were queued');
+        $outcomes = Handled::by($this->shop->jobs->get(RebuildReports::TYPE), self::job('third', RebuildReports::TYPE, RebuildReports::KEY, ['after' => 0]), self::job('fourth', RebuildReports::TYPE, RebuildReports::KEY, ['after' => $first->number]));
+        self::assertSame(['third' => 'done', 'fourth' => 'done'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $outcomes), 'each step reported as its orders were queued');
         self::assertSame([$first->number, $second->number], array_keys($this->store->facts));
     }
 

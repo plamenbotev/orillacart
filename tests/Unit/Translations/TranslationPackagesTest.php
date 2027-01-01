@@ -14,7 +14,7 @@ use OrillaCart\Shipping\Application\Dto\SaveCarrier;
 use OrillaCart\Shipping\Application\Dto\SavePickupLocation;
 use OrillaCart\Shipping\Application\Dto\SaveShippingRate;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
-use OrillaCart\Tests\Fixtures\Jobs\RecordedProgress;
+use OrillaCart\Tests\Fixtures\Jobs\Handled;
 use OrillaCart\Tests\Fixtures\Translations\FewObjects;
 use OrillaCart\Tests\Fixtures\Translations\ManyObjects;
 use OrillaCart\Translations\Application\SyncTranslationPackages;
@@ -144,10 +144,9 @@ final class TranslationPackagesTest extends TestCase
         $carrier = $this->shop->carriers->create(new SaveCarrier('Courier'));
         $this->shop->translationService->packages = [];
 
-        $progress = new RecordedProgress();
-        self::assertSame([], $this->shop->jobs->get(SyncTranslationPackages::TYPE)->handle([self::job('first', SyncTranslationPackages::REGISTER), self::job('second', SyncTranslationPackages::PULL), self::job('third', SyncTranslationPackages::sendKey('carrier', $carrier->id), ['kind' => 'carrier', 'id' => $carrier->id])], $progress->progress));
+        $outcomes = Handled::by($this->shop->jobs->get(SyncTranslationPackages::TYPE), self::job('first', SyncTranslationPackages::REGISTER), self::job('second', SyncTranslationPackages::PULL), self::job('third', SyncTranslationPackages::sendKey('carrier', $carrier->id), ['kind' => 'carrier', 'id' => $carrier->id]));
 
-        self::assertSame(['first' => 'done', 'second' => 'done', 'third' => 'done'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $progress->outcomes), 'each reported in turn');
+        self::assertSame(['first' => 'next', 'second' => 'next', 'third' => 'done'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $outcomes), 'a walk that has more to do goes on');
         self::assertArrayHasKey("carrier:{$carrier->id}", $this->shop->translationService->packages);
     }
 
@@ -157,11 +156,11 @@ final class TranslationPackagesTest extends TestCase
         $paged = new ManyObjects('product', range(1, 250));
         $this->shop->packageSources->append($paged);
         $this->shop->packageSources->append(new FewObjects('carrier', range(1, 130)));
-        $handler = $this->shop->jobs->get(SyncTranslationPackages::TYPE);
         $this->shop->jobs->immediate = false;
         $this->shop->jobs->detaches = false;
 
-        $handler->handle([self::job('first', SyncTranslationPackages::REGISTER)], new RecordedProgress()->progress);
+        $this->shop->jobs->jobs->push(SyncTranslationPackages::TYPE, [], SyncTranslationPackages::REGISTER);
+        $this->shop->jobs->runner->work([], 1, 'test');
         self::assertCount(100, $this->shop->translationService->packages, 'one page, not the whole catalogue in one job (PLAN 1098)');
         self::assertSame([['payload' => ['kind' => 'product', 'after' => 100], 'key' => SyncTranslationPackages::REGISTER]], array_values(array_map(static fn(array $job): array => ['payload' => $job['payload'], 'key' => $job['key']], $this->shop->jobs->queue->jobs)), 'the next page queued');
 
@@ -181,7 +180,8 @@ final class TranslationPackagesTest extends TestCase
         self::assertInstanceOf(SyncTranslationPackages::class, $sync);
         $this->shop->jobs->immediate = false;
         $this->shop->jobs->detaches = false;
-        $sync->handle([self::job('first', SyncTranslationPackages::REGISTER)], new RecordedProgress()->progress);
+        $sync->registerAll();
+        $this->shop->jobs->runner->work([], 1, 'test');
 
         $sync->registerAll();
         self::assertSame(
@@ -190,11 +190,7 @@ final class TranslationPackagesTest extends TestCase
             'the walk keeps its page, and the one asked waits for it (PLAN 1098)',
         );
         $this->shop->jobs->runAll();
-        self::assertSame([[0, 100], [100, 100], [200, 100]], $paged->asked, 'never from the start again mid-way');
-
-        $this->shop->clock->modify('+61 seconds');
-        $this->shop->jobs->runAll();
-        self::assertSame([[0, 100], [100, 100], [200, 100], [0, 100], [100, 100], [200, 100]], $paged->asked, 'then the one asked, from the start');
+        self::assertSame([[0, 100], [100, 100], [200, 100], [0, 100], [100, 100], [200, 100]], $paged->asked, 'never from the start again mid-way; then the one asked, from the start');
         self::assertSame(0, $this->shop->jobs->jobs->pending(SyncTranslationPackages::TYPE));
     }
 

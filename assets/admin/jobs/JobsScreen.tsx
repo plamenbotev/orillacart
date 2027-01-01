@@ -289,6 +289,7 @@ function LanesCard( { overview }: { overview: Overview } ) {
 							<th>{ __( 'Lane', 'orillacart' ) }</th>
 							<th>{ __( 'Waiting', 'orillacart' ) }</th>
 							<th>{ __( 'Running', 'orillacart' ) }</th>
+							<th>{ __( 'To retry', 'orillacart' ) }</th>
 							<th>{ __( 'Scheduled', 'orillacart' ) }</th>
 							<th>{ __( 'Longest wait', 'orillacart' ) }</th>
 							<th>{ __( 'Workers', 'orillacart' ) }</th>
@@ -308,6 +309,7 @@ function LanesCard( { overview }: { overview: Overview } ) {
 								</td>
 								<td>{ lane.due }</td>
 								<td>{ lane.running }</td>
+								<td>{ lane.retrying }</td>
 								<td>{ lane.later }</td>
 								<td>
 									{ lane.oldest_at === null

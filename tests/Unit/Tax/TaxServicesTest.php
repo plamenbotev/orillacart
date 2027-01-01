@@ -34,7 +34,7 @@ use OrillaCart\Tax\Domain\TaxBasis;
 use OrillaCart\Tax\Domain\TaxSettings;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use OrillaCart\Tests\Fixtures\Invoicing\SofiaCalendar;
-use OrillaCart\Tests\Fixtures\Jobs\RecordedProgress;
+use OrillaCart\Tests\Fixtures\Jobs\Handled;
 use OrillaCart\Tests\Fixtures\Tax\InMemoryTaxRefundReports;
 use PHPUnit\Framework\TestCase;
 
@@ -181,11 +181,7 @@ final class TaxServicesTest extends TestCase
         $reports->transactions = $this->shop->transactions;
         $record = new RecordTaxes($this->shop->orders, $this->shop->taxServices, $this->shop->settingsService, $reports, $this->shop->clock, new SofiaCalendar(), $this->shop->transactions);
         $job = fn(string $action, array $more = []): QueuedJob => self::job($number, $action, $more);
-        $outcome = static function (QueuedJob $job) use ($record): string {
-            $progress = new RecordedProgress();
-
-            return self::outcome($progress->with($record->handle([$job], $progress->progress)));
-        };
+        $outcome = static fn(QueuedJob $job): string => self::outcome(Handled::by($record, $job));
 
         self::assertSame('retry', $outcome($job(RecordTaxes::REFUND, ['amount' => '10', 'tax' => '0.8'])), 'a refund waits for the sale');
         $outcome($job(RecordTaxes::COMMIT));

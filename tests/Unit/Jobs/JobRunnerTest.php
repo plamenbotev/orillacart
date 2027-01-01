@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Unit\Jobs;
 
+use OrillaCart\Jobs\Application\DoneInATransaction;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\NewJob;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
+use OrillaCart\Jobs\Application\Dto\StartedJob;
 use OrillaCart\Jobs\Application\JobHandler;
-use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\JobWorkers;
-use OrillaCart\Tests\Fixtures\Jobs\NamedHandler;
+use OrillaCart\Jobs\Application\TriesAsMail;
+use OrillaCart\Tests\Fixtures\Jobs\BatchingHandler;
 use OrillaCart\Tests\Fixtures\Jobs\RecordingHandler;
 use OrillaCart\Tests\Fixtures\Jobs\TestJobs;
 use PHPUnit\Framework\TestCase;
@@ -19,23 +21,183 @@ final class JobRunnerTest extends TestCase
 {
     private TestJobs $test;
     private RecordingHandler $handler;
+    private BatchingHandler $batching;
 
     protected function setUp(): void
     {
         $this->handler = new RecordingHandler();
-        $this->test = new TestJobs()->with($this->handler);
+        $this->test = new TestJobs()->with($this->handler, $this->batching = new BatchingHandler());
     }
 
-    public function testJobsOfATypeRunAsOneBatchAndLeaveTheQueue(): void
+    public function testJobsRunOneAfterAnotherAndLeaveTheQueue(): void
     {
         $this->push('a', 'b', 'c');
 
         $run = $this->test->runner->work([], 10, 'test');
 
         self::assertSame(3, $run->done);
-        self::assertSame([['a', 'b', 'c']], $this->handler->batches);
+        self::assertSame(['a', 'b', 'c'], $this->handler->ran);
         self::assertSame([], $this->test->queue->jobs);
         self::assertSame(3, array_values($this->test->queue->stats)[0]['test.record']['done'], 'counted for the hour');
+    }
+
+    /** PLAN 1558: a worker took ten jobs at once, so those behind a long one waited for it while other workers were idle. */
+    public function testAWorkerHasOnlyTheJobItRunsForAsLongAsItsHandlerSaysAndOthersTakeTheRest(): void
+    {
+        $this->handler->lock = 1800;
+        $this->push('a', 'b', 'c');
+        $this->test->jobs->push(BatchingHandler::type(), [], 'z');
+        $seen = [];
+        $this->handler->during = function (QueuedJob $job) use (&$seen): void {
+            $this->handler->during = null;
+            $seen = [$this->test->queue->jobs[(int) $job->id]['lockedUntil'], array_column(array_filter($this->test->queue->jobs, static fn(array $one): bool => $one['claim'] === null), 'key')];
+            $this->test->runner->work([], 10, 'other');
+        };
+
+        $this->test->runner->work([], 10, 'test');
+
+        self::assertEquals([$this->test->clock->now()->modify('+1800 seconds'), ['b', 'c', 'z']], $seen);
+        self::assertSame(['a', 'b', 'c'], $this->handler->ran);
+        self::assertSame(2, $this->test->context->runs - 2, 'each job as nobody, in the site\'s language');
+        self::assertSame([], $this->test->queue->jobs);
+    }
+
+    /** PLAN 1558: a job that stops its worker used up an attempt of every job claimed with it, and they failed without having run. */
+    public function testAJobThatStopsItsWorkerEachTimeCostsNoOtherAnAttempt(): void
+    {
+        $this->push('poison', 'a', 'b');
+        for ($attempt = 1; $attempt <= 3; ++$attempt) {
+            $this->handler->during = static function (QueuedJob $job): void {
+                if ($job->uniqueKey === 'poison') {
+                    \Fiber::suspend();
+                }
+            };
+            $worker = new \Fiber(fn() => $this->test->runner->work([], 10, 'dies'));
+            $worker->start();
+            unset($worker);
+            gc_collect_cycles();
+            $this->test->clock->sleep(301);
+        }
+
+        $run = $this->test->runner->work([], 10, 'test');
+
+        self::assertSame([2, 1], [$run->done, $run->failed]);
+        self::assertSame(['poison'], array_column($this->test->queue->failed->jobs, 'uniqueKey'));
+        self::assertSame(['poison', 'a', 'b'], array_values(array_unique($this->handler->ran)));
+        self::assertCount(5, $this->handler->ran, 'the others once each');
+    }
+
+    public function testJobsOfABatchHandlerStartTogetherUpToItsSizeAndTheRunsRoom(): void
+    {
+        $this->pushTogether('a', 'b', 'c', 'd', 'e', 'f');
+
+        self::assertSame(5, $this->test->runner->work([], 5, 'test')->done);
+        self::assertSame([['a', 'b', 'c'], ['d', 'e']], $this->batching->batches);
+    }
+
+    public function testABatchThatFailsIsTriedAgainJobByJob(): void
+    {
+        $this->pushTogether('a', 'b', 'c');
+        $this->batching->broken = ['b'];
+
+        self::assertSame(3, $this->test->runner->work([], 10, 'test')->retried);
+        self::assertCount(1, $this->batching->batches, 'not again at once');
+        $this->test->clock->sleep(10);
+        $run = $this->test->runner->work([], 10, 'test');
+
+        self::assertSame([2, 1], [$run->done, $run->retried]);
+        self::assertSame([['a', 'b', 'c'], ['a'], ['b'], ['c']], $this->batching->batches);
+    }
+
+    public function testAHandlerHearsOfItsJobsOnceTheyAreSettled(): void
+    {
+        $this->pushTogether('a', 'b');
+        $left = [];
+        $this->batching->whenSettled = function () use (&$left): void {
+            $left[] = $this->test->jobs->unfinished(BatchingHandler::type());
+        };
+
+        $this->test->runner->work([], 10, 'test');
+
+        self::assertSame([0], $left);
+    }
+
+    /** PLAN 1560: a step wrote where it got over a start asked for while it ran, and that start was lost. */
+    public function testAJobInStepsGoesOnUnlessItWasAskedForAgain(): void
+    {
+        $this->test->jobs->push(RecordingHandler::type(), ['from' => 0], 'walk');
+        $this->handler->outcomes['walk'] = JobOutcome::next(['from' => 500]);
+        $this->test->runner->work([], 1, 'test');
+        self::assertSame([['from' => 500]], array_column($this->test->queue->jobs, 'payload'));
+
+        $this->handler->during = fn() => $this->test->jobs->push(RecordingHandler::type(), ['from' => 0], 'walk');
+        $this->test->runner->work([], 1, 'test');
+
+        self::assertSame([['from' => 0]], array_column($this->test->queue->jobs, 'payload'), 'it starts again');
+    }
+
+    /** PLAN 1568: what such a job changed was kept and the job run again, when its worker stopped before the job ended. */
+    public function testAJobDoneInATransactionKeepsItsWorkOnlyWithItsEnd(): void
+    {
+        $handler = new class ($this->test) implements DoneInATransaction, JobHandler {
+            use TriesAsMail;
+
+            public bool $slow = true;
+
+            public function __construct(private readonly TestJobs $test) {}
+
+            public static function type(): string
+            {
+                return 'test.kept';
+            }
+
+            public function handle(QueuedJob $job): ?JobOutcome
+            {
+                $this->test->queue->push([new NewJob('test', RecordingHandler::type(), [], 'its work', $this->test->clock->now())], $this->test->clock->now());
+                if ($this->slow) {
+                    // Another worker has the job before this one ends it.
+                    $this->slow = false;
+                    $this->test->clock->sleep($this->lockSeconds());
+                    $this->test->queue->claim(['mail'], 'other', $this->test->clock->now(), static fn(string $type): StartedJob => new StartedJob($type, 60));
+                }
+
+                return ($job->payload['refused'] ?? false) === true ? JobOutcome::retry('Not now') : null;
+            }
+
+            public function describe(array $payload, ?string $uniqueKey): string
+            {
+                return 'Kept';
+            }
+        };
+        $this->test->with($handler);
+        $this->test->jobs->push($handler::type(), [], 'one');
+
+        self::assertSame(0, $this->test->runner->work(['mail'], 1, 'slow')->count());
+        self::assertSame(['one'], array_column($this->test->queue->jobs, 'key'), 'nothing of the slow worker\'s is kept');
+
+        $this->test->clock->sleep(60);
+        self::assertSame(1, $this->test->runner->work(['mail'], 1, 'next')->done);
+        self::assertSame(['its work'], array_column($this->test->queue->jobs, 'key'), 'done once');
+
+        $this->test->queue->jobs = [];
+        $this->test->jobs->push($handler::type(), ['refused' => true], 'two');
+        self::assertSame(1, $this->test->runner->work(['mail'], 1, 'next')->retried);
+        self::assertSame(['two'], array_column($this->test->queue->jobs, 'key'), 'nor of one to be tried again');
+    }
+
+    public function testARunStopsBetweenJobsWhenItIsToldTo(): void
+    {
+        $this->push('a', 'b');
+        $started = [];
+
+        $this->test->runner->work([], 10, 'test', static function (StartedJob $job) use (&$started): void {
+            $started[] = [$job->type, $job->seconds];
+        }, fn(): bool => $this->handler->ran === []);
+
+        self::assertSame(['a'], $this->handler->ran);
+        self::assertSame([['test.record', 300]], $started, 'told before it ran');
+        self::assertSame(['b'], array_column($this->test->queue->jobs, 'key'));
+        self::assertSame([0], array_column($this->test->queue->jobs, 'attempts'), 'and the next not even taken');
     }
 
     public function testPushingAKeyAgainBeforeItRunsKeepsOneJob(): void
@@ -53,142 +215,20 @@ final class JobRunnerTest extends TestCase
         self::assertSame([['price' => '12']], array_column(array_values($this->test->queue->jobs), 'payload'));
     }
 
-    public function testJobsRunAsNobodyInTheSiteLanguageAndAreHeldAsLongAsTheirHandlerSays(): void
+    public function testAJobAnotherWorkerTookOverIsLeftToIt(): void
     {
-        $this->handler->lock = 1800;
-        $held = [];
-        $this->handler->during = function (array $jobs) use (&$held): void {
-            foreach ($jobs as $job) {
-                if ($job instanceof QueuedJob) {
-                    $held[] = $this->test->queue->jobs[(int) $job->id]['lockedUntil'];
-                }
-            }
-        };
+        $this->handler->lock = 60;
         $this->push('a');
-
-        $this->test->runner->work([], 10, 'test');
-
-        self::assertSame(1, $this->test->context->runs);
-        self::assertEquals([$this->test->clock->now()->modify('+1800 seconds')], $held);
-    }
-
-    public function testAJobReportedDoneIsSettledBeforeTheNextRunsAndTheRestAreHeldOn(): void
-    {
-        $this->handler->lock = 60;
-        $this->handler->reports = true;
-        $this->push('a', 'b', 'c');
-        $seen = [];
-        $this->handler->before = function (QueuedJob $job) use (&$seen): void {
-            // Each job takes longer than the lock: the one before it is gone from the queue, the rest are held on.
-            $seen[(string) $job->uniqueKey] = [array_column($this->test->queue->jobs, 'key'), $this->test->queue->jobs[(int) $job->id]['lockedUntil']];
-            $this->test->clock->sleep(90);
+        $this->handler->during = function (): void {
+            $this->test->clock->sleep(61);
+            $this->test->queue->claim([], 'other', $this->test->clock->now(), static fn(string $type): StartedJob => new StartedJob($type, 300));
         };
 
         $run = $this->test->runner->work([], 10, 'test');
 
-        self::assertSame(3, $run->done);
-        $start = new \DateTimeImmutable('2030-01-01 12:00:00');
-        self::assertEquals([
-            'a' => [['a', 'b', 'c'], $start->modify('+60 seconds')],
-            'b' => [['b', 'c'], $start->modify('+90 seconds +60 seconds')],
-            'c' => [['c'], $start->modify('+180 seconds +60 seconds')],
-        ], $seen);
-        self::assertSame([], $this->test->queue->jobs);
-    }
-
-    public function testTheNextJobStartsWithAFullLockHoweverMuchOfTheLockTheOneBeforeTook(): void
-    {
-        $this->handler->lock = 60;
-        $this->handler->reports = true;
-        $this->push('a', 'b');
-        $locks = [];
-        $this->handler->before = function (QueuedJob $job) use (&$locks): void {
-            $locks[(string) $job->uniqueKey] = $this->test->queue->jobs[(int) $job->id]['lockedUntil'];
-            // Less than half the lock: renewed only once less than half was left, b would start with 36 seconds of 60.
-            $this->test->clock->sleep(24);
-        };
-
-        $this->test->runner->work([], 10, 'test');
-
-        $start = new \DateTimeImmutable('2030-01-01 12:00:00');
-        self::assertEquals(['a' => $start->modify('+60 seconds'), 'b' => $start->modify('+24 seconds +60 seconds')], $locks);
-    }
-
-    public function testAHandlerThatReportsSomeJobsAndThrowsHasOnlyTheRestRunAgain(): void
-    {
-        $this->handler->reports = true;
-        $this->push('a', 'b', 'c');
-        $this->handler->outcomes['b'] = new \RuntimeException('B is broken.');
-
-        $run = $this->test->runner->work([], 10, 'test');
-
-        self::assertSame([2, 1, 0], [$run->done, $run->retried, $run->failed]);
-        self::assertSame([['a', 'b', 'c'], ['b'], ['c']], $this->handler->batches, 'a was done before the batch failed');
-    }
-
-    public function testTheTypesWaitingTheirTurnStayHeldWhileAnEarlierTypeRunsLong(): void
-    {
-        $other = new NamedHandler();
-        $this->test->with($other);
-        $this->handler->reports = true;
-        $this->push('a', 'b');
-        $this->test->jobs->push($other::type(), [], 'z');
-        $this->handler->before = fn() => $this->test->clock->sleep(200);
-
-        $this->test->runner->work([], 10, 'test');
-
-        self::assertSame([['z']], $other->batches);
-        self::assertSame([], $this->test->queue->jobs);
-        // While a and b ran for 400 seconds, z's claim of 300 was renewed once b could have outlasted it.
-        $held = array_values(array_filter($this->test->queue->held, static fn(array $hold): bool => $hold[0] === ['z']));
-        self::assertEquals([['z'], new \DateTimeImmutable('2030-01-01 12:00:00 +200 seconds +600 seconds')], $held[0] ?? null, 'held for the 300 seconds b may take and 300 more');
-    }
-
-    /** PLAN 1554: the jobs waiting behind a job with a long lock of its own (rebuilding the reports) lapsed while it ran. */
-    public function testTheTypesWaitingTheirTurnStayHeldAsLongAsTheJobBeforeThemMayTake(): void
-    {
-        $waiting = new NamedHandler();
-        $this->test->with($waiting);
-        $this->handler->lock = 1800;
-        $this->handler->reports = true;
-        $this->push('a', 'b');
-        $this->test->jobs->push($waiting::type(), [], 'z');
-        $others = [];
-        $this->handler->before = function () use (&$others): void {
-            $this->test->clock->sleep(1500);
-            $now = $this->test->clock->now();
-            $others = [...$others, ...$this->test->queue->claim([], 10, 'other', $now, $now->modify('+5 minutes'))];
-        };
-
-        $this->test->runner->work([], 10, 'test');
-
-        self::assertSame([], $others, 'no other worker takes one');
-        self::assertSame([['z']], $waiting->batches);
-    }
-
-    /** PLAN 1554: a job that outran its lock had the ones after it run twice, here and by the worker that took them. */
-    public function testJobsAnotherWorkerTookOverAreLeftToIt(): void
-    {
-        $waiting = new NamedHandler();
-        $this->test->with($waiting);
-        $this->handler->lock = 60;
-        $this->handler->reports = true;
-        $this->push('a', 'b');
-        $this->test->jobs->push($waiting::type(), [], 'z');
-        $ran = [];
-        $this->handler->before = function (QueuedJob $job) use (&$ran): void {
-            $ran[] = $job->uniqueKey;
-            $this->test->clock->sleep(1000);
-            $now = $this->test->clock->now();
-            $this->test->queue->claim([], 10, 'other', $now, $now->modify('+5 minutes'));
-        };
-
-        $run = $this->test->runner->work([], 10, 'test');
-
-        self::assertSame(['a'], $ran);
-        self::assertSame([], $waiting->batches);
-        self::assertSame(['a', 'b', 'z'], array_column($this->test->queue->jobs, 'key'), 'all three are the other worker\'s now');
-        self::assertSame(1, $run->count(), 'only what ran here counts');
+        self::assertSame(0, $run->count());
+        self::assertSame(['a'], array_column($this->test->queue->jobs, 'key'), 'the other worker\'s now');
+        self::assertSame(['warning'], array_column($this->test->logger->records, 'level'));
     }
 
     public function testWithoutAServerThatAnswersFirstARequestLeavesItsJobsToCron(): void
@@ -197,11 +237,11 @@ final class JobRunnerTest extends TestCase
         $this->push('a');
         $this->test->endRequest();
 
-        self::assertSame([], $this->handler->batches);
+        self::assertSame([], $this->handler->ran);
         self::assertCount(1, $this->test->queue->jobs);
     }
 
-    public function testOneBrokenJobIsRetriedAloneAfterItsWaitAndTheRestAreDone(): void
+    public function testABrokenJobIsTriedOnceThenAgainAfterItsWaitAndTheRestAreDone(): void
     {
         $this->push('a', 'b', 'c');
         $this->handler->outcomes['b'] = new \RuntimeException('B is broken.');
@@ -209,11 +249,11 @@ final class JobRunnerTest extends TestCase
         $run = $this->test->runner->work([], 10, 'test');
 
         self::assertSame([2, 1, 0], [$run->done, $run->retried, $run->failed]);
-        self::assertSame([['a', 'b', 'c'], ['a'], ['b'], ['c']], $this->handler->batches, 'the batch again one by one');
+        self::assertSame(['a', 'b', 'c'], $this->handler->ran, 'one run for each attempt');
         $left = array_values($this->test->queue->jobs);
         self::assertSame(['b', 'B is broken.'], [$left[0]['key'], $left[0]['error']]);
         self::assertEquals($this->test->clock->now()->modify('+10 seconds'), $left[0]['at']);
-        self::assertSame(['warning', 'error'], array_column($this->test->logger->records, 'level'), 'the batch failing, then the job');
+        self::assertSame(['error'], array_column($this->test->logger->records, 'level'));
     }
 
     public function testAJobThatKeepsFailingIsGivenUpForTheShopToRetry(): void
@@ -257,7 +297,7 @@ final class JobRunnerTest extends TestCase
         $later = $this->test->clock->now()->modify('+1 hour');
         for ($attempt = 1; $attempt <= 3; ++$attempt) {
             // Claimed, then never finished: the lock runs out.
-            $this->test->queue->claim([], 10, 'dead', $this->test->clock->now(), $this->test->clock->now()->modify('+5 minutes'));
+            $this->test->queue->claim([], 'dead', $this->test->clock->now(), static fn(string $type): StartedJob => new StartedJob($type, 300));
             $this->test->clock->sleep(301);
         }
         self::assertLessThan($later, $this->test->clock->now());
@@ -265,7 +305,7 @@ final class JobRunnerTest extends TestCase
         $run = $this->test->runner->work([], 10, 'test');
 
         self::assertSame(1, $run->failed);
-        self::assertSame([], $this->handler->batches, 'not run a fourth time');
+        self::assertSame([], $this->handler->ran, 'not run a fourth time');
         self::assertStringContainsString('worker stopped', $this->test->queue->failed->list(null, 1)[0]->error);
     }
 
@@ -273,7 +313,7 @@ final class JobRunnerTest extends TestCase
     {
         $this->push('a');
         $this->handler->outcomes['a'] = JobOutcome::done();
-        $claimed = $this->test->queue->claim([], 10, 'one', $this->test->clock->now(), $this->test->clock->now()->modify('+5 minutes'));
+        $claimed = $this->test->queue->claim([], 'one', $this->test->clock->now(), static fn(string $type): StartedJob => new StartedJob($type, 300))[0];
         $this->push('a');
         $this->test->queue->complete($claimed);
 
@@ -306,18 +346,18 @@ final class JobRunnerTest extends TestCase
     {
         $this->push('a');
         $this->test->endRequest();
-        self::assertSame([['a']], $this->handler->batches);
+        self::assertSame(['a'], $this->handler->ran);
 
         $this->test->workers->heartbeat('worker', ['test'], $this->test->clock->now(), null, 0, 0);
         $this->push('b');
         $this->test->endRequest();
-        self::assertSame([['a']], $this->handler->batches, 'the worker takes it');
+        self::assertSame(['a'], $this->handler->ran, 'the worker takes it');
 
         $this->test->workers->heartbeat('worker', ['mail'], $this->test->clock->now(), null, 0, 0);
         $this->test->endRequest();
         $this->push('c');
         $this->test->endRequest();
-        self::assertSame([['a'], ['b', 'c']], $this->handler->batches, 'the worker serves another lane');
+        self::assertSame(['a', 'b', 'c'], $this->handler->ran, 'the worker serves another lane');
     }
 
     public function testARequestWorksOnlyTheLanesItPushedTo(): void
@@ -326,7 +366,7 @@ final class JobRunnerTest extends TestCase
         $this->push('a');
         $this->test->endRequest();
 
-        self::assertSame([['a']], $this->handler->batches, 'the import waits for cron or a worker');
+        self::assertSame(['a'], $this->handler->ran, 'the import waits for cron or a worker');
         self::assertCount(1, $this->test->queue->jobs);
     }
 
@@ -360,11 +400,11 @@ final class JobRunnerTest extends TestCase
                 return 60;
             }
 
-            public function handle(array $jobs, JobProgress $progress): array
+            public function handle(QueuedJob $job): ?JobOutcome
             {
-                $this->ran += \count($jobs);
+                ++$this->ran;
 
-                return [];
+                return null;
             }
 
             public function describe(array $payload, ?string $uniqueKey): string
@@ -381,7 +421,7 @@ final class JobRunnerTest extends TestCase
         self::assertCount(1, $this->test->deferred, 'one piece of work for both lanes');
         $this->test->endRequest();
 
-        self::assertSame(20, \count(array_merge(...$this->handler->batches)) + $mail->ran, 'twenty in all, not twenty a lane');
+        self::assertSame(20, \count($this->handler->ran) + $mail->ran, 'twenty in all, not twenty a lane');
         self::assertCount(10, $this->test->queue->jobs, 'the rest wait for cron or a worker');
     }
 
@@ -397,6 +437,20 @@ final class JobRunnerTest extends TestCase
         self::assertNull($this->test->workers->leftOutBy(), 'a worker silent since stopped, or serves it now');
     }
 
+    /** PLAN 1566: a worker on a job longer than two minutes looked stopped; and while it is on it, its lane is cron's too. */
+    public function testAWorkerLongOnOneJobStillRunsAndLeavesItsLaneToOthers(): void
+    {
+        $this->test->workers->heartbeat('worker', ['test'], $this->test->clock->now(), new StartedJob('test.record', 1800), 0, 0);
+        self::assertSame([], $this->test->workers->unserved(['test']));
+
+        $this->test->clock->sleep(JobWorkers::ALIVE_SECONDS + 1);
+        self::assertSame(['worker'], array_column($this->test->workers->workers(), 'name'));
+        self::assertSame(['test'], $this->test->workers->unserved(['test']));
+
+        $this->test->clock->sleep(1800);
+        self::assertSame([], $this->test->workers->workers());
+    }
+
     public function testWorkersRestartWhenAskedAfterTheyStarted(): void
     {
         $started = $this->test->clock->now();
@@ -405,6 +459,13 @@ final class JobRunnerTest extends TestCase
         self::assertTrue($this->test->workers->shouldRestart($started));
         $this->test->clock->sleep(1);
         self::assertFalse($this->test->workers->shouldRestart($this->test->clock->now()), 'a worker started since');
+    }
+
+    private function pushTogether(string ...$keys): void
+    {
+        foreach ($keys as $key) {
+            $this->test->jobs->push(BatchingHandler::type(), [], $key);
+        }
     }
 
     private function push(string ...$keys): void

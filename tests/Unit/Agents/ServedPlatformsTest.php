@@ -15,7 +15,7 @@ use OrillaCart\Integrations\Application\Dto\WebhookResponse;
 use OrillaCart\Integrations\Application\WebhookSender;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Tests\Fixtures\Agents\AgentShop;
-use OrillaCart\Tests\Fixtures\Jobs\RecordedProgress;
+use OrillaCart\Tests\Fixtures\Jobs\Handled;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 
@@ -55,14 +55,14 @@ final class ServedPlatformsTest extends TestCase
         $job = new QueuedJob('1', 'webhooks', TellAgentOfOrder::TYPE, null, ['order' => $order, 'session' => $id, 'event' => 'event-1'], 1, 1);
 
         $handler = $this->handler();
-        $handler->handle([$job], new RecordedProgress()->progress);
+        Handled::by($handler, $job);
         self::assertCount(1, $this->sent);
         self::assertStringContainsString('prod_10', $this->sent[0]);
         self::assertStringNotContainsString('prod_11', $this->sent[0], 'of its session\'s items only');
 
         $this->agents->platforms = ['agent.example'];
         $this->agents->which = AgentCommerceSwitch::EXCEPT;
-        $handler->handle([$job], new RecordedProgress()->progress);
+        Handled::by($handler, $job);
         self::assertCount(1, $this->sent, 'an update queued before is not sent');
 
         $jobs = $this->agents->shop->jobs->with($handler);

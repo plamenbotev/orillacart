@@ -11,7 +11,7 @@ final readonly class Heartbeat
 {
     /**
      * @param list<string> $queues   the lanes it serves; none: every lane
-     * @param string|null  $working  the job type it is on
+     * @param StartedJob|null $working what it is on
      * @param int          $jobsDone jobs done since it started
      * @param int          $memory   bytes
      */
@@ -20,8 +20,14 @@ final readonly class Heartbeat
         public array $queues,
         public \DateTimeImmutable $startedAt,
         public \DateTimeImmutable $now,
-        public ?string $working,
+        public ?StartedJob $working,
         public int $jobsDone,
         public int $memory,
     ) {}
+
+    /** Until when what it is on may take; null while it waits for work. */
+    public function busyUntil(): ?\DateTimeImmutable
+    {
+        return $this->working === null ? null : $this->now->modify(\sprintf('+%d seconds', $this->working->seconds));
+    }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Jobs\Application\Dto;
 
+use OrillaCart\Jobs\Domain\JobKey;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -16,7 +17,7 @@ final readonly class ChooseFailedJobs
      */
     public function __construct(
         #[Assert\Count(max: 500)]
-        #[Assert\All([new Assert\Regex('/^\d{1,19}$/')])]
+        #[Assert\All([new Assert\Regex(JobKey::ID)])]
         public array $ids = [],
         public bool $all = false,
     ) {}

@@ -21,6 +21,10 @@ class JobWorker
     #[ORM\Column(length: Job::MAX_TYPE_LENGTH, nullable: true)]
     private ?string $working = null;
 
+    /** Until when the job it is on may take: it is not gone before then, however long it says nothing. */
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $busyUntil = null;
+
     #[ORM\Column]
     private int $jobsDone = 0;
 

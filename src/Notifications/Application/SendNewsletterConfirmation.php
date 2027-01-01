@@ -8,7 +8,6 @@ use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\NamesPeople;
-use OrillaCart\Jobs\Application\RunsOneByOne;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Jobs\Application\TriesAsMail;
 use OrillaCart\Newsletter\Application\ConfirmLinks;
@@ -21,14 +20,13 @@ use OrillaCart\Notifications\Application\Dto\Email;
  */
 final readonly class SendNewsletterConfirmation implements JobHandler, NamesPeople, ShowsPayload
 {
-    use RunsOneByOne;
     use TriesAsMail;
 
     public function __construct(
         private Newsletter $newsletter,
         private ConfirmLinks $links,
         private EmailWriter $writer,
-        private Mailer $mailer,
+        private MailedOnce $once,
     ) {}
 
     public static function type(): string
@@ -41,7 +39,7 @@ final readonly class SendNewsletterConfirmation implements JobHandler, NamesPeop
         return [$payload['email'] ?? null];
     }
 
-    private function one(QueuedJob $job): ?JobOutcome
+    public function handle(QueuedJob $job): JobOutcome
     {
         $email = $job->payload['email'] ?? null;
         $locale = $job->payload['locale'] ?? null;
@@ -49,11 +47,12 @@ final readonly class SendNewsletterConfirmation implements JobHandler, NamesPeop
             return JobOutcome::fail('The job names no email.');
         }
         if (!$this->newsletter->isPending($email)) {
-            return null;
+            return JobOutcome::done();
         }
         // Anyone can type any address: nothing they typed goes in it but the address.
         $write = fn(): Email => $this->writer->write('newsletter-confirm', $email, \is_string($locale) ? $locale : null, ['link' => $this->links->for($email)]);
-        return LetterOutcome::of($write, $this->mailer, 'The newsletter confirmation email was not sent: the mail system refused it.');
+
+        return $this->once->letter($job, $write, 'The newsletter confirmation email was not sent: the mail system refused it.');
     }
 
     public function shownPayload(array $payload): array

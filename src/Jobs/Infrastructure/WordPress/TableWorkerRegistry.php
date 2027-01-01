@@ -30,10 +30,10 @@ final readonly class TableWorkerRegistry implements WorkerRegistry, LifecycleLis
     public function heartbeat(Heartbeat $beat): void
     {
         $this->transactions->run(fn() => $this->tables->connection()->executeStatement(
-            "INSERT INTO {$this->tables->workers()} (name, queues, started_at, seen_at, working, jobs_done, memory) VALUES (?, ?, ?, ?, ?, ?, ?)
+            "INSERT INTO {$this->tables->workers()} (name, queues, started_at, seen_at, working, busy_until, jobs_done, memory) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE queues = VALUES(queues), started_at = VALUES(started_at), seen_at = VALUES(seen_at),
-                 working = VALUES(working), jobs_done = VALUES(jobs_done), memory = VALUES(memory)",
-            [mb_substr($beat->worker, 0, 100), mb_substr(implode(',', $beat->queues), 0, 255), UtcDateTimeType::text($beat->startedAt), UtcDateTimeType::text($beat->now), $beat->working, $beat->jobsDone, $beat->memory],
+                 working = VALUES(working), busy_until = VALUES(busy_until), jobs_done = VALUES(jobs_done), memory = VALUES(memory)",
+            [mb_substr($beat->worker, 0, 100), mb_substr(implode(',', $beat->queues), 0, 255), UtcDateTimeType::text($beat->startedAt), UtcDateTimeType::text($beat->now), $beat->working?->type, $beat->busyUntil() === null ? null : UtcDateTimeType::text($beat->busyUntil()), $beat->jobsDone, $beat->memory],
         ));
     }
 
@@ -42,11 +42,11 @@ final readonly class TableWorkerRegistry implements WorkerRegistry, LifecycleLis
         $this->transactions->run(fn() => $this->tables->connection()->executeStatement("DELETE FROM {$this->tables->workers()} WHERE name = ?", [$worker]));
     }
 
-    public function workers(\DateTimeImmutable $since): array
+    public function workers(\DateTimeImmutable $since, ?\DateTimeImmutable $now = null): array
     {
         $rows = $this->tables->connection()->fetchAllAssociative(
-            "SELECT name, queues, started_at, seen_at, working, jobs_done, memory FROM {$this->tables->workers()} WHERE seen_at >= ? ORDER BY name",
-            [UtcDateTimeType::text($since)],
+            "SELECT name, queues, started_at, seen_at, working, jobs_done, memory FROM {$this->tables->workers()} WHERE seen_at >= ? OR busy_until > ? ORDER BY name",
+            [UtcDateTimeType::text($since), $now === null ? null : UtcDateTimeType::text($now)],
         );
 
         return array_map(static fn(array $row): WorkerView => new WorkerView(

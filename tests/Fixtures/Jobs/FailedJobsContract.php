@@ -7,6 +7,7 @@ namespace OrillaCart\Tests\Fixtures\Jobs;
 use OrillaCart\Jobs\Application\Dto\FailedJobView;
 use OrillaCart\Jobs\Application\Dto\NewJob;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
+use OrillaCart\Jobs\Application\Dto\StartedJob;
 use OrillaCart\Jobs\Application\FailedJobs;
 use OrillaCart\Jobs\Application\JobQueue;
 use PHPUnit\Framework\TestCase;
@@ -55,9 +56,9 @@ abstract class FailedJobsContract extends TestCase
         self::assertSame(1, $failed->retry([$again[0]->id], new \DateTimeImmutable('2030-01-01 11:00:00')));
         self::assertSame(['kept'], self::keys($failed->list(self::TYPE, 10)), 'no longer failed');
         self::assertSame(1, $queue->pending(self::TYPE), 'merged into the job pending again');
-        $claimed = $queue->claim(['test'], 10, 'one', new \DateTimeImmutable('2030-01-01 11:00:00'), new \DateTimeImmutable('2030-01-01 11:05:00'));
+        $claimed = $queue->claim(['test'], 'one', new \DateTimeImmutable('2030-01-01 11:00:00'), static fn(string $type): StartedJob => new StartedJob($type, 300));
         self::assertSame([['again', 1]], array_map(static fn(QueuedJob $job): array => [$job->uniqueKey, $job->attempts], $claimed), 'due now, with fresh attempts');
-        $queue->complete($claimed);
+        $queue->complete($claimed[0]);
     }
 
     /** PLAN 1557: as a push does, a retry leaves the attempts of a run going on, which count if its worker dies. */
@@ -67,12 +68,12 @@ abstract class FailedJobsContract extends TestCase
         $this->fails(self::TYPE, 'again', [], '1990-01-01 10:00:00');
         $now = new \DateTimeImmutable('2030-01-01 12:00:00');
         $queue->push([new NewJob('test', self::TYPE, [], 'again', $now)], $now);
-        $queue->claim(['test'], 1, 'one', $now, $now->modify('+5 minutes'));
+        $queue->claim(['test'], 'one', $now, static fn(string $type): StartedJob => new StartedJob($type, 300));
 
         self::assertSame(1, $this->failedJobs()->retry([$this->failedJobs()->list(self::TYPE, 1)[0]->id], $now));
-        $taken = $queue->claim(['test'], 1, 'two', $now->modify('+5 minutes'), $now->modify('+10 minutes'));
+        $taken = $queue->claim(['test'], 'two', $now->modify('+5 minutes'), static fn(string $type): StartedJob => new StartedJob($type, 300));
         self::assertSame([2], array_map(static fn(QueuedJob $job): int => $job->attempts, $taken));
-        $queue->complete($taken);
+        $queue->complete($taken[0]);
     }
 
     public function testTheOldArePrunedButForTheTypesKept(): void
@@ -117,7 +118,7 @@ abstract class FailedJobsContract extends TestCase
         $queue = $this->queue();
         $moment = new \DateTimeImmutable($at, new \DateTimeZone('UTC'));
         $queue->push([new NewJob('test', $type, $payload, $key, $moment)], $moment);
-        $claimed = array_values(array_filter($queue->claim(['test'], 100, 'contract', $moment, $moment->modify('+5 minutes')), static fn(QueuedJob $job): bool => $job->uniqueKey === $key));
+        $claimed = array_values(array_filter($queue->claim(['test'], 'contract', $moment, static fn(string $type): StartedJob => new StartedJob($type, 300, 100)), static fn(QueuedJob $job): bool => $job->uniqueKey === $key));
         self::assertCount(1, $claimed, 'pushed and taken');
         $queue->fail($claimed[0], $error, $moment);
     }

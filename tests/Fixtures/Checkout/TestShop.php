@@ -522,6 +522,7 @@ final class TestShop
     public readonly OrderEmails $emails;
     public readonly TestJobs $jobs;
     public readonly InMemorySentEmails $sentEmails;
+    private readonly \OrillaCart\Notifications\Application\MailedOnce $mailedOnce;
     public readonly InMemoryAccounts $accounts;
     public readonly TaxExemptions $taxExemptions;
     public readonly TaxServices $taxServices;
@@ -798,8 +799,8 @@ final class TestShop
         $this->returns = new Returns($this->returnRecords = new InMemoryReturnRepository($this->transactions), $this->orders, $this->orderRefunds, $this->refunds, $settings, $this->clock, new GettextTranslations(), $this->jobs->jobs, $returnAmounts = new ReturnAmounts($this->returnRecords, $this->refunds, $settings, new EarnedItems($this->couponRecords, $this->content, $giftCardProducts)), $this->events);
         $this->itemRefunds = new ItemRefunds($this->orders, $returnAmounts, $this->refunds);
         $this->withdrawals = new \OrillaCart\Returns\Application\WithdrawalRequests($this->returns, $this->orders, $this->signatures, $this->jobs->jobs, $this->clock, $this->languages);
-        $this->jobs->with(new SendWithdrawalAcknowledgements($this->returnRecords, $this->orders, $this->withdrawals, $this->events, $this->logger));
-        $this->jobs->with(new \OrillaCart\Returns\Application\FileDeclaredWithdrawal($this->returns, $this->orders, $this->withdrawals, $this->jobs->jobs, $this->logger));
+        $this->jobs->with(new SendWithdrawalAcknowledgements($this->returnRecords, $this->orders, $this->withdrawals, $this->events));
+        $this->jobs->with(new \OrillaCart\Returns\Application\FileDeclaredWithdrawal($this->returns, $this->orders, $this->withdrawals, $this->jobs->jobs));
         $this->payNow = new PayNow($this->orders, $this->orderPayments, $paymentOptions, $payments, $links, $fees, $this->currencies, $this->pricing, $settings, new CallerKeys($this->signatures), $this->shopperLocks, $checkoutFields);
         $this->invoiceRecords = new InMemoryInvoices($this->transactions);
         $this->invoiceSettings = new MemoryInvoiceSettings();
@@ -844,11 +845,12 @@ final class TestShop
         $this->consignments = new Consignments($this->consignmentRecords, $carrierRecords, $shippingMethodList, $this->orders, $quotes, $settings, $this->clock, $this->logger, $this->events, $this->paymentOptions, $this->transactions, $this->orderRecords, new CustomsContents($this->importSchemes, $this->productCustoms, $quotes, $settings));
         $this->sentEmails = new InMemorySentEmails();
         $this->sentEmails->transactions = $this->transactions;
+        $this->mailedOnce = new \OrillaCart\Notifications\Application\MailedOnce($this->sentEmails, $this->mail, $this->clock, $this->transactions, $this->logger);
         $this->writer = new EmailWriter($this->emailComposer, $this->emailSettings, $this->site, $this->languages, $this->emailPreviews);
-        $this->jobs->with(new SendNewsletterConfirmation($this->newsletter, new RecordingConfirmations(), $this->writer, $this->mail));
-        $this->jobs->with(new \OrillaCart\Notifications\Application\SendEmailConfirmation(new FakeEmailConfirmationLinks(), $this->writer, $this->mail));
-        $this->jobs->with(new \OrillaCart\Notifications\Application\SendWithdrawalLink($this->orders, new \OrillaCart\Tests\Fixtures\Returns\FakeWithdrawalLinks(), $this->writer, $this->mail));
-        $this->jobs->with(new \OrillaCart\Notifications\Application\SendUnmatchedWithdrawal($this->writer, $this->mail));
+        $this->jobs->with(new SendNewsletterConfirmation($this->newsletter, new RecordingConfirmations(), $this->writer, $this->mailedOnce));
+        $this->jobs->with(new \OrillaCart\Notifications\Application\SendEmailConfirmation(new FakeEmailConfirmationLinks(), $this->writer, $this->mailedOnce));
+        $this->jobs->with(new \OrillaCart\Notifications\Application\SendWithdrawalLink($this->orders, new \OrillaCart\Tests\Fixtures\Returns\FakeWithdrawalLinks(), $this->writer, $this->mailedOnce));
+        $this->jobs->with(new \OrillaCart\Notifications\Application\SendUnmatchedWithdrawal($this->writer, $this->mailedOnce));
         $this->eInvoices = new EInvoices($this->invoiceSettings, $settings, $geography, $this->writer, new SofiaCalendar());
         $this->sendEInvoices = new SendEInvoices($this->invoices, $this->eInvoices, $this->extensions, $this->jobs->jobs);
         $this->jobs->with($this->sendEInvoices);
@@ -859,7 +861,7 @@ final class TestShop
         $this->events->addListener(WithdrawalDeclared::class, new AcknowledgeWithdrawal(new WithdrawalEmails($this->writer, $this->mail, new \OrillaCart\Tests\Fixtures\Returns\FakeWithdrawalLinks(), $this->logger))->declared(...));
         $this->cartReminders = new CartReminders($this->abandonedCarts, new FakeCartLinks(), $this->coupons, $this->emailSettings, $settings, $this->writer, $this->mail, $this->jobs->jobs, $this->clock);
         $this->jobs->with(new SendCartReminder($this->cartReminders));
-        $this->jobs->with(new SendOrderEmails($this->emails, $this->sentEmails, $this->clock, $this->logger, $this->transactions), new TrackConsignments($this->consignments), new GiveBackLatePayments($this->refunds));
+        $this->jobs->with(new SendOrderEmails($this->emails, $this->mailedOnce), new TrackConsignments($this->consignments), new GiveBackLatePayments($this->refunds));
         $emailing = new EmailAboutOrders($this->emails);
         $this->events->addListener(OrderStatusChanged::class, $emailing->statusChanged(...));
         $slots = new HoldDeliverySlots($this->orders, $this->deliveryDays);

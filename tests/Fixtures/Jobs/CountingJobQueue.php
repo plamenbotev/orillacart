@@ -40,34 +40,39 @@ final class CountingJobQueue implements JobQueue
         return $this->queue->forgetWith($type, $having);
     }
 
-    public function claim(array $queues, int $limit, string $worker, \DateTimeImmutable $now, \DateTimeImmutable $lockedUntil): array
+    public function forgetWhere(string $type, \Closure $which): int
     {
-        return $this->queue->claim($queues, $limit, $worker, $now, $lockedUntil);
+        return $this->queue->forgetWhere($type, $which);
     }
 
-    public function hold(array $jobs, \DateTimeImmutable $until): array
+    public function claim(array $queues, string $worker, \DateTimeImmutable $now, \Closure $terms): array
     {
-        return $this->queue->hold($jobs, $until);
+        return $this->queue->claim($queues, $worker, $now, $terms);
     }
 
-    public function complete(array $jobs): void
+    public function complete(QueuedJob $job): bool
     {
-        $this->queue->complete($jobs);
+        return $this->queue->complete($job);
     }
 
-    public function reschedule(QueuedJob $job, \DateTimeImmutable $at): void
+    public function next(QueuedJob $job, array $payload, \DateTimeImmutable $now): bool
     {
-        $this->queue->reschedule($job, $at);
+        return $this->queue->next($job, $payload, $now);
     }
 
-    public function retry(QueuedJob $job, string $error, \DateTimeImmutable $at): void
+    public function reschedule(QueuedJob $job, \DateTimeImmutable $at): bool
     {
-        $this->queue->retry($job, $error, $at);
+        return $this->queue->reschedule($job, $at);
     }
 
-    public function fail(QueuedJob $job, string $error, \DateTimeImmutable $at): void
+    public function retry(QueuedJob $job, string $error, \DateTimeImmutable $at): bool
     {
-        $this->queue->fail($job, $error, $at);
+        return $this->queue->retry($job, $error, $at);
+    }
+
+    public function fail(QueuedJob $job, string $error, \DateTimeImmutable $at): bool
+    {
+        return $this->queue->fail($job, $error, $at);
     }
 
     public function record(array $byType, \DateTimeImmutable $hour): void

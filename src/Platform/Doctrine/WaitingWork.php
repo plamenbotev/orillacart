@@ -10,6 +10,6 @@ namespace OrillaCart\Platform\Doctrine;
  */
 final class WaitingWork
 {
-    /** @var list<array{kept: list<\Closure(): void>, ended: list<\Closure(): void>}> */
+    /** @var list<array{kept: list<\Closure(): void>, ended: list<\Closure(): void>, last: array<string, array{write: \Closure, all: list<mixed>}>}> */
     public array $open = [];
 }

@@ -8,14 +8,12 @@ use OrillaCart\Exchange\Domain\ImportNotFound;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
-use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use Psr\Clock\ClockInterface;
 
 /**
  * Imports a products file a batch of rows at a time, in a lane of its own: each run imports a batch and comes
- * back for the next at once, so other jobs are not kept waiting behind a large file. Each job is reported as its
- * batch is imported. A batch that fails is tried again; on its last attempt the import ends as failed.
+ * back for the next at once, so other jobs are not kept waiting behind a large file. A batch that fails is tried again; on its last attempt the import ends as failed.
  */
 final readonly class ImportProducts implements JobHandler, ShowsPayload
 {
@@ -52,17 +50,7 @@ final readonly class ImportProducts implements JobHandler, ShowsPayload
         return 300;
     }
 
-    public function handle(array $jobs, JobProgress $progress): array
-    {
-        foreach ($progress->oneByOne($jobs) as $job) {
-            $progress->done($job, $this->step($job));
-        }
-
-        return [];
-    }
-
-    /** One job: the next batch of rows of its import. */
-    private function step(QueuedJob $job): JobOutcome
+    public function handle(QueuedJob $job): JobOutcome
     {
         $id = $job->payload['import'] ?? null;
         if (!\is_int($id)) {

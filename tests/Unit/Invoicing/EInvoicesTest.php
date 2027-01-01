@@ -30,7 +30,7 @@ use OrillaCart\Tax\Application\Dto\SaveTaxRate;
 use OrillaCart\Tax\Domain\TaxBasis;
 use OrillaCart\Tax\Domain\TaxSettings;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
-use OrillaCart\Tests\Fixtures\Jobs\RecordedProgress;
+use OrillaCart\Tests\Fixtures\Jobs\Handled;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -394,11 +394,10 @@ final class EInvoicesTest extends TestCase
         $sender->refuses = $second;
         $job = static fn(string $id, mixed $number): QueuedJob => new QueuedJob($id, 'invoices', SendEInvoices::TYPE, null, ['number' => $number, 'sender' => 'peppol_test'], 1, 1);
 
-        $progress = new RecordedProgress();
-        self::assertSame([], $this->shop->sendEInvoices->handle([$job('first', $first), $job('second', $second), $job('third', 7)], $progress->progress));
+        $outcomes = Handled::by($this->shop->sendEInvoices, $job('first', $first), $job('second', $second), $job('third', 7));
 
-        self::assertSame(['first' => 'done', 'second' => 'retry', 'third' => 'fail'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $progress->outcomes), 'the first was settled before the second was tried');
-        self::assertSame(['The access point is down.', 'The job names no document or sender.'], [$progress->outcomes['second']->error, $progress->outcomes['third']->error]);
+        self::assertSame(['first' => 'done', 'second' => 'retry', 'third' => 'fail'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $outcomes), 'the first was settled before the second was tried');
+        self::assertSame(['The access point is down.', 'The job names no document or sender.'], [$outcomes['second']->error, $outcomes['third']->error]);
         self::assertSame([$first], $sender->sent);
     }
 }

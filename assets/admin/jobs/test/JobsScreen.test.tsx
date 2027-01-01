@@ -19,6 +19,7 @@ const overview = ( changes: Partial< Overview > = {} ): Overview => ( {
 			types: [ 'mail.order' ],
 			due: 2,
 			running: 0,
+			retrying: 3,
 			later: 1,
 			oldest_at: '2030-01-01T12:25:00+00:00',
 			next_at: '2030-01-01T12:31:00+00:00',
@@ -31,6 +32,7 @@ const overview = ( changes: Partial< Overview > = {} ): Overview => ( {
 			queue: 'mail',
 			due: 2,
 			running: 0,
+			retrying: 3,
 			later: 1,
 			failed: 1,
 		},
@@ -122,6 +124,12 @@ describe( 'JobsScreen', () => {
 		expect(
 			within( lane as HTMLElement ).getByText( '5 minutes ago' )
 		).toBeVisible();
+		expect(
+			within( lane as HTMLElement )
+				.getAllByRole( 'cell' )
+				.map( ( cell ) => cell.textContent )
+				.slice( 1, 5 )
+		).toEqual( [ '2', '0', '3', '1' ] );
 
 		const job = await screen.findByText(
 			'Order #1042: order received email'

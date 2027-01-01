@@ -26,13 +26,15 @@ wp orillacart jobs work --loop [--queue=search,mail] [--batch=100] [--sleep=3] [
   limit instead of being killed mid-job),
   or was asked to restart; the supervisor then starts a fresh one. Restarting every hour or so keeps memory in
   check.
-- On SIGTERM, SIGINT or SIGQUIT it finishes its batch and stops, where PHP has the `pcntl` extension. Without it,
-  the signal stops it at once: each job is settled as soon as it is done, so only the job it was on is taken
-  again by another worker, once its hold runs out, and counts an attempt.
-- A batch holds its jobs for as long as its handler says one of them needs (an email, a webhook delivery), and the
-  hold is extended for the jobs still to run as each one finishes: a slow batch is not taken over by another
-  worker while it goes on.
-- `wp orillacart jobs restart` asks every worker to finish its batch and stop. Run it after deploying a new
+- On SIGTERM, SIGINT or SIGQUIT it finishes the job it is on and stops, where PHP has the `pcntl` extension. Without it,
+  the signal stops it at once: only the job it was on is taken again by another worker, once its time runs out, and counts an
+  attempt.
+- A worker takes one job at a time, and has it for as long as its handler says one may need (an email, a webhook
+  delivery). The jobs after it stay in the queue, where any other worker takes them, so a slow job or a worker that
+  dies keeps no other job waiting. Only the search documents and the reports' figures are taken up to 50 at once,
+  as writing them together is what makes them fast. `--batch` is how many jobs a worker runs before it looks at
+  its limits and its heartbeat.
+- `wp orillacart jobs restart` asks every worker to finish the job it is on and stop. Run it after deploying a new
   version, so the workers start again on the new code.
 
 ## Memory
@@ -64,8 +66,9 @@ called, and the extensions register from a list kept beside the options, their r
 
 ## Failures
 
-A job that throws is tried again after a wait that grows with each attempt; its batch is run again job by job, so
-only the bad job waits. An email the mail server refused is tried again after 1, 4, 16 and 64 minutes. One the mail
+A job that throws is tried again after a wait that grows with each attempt. Those taken together with it (search
+documents, reports) are tried again too, each alone, so only the bad one goes on failing. One failure is kept of
+each work: a later one takes its place, and it goes once the work is done. An email the mail server refused is tried again after 1, 4, 16 and 64 minutes. One the mail
 server took, whose mark as sent then failed to save, is failed at once and not sent again: it may have arrived,
 and its error says to check with the customer before sending it by hand. An email written while the shop saves a
 change (a gift card's code with the payment that bought it, say) waits in the `mail` lane as a `mail.queued` job

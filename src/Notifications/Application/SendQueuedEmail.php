@@ -8,7 +8,6 @@ use OrillaCart\Extension\Background\Jobs;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
-use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Jobs\Application\TriesAsMail;
 use OrillaCart\Newsletter\Domain\SubscriberRepository;
@@ -16,8 +15,6 @@ use OrillaCart\Notifications\Application\Dto\Email;
 use OrillaCart\Notifications\Application\Dto\EmailAttachment;
 use OrillaCart\Notifications\Application\Dto\SubscriberMail;
 use OrillaCart\Notifications\Domain\QueuedMails;
-use OrillaCart\Notifications\Domain\SentEmail;
-use OrillaCart\Notifications\Domain\SentEmails;
 use OrillaCart\Shared\Persistence\Transactions;
 use Psr\Clock\ClockInterface;
 
@@ -25,8 +22,7 @@ use Psr\Clock\ClockInterface;
  * Sends an email that was sent while a transaction was open (OutboxMailer), once that transaction was kept: it
  * exists only if the data it is about does. It goes through the mail guard as any email does, so one to a test
  * order or a reserved address is still held. A mail the mail system refused is tried again after 1, 4, 16 and 64
- * minutes, then failed for the shop to look at. As with the order emails, a mail the mail system took is marked
- * sent, so a job run again never sends it twice.
+ * minutes, then failed for the shop to look at. As with the order emails, it goes once (MailedOnce).
  *
  * The email itself waits sealed in its own row (QueuedMail); the job names only that row, the kind of email and its
  * order (PLAN 1148): a job's payload is shown in the jobs screens and kept unsealed.
@@ -42,7 +38,7 @@ final readonly class SendQueuedEmail implements JobHandler, ShowsPayload
 
     public function __construct(
         private Mailer $mailer,
-        private SentEmails $sent,
+        private MailedOnce $once,
         private ClockInterface $clock,
         private Transactions $transactions,
         private QueuedMails $mails,
@@ -134,28 +130,22 @@ final readonly class SendQueuedEmail implements JobHandler, ShowsPayload
         return 300;
     }
 
-    public function handle(array $jobs, JobProgress $progress): array
-    {
-        foreach ($progress->oneByOne($jobs) as $job) {
-            $progress->done($job, $this->send($job));
-        }
-
-        return [];
-    }
-
-    private function send(QueuedJob $job): ?JobOutcome
+    public function handle(QueuedJob $job): JobOutcome
     {
         $row = \is_int($job->payload['mail'] ?? null) ? $job->payload['mail'] : null;
         if ($row === null) {
             return JobOutcome::fail('The job names no email.');
         }
+
+        return $this->once->send($job, fn(): ?JobOutcome => $this->send($row), fn() => $this->mails->forget($row));
+    }
+
+    /** Sends the email kept in the row; null once the mail system took it. */
+    private function send(int $row): ?JobOutcome
+    {
         $email = self::email($this->mails->find($row)?->email() ?? []);
         if ($email === null) {
             return JobOutcome::fail('The email is no longer kept: its recipient was erased, or it waited longer than a month.');
-        }
-        $mark = "queued:{$job->id}:{$job->version}";
-        if ($this->sent->wasSent($mark)) {
-            return null;
         }
         // A refusal by the transport leaves the condition in place for the next attempt.
         $only = $email->subscribers;
@@ -167,21 +157,10 @@ final readonly class SendQueuedEmail implements JobHandler, ShowsPayload
                 }
             });
 
-            return null;
-        }
-        if (!$this->mailer->send($email)) {
-            return JobOutcome::retry('The mail system refused the email.');
-        }
-        try {
-            $this->transactions->run(function () use ($mark, $row): void {
-                $this->sent->remember(new SentEmail($mark, $this->clock->now()));
-                $this->mails->forget($row);
-            });
-        } catch (\Throwable) {
-            return JobOutcome::fail('The email went to the mail system, but marking it sent failed, so it is not sent again: it may have arrived.');
+            return JobOutcome::done();
         }
 
-        return null;
+        return $this->mailer->send($email) ? null : JobOutcome::retry('The mail system refused the email.');
     }
 
     /**

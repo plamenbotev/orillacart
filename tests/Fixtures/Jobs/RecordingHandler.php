@@ -7,25 +7,19 @@ namespace OrillaCart\Tests\Fixtures\Jobs;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
-use OrillaCart\Jobs\Application\JobProgress;
 
 /**
- * A handler that records the batches it was given and does what the test tells it per key: throw, or return an
- * outcome.
+ * A handler that records the jobs it was given and does what the test tells it per key: throw, or return an outcome.
  */
 final class RecordingHandler implements JobHandler
 {
-    /** @var list<list<?string>> the keys of each batch */
-    public array $batches = [];
+    /** @var list<?string> the keys of the jobs, as they ran */
+    public array $ran = [];
     /** @var array<string, JobOutcome|\Throwable> by key */
     public array $outcomes = [];
     public int $lock = 300;
-    /** @var (\Closure(list<QueuedJob>): void)|null looks at the jobs while they run */
+    /** @var (\Closure(QueuedJob): void)|null looks at the job while it runs */
     public ?\Closure $during = null;
-    /** @var (\Closure(QueuedJob): void)|null runs before each job when the handler reports them one by one */
-    public ?\Closure $before = null;
-    /** Whether it reports each job as it is done, instead of returning the outcomes of the batch. */
-    public bool $reports = false;
 
     public static function type(): string
     {
@@ -52,29 +46,15 @@ final class RecordingHandler implements JobHandler
         return $this->lock;
     }
 
-    public function handle(array $jobs, JobProgress $progress): array
+    public function handle(QueuedJob $job): ?JobOutcome
     {
-        $this->batches[] = array_map(static fn(QueuedJob $job): ?string => $job->uniqueKey, $jobs);
+        $this->ran[] = $job->uniqueKey;
         if ($this->during !== null) {
-            ($this->during)($jobs);
+            ($this->during)($job);
         }
-        $outcomes = [];
-        foreach ($progress->oneByOne($jobs) as $job) {
-            if ($this->before !== null) {
-                ($this->before)($job);
-            }
-            $outcome = $this->outcomes[(string) $job->uniqueKey] ?? null;
-            if ($outcome instanceof \Throwable) {
-                throw $outcome;
-            }
-            if ($this->reports) {
-                $progress->done($job, $outcome);
-            } elseif ($outcome !== null) {
-                $outcomes[$job->id] = $outcome;
-            }
-        }
+        $outcome = $this->outcomes[(string) $job->uniqueKey] ?? null;
 
-        return $outcomes;
+        return $outcome instanceof \Throwable ? throw $outcome : $outcome;
     }
 
     public function describe(array $payload, ?string $uniqueKey): string

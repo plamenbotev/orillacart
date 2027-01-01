@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Unit\Notifications;
 
 use OrillaCart\Extension\Background\Jobs;
+use OrillaCart\Jobs\Application\Dto\StartedJob;
 use OrillaCart\Newsletter\Domain\SignUp;
 use OrillaCart\Newsletter\Domain\SignUpSource;
 use OrillaCart\Newsletter\Domain\Subscriber;
 use OrillaCart\Notifications\Application\Dto\Email;
 use OrillaCart\Notifications\Application\Dto\EmailAttachment;
 use OrillaCart\Notifications\Application\Dto\SubscriberMail;
+use OrillaCart\Notifications\Application\MailedOnce;
 use OrillaCart\Notifications\Application\OutboxMailer;
 use OrillaCart\Notifications\Application\SendQueuedEmail;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
@@ -51,7 +53,7 @@ final class OutboxMailerTest extends TestCase
 
     private function handler(Jobs $jobs): SendQueuedEmail
     {
-        return new SendQueuedEmail($this->mail, $this->sent, $this->jobs->clock, $this->transactions, $this->mails, $this->subscribers, $jobs);
+        return new SendQueuedEmail($this->mail, new MailedOnce($this->sent, $this->mail, $this->jobs->clock, $this->transactions, $this->jobs->logger), $this->jobs->clock, $this->transactions, $this->mails, $this->subscribers, $jobs);
     }
 
     public function testEachAttemptAsksAgainAndAWithdrawalEndsRetriesWithoutASentMark(): void
@@ -132,6 +134,20 @@ final class OutboxMailerTest extends TestCase
         $this->jobs->runAll();
 
         self::assertSame(1, $this->jobs->jobs->waiting(SendQueuedEmail::TYPE)->unfinished(), 'waits to be tried again');
+    }
+
+    /** PLAN 1564: the worker stopped after the mail went: its row was gone, and the job was reported as a mail never sent. */
+    public function testAJobRunAgainAfterItsMailWentIsDone(): void
+    {
+        $this->transactions->run(fn(): bool => $this->outbox->send(self::email()));
+        $job = $this->jobs->queue->claim([], 'dies', $this->jobs->clock->now(), static fn(string $type): StartedJob => new StartedJob($type, 300))[0];
+        self::assertTrue($this->handler(self::createStub(Jobs::class))->handle($job)->isDone());
+
+        $this->jobs->clock->sleep(301);
+        $this->jobs->runAll();
+
+        self::assertCount(1, $this->mail->emails);
+        self::assertSame(0, $this->jobs->jobs->unfinished(SendQueuedEmail::TYPE), 'neither waiting nor failed');
     }
 
     public function testTheTestsMailKeepsTheRuleItselfAndARolledBackEmailIsNeverSent(): void

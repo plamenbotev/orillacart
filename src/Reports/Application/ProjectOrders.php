@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace OrillaCart\Reports\Application;
 
+use OrillaCart\Jobs\Application\BatchHandler;
+use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
-use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\KeepsFailures;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Ordering\Application\Dto\OrderDiscountView;
@@ -31,10 +32,9 @@ use OrillaCart\Shared\Security\Signatures;
 /**
  * Keeps the reports' facts of orders that changed, a batch at a time, in one write: the reports read only these,
  * never the orders, so they stay quick however many orders the shop has. Placed, paid, edited, refunded or
- * deleted, an order is written again from scratch, so the facts never drift from it. Every job of the batch is
- * reported once the write is in.
+ * deleted, an order is written again from scratch, so the facts never drift from it.
  */
-final readonly class ProjectOrders implements KeepsFailures, ShowsPayload
+final readonly class ProjectOrders implements BatchHandler, KeepsFailures, ShowsPayload
 {
     public const string TYPE = 'reports.order';
     private const string GUEST_PURPOSE = 'report-guest';
@@ -74,7 +74,17 @@ final readonly class ProjectOrders implements KeepsFailures, ShowsPayload
         return 300;
     }
 
-    public function handle(array $jobs, JobProgress $progress): array
+    public function batchSize(): int
+    {
+        return 50;
+    }
+
+    public function handle(QueuedJob $job): ?JobOutcome
+    {
+        return $this->handleMany([$job])[$job->id] ?? null;
+    }
+
+    public function handleMany(array $jobs): array
     {
         $ids = array_values(array_unique(array_map(static fn(QueuedJob $job): int => (int) $job->uniqueKey, $jobs)));
         $facts = [];
@@ -90,10 +100,6 @@ final readonly class ProjectOrders implements KeepsFailures, ShowsPayload
             }
         }
         $this->store->replace($ids, $facts);
-        // The facts are written: every job of the batch is done now.
-        foreach ($jobs as $job) {
-            $progress->done($job);
-        }
 
         return [];
     }

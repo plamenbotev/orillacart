@@ -37,7 +37,7 @@ final class ErasuresTest extends TestCase
         $this->elsewhere = new ElsewhereAddOn();
         $this->here = new HoldingAddOn();
         $addOns = new AddOnErasures(new AddOnHolders(LoneRegistry::with($this->logger, [$this->elsewhere, new ElsewhereAddOn('acme_other'), $this->here]), $this->logger), $shop->accounts);
-        $data = new PersonalData($shop->orderCustomers, $shop->customers, $shop->customerNotes, $shop->newsletter, $shop->accounts, $shop->catalog, new PersonalDataErasers([$addOns, new ForgetErasedCustomers($this->jobs->queue->failed, $this->jobs)]), $shop->transactions);
+        $data = new PersonalData($shop->orderCustomers, $shop->customers, $shop->customerNotes, $shop->newsletter, $shop->accounts, $shop->catalog, new PersonalDataErasers([$addOns, new ForgetErasedCustomers($this->jobs->queue->failed, $this->jobs->queue, $this->jobs)]), $shop->transactions);
         $this->erasures = new Erasures($data, $addOns, $this->jobs->jobs, $this->jobs->clock);
         $this->jobs->with(new FinishErasure($this->erasures));
     }

@@ -8,14 +8,15 @@ use OrillaCart\Jobs\Application\Dto\JobCounts;
 use OrillaCart\Jobs\Application\Dto\NewJob;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\Dto\ScheduledJobView;
+use OrillaCart\Jobs\Application\Dto\StartedJob;
 use OrillaCart\Jobs\Application\Dto\WaitingJobs;
 
 /**
  * Where jobs wait. Pushing inside a database transaction makes the job part of it: a job about an order exists
- * only if the order does. Any number of workers claim at once, each different jobs, and counts an attempt as
- * it claims, so a worker that dies still used one. A worker slower than its lock may find a job taken over by
- * another: what it then says of that job (hold, complete, reschedule, retry, fail) changes nothing of it, as it is the
- * other's to settle.
+ * only if the order does. Any number of workers take jobs at once, each different ones, as they start them, and an
+ * attempt is counted then, so a worker that dies still used one. A worker slower than the time it had may find its job
+ * taken over by another: what it then says of that job (complete, next, reschedule, retry, fail) changes nothing of it
+ * and answers false, as it is the other's to settle.
  */
 interface JobQueue
 {
@@ -48,40 +49,52 @@ interface JobQueue
     public function forgetWith(string $type, array $having): int;
 
     /**
-     * Takes due jobs of the lanes (all lanes when none are named), oldest due first, for a while.
+     * Removes the jobs of the type whose payload is one of those, running ones too: one that runs now is not tried
+     * again, nor kept as failed.
      *
-     * @param list<string> $queues
+     * @param \Closure(array<string, mixed>): bool $which given a job's payload
      *
-     * @return list<QueuedJob>
+     * @return int how many
      */
-    public function claim(array $queues, int $limit, string $worker, \DateTimeImmutable $now, \DateTimeImmutable $lockedUntil): array;
+    public function forgetWhere(string $type, \Closure $which): int;
 
     /**
-     * The worker keeps the jobs it claimed until then, as their handler needs that long; those it still has, without
-     * the ones another worker took over or that were taken back.
+     * Takes the job due longest in the lanes (in all when none are named) for a worker that starts it now, and with
+     * it, when its type runs many at once, as many more of the type as run together. Those are jobs never tried: one
+     * tried before is taken alone.
      *
-     * @param list<QueuedJob> $jobs
+     * @param list<string>                   $queues
+     * @param \Closure(string): StartedJob   $terms  how long jobs of a type are had for, and how many start together
      *
-     * @return list<QueuedJob>
+     * @return list<QueuedJob> of one type
      */
-    public function hold(array $jobs, \DateTimeImmutable $until): array;
+    public function claim(array $queues, string $worker, \DateTimeImmutable $now, \Closure $terms): array;
 
     /**
-     * The jobs are done: they leave the queue, unless pushed again while they ran, which leaves them to run again.
-     * Earlier failures of the same work (type and unique key) go too: what they left undone is done.
-     *
-     * @param list<QueuedJob> $jobs
+     * The job is done: it leaves the queue, unless pushed again while it ran, which leaves it to run again. An earlier
+     * failure of the same work (type and unique key) goes too: what it left undone is done.
      */
-    public function complete(array $jobs): void;
+    public function complete(QueuedJob $job): bool;
+
+    /**
+     * The job goes on with its next step, due now with fresh attempts; one pushed again while it ran keeps what was
+     * pushed.
+     *
+     * @param array<string, mixed> $payload the step's
+     */
+    public function next(QueuedJob $job, array $payload, \DateTimeImmutable $now): bool;
 
     /** The job is done for now and is due again at $at, as a search document when a sale starts. */
-    public function reschedule(QueuedJob $job, \DateTimeImmutable $at): void;
+    public function reschedule(QueuedJob $job, \DateTimeImmutable $at): bool;
 
     /** The attempt failed; the job is tried again at $at. */
-    public function retry(QueuedJob $job, string $error, \DateTimeImmutable $at): void;
+    public function retry(QueuedJob $job, string $error, \DateTimeImmutable $at): bool;
 
-    /** The job is given up: it moves to the failed jobs, for the shop to retry or delete. */
-    public function fail(QueuedJob $job, string $error, \DateTimeImmutable $at): void;
+    /**
+     * The job is given up: it moves to the failed jobs, for the shop to retry or delete, in the place of an earlier
+     * failure of the same work.
+     */
+    public function fail(QueuedJob $job, string $error, \DateTimeImmutable $at): bool;
 
     /**
      * Adds a run's counts to the hour's history, one statement per type.

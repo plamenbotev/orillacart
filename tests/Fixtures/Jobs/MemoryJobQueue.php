@@ -27,8 +27,6 @@ final class MemoryJobQueue implements JobQueue
     public MemoryFailedJobs $failed;
     /** @var array<string, array<string, array{done: int, retried: int, failed: int, ms: int}>> by hour, then type */
     public array $stats = [];
-    /** @var list<array{list<?string>, \DateTimeImmutable}> each hold: the keys held and until when */
-    public array $held = [];
     private int $nextId = 1;
     private int $claims = 0;
 
@@ -74,11 +72,10 @@ final class MemoryJobQueue implements JobQueue
 
     public function forgetWith(string $type, array $having): int
     {
-        return $this->forgetWhich($type, static fn(array $payload): bool => array_replace_recursive($payload, $having) === $payload);
+        return $this->forgetWhere($type, static fn(array $payload): bool => array_replace_recursive($payload, $having) === $payload);
     }
 
-    /** @param \Closure(array<string, mixed>): bool $which */
-    private function forgetWhich(string $type, \Closure $which): int
+    public function forgetWhere(string $type, \Closure $which): int
     {
         $forgotten = 0;
         foreach ($this->jobs as $id => $job) {
@@ -91,73 +88,88 @@ final class MemoryJobQueue implements JobQueue
         return $forgotten;
     }
 
-    public function claim(array $queues, int $limit, string $worker, \DateTimeImmutable $now, \DateTimeImmutable $lockedUntil): array
+    public function claim(array $queues, string $worker, \DateTimeImmutable $now, \Closure $terms): array
     {
         $due = array_filter($this->jobs, static fn(array $job): bool => ($queues === [] || \in_array($job['queue'], $queues, true)) && $job['at'] <= $now && ($job['lockedUntil'] === null || $job['lockedUntil'] <= $now));
-        uasort($due, static fn(array $a, array $b): int => $a['at'] <=> $b['at']);
+        uksort($due, static fn(int $a, int $b): int => [$due[$a]['at'], $a] <=> [$due[$b]['at'], $b]);
+        $first = array_key_first($due);
+        if ($first === null) {
+            return [];
+        }
+        $started = $terms($due[$first]['type']);
+        // Only jobs never tried start together.
+        $together = $due[$first]['attempts'] > 0
+            ? [$first => $due[$first]]
+            : array_filter($due, static fn(array $job): bool => $job['attempts'] === 0 && $job['type'] === $due[$first]['type'] && $job['queue'] === $due[$first]['queue']);
         $claimed = [];
         $claim = $worker . ' ' . ++$this->claims;
-        foreach (\array_slice($due, 0, $limit, true) as $id => $job) {
-            $this->set($id, ['lockedUntil' => $lockedUntil, 'attempts' => $job['attempts'] + 1, 'claim' => $claim, 'claimedVersion' => $job['version']]);
+        foreach (\array_slice($together, 0, $started->most, true) as $id => $job) {
+            $this->set($id, ['lockedUntil' => $now->modify("+{$started->seconds} seconds"), 'attempts' => $job['attempts'] + 1, 'claim' => $claim, 'claimedVersion' => $job['version']]);
             $claimed[] = new QueuedJob((string) $id, $job['queue'], $job['type'], $job['key'], $job['payload'], $job['version'], $job['attempts'] + 1, $claim);
         }
 
         return $claimed;
     }
 
-    public function hold(array $jobs, \DateTimeImmutable $until): array
+    public function complete(QueuedJob $job): bool
     {
-        $this->held[] = [array_map(static fn(QueuedJob $job): ?string => $job->uniqueKey, $jobs), $until];
-        $held = array_values(array_filter($jobs, $this->claimed(...)));
-        foreach ($held as $job) {
-            $this->set((int) $job->id, ['lockedUntil' => $until]);
+        if (!$this->claimed($job)) {
+            return false;
         }
-
-        return $held;
-    }
-
-    public function complete(array $jobs): void
-    {
-        foreach ($jobs as $job) {
-            if ($this->current($job)) {
-                unset($this->jobs[(int) $job->id]);
-            } else {
-                $this->release($job);
-            }
-            if ($job->uniqueKey !== null) {
-                $this->failed->jobs = array_filter($this->failed->jobs, static fn(FailedJobView $failed): bool => $failed->type !== $job->type || $failed->uniqueKey !== $job->uniqueKey);
-            }
-        }
-    }
-
-    public function reschedule(QueuedJob $job, \DateTimeImmutable $at): void
-    {
         if ($this->current($job)) {
-            $this->set((int) $job->id, ['at' => $at, 'attempts' => 0, 'lockedUntil' => null, 'claim' => null, 'error' => null]);
+            unset($this->jobs[(int) $job->id]);
         } else {
             $this->release($job);
         }
+        $this->failed->done($job->type, $job->uniqueKey);
+
+        return true;
     }
 
-    public function retry(QueuedJob $job, string $error, \DateTimeImmutable $at): void
+    public function next(QueuedJob $job, array $payload, \DateTimeImmutable $now): bool
     {
-        if ($this->current($job)) {
-            $this->set((int) $job->id, ['at' => $at, 'lockedUntil' => null, 'claim' => null, 'error' => $error]);
-        } elseif ($this->claimed($job)) {
+        return $this->settle($job, ['payload' => $payload, 'at' => $now, 'attempts' => 0, 'error' => null]);
+    }
+
+    public function reschedule(QueuedJob $job, \DateTimeImmutable $at): bool
+    {
+        return $this->settle($job, ['at' => $at, 'attempts' => 0, 'error' => null]);
+    }
+
+    public function retry(QueuedJob $job, string $error, \DateTimeImmutable $at): bool
+    {
+        if ($this->claimed($job) && !$this->current($job)) {
             // Pushed again while it ran: its attempts still count.
             $this->set((int) $job->id, ['at' => min($this->jobs[(int) $job->id]['at'], $at), 'lockedUntil' => null, 'claim' => null]);
+
+            return true;
         }
+
+        return $this->settle($job, ['at' => $at, 'error' => $error]);
     }
 
-    public function fail(QueuedJob $job, string $error, \DateTimeImmutable $at): void
+    public function fail(QueuedJob $job, string $error, \DateTimeImmutable $at): bool
     {
         if (!$this->current($job)) {
-            $this->release($job);
-
-            return;
+            return $this->release($job);
         }
         unset($this->jobs[(int) $job->id]);
         $this->failed->add(new FailedJobView('', $job->queue, $job->type, $job->uniqueKey, $job->payload, $error, $job->attempts, $at->format(\DATE_ATOM)));
+
+        return true;
+    }
+
+    /** A failed job back in the queue: into the one of its key that is there, which keeps its payload. */
+    public function putBack(FailedJobView $failed, \DateTimeImmutable $now): void
+    {
+        $id = $failed->uniqueKey === null ? null : $this->find($failed->type, $failed->uniqueKey);
+        if ($id === null) {
+            $this->push([new NewJob($failed->queue, $failed->type, $failed->payload, $failed->uniqueKey, $now)], $now);
+
+            return;
+        }
+        $job = $this->jobs[$id];
+        $this->set($id, ['version' => $job['version'] + 1, 'at' => min($job['at'], $now), 'attempts' => $job['lockedUntil'] > $now ? $job['attempts'] : 0, 'error' => null]);
     }
 
     public function record(array $byType, \DateTimeImmutable $hour): void
@@ -266,11 +278,26 @@ final class MemoryJobQueue implements JobQueue
         return ($this->jobs[(int) $job->id]['claim'] ?? null) === $job->claim;
     }
 
-    private function release(QueuedJob $job): void
+    /** Ends the run of a job pushed again while it ran: what was pushed has attempts of its own. */
+    private function release(QueuedJob $job): bool
     {
-        if ($this->claimed($job)) {
-            $this->set((int) $job->id, ['lockedUntil' => null, 'claim' => null, 'attempts' => 0]);
+        if (!$this->claimed($job)) {
+            return false;
         }
+        $this->set((int) $job->id, ['lockedUntil' => null, 'claim' => null, 'attempts' => 0]);
+
+        return true;
+    }
+
+    /** @param array{attempts?: int, at?: \DateTimeImmutable, payload?: array<string, mixed>, error?: ?string} $changes */
+    private function settle(QueuedJob $job, array $changes): bool
+    {
+        if (!$this->current($job)) {
+            return $this->release($job);
+        }
+        $this->set((int) $job->id, $changes + ['lockedUntil' => null, 'claim' => null]);
+
+        return true;
     }
 
     /**
@@ -281,20 +308,19 @@ final class MemoryJobQueue implements JobQueue
         $counts = [];
         foreach ($this->jobs as $job) {
             $name = $by === 'queue' ? $job['queue'] : $job['type'];
-            $count = $counts[$name] ?? ['due' => 0, 'running' => 0, 'later' => 0, 'retrying' => 0, 'next' => null];
+            $count = $counts[$name] ?? ['due' => 0, 'running' => 0, 'later' => 0, 'retrying' => 0, 'next' => null, 'oldest' => null];
             if ($job['lockedUntil'] !== null && $job['lockedUntil'] > $now) {
                 ++$count['running'];
             } elseif ($job['at'] <= $now) {
                 ++$count['due'];
-            } elseif ($job['error'] !== null) {
-                ++$count['retrying'];
+                $count['oldest'] = min($count['oldest'] ?? $job['at'], $job['at']);
             } else {
-                ++$count['later'];
-                $count['next'] = $count['next'] === null ? $job['at'] : min($count['next'], $job['at']);
+                ++$count[$job['error'] !== null ? 'retrying' : 'later'];
+                $count['next'] = min($count['next'] ?? $job['at'], $job['at']);
             }
             $counts[$name] = $count;
         }
 
-        return array_map(static fn(array $count): WaitingJobs => new WaitingJobs($count['due'], $count['running'], $count['later'], $count['next']?->format(\DATE_ATOM), retrying: $count['retrying']), $counts);
+        return array_map(static fn(array $count): WaitingJobs => new WaitingJobs($count['due'], $count['running'], $count['later'], $count['next']?->format(\DATE_ATOM), $count['oldest']?->format(\DATE_ATOM), retrying: $count['retrying']), $counts);
     }
 }

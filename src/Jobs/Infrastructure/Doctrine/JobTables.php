@@ -16,6 +16,12 @@ use OrillaCart\Jobs\Domain\JobWorker;
  */
 final readonly class JobTables
 {
+    /**
+     * The version a job starts at, in SQL: a random one, as its id is that of the same work done before, and what was
+     * marked done of that (QueuedJob::pushed()) is not this. Whole in PHP and in a double, counted up from.
+     */
+    public const string NEW_VERSION = 'FLOOR(1 + RAND() * 9000000000000000)';
+
     public function __construct(private EntityManagerInterface $entityManager) {}
 
     public function connection(): Connection

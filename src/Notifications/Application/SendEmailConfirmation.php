@@ -10,7 +10,6 @@ use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\NamesPeople;
-use OrillaCart\Jobs\Application\RunsOneByOne;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Jobs\Application\TriesAsMail;
 use OrillaCart\Notifications\Application\Dto\Email;
@@ -21,13 +20,12 @@ use OrillaCart\Notifications\Application\Dto\Email;
  */
 final readonly class SendEmailConfirmation implements JobHandler, NamesPeople, ShowsPayload
 {
-    use RunsOneByOne;
     use TriesAsMail;
 
     public function __construct(
         private EmailConfirmationLinks $links,
         private EmailWriter $writer,
-        private Mailer $mailer,
+        private MailedOnce $once,
     ) {}
 
     public static function type(): string
@@ -40,7 +38,7 @@ final readonly class SendEmailConfirmation implements JobHandler, NamesPeople, S
         return [$payload['email'] ?? null];
     }
 
-    private function one(QueuedJob $job): ?JobOutcome
+    public function handle(QueuedJob $job): JobOutcome
     {
         $email = $job->payload['email'] ?? null;
         $token = $job->payload['token'] ?? null;
@@ -49,7 +47,8 @@ final readonly class SendEmailConfirmation implements JobHandler, NamesPeople, S
             return JobOutcome::fail('The job names no email or link.');
         }
         $write = fn(): Email => $this->writer->write('email-confirmation', $email, \is_string($locale) ? $locale : null, fn(): array => ['link' => $this->links->url($token), 'hours' => EmailConfirmations::VALID_HOURS]);
-        return LetterOutcome::of($write, $this->mailer, 'The link to confirm the email was not sent: the mail system refused it.');
+
+        return $this->once->letter($job, $write, 'The link to confirm the email was not sent: the mail system refused it.');
     }
 
     public function shownPayload(array $payload): array

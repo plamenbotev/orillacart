@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Jobs\Application\Dto\NewJob;
+use OrillaCart\Jobs\Application\Dto\StartedJob;
 use OrillaCart\Jobs\Infrastructure\Doctrine\DbalJobQueue;
 use OrillaCart\Jobs\Infrastructure\Doctrine\JobTables;
 use OrillaCart\Platform\Doctrine\AfterCommit;
@@ -70,8 +71,8 @@ final class JobQueueTest extends RestTestCase
         // In a lane no handler serves, so WP-Cron's runner, which may be at work in the site meanwhile, leaves them.
         foreach (['41', '42'] as $order) {
             $this->queue->push([new NewJob('test', 'mail.order', ['order' => (int) $order, 'kind' => 'order_received'], "{$order}:order_received", $now)], $now);
-            $job = $this->queue->claim(['test'], 1, 'one', $now, $now->modify('+5 minutes'))[0];
-            $this->queue->fail($job, 'The mail system refused it.', $now);
+            $job = $this->queue->claim(['test'], 'one', $now, static fn(string $type): StartedJob => new StartedJob($type, 300))[0];
+            $this->queue->fail($job, 'The mail system refused it.', $now->modify($order === '41' ? '-1 minute' : 'now'));
         }
         $this->actAs('administrator');
 

@@ -38,6 +38,8 @@ final class PortContractsTest extends TestCase
         'OrillaCart\\Extension\\Shipping\\TracksShipments',
         'OrillaCart\\Extension\\TestsSettings',
         'OrillaCart\\Jobs\\Application\\JobHandler',
+        'OrillaCart\\Jobs\\Application\\BatchHandler',
+        'OrillaCart\\Jobs\\Application\\HearsWhenSettled',
         'OrillaCart\\Jobs\\Application\\JobHandlers',
     ];
 

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace OrillaCart\Search\Application;
 
+use OrillaCart\Jobs\Application\BatchHandler;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
-use OrillaCart\Jobs\Application\JobHandler;
-use OrillaCart\Jobs\Application\JobProgress;
+use OrillaCart\Jobs\Application\HearsWhenSettled;
 use OrillaCart\Jobs\Application\Jobs;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Search\Application\Dto\SearchDocument;
@@ -16,10 +16,9 @@ use OrillaCart\Search\Domain\SearchEngine;
 
 /**
  * Builds the search documents of products that changed, a batch at a time: the catalog's offers and the site's
- * content read in a few queries, and one write for all of them, after which every job of the batch is reported. A
- * product with a sale ahead is built again when the sale starts or ends.
+ * content read in a few queries, and one write for all of them. A product with a sale ahead is built again when the sale starts or ends.
  */
-final readonly class IndexProducts implements JobHandler, ShowsPayload
+final readonly class IndexProducts implements BatchHandler, HearsWhenSettled, ShowsPayload
 {
     public const string TYPE = 'search.index';
 
@@ -57,26 +56,42 @@ final readonly class IndexProducts implements JobHandler, ShowsPayload
         return 300;
     }
 
-    public function handle(array $jobs, JobProgress $progress): array
+    public function batchSize(): int
+    {
+        return 50;
+    }
+
+    public function handle(QueuedJob $job): ?JobOutcome
+    {
+        return $this->handleMany([$job])[$job->id] ?? null;
+    }
+
+    public function handleMany(array $jobs): array
     {
         $productIds = array_map(static fn(QueuedJob $job): int => (int) $job->uniqueKey, $jobs);
         $documents = $this->builder->buildMany($productIds);
         $this->put(array_values(array_filter($documents)));
         $this->index->remove(array_map(intval(...), array_keys(array_filter($documents, static fn(?SearchDocument $document): bool => $document === null))));
-
-        // The index has them all: each job is settled now, before anything else that could go wrong.
+        $outcomes = [];
         foreach ($jobs as $job) {
             $at = $documents[(int) $job->uniqueKey]?->priceChangesAt;
-            $progress->done($job, $at === null ? null : JobOutcome::reschedule($at));
-        }
-        // This batch was the last of the index: nothing else due, running with another worker, waiting to be tried
-        // again, or failed (F17: a batch waiting to be tried again was not counted, and the index was taken as
-        // built without its products).
-        if ($this->jobs->unfinished(self::TYPE) === 0) {
-            $this->markBuilt();
+            if ($at !== null) {
+                $outcomes[$job->id] = JobOutcome::reschedule($at);
+            }
         }
 
-        return [];
+        return $outcomes;
+    }
+
+    /**
+     * The index is built once nothing is left of it: nothing due, running with another worker, waiting to be tried
+     * again, or failed (F17).
+     */
+    public function settled(): void
+    {
+        if ($this->isBuilding() && $this->jobs->unfinished(self::TYPE) === 0) {
+            $this->markBuilt();
+        }
     }
 
     /**
@@ -119,9 +134,16 @@ final readonly class IndexProducts implements JobHandler, ShowsPayload
      */
     public function markBuilt(): void
     {
-        $settings = $this->engine->load();
-        if ($settings->engine === SearchEngine::OpenSearch && !$settings->ready) {
-            $this->engine->save($settings->built());
+        if ($this->isBuilding()) {
+            $this->engine->save($this->engine->load()->built());
         }
+    }
+
+    /** Whether the shop switched to OpenSearch and waits for its index. */
+    private function isBuilding(): bool
+    {
+        $settings = $this->engine->load();
+
+        return $settings->engine === SearchEngine::OpenSearch && !$settings->ready;
     }
 }

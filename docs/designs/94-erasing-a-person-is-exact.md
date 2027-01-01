@@ -56,7 +56,8 @@ recordings and what `cache.set` keeps are in the extensions' own words: whom the
 short while and for convenience, so any erasure empties them all. That a run took place, and how it ended, stays.
 
 **Jobs say whom they are about.** The shop's own job types that carry an email say where in the payload it is
-(`NamesPeople`), and a failed one is found by that. An add-on takes its own back: `Jobs::forget()` and `forgetWith()`, in a
+(`NamesPeople`), and those waiting and failed are found by that and go (PLAN 1563). What must be done all the same, such
+as a withdrawal the person declared or the erasure itself, says that it stays until it is done (`KeptAtErasure`). An add-on takes its own back: `Jobs::forget()` and `forgetWith()`, in a
 script `jobs.forget(name, { email: event.person })`, waiting and failed ones alike.
 
 ## The shop's own logs hold nothing to search

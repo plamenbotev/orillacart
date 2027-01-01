@@ -8,11 +8,12 @@ use OrillaCart\Extension\Background\Jobs;
 use OrillaCart\Jobs\Application\Dto\FailedJobQuery;
 use OrillaCart\Jobs\Application\Dto\FailedJobView;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
+use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
 use OrillaCart\Jobs\Application\JobOverview;
-use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Notifications\Application\Dto\Email;
 use OrillaCart\Notifications\Application\Dto\EmailAttachment;
+use OrillaCart\Notifications\Application\MailedOnce;
 use OrillaCart\Notifications\Application\OutboxMailer;
 use OrillaCart\Notifications\Application\SendQueuedEmail;
 use OrillaCart\Notifications\Infrastructure\Privacy\ForgetQueuedEmails;
@@ -50,7 +51,7 @@ final class QueuedMailShownTest extends TestCase
         $sent = new InMemorySentEmails();
         // Every store with the shop's transactions, so a write outside one is refused (PLAN 1190).
         $this->mail->transactions = $this->jobs->transactions = $this->mails->transactions = $sent->transactions = $this->transactions;
-        $this->jobs->with(new SendQueuedEmail($this->mail, $sent, $this->jobs->clock, $this->transactions, $this->mails, new InMemorySubscribers(), self::createStub(Jobs::class)), self::privateJob());
+        $this->jobs->with(new SendQueuedEmail($this->mail, $this->mailedOnce($sent), $this->jobs->clock, $this->transactions, $this->mails, new InMemorySubscribers(), self::createStub(Jobs::class)), self::privateJob());
     }
 
     public function testTheQueuedJobNamesOnlyTheMailItsRowKeeps(): void
@@ -73,7 +74,7 @@ final class QueuedMailShownTest extends TestCase
     public function testAPersonErasedIsNotWrittenToAfterwards(): void
     {
         $signatures = new Signatures('site-key');
-        $queued = new SendQueuedEmail($this->mail, new InMemorySentEmails(), $this->jobs->clock, $this->transactions, $this->mails, new InMemorySubscribers(), self::createStub(Jobs::class));
+        $queued = new SendQueuedEmail($this->mail, $this->mailedOnce(new InMemorySentEmails()), $this->jobs->clock, $this->transactions, $this->mails, new InMemorySubscribers(), self::createStub(Jobs::class));
         $outbox = new OutboxMailer($this->mail, $this->transactions, $this->jobs->jobs, $this->mails, $this->jobs->clock, new InMemorySubscribers(), $signatures);
         $this->transactions->run(static fn(): bool => $outbox->send(self::email()));
         $this->transactions->run(static fn(): bool => $outbox->send(new Email('grace@example.com', 'Hello', '<p>Hi</p>', 'Hi', 'Shop', 'shop@example.com')));
@@ -113,6 +114,11 @@ final class QueuedMailShownTest extends TestCase
         $this->jobs->queue->failed->add(new FailedJobView('', 'mail', $type, $key, $payload, 'The mail system refused the email.', 5, '2030-01-01T12:00:00+00:00'));
     }
 
+    private function mailedOnce(InMemorySentEmails $sent): MailedOnce
+    {
+        return new MailedOnce($sent, $this->mail, $this->jobs->clock, $this->transactions, $this->jobs->logger);
+    }
+
     private static function email(): Email
     {
         return new Email('ada@example.com', 'Your order #1001', '<p>Ada Lovelace, 12 Analytical Way. Gift card code ' . self::SECRET . '</p>', 'Ada', 'Shop', 'shop@example.com', null, 'gift_card', 1001, [new EmailAttachment('invoice-1001.pdf', '%PDF invoice')]);
@@ -146,9 +152,9 @@ final class QueuedMailShownTest extends TestCase
                 return 60;
             }
 
-            public function handle(array $jobs, JobProgress $progress): array
+            public function handle(QueuedJob $job): JobOutcome
             {
-                return array_fill_keys(array_map(static fn($job): string => $job->id, $jobs), JobOutcome::done());
+                return JobOutcome::done();
             }
 
             public function describe(array $payload, ?string $uniqueKey): string

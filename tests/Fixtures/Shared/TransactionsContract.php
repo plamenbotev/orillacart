@@ -164,6 +164,47 @@ abstract class TransactionsContract extends TestCase
         self::assertSame([self::PREFIX . 'counted'], $this->names(), 'what it wrote is kept, the work it waited for is not');
     }
 
+    /** PLAN 1559: rows many requests write are written in one go, at the end, without what a failed savepoint gathered. */
+    public function testWhatIsGatheredIsWrittenOnceJustBeforeTheWorkIsKept(): void
+    {
+        $transactions = $this->shopTransactions();
+        $classes = $this->classes();
+        $written = new \ArrayObject();
+        $write = static function (array $all) use ($transactions, $classes, $written): void {
+            $written->append([$all, $transactions->isOpen()]);
+            $classes->save(new ShippingClass(self::PREFIX . 'gathered'));
+        };
+
+        $transactions->run(static function () use ($transactions, $write, $written): void {
+            $transactions->last('test', 'first', $write);
+            try {
+                $transactions->run(static function () use ($transactions, $write): never {
+                    $transactions->last('test', 'undone', $write);
+
+                    throw new \RuntimeException('refused');
+                });
+            } catch (\RuntimeException) {
+            }
+            $transactions->run(static fn() => $transactions->last('test', 'second', $write));
+            self::assertSame(['first', 'second'], $transactions->gathered('test'));
+            self::assertCount(0, $written, 'not before the outermost ends');
+        });
+        $this->forget();
+        self::assertSame([[['first', 'second'], true]], $written->getArrayCopy());
+        self::assertSame([self::PREFIX . 'gathered'], $this->names(), 'kept with the work');
+
+        try {
+            $transactions->run(static function () use ($transactions, $write): never {
+                $transactions->last('test', 'dropped', $write);
+
+                throw new \RuntimeException('refused');
+            });
+        } catch (\RuntimeException) {
+        }
+        $transactions->run(static fn(): array => $transactions->gathered('test'));
+        self::assertCount(1, $written, 'work that fails writes nothing, then or later');
+    }
+
     public function testAFailureOfWhatWaitedNeitherHidesTheWorksFailureNorStopsTheRest(): void
     {
         $transactions = $this->shopTransactions();

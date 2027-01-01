@@ -10,14 +10,13 @@ use OrillaCart\Invoicing\Domain\InvoiceNotFound;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
-use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\Jobs;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 
 /**
  * Hands each invoice and credit note, once issued, to the add-ons that send e-invoices on (a Peppol access point,
- * a country's platform), one job for each, in the background, and reports each as it is handed on. A sender that
+ * a country's platform), one job for each, in the background. A sender that
  * fails is tried again later, then the job is failed for the shop to look at.
  */
 final readonly class SendEInvoices implements JobHandler, ShowsPayload
@@ -69,16 +68,6 @@ final readonly class SendEInvoices implements JobHandler, ShowsPayload
         return 120;
     }
 
-    public function handle(array $jobs, JobProgress $progress): array
-    {
-        // Each document is settled as its sender took it, so a worker killed mid-batch hands none on twice.
-        foreach ($progress->oneByOne($jobs) as $job) {
-            $progress->done($job, $this->run($job));
-        }
-
-        return [];
-    }
-
     public function shownPayload(array $payload): array
     {
         return array_intersect_key($payload, ['number' => true, 'sender' => true]);
@@ -97,7 +86,7 @@ final readonly class SendEInvoices implements JobHandler, ShowsPayload
         return \sprintf('%s sent on by %s', \is_string($number) ? $number : '?', \is_string($sender) ? $sender : '?');
     }
 
-    private function run(QueuedJob $job): JobOutcome
+    public function handle(QueuedJob $job): JobOutcome
     {
         $number = $job->payload['number'] ?? null;
         $id = $job->payload['sender'] ?? null;

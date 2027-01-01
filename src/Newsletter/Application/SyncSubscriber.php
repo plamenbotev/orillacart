@@ -10,17 +10,17 @@ use OrillaCart\Extension\ProviderUnavailable;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
-use OrillaCart\Jobs\Application\JobProgress;
-use OrillaCart\Jobs\Application\NamesPeople;
+use OrillaCart\Jobs\Application\KeptAtErasure;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use Psr\Log\LoggerInterface;
 
 /**
- * Tells a mailing list how an email stands at the shop now: subscribed, or not (unsubscribed, or erased). A list
- * that cannot be reached is asked again later; a list the shop no longer sends to is left alone. Each job is
- * reported as its list is told.
+ * Tells a mailing list how an email stands at the shop now: subscribed, or not (unsubscribed, or erased). A list and
+ * an email have one job (keyOf()), so what the list hears last is how it stands: an erasure that comes late does not
+ * take off someone who signed up again. A list that cannot be reached is asked again later; one the shop no longer
+ * sends to is left alone, except to erase.
  */
-final readonly class SyncSubscriber implements JobHandler, NamesPeople, ShowsPayload
+final readonly class SyncSubscriber implements JobHandler, KeptAtErasure, ShowsPayload
 {
     public const string TYPE = 'newsletter.sync';
 
@@ -28,6 +28,11 @@ final readonly class SyncSubscriber implements JobHandler, NamesPeople, ShowsPay
         private Newsletter $newsletter,
         private LoggerInterface $logger,
     ) {}
+
+    public static function keyOf(string $list, string $email): string
+    {
+        return "{$list}:{$email}";
+    }
 
     public static function type(): string
     {
@@ -60,18 +65,7 @@ final readonly class SyncSubscriber implements JobHandler, NamesPeople, ShowsPay
         return 60;
     }
 
-    public function handle(array $jobs, JobProgress $progress): array
-    {
-        // Each email is settled as its list is told, so a worker killed mid-batch tells one list again, not all.
-        foreach ($progress->oneByOne($jobs) as $job) {
-            $progress->done($job, $this->tell($job));
-        }
-
-        return [];
-    }
-
-    /** Tells one job's list how its email stands. */
-    private function tell(QueuedJob $job): JobOutcome
+    public function handle(QueuedJob $job): JobOutcome
     {
         $email = $job->payload['email'] ?? null;
         $forget = ($job->payload['forget'] ?? false) === true;
@@ -79,9 +73,10 @@ final readonly class SyncSubscriber implements JobHandler, NamesPeople, ShowsPay
         if (!\is_string($email) || $list === null) {
             return JobOutcome::done();
         }
-        $subscriber = $forget ? null : $this->newsletter->standing($email);
+        // To a list the shop left, only an erasure goes, whoever signed up since: the list has them from before.
+        $subscriber = $forget && $this->newsletter->list($list->id()) === null ? null : $this->newsletter->standing($email);
         try {
-            if ($forget && $list instanceof ForgetsSubscribers) {
+            if ($subscriber === null && $forget && $list instanceof ForgetsSubscribers) {
                 $list->forget($email);
             } elseif ($subscriber === null) {
                 $list->unsubscribe($email);

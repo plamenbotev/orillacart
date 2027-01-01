@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Notifications\Infrastructure\WordPress;
 
-use OrillaCart\Notifications\Application\SendOrderEmails;
+use OrillaCart\Notifications\Application\MailedOnce;
 use OrillaCart\Notifications\Application\SendQueuedEmail;
 use OrillaCart\Shared\WordPress\ScheduledTask;
 
@@ -14,7 +14,7 @@ use OrillaCart\Shared\WordPress\ScheduledTask;
 final readonly class ForgetSentEmails implements ScheduledTask
 {
     public function __construct(
-        private SendOrderEmails $emails,
+        private MailedOnce $mailed,
         private SendQueuedEmail $queued,
     ) {}
 
@@ -30,7 +30,7 @@ final readonly class ForgetSentEmails implements ScheduledTask
 
     public function run(): void
     {
-        $this->emails->forgetSent();
+        $this->mailed->forgetSent();
         $this->queued->forgetLeft();
     }
 }

@@ -7,13 +7,12 @@ namespace OrillaCart\Notifications\Application;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
-use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Jobs\Application\TriesAsMail;
 
 /**
  * Reminds a customer of the cart they left at checkout, in the mail lane. A mail the mail system refused is tried
- * again after a while; one sent is not sent again. Each reminder is reported as it is sent.
+ * again after a while; one sent is not sent again.
  */
 final readonly class SendCartReminder implements JobHandler, ShowsPayload
 {
@@ -28,32 +27,18 @@ final readonly class SendCartReminder implements JobHandler, ShowsPayload
         return self::TYPE;
     }
 
-    public function handle(array $jobs, JobProgress $progress): array
-    {
-        // Each reminder is settled as it is sent, so a worker killed mid-batch leaves one to do again.
-        foreach ($progress->oneByOne($jobs) as $job) {
-            $progress->done($job, $this->remind($job));
-        }
-
-        return [];
-    }
-
-    /** One job's reminder. */
-    private function remind(QueuedJob $job): JobOutcome
+    public function handle(QueuedJob $job): ?JobOutcome
     {
         $id = $job->payload['abandoned'] ?? null;
         if (!\is_int($id)) {
             return JobOutcome::fail('The job names no abandoned cart.');
         }
-        try {
-            $this->reminders->send($id);
-        } catch (EmailNotWritten $e) {
-            return JobOutcome::fail($e->getMessage());
-        } catch (EmailNotSent $e) {
-            return JobOutcome::retry($e->getMessage());
-        }
 
-        return JobOutcome::done();
+        return MailOutcome::of(function () use ($id): null {
+            $this->reminders->send($id);
+
+            return null;
+        });
     }
 
     /** The abandoned cart's id. */

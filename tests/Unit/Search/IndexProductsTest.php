@@ -7,8 +7,8 @@ namespace OrillaCart\Tests\Unit\Search;
 use OrillaCart\Catalog\Application\Dto\SaveProduct;
 use OrillaCart\Catalog\Application\ProductLookup;
 use OrillaCart\Inventory\Domain\Event\StockChanged;
-use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
+use OrillaCart\Jobs\Application\Dto\StartedJob;
 use OrillaCart\Search\Application\DocumentBuilder;
 use OrillaCart\Search\Application\Dto\ChangeSearchEngine;
 use OrillaCart\Search\Application\IndexProducts;
@@ -20,7 +20,6 @@ use OrillaCart\Search\Domain\EngineSettingsRepository;
 use OrillaCart\Search\Domain\SearchEngine;
 use OrillaCart\Search\Infrastructure\Events\QueueChangedProducts;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
-use OrillaCart\Tests\Fixtures\Jobs\RecordedProgress;
 use OrillaCart\Tests\Fixtures\Jobs\TestJobs;
 use OrillaCart\Tests\Fixtures\Search\FixedProductTexts;
 use OrillaCart\Tests\Fixtures\Search\MemorySearchIndex;
@@ -115,6 +114,8 @@ final class IndexProductsTest extends TestCase
     {
         $this->texts->broken = 11;
 
+        self::assertSame(4, $this->jobs->runner->work([], 10, 'test')->retried, 'the batch is one write');
+        $this->shop->clock->sleep(60);
         $run = $this->jobs->runner->work([], 10, 'test');
 
         self::assertSame([3, 1], [$run->done, $run->retried]);
@@ -125,7 +126,7 @@ final class IndexProductsTest extends TestCase
 
     public function testOpenSearchWaitsWhileAnotherWorkerStillBuilds(): void
     {
-        $this->jobs->queue->claim([], 1, 'other', $this->shop->clock->now(), $this->shop->clock->now()->modify('+5 minutes'));
+        $this->jobs->queue->claim([], 'other', $this->shop->clock->now(), static fn(string $type): StartedJob => new StartedJob($type, 300));
         $this->jobs->runner->work([], 10, 'test');
         self::assertFalse($this->engine->load()->ready, 'another worker still builds one');
     }
@@ -145,6 +146,8 @@ final class IndexProductsTest extends TestCase
     public function testOpenSearchWaitsWhileAProductWaitsToBeTriedAgain(): void
     {
         $this->texts->broken = 11;
+        $this->jobs->runner->work([], 10, 'test');
+        $this->shop->clock->sleep(60);
         $this->jobs->runner->work([], 10, 'test');
         self::assertSame(1, $this->jobs->jobs->waiting(IndexProducts::TYPE)->retrying);
 
@@ -207,28 +210,17 @@ final class IndexProductsTest extends TestCase
         self::assertCount(1, $this->jobs->queue->jobs, 'one more owed');
     }
 
-    public function testEveryJobOfTheBatchIsReportedOnceTheIndexHasThemAndNoneBefore(): void
+    public function testABatchIsOneWriteAndAProductThatBreaksItLeavesNothingWritten(): void
     {
         $lamp = new QueuedJob('lamp', 'search', IndexProducts::TYPE, '10', [], 1, 1);
         $bulb = new QueuedJob('bulb', 'search', IndexProducts::TYPE, '11', [], 1, 1);
-
-        $progress = new RecordedProgress();
-        self::assertSame([], $this->handler->handle([$lamp, $bulb], $progress->progress));
-        self::assertSame(['lamp' => 'done', 'bulb' => 'done'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $progress->outcomes), 'each reported after the one write');
+        self::assertSame([], $this->handler->handleMany([$lamp, $bulb]), 'both done');
         self::assertSame([2], $this->index->writes);
 
-        // The batch is one write: a product that breaks it leaves nothing reported, and the runner tries each alone.
         $this->texts->broken = 11;
-        $progress = new RecordedProgress();
-        try {
-            $this->handler->handle([$lamp, $bulb], $progress->progress);
-            self::fail('the batch broke');
-        } catch (\RuntimeException $e) {
-            self::assertSame('Product 11 is broken.', $e->getMessage());
-        }
-        self::assertSame([], $progress->outcomes);
+        $this->expectExceptionMessage('Product 11 is broken.');
+        $this->handler->handleMany([$lamp, $bulb]);
     }
-
 }
 
 /** OpenSearch as a server that is prepared, or answers with what is wrong. */

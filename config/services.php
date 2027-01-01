@@ -165,10 +165,8 @@ use OrillaCart\Invoicing\Domain\InvoiceSettingsRepository;
 use OrillaCart\Invoicing\Infrastructure\Doctrine\DoctrineInvoiceRepository;
 use OrillaCart\Invoicing\Infrastructure\WordPress\OptionInvoiceSettingsRepository;
 use OrillaCart\Invoicing\Infrastructure\WordPress\WordPressInvoiceLinks;
-use OrillaCart\Jobs\Application\Hold;
 use OrillaCart\Jobs\Application\JobContext;
 use OrillaCart\Jobs\Application\JobHandlers;
-use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\JobQueue;
 use OrillaCart\Jobs\Application\JobSites;
 use OrillaCart\Jobs\Application\SiteTurnFailed;
@@ -495,9 +493,8 @@ return static function (ContainerConfigurator $container): void {
     $services->set(SearchFilters::class)->args(['$sources' => tagged_iterator(FacetSource::TAG)]);
     // Made per shopper by PriceResolver, not a service.
     $services->remove(ShopperPricing::class);
-    // Made per batch by the JobRunner, not services.
-    $services->remove(JobProgress::class);
-    $services->remove(Hold::class);
+    // Thrown, not services.
+    $services->remove(\OrillaCart\Jobs\Application\NotDone::class);
     $services->remove(SiteTurnFailed::class);
     // Refusals of a save that read stale data, not services.
     $services->remove(\OrillaCart\Catalog\Application\ProductChangedMeanwhile::class);

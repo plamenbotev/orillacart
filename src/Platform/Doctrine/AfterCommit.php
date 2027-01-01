@@ -32,7 +32,7 @@ final class AfterCommit implements OnceKept
     public function begin(): void
     {
         $waiting = $this->waiting();
-        $waiting->open[] = ['kept' => [], 'ended' => []];
+        $waiting->open[] = ['kept' => [], 'ended' => [], 'last' => []];
         $this->began[] = $waiting;
     }
 
@@ -74,13 +74,46 @@ final class AfterCommit implements OnceKept
         $this->wait('ended', $work);
     }
 
+    /** Gathers one more of what the outermost transaction writes last (Transactions::last()). */
+    public function last(string $what, mixed $one, \Closure $write): void
+    {
+        $waiting = $this->innermost();
+        $open = array_key_last($waiting->open) ?? throw new \LogicException('What is written last needs a transaction to be the last of.');
+        $waiting->open[$open]['last'][$what] = ['write' => $write, 'all' => [...$waiting->open[$open]['last'][$what]['all'] ?? [], $one]];
+    }
+
+    /** @return list<mixed> */
+    public function gathered(string $what): array
+    {
+        return array_merge(...array_map(static fn(array $open): array => $open['last'][$what]['all'] ?? [], $this->innermost()->open));
+    }
+
+    /** Before a transaction commits: the outermost writes what was gathered for it, a savepoint nothing yet. */
+    public function writeLast(): void
+    {
+        $waiting = $this->innermost();
+        // Again while writing it gathers more.
+        while (\count($waiting->open) === 1 && $waiting->open[0]['last'] !== []) {
+            $last = $waiting->open[0]['last'];
+            $waiting->open[0]['last'] = [];
+            foreach ($last as $gathered) {
+                ($gathered['write'])($gathered['all']);
+            }
+        }
+    }
+
+    private function innermost(): WaitingWork
+    {
+        return $this->began === [] ? $this->waiting() : $this->began[array_key_last($this->began)];
+    }
+
     /**
      * @param 'kept'|'ended'   $until
      * @param \Closure(): void $work
      */
     private function wait(string $until, \Closure $work): void
     {
-        $waiting = $this->began === [] ? $this->waiting() : $this->began[array_key_last($this->began)];
+        $waiting = $this->innermost();
         if ($waiting->open === []) {
             $work();
 
@@ -92,13 +125,16 @@ final class AfterCommit implements OnceKept
     private function end(bool $kept): ?\Throwable
     {
         $waiting = array_pop($this->began) ?? $this->waiting();
-        $ended = array_pop($waiting->open) ?? ['kept' => [], 'ended' => []];
+        $ended = array_pop($waiting->open) ?? ['kept' => [], 'ended' => [], 'last' => []];
         if ($waiting->open !== []) {
             // A savepoint: its work now waits for the transaction around it; what is done whatever the outcome
             // stays even when the savepoint rolled back.
             $around = array_key_last($waiting->open);
             if ($kept) {
                 $waiting->open[$around]['kept'] = [...$waiting->open[$around]['kept'], ...$ended['kept']];
+                foreach ($ended['last'] as $what => $gathered) {
+                    $waiting->open[$around]['last'][$what] = ['write' => $gathered['write'], 'all' => [...$waiting->open[$around]['last'][$what]['all'] ?? [], ...$gathered['all']]];
+                }
             }
             $waiting->open[$around]['ended'] = [...$waiting->open[$around]['ended'], ...$ended['ended']];
 

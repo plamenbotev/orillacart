@@ -7,7 +7,6 @@ namespace OrillaCart\Notifications\Application;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
-use OrillaCart\Jobs\Application\RunsOneByOne;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Jobs\Application\TriesAsMail;
 use OrillaCart\Notifications\Application\Dto\Email;
@@ -24,14 +23,13 @@ use OrillaCart\Returns\Application\WithdrawalRequests;
  */
 final readonly class SendWithdrawalLink implements JobHandler, ShowsPayload
 {
-    use RunsOneByOne;
     use TriesAsMail;
 
     public function __construct(
         private OrderService $orders,
         private WithdrawalLinks $links,
         private EmailWriter $writer,
-        private Mailer $mailer,
+        private MailedOnce $once,
     ) {}
 
     public static function type(): string
@@ -39,7 +37,7 @@ final readonly class SendWithdrawalLink implements JobHandler, ShowsPayload
         return WithdrawalRequests::LINK_JOB;
     }
 
-    private function one(QueuedJob $job): ?JobOutcome
+    public function handle(QueuedJob $job): JobOutcome
     {
         $number = $job->payload['order'] ?? null;
         $token = $job->payload['token'] ?? null;
@@ -49,10 +47,10 @@ final readonly class SendWithdrawalLink implements JobHandler, ShowsPayload
         try {
             $order = $this->orders->order($number);
         } catch (OrderNotFound) {
-            return null;
+            return JobOutcome::done();
         }
         if ($order->test) {
-            return null;
+            return JobOutcome::done();
         }
         $declaredAt = explode('.', $token)[1] ?? '';
         $write = fn(): Email => $this->writer->write('withdrawal-link', $order->email, $order->locale, [
@@ -64,7 +62,8 @@ final readonly class SendWithdrawalLink implements JobHandler, ShowsPayload
             'declared_at' => is_numeric($declaredAt) ? gmdate(\DATE_ATOM, (int) $declaredAt) : '',
             'confirmation_email' => $order->email,
         ], EmailRegarding::order($order->number));
-        return LetterOutcome::of($write, $this->mailer, 'The acknowledgement of the withdrawal was not sent: the mail system refused it.');
+
+        return $this->once->letter($job, $write, 'The acknowledgement of the withdrawal was not sent: the mail system refused it.');
     }
 
     public function shownPayload(array $payload): array

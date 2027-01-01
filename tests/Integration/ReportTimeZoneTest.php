@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrillaCart\Tests\Integration;
 
+use OrillaCart\Jobs\Application\Dto\StartedJob;
 use OrillaCart\Jobs\Application\JobRunner;
 use OrillaCart\Ordering\Domain\OrderRefund;
 use OrillaCart\Ordering\Infrastructure\Doctrine\DoctrineOrderRepository;
@@ -77,15 +78,13 @@ final class ReportTimeZoneTest extends TestCase
         $runner = SiteWiring::get(JobRunner::class);
         $claimed = [];
         do {
-            $run = $runner->work([RebuildReports::queue()], 100, 'test', static function (array $jobs) use (&$claimed): void {
-                foreach ($jobs as $job) {
-                    $claimed[] = [$job->type, $job->uniqueKey];
-                }
+            $run = $runner->work([RebuildReports::queue()], 100, 'test', static function (StartedJob $job) use (&$claimed): void {
+                $claimed[] = $job->type;
             });
             self::assertSame(0, $run->failed + $run->retried);
         } while ($run->done > 0);
-        self::assertContains([RebuildReports::TYPE, RebuildReports::KEY], $claimed);
-        self::assertContains([ProjectOrders::TYPE, (string) $order], $claimed);
+        self::assertContains(RebuildReports::TYPE, $claimed);
+        self::assertContains(ProjectOrders::TYPE, $claimed);
 
         $tables = new ReportTables(ShopDatabase::entities());
         $db = $tables->connection();

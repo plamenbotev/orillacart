@@ -39,7 +39,7 @@ use OrillaCart\Tests\Fixtures\Exchange\InMemoryExportChoices;
 use OrillaCart\Tests\Fixtures\Exchange\InMemoryProductImports;
 use OrillaCart\Tests\Fixtures\Exchange\InMemoryProductPosts;
 use OrillaCart\Tests\Fixtures\Inventory\TestStock;
-use OrillaCart\Tests\Fixtures\Jobs\RecordedProgress;
+use OrillaCart\Tests\Fixtures\Jobs\Handled;
 use OrillaCart\Tests\Fixtures\Shared\FixedUserNames;
 use PHPUnit\Framework\TestCase;
 
@@ -330,17 +330,15 @@ final class ProductImportsTest extends TestCase
         $this->records->breaks = new \RuntimeException('database gone');
         $this->records->breaksAfter = 3;
 
-        $progress = new RecordedProgress();
-        $handler->handle([$job(1)], $progress->progress);
-        self::assertSame('retry', $progress->outcomes['j']->kind, 'tried again while attempts last');
+        $outcomes = Handled::by($handler, $job(1));
+        self::assertSame('retry', $outcomes['j']->kind, 'tried again while attempts last');
         self::assertSame([3, 3], [$this->records->progressed, $this->imports->import($view->id)->created], 'each row written with its own progress');
         self::assertCount(1, $this->records->imports, 'no second record');
 
         $this->records->breaks = new \RuntimeException('database gone');
-        $progress = new RecordedProgress();
-        $handler->handle([$job(3)], $progress->progress);
+        $outcomes = Handled::by($handler, $job(3));
         $failed = $this->imports->import($view->id);
-        self::assertSame(['fail', 'failed'], [$progress->outcomes['j']->kind, $failed->status], 'the last attempt ends it');
+        self::assertSame(['fail', 'failed'], [$outcomes['j']->kind, $failed->status], 'the last attempt ends it');
         self::assertSame(['Row 5: the import stopped here: database gone'], $failed->errors, 'after the rows it imported, none of them again');
         self::assertSame([3, 3], [$failed->done, $failed->created]);
         self::assertNull($this->shop->files->path($this->records->find($view->id)?->fileKey() ?? ''), 'its file goes');
@@ -410,14 +408,12 @@ final class ProductImportsTest extends TestCase
         $handler = $this->shop->jobs->get(ImportProducts::TYPE);
         $job = static fn(string $id, mixed $import): QueuedJob => new QueuedJob($id, 'imports', ImportProducts::TYPE, null, ['import' => $import], 1, 1);
 
-        $progress = new RecordedProgress();
-        self::assertSame([], $handler->handle([$job('first', $first->id), $job('second', $second->id)], $progress->progress));
-        self::assertSame(['first' => 'done', 'second' => 'done'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $progress->outcomes), 'neither was started: nothing to go on with');
+        $outcomes = Handled::by($handler, $job('first', $first->id), $job('second', $second->id));
+        self::assertSame(['first' => 'done', 'second' => 'done'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $outcomes), 'neither was started: nothing to go on with');
 
-        $progress = new RecordedProgress();
-        $handler->handle([$job('third', $first->id), $job('fourth', 'nope')], $progress->progress);
-        self::assertSame(['third' => 'done', 'fourth' => 'fail'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $progress->outcomes), 'the first was settled before the second was looked at');
-        self::assertSame('The job names no import.', $progress->outcomes['fourth']->error);
+        $outcomes = Handled::by($handler, $job('third', $first->id), $job('fourth', 'nope'));
+        self::assertSame(['third' => 'done', 'fourth' => 'fail'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $outcomes), 'the first was settled before the second was looked at');
+        self::assertSame('The job names no import.', $outcomes['fourth']->error);
     }
 
     /** The texts as an assistant may write them: here, anything but a script. */

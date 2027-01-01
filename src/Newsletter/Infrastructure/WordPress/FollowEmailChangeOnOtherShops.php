@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace OrillaCart\Newsletter\Infrastructure\WordPress;
 
+use OrillaCart\Jobs\Application\Dto\JobOutcome;
+use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
-use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\NamesPeople;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Newsletter\Application\Newsletter;
@@ -54,22 +55,19 @@ final readonly class FollowEmailChangeOnOtherShops implements JobHandler, NamesP
         return 600;
     }
 
-    public function handle(array $jobs, JobProgress $progress): array
+    public function handle(QueuedJob $job): JobOutcome
     {
-        foreach ($progress->oneByOne($jobs) as $job) {
-            $from = $job->payload['from'] ?? null;
-            $to = $job->payload['to'] ?? null;
-            if (\is_string($from) && \is_string($to)) {
-                $this->shops->each(static function (ContainerInterface $shop) use ($from, $to): void {
-                    $newsletter = $shop->get(Newsletter::class);
-                    \assert($newsletter instanceof Newsletter);
-                    $newsletter->changeEmail($from, $to);
-                });
-            }
-            $progress->done($job, null);
+        $from = $job->payload['from'] ?? null;
+        $to = $job->payload['to'] ?? null;
+        if (\is_string($from) && \is_string($to)) {
+            $this->shops->each(static function (ContainerInterface $shop) use ($from, $to): void {
+                $newsletter = $shop->get(Newsletter::class);
+                \assert($newsletter instanceof Newsletter);
+                $newsletter->changeEmail($from, $to);
+            });
         }
 
-        return [];
+        return JobOutcome::done();
     }
 
     public function shownPayload(array $payload): array

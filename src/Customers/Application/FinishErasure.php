@@ -7,8 +7,7 @@ namespace OrillaCart\Customers\Application;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
-use OrillaCart\Jobs\Application\JobProgress;
-use OrillaCart\Jobs\Application\NamesPeople;
+use OrillaCart\Jobs\Application\KeptAtErasure;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Shared\Domain\RuleViolation;
 
@@ -16,7 +15,7 @@ use OrillaCart\Shared\Domain\RuleViolation;
  * Erases a person whose erasure was asked for and is not done (Erasures): succeeds once every add-on and the shop have
  * forgotten them. It holds their email until then; one that failed for good goes when the person is erased after all.
  */
-final readonly class FinishErasure implements JobHandler, NamesPeople, ShowsPayload
+final readonly class FinishErasure implements JobHandler, KeptAtErasure, ShowsPayload
 {
     public const string TYPE = 'customers.erase';
 
@@ -61,16 +60,7 @@ final readonly class FinishErasure implements JobHandler, NamesPeople, ShowsPayl
         return 900;
     }
 
-    public function handle(array $jobs, JobProgress $progress): array
-    {
-        foreach ($progress->oneByOne($jobs) as $job) {
-            $progress->done($job, $this->finish($job));
-        }
-
-        return [];
-    }
-
-    private function finish(QueuedJob $job): JobOutcome
+    public function handle(QueuedJob $job): JobOutcome
     {
         $email = $job->payload['email'] ?? null;
         if (!\is_string($email)) {

@@ -24,4 +24,10 @@ final readonly class QueuedJob
         public int $attempts,
         public string $claim = '',
     ) {}
+
+    /** What was pushed, in a word: the same each time it is tried, and another for the same work pushed again. */
+    public function pushed(): string
+    {
+        return "{$this->id}:{$this->version}";
+    }
 }

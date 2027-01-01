@@ -13,7 +13,6 @@ use OrillaCart\Extension\Tax\TaxRequestLine;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
-use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Ordering\Application\Dto\LineTaxView;
 use OrillaCart\Ordering\Application\Dto\OrderLineView;
@@ -32,7 +31,7 @@ use Psr\Clock\ClockInterface;
 /**
  * Tells the tax service that taxed an order what became of it, in the background: the sale once it is paid
  * (keeping the service's reference), the tax in each refund (keeping the refund's reference, so a job run again
- * reports it once), and a recorded order cancelled. Each job is reported as it is done. A service that fails is
+ * reports it once), and a recorded order cancelled. A service that fails is
  * tried again later, then the job is failed for the shop to look at.
  */
 final readonly class RecordTaxes implements JobHandler, ShowsPayload
@@ -78,15 +77,6 @@ final readonly class RecordTaxes implements JobHandler, ShowsPayload
         return 60;
     }
 
-    public function handle(array $jobs, JobProgress $progress): array
-    {
-        foreach ($progress->oneByOne($jobs) as $job) {
-            $progress->done($job, $this->run($job));
-        }
-
-        return [];
-    }
-
     public function shownPayload(array $payload): array
     {
         return array_intersect_key($payload, ['order' => true, 'action' => true, 'amount' => true, 'tax' => true, 'full' => true]);
@@ -108,7 +98,7 @@ final readonly class RecordTaxes implements JobHandler, ShowsPayload
         });
     }
 
-    private function run(QueuedJob $job): JobOutcome
+    public function handle(QueuedJob $job): JobOutcome
     {
         $number = $job->payload['order'] ?? null;
         $action = $job->payload['action'] ?? null;

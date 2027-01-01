@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Fixtures\Jobs;
 
 use OrillaCart\Jobs\Application\Dto\FailedJobView;
-use OrillaCart\Jobs\Application\Dto\NewJob;
 use OrillaCart\Jobs\Application\FailedJobs;
 
 /**
@@ -19,10 +18,18 @@ final class MemoryFailedJobs implements FailedJobs
 
     public function __construct(private readonly MemoryJobQueue $queue) {}
 
+    /** One failure of each work: the later takes the place of the one before. */
     public function add(FailedJobView $job): void
     {
-        $id = $this->nextId++;
+        $id = $job->uniqueKey === null ? null : array_find_key($this->jobs, static fn(FailedJobView $one): bool => $one->type === $job->type && $one->uniqueKey === $job->uniqueKey);
+        $id ??= $this->nextId++;
         $this->jobs[$id] = new FailedJobView((string) $id, $job->queue, $job->type, $job->uniqueKey, $job->payload, $job->error, $job->attempts, $job->failedAt);
+    }
+
+    /** The work was done after all. */
+    public function done(string $type, ?string $key): void
+    {
+        $this->jobs = array_filter($this->jobs, static fn(FailedJobView $job): bool => $key === null || $job->type !== $type || $job->uniqueKey !== $key);
     }
 
     public function list(?string $type, int $limit, int $offset = 0): array
@@ -41,8 +48,11 @@ final class MemoryFailedJobs implements FailedJobs
 
     public function retry(?array $ids, \DateTimeImmutable $now): int
     {
-        $retried = array_filter($this->jobs, static fn(FailedJobView $job): bool => $ids === null || \in_array($job->id, $ids, true));
-        $this->queue->push(array_values(array_map(static fn(FailedJobView $job): NewJob => new NewJob($job->queue, $job->type, $job->payload, $job->uniqueKey, $now), $retried)), $now);
+        foreach ($this->jobs as $job) {
+            if ($ids === null || \in_array($job->id, $ids, true)) {
+                $this->queue->putBack($job, $now);
+            }
+        }
 
         return $this->forget($ids);
     }

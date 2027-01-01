@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace OrillaCart\Translations\Application;
 
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
+use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
-use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\Jobs;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use Psr\Clock\ClockInterface;
@@ -14,12 +14,12 @@ use Psr\Clock\ClockInterface;
 /**
  * Registers every object with the translation service, or takes back what its translators finished, in the
  * background: a shop's whole catalog of words is more than a request should wait for. Each job does one page of
- * objects and queues the next page (TranslationPackages::registerPage(), pullPage()), so a large catalogue is
+ * objects and goes on with the next page (TranslationPackages::registerPage(), pullPage()), so a large catalogue is
  * done in steps that each end within the lock, and a worker stopped mid-way goes on from its page (PLAN 1098).
  * Queued once however often asked before it runs; asked while one walks its pages, it keeps its page and the walk
  * asked runs from the start after it ("pull_again", "register_again"), so objects it passed get their turn. Also one object's translations taken back, when the service
  * finished its job ("pull_one:{kind}:{id}"), and one object's translations to the service, when its save had too many
- * to send then. Each job is reported as it is done.
+ * to send then.
  */
 final readonly class SyncTranslationPackages implements JobHandler, ShowsPayload
 {
@@ -105,33 +105,26 @@ final readonly class SyncTranslationPackages implements JobHandler, ShowsPayload
         }
     }
 
-    public function handle(array $jobs, JobProgress $progress): array
+    public function handle(QueuedJob $job): JobOutcome
     {
-        // Each job is settled as its exchange with the service is over, so a worker killed mid-batch repeats one.
-        foreach ($progress->oneByOne($jobs) as $job) {
-            $payload = $job->payload;
-            $kind = \is_string($payload['kind'] ?? null) ? $payload['kind'] : null;
-            $after = \is_int($payload['after'] ?? null) ? $payload['after'] : 0;
-            if ($job->uniqueKey === self::REGISTER . self::AGAIN || $job->uniqueKey === self::PULL . self::AGAIN) {
-                $walk = substr($job->uniqueKey, 0, -\strlen(self::AGAIN));
-                $started = $this->jobs->pushUnlessQueued(self::TYPE, [], $walk);
-                $progress->done($job, $started ? null : JobOutcome::reschedule($this->clock->now()->modify('+' . self::WAIT_SECONDS . ' seconds')));
+        $payload = $job->payload;
+        $kind = \is_string($payload['kind'] ?? null) ? $payload['kind'] : null;
+        $after = \is_int($payload['after'] ?? null) ? $payload['after'] : 0;
+        if ($job->uniqueKey === self::REGISTER . self::AGAIN || $job->uniqueKey === self::PULL . self::AGAIN) {
+            $started = $this->jobs->pushUnlessQueued(self::TYPE, [], substr($job->uniqueKey, 0, -\strlen(self::AGAIN)));
 
-                continue;
-            }
-            if ($job->uniqueKey === self::REGISTER || $job->uniqueKey === self::PULL || $job->uniqueKey === null) {
-                $step = $job->uniqueKey === self::REGISTER ? $this->packages->registerPage($kind, $after) : $this->packages->pullPage($kind, $after);
-                if (!$step->done()) {
-                    // The same key: the job, kept with the next page, runs again once this one is reported.
-                    $this->jobs->push(self::TYPE, ['kind' => $step->nextKind, 'after' => $step->nextAfter], $job->uniqueKey ?? self::PULL);
-                }
-            } elseif ($kind !== null && is_numeric($payload['id'] ?? null)) {
-                str_starts_with($job->uniqueKey, self::SEND . ':') ? $this->packages->sendChanged($kind, (int) $payload['id']) : $this->packages->pullOne($kind, (int) $payload['id']);
-            }
-            $progress->done($job);
+            return $started ? JobOutcome::done() : JobOutcome::reschedule($this->clock->now()->modify('+' . self::WAIT_SECONDS . ' seconds'));
+        }
+        if ($job->uniqueKey === self::REGISTER || $job->uniqueKey === self::PULL || $job->uniqueKey === null) {
+            $step = $job->uniqueKey === self::REGISTER ? $this->packages->registerPage($kind, $after) : $this->packages->pullPage($kind, $after);
+
+            return $step->done() ? JobOutcome::done() : JobOutcome::next(['kind' => $step->nextKind, 'after' => $step->nextAfter]);
+        }
+        if ($kind !== null && is_numeric($payload['id'] ?? null)) {
+            str_starts_with($job->uniqueKey, self::SEND . ':') ? $this->packages->sendChanged($kind, (int) $payload['id']) : $this->packages->pullOne($kind, (int) $payload['id']);
         }
 
-        return [];
+        return JobOutcome::done();
     }
 
     public function shownPayload(array $payload): array

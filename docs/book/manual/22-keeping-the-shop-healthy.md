@@ -55,8 +55,8 @@ work as **jobs** and does it in the background.
 
 **Shop › System › Background jobs** shows the queue.
 
-**Now**: for each kind of work (each *lane*), how many jobs are **waiting**, **running** and **scheduled**,
-the **longest wait**, and how many **workers** serve it.
+**Now**: for each kind of work (each *lane*), how many jobs are **waiting**, **running**, **to retry** (they failed
+and will be tried again) and **scheduled**, the **longest wait**, and how many **workers** serve it.
 
 **Workers**: who is doing the work. Out of the box it is WordPress itself, after each request and every
 minute. The screen says when it last ran.

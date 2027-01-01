@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace OrillaCart\Notifications\Application;
 
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
+use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
-use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Jobs\Application\TriesAsMail;
 use Psr\Clock\ClockInterface;
@@ -36,25 +36,14 @@ final readonly class SendBackInStock implements JobHandler, ShowsPayload
         return 600;
     }
 
-    public function handle(array $jobs, JobProgress $progress): array
+    public function handle(QueuedJob $job): ?JobOutcome
     {
-        // Each item's emails are settled as they are sent: a batch of many items outlives one job's lock otherwise.
-        foreach ($progress->oneByOne($jobs) as $job) {
-            $item = $job->payload['item'] ?? null;
-            if (!\is_string($item)) {
-                $progress->done($job, JobOutcome::fail('The job names no item.'));
-                continue;
-            }
-            try {
-                $progress->done($job, $this->backInStock->send($item) ? JobOutcome::reschedule($this->clock->now()) : null);
-            } catch (EmailNotWritten $e) {
-                $progress->done($job, JobOutcome::fail($e->getMessage()));
-            } catch (EmailNotSent $e) {
-                $progress->done($job, JobOutcome::retry($e->getMessage()));
-            }
+        $item = $job->payload['item'] ?? null;
+        if (!\is_string($item)) {
+            return JobOutcome::fail('The job names no item.');
         }
 
-        return [];
+        return MailOutcome::of(fn(): JobOutcome => $this->backInStock->send($item) ? JobOutcome::reschedule($this->clock->now()) : JobOutcome::done());
     }
 
     /** The stock item's key. */

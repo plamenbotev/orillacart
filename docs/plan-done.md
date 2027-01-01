@@ -2098,3 +2098,17 @@ sent from a frame stay put off (1290).
 | ✅ | 1555 | P2 | Taking back the jobs about a person or a thing reads each again under a lock before deleting it, so a job pushed meanwhile about somebody else is kept. This is what add-ons and extensions call, as at an erasure. |  |
 | ✅ | 1556 | P3 | Checked, and no fault: when a run fails after its job was pushed again for later, the job is tried again at the retry's time, as what failed is not done yet. The queue's contract has a test of it, and design 28 now says it. |  |
 | ✅ | 1557 | P3 | A job pushed again while it runs has fresh attempts once that run is settled, not at the push: one that pushes itself and then stops its worker is given up after its attempts, where it was tried for ever. |  |
+| ✅ | 1558 | P1 | A background worker takes one job at a time, so a slow job or a worker that dies costs no other job an attempt or a wait. Only search documents and report figures still start together, and one tried before runs alone. |  |
+| ✅ | 1559 | P1 | What a checkout adds to the queue is written at the very end of its transaction, in one order, so orders no longer wait for each other over a shared job. |  |
+| ✅ | 1560 | P1 | A job that works in pages goes on with its next page unless it was asked for again meanwhile, which starts it over; rebuilding the reports lost such a request before. |  |
+| ✅ | 1561 | P2 | The failed jobs hold one failure for each piece of work: a later one takes its place, and it goes once the work is done. |  |
+| ✅ | 1562 | P2 | Keys of jobs are compared exactly: two that differ in letter case, or only after 150 characters, were one job. |  |
+| ✅ | 1563 | P1 | An erasure also takes the waiting jobs that name the person, not the failed ones alone. What must still be done, such as a withdrawal they declared, stays until it is done. |  |
+| ✅ | 1564 | P1 | One place decides whether an email was sent already, for every kind of email a job sends: a job run again after its worker stopped sends nothing. |  |
+| ✅ | 1565 | P1 | A mailing list hears of a person through one job that looks up how they stand now, so a late erasure no longer takes off somebody who signed up again. |  |
+| ✅ | 1566 | P2 | A worker on a long job is shown as working, until the time that job may take, where it was taken for stopped. |  |
+| ✅ | 1567 | P3 | Shop → Background jobs shows the jobs that failed and will be tried again apart from the scheduled ones. |  |
+| ✅ | 1568 | P1 | A withdrawal declared on the site is filed in the same transaction that ends its job, so a worker that dies cannot make it be filed twice or answered wrongly. |  |
+| ✅ | 1569 | P2 | The queue is tested with 1,800 random steps against a simple model of it, on the fake and on the database alike. |  |
+| ✅ | 1570 | P1 | Two orders, or an order and a worker, can no longer end in a database deadlock over the queue: a job is found and locked by its id alone, which is made of its type and key. Eight processes on 20 jobs gave some 440 deadlocks in 15 seconds before this, none after, and adding jobs no longer locks their neighbours. |  |
+| ✅ | 1571 | P1 | The same work queued again after it was done is told apart from the first, so an email sent again for the same order is not taken for one already sent. |  |

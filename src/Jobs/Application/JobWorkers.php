@@ -6,6 +6,7 @@ namespace OrillaCart\Jobs\Application;
 
 use OrillaCart\Jobs\Application\Dto\Heartbeat;
 use OrillaCart\Jobs\Application\Dto\LeftOutView;
+use OrillaCart\Jobs\Application\Dto\StartedJob;
 use OrillaCart\Jobs\Application\Dto\WorkerView;
 use Psr\Clock\ClockInterface;
 
@@ -16,7 +17,7 @@ use Psr\Clock\ClockInterface;
  */
 final readonly class JobWorkers
 {
-    /** A worker unseen for this long is gone; WP-Cron takes the queue back. */
+    /** A worker unseen for this long takes no jobs now: it is gone, or on a long one. WP-Cron takes the queue. */
     public const int ALIVE_SECONDS = 120;
     /** How often a worker tells it is alive, at most. */
     public const int HEARTBEAT_SECONDS = 10;
@@ -31,7 +32,7 @@ final readonly class JobWorkers
     /**
      * @param list<string> $queues
      */
-    public function heartbeat(string $worker, array $queues, \DateTimeImmutable $startedAt, ?string $working, int $jobsDone, int $memory): void
+    public function heartbeat(string $worker, array $queues, \DateTimeImmutable $startedAt, ?StartedJob $working, int $jobsDone, int $memory): void
     {
         $this->registry->heartbeat(new Heartbeat($worker, $queues, $startedAt, $this->clock->now(), $working, $jobsDone, $memory));
     }
@@ -54,10 +55,12 @@ final readonly class JobWorkers
         return $requested !== null && $requested >= $startedAt;
     }
 
-    /** @return list<WorkerView> */
+    /** @return list<WorkerView> those running: seen lately, or on a job that may take longer than that */
     public function workers(): array
     {
-        return $this->registry->workers($this->clock->now()->modify(\sprintf('-%d seconds', self::ALIVE_SECONDS)));
+        $now = $this->clock->now();
+
+        return $this->registry->workers($now->modify(\sprintf('-%d seconds', self::ALIVE_SECONDS)), $now);
     }
 
     /** How many running workers serve the lane. */
@@ -67,7 +70,8 @@ final readonly class JobWorkers
     }
 
     /**
-     * The lanes no running worker serves, which WP-Cron and the end of requests run instead.
+     * The lanes no worker takes jobs from now, which WP-Cron and the end of requests run instead: a worker long on one
+     * job takes no other meanwhile, so its lanes are theirs too.
      *
      * @param list<string> $queues every lane
      *
@@ -75,7 +79,7 @@ final readonly class JobWorkers
      */
     public function unserved(array $queues): array
     {
-        foreach ($this->workers() as $worker) {
+        foreach ($this->registry->workers($this->clock->now()->modify(\sprintf('-%d seconds', self::ALIVE_SECONDS))) as $worker) {
             if ($worker->queues === []) {
                 return [];
             }

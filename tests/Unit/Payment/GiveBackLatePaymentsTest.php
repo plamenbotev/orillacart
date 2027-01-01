@@ -8,7 +8,7 @@ use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Payment\Application\GiveBackLatePayments;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
-use OrillaCart\Tests\Fixtures\Jobs\RecordedProgress;
+use OrillaCart\Tests\Fixtures\Jobs\Handled;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -21,11 +21,10 @@ final class GiveBackLatePaymentsTest extends TestCase
         $shop = new TestShop();
         $handler = $shop->jobs->get(GiveBackLatePayments::TYPE);
 
-        $progress = new RecordedProgress();
-        self::assertSame([], $handler->handle([self::job('first', ['payment' => 404]), self::job('second', []), self::job('third', ['payment' => 405])], $progress->progress));
+        $outcomes = Handled::by($handler, self::job('first', ['payment' => 404]), self::job('second', []), self::job('third', ['payment' => 405]));
 
-        self::assertSame(['first' => 'done', 'second' => 'fail', 'third' => 'done'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $progress->outcomes), 'a payment gone since is nothing to give back; a job naming none is failed on its own');
-        self::assertSame('The job does not name a payment.', $progress->outcomes['second']->error);
+        self::assertSame(['first' => 'done', 'second' => 'fail', 'third' => 'done'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $outcomes), 'a payment gone since is nothing to give back; a job naming none is failed on its own');
+        self::assertSame('The job does not name a payment.', $outcomes['second']->error);
     }
 
     /**

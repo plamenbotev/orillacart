@@ -177,9 +177,22 @@ functions = [
 ]
 
 [[meant]]
-why = "Each says how its own job ended, and which failure of its own is worth another try: a mailing list's, a reminder's, an order email's; they share only the outcomes a job may have"
+why = "Each does a job of its own, and says which failure of its own is worth another try: a mailing list that is down, an add-on's own method that threw; they share only the outcomes a job may have"
 functions = [
-    "src/Newsletter/Application/SyncSubscriber.php::tell",
-    "src/Notifications/Application/SendCartReminder.php::remind",
-    "src/Notifications/Application/SendOrderEmails.php::send",
+    "src/Newsletter/Application/SyncSubscriber.php::handle",
+    "src/Platform/WordPress/Extensions/RunAddOnWork.php::handle",
+]
+
+[[meant]]
+why = "Two letters, each with its own reasons not to go (confirmed already, a test order) and its own words; sending once and what a refusal comes to are MailedOnce's"
+functions = [
+    "src/Notifications/Application/SendNewsletterConfirmation.php::handle",
+    "src/Notifications/Application/SendWithdrawalLink.php::handle",
+]
+
+[[meant]]
+why = "Two routes of the cart, one adds a product and one changes a line: each asks the cart for its own change, and the answer with the visitor's cookie is CartCookie::keep()'s"
+functions = [
+    "src/Cart/Http/AddToCartAction.php::handle",
+    "src/Cart/Http/ChangeCartLineAction.php::handle",
 ]

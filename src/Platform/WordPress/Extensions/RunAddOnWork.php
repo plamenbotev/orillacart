@@ -8,7 +8,6 @@ use OrillaCart\Extension\Background\GiveUp;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
-use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\LeavesNoFailedJob;
 use OrillaCart\Jobs\Application\ShowsPayload;
 
@@ -51,27 +50,22 @@ final readonly class RunAddOnWork implements JobHandler, LeavesNoFailedJob, Show
         return 300;
     }
 
-    public function handle(array $jobs, JobProgress $progress): array
+    public function handle(QueuedJob $job): JobOutcome
     {
-        foreach ($progress->oneByOne($jobs) as $job) {
-            $call = self::callIn($job->payload);
-            $method = $this->extensions->call($call);
-            $outcome = null;
-            if ($method === null) {
-                $outcome = JobOutcome::fail(\sprintf('No active add-on has "%s": it was switched off or changed since. Retry once it is back.', $call));
-            } else {
-                try {
-                    $method->call(\is_array($job->payload['arguments'] ?? null) ? array_values($job->payload['arguments']) : []);
-                } catch (GiveUp $e) {
-                    $outcome = JobOutcome::fail(\sprintf('%s: %s', $method->name(), $e->getMessage()));
-                } catch (\Throwable $e) {
-                    $outcome = JobOutcome::retry(\sprintf('%s: %s', $method->name(), $e->getMessage()));
-                }
-            }
-            $progress->done($job, $outcome);
+        $call = self::callIn($job->payload);
+        $method = $this->extensions->call($call);
+        if ($method === null) {
+            return JobOutcome::fail(\sprintf('No active add-on has "%s": it was switched off or changed since. Retry once it is back.', $call));
+        }
+        try {
+            $method->call(\is_array($job->payload['arguments'] ?? null) ? array_values($job->payload['arguments']) : []);
+        } catch (GiveUp $e) {
+            return JobOutcome::fail(\sprintf('%s: %s', $method->name(), $e->getMessage()));
+        } catch (\Throwable $e) {
+            return JobOutcome::retry(\sprintf('%s: %s', $method->name(), $e->getMessage()));
         }
 
-        return [];
+        return JobOutcome::done();
     }
 
     public function leavesNoFailedJob(QueuedJob $job): bool

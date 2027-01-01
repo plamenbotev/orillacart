@@ -53,12 +53,12 @@ final readonly class JobOverview
         $lanes = [];
         foreach (array_unique([...$this->handlers->queues(), ...array_map(strval(...), array_keys($byQueue))]) as $queue) {
             $waiting = $byQueue[$queue] ?? new WaitingJobs();
-            $lanes[] = new LaneView($queue, $typesOf[$queue] ?? [], $waiting->due, $waiting->running, $waiting->later, $waiting->oldestAt, $waiting->nextAt, $this->workers->serving($queue));
+            $lanes[] = new LaneView($queue, $typesOf[$queue] ?? [], $waiting->due, $waiting->running, $waiting->retrying, $waiting->later, $waiting->oldestAt, $waiting->nextAt, $this->workers->serving($queue));
         }
         $typeViews = array_map(function (string $type) use ($byType): TypeView {
             $waiting = $byType[$type] ?? new WaitingJobs();
 
-            return new TypeView($type, $this->handlers->get($type)::queue(), $waiting->due, $waiting->running, $waiting->later, $this->failed->count($type));
+            return new TypeView($type, $this->handlers->get($type)::queue(), $waiting->due, $waiting->running, $waiting->retrying, $waiting->later, $this->failed->count($type));
         }, $types);
 
         $cronRanAt = $this->workers->cronRanAt();

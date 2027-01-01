@@ -41,4 +41,21 @@ interface Transactions
      * @param-immediately-invoked-callable $work
      */
     public function afterwards(\Closure $work): void;
+
+    /**
+     * Gathers what the outermost transaction open now writes last, all of it in one go just before it is kept: rows
+     * many requests write, such as the jobs they push, are then locked for a moment and not for as long as the rest of
+     * the work takes, and in the one order $write puts them in. What a savepoint gathered is dropped with it. Inside
+     * a transaction only.
+     *
+     * @template T
+     *
+     * @param string                   $what  names the writer: what is gathered under one name is written together
+     * @param T                        $one
+     * @param \Closure(list<T>): void $write given all that was gathered, in turn
+     */
+    public function last(string $what, mixed $one, \Closure $write): void;
+
+    /** @return list<mixed> what was gathered under the name so far, and is not written yet */
+    public function gathered(string $what): array;
 }

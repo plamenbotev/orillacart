@@ -7,6 +7,7 @@ namespace OrillaCart\Jobs\Application;
 use OrillaCart\Jobs\Application\Dto\FailedJobView;
 use OrillaCart\Jobs\Application\Dto\NewJob;
 use OrillaCart\Jobs\Application\Dto\WaitingJobs;
+use OrillaCart\Jobs\Domain\JobKey;
 use OrillaCart\Shared\Lifecycle\AfterResponse;
 use Psr\Clock\ClockInterface;
 
@@ -106,7 +107,7 @@ final readonly class Jobs
     /** Takes back the pending job of the type with this unique key, unless it runs now; whether there was one. */
     public function cancel(string $type, string $uniqueKey): bool
     {
-        return $this->queue->cancel($type, $uniqueKey, $this->clock->now());
+        return $this->queue->cancel($type, JobKey::of($uniqueKey), $this->clock->now());
     }
 
     /**

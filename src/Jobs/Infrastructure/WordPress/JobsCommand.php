@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Jobs\Infrastructure\WordPress;
 
 use OrillaCart\Jobs\Application\Dto\JobRun;
-use OrillaCart\Jobs\Application\Dto\QueuedJob;
+use OrillaCart\Jobs\Application\Dto\StartedJob;
 use OrillaCart\Jobs\Application\FailedJobs;
 use OrillaCart\Jobs\Application\JobHandlers;
 use OrillaCart\Jobs\Application\JobQueue;
@@ -15,6 +15,7 @@ use OrillaCart\Jobs\Application\JobSites;
 use OrillaCart\Jobs\Application\JobWorkers;
 use OrillaCart\Jobs\Application\SiteTurns;
 use OrillaCart\Jobs\Application\WorkerMemory;
+use OrillaCart\Jobs\Domain\JobKey;
 use OrillaCart\Shared\Persistence\Doctrine\UtcDateTimeType;
 use OrillaCart\Shared\WordPress\CliCommand;
 use Psr\Clock\ClockInterface;
@@ -65,7 +66,7 @@ final readonly class JobsCommand implements CliCommand
      * : Serve these lanes only, comma-separated, such as search,mail. All lanes when left out.
      *
      * [--batch=<count>]
-     * : How many jobs to take at a time.
+     * : How many jobs to run, one after another, before the worker looks at its memory and the next site has its turn.
      * ---
      * default: 100
      * ---
@@ -156,20 +157,31 @@ final readonly class JobsCommand implements CliCommand
         }
 
         $done = 0;
-        /** @var array<string, float> $heartbeats when each site last heard from the worker */
+        /** @var array<string, array{at: float, on: ?string}> $heartbeats when each site last heard from the worker, and what it was on */
         $heartbeats = [];
-        $beat = function (JobWorkers $workers, string $site, ?string $working, bool $force) use ($loop, $name, $queues, $startedAt, &$done, &$heartbeats): void {
-            if ($loop && ($force || microtime(true) - ($heartbeats[$site] ?? 0.0) >= JobWorkers::HEARTBEAT_SECONDS)) {
+        // Told at once when it starts on something else, as that may take long; else every few seconds.
+        $beat = function (JobWorkers $workers, string $site, ?StartedJob $working) use ($loop, $name, $queues, $startedAt, &$done, &$heartbeats): void {
+            $told = $heartbeats[$site] ?? null;
+            if ($loop && ($told === null || $told['on'] !== $working?->type || microtime(true) - $told['at'] >= JobWorkers::HEARTBEAT_SECONDS)) {
                 $workers->heartbeat($name, $queues, $startedAt, $working, $done, memory_get_usage(true));
-                $heartbeats[$site] = microtime(true);
+                $heartbeats[$site] = ['at' => microtime(true), 'on' => $working?->type];
             }
         };
-        // One batch of a site's queue; with it, whether the site asked its workers to restart.
-        $serve = function (JobRunner $runner, JobWorkers $workers, string $site) use ($beat, $queues, $batch, $name, $loop, $startedAt): array {
-            $beat($workers, $site, null, false);
-            $run = $runner->work($queues, $batch, $name, static function (array $jobs) use ($beat, $workers, $site): void {
-                $beat($workers, $site, implode(', ', array_unique(array_map(static fn(QueuedJob $job): string => $job->type, $jobs))), false);
-            });
+        // A turn at a site's queue; with it, whether the site asked its workers to restart. A signal stops it between
+        // two jobs, and so does the time it may run.
+        $serve = function (JobRunner $runner, JobWorkers $workers, string $site) use ($beat, $queues, $batch, $name, $loop, $startedAt, $started, $maxTime, &$stop): array {
+            $run = $runner->work(
+                $queues,
+                $batch,
+                $name,
+                static fn(StartedJob $job) => $beat($workers, $site, $job),
+                static function () use (&$stop, $maxTime, $started): bool {
+                    return !$stop && ($maxTime === null || microtime(true) - $started < $maxTime);
+                },
+            );
+            if ($run->count() === 0) {
+                $beat($workers, $site, null);
+            }
             // What the batch logged is written now, not when the worker stops hours later.
             do_action('orillacart_jobs_worked', $run);
 
@@ -309,11 +321,12 @@ final readonly class JobsCommand implements CliCommand
                 'lane' => $this->handlers->get($type)::queue(),
                 'due' => $lane->due ?? 0,
                 'running' => $lane->running ?? 0,
+                'to retry' => $lane->retrying ?? 0,
                 'later' => $lane->later ?? 0,
                 'failed' => $this->failed->count($type),
             ];
         }
-        \WP_CLI\Utils\format_items('table', $rows, ['type', 'lane', 'due', 'running', 'later', 'failed']);
+        \WP_CLI\Utils\format_items('table', $rows, ['type', 'lane', 'due', 'running', 'to retry', 'later', 'failed']);
 
         $workers = $this->workers->workers();
         \WP_CLI::log(\sprintf('Workers running: %d', \count($workers)));
@@ -423,6 +436,6 @@ final readonly class JobsCommand implements CliCommand
             \WP_CLI::error('Name the failed jobs by id, or pass --all.');
         }
 
-        return array_values(array_filter($args, is_numeric(...)));
+        return array_values(array_filter($args, static fn(string $id): bool => preg_match(JobKey::ID, $id) === 1));
     }
 }

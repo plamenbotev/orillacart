@@ -55,7 +55,7 @@ use OrillaCart\Tax\Application\Dto\SaveImportRegistration;
 use OrillaCart\Tax\Application\Dto\SaveImportSchemes;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use OrillaCart\Tests\Fixtures\Extension\TestShipMethod;
-use OrillaCart\Tests\Fixtures\Jobs\RecordedProgress;
+use OrillaCart\Tests\Fixtures\Jobs\Handled;
 use OrillaCart\Tests\Fixtures\Payment\FixedExtensions;
 use PHPUnit\Framework\TestCase;
 
@@ -645,11 +645,10 @@ final class ConsignmentsTest extends TestCase
         $this->courier->trackingDown = $second->number;
         $job = static fn(string $id, int $consignment): QueuedJob => new QueuedJob($id, 'shipping', TrackConsignments::TYPE, (string) $consignment, [], 1, 1);
 
-        $progress = new RecordedProgress();
-        self::assertSame([], $this->shop->jobs->get(TrackConsignments::TYPE)->handle([$job('first', $first->id), $job('second', $second->id), $job('third', 999)], $progress->progress));
+        $outcomes = Handled::by($this->shop->jobs->get(TrackConsignments::TYPE), $job('first', $first->id), $job('second', $second->id), $job('third', 999));
 
-        self::assertSame(['first' => 'done', 'second' => 'retry', 'third' => 'done'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $progress->outcomes), 'the first was settled before the second was asked; a shipment gone is nothing to ask about');
-        self::assertStringContainsString('The tracking service is down.', $progress->outcomes['second']->error);
+        self::assertSame(['first' => 'done', 'second' => 'retry', 'third' => 'done'], array_map(static fn(JobOutcome $outcome): string => $outcome->kind, $outcomes), 'the first was settled before the second was asked; a shipment gone is nothing to ask about');
+        self::assertStringContainsString('The tracking service is down.', $outcomes['second']->error);
         self::assertSame('on_the_way', $this->shop->consignments->forOrder($placed->number)->shipments[0]->status);
     }
 }

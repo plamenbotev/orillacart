@@ -17,6 +17,7 @@ final readonly class TypeView
         public string $queue,
         public int $due,
         public int $running,
+        public int $retrying,
         public int $later,
         public int $failed,
     ) {}

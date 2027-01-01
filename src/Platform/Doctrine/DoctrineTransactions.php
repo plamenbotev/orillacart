@@ -112,6 +112,7 @@ final readonly class DoctrineTransactions implements Transactions
             }
             $result = $work();
             $this->entityManager->flush();
+            $this->afterCommit->writeLast();
             if ($outermost) {
                 $connection->executeStatement('RELEASE SAVEPOINT ' . self::MARK);
             }
@@ -178,6 +179,16 @@ final readonly class DoctrineTransactions implements Transactions
     public function afterwards(\Closure $work): void
     {
         $this->afterCommit->afterwards($work);
+    }
+
+    public function last(string $what, mixed $one, \Closure $write): void
+    {
+        $this->afterCommit->last($what, $one, $write);
+    }
+
+    public function gathered(string $what): array
+    {
+        return $this->afterCommit->gathered($what);
     }
 
     private function reopenIfClosed(): void

@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace OrillaCart\Returns\Application;
 
+use OrillaCart\Jobs\Application\DoneInATransaction;
 use OrillaCart\Jobs\Application\Dto\JobOutcome;
+use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\JobHandler;
-use OrillaCart\Jobs\Application\JobProgress;
 use OrillaCart\Jobs\Application\Jobs;
-use OrillaCart\Jobs\Application\NamesPeople;
+use OrillaCart\Jobs\Application\KeptAtErasure;
 use OrillaCart\Jobs\Application\ShowsPayload;
 use OrillaCart\Jobs\Application\TriesAsMail;
 use OrillaCart\Ordering\Application\OrderService;
@@ -16,7 +17,6 @@ use OrillaCart\Returns\Application\Dto\DeclareWithdrawal;
 use OrillaCart\Returns\Application\Dto\FindWithdrawableOrder;
 use OrillaCart\Returns\Domain\ReturnRuleViolation;
 use OrillaCart\Returns\Domain\WithdrawalOrderNotFound;
-use Psr\Log\LoggerInterface;
 
 /**
  * Finds the order a declaration is of (WithdrawalRequests::declare()) and files it. In a job, so neither the page's
@@ -28,8 +28,10 @@ use Psr\Log\LoggerInterface;
  * - Either is marked for the shop as not confirmed by email until the customer says it is theirs, from the link in the
  *   acknowledgement: the number and the email are no proof of who sent it.
  * - No such order, or nothing left of it: the consumer is told so, and the shop is told of the declaration.
+ *
+ * All of it in the job's own transaction: run again after it was filed, it would find nothing left and say so.
  */
-final readonly class FileDeclaredWithdrawal implements JobHandler, NamesPeople, ShowsPayload
+final readonly class FileDeclaredWithdrawal implements DoneInATransaction, JobHandler, KeptAtErasure, ShowsPayload
 {
     use TriesAsMail;
 
@@ -40,7 +42,6 @@ final readonly class FileDeclaredWithdrawal implements JobHandler, NamesPeople, 
         private OrderService $orders,
         private WithdrawalRequests $requests,
         private Jobs $jobs,
-        private LoggerInterface $logger,
     ) {}
 
     public static function type(): string
@@ -53,36 +54,28 @@ final readonly class FileDeclaredWithdrawal implements JobHandler, NamesPeople, 
         return [$payload['email'] ?? null];
     }
 
-    public function handle(array $jobs, JobProgress $progress): array
+    public function handle(QueuedJob $job): JobOutcome
     {
-        foreach ($progress->oneByOne($jobs) as $job) {
-            $number = $job->payload['order'] ?? null;
-            $email = $job->payload['email'] ?? null;
-            $name = $job->payload['name'] ?? null;
-            $part = $job->payload['part'] ?? null;
-            $declaredAt = $job->payload['declared_at'] ?? null;
-            if (!\is_int($number) || !\is_string($email) || !\is_string($name) || !\is_int($declaredAt)) {
-                $progress->done($job, JobOutcome::fail('The job does not hold a declaration.'));
-                continue;
+        $number = $job->payload['order'] ?? null;
+        $email = $job->payload['email'] ?? null;
+        $name = $job->payload['name'] ?? null;
+        $part = $job->payload['part'] ?? null;
+        $declaredAt = $job->payload['declared_at'] ?? null;
+        if (!\is_int($number) || !\is_string($email) || !\is_string($name) || !\is_int($declaredAt)) {
+            return JobOutcome::fail('The job does not hold a declaration.');
+        }
+        $mayMail = ($job->payload['mail'] ?? null) === true;
+        try {
+            if (\is_string($part)) {
+                $this->part($number, $email, $name, $part, $declaredAt, $mayMail);
+            } else {
+                $this->returns->withdraw(new DeclareWithdrawal($number, $email, $name, $email, null, new \DateTimeImmutable('@' . $declaredAt), proven: false));
             }
-            $mayMail = ($job->payload['mail'] ?? null) === true;
-            try {
-                if (\is_string($part)) {
-                    $this->part($number, $email, $name, $part, $declaredAt, $mayMail);
-                } else {
-                    $this->returns->withdraw(new DeclareWithdrawal($number, $email, $name, $email, null, new \DateTimeImmutable('@' . $declaredAt), proven: false));
-                }
-                $progress->done($job);
-            } catch (WithdrawalOrderNotFound|ReturnRuleViolation) {
-                $this->unmatched(['order' => $number, 'email' => $email, 'name' => $name, 'part' => $part, 'declared_at' => $declaredAt, 'locale' => $job->payload['locale'] ?? null], $mayMail);
-                $progress->done($job);
-            } catch (\Throwable $e) {
-                $this->logger->error('A withdrawal declared for order {order} could not be filed: {message}', ['order' => $number, 'message' => $e->getMessage(), 'exception' => $e]);
-                $progress->done($job, JobOutcome::retry($e->getMessage()));
-            }
+        } catch (WithdrawalOrderNotFound|ReturnRuleViolation) {
+            $this->unmatched(['order' => $number, 'email' => $email, 'name' => $name, 'part' => $part, 'declared_at' => $declaredAt, 'locale' => $job->payload['locale'] ?? null], $mayMail);
         }
 
-        return [];
+        return JobOutcome::done();
     }
 
     public function shownPayload(array $payload): array

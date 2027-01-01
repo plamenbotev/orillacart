@@ -11,6 +11,7 @@ use OrillaCart\Jobs\Application\Jobs;
 use OrillaCart\Jobs\Application\JobWorkers;
 use OrillaCart\Shared\Lifecycle\AfterResponse;
 use OrillaCart\Shared\Persistence\LoadedEntities;
+use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use Symfony\Component\Clock\MockClock;
@@ -57,7 +58,40 @@ final class TestJobs implements JobHandlers, AfterResponse
             public function forget(): void {}
 
             public function reread(string ...$classes): void {}
-        }, $this->clock, $this->logger, $this->context = new PlainJobContext());
+        }, $this->clock, $this->logger, $this->context = new PlainJobContext(), new readonly class ($this) implements Transactions {
+            public function __construct(private TestJobs $jobs) {}
+
+            public function run(\Closure $work): mixed
+            {
+                return $this->of()->run($work);
+            }
+
+            public function isOpen(): bool
+            {
+                return $this->of()->isOpen();
+            }
+
+            public function afterwards(\Closure $work): void
+            {
+                $this->of()->afterwards($work);
+            }
+
+            public function last(string $what, mixed $one, \Closure $write): void
+            {
+                $this->of()->last($what, $one, $write);
+            }
+
+            public function gathered(string $what): array
+            {
+                return $this->of()->gathered($what);
+            }
+
+            /** The test's, when it has any. */
+            private function of(): Transactions
+            {
+                return $this->jobs->transactions ??= new ImmediateTransactions();
+            }
+        });
         $this->jobs = new Jobs($this->queue, $this, $this->clock, $this, $this->runner, $this->workers, $this->queue->failed, $this->registry);
     }
 
