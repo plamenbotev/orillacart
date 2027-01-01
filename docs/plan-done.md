@@ -2090,3 +2090,4 @@ sent from a frame stay put off (1290).
 | ✅ | 1547 | P2 | The usual integration run did not cover the oldest supported WordPress. A separate command now checks activation, the product page, the cart and a test order without mail or a payment provider on either a 6.7 patch or the usual release (#15). |  |
 | ✅ | 1548 | P3 | Staff can save the visible product import errors as a UTF-8 text file, including the totals, the reason for stopping and how many refused rows have a reason shown (#16). |  |
 | ✅ | 1549 | P2 | The Polylang run now checks that trashing or deleting a translation leaves the original product's price and stock intact, that restoring a product brings back only the pages it took to the trash, and that deleting it removes both posts (#17). |  |
+| ✅ | 1550 | P2 | Check the actual PDF against the invoice page when two half forints add up to a whole and the shop changes its decimals before payment. Check a whole-forint order alongside it (#18). |  |
