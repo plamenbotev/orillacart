@@ -360,13 +360,14 @@ export function attachToShop(
 		...chosen(),
 	} );
 	const choosing = (): void => tell( framed, chosen() );
+	let stopWatchingTheme: ( () => void ) | undefined;
 	if ( frame.themed ) {
 		// After the frame shows: a font comes when it comes, as in any page.
 		framed.greeted = () =>
 			void document.fonts.ready
 				.then( () => themeFonts( themeValues( frame.element ) ) )
 				.then( ( fonts ) => tell( framed, { fonts } ) );
-		onSchemeChange( () =>
+		stopWatchingTheme = onSchemeChange( () =>
 			tell( framed, { theme: themeValues( frame.element ) } )
 		);
 	}
@@ -379,6 +380,7 @@ export function attachToShop(
 	const release = attach( framed );
 	return () => {
 		attached.delete( framed );
+		stopWatchingTheme?.();
 		document.removeEventListener( CART_CHANGED, heard );
 		document.removeEventListener( CHOICE_CHANGED, choosing );
 		release();

@@ -2114,3 +2114,4 @@ sent from a frame stay put off (1290).
 | ✅ | 1571 | P1 | The same work queued again after it was done is told apart from the first, so an email sent again for the same order is not taken for one already sent. |  |
 | ✅ | 1572 | P2 | No known vulnerability in any package the project installs: `js-yaml` and `ws`, which only the development tools use, are at their fixed versions. |  |
 | ✅ | 1573 | P2 | A notice posted as a storefront frame started could leave the temporary content above the loaded frame. The first positive height now removes that content and keeps the notice. |  |
+| ✅ | 1574 | P2 | A change of colour scheme used to read the theme again for every storefront frame a redraw had removed. Only frames still on the page follow changes to the device or the page now. |  |
