@@ -32,7 +32,8 @@ What the mark does:
 | Is left out of reports, lifetime values and exports | Is counted |
 | Shows a **Test** badge | |
 
-Every order of a test customer is a test order, from checkout too.
+Every order of a test customer is a test order, from checkout too. On a network of sites there are no test
+customers, since its users belong to the whole network: try the shop there with test orders, which need no account.
 
 ### Making it
 

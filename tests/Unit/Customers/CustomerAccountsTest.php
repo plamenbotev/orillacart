@@ -83,13 +83,14 @@ final class CustomerAccountsTest extends TestCase
         $this->shop->customers->invite(new CreateCustomer('nobody@example.com'), 7);
         self::assertCount(3, $this->shop->accountMail->sent, 'a new link once the last stopped working');
 
-        $tester = $this->shop->customers->create(new CreateCustomer('tester@shop.test', 'Test', 'Buyer', test: true));
-        self::assertTrue($tester->test, 'a test customer is made, of a domain kept for tests');
-        try {
-            $this->shop->customers->create(new CreateCustomer('tester@gmail.com', test: true));
-            self::fail('a test customer of a real domain on a network');
-        } catch (RuleViolation $e) {
-            self::assertSame('orillacart_test_email', $e->errorCode);
+        foreach (['tester@shop.test', 'tester@gmail.com'] as $email) {
+            try {
+                $this->shop->customers->create(new CreateCustomer($email, 'Test', 'Buyer', test: true));
+                self::fail("{$email} made a test customer on a network");
+            } catch (RuleViolation $e) {
+                self::assertSame('orillacart_no_test_customers_on_a_network', $e->errorCode);
+            }
+            self::assertFalse($this->shop->accounts->isRegistered($email));
         }
     }
 
@@ -196,15 +197,15 @@ final class CustomerAccountsTest extends TestCase
 
         $this->shop->accounts->network = true;
         $this->shop->accounts->elsewhere[502] = new CustomerRecord(502, 'other@example.com', 'Alan', 'Turing', '2025-01-01T00:00:00+00:00');
-        foreach (['tester@gmail.com', 'other@example.com'] as $email) {
+        foreach (['tester@gmail.com', 'other@example.com', 'tester@shop.test'] as $email) {
             try {
                 $this->shop->customers->create(new CreateCustomer($email, test: true), seesNetwork: true);
                 self::fail("{$email} made a test customer");
             } catch (RuleViolation $e) {
-                self::assertSame('orillacart_test_email', $e->errorCode, 'a real address, or a user of another site, is no test customer even for the network\'s administrators');
+                self::assertSame('orillacart_no_test_customers_on_a_network', $e->errorCode, 'no test customer on a network, even for its administrators, whatever the address');
             }
         }
-        self::assertTrue($this->shop->customers->create(new CreateCustomer('tester@shop.test', test: true), seesNetwork: true)->test);
+        self::assertFalse($this->shop->accounts->isRegistered('tester@shop.test'));
     }
 
     public function testOnANetworkACustomerOfAnotherShopBecomesOneOfThisShopAfterConfirming(): void

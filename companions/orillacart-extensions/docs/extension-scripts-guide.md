@@ -2447,7 +2447,8 @@ test "a trade customer orders" fn() {
 - `shop.products.publish` and `shop.products.add_variation` need no permission in a test's body, and work on a product
   the same test made; any other is refused. An order is placed
   only for a published product, so a test publishes the one it made.
-- A customer made in a test is a test customer and its orders test orders: never emailed, never invoiced. A product
+- A customer made in a test is a test customer and its orders test orders: never emailed, never invoiced. On a
+  network of sites no test customer is made, so such a test fails there saying so. A product
   made in a test is a draft until it publishes it.
 - Each is listed in the test's `effects` with its arguments, a call the shop refused too, and none of them is in the
   shop after the test: the customers' accounts, the products with their categories and attribute sets, the orders

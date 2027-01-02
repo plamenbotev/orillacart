@@ -28,7 +28,6 @@ use OrillaCart\Customers\Domain\Event\CustomerRegistered;
 use OrillaCart\Customers\Domain\InvitationNotFound;
 use OrillaCart\Customers\Domain\PendingAccount;
 use OrillaCart\Customers\Domain\PendingAccountRepository;
-use OrillaCart\Extension\Privacy\ReservedAddress;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Newsletter\Application\Newsletter;
 use OrillaCart\Newsletter\Domain\SignUpSource;
@@ -360,18 +359,13 @@ final readonly class CustomerService
         if ($this->accounts->isRegistered($email)) {
             throw new RuleViolation('This email has an account already.', 'orillacart_account_exists');
         }
-        if ($this->accounts->onNetwork() && !$seesNetwork && !$command->test) {
-            throw new RuleViolation('On a network of sites, invite the customer: they make their account from the link the shop sends.', 'orillacart_invite_instead');
-        }
-        // A test customer on a network, whoever makes it, has an address nobody has: of a domain kept for tests,
-        // and no user of another site, who would become a test customer here.
+        // A network's users are the network's: who is added to them is its rule, and nobody proves an address that
+        // takes no mail. So no test customer is made on a network, by anyone: the shop is tried with test orders.
         if ($this->accounts->onNetwork() && $command->test) {
-            if (!ReservedAddress::is($email)) {
-                throw new RuleViolation('On a network of sites, a test customer\'s email is of a domain kept for tests, such as tester@example.com or buyer@shop.test.', 'orillacart_test_email');
-            }
-            if ($this->accounts->elsewhere($email) !== null) {
-                throw new RuleViolation('Choose another email for the test customer.', 'orillacart_test_email');
-            }
+            throw new RuleViolation('On a network of sites there are no test customers: try the shop with a test order instead, which needs no account.', 'orillacart_no_test_customers_on_a_network');
+        }
+        if ($this->accounts->onNetwork() && !$seesNetwork) {
+            throw new RuleViolation('On a network of sites, invite the customer: they make their account from the link the shop sends.', 'orillacart_invite_instead');
         }
         $elsewhere = $this->accounts->onNetwork() ? $this->accounts->elsewhere($email) : null;
 

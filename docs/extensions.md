@@ -823,8 +823,8 @@ $named = $customers->search(null, words: 'Lovelace', limit: 10);
 with the lost-password link (the shop's welcome email says how). The addresses given go in the account's address
 book as where checkout starts, the billing one for shipping too when only it is given; without them the account
 keeps none. `test: true` makes a test customer (design 62). An email with an account already, an address the shop
-cannot take or, on a network of sites, a customer who is not a test one (the shop invites those) is an
-`\InvalidArgumentException` saying why. `search()` answers the customer of a whole email, any case, or those with
+cannot take or, on a network of sites, any customer at all (the shop invites the real ones, and a network has no
+test customers) is an `\InvalidArgumentException` saying why. `search()` answers the customer of a whole email, any case, or those with
 the words in their email or name, newest first, at most 100; never staff, never another site's users.
 
 Since version 62 `groups()` lists the shop's customer groups, and `joinGroup($customerId, $groupId)` and

@@ -205,7 +205,8 @@ today's orders** and **What is running low**.
 ## Trying the shop out
 
 An assistant that tries the shop out (a test customer, a test order, an extension's checkout) marks what it makes
-as test data: `create_customer` and `create_order` take `test: true`, and every order of a test customer is a test
+as test data: `create_customer` and `create_order` take `test: true` (a network of sites has no test customers,
+only test orders), and every order of a test customer is a test
 order too. Test data is never emailed, whatever its address; a test order takes no invoice number, issues no gift
 card, is told to no webhook and no tax service, and is left out of the reports, lifetime values and exports, of
 the carts counted abandoned or won back and of the agents' sales (PLAN 1153) (the

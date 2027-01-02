@@ -1097,7 +1097,7 @@ A page of the shop's customers, found by a search; nothing changes.
 
 ### `POST /customers`
 
-The shop makes a customer's account itself: an email that has none, a name, a password or none (the customer sets theirs through the lost-password link), and the groups it joins. Nobody is emailed: send_customer_welcome tells the customer. On a network of sites the shop's staff invite the customer instead, whoever has the email: the link to make the account goes to it, and the answer is 202 with the invitation, the same for every email; the network's administrators, who see all its users, make the account, or add a user of another site to this one.
+The shop makes a customer's account itself: an email that has none, a name, a password or none (the customer sets theirs through the lost-password link), and the groups it joins. Nobody is emailed: send_customer_welcome tells the customer. On a network of sites the shop's staff invite the customer instead, whoever has the email: the link to make the account goes to it, and the answer is 202 with the invitation, the same for every email; the network's administrators, who see all its users, make the account, or add a user of another site to this one. A network has no test customers (test: true is refused there): the shop is tried with test orders, which need no account.
 
 - Who: staff who may change customers (`orillacart_customers`); needs a nonce (not with an API key)
 - Body (JSON):
