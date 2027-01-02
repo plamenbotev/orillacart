@@ -203,6 +203,12 @@ On the same screen, **Search with** chooses what answers the search box:
 | **The shop's database (no setup)** | Most shops |
 | **OpenSearch (typos forgiven, for big catalogs)** | Large catalogues, with a search server of your own |
 
+The site's administrator enters where OpenSearch is, and the shop tests the address before it switches. The shop
+calls a public address only. A search server on the web server's own network (a private address, or the same
+machine) is saved by whoever runs the server: on a single site that is its administrator, on a network of sites
+the network's administrator. Once saved there, a site's administrator may switch between it and the database,
+but a changed address is held to public ones again.
+
 The screen says how many products are waiting to be indexed. **Rebuild the index** starts it afresh; you
 should rarely need it.
 

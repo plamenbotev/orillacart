@@ -121,6 +121,9 @@ Where this page left a choice, the stricter one was taken (the owner's word, 202
 - **Keys from before** are held to Shop manager by the migration, which is what they were, less WordPress's own.
 - **A few routes stay a full manager's**, each listed with its reason in `RouteRightsTest`: the change log,
   removing the test data, the sample data, the settings archive.
+- **One setting stays a full manager's**: whether deleting the plugin also deletes the shop's data. The settings
+  route keeps the settings right, and `SettingsService::update()`, which every way of saving settings goes
+  through, refuses a request that would change that one choice for anyone else; left out, it stays as saved.
 - **Home needs the reports right**: it is figures and recent orders. Others land on their first screen.
 - **Newsletter settings are settings**, not marketing, and group names, tax group names and shipping classes can
   be read by any staff, since the screens of several rights list them.
@@ -136,7 +139,22 @@ Where this page left a choice, the stricter one was taken (the owner's word, 202
   these routes' tools (they are left out of the assistant). A role someone has is not removed; a shipped role
   is never removed, and can be put back as shipped. Shop manager is not listed and cannot be narrowed.
 - **A key gets of a narrower role only the shop's rights and reading** (and uploading, for the catalog
-  editor): whatever a role editor adds to such a role later does not reach a key held to it.
+  editor): whatever a role editor adds to such a role later does not reach a key held to it. A key held to Shop
+  manager gets the shop's rights and the list of WordPress's the role is shipped with (below), whatever was added
+  to the role by hand.
+- **What Shop manager holds of WordPress is a list of the plugin's own**: pages, posts, media, comments and
+  categories, given once when the role is first made. It is not copied from the site's Editor role at an upgrade,
+  so a site that widens Editor does not widen Shop manager, and what the owner takes from Shop manager stays
+  taken. It never holds raw HTML (`unfiltered_html`).
+- **A key says who holds it.** Making one asks "It is for": an app or a script (`holder: integration`) or an AI
+  assistant (`holder: assistant`), with no default. An assistant's key, and an app connected through the consent
+  page, opens the MCP endpoint only; an integration's opens the shop's routes and not that endpoint. The
+  assistant's choices (its tools, what it asks first) exist for an assistant's key alone
+  (`orillacart_not_an_assistants_key` otherwise). What the owner chose to be asked about holds at the endpoint;
+  the routes would do the same work unasked, so the assistant's key does not open them.
+- **An application password is an app's request, as a key is.** The routes that are for someone logged in to the
+  site (making, listing and revoking keys, webhooks, and every route kept from keys) refuse it with 403
+  `orillacart_api_key_forbidden`.
 - **Add-ons name a right by its word** (1050, script language 4): `right: view_orders` on a `route`, an
   `admin_page` and an `assistant_tool`. None named, or a word the shop does not have, is a full manager's. A
   right on a `who: public` or `who: account` route is a finding. `request.user.rights` lists the caller's.

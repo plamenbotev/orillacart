@@ -162,6 +162,8 @@ that one would have its jobs run without its own and with the other site's. So `
 whose plugins, apart from those on for the whole network, are the starting site's, and names the others on start
 (and when they change) for workers of their own with `--url`. **Activate add-ons for the whole network** for one
 worker to serve every shop; an add-on on for some shops only needs a worker per shop that has it.
+The starting site's **Shop → Background jobs** screen names the sites it leaves out too, but only to someone who runs
+the network (`manage_network`): the staff of one site are not told which other sites run the shop.
 
 Without `--network` a worker serves the site `--url` names. A busy shop with workers of its own, beside the
 network's:

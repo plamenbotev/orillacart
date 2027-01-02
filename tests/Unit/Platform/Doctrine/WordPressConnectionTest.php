@@ -102,6 +102,19 @@ final class WordPressConnectionTest extends TestCase
         self::assertSame([[true, 'UPDATE wp_3_orillacart_orders SET id = id WHERE 0']], $wpdb->asked);
     }
 
+    /** Another plugin switched the process to site 3; the connection is the container's of site 7. */
+    public function testTheDropInIsAskedForTheTablesOfTheConnectionsSiteWhereverTheProcessIs(): void
+    {
+        $wpdb = new \LudicrousDB();
+        $tenant = self::handleOf();
+        $wpdb->answer = $tenant;
+        $GLOBALS['wpdb'] = $wpdb;
+        self::assertSame('wp_3_', $wpdb->prefix);
+
+        self::assertSame($tenant, new WordPressConnection('wp_7_orillacart_')->getNativeConnection());
+        self::assertSame([[true, 'UPDATE wp_7_orillacart_orders SET id = id WHERE 0']], $wpdb->asked);
+    }
+
     public function testADropInThatNamesNoServerIsAnError(): void
     {
         $wpdb = new \LudicrousDB();

@@ -27,12 +27,14 @@ final readonly class WordPressStaffRoles implements StaffRoles, StaffRoleStore
             return null;
         }
         $held = self::held($role);
-        if ($slug !== ShopCapabilities::SHOP_MANAGER) {
-            // A narrower role is made of the shop's rights. Whatever else it was given since, by a role editor or
-            // by hand, a key held to it is given what is on this list: never the site's settings, never everything.
-            $allowed = [...ShopCapabilities::beside($slug), ...Capability::given($held), Capability::STAFF];
-            $held = array_values(array_intersect($held, $allowed));
+        // Whatever else a role was given since, by a role editor or by hand, a key held to it is given what is on
+        // this list: the shop's rights and what the shop ships the role with of WordPress. Never the site's
+        // settings or its users; and everything of the shop only for Shop manager, which is what it is.
+        $allowed = [...ShopCapabilities::beside($slug), ...Capability::given($held), Capability::STAFF];
+        if ($slug === ShopCapabilities::SHOP_MANAGER) {
+            $allowed[] = Capability::MANAGE_SHOP;
         }
+        $held = array_values(array_intersect($held, $allowed));
 
         return [
             'slug' => $slug,
@@ -85,9 +87,7 @@ final readonly class WordPressStaffRoles implements StaffRoles, StaffRoleStore
         }
         // The shop's rights become these; what the role holds of WordPress (reading, uploading pictures) stays.
         $kept = array_filter($role->capabilities, static fn(string|int $capability): bool => !Capability::isStaff((string) $capability), ARRAY_FILTER_USE_KEY);
-        // WordPress has no way to rename a role or replace its capabilities but to make it again.
-        remove_role($slug);
-        add_role($slug, $name, $kept + array_fill_keys(Capability::held(Capability::given($rights)), true));
+        self::put($slug, $name, $kept + array_fill_keys(Capability::held(Capability::given($rights)), true));
 
         return true;
     }
@@ -115,10 +115,28 @@ final readonly class WordPressStaffRoles implements StaffRoles, StaffRoleStore
             ShopCapabilities::MARKETER => 'Marketer',
             ShopCapabilities::BOOKKEEPER => 'Bookkeeper',
         ];
-        remove_role($slug);
-        add_role($slug, $names[$slug] ?? $slug, $shipped);
+        self::put($slug, $names[$slug] ?? $slug, $shipped);
 
         return true;
+    }
+
+    /**
+     * Gives a role its name and capabilities in one write of the site's roles, whether it is there or not. WordPress
+     * has no call that renames a role or replaces its capabilities, and removing it to add it again is two writes:
+     * between them the role is not there, so whoever holds it has no rights, and a request that reads the roles then
+     * and writes them brings back neither. So the role is set in place, as WP_Roles::add_role() sets a new one.
+     *
+     * @param array<array-key, bool> $capabilities
+     */
+    private static function put(string $slug, string $name, array $capabilities): void
+    {
+        $roles = wp_roles();
+        $roles->roles[$slug] = ['name' => $name, 'capabilities' => $capabilities];
+        $roles->role_objects[$slug] = new \WP_Role($slug, $capabilities);
+        $roles->role_names[$slug] = $name;
+        if ($roles->use_db) {
+            update_option($roles->role_key, $roles->roles, true);
+        }
     }
 
     /** @return list<string> the shop's roles, the widest first, then the owner's */

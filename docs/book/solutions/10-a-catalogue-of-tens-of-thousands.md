@@ -50,6 +50,9 @@ between visitors, and are refreshed when the catalogue changes. Of all the steps
 typos are forgiven, words are matched as their language forms them (*lamps* finds *lamp*), and search stays
 quick at any size.
 
+A search server on the web server's own network is saved by whoever runs the server; on a network of sites that
+is the network's administrator, and a site's administrator names a public address only.
+
 After switching, **Rebuild the index** and let the workers finish it. The screen counts what is still
 waiting.
 

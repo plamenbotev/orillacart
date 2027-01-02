@@ -17,6 +17,10 @@ use OrillaCart\Shared\Security\Capability;
  * A shop manager runs the whole shop and edits the site's content like an editor, but cannot change users, plugins
  * or WordPress settings. The narrower roles hold only the rights of their work, and of WordPress only what lets
  * them into the admin.
+ *
+ * What a Shop manager holds of WordPress is a list written here (CONTENT), given once when the role is made: not a
+ * copy of the site's Editor role, which a site may have widened for reasons of its own (to edit users, say), and
+ * which would then be the Shop manager's too. What the owner takes from the role afterwards stays taken.
  */
 final readonly class ShopCapabilities implements LifecycleListener
 {
@@ -27,6 +31,24 @@ final readonly class ShopCapabilities implements LifecycleListener
     public const string MARKETER = 'orillacart_marketer';
     public const string BOOKKEEPER = 'orillacart_bookkeeper';
 
+    /**
+     * What a Shop manager holds of WordPress: the site's content, as WordPress ships its Editor role, without raw
+     * HTML (it runs as script for everyone who views it: the site's administrators decide that). An allow-list:
+     * nothing of users, plugins, themes or the site's settings is on it.
+     */
+    private const array CONTENT = [
+        'read',
+        'upload_files',
+        'moderate_comments',
+        'manage_categories',
+        'manage_links',
+        'edit_posts', 'edit_others_posts', 'edit_published_posts', 'edit_private_posts',
+        'publish_posts', 'read_private_posts',
+        'delete_posts', 'delete_others_posts', 'delete_published_posts', 'delete_private_posts',
+        'edit_pages', 'edit_others_pages', 'edit_published_pages', 'edit_private_pages',
+        'publish_pages', 'read_private_pages',
+        'delete_pages', 'delete_others_pages', 'delete_published_pages', 'delete_private_pages',
+    ];
     /** The narrower roles kept through an uninstall that kept the shop's data: slug => name and capabilities. */
     public const string KEPT_OPTION = 'orillacart_kept_staff_roles';
 
@@ -65,13 +87,15 @@ final readonly class ShopCapabilities implements LifecycleListener
     }
 
     /**
-     * What of WordPress a narrower role may carry to a key held to it: reading, and what the shop ships it with.
+     * What of WordPress a role of the shop's may carry to a key held to it: what the shop ships it with, so for a
+     * narrower role reading and little more, and for Shop manager the site's content. Whatever else a role was given
+     * since, by a role editor or by hand, is not on it.
      *
      * @return list<string>
      */
     public static function beside(string $slug): array
     {
-        return ['read', ...(self::NARROWER[$slug]['wordpress'] ?? [])];
+        return $slug === self::SHOP_MANAGER ? self::CONTENT : ['read', ...(self::NARROWER[$slug]['wordpress'] ?? [])];
     }
 
     public function __construct(private SettingsRepository $settings) {}
@@ -83,18 +107,10 @@ final readonly class ShopCapabilities implements LifecycleListener
         // The one that is all of them: the rights follow from it (StaffRights), so a new right needs no upgrade.
         $administrator?->add_cap(Capability::MANAGE_SHOP);
 
-        $manager = get_role(self::SHOP_MANAGER) ?? add_role(self::SHOP_MANAGER, 'Shop manager', ['read' => true]);
-        if ($manager !== null) {
-            // An editor's capabilities, or the least a manager needs where a site has removed the editor role.
-            $editor = get_role('editor');
-            $content = $editor === null ? ['read' => true, 'upload_files' => true] : $editor->capabilities;
-            foreach (array_keys(array_filter($content)) as $capability) {
-                $manager->add_cap($capability);
-            }
-            // Raw HTML in posts runs as script for everyone who views them: the site's administrators decide that.
-            $manager->remove_cap('unfiltered_html');
-            $manager->add_cap(Capability::MANAGE_SHOP);
-        }
+        // Made once, of the list above; one there already keeps what it holds, less what the owner took from it.
+        $manager = get_role(self::SHOP_MANAGER) ?? add_role(self::SHOP_MANAGER, 'Shop manager', array_fill_keys(self::CONTENT, true));
+        // What makes it the Shop manager: without it the role would manage nothing.
+        $manager?->add_cap(Capability::MANAGE_SHOP);
 
         foreach (self::NARROWER as $slug => $shipped) {
             // Made once: a role the owner changed since (Staff roles) stays as they left it.

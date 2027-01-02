@@ -45,6 +45,7 @@ final readonly class OptionEngineSettingsRepository implements EngineSettingsRep
             $this->secrets->open($text('password')) ?? '',
             $text('index', self::defaultIndex()),
             ($stored['ready'] ?? false) === true,
+            ($stored['server_network'] ?? false) === true,
         );
     }
 
@@ -57,6 +58,7 @@ final readonly class OptionEngineSettingsRepository implements EngineSettingsRep
             'password' => $this->secrets->seal($settings->password),
             'index' => $settings->index,
             'ready' => $settings->ready,
+            'server_network' => $settings->serverNetwork,
         ], true);
         // Settings saved anew (another server, an index built): an outage remembered of the old ones is forgotten.
         update_option(EngineCatalogSearch::OUTAGE_OPTION, '0', true);

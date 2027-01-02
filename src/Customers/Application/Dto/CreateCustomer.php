@@ -34,7 +34,7 @@ final readonly class CreateCustomer
         public array $groupIds = [],
         /**
          * Made to try the shop out (design 62): the account is never emailed, its orders are test orders, and it
-         * goes with the shop's test data.
+         * goes with the shop's test data. Refused on a network of sites, whose users are the network's.
          */
         public bool $test = false,
     ) {}

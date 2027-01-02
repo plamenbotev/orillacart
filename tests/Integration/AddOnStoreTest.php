@@ -17,6 +17,7 @@ use OrillaCart\Extension\Data\Store;
 use OrillaCart\Extension\Data\StoreDeclaration;
 use OrillaCart\Extension\Registry;
 use OrillaCart\Platform\Kernel;
+use OrillaCart\Platform\KernelSite;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\WordPress\Extensions\AddOnStores;
 use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
@@ -317,6 +318,7 @@ final class AddOnStoreTest extends RestTestCase
         $builder->getDefinition(RestRouteRegistrar::class)->setPublic(true);
         $builder->compile();
         $builder->set(PluginContext::class, SiteContext::now());
+        $builder->set(KernelSite::class, new KernelSite(get_current_blog_id()));
         self::assertTrue($this->isIn($builder));
         $routes = $builder->get(RestRouteRegistrar::class);
         self::assertInstanceOf(RestRouteRegistrar::class, $routes);

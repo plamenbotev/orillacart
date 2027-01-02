@@ -101,6 +101,21 @@ final class LegalReadinessTest extends TestCase
         self::assertSame(3, $shop->legal->current()->terms, 'as it was; a page still to be written may be chosen');
     }
 
+    public function testAPageBuyersCannotReadIsRefusedAsALegalPage(): void
+    {
+        $shop = $this->shop('DE', []);
+        $shop->legalPageFaults->closed = [2];
+        $shop->legal->update(new UpdateLegalSettings(terms: 3));
+
+        try {
+            $shop->legal->update(new UpdateLegalSettings(terms: 2, withdrawal: 3));
+            self::fail('a page with a password would be mailed to every buyer');
+        } catch (RuleViolation $e) {
+            self::assertSame('orillacart_legal_page_closed', $e->errorCode);
+        }
+        self::assertSame([3, null], [$shop->legal->current()->terms, $shop->legal->current()->withdrawal], 'as it was');
+    }
+
     public function testAShopOfDownloadsIsAdvisedToAskTheirBuyers(): void
     {
         $shop = $this->shop('US', ['US', 'DE']);

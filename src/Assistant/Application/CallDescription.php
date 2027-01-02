@@ -21,6 +21,7 @@ interface CallDescription
      * @param array<string, mixed> $arguments
      *
      * @throws CallRefused when the shop would refuse the call whatever the owner said
+     * @throws NotShownToCaller when what it would tell of the shop needs a right the caller lacks (#[Shows])
      */
     public function describe(ToolDefinition $tool, array $arguments, Caller $caller): ?string;
 }

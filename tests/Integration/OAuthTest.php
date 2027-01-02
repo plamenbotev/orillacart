@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Integrations\Application\ApiKeys;
 use OrillaCart\Integrations\Application\OAuthServer;
+use OrillaCart\Integrations\Domain\KeyHolder;
 use OrillaCart\Integrations\Domain\OAuthError;
 use OrillaCart\Integrations\Infrastructure\WordPress\ForgetUnconnectedOAuthClients;
 use OrillaCart\Integrations\Infrastructure\WordPress\Hooks\OAuthConsent;
@@ -100,7 +101,7 @@ final class OAuthTest extends RestTestCase
         $key = $server->authenticate($tokens['access_token']);
         self::assertNotNull($key);
         self::assertSame($admin, $key->userId);
-        self::assertTrue($key->oauth);
+        self::assertSame(KeyHolder::Assistant, $key->holder, 'an app that connects so is an assistant\'s');
 
         wp_set_current_user(0);
         $this->authenticate($tokens['access_token'], '/wp-json/orillacart/v1/settings');

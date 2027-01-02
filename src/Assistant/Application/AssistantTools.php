@@ -135,17 +135,24 @@ final readonly class AssistantTools
     }
 
     /**
-     * What the call would do, in words, for the owner's yes; null when no description knows the tool.
+     * What the call would do, in words, for the owner's yes; null when no description knows the tool, or when
+     * what one would tell needs a right the caller lacks (#[Shows]): the words go back to the caller too, and a
+     * call under one right is not told the records of another, as its answer is not (shown()). The call is then
+     * asked about as the tool and what the caller sent.
      *
      * @param array<string, mixed> $arguments
      */
     public function describe(ToolDefinition $tool, array $arguments, Caller $caller): ?string
     {
-        foreach ($this->descriptions->all() as $description) {
-            $described = $description->describe($tool, $arguments, $caller);
-            if ($described !== null) {
-                return $described;
+        try {
+            foreach ($this->descriptions->all() as $description) {
+                $described = $description->describe($tool, $arguments, $caller);
+                if ($described !== null) {
+                    return $described;
+                }
             }
+        } catch (NotShownToCaller) {
+            return null;
         }
 
         return null;

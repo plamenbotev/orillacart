@@ -6,8 +6,11 @@ namespace OrillaCart\Platform\WordPress\Storefront;
 
 use OrillaCart\Extension\Markup\PageText;
 use OrillaCart\Platform\DependencyInjection\TaggedKeyPass;
+use OrillaCart\Platform\KernelSite;
 use OrillaCart\Platform\PluginContext;
+use OrillaCart\Platform\WordPress\OfOneSite;
 use OrillaCart\Platform\WordPress\Registrar;
+use OrillaCart\Platform\WordPress\SiteKernels;
 use OrillaCart\Shared\Container\LocatedServices;
 use OrillaCart\Shared\WordPress\BlockContext;
 use OrillaCart\Shared\WordPress\BlockDefinition;
@@ -21,7 +24,7 @@ use Symfony\Component\DependencyInjection\ServiceLocator;
  * block directory read them as WordPress expects. A block is built only when a page renders it. The editor is
  * given the default layout of each block that holds others (assets/admin/blocks/page-blocks.tsx).
  */
-final readonly class BlockRegistrar implements Registrar
+final readonly class BlockRegistrar implements Registrar, OfOneSite
 {
     /**
      * @param ServiceLocator<BlockDefinition> $blocks by name
@@ -31,7 +34,13 @@ final readonly class BlockRegistrar implements Registrar
         private ServiceLocator $blocks,
         private PluginContext $context,
         private DefaultLayouts $layouts,
+        private KernelSite $site,
     ) {}
+
+    public function site(): int
+    {
+        return $this->site->id;
+    }
 
     public function register(): void
     {
@@ -46,10 +55,26 @@ final readonly class BlockRegistrar implements Registrar
                 continue;
             }
             register_block_type($this->context->path('blocks/' . substr($name, \strlen('orillacart/'))), [
-                'render_callback' => fn(array $attributes, string $content = '', ?\WP_Block $block = null): string => self::wrap($this->blocks->get($name)->render(self::named($attributes), BlockContext::of($content, $block))),
+                // On the shop of the site the page is drawn for; nothing where that site has no shop.
+                'render_callback' => fn(array $attributes, string $content = '', ?\WP_Block $block = null): string => SiteKernels::onProcessSite(
+                    $this,
+                    $this->context,
+                    static fn(self $there): string => $there->render($name, $attributes, $content, $block),
+                    static fn(): string => '',
+                ),
                 'skip_inner_blocks' => is_a($class, HoldsBlocks::class, true),
             ]);
         }
+    }
+
+    /**
+     * The block as this container's shop draws it.
+     *
+     * @param array<mixed> $attributes
+     */
+    public function render(string $name, array $attributes, string $content, ?\WP_Block $block): string
+    {
+        return self::wrap($this->blocks->get($name)->render(self::named($attributes), BlockContext::of($content, $block)));
     }
 
     public function giveLayouts(): void

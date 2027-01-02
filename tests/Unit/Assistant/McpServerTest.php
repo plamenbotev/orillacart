@@ -238,9 +238,18 @@ final class McpServerTest extends TestCase
         self::assertSame([], $this->calls->getArrayCopy());
     }
 
-    public function testByDefaultAKeysOwnYesRunsNothingOnlyTheOwnersPageDoes(): void
+    /** @return iterable<string, array{Caller}> */
+    public static function callersAskedOnThePage(): iterable
     {
-        $key = new Caller(1, 7, false);
+        yield 'a key, as the owner left it' => [new Caller(1, 7, false)];
+        // An application password, or a script in a logged-in browser: nothing is kept for it that trusts the app.
+        yield 'no key at all' => [new Caller(1, null, false)];
+        yield 'no key, whatever it says of itself' => [new Caller(1, null, false, new AssistantChoices(answer: AssistantChoices::IN_APP))];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('callersAskedOnThePage')]
+    public function testByDefaultAKeysOwnYesRunsNothingOnlyTheOwnersPageDoes(Caller $key): void
+    {
         $call = ['name' => 'refund_thing', 'arguments' => ['amount' => '5.00']];
         $meta = ['_meta' => ['io.modelcontextprotocol/protocolVersion' => '2026-07-28', 'io.modelcontextprotocol/clientCapabilities' => ['elicitation' => ['form' => [], 'url' => []]]]];
         $headers = ['mcp-protocol-version' => '2026-07-28', 'mcp-method' => 'tools/call', 'mcp-name' => 'refund_thing'];

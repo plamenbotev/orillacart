@@ -56,7 +56,8 @@ to the admin, which checks every message: `api(method, path, body)` calls the ex
 nonce added outside the frame, the route's permission checked as ever), `notice(text, tone)` after
 "Extension", the extension's name and its id, in the shop's words, so it does not read as the shop's own whatever
 the extension calls itself (PLAN 969, 975), `navigate(url)` to a
-screen of the admin, `media({ type, multiple })` the media library's picker. Links in the frame open in the
+screen of the Shop menu or to the shop's products in the admin, by an allow-list (`adminUrl()` in `extension-frame/host.ts`:
+no other address of the admin, so none that does something when opened and no page that asks for a yes), `media({ type, multiple })` the media library's picker. Links in the frame open in the
 admin when they point into it, and nowhere otherwise. The frame takes WordPress's admin styles and grows to its
 content. A form cannot be sent from the frame (no `allow-forms`): a screen that changes things does so through
 its routes, as before. What the frame cannot be kept from is leaving with what it holds by moving itself to

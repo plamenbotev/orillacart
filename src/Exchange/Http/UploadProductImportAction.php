@@ -19,12 +19,17 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /**
  * Reads a products file, a multipart upload with the file in the "file" field, ready to start.
+ *
+ * Whether its texts may hold HTML as it is, is asked here, of this request: a key is held to its role now, and the
+ * job that writes the rows later knows nothing of the key.
  */
 #[Tool(unasked: 'a file for an import, which start_product_import runs')]
 #[Route('/imports/products', methods: ['POST'], capability: Capability::CATALOG)]
 final readonly class UploadProductImportAction implements RequestHandlerInterface
 {
     private const int MAX_SIZE = 50 * 1024 * 1024;
+    /** WordPress's capability to write HTML that is not cleaned. */
+    private const string HTML_AS_IT_IS = 'unfiltered_html';
 
     public function __construct(
         private ProductImports $imports,
@@ -47,7 +52,7 @@ final readonly class UploadProductImportAction implements RequestHandlerInterfac
         }
         $file->moveTo($temporary);
         try {
-            return $this->responder->ok($this->imports->upload($temporary, $file->getClientFilename() ?? 'products.csv', $this->authorization->userId(), $request->getAttribute(RouteDefinition::VIA) === RouteDefinition::VIA_ASSISTANT), 201);
+            return $this->responder->ok($this->imports->upload($temporary, $file->getClientFilename() ?? 'products.csv', $this->authorization->userId(), $request->getAttribute(RouteDefinition::VIA) === RouteDefinition::VIA_ASSISTANT, $this->authorization->isGranted(self::HTML_AS_IT_IS)), 201);
         } finally {
             if (is_file($temporary)) {
                 unlink($temporary);

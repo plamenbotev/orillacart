@@ -39,7 +39,12 @@ cannot offer OAuth (http, or no pretty permalinks); the admin then says claude.a
 and shows the lines to paste for Claude Code, Claude Desktop (through `mcp-remote`), Cursor and VS Code. A request
 without a valid key or token gets 401 with `WWW-Authenticate: Bearer`, as the spec asks. A read-only key may call
 the endpoint and the routes that only work something out (a quote, the setup's plan), since they change
-nothing; every tool's own route is still held to the key's scope. The endpoint checks
+nothing; every tool's own route is still held to the key's scope. A key says who holds it when it is made, an
+integration or an assistant, with no default, and opens one door: an assistant's key (an app connected by OAuth
+is always one) opens this endpoint only, and any other route answers it 403 `orillacart_assistants_key_forbidden`;
+an integration's key opens the shop's routes and not this endpoint (403 `orillacart_integrations_key_forbidden`).
+What the owner chose for the assistant, such as being asked before a refund, holds at the endpoint; the routes
+would do the same work unasked, so the assistant's key does not open them. The endpoint checks
 `Origin` when a browser sends one, against DNS rebinding.
 
 **Tools come from the routes.** Every shop-manager route becomes a tool, read the way the REST docs are read:
@@ -119,12 +124,16 @@ only')]`) and is listed in a unit test (`RouteToolsTest::UNASKED`); a changing r
 that test, and asks as a change until it does.
 
 Each key says which classes need the owner's yes; by default all five do. A class added later is asked about on keys whose choices were saved before it, until the owner unticks it. A login, or an application password,
-has the defaults. A client that can ask its user (MCP
+has the defaults, and is always asked on the shop's own page, never in the app's window: no choice is kept for it
+that says the app may carry the answer. A client that can ask its user (MCP
 elicitation) is asked through the protocol: the tool answers "input required" with what it is about to do,
 and runs only when the client retries with the owner's yes. The question says it in words where a
 `CallDescription` knows the tool: applying the setup shows the plan it applies, change by change, with what it
 replaces or keeps and its warnings, or that the shop changed since and it will be refused. Other tools show
-what they do and the arguments they were given.
+what they do and the arguments they were given. So does a tool whose description would tell what its caller may
+not see: the words go back to the caller too, so what a description reads of the shop is held to the rights its
+views name (`#[Shows]`), through a route's own read (`RouteReads`) or through `ShownReads`, the one way from a
+description to the shop's services.
 In 2026-07-28 this is a plain retry of the same request. The question carries a state the shop signed with the
 site's secret: who asked, with which key, and a digest of the tool and its arguments. It lasts 15 minutes and
 is good once, so a yes cannot be replayed (a refund would run twice) or used for other arguments. Good once is
@@ -211,7 +220,8 @@ key, so this is how most owners connect. The plugin is its own OAuth 2.1 server 
   before the screen is drawn: an error about the app or its address is shown, never redirected to; any other
   goes back with `state` and `iss`. A loopback redirect may change its port, as native apps do.
 - **The yes is a key.** It is an API key under the manager's name, labelled as an app they connected, with the
-  scope they chose and the same ask-first choices as any key. Saying yes again to the same app reuses it.
+  scope they chose and the same ask-first choices as any assistant's key. It is an assistant's key: it opens the
+  MCP endpoint only. Saying yes again to the same app reuses it.
 - **Tokens.** A code is good once for ten minutes. An access token lasts an hour and opens the MCP endpoint only;
   a refresh token lasts thirty days and gives a new pair once. Only hashes are kept, and revoking the key ends
   them all.

@@ -72,6 +72,8 @@ final class Kernel
             $this->siteId = \function_exists('get_current_blog_id') ? get_current_blog_id() : 1;
             $this->container = $this->loadContainer();
             $this->container->set(PluginContext::class, $this->context);
+            // Its tables and callbacks are this site's from now on, wherever the process goes (KernelSite).
+            $this->container->set(KernelSite::class, new KernelSite($this->siteId));
         }
 
         return $this->container;

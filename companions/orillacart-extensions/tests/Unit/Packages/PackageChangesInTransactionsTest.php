@@ -114,6 +114,23 @@ final class PackageChangesInTransactionsTest extends TestCase
         self::assertSame('enabled', $service->enable('notes', $yes)->state, 'the same files again');
     }
 
+    public function testAYesNamesNoPermissionTheFilesDoNotAskFor(): void
+    {
+        $service = $this->service();
+        $service->install(new InstallPackage('notes', 'Notes', ['main.ocs' => self::SCRIPT]));
+        $more = new EnablePackage($service->package('notes')->filesDigest ?? '', ['cart:read', 'customers:read', 'prices:change']);
+
+        foreach ([fn() => $service->enable('notes', $more), fn() => $service->enableSummary('notes', $more, false)] as $asked) {
+            try {
+                $asked();
+                self::fail('More was granted than the files declare.');
+            } catch (PackageRuleViolation $e) {
+                self::assertSame('orillacart_extension_permissions_not_declared', $e->errorCode);
+            }
+        }
+        self::assertSame(['draft', []], [$service->package('notes')->state, $service->package('notes')->granted]);
+    }
+
     /** A file written after the files were checked, before they are enabled. */
     public function testFilesChangedWhileTheyAreCheckedAreNotEnabled(): void
     {

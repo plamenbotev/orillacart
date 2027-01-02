@@ -19,6 +19,10 @@ WordPress's **Users** screen.
 An **Administrator** can do all of it, and runs the site besides: plugins, themes, users. No shop role can
 do those, and none but Shop manager can edit the site's pages.
 
+What Shop manager holds of WordPress is a list of the shop's own: pages, posts, media, comments and categories,
+and never raw HTML. It is given once, when the role is first made, and does not follow the site's Editor role.
+If your site gives its editors more, Shop manager does not get it; what you take from Shop manager stays taken.
+
 The rights behind the roles, each with a way to look and a way to change:
 
 | Right | Covers |
@@ -71,7 +75,13 @@ for you. The key can then do what that role allows **and** what you may do yours
 - remove the role and its keys can do nothing.
 
 An assistant is shown only the tools of its key's role. An order-desk assistant is never offered "change the
-tax rates". A key is also never an administrator of the site, whoever made it: at most a Shop manager.
+tax rates". A key is also never an administrator of the site, whoever made it: at most a Shop manager. A key
+held to Shop manager gets the shop's rights and the role's list of WordPress as the shop ships it, whatever was
+added to the role by hand.
+
+A key also says whom it is for, under **It is for**: an app or a script, which calls the shop's API, or an AI
+assistant, which reaches the shop only through the assistant's address, where it asks you first (Manual,
+Chapters 19 and 21). Neither opens the other's door.
 
 So for a person who only answers "where is my order?" and books shipments: an account as **Order desk**, or
 an assistant whose key is held to **Order desk**, with every box under *Ask me first* ticked (Manual,

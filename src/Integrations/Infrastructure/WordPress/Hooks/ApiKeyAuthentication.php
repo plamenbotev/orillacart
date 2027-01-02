@@ -6,6 +6,7 @@ namespace OrillaCart\Integrations\Infrastructure\WordPress\Hooks;
 
 use OrillaCart\Integrations\Application\ApiKeys;
 use OrillaCart\Integrations\Application\OAuthServer;
+use OrillaCart\Integrations\Domain\KeyHolder;
 use OrillaCart\Integrations\Infrastructure\WordPress\ApiKeyRequest;
 use OrillaCart\Shared\Http\Routing\RouteCollection;
 use OrillaCart\Shared\WordPress\AsHook;
@@ -25,11 +26,13 @@ use OrillaCart\Shared\WordPress\AsHook;
  *
  * What a key saves as a post's content is cleaned of scripts, whoever its user is (cleaned()).
  */
+#[AsHook('determine_current_user', method: 'asked', filter: true, priority: 1, anySite: true)]
 #[AsHook('determine_current_user', method: 'user', filter: true, priority: 25, anySite: true)]
 #[AsHook('rest_authentication_errors', method: 'errors', filter: true, priority: 20)]
 #[AsHook('rest_pre_dispatch', method: 'dispatching', filter: true, priority: 1, arguments: 3)]
 #[AsHook('rest_api_init', method: 'serving', priority: 0)]
-#[AsHook('set_current_user', method: 'cleaned', priority: 20)]
+#[AsHook('set_current_user', method: 'cleaned', priority: 20, anySite: true)]
+#[AsHook('application_password_did_authenticate', method: 'password', anySite: true)]
 final readonly class ApiKeyAuthentication
 {
     public function __construct(
@@ -69,6 +72,23 @@ final readonly class ApiKeyAuthentication
     }
 
     /**
+     * WordPress asks who the user is: whether an application password says so is its answer to this asking (it
+     * answers after this, and before the key is read), not one it gave before.
+     */
+    public function asked(mixed $userId): mixed
+    {
+        $this->request->password = false;
+
+        return $userId;
+    }
+
+    /** WordPress logged the request in with an application password: an app's request, as one with a key is. */
+    public function password(): void
+    {
+        $this->request->password = true;
+    }
+
+    /**
      * WordPress serves the REST request now: the user it found before, without the key, is asked for again, so the
      * key's user is the one the route runs as.
      */
@@ -105,8 +125,9 @@ final readonly class ApiKeyAuthentication
     }
 
     /**
-     * A request a key authenticated reaches the shop's routes only, whatever its address said; one an OAuth token
-     * authenticated reaches the MCP endpoint only, the resource it was given for.
+     * A request a key authenticated reaches the shop's routes only, whatever its address said, and of them the one
+     * door of whoever holds it (KeyHolder): an assistant's key or token the MCP endpoint only, where what the owner
+     * chose for it holds (the tools it has, what it asks before doing); an integration's every route but that one.
      */
     public function dispatching(mixed $result, mixed $server, mixed $request): mixed
     {
@@ -114,8 +135,12 @@ final readonly class ApiKeyAuthentication
         if ($key === null || !$request instanceof \WP_REST_Request) {
             return $result;
         }
-        if ($key->oauth && $request->get_route() !== '/' . RouteCollection::REST_NAMESPACE . '/mcp') {
-            return new \WP_Error('orillacart_oauth_token_forbidden', __('This token is for the shop\'s MCP endpoint only.', 'orillacart'), ['status' => 403]);
+        $mcp = $request->get_route() === '/' . RouteCollection::REST_NAMESPACE . '/mcp';
+        if ($key->holder === KeyHolder::Assistant && !$mcp) {
+            return new \WP_Error('orillacart_assistants_key_forbidden', __('This key is an AI assistant\'s: it opens the shop\'s MCP endpoint only. Make a key for an integration to call the shop\'s API.', 'orillacart'), ['status' => 403]);
+        }
+        if ($key->holder === KeyHolder::Integration && $mcp) {
+            return new \WP_Error('orillacart_integrations_key_forbidden', __('This key is an integration\'s: it calls the shop\'s API, not the MCP endpoint. Make a key for an assistant, or connect the assistant\'s app to the shop.', 'orillacart'), ['status' => 403]);
         }
         if (self::ours($request->get_route())) {
             return $result;

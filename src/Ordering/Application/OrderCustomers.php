@@ -82,7 +82,7 @@ final readonly class OrderCustomers implements CustomerOrders
             return null;
         }
 
-        return [$order->billing, $order->shippingAddress];
+        return [$order->billing, $order->shippingAddress, $order->purchase];
     }
 
     public function exportPage(string $email, ?int $customerId, int $page, int $perPage): array

@@ -10,13 +10,10 @@ use OrillaCart\Assistant\Application\Dto\ToolDefinition;
 use OrillaCart\Ordering\Application\Dto\OrderLineView;
 use OrillaCart\Ordering\Application\Dto\OrderView;
 use OrillaCart\Ordering\Application\Dto\RefundLine;
-use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Ordering\Domain\OrderStatus;
 use OrillaCart\Payment\Application\Dto\RefundView;
 use OrillaCart\Payment\Application\Dto\SurplusPaymentView;
-use OrillaCart\Payment\Application\Refunds;
 use OrillaCart\Returns\Application\Dto\RefundWorthQuery;
-use OrillaCart\Returns\Application\ItemRefunds;
 use OrillaCart\Shared\Domain\NotFound;
 
 /**
@@ -33,9 +30,7 @@ final readonly class OrderMoneyDescription implements CallDescription
     ];
 
     public function __construct(
-        private OrderService $orders,
-        private Refunds $refunds,
-        private ItemRefunds $itemRefunds,
+        private ShownReads $shop,
         private ToldValues $values,
     ) {}
 
@@ -69,8 +64,8 @@ final readonly class OrderMoneyDescription implements CallDescription
         if ($id === null) {
             return null;
         }
-        $order = $this->orders->order($id);
-        $refunds = $this->refunds->forOrder($id);
+        $order = $this->shop->order($id);
+        $refunds = $this->shop->refunds($id);
         // The items named go back with their charges (a deposit), and an amount left out is what they are worth:
         // the owner weighs what will go, as ItemRefunds will make it.
         $named = [];
@@ -79,7 +74,7 @@ final readonly class OrderMoneyDescription implements CallDescription
                 $named[] = new RefundLine($line['line'], $line['quantity']);
             }
         }
-        $worth = $this->itemRefunds->worth($id, new RefundWorthQuery($named, Words::yes($arguments, 'shipping')));
+        $worth = $this->shop->refundWorth($id, new RefundWorthQuery($named, Words::yes($arguments, 'shipping')));
         $amount = Words::string($arguments, 'amount');
         $lines = [($amount === '' ? "Gives back what the items and shipping named are worth, {$worth->amount} {$order->currency}, of " : "Gives back {$amount} {$order->currency} of ") . Words::order($order) . '.', "The order came to {$order->total} {$order->currency}; {$order->refundedTotal} is refunded already, {$refunds->refundable} can be."];
         $lines[] = match (true) {
@@ -143,11 +138,11 @@ final readonly class OrderMoneyDescription implements CallDescription
     private function pending(array $arguments): ?array
     {
         $id = Words::int($arguments, 'id');
-        $orderId = $id === null ? null : $this->refunds->orderOf($id);
-        $refunds = $orderId === null ? null : $this->refunds->forOrder($orderId);
+        $orderId = $id === null ? null : $this->shop->orderOfRefund($id);
+        $refunds = $orderId === null ? null : $this->shop->refunds($orderId);
         $refund = $refunds === null ? null : array_find($refunds->refunds, static fn(RefundView $refund): bool => $refund->id === $id);
 
-        return $orderId === null || $refund === null ? null : [$refund, $this->orders->order($orderId), $refunds->provider ?? $refund->method];
+        return $orderId === null || $refund === null ? null : [$refund, $this->shop->order($orderId), $refunds->provider ?? $refund->method];
     }
 
     /**
@@ -156,16 +151,16 @@ final readonly class OrderMoneyDescription implements CallDescription
     private function surplus(array $arguments): ?string
     {
         $id = Words::int($arguments, 'id');
-        $orderId = $id === null ? null : $this->refunds->orderOfPayment($id);
+        $orderId = $id === null ? null : $this->shop->orderOfPayment($id);
         if ($orderId === null) {
             return null;
         }
-        $payment = array_find($this->refunds->forOrder($orderId)->surplus, static fn(SurplusPaymentView $payment): bool => $payment->id === $id);
+        $payment = array_find($this->shop->refunds($orderId)->surplus, static fn(SurplusPaymentView $payment): bool => $payment->id === $id);
         if ($payment === null) {
             return null;
         }
 
-        return "Gives back {$payment->left} {$payment->currency} through {$payment->method}: all that is left of a second payment of " . Words::order($this->orders->order($orderId)) . ', which another payment paid. The order stays as it is.';
+        return "Gives back {$payment->left} {$payment->currency} through {$payment->method}: all that is left of a second payment of " . Words::order($this->shop->order($orderId)) . ', which another payment paid. The order stays as it is.';
     }
 
     /**
@@ -177,12 +172,12 @@ final readonly class OrderMoneyDescription implements CallDescription
         if ($id === null) {
             return null;
         }
-        $order = $this->orders->order($id);
+        $order = $this->shop->order($id);
         $to = Words::string($arguments, 'status');
         $lines = ['Moves ' . Words::order($order) . ' from ' . (self::STATUSES[$order->status] ?? $order->status) . ' to ' . (self::STATUSES[$to] ?? Words::plain($to)) . ", {$order->total} {$order->currency}."];
         // Told from what the order itself would do (Order::move()), never a copy of its rules (PLAN 1134).
         $status = OrderStatus::tryFrom($to);
-        $move = $status === null ? null : $this->orders->statusMove($id, $status);
+        $move = $status === null ? null : $this->shop->statusMove($id, $status);
         if ($move === null || !$move->allowed) {
             $lines[] = 'The shop refuses this move: the order cannot become ' . (self::STATUSES[$to] ?? 'that') . ' from ' . (self::STATUSES[$order->status] ?? $order->status) . ', so nothing changes.'
                 . ($status === OrderStatus::Refunded ? ' An order is refunded by refund_order, which gives the money back.' : '');
@@ -249,7 +244,7 @@ final readonly class OrderMoneyDescription implements CallDescription
         if ($id === null) {
             return null;
         }
-        $order = $this->orders->order($id);
+        $order = $this->shop->order($id);
         $was = [];
         foreach ($order->lines as $line) {
             \assert($line instanceof OrderLineView);
@@ -276,7 +271,7 @@ final readonly class OrderMoneyDescription implements CallDescription
         if ($id === null) {
             return null;
         }
-        $order = $this->orders->order($id);
+        $order = $this->shop->order($id);
         $items = Words::lines($order, \is_array($arguments['lines'] ?? null) ? $arguments['lines'] : []);
 
         return 'Puts back in stock, to be sold again: ' . ($items === [] ? 'nothing' : implode(', ', $items)) . ', refunded items of ' . Words::order($order) . ' that came back.';
@@ -319,7 +314,7 @@ final readonly class OrderMoneyDescription implements CallDescription
         if ($id === null) {
             return null;
         }
-        $order = $this->orders->order($id);
+        $order = $this->shop->order($id);
         $lines = ['Records ' . Words::order($order) . " as paid: {$order->total} {$order->currency} came to the shop outside checkout, as cash or a bank transfer. No money is taken by this."];
         $lines[] = $order->status === 'on_hold' || $order->status === 'pending_payment' ? 'The order then moves on to be fulfilled, and the customer gets that status\'s email.' : 'Its status stays ' . (self::STATUSES[$order->status] ?? $order->status) . '.';
         if (Words::string($arguments, 'note') !== '') {
@@ -339,6 +334,6 @@ final readonly class OrderMoneyDescription implements CallDescription
             return null;
         }
 
-        return 'Forgets the customer of ' . Words::order($this->orders->order($id)) . ' for good: their name, email, addresses and answers are wiped from it, and cannot come back. Its sums stay for the books.';
+        return 'Forgets the customer of ' . Words::order($this->shop->order($id)) . ' for good: their name, email, addresses and answers are wiped from it, and cannot come back. Its sums stay for the books.';
     }
 }

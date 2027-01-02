@@ -115,6 +115,33 @@ final class HostRules
         return Ops::pack($payload);
     }
 
+    /**
+     * What jobs.forget is given to choose the jobs by, as the queue compares it with a payload: a map that names
+     * something, never all of them.
+     *
+     * @return array<array-key, mixed>
+     */
+    public static function jobsHaving(mixed $having): array
+    {
+        $packed = \is_array($having) && $having !== [] && !array_is_list($having) ? self::jobPayload($having) : null;
+        if (!\is_array($packed)) {
+            throw new ScriptError('jobs.forget takes a map of what the jobs were given: jobs.forget("remind", { email: event.person })');
+        }
+
+        return $packed;
+    }
+
+    /**
+     * Whether a job's payload has these values: each one named is there and the same, at any depth. The queue's own
+     * rule (DbalJobQueue::forgetWith), for the list a test keeps.
+     *
+     * @param mixed $having what jobsHaving() made of the values, as the payload is written
+     */
+    public static function jobHas(mixed $payload, mixed $having): bool
+    {
+        return \is_array($payload) && \is_array($having) && array_replace_recursive($payload, $having) === $payload;
+    }
+
     /** @param list<string> $declared the jobs the extension declares */
     public static function jobName(mixed $name, array $declared): string
     {

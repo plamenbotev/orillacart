@@ -50,7 +50,9 @@ Shop → Import and export (also beside "Add New" on the products list).
   a sale, a measure, a stockroom's level) and keeps a price or a name. A row that finds nothing adds a product,
   which needs a name and a price. Variations are made on the product's screen; rows only change them. Categories
   missing are made, with their parents. A refused row is reported with its number and why (the first 200), and
-  the others go on.
+  the others go on. The file's descriptions are cleaned of scripts and unsafe HTML as a shop manager's writing is.
+  They are kept as written only when the upload's request may write raw HTML on the site (an administrator logged
+  in, never a key), which is kept with the import, and the uploader still may when the job writes the rows.
 
 ## Bulk edit and duplicate
 

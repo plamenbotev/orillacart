@@ -150,6 +150,59 @@ final class SiteKernels
     }
 
     /**
+     * Runs what WordPress calls back for the shop (a hook, a block's render, a route, a scheduled task) on the shop
+     * of the site the process is on then: on the one given when its container is that site's, on the same class of
+     * that site's container otherwise (forHook()); $skipped answers when the shop does not run there. Inside a step
+     * the step's own container comes before the one that registered the callback. The one owner of this choice:
+     * nothing WordPress calls reads or writes a site with the container of another.
+     *
+     * @template R of OfOneSite
+     * @template T
+     *
+     * @param R                    $registered the one WordPress was given
+     * @param \Closure(R): T       $call       the work, on the one whose site the process is on
+     * @param \Closure(?string): T $skipped    told why, as forHook() says
+     *
+     * @return T
+     */
+    public static function onProcessSite(OfOneSite $registered, ?PluginContext $context, \Closure $call, \Closure $skipped): mixed
+    {
+        $own = self::ofStep($registered);
+        $site = self::processSite();
+        if ($own->site() === $site) {
+            return $call($own);
+        }
+        $class = $registered::class;
+
+        return self::forHook($site, $context, static function (ContainerInterface $container) use ($class, $site, $call): mixed {
+            $theirs = $container->get($class);
+            if (!$theirs instanceof $class || $theirs->site() !== $site) {
+                throw new \LogicException(\sprintf('The container made for site %d has no %s of that site.', $site, $class));
+            }
+
+            return $call($theirs);
+        }, $skipped);
+    }
+
+    /**
+     * The same class as the step under way has it, when one is and its container has it; the one given otherwise.
+     *
+     * @template R of object
+     *
+     * @param R $registered
+     *
+     * @return R
+     */
+    public static function ofStep(object $registered): object
+    {
+        $current = self::current();
+        $class = $registered::class;
+        $own = $current !== null && $current->has($class) ? $current->get($class) : null;
+
+        return $own instanceof $class ? $own : $registered;
+    }
+
+    /**
      * Runs a hook's step on the container of the site the process is on, which is not the one the hook's class
      * would come from; $skipped answers instead when the shop does not run there (OFF), its tables are behind the
      * files' build (BEHIND), or the site's container is being made (a hook firing while it is made: null).

@@ -31,6 +31,31 @@ final class OptionLegalSettingsRepositoryTest extends LegalSettingsRepositoryCon
         }
     }
 
+    protected function givePassword(int $page): void
+    {
+        wp_update_post(['ID' => $page, 'post_password' => 'trade']);
+    }
+
+    public function testAPrivatePageGivesNoText(): void
+    {
+        $legal = $this->legal();
+        $page = $legal->makePage('Staff handbook', '<p>Not for buyers.</p>', true);
+        wp_update_post(['ID' => $page, 'post_status' => 'private']);
+
+        self::assertNull($legal->published($page));
+        self::assertTrue($legal->isPage($page));
+    }
+
+    public function testAPageInTheBinIsNoPage(): void
+    {
+        $legal = $this->legal();
+        $page = $legal->makePage('Old terms', '<p>Gone.</p>', true);
+        wp_trash_post($page);
+
+        self::assertFalse($legal->isPage($page));
+        self::assertNull($legal->published($page));
+    }
+
     /** The site's, noting the pages it makes so the test takes them away. */
     protected function legal(): LegalSettingsRepository
     {

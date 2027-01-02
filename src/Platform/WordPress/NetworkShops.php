@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OrillaCart\Platform\WordPress;
 
 use OrillaCart\Platform\Kernel;
+use OrillaCart\Platform\Lifecycle\PluginLifecycle;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\WordPress\Upgrades\SiteUpgrades;
 use OrillaCart\Shared\WordPress\OtherShops;
@@ -37,5 +38,22 @@ final readonly class NetworkShops implements OtherShops
                 $step($kernel->container());
             });
         }
+    }
+
+    public function keepData(): bool
+    {
+        if (!is_multisite()) {
+            return false;
+        }
+        $here = get_current_blog_id();
+        // Every site, archived and deleted ones too: their tables are there until the site is dropped for good.
+        foreach (get_sites(['fields' => 'ids', 'number' => 0, 'orderby' => 'id']) as $siteId) {
+            // The shop's data goes together with the build its tables are at (PluginLifecycle::remove()).
+            if ((int) $siteId !== $here && get_blog_option((int) $siteId, PluginLifecycle::VERSION_OPTION) !== false) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

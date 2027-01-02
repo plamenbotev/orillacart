@@ -57,11 +57,8 @@ final readonly class JobFunctions implements HostNamespace
             new HostFunction('jobs.forget', function (Context $c, mixed $name, mixed $having): int {
                 $name = Ops::text($name);
                 $this->declared($c->grant->extension, $name) ?? throw new ScriptError(\sprintf('The extension declares no job "%s"', $name));
-                if (!\is_array($having) || $having === [] || array_is_list($having)) {
-                    throw new ScriptError('jobs.forget takes a map of what the jobs were given: jobs.forget("remind", { email: event.person })');
-                }
 
-                return $this->jobs->forgetWith(ExtensionWork::RUN, ['extension' => $c->grant->extension, 'what' => 'job ' . $name, 'arguments' => [HostRules::jobPayload($having)]]);
+                return $this->jobs->forgetWith(ExtensionWork::RUN, ['extension' => $c->grant->extension, 'what' => 'job ' . $name, 'arguments' => [HostRules::jobsHaving($having)]]);
             }, 2, 2, 'jobs.forget(name, { key: value }): takes back every job of that name whose payload has these values, waiting or failed, as when the person in them is erased; how many', writes: true, counts: HostFunction::QUERY, takesValues: true),
         ];
     }

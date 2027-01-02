@@ -57,6 +57,11 @@ translations table, each kept by the text it translates, so WPML's translators g
 A text nobody changed keeps the plugin's own translation, also in an email that was changed: who only adds a logo to
 the shipping email does not send English to a German reader.
 
+A language's words may hold no more than the site's own: the words of an email and of the foot in another language are
+cleaned as the main language's are (`EmailLayout::wordsFor()`, `EmailLookService`), when they are saved and again when
+they are read, whoever wrote them, a translation plugin too. Words the email cannot keep are refused at a save and left
+out at a read.
+
 ## How it is sent
 
 `EmailHtml` turns the pieces into what mail programs show: tables, styles in the elements, and Outlook's own tables

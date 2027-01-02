@@ -25,10 +25,12 @@ final readonly class ApiKeyView
         public ?string $client = null,
         /** The staff role it is held to, by its name in WordPress. */
         public string $role = '',
+        /** Who holds it: "integration" (it calls the shop's API) or "assistant" (it calls the MCP endpoint only). */
+        public string $holder = 'integration',
     ) {}
 
     public static function of(ApiKey $key, string $user): self
     {
-        return new self($key->id(), $key->name(), $key->userId(), $user, $key->scope()->value, $key->prefix(), $key->createdAt()->format(\DATE_ATOM), $key->lastUsedAt()?->format(\DATE_ATOM), $key->client(), $key->role());
+        return new self($key->id(), $key->name(), $key->userId(), $user, $key->scope()->value, $key->prefix(), $key->createdAt()->format(\DATE_ATOM), $key->lastUsedAt()?->format(\DATE_ATOM), $key->client(), $key->role(), $key->holder()->value);
     }
 }

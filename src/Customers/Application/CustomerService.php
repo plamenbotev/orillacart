@@ -28,7 +28,6 @@ use OrillaCart\Customers\Domain\Event\CustomerRegistered;
 use OrillaCart\Customers\Domain\InvitationNotFound;
 use OrillaCart\Customers\Domain\PendingAccount;
 use OrillaCart\Customers\Domain\PendingAccountRepository;
-use OrillaCart\Extension\Privacy\ReservedAddress;
 use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Newsletter\Application\Newsletter;
 use OrillaCart\Newsletter\Domain\SignUpSource;
@@ -360,18 +359,13 @@ final readonly class CustomerService
         if ($this->accounts->isRegistered($email)) {
             throw new RuleViolation('This email has an account already.', 'orillacart_account_exists');
         }
-        if ($this->accounts->onNetwork() && !$seesNetwork && !$command->test) {
-            throw new RuleViolation('On a network of sites, invite the customer: they make their account from the link the shop sends.', 'orillacart_invite_instead');
-        }
-        // A test customer on a network, whoever makes it, has an address nobody has: of a domain kept for tests,
-        // and no user of another site, who would become a test customer here.
+        // A network's users are the network's: who is added to them is its rule, and nobody proves an address that
+        // takes no mail. So no test customer is made on a network, by anyone: the shop is tried with test orders.
         if ($this->accounts->onNetwork() && $command->test) {
-            if (!ReservedAddress::is($email)) {
-                throw new RuleViolation('On a network of sites, a test customer\'s email is of a domain kept for tests, such as tester@example.com or buyer@shop.test.', 'orillacart_test_email');
-            }
-            if ($this->accounts->elsewhere($email) !== null) {
-                throw new RuleViolation('Choose another email for the test customer.', 'orillacart_test_email');
-            }
+            throw new RuleViolation('On a network of sites there are no test customers: try the shop with a test order instead, which needs no account.', 'orillacart_no_test_customers_on_a_network');
+        }
+        if ($this->accounts->onNetwork() && !$seesNetwork) {
+            throw new RuleViolation('On a network of sites, invite the customer: they make their account from the link the shop sends.', 'orillacart_invite_instead');
         }
         $elsewhere = $this->accounts->onNetwork() ? $this->accounts->elsewhere($email) : null;
 
@@ -577,22 +571,29 @@ final readonly class CustomerService
             }
             $id = $this->accounts->register($account->email(), $command->password, $account->firstName(), $account->lastName());
         }
-        // The addresses the customer gave last: an order of years ago may be from a home they left.
-        $addressedBy = $account->orderIds() !== [] ? max($account->orderIds()) : null;
-        $addressed = false;
         // The link came to the email, so its owner made the account: the orders placed with it as a guest join
         // it, the ones placed while asking first, as the confirmation email says; unless the shop chose only those.
         $guestOrders = $this->settings->load()->guestOrders ? $this->orders->guestOrdersOf($account->email()) : [];
-        $addressedBy ??= $guestOrders === [] ? null : max($guestOrders);
-        foreach (array_values(array_unique([...$account->orderIds(), ...$guestOrders])) as $orderId) {
-            $addresses = $this->orders->giveTo($orderId, $id);
-            if ($addresses === null) {
+        // The address book starts with the addresses the customer gave last: an order of years ago may be from a
+        // home they left. Of the orders the account was asked for with, whichever is the latest. Of those found by
+        // the email alone, only one that was bought: anybody can type an email at the checkout, and an order nobody
+        // paid for would put a stranger's address where the customer's next order is sent by default.
+        $own = $account->orderIds();
+        $remembered = [];
+        foreach (array_values(array_unique([...$own, ...$guestOrders])) as $orderId) {
+            $given = $this->orders->giveTo($orderId, $id);
+            if ($given === null) {
                 continue;
             }
-            if (!$addressed && $orderId === $addressedBy) {
-                $this->accounts->saveAddresses($id, new AddressBook()->remembering(...$addresses));
-                $addressed = true;
+            [$billing, $shipping, $bought] = $given;
+            if ($bought || \in_array($orderId, $own, true)) {
+                $remembered[$orderId] = [$billing, $shipping];
             }
+        }
+        $asked = array_filter($remembered, static fn(int $orderId): bool => \in_array($orderId, $own, true), ARRAY_FILTER_USE_KEY);
+        $latest = $asked === [] ? $remembered : $asked;
+        if ($latest !== []) {
+            $this->accounts->saveAddresses($id, new AddressBook()->remembering(...$latest[max(array_keys($latest))]));
         }
         // The groups the shop invited the customer into, those still there.
         foreach ($account->groupIds() as $groupId) {

@@ -116,7 +116,8 @@ between visitors. It is the single largest gain for a shop with real traffic.
 ### 3. Search
 
 For a large catalogue, or when shoppers' typos should be forgiven, switch **Search with** to OpenSearch
-(Chapter 15). You need a search server of your own.
+(Chapter 15). You need a search server of your own; one on the web server's own network is saved by whoever
+runs the server (on a network of sites, the network's administrator).
 
 ### 4. Sending large downloads
 
@@ -134,11 +135,23 @@ shop ships can be **put back as shipped**. What you change applies at once to ev
 to every API key and assistant held to it. Shop manager is not listed: it may do everything. Solution 11 says
 how to choose.
 
+Of WordPress, Shop manager holds pages, posts, media, comments and categories, and never raw HTML. This is a list
+of the shop's own, given when the role is first made. It does not follow the site's Editor role: widening Editor
+does not widen Shop manager, and what you take from Shop manager stays taken.
+
 ### 5. Old history
 
 **Settings › General › Keep history for (days)** deletes stock movements, past prices and the record of
 abandoned carts older than that, daily. Orders are kept. A shop with many products and frequent stock changes
 should not keep this for ever.
+
+### 6. What deleting the plugin removes
+
+**Settings › General › More options › Remove all shop data when the plugin is deleted** decides what happens when
+somebody deletes OrillaCart on the Plugins screen. Off, as it begins, the orders, products and settings stay in
+the database for when the plugin comes back. On, they go with it, for good. Only a full shop manager changes
+this: staff who may change the other settings see it greyed, and the API and the assistant leave it as it is
+for them.
 
 ## A network of shops
 

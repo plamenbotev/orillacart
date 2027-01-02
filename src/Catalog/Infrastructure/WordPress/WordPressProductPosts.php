@@ -115,10 +115,14 @@ final readonly class WordPressProductPosts implements ProductPosts
         }
     }
 
-    public function asUser(?int $userId, \Closure $work): mixed
+    public function asUser(?int $userId, \Closure $work, bool $cleaned = true): mixed
     {
         $was = get_current_user_id();
+        // WordPress decides by the user alone whether their HTML is cleaned (kses_init, on set_current_user).
         wp_set_current_user($userId ?? 0);
+        if ($cleaned) {
+            kses_init_filters();
+        }
         try {
             return $work();
         } finally {

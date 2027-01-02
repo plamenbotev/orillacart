@@ -8,6 +8,7 @@ use OrillaCart\Settings\Domain\LegalPageFault;
 use OrillaCart\Settings\Domain\LegalPageFaults;
 use OrillaCart\Settings\Domain\LegalPart;
 use OrillaCart\Shared\I18n\ContentLanguages;
+use OrillaCart\Shared\WordPress\ReadablePage;
 use OrillaCart\Storefront\Domain\ShopPagesRepository;
 use OrillaCart\Storefront\Infrastructure\WordPress\Blocks\WithdrawalBlock;
 
@@ -28,6 +29,7 @@ final readonly class ChosenLegalPages implements LegalPageFaults
 
         return match (true) {
             $this->inUse($page) => LegalPageFault::InUse,
+            !ReadablePage::canBe($post) => LegalPageFault::Closed,
             self::isSample($post) => LegalPageFault::Sample,
             $part === LegalPart::WithdrawalForm && !HeldBlocks::any([WithdrawalBlock::name()], $post->post_content) => LegalPageFault::NoForm,
             default => null,

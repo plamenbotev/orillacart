@@ -313,7 +313,7 @@ test "an order that does not ship gets none" {
 - Background work may run twice: look before you act.
 - `fail unavailable` has a job tried again; an error counts against the extension.
 - A schedule pushes one job per record.
-- In a test, `jobs.push` records. A test's `shop` map answers reads.
+- In a test, `jobs.push` records, and `jobs.cancel` and `jobs.forget` take from what it recorded. A test's `shop` map answers reads.
 
 ## Exercises
 

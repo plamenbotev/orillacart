@@ -36,6 +36,7 @@ import {
 	settingsKey,
 } from './api';
 import { reload, remember, useServer } from '../shared/query';
+import { may } from '../shared/rights';
 import { useForm } from '../shared/useForm';
 import {
 	Field,
@@ -773,10 +774,18 @@ export function SettingsScreen() {
 									'Remove all shop data when the plugin is deleted',
 									'orillacart'
 								) }
-								help={ __(
-									'Orders, products, customers’ shop data, settings and stored files go with the plugin, for good. Without it, deleting the plugin keeps them for when it comes back. The same holds for an add-on’s own tables when that add-on is deleted.',
-									'orillacart'
-								) }
+								help={
+									may( 'manage_orillacart' )
+										? __(
+												'Orders, products, customers’ shop data, settings and stored files go with the plugin, for good. Without it, deleting the plugin keeps them for when it comes back. The same holds for an add-on’s own tables when that add-on is deleted.',
+												'orillacart'
+											)
+										: __(
+												'Orders, products, customers’ shop data, settings and stored files go with the plugin, for good. Without it, deleting the plugin keeps them for when it comes back. Only a full shop manager changes this.',
+												'orillacart'
+											)
+								}
+								disabled={ ! may( 'manage_orillacart' ) }
 								checked={ form.remove_data_on_uninstall }
 								onChange={ ( value ) =>
 									update( 'remove_data_on_uninstall', value )

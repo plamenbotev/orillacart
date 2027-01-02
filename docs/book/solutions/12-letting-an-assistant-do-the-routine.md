@@ -118,9 +118,11 @@ Read only.
 
 ## Why this is safe enough
 
-Because of three things the shop does, not because assistants are careful:
+Because of four things the shop does, not because assistants are careful:
 
 1. A key can do only what the manager who made it can, and only in the areas you ticked.
 2. What matters is asked, in the shop's words, and your yes covers exactly what you read. If the thing
    changed in between, the yes no longer holds.
 3. API keys and webhooks cannot be managed by an assistant at all. It cannot widen its own access.
+4. The assistant's key opens the assistant's address only. It cannot do the same work through the shop's API,
+   where nothing is asked.

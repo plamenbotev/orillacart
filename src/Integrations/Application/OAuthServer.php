@@ -314,7 +314,7 @@ final readonly class OAuthServer
         }
         $key = $token->key();
 
-        return new AuthenticatedKey($key->id(), $key->userId(), $key->scope(), $key->name(), $key->assistant(), true, $key->role());
+        return new AuthenticatedKey($key->id(), $key->userId(), $key->scope(), $key->name(), $key->assistant(), $key->holder(), $key->role());
     }
 
     /**

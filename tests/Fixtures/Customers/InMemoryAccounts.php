@@ -53,8 +53,8 @@ final class InMemoryAccounts implements Accounts
         return isset($this->accounts[$id]) && !\in_array($id, $this->staff, true);
     }
 
-    /** @var array<string, string> */
-    public array $roles = ['orillacart_customer' => 'Shop customer', 'subscriber' => 'Subscriber', 'author' => 'Author'];
+    /** @var array<string, string> the roles that only read: an author's or an editor's is never one */
+    public array $roles = ['orillacart_customer' => 'Shop customer', 'subscriber' => 'Subscriber', 'member' => 'Member'];
 
     public function availableRoles(): array
     {

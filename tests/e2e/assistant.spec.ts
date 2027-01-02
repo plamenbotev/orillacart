@@ -94,6 +94,7 @@ test.beforeAll( async ( { requestUtils } ) => {
 			name: 'E2E assistant',
 			scope: 'read_write',
 			role: 'orillacart_shop_manager',
+			holder: 'assistant',
 		},
 	} );
 	key = { id: made.api_key.id, secret: made.key };

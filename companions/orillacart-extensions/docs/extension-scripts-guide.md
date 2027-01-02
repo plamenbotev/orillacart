@@ -1190,7 +1190,7 @@ and no network (`fetch` is refused). `orillacart` is their way out, each call a 
 | ------------------------------------------- | ----------------------------------------------------------------------------- |
 | `orillacart.api(method, path, body)`        | one of the extension's own routes, `/addons/x/<extension>/…`, with a query of plain names (`?page=2&filter[status]=open`); any other path, and a query name that is not letters, digits, `-` and `_` after a letter, is a 403, as the storefront's client answers: `{ ok, status, data }` or `{ ok, status, code, message, violations, retryAfter }`; a 429 (a site's own limit, as a manager's calls are not counted) also shows the manager a notice, and `retryAfter` is the seconds to wait |
 | `orillacart.notice(text, tone)`             | a notice above the screen, after whose it is (`Extension “Tickets” (tickets): Closed.`); tone `success`, `error`, `warning` or `info` |
-| `orillacart.navigate(url)`                  | opens a screen of the admin; for an address elsewhere (`https:`, `mailto:`, `tel:`) the shop shows it and asks first; any other is refused |
+| `orillacart.navigate(url)`                  | opens a screen of the Shop menu (`admin.php?page=orillacart-…`: the shop's, an add-on's, an extension's), the shop's product list (`edit.php?post_type=orillacart_product`), a new product (`post-new.php?post_type=orillacart_product`) or a product's editor (`post.php?post=<id>&action=edit`); for an address elsewhere (`https:`, `mailto:`, `tel:`) the shop shows it and asks first; any other, the rest of the admin included, is refused |
 | `orillacart.copy(text)`                     | puts a text on the visitor's clipboard, on a site with https                     |
 | `orillacart.save(name, content)`            | saves a file on the visitor's device: a text or a `Blob` of at most 10 MB, named `.csv`, `.txt`, `.json`, `.ics`, `.vcf`, `.pdf`, `.xlsx`, `.png`, `.jpg`, `.webp` or `.gif` |
 | `orillacart.media({ type, multiple })`      | the media library's picker: `[{ id, url, alt, title, mime, width, height }]`, none when closed |
@@ -2245,7 +2245,7 @@ templates, `.md` pages, `assets/` scripts, styles and SVG images, `patterns/*.ht
   and field values are exported separately from `/addons/extensions/<id>/data`.
 - **In VS Code.** The extension under `tools/vscode` (see its README) highlights `.ocs` files and the tags of templates and runs a
   language server that proxies the site: the same check as you type, of scripts and templates, the same completion
-  and hover, through an API key. Its pull and push commands move an extension's files between a folder named after the id and the
+  and hover, through an API key made for an app or a script (an assistant's key does not open these routes). Its pull and push commands move an extension's files between a folder named after the id and the
   site; enabling stays in the admin.
 - **From the command line.** `wp orillacart script check file.ocs` and `wp orillacart script run file.ocs
 function --input='["a", 2]'` (the arguments as a JSON list) compile and run a file against a site without installing it; `wp orillacart script functions`
@@ -2296,7 +2296,8 @@ API key the saved files are tested; files sent with the request are refused. Ins
   `settings.set` changes them for the test, and refuses a setting the extension does not declare.
 - `jobs.push` records the job instead of queuing it; the result lists what was pushed. A job the extension does
   not declare, an option it has not or a payload over 64 KB fails as in the shop, and each counts against the
-  run's jobs as there.
+  run's jobs as there. `jobs.cancel` and `jobs.forget` take from that list, what the test pushed, and answer as in
+  the shop; the shop's own queue is never touched.
 - `cache.*` keep their values for the test only, and refuse what the shop's cache does: null, a key of nothing,
   seconds outside 1 to 30 days, a value over 64 KB. Each call counts as a query of the run's 50, and what is read
   back is a copy of what was kept, as in the shop.
@@ -2318,7 +2319,7 @@ API key the saved files are tested; files sent with the request are refused. Ins
   a product the test made. They stand in every category, tag, brand and filter.
 - Tests run with a read-only key refuse every function that writes, as the extension's routes do on such a key:
   `objects.*` and `fields.*` writes, marks, mail and test orders fail the test with `refused`. The `http.*`
-  answers and `jobs.push`, which only record, work as above.
+  answers and `jobs.push`, `jobs.cancel` and `jobs.forget`, which only record, work as above.
 
 `assert test, message?` is the check; `fail`, an error or a budget used up also fail the test. The result lists the
 requests made and the budget used. The editor runs the tests over the files as they are on screen, saved or not,
@@ -2446,7 +2447,8 @@ test "a trade customer orders" fn() {
 - `shop.products.publish` and `shop.products.add_variation` need no permission in a test's body, and work on a product
   the same test made; any other is refused. An order is placed
   only for a published product, so a test publishes the one it made.
-- A customer made in a test is a test customer and its orders test orders: never emailed, never invoiced. A product
+- A customer made in a test is a test customer and its orders test orders: never emailed, never invoiced. On a
+  network of sites no test customer is made, so such a test fails there saying so. A product
   made in a test is a draft until it publishes it.
 - Each is listed in the test's `effects` with its arguments, a call the shop refused too, and none of them is in the
   shop after the test: the customers' accounts, the products with their categories and attribute sets, the orders

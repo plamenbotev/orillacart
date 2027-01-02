@@ -31,27 +31,32 @@ final readonly class SearchEngines
     }
 
     /**
-     * @param bool $connects whether the caller may set where OpenSearch is (the site's administrator): a shop
-     *                       manager switches to the database search only, and the administrator's address, user,
-     *                       password and index stay as they were saved, for switching back
+     * @param AddressRight $may what the caller may say of where OpenSearch is. Whoever names no address switches to
+     *                          the database search only, and the saved address, user, password and index stay as
+     *                          they were, for switching back. An address is called on the server's own network
+     *                          only as AddressRight::onServerNetwork() says
      */
-    public function change(ChangeSearchEngine $command, bool $connects = true): SearchEngineView
+    public function change(ChangeSearchEngine $command, AddressRight $may): SearchEngineView
     {
         $saved = $this->settings->load();
+        $host = trim($command->host);
         if ($command->engine === SearchEngine::Database->value) {
-            $settings = $connects
-                ? new EngineSettings(SearchEngine::Database, trim($command->host), trim($command->username), self::password($command, $saved), trim($command->index))
-                : new EngineSettings(SearchEngine::Database, $saved->host, $saved->username, $saved->password, $saved->index);
+            $settings = $may->names()
+                ? new EngineSettings(SearchEngine::Database, $host, trim($command->username), self::password($command, $saved), trim($command->index), serverNetwork: $may->onServerNetwork($host, $saved))
+                : new EngineSettings(SearchEngine::Database, $saved->host, $saved->username, $saved->password, $saved->index, serverNetwork: $saved->serverNetwork);
             $this->settings->save($settings);
 
             return $this->view($settings, true, 'The shop searches its database.');
         }
+        if (!$may->names()) {
+            return $this->view($saved, false, 'Only the site\'s administrator points the shop at an OpenSearch server.');
+        }
 
-        $wrongHost = self::hostProblem(trim($command->host));
+        $wrongHost = self::hostProblem($host);
         if ($wrongHost !== null) {
             return $this->view($saved, false, $wrongHost);
         }
-        $candidate = new EngineSettings(SearchEngine::OpenSearch, trim($command->host), trim($command->username), self::password($command, $saved), trim($command->index));
+        $candidate = new EngineSettings(SearchEngine::OpenSearch, $host, trim($command->username), self::password($command, $saved), trim($command->index), serverNetwork: $may->onServerNetwork($host, $saved));
         $problem = $this->server->prepare($candidate);
         if ($problem !== null) {
             return $this->view($saved, false, $problem);

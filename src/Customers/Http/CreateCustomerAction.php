@@ -24,6 +24,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  * the customer. On a network of sites the shop's staff invite the customer instead, whoever has the email: the link
  * to make the account goes to it, and the answer is 202 with the invitation, the same for every email; the
  * network's administrators, who see all its users, make the account, or add a user of another site to this one.
+ * A network has no test customers (test: true is refused there): the shop is tried with test orders, which need
+ * no account.
  */
 #[Tool(risk: Tool::CUSTOMERS)]
 #[Route('/customers', methods: ['POST'], capability: Capability::CUSTOMERS)]
@@ -42,6 +44,7 @@ final readonly class CreateCustomerAction implements RequestHandlerInterface
     {
         $command = $this->input->body($request, CreateCustomer::class);
         $seesNetwork = $this->authorization->isGranted('manage_network_users');
+        // A test customer is never invited: on a network the shop refuses one (CustomerService::create()).
         if (!$command->test && $this->customers->invites($seesNetwork)) {
             return $this->responder->ok($this->customers->invite($command, $this->authorization->userId() ?? 0), 202);
         }

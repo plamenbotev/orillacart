@@ -121,6 +121,104 @@ final class ScriptTestsTest extends TestCase
         self::assertSame(5, $byName['a provider down']->line, 'where it failed: the fail statement');
     }
 
+    public function testATestForgetsJobsOfItsOwnListAndNeverOfTheShopsQueue(): void
+    {
+        $calledTheRealHost = [];
+        $real = static function (string $name) use (&$calledTheRealHost): \Closure {
+            return static function (Context $c) use (&$calledTheRealHost, $name): int {
+                $calledTheRealHost[] = $name;
+
+                return 0;
+            };
+        };
+        // Declared as the shop declares them (JobFunctions).
+        $catalog = HostCatalog::of([
+            ...new Builtins()->functions(),
+            new HostFunction('jobs.push', $real('jobs.push'), 1, 3, '', writes: true, counts: HostFunction::JOB, takesValues: true),
+            new HostFunction('jobs.cancel', $real('jobs.cancel'), 1, 1, '', writes: true, counts: HostFunction::QUERY),
+            new HostFunction('jobs.forget', $real('jobs.forget'), 2, 2, '', writes: true, counts: HostFunction::QUERY, takesValues: true),
+        ]);
+        $scripts = new Scripts(new Compiler($catalog), $catalog, new InMemoryScriptStore());
+        $source = <<<'OCS'
+            extension "reminders" { name: "Reminders" }
+
+            job "remind" fn(payload) { return payload }
+            job "thank" fn(payload) { return payload }
+
+            test "forgets a person's jobs" fn() {
+              jobs.push("remind", { email: "ada@shop.test", order: { id: 7, total: money("9.00") } })
+              jobs.push("remind", { email: "bo@shop.test", order: { id: 8 } })
+              jobs.push("remind", { email: "ada@shop.test", order: { id: 9 } }, { key: "second" })
+              jobs.push("thank", { email: "ada@shop.test" })
+              assert jobs.forget("remind", { email: "nobody@shop.test" }) == 0
+              assert jobs.forget("remind", { order: { total: money("8.00") } }) == 0
+              assert jobs.forget("remind", { email: "ada@shop.test", order: { id: 7, total: money("9.00") } }) == 1, "a map within the payload is matched by what it names"
+              assert jobs.forget("remind", { email: "ada@shop.test" }) == 1
+              assert jobs.forget("remind", { email: "ada@shop.test" }) == 0, "they are gone"
+            }
+
+            test "a job it does not declare" fn() {
+              jobs.forget("other", { email: "ada@shop.test" })
+            }
+
+            test "no values" fn() {
+              jobs.forget("remind", {})
+            }
+
+            test "a list" fn() {
+              jobs.forget("remind", ["ada@shop.test"])
+            }
+            OCS;
+
+        $results = new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock())->run($source . "\n", 'reminders_tests', new Grant('reminders'));
+
+        self::assertSame([], $calledTheRealHost, 'the shop\'s queue is never asked');
+        self::assertTrue($results[0]->ok, (string) $results[0]->message);
+        self::assertSame([['remind', 'bo@shop.test'], ['thank', 'ada@shop.test']], array_map(static fn(array $job): array => [$job['name'], \is_array($job['payload']) ? $job['payload']['email'] ?? null : null], $results[0]->jobs), 'what is left of the test\'s own list');
+        self::assertStringContainsString('The extension declares no job "other"', (string) $results[1]->message);
+        foreach ([$results[2], $results[3]] as $refused) {
+            self::assertFalse($refused->ok);
+            self::assertStringContainsString('jobs.forget takes a map of what the jobs were given', (string) $refused->message);
+        }
+    }
+
+    /** What a test may do is a list of what is allowed: a function that changes something and says nothing of tests is not on it. */
+    public function testAFunctionThatChangesSomethingAndSaysNothingOfTestsDoesNotRunInThem(): void
+    {
+        $ran = [];
+        $runs = static function (string $name) use (&$ran): \Closure {
+            return static function (Context $c) use (&$ran, $name): bool {
+                $ran[] = $name;
+
+                return true;
+            };
+        };
+        $catalog = HostCatalog::of([
+            ...new Builtins()->functions(),
+            new HostFunction('things.change', $runs('things.change'), 0, 0, '', writes: true, counts: HostFunction::QUERY),
+            new HostFunction('things.unsaid', $runs('things.unsaid'), 0, 0, ''),
+            new HostFunction('things.keep', $runs('things.keep'), 0, 0, '', writes: true, counts: HostFunction::QUERY, undoneWithTests: true),
+            new HostFunction('things.read', $runs('things.read'), 0, 0, '', writes: false, counts: HostFunction::QUERY),
+        ]);
+        $scripts = new Scripts(new Compiler($catalog, null), $catalog, new InMemoryScriptStore());
+        $source = <<<'OCS'
+            extension "things" { name: "Things" }
+
+            test "changes" fn() { things.change() }
+            test "says nothing" fn() { things.unsaid() }
+            test "its own, undone with the test" fn() { assert things.keep() }
+            test "reads" fn() { assert things.read() }
+            OCS;
+
+        $results = new ScriptTests($scripts, new \Symfony\Component\Clock\NativeClock())->run($source . "\n", 'things_tests', new Grant('things'));
+
+        self::assertSame(['things.keep', 'things.read'], $ran);
+        self::assertSame('things.change does not run in tests', $results[0]->message);
+        self::assertSame('things.unsaid does not run in tests', $results[1]->message);
+        self::assertTrue($results[2]->ok, (string) $results[2]->message);
+        self::assertTrue($results[3]->ok, (string) $results[3]->message);
+    }
+
     public function testWhatReachesOutsideTheShopIsHeldInTestsAndListed(): void
     {
         $sent = [];

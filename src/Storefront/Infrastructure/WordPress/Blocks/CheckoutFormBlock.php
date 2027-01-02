@@ -25,6 +25,7 @@ use OrillaCart\Shared\View\TemplateRenderer;
 use OrillaCart\Shared\WordPress\BlockContext;
 use OrillaCart\Shared\WordPress\BlockMarkup;
 use OrillaCart\Shared\WordPress\HoldsBlocks;
+use OrillaCart\Shared\WordPress\ReadablePage;
 use OrillaCart\Shipping\Application\Dto\ShippingOptionView;
 use OrillaCart\Storefront\Infrastructure\WordPress\AddressChoices;
 use OrillaCart\Storefront\Infrastructure\WordPress\AnalyticsEvents;
@@ -213,7 +214,7 @@ final readonly class CheckoutFormBlock implements HoldsBlocks
     {
         $legal = $this->legal->current();
         // In the shopper's language where the page has a published version in it.
-        $url = fn(?int $id): ?string => $id !== null && get_post_status($id) === 'publish' ? $this->links->pageUrl($id) : null;
+        $url = fn(?int $id): ?string => $id !== null && ReadablePage::is(get_post($id)) ? $this->links->pageUrl($id) : null;
 
         return [
             'accept_terms' => $legal->acceptTerms,

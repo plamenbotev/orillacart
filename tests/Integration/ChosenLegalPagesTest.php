@@ -88,6 +88,26 @@ final class ChosenLegalPagesTest extends LegalPageFaultsContract
         return $page;
     }
 
+    protected function closedPages(): array
+    {
+        $secret = $this->make('Trade terms');
+        wp_update_post(['ID' => $secret, 'post_password' => 'trade']);
+        $draft = $this->make('Terms, not yet');
+        wp_update_post(['ID' => $draft, 'post_status' => 'draft', 'post_password' => 'trade']);
+        $private = $this->make('Staff handbook');
+        wp_update_post(['ID' => $private, 'post_status' => 'private']);
+
+        return [$secret, $draft, $private];
+    }
+
+    public function testADraftIsStillToBePublishedAndIsNotClosed(): void
+    {
+        $draft = $this->make('Terms, being written');
+        wp_update_post(['ID' => $draft, 'post_status' => 'draft']);
+
+        self::assertNull($this->faults()->of(LegalPart::Terms, $draft));
+    }
+
     protected function pageWithForm(): int
     {
         return $this->make('Withdraw', '<!-- wp:orillacart/withdrawal /-->');

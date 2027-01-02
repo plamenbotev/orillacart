@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Agents\Infrastructure\WordPress\UserMetaLinkedAccounts;
+use OrillaCart\Platform\WordPress\NetworkShops;
+use OrillaCart\Platform\WordPress\Upgrades\SiteUpgrades;
+use OrillaCart\Shared\WordPress\OtherShops;
 use PHPUnit\Framework\TestCase;
 
 /** Runs inside wp-env. PLAN 1331: the moment an account's links ended is kept with the account, and goes with it. */
@@ -26,7 +29,7 @@ final class UserMetaLinkedAccountsTest extends TestCase
 
     public function testWhatWasGivenUpToTheMomentTheLinksEndedHoldsNoMore(): void
     {
-        $accounts = new UserMetaLinkedAccounts();
+        $accounts = new UserMetaLinkedAccounts(self::others(false));
         $moment = new \DateTimeImmutable('2026-12-23 10:00:00 UTC');
         self::assertTrue($accounts->holds($this->user, $moment));
 
@@ -38,13 +41,60 @@ final class UserMetaLinkedAccountsTest extends TestCase
 
     public function testNothingHoldsForAnAccountThatIsGoneAndNothingIsKeptForIt(): void
     {
-        $accounts = new UserMetaLinkedAccounts();
+        $accounts = new UserMetaLinkedAccounts(self::others(false));
         $this->delete();
 
         $accounts->endAt($this->user, new \DateTimeImmutable('2026-12-23 10:00:00 UTC'));
 
         self::assertFalse($accounts->holds($this->user, new \DateTimeImmutable('2030-01-01 UTC')));
         self::assertSame('', get_user_meta($this->user, UserMetaLinkedAccounts::KEY, true));
+    }
+
+    public function testTheMomentsStayWhileAnotherSiteOfTheNetworkKeepsItsShopsData(): void
+    {
+        $moment = new \DateTimeImmutable('2026-12-23 10:00:00 UTC');
+        new UserMetaLinkedAccounts(self::others(false))->endAt($this->user, $moment);
+
+        // Another site kept its shop's tables, and in them the links this account ended.
+        $kept = new UserMetaLinkedAccounts(self::others(true));
+        $kept->uninstall();
+
+        self::assertFalse($kept->holds($this->user, $moment), 'what ended stays ended, on every site');
+        self::assertSame((string) $moment->getTimestamp(), get_user_meta($this->user, UserMetaLinkedAccounts::KEY, true));
+    }
+
+    public function testTheMomentsGoWithTheLastShopThatKeptItsData(): void
+    {
+        $moment = new \DateTimeImmutable('2026-12-23 10:00:00 UTC');
+        $last = new UserMetaLinkedAccounts(self::others(false));
+        $last->endAt($this->user, $moment);
+
+        $last->uninstall();
+
+        self::assertSame('', get_user_meta($this->user, UserMetaLinkedAccounts::KEY, true));
+    }
+
+    public function testASingleSiteHasNoOtherShopToKeepThemFor(): void
+    {
+        $context = SiteContext::now();
+        $shops = new NetworkShops(new SiteUpgrades($context), $context);
+
+        // The test site is one site; on a network the answer is the other sites'.
+        self::assertFalse(!is_multisite() && $shops->keepData());
+    }
+
+    private static function others(bool $keepData): OtherShops
+    {
+        return new readonly class ($keepData) implements OtherShops {
+            public function __construct(private bool $keepData) {}
+
+            public function each(\Closure $step): void {}
+
+            public function keepData(): bool
+            {
+                return $this->keepData;
+            }
+        };
     }
 
     private function delete(): void

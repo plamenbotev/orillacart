@@ -22,4 +22,9 @@ final class InMemoryLegalSettingsTest extends LegalSettingsRepositoryContract
     {
         return $this->legal;
     }
+
+    protected function givePassword(int $page): void
+    {
+        unset($this->legal->published[$page]);
+    }
 }

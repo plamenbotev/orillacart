@@ -83,13 +83,14 @@ final class CustomerAccountsTest extends TestCase
         $this->shop->customers->invite(new CreateCustomer('nobody@example.com'), 7);
         self::assertCount(3, $this->shop->accountMail->sent, 'a new link once the last stopped working');
 
-        $tester = $this->shop->customers->create(new CreateCustomer('tester@shop.test', 'Test', 'Buyer', test: true));
-        self::assertTrue($tester->test, 'a test customer is made, of a domain kept for tests');
-        try {
-            $this->shop->customers->create(new CreateCustomer('tester@gmail.com', test: true));
-            self::fail('a test customer of a real domain on a network');
-        } catch (RuleViolation $e) {
-            self::assertSame('orillacart_test_email', $e->errorCode);
+        foreach (['tester@shop.test', 'tester@gmail.com'] as $email) {
+            try {
+                $this->shop->customers->create(new CreateCustomer($email, 'Test', 'Buyer', test: true));
+                self::fail("{$email} made a test customer on a network");
+            } catch (RuleViolation $e) {
+                self::assertSame('orillacart_no_test_customers_on_a_network', $e->errorCode);
+            }
+            self::assertFalse($this->shop->accounts->isRegistered($email));
         }
     }
 
@@ -196,15 +197,15 @@ final class CustomerAccountsTest extends TestCase
 
         $this->shop->accounts->network = true;
         $this->shop->accounts->elsewhere[502] = new CustomerRecord(502, 'other@example.com', 'Alan', 'Turing', '2025-01-01T00:00:00+00:00');
-        foreach (['tester@gmail.com', 'other@example.com'] as $email) {
+        foreach (['tester@gmail.com', 'other@example.com', 'tester@shop.test'] as $email) {
             try {
                 $this->shop->customers->create(new CreateCustomer($email, test: true), seesNetwork: true);
                 self::fail("{$email} made a test customer");
             } catch (RuleViolation $e) {
-                self::assertSame('orillacart_test_email', $e->errorCode, 'a real address, or a user of another site, is no test customer even for the network\'s administrators');
+                self::assertSame('orillacart_no_test_customers_on_a_network', $e->errorCode, 'no test customer on a network, even for its administrators, whatever the address');
             }
         }
-        self::assertTrue($this->shop->customers->create(new CreateCustomer('tester@shop.test', test: true), seesNetwork: true)->test);
+        self::assertFalse($this->shop->accounts->isRegistered('tester@shop.test'));
     }
 
     public function testOnANetworkACustomerOfAnotherShopBecomesOneOfThisShopAfterConfirming(): void
@@ -259,13 +260,35 @@ final class CustomerAccountsTest extends TestCase
     {
         $this->place(new CartOwner(null));
         $moved = new AddressData('Ada', 'Lovelace', '5 Rakovski St', 'Plovdiv', '4000', 'BG', '+359 32 000 000');
-        $this->shop->placement->placeOrder($this->cart(new CartOwner(null)), new PlaceOrder('ada@example.com', $moved, payment: 'bank_transfer'));
+        $latest = $this->shop->placement->placeOrder($this->cart(new CartOwner(null)), new PlaceOrder('ada@example.com', $moved, payment: 'bank_transfer'));
+        $this->shop->orderPayments->markPaid($latest->number, null);
         $this->shop->customers->requestAccount(new RegisterAccount('ada@example.com', 'Ada', 'Lovelace'));
 
         $customer = $this->shop->customers->confirmAccount(new ConfirmAccount($this->shop->accountMail->tokenFor('ada@example.com'), 'correct horse'));
 
         self::assertSame(2, $customer->orders);
         self::assertEquals($moved, $customer->billing, 'where they live now, not where they lived first');
+    }
+
+    /** Anybody can type an email at the checkout: an order nobody paid for says nothing of where its owner lives. */
+    public function testAnOrderNobodyPaidForDoesNotFillTheNewAccountsAddressBook(): void
+    {
+        $bought = $this->place(new CartOwner(null));
+        $this->shop->orderPayments->markPaid($bought->number, null);
+        $strangers = new AddressData('Ada', 'Lovelace', '9 Somebody Else St', 'Varna', '9000', 'BG', '+359 52 000 000');
+        $this->shop->placement->placeOrder($this->cart(new CartOwner(null)), new PlaceOrder('ada@example.com', $strangers, payment: 'bank_transfer'));
+        $this->shop->customers->requestAccount(new RegisterAccount('ada@example.com', 'Ada', 'Lovelace'));
+
+        $customer = $this->shop->customers->confirmAccount(new ConfirmAccount($this->shop->accountMail->tokenFor('ada@example.com'), 'correct horse'));
+
+        self::assertSame(2, $customer->orders, 'the orders placed with the email join the account, as the shop chose');
+        self::assertEquals($this->address, $customer->billing, 'the address of the order that was bought, not of the later one nobody paid for');
+
+        // With none bought, the book starts empty: the customer types their address at their next order.
+        $this->shop->placement->placeOrder($this->cart(new CartOwner(null)), new PlaceOrder('grace@example.com', $strangers, payment: 'bank_transfer'));
+        $this->shop->customers->requestAccount(new RegisterAccount('grace@example.com', 'Grace', 'Hopper'));
+        $grace = $this->shop->customers->confirmAccount(new ConfirmAccount($this->shop->accountMail->tokenFor('grace@example.com'), 'correct horse'));
+        self::assertNull($grace->billing);
     }
 
     public function testAShopMayKeepEarlierGuestOrdersOutOfANewAccount(): void
@@ -621,10 +644,10 @@ final class CustomerAccountsTest extends TestCase
     {
         $settings = $this->shop->customers->settings();
         self::assertSame(['orillacart_customer', 'subscriber'], $settings->roles);
-        self::assertSame(['orillacart_customer', 'subscriber', 'author'], array_column($settings->availableRoles, 'name'));
+        self::assertSame(['orillacart_customer', 'subscriber', 'member'], array_column($settings->availableRoles, 'name'));
 
-        $saved = $this->shop->customers->updateSettings(new UpdateCustomerSettings('optional', roles: ['author', 'administrator']));
-        self::assertSame(['orillacart_customer', 'author'], $saved->roles, 'the shop\'s own role stays, and a role the site does not offer is not taken');
-        self::assertSame(['orillacart_customer', 'author'], $this->shop->customers->updateSettings(new UpdateCustomerSettings('required'))->roles, 'left as they are when not named');
+        $saved = $this->shop->customers->updateSettings(new UpdateCustomerSettings('optional', roles: ['member', 'author', 'administrator']));
+        self::assertSame(['orillacart_customer', 'member'], $saved->roles, 'the shop\'s own role stays, and a role with work on the site is not taken');
+        self::assertSame(['orillacart_customer', 'member'], $this->shop->customers->updateSettings(new UpdateCustomerSettings('required'))->roles, 'left as they are when not named');
     }
 }

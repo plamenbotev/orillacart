@@ -14,13 +14,15 @@ use OrillaCart\Extension\Assistant\ToolCall;
 use OrillaCart\Extension\Assistant\ToolRefused;
 use OrillaCart\Shared\Extension\InstalledExtensions;
 use OrillaCart\Shared\Http\Routing\Tool;
+use OrillaCart\Shared\Security\Capability;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /**
  * Add-ons' tools (extension API 15), under each add-on's name. One whose name or schema is not well formed, whose
- * name does not start with its add-on's prefix ("Parcel Co": parcelco_ or parcel_co_), or that takes the name of
- * any other tool (the routes', WordPress's, the setup's, the finder's) is left out and logged. A call that changes something is written into the
+ * name does not start with its add-on's prefix ("Parcel Co": parcelco_ or parcel_co_), that takes the name of
+ * any other tool (the routes', WordPress's, the setup's, the finder's), or whose capability is not a staff right
+ * (Capability::isStaff(), as a route's tool) is left out and logged. A call that changes something is written into the
  * change log as the assistant's, as a route's would be, and says so when it refused or failed (ToolCallLog). The tools are checked once per request.
  */
 final class AddOnToolSource implements ToolSource
@@ -98,6 +100,8 @@ final class AddOnToolSource implements ToolSource
             ($tool->inputSchema()['type'] ?? null) !== 'object' => 'its input schema is not an object schema',
             $tool->risk() !== null && $tool->risk() !== Tool::CODE && !\in_array($tool->risk(), Tool::RISKS, true) => 'its risk is not one of ' . implode(', ', Tool::RISKS),
             trim($tool->description()) === '' => 'it has no description',
+            // As a route's tool (AddedTool): the assistant works for staff, so the right is one of the shop's.
+            !Capability::isStaff($tool->capability()) => 'its capability is not one of the shop\'s staff rights, nor one an add-on brought',
             default => null,
         };
         if ($problem !== null) {

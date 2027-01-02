@@ -115,6 +115,7 @@ by placing orders they never pay for.
 | The customer never finished paying | the order stays *Pending payment*; when the provider says the attempt has expired, it fails |
 | A bank transfer does not arrive | the order stays *On hold*; send the *Reminder to pay*, and it is cancelled after the days you set |
 | The amount paid is not the order's amount | the order **needs attention** and is not treated as paid until you have looked |
+| Money comes for a payment the customer had given up, after you changed the order's items | it pays the order only when it covers what the order asks now. If it is less, the order **needs attention**, stays unpaid, and gives nothing a paid order gives (no gift card, no download): ask for the rest and mark the order paid, or give the money back at the provider. If it is more, the order is paid and **needs attention**: give the difference back. |
 | The customer disputes the payment with their bank (a chargeback) | the order **needs attention** and the shop is emailed. Answer the dispute at the provider, within their deadline. |
 | A refund is made at the provider, not in the shop | the shop hears of it through the webhook and records it on the order |
 | The customer paid twice (a payment left open, finished after paying again) | the order **needs attention**. Give the second payment back at the provider: the shop records it against that payment and leaves the order as it was. A refund from the order always goes back through the payment that paid it. |

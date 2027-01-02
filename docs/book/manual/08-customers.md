@@ -43,7 +43,9 @@ Switched off, an account takes only the order placed while asking for it.
 
 A WordPress site has users of many kinds. The shop treats a user as a customer **when every role they have is
 ticked** under *Who is a customer*. Whoever has another role is not listed, read or changed as a customer.
-Roles that manage the site or the shop are never customers.
+Only a role that can do nothing but read is offered there: *Shop customer*, *Subscriber*, or a membership
+plugin's role that only reads. *Author*, *Editor*, *Contributor* and the shop's staff roles are never offered. A
+user who was given any other right personally is not a customer either, whatever their role.
 
 This matters for safety: your staff's accounts are not part of the customer list, and nothing that acts on
 customers can touch them.

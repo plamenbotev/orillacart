@@ -40,6 +40,13 @@ takes away the choice to email the customer; Status has a Test data card that co
 after asking, removes (`DELETE /test-data`). No screen makes a customer for the shop, so a test customer is
 still made through the assistant, the API or an extension's test; their orders are test orders wherever placed.
 
+**No test customers on a network of sites (2027-01-02).** A network's users are the network's, and who is added
+to them is its rule: the shop's staff invite a customer, who proves the address by following the link. A test
+customer's address takes no mail, so it could only ever be made past that rule. So `test: true` on a customer is
+refused on a network (`orillacart_no_test_customers_on_a_network`), for staff, keys, extensions and the network's
+administrators alike, and an extension's test that makes a customer fails there saying so. Test orders are as
+everywhere: they need no account.
+
 ## Left out
 
 A shop-wide "hold all mail" switch for a staging copy of a live site: a separate feature. Marking an existing

@@ -25,6 +25,8 @@ final class InMemoryProductPosts implements ProductPosts
     public array $deleted = [];
     /** Who the work runs as now. */
     public ?int $user = null;
+    /** @var list<bool> whether each piece of work run as a user had its texts cleaned */
+    public array $cleaned = [];
     /** @var array<int, string> the status each post was made with */
     public array $createdAs = [];
     /** @var array<int, ?int> who made each post */
@@ -131,10 +133,11 @@ final class InMemoryProductPosts implements ProductPosts
         }
     }
 
-    public function asUser(?int $userId, \Closure $work): mixed
+    public function asUser(?int $userId, \Closure $work, bool $cleaned = true): mixed
     {
         $was = $this->user;
         $this->user = $userId;
+        $this->cleaned[] = $cleaned;
         try {
             return $work();
         } finally {

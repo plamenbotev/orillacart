@@ -8,7 +8,6 @@ use OrillaCart\Assistant\Application\CallDescription;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Application\Dto\ToolDefinition;
 use OrillaCart\Exchange\Application\Dto\ColumnView;
-use OrillaCart\Exchange\Application\ProductImports;
 use OrillaCart\Shared\Domain\NotFound;
 
 /**
@@ -20,7 +19,7 @@ final readonly class ImportDescription implements CallDescription
     /** Rows told; a longer file is for the owner to read where it was made. */
     private const int ROWS = 50;
 
-    public function __construct(private ProductImports $imports) {}
+    public function __construct(private ShownReads $shop) {}
 
     public function describe(ToolDefinition $tool, array $arguments, Caller $caller): ?string
     {
@@ -29,8 +28,8 @@ final readonly class ImportDescription implements CallDescription
             return null;
         }
         try {
-            $import = $this->imports->import($id);
-            [$rows, $mark] = $this->imports->peek($id, self::ROWS);
+            $import = $this->shop->import($id);
+            [$rows, $mark] = $this->shop->importRows($id, self::ROWS);
         } catch (NotFound) {
             return null;
         }

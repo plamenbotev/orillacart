@@ -10,6 +10,8 @@ namespace OrillaCartExtensions\Scripting\Application\Dto;
  * counts against. The callable gets the run's context, the named segments, then the script's arguments. A function
  * that reaches outside the shop (mail, an order placed) says what it does in an extension's own tests instead:
  * tests answer for whatever the extension declares, granted or not, so they must never send or place for real.
+ * One that changes something and says nothing of tests does not run in them (ScriptTests): only the extension's own
+ * records, which go with the test, are changed for real there, and say so.
  */
 final readonly class HostFunction
 {
@@ -41,6 +43,10 @@ final readonly class HostFunction
      * @param bool                              $helper   whether it only works a value out of its arguments (len,
      *                                                    str, a hash, a date): a step of the run, not one of its
      *                                                    calls, which are for what reaches the shop or past it
+     * @param bool                              $undoneWithTests whether what it changes is the extension's own and is
+     *                                                    taken back as a test ends (its records, its field values,
+     *                                                    written in the transaction the test rolls back): such a
+     *                                                    function runs in a test as it is
      */
     public function __construct(
         public string $name,
@@ -55,7 +61,17 @@ final readonly class HostFunction
         public ?\Closure $madeInTests = null,
         public bool $takesValues = false,
         public bool $helper = false,
+        public bool $undoneWithTests = false,
     ) {}
+
+    /**
+     * Whether a test may run it as it is: it only reads, or what it changes goes with the test. Any other needs a
+     * stand-in ($inTests, $madeInTests, or one the tests bring themselves), and is refused in a test without one.
+     */
+    public function runsInTestsAsItIs(): bool
+    {
+        return $this->writes === false || $this->undoneWithTests;
+    }
 
     /**
      * Functions that only work a value out (a namespace of builtins), declared as reading where they say nothing,
@@ -67,6 +83,6 @@ final readonly class HostFunction
      */
     public static function reading(array $functions): array
     {
-        return array_map(static fn(self $f): self => $f->writes !== null ? $f : new self($f->name, $f->callable, $f->leastArguments, $f->mostArguments, $f->summary, $f->needs, $f->counts, $f->inTests, false, $f->madeInTests, $f->takesValues, $f->needs === null && $f->counts === self::CALL), $functions);
+        return array_map(static fn(self $f): self => $f->writes !== null ? $f : new self($f->name, $f->callable, $f->leastArguments, $f->mostArguments, $f->summary, $f->needs, $f->counts, $f->inTests, false, $f->madeInTests, $f->takesValues, $f->needs === null && $f->counts === self::CALL, $f->undoneWithTests), $functions);
     }
 }

@@ -25,7 +25,7 @@ abstract class PackageRepositoryContract extends TestCase
     public function testAnExtensionIsReadAsItWasSaved(): void
     {
         $package = $this->saved();
-        $package->enable(['http'], ['http', 'assets'], $this->at('10:01'));
+        $package->enable(['http', 'assets'], ['http', 'assets'], $this->at('10:01'));
         $package->changeSettings(['z' => 'Ünïcode', 'a' => true, 'e' => ''], ['z'], $this->at('10:02'));
         $package->describe('', '1.1', $this->at('10:03'));
         $package->scheduleDue('hourly', 3600, $this->at('10:04'));

@@ -19,6 +19,8 @@ use OrillaCart\Extension\Payment\PaymentReturn;
 use OrillaCart\Extension\ProviderUnavailable;
 use OrillaCart\Extension\Settings;
 use OrillaCart\Ordering\Application\OrderLinks;
+use OrillaCart\Ordering\Application\OrderPayments;
+use OrillaCart\Ordering\Domain\OrderNotFound;
 use OrillaCart\Payment\Domain\Event\PaymentCancelled;
 use OrillaCart\Payment\Domain\Event\PaymentCompleted;
 use OrillaCart\Payment\Domain\Event\PaymentFailed;
@@ -49,7 +51,8 @@ use Psr\Log\LoggerInterface;
  * except money for a payment that ended unpaid, which the order is told of as late money. The
  * provider is asked first, with nothing locked; the payment then settles in one transaction with its row locked,
  * so the customer's return and the provider's notification arriving together do not both settle it.
- * A completed payment whose amount or currency is not the order's is held for the shop to look at.
+ * A completed payment whose amount or currency is not what the shop asked, or no longer pays the order as it stands
+ * (its items changed since the payment began), is held for the shop to look at: the order is not paid by it.
  */
 final readonly class PaymentOutcomes
 {
@@ -77,6 +80,7 @@ final readonly class PaymentOutcomes
         private OrderLinks $links,
         private Signatures $signatures,
         private NotifiedEvents $handled,
+        private OrderPayments $orders,
     ) {}
 
     /**
@@ -437,13 +441,13 @@ final readonly class PaymentOutcomes
 
     /**
      * Money came for a payment that had failed or been given up, and it is not the payment's amount (or the
-     * provider did not say how much): the shop cannot take it for the order nor give it back by itself, so the
-     * order is flagged for the shop to look at the provider.
+     * provider did not say how much), or the order asks more now than the payment was for: the shop cannot take it
+     * for the order nor give it back by itself, so the order is flagged for the shop to look at the provider.
      */
     private function lateAndOdd(Payment $payment, PaymentOutcome $outcome): PaymentInQuestion
     {
         return new PaymentInQuestion($payment->orderId(), $payment->gateway(), \sprintf(
-            'Money came through %s for a payment of %s %s that had ended unpaid (transaction %s), and it is not that amount: look at it at the provider, and give it back or record it on the order.',
+            'Money came through %s for a payment of %s %s that had ended unpaid (transaction %s), and it is not that amount, or not what the order asks now: look at it at the provider, and give it back or record it on the order.',
             $payment->gateway(),
             $payment->amount()->toFixed(),
             $payment->currency(),
@@ -464,10 +468,12 @@ final readonly class PaymentOutcomes
     }
 
     /**
-     * Whether what the provider says was paid is the payment's amount, in its currency. One that does not say how
-     * much, or in what, is not taken at its word: 100 of another currency is not the order's 100, and the payment
-     * waits for the shop to look, as a payment of the wrong amount does. An add-on's gateway that reads the
-     * provider's answer passes the amount and currency it read.
+     * Whether what the provider says was paid is the payment's amount, in its currency, and pays the order as it
+     * stands now (OrderPayments::paysInFull(), the order's own rule): the payment was for what the order asked when
+     * it began, and an order whose items changed since may ask more. One that does not say how much, or in what, is
+     * not taken at its word: 100 of another currency is not the order's 100, and the payment waits for the shop to
+     * look, as a payment of the wrong amount does. An add-on's gateway that reads the provider's answer passes the
+     * amount and currency it read.
      */
     private function paysInFull(Payment $payment, PaymentOutcome $outcome): bool
     {
@@ -477,12 +483,25 @@ final readonly class PaymentOutcomes
             return false;
         }
         $paid = preg_match('/^\d{1,11}(\.\d{1,4})?$/D', $outcome->amount) === 1 ? Money::of($outcome->amount) : Money::zero();
-        if (strtoupper($outcome->currency) === $payment->currency() && $paid->equals($payment->amount())) {
+        if (strtoupper($outcome->currency) !== $payment->currency() || !$paid->equals($payment->amount())) {
+            $this->logger->warning('{gateway} paid {paid} {paidCurrency} for payment {payment} of {amount} {currency}; the order waits for the shop.', [
+                'gateway' => $payment->gateway(), 'paid' => $outcome->amount, 'paidCurrency' => $outcome->currency,
+                'payment' => $payment->id(), 'amount' => (string) $payment->amount(), 'currency' => $payment->currency(),
+            ]);
+
+            return false;
+        }
+        try {
+            if ($this->orders->paysInFull($payment->orderId(), $payment->amount(), $payment->currency())) {
+                return true;
+            }
+        } catch (OrderNotFound) {
+            // Nothing to pay in part: the payment completes, and whoever settles the order says it is gone.
             return true;
         }
-        $this->logger->warning('{gateway} paid {paid} {paidCurrency} for payment {payment} of {amount} {currency}; the order waits for the shop.', [
-            'gateway' => $payment->gateway(), 'paid' => $outcome->amount, 'paidCurrency' => $outcome->currency,
-            'payment' => $payment->id(), 'amount' => (string) $payment->amount(), 'currency' => $payment->currency(),
+        $this->logger->warning('{gateway} paid {amount} {currency} for payment {payment}, which order {order} no longer asks: it asks more now. The order waits for the shop.', [
+            'gateway' => $payment->gateway(), 'payment' => $payment->id(), 'order' => $payment->orderId(),
+            'amount' => (string) $payment->amount(), 'currency' => $payment->currency(),
         ]);
 
         return false;

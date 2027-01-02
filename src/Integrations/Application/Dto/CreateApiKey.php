@@ -19,5 +19,12 @@ final readonly class CreateApiKey
         #[Assert\NotBlank]
         #[Assert\Length(max: 60)]
         public string $role = '',
+        /**
+         * Who will hold it: "integration" (an app or a script, which calls the shop's API) or "assistant" (an AI
+         * assistant, which calls the MCP endpoint only, where it asks before what you chose). There is no default.
+         */
+        #[Assert\NotBlank]
+        #[Assert\Choice(choices: ['integration', 'assistant'])]
+        public string $holder = '',
     ) {}
 }

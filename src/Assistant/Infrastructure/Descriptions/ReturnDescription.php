@@ -7,10 +7,8 @@ namespace OrillaCart\Assistant\Infrastructure\Descriptions;
 use OrillaCart\Assistant\Application\CallDescription;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Application\Dto\ToolDefinition;
-use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Returns\Application\Dto\ReturnedItemView;
 use OrillaCart\Returns\Application\Dto\ReturnView;
-use OrillaCart\Returns\Application\Returns;
 use OrillaCart\Shared\Domain\NotFound;
 
 /**
@@ -21,21 +19,18 @@ final readonly class ReturnDescription implements CallDescription
 {
     private const array TOOLS = ['approve_return', 'refuse_return', 'refund_return'];
 
-    public function __construct(
-        private Returns $returns,
-        private OrderService $orders,
-    ) {}
+    public function __construct(private ShownReads $shop) {}
 
     public function describe(ToolDefinition $tool, array $arguments, Caller $caller): ?string
     {
         $id = Words::int($arguments, 'id');
-        $orderId = $id === null || !\in_array($tool->name, self::TOOLS, true) ? null : $this->returns->orderOf($id);
+        $orderId = $id === null || !\in_array($tool->name, self::TOOLS, true) ? null : $this->shop->orderOfReturn($id);
         if ($orderId === null) {
             return null;
         }
         try {
-            $order = $this->orders->order($orderId);
-            $return = array_find($this->returns->forOrder($orderId)->returns, static fn(ReturnView $return): bool => $return->id === $id);
+            $order = $this->shop->order($orderId);
+            $return = array_find($this->shop->returns($orderId)->returns, static fn(ReturnView $return): bool => $return->id === $id);
         } catch (NotFound) {
             return null;
         }

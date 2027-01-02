@@ -236,7 +236,8 @@ final readonly class EmailEditor
             foreach (self::asKept($translation->text) as $text) {
                 $field = EmailTranslations::field($text);
                 if (isset($has[$field])) {
-                    $fields[$field][$translation->locale] = $translation->words;
+                    // Kept as the site's own words are: never more than they may hold.
+                    $fields[$field][$translation->locale] = $layout->wordsFor($text, $translation->words);
                 }
             }
         }
@@ -272,7 +273,13 @@ final readonly class EmailEditor
         $kept = [];
         foreach ($layout->texts() as $text) {
             foreach ($fields[EmailTranslations::field($text)] ?? [] as $locale => $words) {
-                $kept[] = new EmailWords($text, $locale, $words);
+                try {
+                    // Read as they are saved: whoever wrote them (a translation plugin too), the editor shows no
+                    // more than the email's own words may hold.
+                    $kept[] = new EmailWords($text, $locale, $layout->wordsFor($text, $words));
+                } catch (EmailRuleViolation) {
+                    // Words the email could not keep are not shown.
+                }
             }
         }
 

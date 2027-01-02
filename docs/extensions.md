@@ -336,7 +336,9 @@ A gateway whose provider calls back implements `HandlesNotifications`. The admin
   sent as plain text. An error is answered as for any gateway.
 
 The shop settles each payment once; later returns and notifications change nothing. A completed outcome whose
-amount or currency is not the order's is held for the shop to look at instead of completing the order.
+amount or currency is not the order's is held for the shop to look at instead of completing the order. The order's
+amount is what it asks when the money comes: a payment that began before the shop changed the order's items, and
+no longer covers what the order asks, does not pay it.
 
 A gateway whose provider can give money back implements `RefundsPayments`; the order screen then offers
 "Refund through …" on paid orders. For other gateways the shop records refunds it made itself.
@@ -821,8 +823,8 @@ $named = $customers->search(null, words: 'Lovelace', limit: 10);
 with the lost-password link (the shop's welcome email says how). The addresses given go in the account's address
 book as where checkout starts, the billing one for shipping too when only it is given; without them the account
 keeps none. `test: true` makes a test customer (design 62). An email with an account already, an address the shop
-cannot take or, on a network of sites, a customer who is not a test one (the shop invites those) is an
-`\InvalidArgumentException` saying why. `search()` answers the customer of a whole email, any case, or those with
+cannot take or, on a network of sites, any customer at all (the shop invites the real ones, and a network has no
+test customers) is an `\InvalidArgumentException` saying why. `search()` answers the customer of a whole email, any case, or those with
 the words in their email or name, newest first, at most 100; never staff, never another site's users.
 
 Since version 62 `groups()` lists the shop's customer groups, and `joinGroup($customerId, $groupId)` and
@@ -1022,6 +1024,11 @@ every email to a subscriber, those of `$registry->emails()` too.
 Version 15 lets an add-on give the shop's AI assistant (MCP, see docs/assistant.md) its own tools, beside the
 shop's: a courier add-on's "book a pickup", a marketplace's "read its orders". The owner sees them in
 Shop → Integrations under the add-on's name and ticks them per API key, like the shop's areas.
+
+A tool's `capability()` is the staff right whoever calls it needs: `manage_orillacart` (the full shop manager), another
+of the shop's staff rights such as `orillacart_view_orders`, or a right the add-on brought itself. A tool that names
+anything else (a customer's capability, one of WordPress's such as `manage_options`, none) is left out and logged, as a
+route that is not staff's gets no `#[Tool]`.
 
 ```php
 if ($registry->version() >= 15) {
@@ -1863,7 +1870,7 @@ $registry->route(new Route('GET', '/bookings/feeds/' . $name, Access::Anyone), f
 
 - **`patterns:`** says what a `{name}` may be, as a regular expression of the whole of it; any other path is a 404. `'.+'`
   takes slashes too. It is held against the path as sent and as decoded, so leave it out where spaces or accents may come.
-- **API keys** may not call a route unless it says `keys: true`. Then each key calls it as far as its role goes, and one that
+- **API keys** and WordPress's application passwords may not call a route unless it says `keys: true`. Then each key calls it as far as its role goes, and one that
   only reads never reaches what changes something: a route that is no GET and yet only works something out says
   `changes: false`, and a GET that would write asks `$request->readOnly` first.
 - **`Answer`**: `json($data, 201)`, `text()`, `file($contents, $name)`, which the browser saves and never shows, and

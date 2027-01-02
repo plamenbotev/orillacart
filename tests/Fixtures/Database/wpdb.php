@@ -9,6 +9,7 @@ declare(strict_types=1);
 class wpdb
 {
     public string $prefix = 'wp_3_';
+    public string $base_prefix = 'wp_';
     public int $num_queries = 0;
     protected mixed $dbh = null;
 
@@ -28,6 +29,14 @@ class wpdb
     public function parse_db_host(string $host): array
     {
         return [$host, null, null, false];
+    }
+
+    /** As core names a site's tables on a network: the main site's bear no number. */
+    public function get_blog_prefix($blog_id = null): string
+    {
+        $blog_id = (int) ($blog_id ?? 3);
+
+        return $blog_id < 2 ? $this->base_prefix : $this->base_prefix . $blog_id . '_';
     }
 
     public function db_server_info(): string

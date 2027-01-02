@@ -392,6 +392,11 @@ test.describe( 'The admin', () => {
 		await page
 			.getByLabel( 'Within the role' )
 			.selectOption( { label: 'Shop manager' } );
+		// Nor who holds it: this one is another program's, which calls the API.
+		await expect(
+			page.getByRole( 'button', { name: 'Make the key' } )
+		).toBeDisabled();
+		await page.getByLabel( 'It is for' ).selectOption( 'integration' );
 		await page.getByRole( 'button', { name: 'Make the key' } ).click();
 		const key =
 			( await page.locator( '.orillacart-api-key' ).textContent() ) ?? '';

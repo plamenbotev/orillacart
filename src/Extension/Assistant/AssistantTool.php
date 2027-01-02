@@ -60,7 +60,10 @@ interface AssistantTool
      */
     public function inputSchema(): array;
 
-    /** The WordPress capability the shop manager needs: 'manage_orillacart' for most. */
+    /**
+     * The staff right whoever calls it needs: 'manage_orillacart' for most, or another of the shop's staff rights
+     * or one the add-on brought (StaffRight). A tool that names any other capability is left out and logged.
+     */
     public function capability(): string;
 
     /** True when it only reads: a read-only key is offered it. */

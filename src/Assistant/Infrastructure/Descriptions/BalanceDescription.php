@@ -8,7 +8,6 @@ use OrillaCart\Assistant\Application\CallDescription;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Application\Dto\ToolDefinition;
 use OrillaCart\GiftCards\Application\Dto\GiftCardDetailView;
-use OrillaCart\GiftCards\Application\GiftCardService;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\NotFound;
 
@@ -17,7 +16,7 @@ use OrillaCart\Shared\Domain\NotFound;
  */
 final readonly class BalanceDescription implements CallDescription
 {
-    public function __construct(private GiftCardService $giftCards) {}
+    public function __construct(private ShownReads $shop) {}
 
     public function describe(ToolDefinition $tool, array $arguments, Caller $caller): ?string
     {
@@ -26,7 +25,7 @@ final readonly class BalanceDescription implements CallDescription
             return null;
         }
         try {
-            $detail = $tool->name === 'adjust_gift_card' ? $this->giftCards->card($id) : $this->giftCards->storeCredit($id);
+            $detail = $tool->name === 'adjust_gift_card' ? $this->shop->giftCard($id) : $this->shop->storeCredit($id);
             $amount = Words::string($arguments, 'amount');
             $after = is_numeric($amount) ? (string) Money::of($detail->card->balance)->add(Money::of($amount)) : '?';
             $note = Words::string($arguments, 'note');

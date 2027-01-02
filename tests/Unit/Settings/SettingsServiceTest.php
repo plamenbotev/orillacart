@@ -8,11 +8,16 @@ use OrillaCart\Geography\Application\GeographyService;
 use OrillaCart\Settings\Application\Dto\SettingsView;
 use OrillaCart\Settings\Application\Dto\UpdateSettings;
 use OrillaCart\Settings\Application\SettingsService;
+use OrillaCart\Settings\Domain\DimensionUnit;
 use OrillaCart\Settings\Domain\SettingsChanged;
 use OrillaCart\Settings\Domain\SettingsRepository;
 use OrillaCart\Settings\Domain\StoreSettings;
+use OrillaCart\Settings\Domain\WeightUnit;
+use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Domain\RuleViolation;
+use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Tests\Fixtures\Geography\InMemoryCountryRepository;
+use OrillaCart\Tests\Fixtures\Http\FakeAuthorization;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -21,12 +26,14 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 final class SettingsServiceTest extends TestCase
 {
     private SettingsRepository $repository;
+    private FakeAuthorization $by;
 
     /** @var object{events: list<object>}&EventDispatcherInterface */
     private EventDispatcherInterface $dispatcher;
 
     protected function setUp(): void
     {
+        $this->by = new FakeAuthorization(true, [Capability::SETTINGS]);
         $this->dispatcher = new class implements EventDispatcherInterface {
             /** @var list<object> */
             public array $events = [];
@@ -151,8 +158,39 @@ final class SettingsServiceTest extends TestCase
         }
     }
 
+    /**
+     * Whether deleting the plugin also deletes the shop is a full manager's choice: whoever only changes settings
+     * saves the rest, with that choice as it was or left out, and is refused whole when the request would change it.
+     */
+    public function testWhatDeletingThePluginRemovesIsAFullManagersToChange(): void
+    {
+        $this->by = new FakeAuthorization(true, [Capability::SETTINGS]);
+        foreach ([true, false] as $saved) {
+            $this->repository->save(new StoreSettings(new Currency('EUR'), 2, WeightUnit::Kilogram, DimensionUnit::Centimetre, removeDataOnUninstall: $saved));
+            $announced = $this->dispatcher->events;
+            try {
+                $this->service()->update(new UpdateSettings('USD', 2, 'kg', 'cm', null, null, removeDataOnUninstall: !$saved));
+                self::fail('Staff without the full right changed what deleting the plugin removes.');
+            } catch (RuleViolation $e) {
+                self::assertSame('orillacart_full_manager_only', $e->errorCode);
+            }
+            self::assertSame(['EUR', $saved, $announced], [$this->repository->load()->currency->code, $this->repository->load()->removeDataOnUninstall, $this->dispatcher->events], 'nothing of the request is saved');
+
+            foreach ([null, $saved] as $asked) {
+                $view = $this->service()->update(new UpdateSettings($asked === null ? 'USD' : 'GBP', 2, 'kg', 'cm', null, null, removeDataOnUninstall: $asked));
+                self::assertSame([$asked === null ? 'USD' : 'GBP', $saved, $saved], [$this->repository->load()->currency->code, $this->repository->load()->removeDataOnUninstall, $view->removeDataOnUninstall]);
+            }
+        }
+
+        $this->by = new FakeAuthorization(true, [Capability::MANAGE_SHOP]);
+        self::assertTrue($this->service()->update(new UpdateSettings('EUR', 2, 'kg', 'cm', null, null, removeDataOnUninstall: true))->removeDataOnUninstall);
+        self::assertTrue($this->service()->update(new UpdateSettings('EUR', 2, 'kg', 'cm', null, null))->removeDataOnUninstall, 'left out, it stays for a manager too');
+        self::assertFalse($this->service()->update(new UpdateSettings('EUR', 2, 'kg', 'cm', null, null, removeDataOnUninstall: false))->removeDataOnUninstall);
+        self::assertFalse($this->repository->load()->removeDataOnUninstall);
+    }
+
     private function service(): SettingsService
     {
-        return new SettingsService($this->repository, $this->dispatcher, new GeographyService(new InMemoryCountryRepository()), new ImmediateTransactions());
+        return new SettingsService($this->repository, $this->dispatcher, new GeographyService(new InMemoryCountryRepository()), new ImmediateTransactions(), $this->by);
     }
 }

@@ -13,7 +13,6 @@ use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\Lifecycle\LifecycleListener;
 use OrillaCart\Shared\Lifecycle\RemovesShopData;
-use OrillaCart\Shared\Security\Capability;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 
@@ -27,8 +26,13 @@ use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 final readonly class WordPressAccounts implements Accounts, LifecycleListener, RemovesShopData
 {
     public const string ROLE = CustomerSettings::CUSTOMER_ROLE;
-    /** Whoever can do one of these runs the site or the shop: never a customer, and a role that can is never a customers' role. */
-    private const array STAFF_CAPABILITIES = ['manage_options', Capability::MANAGE_SHOP];
+    /**
+     * All a customer may hold: reading, which lets them into their account (and level_0, WordPress's old word for
+     * it). An allow-list: a role or a user that holds anything else has some work on the site or in the shop (an
+     * editor, the shop's own staff, another plugin's role), and is never a customer: the customers' routes read and
+     * change the accounts of customers only.
+     */
+    private const array READING = ['read', 'level_0'];
     /** The meta's names, each behind the site's prefix: see key(). */
     public const string ADDRESSES = 'orillacart_addresses';
     public const string NO_CART_REMINDERS = 'orillacart_no_cart_reminders';
@@ -55,11 +59,29 @@ final readonly class WordPressAccounts implements Accounts, LifecycleListener, R
         if (!$user instanceof \WP_User || (is_multisite() && !is_user_member_of_blog($id))) {
             return false;
         }
-        if (is_super_admin($id) || array_any(self::STAFF_CAPABILITIES, static fn(string $capability): bool => user_can($user, $capability))) {
+        // What the user holds themselves counts too, not only their roles: a right given to one person by hand.
+        if (is_super_admin($id) || !self::onlyReads($user->allcaps, array_values($user->roles))) {
             return false;
         }
 
         return CustomerSettings::areCustomers(array_values($user->roles), $this->customerRoles());
+    }
+
+    /**
+     * Whether whoever holds these only reads.
+     *
+     * @param array<array-key, mixed> $capabilities as WordPress keeps them: each with whether it is granted
+     * @param list<string>            $roles        a user's roles, which WordPress lists among their capabilities
+     */
+    private static function onlyReads(array $capabilities, array $roles = []): bool
+    {
+        foreach ($capabilities as $capability => $granted) {
+            if ($granted !== false && !\in_array((string) $capability, [...self::READING, ...$roles], true)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function availableRoles(): array
@@ -67,7 +89,7 @@ final readonly class WordPressAccounts implements Accounts, LifecycleListener, R
         $available = [];
         foreach (wp_roles()->roles as $name => $role) {
             $capabilities = \is_array($role['capabilities'] ?? null) ? $role['capabilities'] : [];
-            if (array_any(self::STAFF_CAPABILITIES, static fn(string $capability): bool => ($capabilities[$capability] ?? false) === true)) {
+            if (!self::onlyReads($capabilities)) {
                 continue;
             }
             $available[(string) $name] = translate_user_role(\is_string($role['name'] ?? null) ? $role['name'] : (string) $name);

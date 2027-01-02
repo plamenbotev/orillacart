@@ -270,6 +270,45 @@ describe( 'SettingsScreen', () => {
 		).toBeVisible();
 	} );
 
+	it( 'leaves what deleting the plugin removes to a full manager', async () => {
+		const box = { name: 'Remove all shop data when the plugin is deleted' };
+		const open = async () => {
+			const user = userEvent.setup( { delay: null } );
+			await screen.findByLabelText( 'Currency' );
+			for ( const more of screen.getAllByRole( 'button', {
+				name: 'More options',
+			} ) ) {
+				await user.click( more );
+			}
+		};
+		serve();
+		window.orillacartAdmin = {
+			page: 'general',
+			group: 'Settings',
+			tabs: [],
+			rights: [ 'orillacart_settings', 'orillacart_view_settings' ],
+		};
+		const shown = render( <SettingsScreen /> );
+		await open();
+		expect( screen.getByRole( 'checkbox', box ) ).toBeDisabled();
+		expect(
+			screen.getByText( /Only a full shop manager changes this\./ )
+		).toBeVisible();
+		shown.unmount();
+
+		window.orillacartAdmin.rights = [
+			'manage_orillacart',
+			'orillacart_settings',
+		];
+		render( <SettingsScreen /> );
+		await open();
+		expect( screen.getByRole( 'checkbox', box ) ).toBeEnabled();
+		expect(
+			screen.queryByText( /Only a full shop manager changes this\./ )
+		).toBeNull();
+		delete window.orillacartAdmin;
+	} );
+
 	it( 'reports when the settings cannot be loaded', async () => {
 		mockedFetch.mockRejectedValue( {
 			code: 'orillacart_forbidden',

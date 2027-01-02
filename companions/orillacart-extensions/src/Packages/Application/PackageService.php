@@ -215,7 +215,7 @@ final readonly class PackageService
     }
 
     /**
-     * Switches the extension on: the check must find no problem in its files, and the manager's grant must cover what it declares it needs.
+     * Switches the extension on: the check must find no problem in its files, and the manager's grant must be what it declares it needs, no fewer and no more.
      * The compiled program is made now, so the first request that needs it finds it.
      *
      * @param bool $mayPublishHtml whether whoever enables it may publish HTML that runs as script for others

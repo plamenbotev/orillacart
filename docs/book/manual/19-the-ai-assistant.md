@@ -34,7 +34,12 @@ The steps are the same everywhere:
 Your yes then appears under **API keys** as *an app you connected*. **Revoke** there disconnects it.
 
 Logging in this way needs the site on https with pretty permalinks. A client or script that cannot log in
-connects with a key instead: make one under **API keys**, and the lines to paste are shown with it.
+connects with a key instead: make one under **API keys**, choose **An AI assistant (MCP)** under **It is
+for**, and the lines to paste are shown with it.
+
+An assistant's key, like an app you connected, opens the assistant's address only. The rest of the shop's API
+refuses it. What you choose for the assistant below, such as being asked before a refund, holds at that address;
+the API would do the same work unasked, so the assistant's key does not open it.
 
 **Check the connection** tells you whether the shop's side is ready.
 
@@ -60,7 +65,8 @@ Six boxes, all ticked to start:
 
 The question says what the call would do, in the shop's own words: a refund with its amount, the order and
 the customer, how the money goes back and whether the items return to stock; a setting, from what it is to
-what it becomes; a page, with its text and every block in it.
+what it becomes; a page, with its text and every block in it. It names only what the key's role may look at:
+a key that may not look at orders is asked about an order by its number, without the buyer's name.
 
 **A yes covers what you read.** If the thing changed between your reading and the call (the order's items
 were edited, a file was changed), the call does not run and the assistant must ask again.
@@ -80,7 +86,8 @@ Untick a box only when you have watched the assistant do that kind of thing ofte
 The first is safer, and the reason is worth understanding. On the shop's page, the yes comes from *you*,
 logged in. In the app's window, the app reports the answer, so anything that holds the key could say yes for
 you: a script, or an assistant that was steered by text it read in the shop's data, such as a product review.
-Choose the app's window only for an app you watch.
+Choose the app's window only for an app you watch. A call that comes without a key, for example with a
+WordPress application password, is always asked on the shop's page.
 
 ### Not asking again for a while
 

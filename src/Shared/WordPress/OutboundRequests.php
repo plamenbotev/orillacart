@@ -30,6 +30,9 @@ final class OutboundRequests
     /** The argument that asks the shop's request guard (PublicOnlyRequests) to check and pin the address. */
     public const string PUBLIC_ONLY = 'orillacart_public_only';
 
+    /** The code of the error that answers for an address the shop does not call. */
+    public const string REFUSED = 'orillacart_unsafe_address';
+
     /** @var array<string, int> the addresses being sent to through here now, as written for WordPress */
     private static array $sending = [];
 
@@ -53,7 +56,7 @@ final class OutboundRequests
         for ($hop = 0; ; ++$hop) {
             $written = self::normalise($url);
             if ($written === null) {
-                return new \WP_Error('orillacart_unsafe_address', \sprintf('%s is not a web address.', self::named($url)));
+                return new \WP_Error(self::REFUSED, \sprintf('%s is not a web address.', self::named($url)));
             }
             $url = $written;
             $host = strtolower((string) parse_url($url, \PHP_URL_HOST));
@@ -77,7 +80,7 @@ final class OutboundRequests
             }
             $next = \WP_Http::make_absolute_url($location, $url);
             if (!\in_array(strtolower((string) parse_url($next, \PHP_URL_SCHEME)), ['http', 'https'], true)) {
-                return new \WP_Error('orillacart_unsafe_address', \sprintf('%s redirected to %s, which is not a web address.', self::named($url), self::named($next)));
+                return new \WP_Error(self::REFUSED, \sprintf('%s redirected to %s, which is not a web address.', self::named($url), self::named($next)));
             }
             if ($status !== 307 && $status !== 308) {
                 $args['method'] = 'GET';
