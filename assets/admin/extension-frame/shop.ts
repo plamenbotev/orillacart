@@ -157,13 +157,17 @@ async function show( shop: Shop ): Promise< ShownCart > {
 	};
 }
 
-function notice( frame: ShopFrame, text: string, tone: string ): void {
+function noticeOf( frame: ShopFrame ): HTMLElement | null {
 	const last = frame.element.previousElementSibling;
-	const box =
-		last instanceof HTMLElement &&
+	return last instanceof HTMLElement &&
 		last.dataset.orillacartFrameNotice !== undefined
-			? last
-			: document.createElement( 'p' );
+		? last
+		: null;
+}
+
+function notice( frame: ShopFrame, text: string, tone: string ): void {
+	const last = noticeOf( frame );
+	const box = last ?? document.createElement( 'p' );
 	box.dataset.orillacartFrameNotice = '';
 	box.setAttribute( 'role', 'status' );
 	box.className = `orillacart-message orillacart-message--${
@@ -171,7 +175,7 @@ function notice( frame: ShopFrame, text: string, tone: string ): void {
 	}`;
 	// Whose words they are first: they would read as the shop's otherwise.
 	const line = `${ frame.name || frame.extension }: ${ text.slice( 0, 500 ) }`;
-	if ( box !== last ) {
+	if ( ! last ) {
 		// In the page before its words, so a screen reader reads them out.
 		frame.element.before( box );
 	}
@@ -337,7 +341,9 @@ export function attachToShop(
 		page: frame.themed ? wearing( frame.page, site.sheets ) : frame.page,
 		// It shows now: what stood in its place goes (PLAN 1424).
 		fitted: () => {
-			const before = frame.element.previousElementSibling;
+			// A startup notice can already stand between the placeholder and the frame.
+			const before = ( noticeOf( frame ) ?? frame.element )
+				.previousElementSibling;
 			if ( before?.matches( '[data-orillacart-meanwhile]' ) ) {
 				before.remove();
 			}

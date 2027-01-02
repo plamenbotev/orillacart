@@ -143,7 +143,8 @@ Extensions no longer replace the shop's templates. They add to pages only throug
 
 **On the storefront**
 - Frames load lazily and carry a title for screen readers. Until one shows, it keeps the `height` its extension names, and
-  plain HTML of the page stands there where it has a `meanwhile` template (PLAN 1424).
+  plain HTML of the page stands there where it has a `meanwhile` template (PLAN 1424). The first positive height
+  removes that placeholder even if the frame has already posted a notice. The notice stays visible (PLAN 1573).
 - In the block editor a block's frame is drawn out of reach (`inert`), and the page's side is a preview's: it does
   nothing it is asked (PLAN 1425).
 - They are never placed on payment or account-security pages. On the checkout they show since design 87, with a

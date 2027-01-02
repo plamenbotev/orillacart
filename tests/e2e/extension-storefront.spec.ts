@@ -24,6 +24,7 @@ slot "product_after_details" { template: "gift.html", assets: ["gift.js", "gift.
 site_block "gift" { title: "E2E Gift", template: "gift.html", assets: ["gift.js"], theme: false; fn render(settings) { return { id: 0 } } }
 site_block "pair" { title: "E2E Pair", template: "pair.html", assets: ["pair.js"]; fn render(settings) { return {} } }
 site_block "slow" { title: "E2E Slow", template: "slow.html", assets: ["slow.js"], height: 260, meanwhile: "plain.html"; fn render(settings) { return { paper: "Gold" } } }
+site_block "early" { title: "E2E Early", template: "early.html", assets: ["early.js"], meanwhile: "plain.html"; fn render(settings) { return { paper: "Silver" } } }
 site_block "film" { title: "E2E Film", template: "film.html", assets: ["film.js"]; fn render(settings) { return {} } }
 `;
 
@@ -159,6 +160,8 @@ test.beforeAll( async ( { requestUtils } ) => {
 				'templates/pair.html': PAIR,
 				'assets/pair.js': PAIR_CODE,
 				'templates/plain.html': '<p>Papers: {{ paper }}</p>',
+				'templates/early.html': '<p>Silver paper</p>',
+				'assets/early.js': 'orillacart.notice("Silver ready");',
 				'templates/slow.html': '<div id="root"></div>',
 				'assets/slow.js':
 					'document.getElementById("root").innerHTML = "<p style=height:200px>Choose a paper</p><p id=size></p>";' +
@@ -224,7 +227,8 @@ test.beforeAll( async ( { requestUtils } ) => {
 		data: {
 			title: 'E2E Slow',
 			status: 'publish',
-			content: '<!-- wp:orillacart-addon/slow /-->',
+			content:
+				'<!-- wp:orillacart-addon/slow /--><!-- wp:orillacart-addon/early /-->',
 		},
 	} );
 	slow = late.id;
@@ -389,9 +393,13 @@ test( 'plain HTML keeps the place of a frame until its script ran', async ( {
 		await route.continue();
 	} );
 	await page.goto( `/?page_id=${ slow }` );
+	const notice = page.getByText( 'Gifts: Silver ready', { exact: true } );
+	await expect( notice ).toBeVisible();
+	await expect( framed( page, 1 ).getByText( 'Silver paper' ) ).toBeVisible();
+	await expect( page.getByText( 'Papers: Silver' ) ).toHaveCount( 0 );
 	const meanwhile = page.getByText( 'Papers: Gold' );
 	await expect( meanwhile ).toBeVisible();
-	const element = page.locator( FRAME );
+	const element = page.locator( FRAME ).first();
 	expect( ( await element.boundingBox() )?.height ).toBe( 0 );
 	expect(
 		( await page.locator( '[data-orillacart-meanwhile]' ).boundingBox() )
@@ -400,6 +408,7 @@ test( 'plain HTML keeps the place of a frame until its script ran', async ( {
 	come();
 	await expect( framed( page ).getByText( 'Choose a paper' ) ).toBeVisible();
 	await expect( meanwhile ).toHaveCount( 0 );
+	await expect( notice ).toBeVisible();
 	await expect
 		.poll( async () => ( await element.boundingBox() )?.height ?? 0 )
 		.toBeGreaterThan( 190 );

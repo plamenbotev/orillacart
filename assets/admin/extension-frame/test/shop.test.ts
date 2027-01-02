@@ -322,6 +322,32 @@ describe( 'a frame of the shop', () => {
 		return vi.mocked( attach ).mock.lastCall![ 0 ];
 	};
 
+	it.each( [
+		[ 'before', 'OtherPlainGifts: Ready' ],
+		[ 'after', 'OtherGifts: Ready' ],
+	] )(
+		'keeps a notice posted %s the first height and removes only its own placeholder',
+		async ( when, afterNotice ) => {
+			const { fitted } = vi.mocked( attach ).mock.lastCall![ 0 ];
+			element.insertAdjacentHTML(
+				'beforebegin',
+				'<div data-orillacart-meanwhile>Other</div><iframe></iframe>' +
+					'<div data-orillacart-meanwhile>Plain</div>'
+			);
+			if ( when === 'after' ) {
+				fitted?.();
+			}
+			await ask( 'notice', { text: 'Ready' } );
+			expect( document.body.textContent ).toBe( afterNotice );
+			fitted?.();
+			fitted?.();
+			expect( document.body.textContent ).toBe( 'OtherGifts: Ready' );
+			expect(
+				element.previousElementSibling?.getAttribute( 'role' )
+			).toBe( 'status' );
+		}
+	);
+
 	it( 'takes away what stood in its place once it shows, and nothing else', () => {
 		const { fitted } = vi.mocked( attach ).mock.lastCall![ 0 ];
 		element.insertAdjacentHTML( 'beforebegin', '<p>Another part</p>' );
