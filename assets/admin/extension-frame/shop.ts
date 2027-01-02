@@ -17,6 +17,7 @@ import {
 import {
 	CART_CHANGED,
 	CHOICE_CHANGED,
+	DRAWN,
 	type CartAnswer,
 	type FrameMessage,
 	type ShownCart,
@@ -347,13 +348,31 @@ export function attachToShop(
 			void shop.api( 'POST', failuresOf( frame.extension ), failed ),
 	};
 	const { product } = frame;
-	const chosen = () =>
-		product === null ? {} : { choice: shop.choiceOf( product ) };
+	let lastChoice: string | undefined;
+	const readChoice = () => {
+		if ( product === null ) {
+			return {};
+		}
+		const choice = shop.choiceOf( product );
+		// choiceOf builds the same fields in order, with fresh option and bundle lists.
+		lastChoice = JSON.stringify( choice );
+		return { choice };
+	};
 	framed.greet = () => ( {
 		...( frame.themed ? { theme: themeValues( frame.element ) } : {} ),
-		...chosen(),
+		...readChoice(),
 	} );
-	const choosing = (): void => tell( framed, chosen() );
+	const choosing = (): void => {
+		// Every product form signals both input and change. Only this frame's choice matters.
+		const before = lastChoice;
+		if ( before === undefined ) {
+			return;
+		}
+		const update = readChoice();
+		if ( lastChoice !== before ) {
+			tell( framed, update );
+		}
+	};
 	if ( frame.themed ) {
 		// After the frame shows: a font comes when it comes, as in any page.
 		framed.greeted = () =>
@@ -368,6 +387,8 @@ export function attachToShop(
 	document.addEventListener( CART_CHANGED, heard );
 	if ( product !== null ) {
 		document.addEventListener( CHOICE_CHANGED, choosing );
+		// A redraw can replace the product's form with a card, or leave neither.
+		document.addEventListener( DRAWN, choosing );
 	}
 	attached.set( framed, { extension: frame.extension, since: 0, told: 0 } );
 	const release = attach( framed );
@@ -375,6 +396,7 @@ export function attachToShop(
 		attached.delete( framed );
 		document.removeEventListener( CART_CHANGED, heard );
 		document.removeEventListener( CHOICE_CHANGED, choosing );
+		document.removeEventListener( DRAWN, choosing );
 		release();
 	};
 }

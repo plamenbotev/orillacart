@@ -1492,7 +1492,9 @@ admin screen); past them the render fails.
   - **What the shopper chose** on a product's page is `orillacart.page.choice`: `{ product_id, variation_id, option_ids,
     bundle_choices, quantity }`, as `cart.add` takes them. `variation_id` is null until every choice is made, and `choice` is null
     where the page has no form for the product. It is known once the frame started: read it when
-    `window.addEventListener('orillacart:choice-changed', …)` calls, which it does first of all and at each change.
+    `window.addEventListener('orillacart:choice-changed', …)` calls. Each connection receives the current choice once,
+    then only changes to this product's choice. The product's own form takes precedence over a card. If the page is
+    redrawn and neither remains, the frame receives `null`.
   - **No other frame shows where a shopper pays or signs in**: the account, a receipt, the page that pays an order later,
     a page the owner put one of those blocks on, or an email. The check refuses `assets` on their slots; a block or a
     page placed there shows nothing.

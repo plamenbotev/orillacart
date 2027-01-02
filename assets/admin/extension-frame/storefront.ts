@@ -4,13 +4,12 @@
  * started, and none next to what pays for the order (design 87); beside the form that pays an order later, none,
  * whatever page the owner put them on.
  */
+import { DRAWN } from './protocol';
 import { withScripts } from './scripts';
 import { attachToShop, type Site } from './shop';
 
 const NEAR = '400px';
 const FRAME = 'iframe[data-orillacart-frame]';
-/** Sent on the document once parts of the page were drawn anew (assets/storefront/dom.ts). */
-const DRAWN = 'orillacart:drawn';
 /** The parts of the checkout no frame stands next to. */
 const PAYING = [ 'checkout-payment', 'checkout-place-order' ];
 

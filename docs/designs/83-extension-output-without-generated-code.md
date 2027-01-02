@@ -133,6 +133,8 @@ Extensions no longer replace the shop's templates. They add to pages only throug
 - On the storefront:
   - the extension's own public routes, with the shopper's nonce added by the parent;
   - add to cart, through the shop's cart and its checks;
+  - receive the product's current choice on connection, then only when its values change, including when a redraw
+    leaves the page without a form for that product (PLAN 1575);
   - navigate to a page of the site;
   - grow or shrink the frame to fit its content;
   - after a click, copy a text or save a file of a listed kind under a name the page writes anew (PLAN 1422);
