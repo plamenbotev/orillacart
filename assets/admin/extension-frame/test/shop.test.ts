@@ -322,9 +322,12 @@ describe( 'a frame of the shop', () => {
 		return vi.mocked( attach ).mock.lastCall![ 0 ];
 	};
 
-	it.each( [ 'before', 'after' ] )(
+	it.each( [
+		[ 'before', 'OtherPlainGifts: Ready' ],
+		[ 'after', 'OtherGifts: Ready' ],
+	] )(
 		'keeps a notice posted %s the first height and removes only its own placeholder',
-		async ( when ) => {
+		async ( when, afterNotice ) => {
 			const { fitted } = vi.mocked( attach ).mock.lastCall![ 0 ];
 			element.insertAdjacentHTML(
 				'beforebegin',
@@ -335,11 +338,7 @@ describe( 'a frame of the shop', () => {
 				fitted?.();
 			}
 			await ask( 'notice', { text: 'Ready' } );
-			if ( when === 'before' ) {
-				expect( document.body.textContent ).toBe(
-					'OtherPlainGifts: Ready'
-				);
-			}
+			expect( document.body.textContent ).toBe( afterNotice );
 			fitted?.();
 			fitted?.();
 			expect( document.body.textContent ).toBe( 'OtherGifts: Ready' );
