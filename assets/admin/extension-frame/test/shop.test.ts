@@ -1,10 +1,10 @@
 /**
  * Design 83: what the shop's pages let an extension's frame do.
  */
-import type { Mock } from 'vitest';
+import { onTestFinished, type Mock } from 'vitest';
 import { attach, tell } from '../channel';
 import { acts } from '../events';
-import type { FrameMessage } from '../protocol';
+import { CHOICE_CHANGED, DRAWN, type FrameMessage } from '../protocol';
 import { attachToShop, OPEN_MINI_CART, siteUrl, type Site } from '../shop';
 
 vi.mock( '../channel', async ( original ) => ( {
@@ -83,7 +83,7 @@ describe( 'a frame of the shop', () => {
 		};
 		element = document.createElement( 'iframe' );
 		document.body.replaceChildren( element );
-		attachToShop(
+		const release = attachToShop(
 			{
 				element,
 				extension: 'gifts',
@@ -102,6 +102,7 @@ describe( 'a frame of the shop', () => {
 		const { answer } = vi.mocked( attach ).mock.lastCall![ 0 ];
 		ask = ( kind, payload = null ) =>
 			answer( { kind, payload } as unknown as FrameMessage );
+		return release;
 	} );
 
 	it( 'fills no cart from the checkout without the leave to, and hears of every change of it until let go', async () => {
@@ -191,17 +192,89 @@ describe( 'a frame of the shop', () => {
 		expect( shop.api ).toHaveBeenCalledWith( 'GET', '/cart' );
 	} );
 
-	it( 'hears what the shopper chose, first and each time it changes', () => {
+	const choice = {
+		product_id: 7,
+		variation_id: null,
+		option_ids: [ 1, 2 ],
+		bundle_choices: [ 3, 4 ],
+		quantity: 1,
+	};
+	const changed = () =>
+		document.dispatchEvent( new CustomEvent( CHOICE_CHANGED ) );
+
+	it( 'hears the current choice on each connection, even with no form', () => {
 		const framed = vi.mocked( attach ).mock.lastCall![ 0 ];
-		const choice = { product_id: 7, quantity: 3 };
-		shop.choiceOf.mockReturnValue( choice );
-		expect( framed.greet?.() ).toEqual( { choice } );
+		expect( framed.greet?.() ).toEqual( { choice: null } );
 		expect( shop.choiceOf ).toHaveBeenCalledWith( 7 );
 		vi.mocked( tell ).mockClear();
-		document.dispatchEvent(
-			new CustomEvent( 'orillacart:choice-changed' )
-		);
-		expect( tell ).toHaveBeenCalledWith( framed, { choice } );
+		changed();
+		shop.choiceOf.mockReturnValue( choice );
+		document.dispatchEvent( new CustomEvent( DRAWN ) );
+		expect( framed.greet?.() ).toEqual( { choice } );
+		changed();
+		shop.choiceOf.mockReturnValue( null );
+		document.dispatchEvent( new CustomEvent( DRAWN ) );
+		changed();
+		expect( vi.mocked( tell ).mock.calls ).toEqual( [
+			[ framed, { choice } ],
+			[ framed, { choice: null } ],
+		] );
+	} );
+
+	it( 'keeps distinct edits and ignores repeated values, including fresh lists', () => {
+		const framed = vi.mocked( attach ).mock.lastCall![ 0 ];
+		shop.choiceOf.mockReturnValue( choice );
+		expect( framed.greet?.() ).toEqual( { choice } );
+		vi.mocked( tell ).mockClear();
+		const edits = [
+			{ ...choice, quantity: 2 },
+			{ ...choice, quantity: 23 },
+			choice,
+			{ ...choice, variation_id: 8 },
+			{ ...choice, variation_id: 8, option_ids: [ 1, 5 ] },
+			{
+				...choice,
+				variation_id: 8,
+				option_ids: [ 1, 5 ],
+				bundle_choices: [ 3, 6 ],
+			},
+		];
+		for ( const edit of edits ) {
+			shop.choiceOf.mockImplementation( () => ( {
+				...edit,
+				option_ids: [ ...edit.option_ids ],
+				bundle_choices: [ ...edit.bundle_choices ],
+			} ) );
+			changed();
+			changed();
+		}
+		expect(
+			vi.mocked( tell ).mock.calls.map( ( [ , data ] ) => data?.choice )
+		).toEqual( edits );
+	} );
+
+	it( 'tells each frame of the changed product and leaves the other product alone', () => {
+		const first = vi.mocked( attach ).mock.lastCall![ 0 ];
+		const second = another( 'more', false, 7 );
+		const other = another( 'other', false, 8 );
+		let quantity = 1;
+		shop.choiceOf.mockImplementation( ( id: number ) => ( {
+			...choice,
+			product_id: id,
+			quantity: id === 7 ? quantity : 1,
+		} ) );
+		for ( const frame of [ first, second, other ] ) {
+			frame.greet?.();
+		}
+		vi.mocked( tell ).mockClear();
+		quantity = 2;
+		changed();
+		changed();
+		const update = { choice: { ...choice, quantity } };
+		expect( vi.mocked( tell ).mock.calls ).toEqual( [
+			[ first, update ],
+			[ second, update ],
+		] );
 	} );
 
 	it( 'calls its own routes through the shop and no others', async () => {
@@ -302,8 +375,12 @@ describe( 'a frame of the shop', () => {
 		).rejects.toThrow( 'only pages of this site' );
 	} );
 
-	const another = ( extension: string, onCheckout = false ) => {
-		attachToShop(
+	const another = (
+		extension: string,
+		onCheckout = false,
+		product: number | null = null
+	) => {
+		const release = attachToShop(
 			{
 				element: document.createElement( 'iframe' ),
 				extension,
@@ -312,13 +389,14 @@ describe( 'a frame of the shop', () => {
 				themed: false,
 				fillsCart: false,
 				readsCart: false,
-				product: null,
+				product,
 				onCheckout,
 				keeps: null,
 			},
 			shop,
 			SITE
 		);
+		onTestFinished( release );
 		return vi.mocked( attach ).mock.lastCall![ 0 ];
 	};
 

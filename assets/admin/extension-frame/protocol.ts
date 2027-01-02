@@ -86,6 +86,9 @@ export type FromPage = {
 /** Sent on the shop's page after a call changed the cart (assets/storefront/api.ts), and on a frame's window. */
 export const CART_CHANGED = 'orillacart:cart-changed';
 
+/** Sent on the document once parts of the page were drawn anew (assets/storefront/dom.ts). */
+export const DRAWN = 'orillacart:drawn';
+
 /** What is chosen in a product's form, as `cart.add` takes it. */
 export type Choice = {
 	product_id: number;
@@ -95,7 +98,7 @@ export type Choice = {
 	quantity: number;
 };
 
-/** Sent on the shop's page when the shopper chose otherwise (assets/storefront/product.ts), and on a frame's window. */
+/** A form signalled input or change on the page. A frame hears only its initial choice and changes to it. */
 export const CHOICE_CHANGED = 'orillacart:choice-changed';
 
 /** Sent on a frame's window when another of the extension's frames told it something. */

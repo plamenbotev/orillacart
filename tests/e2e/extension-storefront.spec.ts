@@ -78,11 +78,17 @@ document.getElementById('add').addEventListener('click', async () => {
 });
 const known = document.getElementById('known');
 const tell = async () => {
-  const cart = await orillacart.cart.show();
   const { choice } = orillacart.page;
+  if (!choice) return;
+  const cart = await orillacart.cart.show();
   known.textContent = [choice.product_id, choice.quantity, orillacart.shop.currency, orillacart.price('1234.5'), orillacart._n('%d thing', '%d things', cart.items), cart.lines.map((line) => line.name).join()].join(' | ');
 };
-window.addEventListener('orillacart:choice-changed', tell);
+const choices = [];
+window.addEventListener('orillacart:choice-changed', () => {
+  choices.push(orillacart.page.choice?.quantity ?? 'none');
+  document.getElementById('choices').textContent = choices.join(',');
+  tell();
+});
 window.addEventListener('orillacart:cart-changed', tell);
 document.getElementById('admin').addEventListener('click', () => orillacart.navigate('/wp-admin/').catch((error) => say(error.message)));
 `;
@@ -156,7 +162,7 @@ test.beforeAll( async ( { requestUtils } ) => {
 			files: {
 				'main.ocs': SCRIPT,
 				'templates/gift.html':
-					'<p id="out">Gift for {{ id }}</p><p id="known"></p><form id="wrap"><input name="paper" aria-label="Paper" required><button>Wrap</button></form><button id="add">Add two</button><button id="admin">Admin</button><a href="{{ cart }}">Cart</a><div style="height:400px"></div>',
+					'<p id="out">Gift for {{ id }}</p><p id="known"></p><p id="choices"></p><form id="wrap"><input name="paper" aria-label="Paper" required><button>Wrap</button></form><button id="add">Add two</button><button id="admin">Admin</button><a href="{{ cart }}">Cart</a><div style="height:400px"></div>',
 				'templates/pair.html': PAIR,
 				'assets/pair.js': PAIR_CODE,
 				'templates/plain.html': '<p>Papers: {{ paper }}</p>',
@@ -302,11 +308,34 @@ test( 'a visitor uses an extension in its frame on a product page', async ( {
 			`^${ shop.lamp } \\| 1 \\| [A-Z]{3} \\| .*1.?234.* \\| 0 things \\| $`
 		)
 	);
-	const quantity = page
-		.locator( 'form[data-orillacart-add-to-cart] input[name="quantity"]' )
-		.first();
+	// A card of the same product and another product's form both signal changes.
+	await page.evaluate(
+		( products ) => {
+			const cards = document.createElement( 'div' );
+			cards.id = 'extra-cards';
+			cards.innerHTML = products
+				.map(
+					( id ) =>
+						`<form data-orillacart-add-to-cart><input type="hidden" name="product_id" value="${ id }"><input name="quantity" value="8"></form>`
+				)
+				.join( '' );
+			document.body.prepend( cards );
+			document.dispatchEvent( new CustomEvent( 'orillacart:drawn' ) );
+			for ( const form of cards.querySelectorAll( 'form' ) ) {
+				form.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+			}
+		},
+		[ shop.lamp, shop.hoodie ]
+	);
+	const quantity = page.locator(
+		'.orillacart-product--form input[name="quantity"]'
+	);
 	await quantity.fill( '3' );
+	await quantity.dispatchEvent( 'change' );
 	await expect( known ).toHaveText( new RegExp( `^${ shop.lamp } \\| 3 ` ) );
+	// A later edit makes the earlier change events observable without a delay.
+	await quantity.fill( '2' );
+	await expect( frame.locator( '#choices' ) ).toHaveText( '1,3,2' );
 
 	await frame.getByLabel( 'Paper' ).fill( 'Blue' );
 	await frame.getByRole( 'button', { name: 'Wrap' } ).click();
@@ -320,6 +349,14 @@ test( 'a visitor uses an extension in its frame on a product page', async ( {
 		page.getByText( 'Gifts: Wrapped, 2 in the cart' )
 	).toBeVisible();
 	await expect( known ).toHaveText( /\| 2 things \| E2E Lamp$/ );
+	// With the main form gone, only the card answers. Without either there is no choice.
+	await page.evaluate( () => {
+		document.querySelector( '.orillacart-product--form form' )?.remove();
+		document.dispatchEvent( new CustomEvent( 'orillacart:drawn' ) );
+		document.getElementById( 'extra-cards' )?.remove();
+		document.dispatchEvent( new CustomEvent( 'orillacart:drawn' ) );
+	} );
+	await expect( frame.locator( '#choices' ) ).toHaveText( '1,3,2,8,none' );
 	await page.goto( shop.urls.cart );
 	await expect( page.getByText( 'E2E Lamp' ).first() ).toBeVisible();
 } );
