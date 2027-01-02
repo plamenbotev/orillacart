@@ -2116,3 +2116,4 @@ sent from a frame stay put off (1290).
 | ✅ | 1573 | P2 | A notice posted as a storefront frame started could leave the temporary content above the loaded frame. The first positive height now removes that content and keeps the notice. |  |
 | ✅ | 1574 | P2 | A change of colour scheme used to read the theme again for every storefront frame a redraw had removed. Only frames still on the page follow changes to the device or the page now. |  |
 | ✅ | 1575 | P2 | A product frame now hears the shopper's choice once on connection and once per change. Repeated form events and edits to other products no longer repeat the choice, and a redraw that removes the last form clears it. |  |
+| ✅ | 1576 | P2 | Check the first sales report after an upgrade and after a retry on either side of the daily insert. The test checks the amounts by currency and by first and repeat purchase before any rebuild (PLAN 1182, design 55). |  |

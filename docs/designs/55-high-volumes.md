@@ -102,6 +102,9 @@ and 95 ms on MySQL 8.4 (median of five warm runs). Recounting those groups took 
 gave the same totals as grouping the orders directly. The migration builds the index and groups the existing
 facts once. Allow time for both on a large shop.
 
+`DailySalesUpgradeTest` checks the first report before any rebuild. It checks the amounts in each currency
+on upgrade and on retry, both when the daily table is still empty and when the insert already finished.
+
 ## Not changed, and why
 
 - **Jobs after the response.** A request runs up to twenty of the jobs it pushed after its response, but only on
