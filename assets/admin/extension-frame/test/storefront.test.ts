@@ -1,4 +1,5 @@
 import { attachToShop } from '../shop';
+import * as theme from '../theme';
 import { warnedInConsole } from '../../../../tools/vitest/console';
 
 vi.mock( '../shop', () => ( { attachToShop: vi.fn() } ) );
@@ -39,13 +40,19 @@ describe( 'the frames of a page that takes orders', () => {
 		window.orillacart = {} as NonNullable< Window[ 'orillacart' ] >;
 		(
 			window as unknown as { orillacartShopFrames: unknown }
-		 ).orillacartShopFrames = {};
+		 ).orillacartShopFrames = { sheets: [] };
 		document.body.innerHTML = '';
 		await import( '../storefront' );
 	} );
 	beforeEach( () => {
 		vi.mocked( attachToShop ).mockReset().mockReturnValue( release );
 		release.mockReset();
+	} );
+	afterEach( async () => {
+		document.body.replaceChildren();
+		await started();
+		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
 	} );
 
 	it( 'start where the server let them, and never next to the payment', async () => {
@@ -84,5 +91,51 @@ describe( 'the frames of a page that takes orders', () => {
 		document.querySelector( '[data-orillacart-stays]' )?.remove();
 		expect( await started() ).toEqual( [ 'a', 'b' ] );
 		expect( release ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'reads the theme only for frames still on the page after a redraw', async () => {
+		const shop =
+			await vi.importActual< typeof import( '../shop' ) >( '../shop' );
+		vi.mocked( attachToShop ).mockImplementation( shop.attachToShop );
+		const dark = new EventTarget();
+		const media = vi.fn( () => dark );
+		vi.stubGlobal( 'matchMedia', media );
+		const read = vi.spyOn( theme, 'themeValues' );
+		const names = () =>
+			read.mock.calls.map( ( [ node ] ) => node.dataset.extension );
+		const changes = async () => {
+			read.mockClear();
+			dark.dispatchEvent( new Event( 'change' ) );
+			const device = names();
+			read.mockClear();
+			document.body.classList.toggle( 'dark' );
+			await Promise.resolve();
+			return { device, page: names() };
+		};
+
+		document.body.innerHTML = [ 'a', 'b', 'c', 'd', 'plain' ]
+			.map( ( name ) => frame( name, '' ) )
+			.join( '' );
+		const frames = Array.from(
+			document.querySelectorAll( 'iframe' )
+		).slice( 0, 4 );
+		for ( const element of frames ) {
+			element.dataset.orillacartTheme = '';
+		}
+		await started();
+		expect( media ).toHaveBeenCalledTimes( 4 );
+		const last = frames.pop()!;
+		for ( const element of frames ) {
+			element.remove();
+			await started();
+		}
+		const one = await changes();
+		last.remove();
+		await started();
+		const none = await changes();
+		expect( { one, none } ).toEqual( {
+			one: { device: [ 'd' ], page: [ 'd' ] },
+			none: { device: [], page: [] },
+		} );
 	} );
 } );

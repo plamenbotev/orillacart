@@ -172,14 +172,13 @@ export async function themeFonts(
 
 /**
  * Tells when the page may have changed its colours: the visitor's device went dark, or the theme's own switch, which
- * marks the page's <html> or <body>.
+ * marks the page's <html> or <body>. Returns what stops watching both.
  *
  * @param changed Called then.
  */
-export function onSchemeChange( changed: () => void ): void {
-	window
-		.matchMedia( '(prefers-color-scheme: dark)' )
-		.addEventListener( 'change', changed );
+export function onSchemeChange( changed: () => void ): () => void {
+	const dark = window.matchMedia( '(prefers-color-scheme: dark)' );
+	dark.addEventListener( 'change', changed );
 	const marks = new MutationObserver( changed );
 	for ( const element of [ document.documentElement, document.body ] ) {
 		marks.observe( element, {
@@ -187,4 +186,8 @@ export function onSchemeChange( changed: () => void ): void {
 			attributeFilter: [ 'class', 'style', 'data-theme', 'data-scheme' ],
 		} );
 	}
+	return () => {
+		dark.removeEventListener( 'change', changed );
+		marks.disconnect();
+	};
 }

@@ -163,7 +163,8 @@ script (`extension-frame/theme.ts`) hands it on, in this order, each over the on
 4. **What the browser makes of the place the frame is in:** the text, background, link, heading and button there are
    read and given as variables, `--oc-theme-*`, which dress plain `a`, `h1`–`h6` and `button`. So a theme without a
    `theme.json` is worn too, and a frame in a dark part of the page is dark. Each is set with `setProperty`, never
-   as CSS text, and all are sent again when the page's colour scheme changes.
+   as CSS text, and all are sent again when the page's colour scheme changes. When the shop redraws part of a page,
+   each frame it removes stops watching both the device's colour scheme and the theme's marks on the page (PLAN 1574).
 5. **The extension's own stylesheets**, which may change any of it.
 
 **Fonts** go as their bytes, those the page has loaded for its text and headings, at most 8 files of 500 KB: a

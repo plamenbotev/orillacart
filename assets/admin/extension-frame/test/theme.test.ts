@@ -2,13 +2,30 @@
  * Design 83: the theme of the page a frame is in, inside the frame. What a browser makes of it (fonts, a real theme)
  * is the browser test's.
  */
-import { THEME_PLACE, themeValues, wearing } from '../theme';
+import { onSchemeChange, THEME_PLACE, themeValues, wearing } from '../theme';
 
 const PAGE = `<head><meta>${ THEME_PLACE }<link></head>`;
 
 afterEach( () => {
+	vi.unstubAllGlobals();
+	delete document.documentElement.dataset.theme;
 	document.head.replaceChildren();
 	document.body.replaceChildren();
+} );
+
+it( 'discards a pending theme change when a frame is released, even twice', async () => {
+	vi.stubGlobal( 'matchMedia', () => new EventTarget() );
+	const removed = vi.fn();
+	const live = vi.fn();
+	const stop = onSchemeChange( removed );
+	const finish = onSchemeChange( live );
+	document.documentElement.dataset.theme = 'night';
+	stop();
+	stop();
+	await Promise.resolve();
+	finish();
+	expect( removed ).not.toHaveBeenCalled();
+	expect( live ).toHaveBeenCalledTimes( 1 );
 } );
 
 function globalStyles( css: string ): void {
