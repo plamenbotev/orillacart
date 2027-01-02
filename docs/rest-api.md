@@ -355,7 +355,7 @@ Switches an extension off: its files, settings and data stay; nothing of it runs
 
 ### `POST /addons/extensions/{id}/enable`
 
-Switches an extension on with the permissions granted, which must cover what it declares it needs, and the `files_digest` extensions_get answers, which names the files the yes is for; it must compile. From then on its providers, routes and handlers run in the shop with those permissions, from the files as they are now until it is enabled again. One with templates or browser files (assets/) is enabled only by a user who may publish raw HTML (`unfiltered_html`: an administrator, a super admin on a network).
+Switches an extension on with the permissions granted, which must be the ones it declares it needs, no fewer and no more, and the `files_digest` extensions_get answers, which names the files the yes is for; it must compile. From then on its providers, routes and handlers run in the shop with those permissions, from the files as they are now until it is enabled again. One with templates or browser files (assets/) is enabled only by a user who may publish raw HTML (`unfiltered_html`: an administrator, a super admin on a network).
 
 - Who: staff who may change extensions, keys and webhooks (`orillacart_extensions`); needs a nonce (not with an API key)
 - Body (JSON):
@@ -533,6 +533,7 @@ A new key, acting as the shop manager who makes it; the answer holds the key, sh
   - `name` (string): not empty; at most 100 characters
   - `scope` (string): one of read, read_write; default 'read'
   - `role` (string): not empty; at most 60 characters
+  - `holder` (string): not empty; one of integration, assistant
 
 ### `GET /api-keys/roles`
 
@@ -2687,7 +2688,7 @@ Shows the search engine the shop uses, how far behind its index is, and products
 
 ### `PUT /search-engine`
 
-Switches the search engine after checking OpenSearch answers; the view says what the check found. Pointing the shop at an OpenSearch server is the site administrator's (`manage_options`): its address may be anywhere on the server's network, and the shop sends it requests and reads the answers. A shop manager switches back to the database search, which keeps the administrator's connection (address, user, password) as it was.
+Switches the search engine after checking OpenSearch answers; the view says what the check found. Pointing the shop at an OpenSearch server is the site administrator's (`manage_options`): the shop sends the address requests and reads the answers, and calls it only where it is a public address. An address on the server's own network is saved by whoever runs the server, which on a network of sites is the network's administrator (`manage_network_options`), not a site's. A shop manager switches back to the database search, which keeps the administrator's connection (address, user, password) as it was.
 
 - Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
@@ -2766,7 +2767,7 @@ Shows the shop's settings: currency, units, address, where it sells, stock and o
 
 ### `PUT /settings`
 
-Replaces all the shop's settings in one go: a field left out goes back to its default, so send every one. It can make the shop a catalog without checkout, hide prices, or change where it sells.
+Replaces all the shop's settings in one go: a field left out goes back to its default, so send every one. It can make the shop a catalog without checkout, hide prices, or change where it sells. Whether deleting the plugin also deletes the shop's data (`remove_data_on_uninstall`) is a full shop manager's to change: left out it stays as it is, and a change of it asked by anyone else refuses the whole request.
 
 - Who: staff who may change the settings (`orillacart_settings`); needs a nonce (not with an API key)
 - Body (JSON):
@@ -2783,7 +2784,7 @@ Replaces all the shop's settings in one go: a field left out goes back to its de
   - `hide_prices` (bool): default false
   - `sell_to` (list<string>|null): at least 1 items
   - `show_lowest_price` (bool): default false
-  - `remove_data_on_uninstall` (bool): default false
+  - `remove_data_on_uninstall` (bool|null)
   - `low_stock_threshold` (int): 0 or more; default 2
   - `unpaid_hold_days` (int|null): 1 to 365; default 7
   - `return_days` (int|null): 1 to 365

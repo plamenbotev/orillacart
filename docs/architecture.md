@@ -118,7 +118,9 @@ orillacart.php → Plugin::boot()
   `OnWordPress` is where it hooks itself into WordPress. While its tables are not ready it is left out of the request
   whole, and the shop goes on. The shop's container holds the shop's services alone.
 - **Multisite**: each site has its own container (`SiteKernels`), its own tables, pages and roles; sharded
-  networks work too (design 54).
+  networks work too (design 54). A container is told its site by its kernel (`KernelSite`) and its tables are that
+  site's; what WordPress calls back (hooks, blocks, routes, scheduled tasks) runs on the shop of the site the process
+  is on, through `SiteKernels::onProcessSite()`.
 - **Add-ons' own tables** ([design 84](designs/84-plugins-on-the-public-api.md)) are made and changed by `AddOnTables` as an
   add-on registers, under the upgrade's lock (`UpgradeLock`), and written through `AddOnDatabase`. OrillaCart
   Extensions keeps its files, versions, runs and recordings so (`ExtensionTables`); `npm run db:diff` leaves such tables

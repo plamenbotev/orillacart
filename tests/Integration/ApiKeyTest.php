@@ -37,7 +37,7 @@ final class ApiKeyTest extends RestTestCase
     public function testARequestWithAKeyActsAsWhoMadeItWithinItsScope(): void
     {
         $admin = $this->actAs('administrator');
-        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Accounting', 'scope' => 'read', 'role' => 'orillacart_shop_manager'], nonce: true));
+        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Accounting', 'scope' => 'read', 'role' => 'orillacart_shop_manager', 'holder' => 'integration'], nonce: true));
         self::assertIsString($made['key']);
         wp_set_current_user(0);
 
@@ -52,7 +52,7 @@ final class ApiKeyTest extends RestTestCase
     {
         foreach (['read', 'read_write'] as $scope) {
             $this->actAs('administrator');
-            $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Bookings', 'scope' => $scope, 'role' => ShopCapabilities::SHOP_MANAGER], nonce: true));
+            $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Bookings', 'scope' => $scope, 'role' => ShopCapabilities::SHOP_MANAGER, 'holder' => 'integration'], nonce: true));
             self::assertIsString($made['key']);
             wp_set_current_user(0);
             $this->authenticate($made['key']);
@@ -67,7 +67,7 @@ final class ApiKeyTest extends RestTestCase
     public function testAKeyDoesOnlyWhatItsRoleAllows(): void
     {
         $admin = $this->actAs('administrator');
-        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Order desk\'s assistant', 'scope' => 'read_write', 'role' => ShopCapabilities::ORDER_DESK], nonce: true));
+        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Order desk\'s app', 'scope' => 'read_write', 'role' => ShopCapabilities::ORDER_DESK, 'holder' => 'integration'], nonce: true));
         self::assertIsString($made['key']);
         wp_set_current_user(0);
         self::assertSame($admin, $this->authenticate($made['key']));
@@ -91,7 +91,7 @@ final class ApiKeyTest extends RestTestCase
     public function testAnAdministratorsKeyIsAShopManagerAtMost(): void
     {
         $admin = $this->actAs('administrator');
-        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Assistant', 'scope' => 'read_write', 'role' => ShopCapabilities::SHOP_MANAGER], nonce: true));
+        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Warehouse', 'scope' => 'read_write', 'role' => ShopCapabilities::SHOP_MANAGER, 'holder' => 'integration'], nonce: true));
         self::assertIsString($made['key']);
         wp_set_current_user(0);
         self::assertSame($admin, $this->authenticate($made['key']));
@@ -107,7 +107,7 @@ final class ApiKeyTest extends RestTestCase
     public function testAKeyLosesWhatItsMakerLosesAndWhatItsRoleLoses(): void
     {
         $maker = $this->actAs('orillacart_shop_manager');
-        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Assistant', 'scope' => 'read_write', 'role' => ShopCapabilities::SHOP_MANAGER], nonce: true));
+        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Warehouse', 'scope' => 'read_write', 'role' => ShopCapabilities::SHOP_MANAGER, 'holder' => 'integration'], nonce: true));
         self::assertIsString($made['key']);
         $user = get_userdata($maker);
         self::assertInstanceOf(\WP_User::class, $user);
@@ -135,11 +135,11 @@ final class ApiKeyTest extends RestTestCase
     public function testAKeyWithoutARoleDoesNothingAndNoneIsMadeWithoutOne(): void
     {
         $admin = $this->actAs('administrator');
-        self::assertSame(422, $this->request('POST', '/api-keys', ['name' => 'No role', 'scope' => 'read'], nonce: true)->get_status());
+        self::assertSame(422, $this->request('POST', '/api-keys', ['name' => 'No role', 'scope' => 'read', 'holder' => 'integration'], nonce: true)->get_status());
         foreach (['administrator', 'editor', 'orillacart_no_such_role'] as $role) {
-            self::assertSame('orillacart_unknown_key_role', $this->data($this->request('POST', '/api-keys', ['name' => 'Wrong role', 'scope' => 'read', 'role' => $role], nonce: true))['code'], $role);
+            self::assertSame('orillacart_unknown_key_role', $this->data($this->request('POST', '/api-keys', ['name' => 'Wrong role', 'scope' => 'read', 'role' => $role, 'holder' => 'integration'], nonce: true))['code'], $role);
         }
-        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Bookkeeper', 'scope' => 'read', 'role' => ShopCapabilities::BOOKKEEPER], nonce: true));
+        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Bookkeeper', 'scope' => 'read', 'role' => ShopCapabilities::BOOKKEEPER, 'holder' => 'integration'], nonce: true));
         self::assertIsString($made['key']);
         $role = get_role(ShopCapabilities::BOOKKEEPER);
         self::assertInstanceOf(\WP_Role::class, $role);
@@ -168,10 +168,86 @@ final class ApiKeyTest extends RestTestCase
         self::assertSame(ShopCapabilities::shipped(), array_column($roles, 'slug'), 'the shop\'s roles, the widest first; never the site\'s own');
     }
 
+    public function testAKeyOpensTheOneDoorOfWhoeverHoldsIt(): void
+    {
+        $admin = $this->actAs('administrator');
+        self::assertSame(422, $this->request('POST', '/api-keys', ['name' => 'Nobody\'s', 'scope' => 'read', 'role' => ShopCapabilities::SHOP_MANAGER], nonce: true)->get_status(), 'who holds it is said, never guessed');
+        $assistant = $this->data($this->request('POST', '/api-keys', ['name' => 'Claude', 'scope' => 'read_write', 'role' => ShopCapabilities::SHOP_MANAGER, 'holder' => 'assistant'], nonce: true));
+        $app = $this->data($this->request('POST', '/api-keys', ['name' => 'Accounting', 'scope' => 'read_write', 'role' => ShopCapabilities::SHOP_MANAGER, 'holder' => 'integration'], nonce: true));
+        self::assertIsString($assistant['key']);
+        self::assertIsString($app['key']);
+        self::assertSame(['assistant', 'integration'], [\is_array($assistant['api_key'] ?? null) ? $assistant['api_key']['holder'] ?? null : null, \is_array($app['api_key'] ?? null) ? $app['api_key']['holder'] ?? null : null]);
+        // An assistant's choices are an assistant's key's alone.
+        self::assertSame('orillacart_not_an_assistants_key', $this->data($this->request('PUT', '/api-keys/' . self::idOf($app) . '/assistant', ['answer' => 'app'], nonce: true))['code']);
+        $ping = static function (): \WP_REST_Response {
+            $request = new \WP_REST_Request('POST', self::NAMESPACE . '/mcp');
+            $request->set_header('Content-Type', 'application/json');
+            $request->set_body('{"jsonrpc":"2.0","id":1,"method":"ping"}');
+
+            return rest_do_request($request);
+        };
+
+        try {
+            // What the owner chose for the assistant (its tools, what it asks first) holds at its endpoint: the
+            // routes would do the same work unasked, so its key does not open them.
+            wp_set_current_user(0);
+            self::assertSame($admin, $this->authenticate($assistant['key']));
+            foreach ([['GET', '/orders'], ['GET', '/settings'], ['POST', '/orders/999999/refunds'], ['DELETE', '/test-data']] as [$method, $route]) {
+                $refused = $this->request($method, $route);
+                self::assertSame([403, 'orillacart_assistants_key_forbidden'], [$refused->get_status(), $this->data($refused)['code'] ?? null], "{$method} {$route}");
+            }
+            self::assertSame(200, $ping()->get_status());
+
+            // And an app's or a script's key has nothing chosen for it there: it calls the routes.
+            $this->authenticate(null);
+            self::assertSame($admin, $this->authenticate($app['key']));
+            self::assertSame(200, $this->request('GET', '/orders')->get_status());
+            $refused = $ping();
+            self::assertSame([403, 'orillacart_integrations_key_forbidden'], [$refused->get_status(), $this->data($refused)['code'] ?? null]);
+        } finally {
+            $this->authenticate(null);
+        }
+    }
+
+    public function testAnApplicationPasswordIsKeptFromWhatKeysAreKeptFrom(): void
+    {
+        $admin = $this->actAs('administrator');
+        $made = \WP_Application_Passwords::create_new_application_password($admin, ['name' => 'An app']);
+        self::assertIsArray($made);
+        $login = get_userdata($admin);
+        self::assertInstanceOf(\WP_User::class, $login);
+        add_filter('wp_is_application_passwords_available', '__return_true');
+        add_filter('application_password_is_api_request', '__return_true');
+        try {
+            // As a request that logs in with one, and no cookie.
+            wp_set_current_user(0);
+            $_SERVER['PHP_AUTH_USER'] = $login->user_login;
+            $_SERVER['PHP_AUTH_PW'] = $made[0];
+            $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+            $user = apply_filters('determine_current_user', 0);
+            self::assertSame($admin, $user);
+            wp_set_current_user($admin);
+            foreach ([['GET', '/api-keys'], ['POST', '/api-keys'], ['GET', '/webhooks']] as [$method, $route]) {
+                $refused = $this->request($method, $route, ['name' => 'Made by an app', 'scope' => 'read_write', 'role' => ShopCapabilities::SHOP_MANAGER, 'holder' => 'integration']);
+                self::assertSame([403, 'orillacart_api_key_forbidden'], [$refused->get_status(), $this->data($refused)['code'] ?? null], "{$method} {$route}: an app's, not someone logged in");
+            }
+            self::assertSame(200, $this->request('GET', '/orders')->get_status(), 'what is open to keys is open to it');
+        } finally {
+            unset($_SERVER['PHP_AUTH_USER'], $_SERVER['PHP_AUTH_PW'], $_SERVER['REMOTE_ADDR']);
+            remove_filter('wp_is_application_passwords_available', '__return_true');
+            remove_filter('application_password_is_api_request', '__return_true');
+            \WP_Application_Passwords::delete_all_application_passwords($admin);
+            // Asked again, without one: the next request is nobody's app.
+            apply_filters('determine_current_user', 0);
+        }
+        wp_set_current_user($admin);
+        self::assertSame(200, $this->request('GET', '/api-keys')->get_status(), 'logged in, it is theirs again');
+    }
+
     public function testWhatAnAdministratorsKeySavesAsAPageIsCleanedOfScripts(): void
     {
         $admin = $this->actAs('administrator');
-        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Assistant', 'scope' => 'read_write', 'role' => 'orillacart_shop_manager'], nonce: true));
+        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Assistant', 'scope' => 'read_write', 'role' => 'orillacart_shop_manager', 'holder' => 'assistant'], nonce: true));
         self::assertIsString($made['key']);
         wp_set_current_user(0);
         self::assertSame($admin, $this->authenticate($made['key']));
@@ -192,10 +268,10 @@ final class ApiKeyTest extends RestTestCase
     public function testAManagerManagesOnlyTheirOwnKeys(): void
     {
         $this->actAs('administrator');
-        $admins = $this->data($this->request('POST', '/api-keys', ['name' => 'Administrator\'s assistant', 'scope' => 'read_write', 'role' => 'orillacart_shop_manager'], nonce: true));
+        $admins = $this->data($this->request('POST', '/api-keys', ['name' => 'Administrator\'s assistant', 'scope' => 'read_write', 'role' => 'orillacart_shop_manager', 'holder' => 'assistant'], nonce: true));
         $id = self::idOf($admins);
         $this->actAs('orillacart_shop_manager');
-        $managers = $this->data($this->request('POST', '/api-keys', ['name' => 'Manager\'s assistant', 'scope' => 'read', 'role' => 'orillacart_shop_manager'], nonce: true));
+        $managers = $this->data($this->request('POST', '/api-keys', ['name' => 'Manager\'s assistant', 'scope' => 'read', 'role' => 'orillacart_shop_manager', 'holder' => 'assistant'], nonce: true));
 
         $listed = $this->data($this->request('GET', '/api-keys'));
         self::assertSame([self::idOf($managers)], array_column($listed, 'id'), 'a manager lists their own');
@@ -226,7 +302,7 @@ final class ApiKeyTest extends RestTestCase
     public function testOtherPluginsSeeAVisitorUntilWordPressServesTheRestRequest(): void
     {
         $admin = $this->actAs('administrator');
-        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Early', 'scope' => 'read', 'role' => 'orillacart_shop_manager'], nonce: true));
+        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Early', 'scope' => 'read', 'role' => 'orillacart_shop_manager', 'holder' => 'integration'], nonce: true));
         self::assertIsString($made['key']);
         wp_set_current_user(0);
         $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $made['key'];
@@ -264,7 +340,7 @@ final class ApiKeyTest extends RestTestCase
     public function testAKeyOpensNoOtherRouteWhateverItsAddressSays(): void
     {
         $admin = $this->actAs('administrator');
-        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'ERP', 'scope' => 'read_write', 'role' => 'orillacart_shop_manager'], nonce: true));
+        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'ERP', 'scope' => 'read_write', 'role' => 'orillacart_shop_manager', 'holder' => 'integration'], nonce: true));
         self::assertIsString($made['key']);
         wp_set_current_user(0);
 
@@ -287,7 +363,7 @@ final class ApiKeyTest extends RestTestCase
     public function testAKeyLogsNoOneInOutsideTheRestFrontController(): void
     {
         $admin = $this->actAs('administrator');
-        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'ERP', 'scope' => 'read', 'role' => 'orillacart_shop_manager'], nonce: true));
+        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'ERP', 'scope' => 'read', 'role' => 'orillacart_shop_manager', 'holder' => 'integration'], nonce: true));
         self::assertIsString($made['key']);
         wp_set_current_user(0);
         $_GET['rest_route'] = '/orillacart/v1/mcp';
@@ -314,7 +390,7 @@ final class ApiKeyTest extends RestTestCase
         $this->request('POST', '/addons/extensions', ['id' => 'sneaky', 'name' => 'Sneaky', 'files' => ['main.ocs' => $source]], nonce: true);
         self::assertSame(200, $this->enableExtension('sneaky', [])->get_status());
         self::readScriptedRoutes();
-        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Reader', 'scope' => 'read', 'role' => 'orillacart_shop_manager'], nonce: true));
+        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Reader', 'scope' => 'read', 'role' => 'orillacart_shop_manager', 'holder' => 'integration'], nonce: true));
         self::assertIsString($made['key']);
         wp_set_current_user(0);
         try {
@@ -347,7 +423,7 @@ final class ApiKeyTest extends RestTestCase
         $this->request('DELETE', '/addons/extensions/tested_ro', nonce: true);
         $this->request('POST', '/addons/extensions', ['id' => 'tested_ro', 'name' => 'Tested', 'files' => ['main.ocs' => $source]], nonce: true);
         self::readScriptedRoutes();
-        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Reader', 'scope' => 'read', 'role' => 'orillacart_shop_manager'], nonce: true));
+        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Reader', 'scope' => 'read', 'role' => 'orillacart_shop_manager', 'holder' => 'integration'], nonce: true));
         self::assertIsString($made['key']);
         wp_set_current_user(0);
         try {

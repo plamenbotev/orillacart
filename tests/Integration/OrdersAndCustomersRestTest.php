@@ -13,6 +13,7 @@ use OrillaCart\Geography\Application\Dto\AddressData;
 use OrillaCart\Ordering\Application\Downloads;
 use OrillaCart\Ordering\Application\OrderPayments;
 use OrillaCart\Ordering\Application\OrderService;
+use OrillaCart\Platform\WordPress\Security\ShopCapabilities;
 use OrillaCart\Records\Application\Dto\StoredRecord;
 use OrillaCart\Records\Application\ObjectStore;
 use OrillaCart\Records\Domain\RecordOwner;
@@ -104,14 +105,23 @@ final class OrdersAndCustomersRestTest extends RestTestCase
             self::assertSame(404, $this->request('PUT', '/customers/' . $staff . '/groups', ['group_ids' => []], nonce: true)->get_status());
         }
 
-        // The shop chooses the customers' roles; one that manages the site or the shop is never taken.
-        $saved = $this->data($this->request('PUT', '/customer-settings', ['accounts' => 'optional', 'roles' => ['editor', 'administrator', 'no-such-role']], nonce: true));
-        self::assertSame([WordPressAccounts::ROLE, 'editor'], $saved['roles']);
+        // The shop chooses the customers' roles among those that read alone: one with work on the site or in the shop
+        // is never taken, an editor's no more than an administrator's.
+        $member = wp_insert_user(['user_login' => 'scope-member', 'user_email' => 'scope-member@example.com', 'user_pass' => 'correct horse battery', 'role' => 'subscriber']);
+        self::assertIsInt($member);
+        $this->users[] = $member;
+        add_role('scope_member', 'Member', ['read' => true]);
         try {
-            self::assertSame(200, $this->request('GET', '/customers/' . $both)->get_status());
-            self::assertSame(404, $this->request('GET', '/customers/' . $subscriber)->get_status());
+            new \WP_User($member)->set_role('scope_member');
+            self::assertSame(404, $this->request('GET', '/customers/' . $member)->get_status(), 'a role the shop was not told of');
+            $saved = $this->data($this->request('PUT', '/customer-settings', ['accounts' => 'optional', 'roles' => ['scope_member', 'editor', 'author', ShopCapabilities::ORDER_DESK, 'administrator', 'no-such-role']], nonce: true));
+            self::assertSame([WordPressAccounts::ROLE, 'scope_member'], $saved['roles']);
+            self::assertSame(200, $this->request('GET', '/customers/' . $member)->get_status());
+            self::assertSame(404, $this->request('GET', '/customers/' . $both)->get_status(), 'still an editor');
+            self::assertSame(404, $this->request('GET', '/customers/' . $subscriber)->get_status(), 'no longer a role of the customers');
             self::assertSame(404, $this->request('GET', '/customers/' . $admin)->get_status());
         } finally {
+            remove_role('scope_member');
             delete_option(OptionCustomerSettingsRepository::OPTION);
         }
     }

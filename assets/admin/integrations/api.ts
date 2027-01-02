@@ -22,6 +22,8 @@ export interface ApiKey {
 	scope: 'read' | 'read_write';
 	/** The staff role it is held to (design 78), by its name in WordPress. */
 	role: string;
+	/** Who holds it: an integration's calls the shop's API, an assistant's the MCP endpoint only. */
+	holder: 'integration' | 'assistant';
 	prefix: string;
 	created_at: string;
 	last_used_at: string | null;
@@ -36,19 +38,21 @@ export function fetchApiKeys(): Promise< ApiKey[] > {
 /**
  * A new key; the answer holds the key itself, shown this once.
  *
- * @param name  What uses it.
- * @param scope Whether it only reads.
- * @param role  The staff role it is held to.
+ * @param name   What uses it.
+ * @param scope  Whether it only reads.
+ * @param role   The staff role it is held to.
+ * @param holder Who holds it: an integration or an AI assistant.
  */
 export function createApiKey(
 	name: string,
 	scope: ApiKey[ 'scope' ],
-	role: string
+	role: string,
+	holder: ApiKey[ 'holder' ]
 ): Promise< { key: string; api_key: ApiKey } > {
 	return apiFetch( {
 		path: '/orillacart/v1/api-keys',
 		method: 'POST',
-		data: { name, scope, role },
+		data: { name, scope, role, holder },
 	} );
 }
 

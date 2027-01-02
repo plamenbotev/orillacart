@@ -14,6 +14,7 @@ use OrillaCart\Shared\Http\Routing\Tool;
 use OrillaCart\Tests\Integration\AtOnce;
 use OrillaCart\Tests\Integration\RestTestCase;
 use OrillaCartExtensions\Packages\Application\PackageService;
+use OrillaCartExtensions\Platform\WordPress\Extensions\ShopMenuScreens;
 use OrillaCartExtensions\Tests\Fixtures\OnTheSite;
 
 /**
@@ -372,6 +373,32 @@ final class ScriptedRoutesTest extends RestTestCase
         ob_start();
         do_action('shop_page_orillacart-x-pages-broken');
         self::assertStringContainsString('<div class="notice notice-warning inline"><p>Not for you.</p></div>', (string) ob_get_clean());
+    }
+
+    /** What an extension's frame may open in the admin: the screens of the shop's menus, and no page that asks for a yes. */
+    public function testAFrameIsToldTheScreensOfTheShopsMenusAndNoOtherPage(): void
+    {
+        require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        $GLOBALS['menu'] = [];
+        $GLOBALS['submenu'] = [];
+        $GLOBALS['_parent_pages'] = [];
+        do_action('admin_menu');
+
+        $screens = ShopMenuScreens::registered();
+
+        self::assertContains('orillacart', $screens, 'the Shop menu\'s first screen');
+        self::assertContains('orillacart-orders', $screens);
+        self::assertContains('orillacart-settings', $screens);
+        self::assertContains('orillacart-status', $screens);
+        self::assertContains('orillacart-x-pages-tickets', $screens, 'an extension\'s screen');
+        self::assertNotContains('orillacart-connect', $screens, 'the page that asks to connect an app');
+        self::assertNotContains('orillacart-approve', $screens, 'the page where the assistant asks');
+        self::assertSame([], array_values(array_filter($screens, static fn(string $slug): bool => !str_starts_with($slug, 'orillacart'))));
+        // The two that ask are pages all the same: registered, in no menu.
+        $pages = $GLOBALS['_parent_pages'];
+        self::assertIsArray($pages);
+        self::assertArrayHasKey('orillacart-connect', $pages);
+        self::assertArrayHasKey('orillacart-approve', $pages);
     }
 
     /** PLAN 373: a view rendered over REST, for whoever writes the extension without a browser. */

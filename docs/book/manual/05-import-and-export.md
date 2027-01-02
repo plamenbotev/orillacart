@@ -23,6 +23,9 @@ first row names the columns.
   else. This is what makes a file safe: leave out what you do not mean to touch.
 - **An empty cell clears the value**, where the value may be empty. An empty `sale_price` ends the sale.
 - **A row that finds nothing adds a product.**
+- **Descriptions are cleaned** of scripts and of HTML that is not safe, as a shop manager's own writing is. They are
+  kept as written only when whoever uploads the file may write raw HTML on the site, which is an administrator
+  logged in, and still may when the rows are written. A file sent with an API key is always cleaned.
 - Variations are *made* on the product's screen; the file *changes* them.
 - **Amounts** are written as `1299`, `1299.50` or `1299,50`. A comma before exactly three digits (`1,299`)
   could be a thousands separator or a decimal comma, so such a row is refused rather than guessed: write

@@ -555,8 +555,10 @@ final readonly class McpServer
         $elicitation = $capabilities['elicitation'] ?? null;
         $digest = hash('sha256', $tool->name . "\n" . json_encode(self::sorted($arguments), JSON_THROW_ON_ERROR));
         $page = $this->approvals->find($caller, $digest);
-        if ($caller->keyId !== null && $caller->choices->answer === AssistantChoices::ON_PAGE) {
+        if ($caller->keyId === null || $caller->choices->answer === AssistantChoices::ON_PAGE) {
             // The app holds the key and would carry the answer: only the owner's page, behind their login, says yes.
+            // A caller without a key (an application password, a script in a logged-in browser) has no choice kept
+            // for it that says the app may be trusted with the answer, so the page it is.
             return $this->approvalPage($tool, $arguments, $caller, $digest, $modern, $modern && \is_array($elicitation) && isset($elicitation['url']));
         }
         if (!$modern || !\is_array($elicitation) || ($elicitation !== [] && !isset($elicitation['form'])) || ($page !== null && $page->state !== CallApproval::WAITING)) {

@@ -192,7 +192,7 @@ function start( begin: Start ): void {
 		// A notice above the screen: tone success, error, warning or info.
 		notice: ( text: string, tone = 'success' ): Promise< void > =>
 			ask( { kind: 'notice', payload: { text, tone } } ),
-		// Opens a screen of the admin, or on the storefront a page of the site. For an address elsewhere, a mail or a
+		// Opens a screen of the shop in the admin, or on the storefront a page of the site. For an address elsewhere, a mail or a
 		// telephone number the visitor is shown it and asked.
 		navigate: ( url: string ): Promise< void > =>
 			ask( { kind: 'navigate', payload: { url } } ),

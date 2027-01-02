@@ -44,10 +44,25 @@ final class ApiKeyScopeMiddlewareTest extends TestCase
         $this->process($route, 'PUT', ApiKeyScope::Read);
     }
 
-    private function process(RouteDefinition $route, string $method, ?ApiKeyScope $scope): ResponseInterface
+    public function testAnApplicationPasswordIsAnAppsTooAndIsKeptFromWhatKeysAre(): void
+    {
+        $kept = new RouteDefinition('A', '/anything/with-secrets', ['GET'], 'manage_orillacart', 'wp_rest', keys: false);
+        $open = new RouteDefinition('A', '/orders', ['GET', 'PUT'], 'manage_orillacart', 'wp_rest');
+
+        try {
+            $this->process($kept, 'GET', null, password: true);
+            self::fail('An application password reached a route kept from keys.');
+        } catch (HttpException $e) {
+            self::assertSame([403, 'orillacart_api_key_forbidden'], [$e->status, $e->errorCode]);
+        }
+        self::assertSame(200, $this->process($open, 'PUT', null, password: true)->getStatusCode(), 'what is open to keys is open to it');
+    }
+
+    private function process(RouteDefinition $route, string $method, ?ApiKeyScope $scope, bool $password = false): ResponseInterface
     {
         $keys = new ApiKeyRequest(new \OrillaCart\Tests\Fixtures\Shared\FixedStaffRoles());
         $keys->key = $scope === null ? null : new AuthenticatedKey(1, 1, $scope);
+        $keys->password = $password;
 
         return new ApiKeyScopeMiddleware($keys)->process(
             new ServerRequest($method, $route->path)->withAttribute(RouteDefinition::ATTRIBUTE, $route),

@@ -385,6 +385,28 @@ final class ProductImportsTest extends TestCase
         $this->shop->transactions->run(fn() => $this->records->save($import));
     }
 
+    public function testTheTextsAreCleanedUnlessTheRequestThatBroughtTheFileMightWriteHtmlAsItIs(): void
+    {
+        // The job that writes the rows knows the user but not the key they came with, nor its role.
+        $this->imported("sku,name,price\nA,One,1\n");
+        self::assertSame([true], array_values(array_unique($this->posts->cleaned)), 'cleaned, whoever its user is');
+
+        $this->posts->cleaned = [];
+        $path = (string) tempnam(sys_get_temp_dir(), 'import');
+        file_put_contents($path, "sku,name,price\nB,Two,2\n");
+        $view = $this->imports->upload($path, 'products.csv', 7, html: true);
+        $this->imports->start($view->id);
+        $this->imports->import($view->id);
+        self::assertSame([false], array_values(array_unique($this->posts->cleaned)), 'as the request that brought it might write');
+
+        $this->posts->cleaned = [];
+        file_put_contents($path, "sku,name,price\nC,Three,3\n");
+        $view = $this->imports->upload($path, 'products.csv', null, html: true);
+        $this->imports->start($view->id);
+        $this->imports->import($view->id);
+        self::assertSame([true], array_values(array_unique($this->posts->cleaned)), 'nobody\'s file is nobody\'s to leave as it is');
+    }
+
     private function imported(string $csv): ImportView
     {
         $view = $this->upload($csv);

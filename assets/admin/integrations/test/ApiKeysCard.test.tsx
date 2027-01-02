@@ -45,6 +45,7 @@ describe( 'ApiKeysCard', () => {
 					user: 'Ada',
 					scope: 'read',
 					role: 'orillacart_order_desk',
+					holder: 'integration',
 					prefix: 'oc_3f9a1c2b',
 					created_at: '2026-12-17T08:00:00+00:00',
 					last_used_at: null,
@@ -70,6 +71,17 @@ describe( 'ApiKeysCard', () => {
 			screen.getByLabelText( 'Within the role' ),
 			'orillacart_order_desk'
 		);
+		// Nor who holds it: an assistant's key and an app's open different doors.
+		expect( screen.getByLabelText( 'It is for' ) ).toHaveValue( '' );
+		expect( make ).toBeDisabled();
+		// An app's key has no assistant to choose for.
+		expect(
+			screen.queryByRole( 'button', { name: 'Choose…' } )
+		).not.toBeInTheDocument();
+		await user.selectOptions(
+			screen.getByLabelText( 'It is for' ),
+			'assistant'
+		);
 		await user.click( make );
 
 		expect( posted ).toEqual( [
@@ -77,6 +89,7 @@ describe( 'ApiKeysCard', () => {
 				name: 'Accounting',
 				scope: 'read',
 				role: 'orillacart_order_desk',
+				holder: 'assistant',
 			},
 		] );
 	} );
@@ -103,6 +116,10 @@ describe( 'ApiKeysCard', () => {
 		await user.selectOptions(
 			screen.getByLabelText( 'Within the role' ),
 			'orillacart_order_desk'
+		);
+		await user.selectOptions(
+			screen.getByLabelText( 'It is for' ),
+			'integration'
 		);
 		await user.click(
 			screen.getByRole( 'button', { name: 'Make the key' } )

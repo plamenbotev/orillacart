@@ -20,7 +20,9 @@ use OrillaCart\Settings\Domain\WeightUnit;
 use OrillaCart\Shared\Domain\Currency;
 use OrillaCart\Shared\Domain\Money;
 use OrillaCart\Shared\Domain\RuleViolation;
+use OrillaCart\Shared\Http\Security\Authorization;
 use OrillaCart\Shared\Persistence\Transactions;
+use OrillaCart\Shared\Security\Capability;
 use Psr\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -33,6 +35,7 @@ final readonly class SettingsService
         private EventDispatcherInterface $events,
         private GeographyService $geography,
         private Transactions $transactions,
+        private Authorization $authorization,
     ) {}
 
     public function current(): SettingsView
@@ -41,10 +44,20 @@ final readonly class SettingsService
     }
 
     /**
+     * Whether deleting the plugin also deletes the shop's data is a full shop manager's choice alone, whoever else
+     * may change settings and whichever way the change comes (the screen, the API, the assistant, the setup): asked
+     * by another, a request that would change it is refused whole, and one that leaves it out or as it is saves the
+     * rest.
+     *
      * @throws RuleViolation when a value breaks a rule, such as a state outside the shop country
      */
     public function update(UpdateSettings $command): SettingsView
     {
+        $kept = $this->settings->load()->removeDataOnUninstall;
+        $removeData = $command->removeDataOnUninstall ?? $kept;
+        if ($removeData !== $kept && !$this->authorization->isGranted(Capability::MANAGE_SHOP)) {
+            throw new RuleViolation('Only a full shop manager chooses whether deleting the plugin also deletes the shop\'s data. Leave that choice as it is and save again, or ask a shop manager to change it.', 'orillacart_full_manager_only');
+        }
         if ($command->shopCountry !== null) {
             $this->geography->require($command->shopCountry, $command->shopState);
         }
@@ -74,7 +87,7 @@ final readonly class SettingsService
             $command->hidePrices,
             $sellTo,
             $command->showLowestPrice,
-            $command->removeDataOnUninstall,
+            $removeData,
             $command->lowStockThreshold,
             $command->unpaidHoldDays,
             $command->returnDays,

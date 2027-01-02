@@ -33,6 +33,11 @@ final class SiteTurnsTest extends TestCase
                 return [1, 2, 3];
             }
 
+            public function askedByItsOperator(): bool
+            {
+                return false;
+            }
+
             public function apart(): array
             {
                 return [];

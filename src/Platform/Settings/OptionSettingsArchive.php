@@ -204,8 +204,9 @@ final readonly class OptionSettingsArchive implements SettingsArchive
             $before = get_option($option);
             if ($section === 'search') {
                 // All a file changes of the search is which of the two the shop uses: its database, or the server it
-                // has. Where that server is, whose index it is and whether the index is built stay as saved, also
-                // where the file leaves them out (the defaults would then stand in for them).
+                // has. Where that server is, whether whoever runs the server saved that address, whose index it is
+                // and whether the index is built stay as saved, also where the file leaves them out (the defaults
+                // would then stand in for them).
                 $value = ['engine' => $value['engine'] ?? SearchEngine::Database->value] + (\is_array($before) ? $before : []);
             }
             update_option($option, self::keepingSecrets(self::secretsOf($section), $value, \is_array($before) ? $before : []), true);

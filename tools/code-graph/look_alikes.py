@@ -25,6 +25,7 @@ import tomllib
 import subprocess
 import sys
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from itertools import combinations
 from pathlib import Path
@@ -46,6 +47,12 @@ INSIDE = 0.9  # share of a small body found in a larger one
 INSIDE_MIN_TOKENS = 80
 SAME_CALLS = 0.6  # weighted share of what two functions call and read
 SAME_CALLS_MIN = 5
+# How far under SAME_CALLS a pair that look-alikes.toml names still counts as excused by its entry. What two functions
+# call is weighed by how rare each call is in the whole code, so a pair's share moves a little with every function
+# written anywhere: one that sat on the line (0.5999 against 0.6) made its entry "excuse nothing" after a change to
+# files that call none of it, and would have made it a finding again after the next. An entry leaves when its pair
+# is clearly no longer alike, not when it wavers.
+STILL_EXCUSED = 0.1
 CALL_RELATIONS = {"calls", "references", "references_constant", "uses_static_prop", "indirect_call"}
 
 PHP = tree_sitter.Parser(tree_sitter.Language(tree_sitter_php.language_php()))
@@ -207,7 +214,7 @@ def same_bodies(functions: list[Function]) -> dict[tuple[int, int], tuple[float,
     return pairs
 
 
-def same_calls(functions: list[Function]) -> dict[tuple[int, int], tuple[float, str]]:
+def same_calls(functions: list[Function], at_least: float = SAME_CALLS) -> dict[tuple[int, int], tuple[float, str]]:
     if not GRAPH.is_file():
         return {}
     graph = json.loads(GRAPH.read_text())
@@ -245,7 +252,7 @@ def same_calls(functions: list[Function]) -> dict[tuple[int, int], tuple[float, 
         if len(both) < SAME_CALLS_MIN:
             continue
         alike = sum(weight[t] for t in both) / (sum(weight[t] for t in either) or 1)
-        if alike >= SAME_CALLS:
+        if alike >= at_least:
             pairs[(a, b)] = (alike, f"same calls {alike:.0%} ({len(both)} shared)")
     return pairs
 
@@ -282,12 +289,21 @@ def meant() -> list[dict[str, object]]:
     return groups
 
 
-def check(functions: list[Function], pairs: dict[tuple[int, int], list[tuple[float, str]]]) -> int:
-    """Fails on a family across files that look-alikes.toml does not excuse, and on an entry that excuses nothing."""
+def check(
+    functions: list[Function],
+    pairs: dict[tuple[int, int], list[tuple[float, str]]],
+    nearly: Iterable[tuple[int, int]] = (),
+) -> int:
+    """Fails on a family across files that look-alikes.toml does not excuse, and on an entry that excuses nothing.
+
+    `nearly` are the pairs just under the line (STILL_EXCUSED): they are no finding, and keep their entry.
+    """
     groups = meant()
     keys = {f.key for f in functions}
     problems: list[str] = []
     used: set[int] = set()
+    for a, b in nearly:
+        used.update(i for i, g in enumerate(groups) if functions[a].key in g["functions"] and functions[b].key in g["functions"])
     unexcused: dict[tuple[int, int], list[tuple[float, str]]] = {}
     for (a, b), whys in pairs.items():
         fa, fb = functions[a], functions[b]
@@ -341,7 +357,7 @@ def main() -> int:
         for pair, why in found.items():
             pairs[pair].append(why)
     if args.check:
-        return check(functions, pairs)
+        return check(functions, pairs, same_calls(functions, SAME_CALLS - STILL_EXCUSED))
 
     wanted = tuple(p.rstrip("/") for p in args.paths)
     listed = []

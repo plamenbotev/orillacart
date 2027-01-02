@@ -138,6 +138,42 @@ final class SettingsRestTest extends RestTestCase
         self::assertSame('USD', $this->data($this->request('GET', self::ROUTE))['currency']);
     }
 
+    /** Whoever holds the settings right saves the settings, all but what deleting the plugin removes: that is a full manager's. */
+    public function testOnlyAFullManagerChangesWhatDeletingThePluginRemoves(): void
+    {
+        add_role('orillacart_test_settings_keeper', 'Settings keeper', ['read' => true, Capability::SETTINGS => true, Capability::VIEW_SETTINGS => true]);
+        try {
+            $this->actAs('orillacart_test_settings_keeper');
+
+            $refused = $this->request('PUT', self::ROUTE, self::VALID + ['remove_data_on_uninstall' => true], nonce: true);
+            self::assertSame([422, 'orillacart_full_manager_only'], [$refused->get_status(), $this->data($refused)['code']]);
+            self::assertFalse(get_option(OptionSettingsRepository::OPTION), 'nothing of the request is saved');
+
+            foreach ([[], ['remove_data_on_uninstall' => false]] as $asIs) {
+                $saved = $this->request('PUT', self::ROUTE, self::VALID + $asIs, nonce: true);
+                self::assertSame([200, 'USD', false], [$saved->get_status(), $this->data($saved)['currency'], $this->data($saved)['remove_data_on_uninstall']]);
+            }
+
+            $this->actAs('administrator');
+            self::assertTrue($this->data($this->request('PUT', self::ROUTE, self::VALID + ['remove_data_on_uninstall' => true], nonce: true))['remove_data_on_uninstall']);
+
+            $this->actAs('orillacart_test_settings_keeper');
+            $kept = $this->request('PUT', self::ROUTE, ['currency' => 'EUR'] + self::VALID, nonce: true);
+            self::assertSame([200, 'EUR', true], [$kept->get_status(), $this->data($kept)['currency'], $this->data($kept)['remove_data_on_uninstall']], 'left out, it stays as the manager set it');
+            self::assertSame(422, $this->request('PUT', self::ROUTE, self::VALID + ['remove_data_on_uninstall' => false], nonce: true)->get_status());
+            $stored = get_option(OptionSettingsRepository::OPTION);
+            self::assertIsArray($stored);
+            self::assertSame(['EUR', true], [$stored['currency'], $stored['remove_data_on_uninstall']]);
+        } finally {
+            $user = get_user_by('login', 'orillacart_orillacart_test_settings_keeper');
+            if ($user instanceof \WP_User) {
+                require_once ABSPATH . 'wp-admin/includes/user.php';
+                wp_delete_user($user->ID);
+            }
+            remove_role('orillacart_test_settings_keeper');
+        }
+    }
+
     public function testInvalidValuesAreRefusedPerField(): void
     {
         $this->actAs('administrator');

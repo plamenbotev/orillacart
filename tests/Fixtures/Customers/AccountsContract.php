@@ -86,6 +86,9 @@ abstract class AccountsContract extends TestCase
         self::assertArrayHasKey('orillacart_customer', $roles);
         self::assertArrayHasKey('subscriber', $roles);
         self::assertArrayNotHasKey('administrator', $roles, 'a role that manages the site is never a customers\' role');
+        foreach (['editor', 'author', 'contributor', 'orillacart_shop_manager', 'orillacart_order_desk', 'orillacart_bookkeeper'] as $working) {
+            self::assertArrayNotHasKey($working, $roles, "{$working} has work on the site or in the shop: only a role that reads alone is a customers' role");
+        }
         self::assertNotContains($staff, array_map(static fn(CustomerRecord $customer): int => $customer->id, $accounts->search(self::EMAIL, 0, 100)[0]), 'staff are not listed among the customers');
     }
 

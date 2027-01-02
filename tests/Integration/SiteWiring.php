@@ -6,6 +6,7 @@ namespace OrillaCart\Tests\Integration;
 
 use OrillaCart\Jobs\Application\JobRunner;
 use OrillaCart\Platform\Kernel;
+use OrillaCart\Platform\KernelSite;
 use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\WordPress\Scheduling\TaskSchedule;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
@@ -61,6 +62,7 @@ final class SiteWiring
             }, PassConfig::TYPE_BEFORE_OPTIMIZATION);
             $builder->compile();
             $builder->set(PluginContext::class, SiteContext::now());
+            $builder->set(KernelSite::class, new KernelSite(get_current_blog_id()));
             self::$container = $builder;
         }
 

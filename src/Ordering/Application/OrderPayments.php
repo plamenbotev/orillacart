@@ -73,8 +73,23 @@ final readonly class OrderPayments
     }
 
     /**
+     * Whether a payment of this amount pays the order as it stands now (Order::isPaidInFullBy()): asked before a
+     * provider's payment completes, in the transaction that settles it, so the order is read locked and is the one
+     * the payment then pays.
+     *
      * @throws OrderNotFound
-     * @throws OrderRuleViolation for an order that was cancelled or failed before the money came
+     */
+    public function paysInFull(int $id, Money $amount, string $currency): bool
+    {
+        return $this->changes->get($id)->isPaidInFullBy($amount, $currency);
+    }
+
+    /**
+     * @param string|null $amount what a provider took, which pays the order in full (paysInFull()); null when all of it came
+     *
+     * @throws OrderNotFound
+     * @throws OrderRuleViolation for an order that was cancelled or failed before the money came, or an amount that
+     *                            is less than the order asks now
      */
     public function markPaid(int $id, ?string $transactionId, string $note = '', WhoIsTold $told = WhoIsTold::Everyone, ?string $amount = null): void
     {
@@ -124,11 +139,11 @@ final readonly class OrderPayments
         });
     }
 
-    /** A payment for another amount than the order's total, as when the order changed after it began: the shop looks. */
+    /** A payment for more than the order's total, as when the order changed after it began: the shop looks. */
     private function paidOtherThanTotal(Order $order): void
     {
         if (!$order->paidAmount()->equals($order->total())) {
-            $order->needsAttention(\sprintf('The payment was %s %s, but the order totals %s %s: ask for the difference or give it back.', $order->paidAmount(), $order->currency(), $order->total(), $order->currency()), $this->clock->now());
+            $order->needsAttention(\sprintf('The payment was %s %s, but the order totals %s %s: give the difference back.', $order->paidAmount(), $order->currency(), $order->total(), $order->currency()), $this->clock->now());
         }
     }
 

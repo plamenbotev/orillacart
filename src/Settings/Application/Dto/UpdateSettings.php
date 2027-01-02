@@ -15,7 +15,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * Command: replace the shop settings. A field left out goes back to its default, so a request states the whole
- * configuration; the shop address fields take null for "not set".
+ * configuration; the shop address fields take null for "not set". One field is apart: what deleting the plugin does
+ * to the shop's data stays as saved when left out.
  */
 final readonly class UpdateSettings
 {
@@ -49,7 +50,8 @@ final readonly class UpdateSettings
         #[Assert\Count(min: 1, minMessage: 'Name at least one country, or leave the field out to sell everywhere.')]
         public ?array $sellTo = null,
         public bool $showLowestPrice = false,
-        public bool $removeDataOnUninstall = false,
+        /** Whether deleting the plugin also deletes the shop's data; left out (null), it stays as saved. Only a full shop manager changes it. */
+        public ?bool $removeDataOnUninstall = null,
         #[Assert\PositiveOrZero]
         public int $lowStockThreshold = StoreSettings::DEFAULT_LOW_STOCK_THRESHOLD,
         #[Assert\Range(min: 1, max: 365)]

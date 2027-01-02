@@ -27,6 +27,7 @@ use OrillaCart\Tax\Application\TaxGroupService;
 use OrillaCart\Tax\Application\TaxSettingsService;
 use OrillaCart\Tests\Fixtures\Customers\InMemoryAccounts;
 use OrillaCart\Tests\Fixtures\Geography\InMemoryCountryRepository;
+use OrillaCart\Tests\Fixtures\Http\FakeAuthorization;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Invoicing\SofiaCalendar;
 use OrillaCart\Tests\Fixtures\Payment\FixedExtensions;
@@ -64,7 +65,7 @@ final class TaxCalculatorTest extends TestCase
         $service->addRate($this->standard, new SaveTaxRate('DE', null, '19', 'MwSt'));
         $service->addRate($this->reduced, new SaveTaxRate('BG', null, '9', 'VAT'));
 
-        $shopSettings = new SettingsService($shop, new RecordingDispatcher(), $geography, new ImmediateTransactions());
+        $shopSettings = new SettingsService($shop, new RecordingDispatcher(), $geography, new ImmediateTransactions(), new FakeAuthorization());
         $this->settings = new TaxSettingsService($taxSettings, $groups, new FixedExtensions(), $shopSettings, new Currencies(new MemoryCurrencySettings(), $shopSettings, new ChosenCurrency()));
         $this->calculator = new TaxCalculator($groups, $taxSettings, $shopSettings, $geography, new TaxExemptions(new InMemoryTaxExemptionRepository(), new InMemoryAccounts(), new MockClock(), new SofiaCalendar(), new ImmediateTransactions()));
     }
@@ -84,7 +85,7 @@ final class TaxCalculatorTest extends TestCase
         $service->addRate($group, new SaveTaxRate('US', 'TX', '2', 'Austin', postcodes: ['787*'], code: 'TX-2227013'));
         $service->addRate($group, new SaveTaxRate('US', 'TX', '1', 'Houston', postcodes: ['770*']));
         $service->addRate($group, new SaveTaxRate('US', 'CA', '7.25', 'California'));
-        $shopSettings = new SettingsService($shop, new RecordingDispatcher(), $geography, new ImmediateTransactions());
+        $shopSettings = new SettingsService($shop, new RecordingDispatcher(), $geography, new ImmediateTransactions(), new FakeAuthorization());
         $settings = new TaxSettingsService($taxSettings, $groups, new FixedExtensions(), $shopSettings, new Currencies(new MemoryCurrencySettings(), $shopSettings, new ChosenCurrency()));
         $calculator = new TaxCalculator($groups, $taxSettings, $shopSettings, $geography, new TaxExemptions(new InMemoryTaxExemptionRepository(), new InMemoryAccounts(), new MockClock(), new SofiaCalendar(), new ImmediateTransactions()));
         $houston = new TaxQuery($group, new TaxAddress('US', 'TX', '77002'));
@@ -164,7 +165,7 @@ final class TaxCalculatorTest extends TestCase
         $taxSettings = new InMemoryTaxSettingsRepository();
         $geography = new GeographyService(new InMemoryCountryRepository());
         $defaults = StoreSettings::defaults();
-        $shop = new SettingsService(new InMemorySettingsRepository(new StoreSettings(new Currency('PLN'), 2, $defaults->weightUnit, $defaults->dimensionUnit, 'PL')), new RecordingDispatcher(), $geography, new ImmediateTransactions());
+        $shop = new SettingsService(new InMemorySettingsRepository(new StoreSettings(new Currency('PLN'), 2, $defaults->weightUnit, $defaults->dimensionUnit, 'PL')), new RecordingDispatcher(), $geography, new ImmediateTransactions(), new FakeAuthorization());
         $currencies = new Currencies(new MemoryCurrencySettings(), $shop, new ChosenCurrency());
         $currencies->save(new CurrencySettingsView([new OfferedCurrencyView('EUR', '0.2341')]));
         $settings = new TaxSettingsService($taxSettings, new InMemoryTaxGroupRepository(), new FixedExtensions(), $shop, $currencies);

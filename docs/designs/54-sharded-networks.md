@@ -70,6 +70,17 @@ given. A hook that fires while that container is made is passed over, so making 
 guard the process rather than a shop's data (the outbound request guard, API key sign-in) say `anySite` and run
 as before. The network's own worker serves only the shops whose plugins are its booting site's (`docs/workers.md`).
 
+Two gaps were closed later (2027-01-02). The hooks were followed, but a block's render, a route's callbacks and a
+scheduled task were registered by the booting container and ran on it wherever the process was; and the table prefix
+was read from `$wpdb` when the database service was first made, which under another plugin's switch is the other
+site's. Now the kernel tells its container the site it was made for (`KernelSite`), and the prefix is worked out from
+that site's id (`$wpdb->get_blog_prefix()`), as is the server a drop-in is asked for (`WordPressConnection`). What
+WordPress calls back says which site its container is for (`OfOneSite`) and runs through one owner,
+`SiteKernels::onProcessSite()`: on the shop of the site the process is on, found on that site's container by its
+class, or not at all. A block then draws nothing, a task is passed over, and a route answers 404; a route is matched
+on the other site by its action, methods and path, so an extension's route enabled on one site only is not found on
+another.
+
 ## Proof
 
 Unit tests for the connection with the shapes of core wpdb and of both drop-ins (`tests/Fixtures/Database`). The

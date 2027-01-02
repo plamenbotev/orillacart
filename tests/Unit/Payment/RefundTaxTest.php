@@ -68,18 +68,26 @@ final class RefundTaxTest extends TestCase
     public function testAPaymentOfAnotherAmountFlagsTheOrderAndIsTheMostThatGoesBack(): void
     {
         $placed = $this->place(2, 'bank_transfer');
-        $this->shop->orderPayments->markPaid($placed, 'BANK-1', amount: '20');
+        try {
+            $this->shop->orderPayments->markPaid($placed, 'BANK-0', amount: '20');
+            self::fail('less than the order asks does not pay it');
+        } catch (OrderRuleViolation $e) {
+            self::assertSame('orillacart_order_payment_short', $e->errorCode);
+        }
+        self::assertNull($this->shop->orders->order($placed)->paidAt);
+
+        $this->shop->orderPayments->markPaid($placed, 'BANK-1', amount: '30');
 
         $order = $this->shop->orders->order($placed);
-        self::assertSame(['processing', '20'], [$order->status, $order->refundable]);
-        self::assertStringContainsString('The payment was 20 EUR, but the order totals 24 EUR', (string) $order->attention);
+        self::assertSame(['processing', '30'], [$order->status, $order->refundable]);
+        self::assertStringContainsString('The payment was 30 EUR, but the order totals 24 EUR', (string) $order->attention);
         try {
-            $this->shop->refunds->refund($placed, new MakeRefund('24'), 7);
+            $this->shop->refunds->refund($placed, new MakeRefund('31'), 7);
             self::fail('more than was paid');
         } catch (OrderRuleViolation $e) {
             self::assertSame('orillacart_invalid_refund_amount', $e->errorCode);
         }
-        $this->shop->refunds->refund($placed, new MakeRefund('20'), 7);
+        $this->shop->refunds->refund($placed, new MakeRefund('30'), 7);
         self::assertSame('refunded', $this->shop->orders->order($placed)->status);
     }
 

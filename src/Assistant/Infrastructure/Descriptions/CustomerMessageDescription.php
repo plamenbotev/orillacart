@@ -7,11 +7,8 @@ namespace OrillaCart\Assistant\Infrastructure\Descriptions;
 use OrillaCart\Assistant\Application\CallDescription;
 use OrillaCart\Assistant\Application\Dto\Caller;
 use OrillaCart\Assistant\Application\Dto\ToolDefinition;
-use OrillaCart\Notifications\Application\OrderEmails;
 use OrillaCart\Notifications\Domain\EmailKind;
-use OrillaCart\Ordering\Application\OrderService;
 use OrillaCart\Shared\Domain\NotFound;
-use OrillaCart\Shipping\Application\Consignments;
 use OrillaCart\Shipping\Application\Dto\ConsignmentView;
 use OrillaCart\Shipping\Application\Dto\ShippedItemView;
 
@@ -21,11 +18,7 @@ use OrillaCart\Shipping\Application\Dto\ShippedItemView;
  */
 final readonly class CustomerMessageDescription implements CallDescription
 {
-    public function __construct(
-        private OrderService $orders,
-        private OrderEmails $emails,
-        private Consignments $consignments,
-    ) {}
+    public function __construct(private ShownReads $shop) {}
 
     public function describe(ToolDefinition $tool, array $arguments, Caller $caller): ?string
     {
@@ -37,11 +30,11 @@ final readonly class CustomerMessageDescription implements CallDescription
             return null;
         }
         try {
-            $order = $this->orders->order($id);
+            $order = $this->shop->order($id);
             if ($tool->name === 'send_order_email') {
                 $kind = EmailKind::tryFrom(Words::string($arguments, 'kind'));
 
-                return $kind === null ? null : \sprintf('Sends the "%s" email of %s to %s%s.', str_replace('_', ' ', $kind->value), Words::order($order), $this->emails->recipient($id, $kind), $kind->isForShop() ? ' (the shop\'s own address)' : '');
+                return $kind === null ? null : \sprintf('Sends the "%s" email of %s to %s%s.', str_replace('_', ' ', $kind->value), Words::order($order), $this->shop->emailRecipient($id, $kind), $kind->isForShop() ? ' (the shop\'s own address)' : '');
             }
             if ($tool->name === 'add_order_note') {
                 $text = Words::quoted(Words::string($arguments, 'text'));
@@ -63,16 +56,16 @@ final readonly class CustomerMessageDescription implements CallDescription
 
     private function arrived(int $id, string $status): ?string
     {
-        $orderId = $this->consignments->orderOf($id);
+        $orderId = $this->shop->orderOfShipment($id);
         if ($orderId === null) {
             return null;
         }
         try {
-            $order = $this->orders->order($orderId);
+            $order = $this->shop->order($orderId);
         } catch (NotFound) {
             return null;
         }
-        $shipment = array_find($this->consignments->forOrder($orderId)->shipments, static fn(ConsignmentView $shipment): bool => $shipment->id === $id);
+        $shipment = array_find($this->shop->shipments($orderId)->shipments, static fn(ConsignmentView $shipment): bool => $shipment->id === $id);
         $what = $shipment === null ? 'the shipment' : 'the shipment ' . Words::plain("{$shipment->number} ({$shipment->carrier})") . ' with ' . implode(', ', array_map(static fn(ShippedItemView $item): string => "{$item->quantity} × " . Words::plain($item->name), $shipment->items));
 
         return $status === 'returned'

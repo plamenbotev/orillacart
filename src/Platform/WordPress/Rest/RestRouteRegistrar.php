@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace OrillaCart\Platform\WordPress\Rest;
 
 use OrillaCart\Integrations\Application\OAuthEndpoints;
+use OrillaCart\Platform\KernelSite;
+use OrillaCart\Platform\PluginContext;
 use OrillaCart\Platform\WordPress\Languages\RequestLanguage;
+use OrillaCart\Platform\WordPress\OfOneSite;
 use OrillaCart\Platform\WordPress\Registrar;
+use OrillaCart\Platform\WordPress\SiteKernels;
 use OrillaCart\Shared\Http\HttpException;
 use OrillaCart\Shared\Http\Routing\DynamicRoutes;
 use OrillaCart\Shared\Http\Routing\Route;
@@ -24,7 +28,7 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
  * before anything of ours is built, and the HTTP kernel runs it again for every request it handles,
  * so neither layer depends on the other being in place.
  */
-final readonly class RestRouteRegistrar implements Registrar
+final readonly class RestRouteRegistrar implements Registrar, OfOneSite
 {
     /**
      * @param \Closure(): RestBridge $bridge built only when a route is called
@@ -36,6 +40,8 @@ final readonly class RestRouteRegistrar implements Registrar
         private \Closure $bridge,
         private OAuthEndpoints $oauth,
         private RequestLanguage $language,
+        private KernelSite $site,
+        private PluginContext $context,
         /** @var iterable<DynamicRoutes> */
         #[AutowireIterator(DynamicRoutes::TAG)]
         private iterable $dynamic = [],
@@ -109,14 +115,69 @@ final readonly class RestRouteRegistrar implements Registrar
     {
         return [
             'methods' => implode(', ', $route->methods),
-            // In the language of the storefront page that called, which the request's URL does not carry. The
-            // admin's screens work in the site's language: the header is not theirs to send.
-            'callback' => fn(\WP_REST_Request $request): \WP_REST_Response => $this->language->around(
-                self::storefront($route) ? $request->get_header(RequestLanguage::HEADER) : null,
-                fn(): \WP_REST_Response => ($this->bridge)()->handle($route, $request),
-            ),
-            'permission_callback' => fn(\WP_REST_Request $request): true|\WP_Error => $this->permission($route, $request->get_method()),
+            'callback' => fn(\WP_REST_Request $request): \WP_REST_Response|\WP_Error => $this->onItsSite($route, static fn(self $there, RouteDefinition $own): \WP_REST_Response => $there->respond($own, $request)),
+            'permission_callback' => fn(\WP_REST_Request $request): true|\WP_Error => $this->onItsSite($route, static fn(self $there, RouteDefinition $own): true|\WP_Error => $there->permission($own, $request->get_method())),
         ];
+    }
+
+    public function site(): int
+    {
+        return $this->site->id;
+    }
+
+    /**
+     * Answers for a route on the shop of the site the process is on (SiteKernels::onProcessSite()): this one, or,
+     * when the route is called while the process is on another site of a network, that site's, with the route as
+     * that shop has it. Where that site has no shop, or its shop has no such route, the answer is that there is none.
+     *
+     * @template T
+     *
+     * @param \Closure(self, RouteDefinition): T $answer
+     *
+     * @return T|\WP_Error
+     */
+    private function onItsSite(RouteDefinition $route, \Closure $answer): mixed
+    {
+        $none = static fn(): \WP_Error => new \WP_Error('orillacart_no_shop_here', __('The shop does not answer on this site: it does not run here, or it waits for an upgrade.', 'orillacart'), ['status' => 404]);
+        $registered = $this;
+
+        return SiteKernels::onProcessSite($this, $this->context, static function (self $there) use ($registered, $route, $answer, $none): mixed {
+            $own = $there === $registered ? $route : $there->own($route);
+
+            return $own === null ? $none() : $answer($there, $own);
+        }, $none);
+    }
+
+    /** The route of the same action, methods and path as this container's shop has it; null when it has none. */
+    private function own(RouteDefinition $route): ?RouteDefinition
+    {
+        $same = static fn(RouteDefinition $other): bool => [$other->action, $other->methods, $other->path] === [$route->action, $route->methods, $route->path];
+        foreach ($this->routes->all() as $known) {
+            if ($same($known)) {
+                return $known;
+            }
+        }
+        foreach ($this->dynamic as $source) {
+            foreach ($source->routes() as $known) {
+                if ($same($known)) {
+                    return $known;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * In the language of the storefront page that called, which the request's URL does not carry. The admin's
+     * screens work in the site's language: the header is not theirs to send.
+     */
+    private function respond(RouteDefinition $route, \WP_REST_Request $request): \WP_REST_Response
+    {
+        return $this->language->around(
+            self::storefront($route) ? $request->get_header(RequestLanguage::HEADER) : null,
+            fn(): \WP_REST_Response => ($this->bridge)()->handle($route, $request),
+        );
     }
 
     /** A route the storefront's pages call: a visitor's, or a logged-in customer's. */

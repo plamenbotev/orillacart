@@ -18,7 +18,7 @@ use OrillaCart\Shared\WordPress\AsHook;
  * Asked where WordPress works out what a capability needs (map_meta_cap), not where it reads the user's own: a
  * network's super admin is never asked for theirs, and their key is held to its role all the same.
  */
-#[AsHook('map_meta_cap', method: 'within', filter: true, priority: 10000, arguments: 3)]
+#[AsHook('map_meta_cap', method: 'within', filter: true, priority: 10000, arguments: 3, anySite: true)]
 final readonly class KeyRights
 {
     public function __construct(private ApiKeyRequest $request, private StaffRoles $roles) {}

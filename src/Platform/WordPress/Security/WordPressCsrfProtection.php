@@ -20,7 +20,7 @@ final readonly class WordPressCsrfProtection implements CsrfProtection
     {
         // Not when the request authenticated with an application password (WordPress says so), or with one of the
         // shop's API keys (this request's, not any earlier one's), instead of a cookie.
-        return did_action('application_password_did_authenticate') === 0 && $this->apiKey->key === null;
+        return !$this->apiKey->fromAnApp();
     }
 
     public function isTokenValid(#[\SensitiveParameter] string $token, string $action): bool

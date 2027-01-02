@@ -11,10 +11,13 @@ use OrillaCart\Shared\Domain\RuleViolation;
 use OrillaCart\Shared\I18n\ContentLanguages;
 use OrillaCart\Shared\Lifecycle\LifecycleListener;
 use OrillaCart\Shared\Lifecycle\RemovesShopData;
+use OrillaCart\Shared\WordPress\ReadablePage;
 
 final readonly class OptionLegalSettingsRepository implements LegalSettingsRepository, LifecycleListener, RemovesShopData
 {
     public const string OPTION = 'orillacart_legal';
+    /** The states of a page that can be chosen: written or being written, not in the bin, not a revision. */
+    private const array STATES = ['publish', 'draft', 'pending', 'future', 'private'];
 
     public function __construct(private ContentLanguages $languages) {}
 
@@ -51,7 +54,9 @@ final readonly class OptionLegalSettingsRepository implements LegalSettingsRepos
 
     public function isPage(int $id): bool
     {
-        return get_post_type($id) === 'page' && !\in_array(get_post_status($id), [false, 'trash'], true);
+        // A private page or one with a password is a page too: why buyers cannot read it is said by its fault
+        // (LegalPageFault::Closed), not by calling it unknown.
+        return get_post_type($id) === 'page' && \in_array(get_post_status($id), self::STATES, true);
     }
 
     public function makePage(string $title, string $content, bool $publish): int
@@ -70,16 +75,19 @@ final readonly class OptionLegalSettingsRepository implements LegalSettingsRepos
         return $id;
     }
 
-    /** The page's text in the current language (an email's, the request's), where its version in it is published. */
+    /**
+     * The page's text in the current language (an email's, the request's), where its version in it is one anyone
+     * may read: published, with no password (ReadablePage).
+     */
     public function published(int $id): ?array
     {
         $page = get_post($id);
-        if (!$page instanceof \WP_Post || $page->post_type !== 'page' || $page->post_status !== 'publish') {
+        if (!$page instanceof \WP_Post || $page->post_type !== 'page' || !ReadablePage::is($page)) {
             return null;
         }
         $language = $this->languages->current();
         $translation = $language === null ? null : get_post($this->languages->postTranslations($id)[$language->code] ?? 0);
-        if ($translation instanceof \WP_Post && $translation->post_status === 'publish') {
+        if ($translation instanceof \WP_Post && $translation->post_type === 'page' && ReadablePage::is($translation)) {
             $page = $translation;
         }
 

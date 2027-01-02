@@ -59,7 +59,7 @@ final readonly class WordPressExtensionFrames implements ExtensionFrames
     public function enqueue(): void
     {
         $this->side(self::HOST, 'extension-frame', []);
-        wp_add_inline_script(self::HOST, 'window.orillacartFrames = ' . PageText::json(['admin' => admin_url()]) . ';', 'before');
+        wp_add_inline_script(self::HOST, 'window.orillacartFrames = ' . PageText::json(['admin' => admin_url(), 'screens' => ShopMenuScreens::registered()]) . ';', 'before');
         wp_enqueue_media();
     }
 

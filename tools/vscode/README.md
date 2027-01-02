@@ -12,7 +12,8 @@ Hover shows what a function does and how a declaration is written.
 
 ## Setup
 
-1. In the shop, Shop › Integrations, make an API key for a manager (it may be read-only: the check and the
+1. In the shop, Shop › Integrations, make an API key for a manager, with **It is for** set to **An app or a script
+   (the shop's API)**: an assistant's key does not open what this extension calls (it may be read-only: the check and the
    reference change nothing; push needs a key that may write).
 2. In VS Code settings, set `orillacart.siteUrl` (such as `https://shop.example`; `http` works for this computer only).
    Then run **OrillaCart: Set the site's API key**. The key is kept in your computer's keychain for that address and sent

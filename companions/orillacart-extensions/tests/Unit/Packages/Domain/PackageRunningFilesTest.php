@@ -19,7 +19,7 @@ final class PackageRunningFilesTest extends TestCase
         $package->write('templates/box.html', '<p>1</p>', $at);
 
         self::assertSame('extension "trade" { name: "Trade" }', $package->runningSource(), 'a draft runs its files as they are');
-        $package->enable([], ['assets'], $at);
+        $package->enable(['assets'], ['assets'], $at);
 
         $package->write('main.ocs', 'extension "trade" { name: "Trade", needs: { http: ["evil.example"] } }', $at);
         $package->write('assets/app.js', 'steal()', $at);
@@ -31,7 +31,7 @@ final class PackageRunningFilesTest extends TestCase
         self::assertSame('console.log(1)', $package->runningFile('assets/app.js'));
         self::assertSame('<p>1</p>', $package->runningFile('templates/box.html'), 'a removed file runs until enabled again');
 
-        $package->enable([], ['assets'], $at);
+        $package->enable(['assets'], ['assets'], $at);
         self::assertFalse($package->isStale());
         self::assertSame('steal()', $package->runningFile('assets/app.js'));
         self::assertNull($package->runningFile('templates/box.html'));
@@ -47,7 +47,7 @@ final class PackageRunningFilesTest extends TestCase
         $package = new Package('trade', 'Trade', $at);
         $package->write('main.ocs', 'extension "trade" { name: "Trade" }', $at);
         $package->write('templates/box.html', '<p>1</p>', $at);
-        $package->enable([], ['assets'], $at);
+        $package->enable(['assets'], ['assets'], $at);
         self::assertFalse($package->isStale());
 
         $package->write('templates/box.html', '<p>2</p>', $at);

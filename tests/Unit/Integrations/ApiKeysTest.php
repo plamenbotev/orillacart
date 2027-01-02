@@ -9,6 +9,7 @@ use OrillaCart\Integrations\Application\Dto\CreateApiKey;
 use OrillaCart\Integrations\Domain\ApiKey;
 use OrillaCart\Integrations\Domain\ApiKeyScope;
 use OrillaCart\Integrations\Domain\IntegrationRuleViolation;
+use OrillaCart\Integrations\Domain\KeyHolder;
 use OrillaCart\Shared\Domain\IssuedTokens;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Shared\FixedShopManagers;
@@ -34,7 +35,7 @@ final class ApiKeysTest extends TestCase
 
     public function testAKeyIsHeldToAStaffRoleItsMakerNames(): void
     {
-        $created = $this->keys->create(new CreateApiKey('Order desk\'s assistant', 'read_write', FixedStaffRoles::ORDER_DESK), 1);
+        $created = $this->keys->create(new CreateApiKey('Order desk\'s assistant', 'read_write', FixedStaffRoles::ORDER_DESK, 'assistant'), 1);
 
         self::assertSame(FixedStaffRoles::ORDER_DESK, $created->apiKey->role);
         self::assertSame(FixedStaffRoles::ORDER_DESK, $this->keys->authenticate($created->key)?->role);
@@ -43,7 +44,7 @@ final class ApiKeysTest extends TestCase
     /** PLAN 1128: the key's secret is kept by the one digest of tokens; a key made before still opens. */
     public function testAKeyIsKeptByTheTokensDigestAndOneMadeBeforeStillOpens(): void
     {
-        $created = $this->keys->create(new CreateApiKey('Desk', 'read', FixedStaffRoles::ORDER_DESK), 1);
+        $created = $this->keys->create(new CreateApiKey('Desk', 'read', FixedStaffRoles::ORDER_DESK, 'integration'), 1);
         self::assertNotNull($this->repository->withHash(IssuedTokens::digest($created->key)));
 
         // The digest a key made before PLAN 1128 was kept by: sha256 of the secret, in hex.
@@ -56,7 +57,7 @@ final class ApiKeysTest extends TestCase
     {
         foreach (['', 'administrator', 'editor', 'orillacart_gone'] as $role) {
             try {
-                $this->keys->create(new CreateApiKey('Script', 'read', $role), 1);
+                $this->keys->create(new CreateApiKey('Script', 'read', $role, 'integration'), 1);
                 self::fail("A key was made with the role \"{$role}\".");
             } catch (IntegrationRuleViolation $e) {
                 self::assertSame('orillacart_unknown_key_role', $e->errorCode);
@@ -72,9 +73,9 @@ final class ApiKeysTest extends TestCase
 
         self::assertSame([FixedStaffRoles::ORDER_DESK], array_column($this->keys->roles(2), 'slug'));
         self::assertSame([FixedStaffRoles::MANAGER, FixedStaffRoles::ORDER_DESK], array_column($this->keys->roles(1), 'slug'));
-        self::assertSame(FixedStaffRoles::ORDER_DESK, $this->keys->create(new CreateApiKey('Mine', 'read', FixedStaffRoles::ORDER_DESK), 2)->apiKey->role);
+        self::assertSame(FixedStaffRoles::ORDER_DESK, $this->keys->create(new CreateApiKey('Mine', 'read', FixedStaffRoles::ORDER_DESK, 'integration'), 2)->apiKey->role);
         try {
-            $this->keys->create(new CreateApiKey('Everything', 'read', FixedStaffRoles::MANAGER), 2);
+            $this->keys->create(new CreateApiKey('Everything', 'read', FixedStaffRoles::MANAGER, 'integration'), 2);
             self::fail('An order desk made a shop manager\'s key.');
         } catch (IntegrationRuleViolation $e) {
             self::assertSame('orillacart_key_role_too_wide', $e->errorCode);
@@ -97,11 +98,28 @@ final class ApiKeysTest extends TestCase
 
         self::assertSame($id, $connect());
         self::assertNull($this->keys->assistant($id, 1, false), 'it asks about everything again');
+        self::assertSame('assistant', $this->keys->all(1, true)[0]->holder, 'an app that connects so is an assistant\'s');
+    }
+
+    public function testAKeySaysWhoHoldsItAndOnlyAnAssistantsHasAnAssistantToChooseFor(): void
+    {
+        $app = $this->keys->create(new CreateApiKey('Accounting', 'read_write', FixedStaffRoles::MANAGER, 'integration'), 1);
+        $assistant = $this->keys->create(new CreateApiKey('Claude', 'read_write', FixedStaffRoles::MANAGER, 'assistant'), 1);
+
+        self::assertSame(KeyHolder::Integration, $this->keys->authenticate($app->key)?->holder);
+        self::assertSame(KeyHolder::Assistant, $this->keys->authenticate($assistant->key)?->holder);
+        $this->keys->chooseForAssistant($assistant->apiKey->id, ['ask' => []], 1, false);
+        try {
+            $this->keys->chooseForAssistant($app->apiKey->id, ['ask' => []], 1, false);
+            self::fail('An integration\'s key was given an assistant\'s choices.');
+        } catch (IntegrationRuleViolation $e) {
+            self::assertSame('orillacart_not_an_assistants_key', $e->errorCode);
+        }
     }
 
     public function testAKeyIsShownOnceAndOnlyItsHashKept(): void
     {
-        $created = $this->keys->create(new CreateApiKey('Accounting', 'read', FixedStaffRoles::MANAGER), 1);
+        $created = $this->keys->create(new CreateApiKey('Accounting', 'read', FixedStaffRoles::MANAGER, 'integration'), 1);
 
         self::assertMatchesRegularExpression(ApiKeys::PATTERN, $created->key);
         self::assertSame(substr($created->key, 0, 11), $created->apiKey->prefix);
@@ -112,7 +130,7 @@ final class ApiKeysTest extends TestCase
 
     public function testAKeyActsAsWhoMadeItUntilRevoked(): void
     {
-        $created = $this->keys->create(new CreateApiKey('Warehouse', 'read_write', FixedStaffRoles::MANAGER), 1);
+        $created = $this->keys->create(new CreateApiKey('Warehouse', 'read_write', FixedStaffRoles::MANAGER, 'integration'), 1);
 
         $key = $this->keys->authenticate($created->key);
         self::assertNotNull($key);
@@ -129,8 +147,8 @@ final class ApiKeysTest extends TestCase
 
     public function testAKeyIsManagedOnlyByWhoMadeItOrAnAdministrator(): void
     {
-        $admins = $this->keys->create(new CreateApiKey('Administrator\'s assistant', 'read_write', FixedStaffRoles::MANAGER), 1);
-        $managers = $this->keys->create(new CreateApiKey('Manager\'s assistant', 'read_write', FixedStaffRoles::MANAGER), 2);
+        $admins = $this->keys->create(new CreateApiKey('Administrator\'s assistant', 'read_write', FixedStaffRoles::MANAGER, 'assistant'), 1);
+        $managers = $this->keys->create(new CreateApiKey('Manager\'s assistant', 'read_write', FixedStaffRoles::MANAGER, 'assistant'), 2);
         $id = $admins->apiKey->id;
 
         self::assertSame([$managers->apiKey->id], array_map(static fn($key): int => $key->id, $this->keys->all(2, false)), 'a manager lists their own');
@@ -158,7 +176,7 @@ final class ApiKeysTest extends TestCase
 
     public function testAUseIsSavedAtMostOnceAMinute(): void
     {
-        $created = $this->keys->create(new CreateApiKey('Script', 'read', FixedStaffRoles::MANAGER), 1);
+        $created = $this->keys->create(new CreateApiKey('Script', 'read', FixedStaffRoles::MANAGER, 'integration'), 1);
         $this->keys->authenticate($created->key);
         $saves = $this->repository->saves;
         $this->clock->sleep(30);

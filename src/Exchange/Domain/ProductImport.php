@@ -74,6 +74,12 @@ class ProductImport
         private ?int $userId,
         #[ORM\Column]
         private \DateTimeImmutable $createdAt,
+        /**
+         * Whoever uploaded the file may write HTML as it is, said by the request that brought the file: its rows are
+         * then written as that user. Every other file's texts are cleaned, whoever its user is.
+         */
+        #[ORM\Column(options: ['default' => false])]
+        private bool $keepsHtml = false,
     ) {
         $this->position = $position;
     }
@@ -148,6 +154,11 @@ class ProductImport
     public function userId(): ?int
     {
         return $this->userId;
+    }
+
+    public function keepsHtml(): bool
+    {
+        return $this->keepsHtml;
     }
 
     public function createdAt(): \DateTimeImmutable

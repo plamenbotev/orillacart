@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace OrillaCart\Search\Infrastructure\OpenSearch;
 
 use OrillaCart\Search\Domain\EngineSettings;
+use OrillaCart\Shared\WordPress\OutboundRequests;
 
 /**
- * Calls OpenSearch's REST API with the WordPress HTTP API, as JSON, with basic authentication when set. A search
+ * Calls OpenSearch's REST API with the WordPress HTTP API, as JSON, with basic authentication when set. The request
+ * goes through OutboundRequests, which calls a public address only and follows no redirect; it goes as it is only
+ * to an address whoever runs the server saved (EngineSettings::$serverNetwork), which may be on the server's own
+ * network. A search
  * waits briefly, as a shopper's page waits on it and the database answers instead; indexing and setting up the
  * index, done by workers and the admin, wait longer for a busy server.
  */
@@ -37,7 +41,12 @@ final readonly class OpenSearchClient
         if ($body !== null) {
             $arguments['body'] = \is_string($body) ? $body : (string) wp_json_encode($body);
         }
-        $response = wp_remote_request(rtrim($settings->host, '/') . '/' . ltrim($path, '/'), $arguments);
+        $url = rtrim($settings->host, '/') . '/' . ltrim($path, '/');
+        $response = $settings->serverNetwork ? wp_remote_request($url, $arguments) : OutboundRequests::send($url, $arguments);
+        if ($response instanceof \WP_Error && $response->get_error_code() === OutboundRequests::REFUSED) {
+            // Why is not repeated: it names what the address resolves to, which is the server's network's to know.
+            throw new OpenSearchUnavailable(__('OpenSearch was not asked: the shop calls this address only where it can tell it is a public one. An address on the server\'s own network is saved by whoever runs the server; on a network of sites, that is the network\'s administrator.', 'orillacart'));
+        }
         if ($response instanceof \WP_Error) {
             throw new OpenSearchUnavailable(\sprintf('OpenSearch could not be reached: %s', $response->get_error_message()));
         }

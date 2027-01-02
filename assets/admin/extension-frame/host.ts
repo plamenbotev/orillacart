@@ -1,7 +1,7 @@
 /**
  * The admin's side of the extensions' frames (design 83): each message a frame posts is checked here and answered.
  * A frame calls only its own extension's routes, with the nonce added here, which it never sees; it opens only
- * the admin's screens; its notices are text.
+ * the shop's screens in the admin (adminUrl); its notices are text.
  */
 import apiFetch from '@wordpress/api-fetch';
 import { __, sprintf } from '@wordpress/i18n';
@@ -34,22 +34,105 @@ export type Frame = {
 	block?: BlockSettings;
 };
 
+/** What the page is told of the admin (WordPressExtensionFrames): its address, and the Shop menu's screens by slug. */
+type Admin = { admin: string; screens: readonly string[] };
+
+/** WordPress's name for the shop's products (ProductPostType::NAME), whose list and editor are WordPress's screens. */
+const PRODUCTS = 'orillacart_product';
+
+const told = (): Admin => {
+	const frames = (
+		window as unknown as {
+			orillacartFrames?: { admin?: unknown; screens?: unknown };
+		}
+	 ).orillacartFrames;
+	return {
+		admin:
+			typeof frames?.admin === 'string'
+				? frames.admin
+				: `${ window.location.origin }/wp-admin/`,
+		screens: Array.isArray( frames?.screens )
+			? frames.screens.filter(
+					( slug ): slug is string => typeof slug === 'string'
+				)
+			: [],
+	};
+};
+
 /**
- * A screen of this site's admin as the shop opens it, written anew; null for any other address.
+ * Whether the query names exactly these, each once, with a value that fits.
  *
- * @param url   The address the frame asked to open.
- * @param admin The admin's address.
+ * @param query The address's query.
+ * @param fits  What it may name, each with the values it may have.
  */
-export function adminUrl( url: string, admin: string ): string | null {
+const isExactly = (
+	query: URLSearchParams,
+	fits: Record< string, RegExp >
+): boolean =>
+	[ ...query.keys() ].length === Object.keys( fits ).length &&
+	Object.entries( fits ).every(
+		( [ name, value ] ) =>
+			query.getAll( name ).length === 1 &&
+			value.test( query.get( name ) ?? '' )
+	);
+
+/**
+ * The one list of what a frame opens in the admin, written anew; null for any other address. A screen of the Shop
+ * menu (the shop's own, an add-on's, an extension's), by the slugs the server names: a page that is not in the menu,
+ * as the ones that ask for a yes, is not among them. And the shop's products as WordPress lists and edits them.
+ * Nothing else of the admin: no address that does something when opened.
+ *
+ * @param url     The address the frame asked to open.
+ * @param admin   The admin's address.
+ * @param screens The slugs of the Shop menu's screens.
+ */
+export function adminUrl(
+	url: string,
+	admin: string,
+	screens: readonly string[] = []
+): string | null {
+	let target: URL;
+	let root: URL;
 	try {
-		const target = new URL( url, admin );
-		const root = new URL( admin );
-		return target.origin === root.origin &&
-			target.pathname.startsWith( root.pathname )
-			? pageAddress( target )
-			: null;
+		target = new URL( url, admin );
+		root = new URL( admin );
 	} catch {
 		return null;
+	}
+	if (
+		target.origin !== root.origin ||
+		! root.pathname.endsWith( '/' ) ||
+		! target.pathname.startsWith( root.pathname ) ||
+		target.username !== '' ||
+		target.password !== ''
+	) {
+		return null;
+	}
+	const file = target.pathname.slice( root.pathname.length );
+	const query = new URLSearchParams( target.search );
+	const products = new RegExp( `^${ PRODUCTS }$` );
+	switch ( file ) {
+		case 'admin.php':
+			return query.getAll( 'page' ).length === 1 &&
+				screens.includes( query.get( 'page' ) ?? '' )
+				? pageAddress( target )
+				: null;
+		case 'edit.php':
+		case 'post-new.php':
+			return isExactly( query, { post_type: products } )
+				? `${ root.origin }${ root.pathname }${ file }?post_type=${ PRODUCTS }`
+				: null;
+		case 'post.php':
+			return isExactly( query, {
+				post: /^[0-9]{1,18}$/,
+				action: /^edit$/,
+			} )
+				? `${ root.origin }${ root.pathname }post.php?post=${ query.get(
+						'post'
+					) }&action=edit`
+				: null;
+		default:
+			return null;
 	}
 }
 
@@ -210,20 +293,14 @@ async function answer(
 			);
 			return null;
 		case 'navigate': {
-			const admin =
-				(
-					window as unknown as {
-						orillacartFrames?: { admin: string };
-					}
-				 ).orillacartFrames?.admin ??
-				`${ window.location.origin }/wp-admin/`;
+			const { admin, screens } = told();
 			const url = String( message.payload?.url ?? '' );
-			const screen = adminUrl( url, admin );
+			const screen = adminUrl( url, admin, screens );
 			if ( screen === null ) {
 				const elsewhere = outside( url );
 				if ( elsewhere === null ) {
 					throw new Error(
-						"A screen opens only the admin's screens."
+						"A screen opens only the shop's screens in the admin."
 					);
 				}
 				leave( elsewhere, frame.name || frame.extension );

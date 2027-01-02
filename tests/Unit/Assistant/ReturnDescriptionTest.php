@@ -25,6 +25,7 @@ use OrillaCart\Shipping\Application\Dto\SaveCarrier;
 use OrillaCart\Shipping\Application\Dto\SaveParcel;
 use OrillaCart\Shipping\Application\Dto\SaveShippingRate;
 use OrillaCart\Shipping\Application\Dto\SendShipment;
+use OrillaCart\Tests\Fixtures\Assistant\TestShownReads;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use PHPUnit\Framework\TestCase;
 
@@ -88,8 +89,8 @@ final class ReturnDescriptionTest extends TestCase
         $tool = new ToolDefinition($name, $name, $name, ['type' => 'object'], false, true, false, 'customers', 'Returns', 'manage_orillacart');
         $caller = new Caller(1, null, false);
 
-        return new ReturnDescription($this->shop->returns, $this->shop->orders)->describe($tool, $arguments, $caller)
-            ?? new CustomerMessageDescription($this->shop->orders, $this->shop->emails, $this->shop->consignments)->describe($tool, $arguments, $caller)
+        return new ReturnDescription(TestShownReads::of($this->shop))->describe($tool, $arguments, $caller)
+            ?? new CustomerMessageDescription(TestShownReads::of($this->shop))->describe($tool, $arguments, $caller)
             ?? '';
     }
 }

@@ -17,7 +17,8 @@ use OrillaCart\Jobs\Application\JobRunner;
 
 /**
  * A products file imported by its job on MySQL: a refused row rolls its transaction back without a second import
- * record or a batch run again, rows are written as the user who uploaded the file with their backslashes, SKUs
+ * record or a batch run again, rows are written as the user who uploaded the file with their backslashes and cleaned
+ * of what only the upload's own request could allow, SKUs
  * match as the database's unique index has them, and a file Excel saved in Windows-1252 reads right.
  */
 final class ProductImportTest extends RestTestCase
@@ -74,13 +75,38 @@ final class ProductImportTest extends RestTestCase
         self::assertInstanceOf(\WP_Post::class, $lamp);
         self::assertSame(['publish', $user], [$lamp->post_status, (int) $lamp->post_author]);
         self::assertStringStartsWith('C:\\lamps\\brass', $lamp->post_content, 'the backslashes stay');
-        if (user_can($user, 'unfiltered_html')) {
-            self::assertStringContainsString('<iframe', $lamp->post_content, 'the HTML its user may use');
-        }
+        self::assertStringNotContainsString('<iframe', $lamp->post_content, 'cleaned, an administrator\'s file too: the job knows the user, not what they came with (a key held to a role)');
         $products = self::kernel()->container()->get(ProductService::class);
         self::assertInstanceOf(ProductService::class, $products);
         self::assertSame(['32', 'imp-lamp'], [$products->product($lamp->ID)->price, $products->product($lamp->ID)->sku]);
         self::assertSame([], get_posts(['post_type' => ProductPostType::NAME, 'title' => 'Broken', 'post_status' => 'any', 'fields' => 'ids']), 'the refused row made nothing');
+    }
+
+    public function testHtmlStaysAsItIsOnlyWhereTheUploadSaidSoAndItsUserStillMay(): void
+    {
+        $imports = self::kernel()->container()->get(ProductImports::class);
+        self::assertInstanceOf(ProductImports::class, $imports);
+        $runner = self::kernel()->container()->get(JobRunner::class);
+        self::assertInstanceOf(JobRunner::class, $runner);
+        $content = [];
+        foreach (['administrator' => 'IMP-ADMIN', 'author' => 'IMP-AUTHOR'] as $role => $sku) {
+            $user = $this->actAs($role);
+            $file = tempnam(sys_get_temp_dir(), 'import');
+            self::assertIsString($file);
+            file_put_contents($file, "sku,name,price,description\n{$sku},{$sku},3,\"Seen <iframe src=\"\"https://example.com\"\"></iframe>\"\n");
+            // The request said its user may: for the author that was never so, and WordPress still decides by the user.
+            $view = $imports->upload($file, 'products.csv', $user, html: true);
+            $imports->start($view->id);
+            wp_set_current_user(0);
+            for ($runs = 0; $runs < 5 && $runner->work(['imports'], 10, 'test')->count() > 0; ++$runs);
+            $posts = get_posts(['post_type' => ProductPostType::NAME, 'title' => $sku, 'post_status' => 'any', 'numberposts' => 1]);
+            self::assertInstanceOf(\WP_Post::class, $posts[0] ?? null);
+            $content[$role] = [$posts[0]->post_content, user_can($user, 'unfiltered_html')];
+        }
+        self::assertSame($content['administrator'][1], str_contains($content['administrator'][0], '<iframe'), 'as it is for a user who may write it so (on a network, only a super admin)');
+        self::assertFalse($content['author'][1]);
+        self::assertStringNotContainsString('<iframe', $content['author'][0], 'said at the upload, but its user may not: cleaned');
+        self::assertFalse(has_filter('content_save_pre', 'wp_filter_post_kses') === false && !current_user_can('unfiltered_html'), 'the cleaning is as it was for whoever asks next');
     }
 
     public function testTermNamesComeBackFromWordPressAsTheyWereGiven(): void

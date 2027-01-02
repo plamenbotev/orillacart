@@ -31,10 +31,14 @@ use Psr\Log\LoggerInterface;
  * Imports a products file, as the products export writes it. The upload is read first, and the shop manager sees
  * which columns it changes before starting; a job then imports it a batch of rows at a time, so a file of any
  * size never runs into a request's time. A refused row is reported with why, by its line in the file, and the
- * others go on. Each row runs in a transaction of its own, as the user who uploaded the file, and how far the
- * import got is written with it: a worker stopped mid-batch goes on after the last row it imported. A file in
+ * others go on. Each row runs in a transaction of its own, and how far the import got is written with it: a worker stopped mid-batch goes on after the last row it imported. A file in
  * Windows-1252, as Excel saves CSV on Windows, is read as such. The file is kept privately while it is imported,
  * and deleted after; an import that fails for good ends as failed, and its file goes too.
+ *
+ * The rows are written later, by a job, where nothing is left of the request that brought the file: not its key, nor
+ * the role the key is held to. So what the texts may hold is decided at the upload and kept with the import: HTML
+ * stays as it is only for a file whose uploader might write it so there and then; every other file's texts are
+ * cleaned as they are written. The rows are its uploader's either way: they are the products' author.
  */
 final readonly class ProductImports
 {
@@ -68,17 +72,19 @@ final readonly class ProductImports
      * Reads an uploaded file and keeps it, ready to start.
      *
      * @param bool $written the assistant sent it: its texts are held to what the assistant may write anywhere else
+     * @param bool $html    the request that brought it may write HTML as it is (a key's role counted): else its texts
+     *                      are cleaned when they are written
      *
      * @throws ExchangeRuleViolation for a file that is not a products file, or a text it may not have
      */
-    public function upload(string $path, string $filename, ?int $userId, bool $written = false): ImportView
+    public function upload(string $path, string $filename, ?int $userId, bool $written = false, bool $html = false): ImportView
     {
         $converted = $this->utf8($path);
         $checked = null;
         try {
             $checked = $written ? $this->withWrittenTexts($converted ?? $path) : null;
 
-            return $this->uploaded($checked ?? $converted ?? $path, $filename, $userId);
+            return $this->uploaded($checked ?? $converted ?? $path, $filename, $userId, $html);
         } finally {
             foreach (array_filter([$converted, $checked], \is_string(...)) as $copy) {
                 @unlink($copy);
@@ -198,7 +204,7 @@ final readonly class ProductImports
     /**
      * @throws ExchangeRuleViolation
      */
-    private function uploaded(string $path, string $filename, ?int $userId): ImportView
+    private function uploaded(string $path, string $filename, ?int $userId, bool $html): ImportView
     {
         $handle = fopen($path, 'rb');
         if ($handle === false) {
@@ -227,7 +233,7 @@ final readonly class ProductImports
             throw new ExchangeRuleViolation('The file\'s first row names no column the import knows, such as id, sku or name: export the products to see them.', 'orillacart_invalid_import');
         }
         $stored = $this->files->store($path, $filename);
-        $import = new ProductImport($stored->key, $filename, $header, $rows, $this->dataStart($stored->key), $userId, $this->clock->now());
+        $import = new ProductImport($stored->key, $filename, $header, $rows, $this->dataStart($stored->key), $userId, $this->clock->now(), $html && $userId !== null);
         $this->transactions->run(fn() => $this->imports->save($import));
 
         return $this->view($import);
@@ -435,7 +441,7 @@ final readonly class ProductImports
                     default => $counted->updatedRow(),
                 };
                 $this->imports->progress($counted);
-            }));
+            }), cleaned: !$import->keepsHtml());
 
             return $counted;
         } catch (InvalidFields $e) {

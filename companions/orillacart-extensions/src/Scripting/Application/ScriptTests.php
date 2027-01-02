@@ -25,7 +25,7 @@ use Psr\Clock\ClockInterface;
  * (Example), with what it writes itself over it. Each test gets a fresh instance of the class
  * whose `http.*` answer from the test's `http` map and refuse anything not in it, whose `time.*` stand at the
  * test's `now`, whose `settings.get` reads the test's `settings` over the grant's, and whose `jobs.push`
- * records instead of queuing. A function of the shop's runs as it says it does in tests (mail held, an order placed as a
+ * records instead of queuing, in a list of the test's own that `jobs.cancel` and `jobs.forget` take from. A function of the shop's runs as it says it does in tests (mail held, an order placed as a
  * test order, a search that finds what the test made), and one that takes a permission and says nothing of tests is
  * refused; what changes something is listed in the result's `effects`. The package layer
  * runs each test inside a transaction it rolls back, so records and field values leave no trace. For a request that may only read, the
@@ -34,7 +34,7 @@ use Psr\Clock\ClockInterface;
 final readonly class ScriptTests
 {
     /** The stand-ins that only record what a test asked for: they reach no one and change nothing. */
-    public const array RECORDED = ['http.get', 'http.post', 'http.put', 'http.patch', 'http.delete', 'jobs.push', 'jobs.cancel'];
+    public const array RECORDED = ['http.get', 'http.post', 'http.put', 'http.patch', 'http.delete', 'jobs.push', 'jobs.cancel', 'jobs.forget'];
 
     /** @param ClockInterface $clock the shop's: now for a test that stands at no moment, and the timezone a test's `now` is written in */
     public function __construct(private Scripts $scripts, private ClockInterface $clock) {}
@@ -210,6 +210,18 @@ final readonly class ScriptTests
 
             return false;
         }, 1, 1, '', writes: true);
+        $fakes[] = new HostFunction('jobs.forget', static function (Context $c, mixed $name, mixed $having) use (&$jobs, $declaredJobs): int {
+            // Refused as the shop would refuse it, and chosen as its queue chooses: by what the payload has.
+            $name = HostRules::jobName($name, $declaredJobs);
+            HostRules::jobsHaving($having);
+            // Written as the list's payloads are.
+            $having = Ops::plain($having);
+            $left = array_values(array_filter($jobs, static fn(array $job): bool => $job['name'] !== $name || !HostRules::jobHas($job['payload'], $having)));
+            $forgotten = \count($jobs) - \count($left);
+            $jobs = $left;
+
+            return $forgotten;
+        }, 2, 2, '', null, HostFunction::QUERY, writes: true, takesValues: true);
         $moment = $props['now'] ?? $example?->now;
         if ($moment !== null) {
             try {
@@ -397,8 +409,9 @@ final readonly class ScriptTests
 
     /**
      * What stands in for the shop's functions, so that a test reaches nothing of the shop's (design 93): each as it says
-     * it works in tests, on what the test itself made. One that takes a permission and says nothing of tests is refused:
-     * what a test may do is a list of what is allowed. What changes something is recorded into $effects.
+     * it works in tests, on what the test itself made. One that takes a permission, or changes something, and says nothing
+     * of tests is refused: what a test may do is a list of what is allowed, and a new function is not on it until it says
+     * so (HostFunction::runsInTestsAsItIs). What changes something is recorded into $effects.
      *
      * A function that makes what a test needs asks no permission here; outside a test's body the static check asks it.
      *
@@ -412,7 +425,8 @@ final readonly class ScriptTests
         $doubles = [];
         foreach ($functions as $function) {
             $inTests = $function->madeInTests ?? $function->inTests;
-            if ($inTests === null && $function->needs === null && $function->counts !== HostFunction::EMAIL) {
+            // Left as it is: what asks no permission and only reads, or changes only what goes with the test.
+            if ($inTests === null && $function->needs === null && $function->counts !== HostFunction::EMAIL && $function->runsInTestsAsItIs()) {
                 continue;
             }
             $name = $function->name;

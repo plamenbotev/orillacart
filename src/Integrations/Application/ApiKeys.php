@@ -12,6 +12,7 @@ use OrillaCart\Integrations\Domain\ApiKey;
 use OrillaCart\Integrations\Domain\ApiKeyRepository;
 use OrillaCart\Integrations\Domain\ApiKeyScope;
 use OrillaCart\Integrations\Domain\IntegrationRuleViolation;
+use OrillaCart\Integrations\Domain\KeyHolder;
 use OrillaCart\Shared\Domain\IssuedTokens;
 use OrillaCart\Shared\Persistence\Transactions;
 use OrillaCart\Shared\Security\Capability;
@@ -62,7 +63,7 @@ final readonly class ApiKeys
     {
         $this->giveable($command->role, $userId);
         $secret = self::PREFIX . bin2hex(random_bytes(20));
-        $key = new ApiKey($command->name, $userId, ApiKeyScope::from($command->scope), substr($secret, 0, 11), IssuedTokens::digest($secret), $this->clock->now(), $command->role);
+        $key = new ApiKey($command->name, $userId, ApiKeyScope::from($command->scope), substr($secret, 0, 11), IssuedTokens::digest($secret), $this->clock->now(), $command->role, KeyHolder::from($command->holder));
         $this->transactions->run(function () use ($key): void {
             $this->keys->save($key);
         });
@@ -211,6 +212,6 @@ final readonly class ApiKeys
             });
         }
 
-        return new AuthenticatedKey($key->id(), $key->userId(), $key->scope(), $key->name(), $key->assistant(), false, $key->role());
+        return new AuthenticatedKey($key->id(), $key->userId(), $key->scope(), $key->name(), $key->assistant(), $key->holder(), $key->role());
     }
 }

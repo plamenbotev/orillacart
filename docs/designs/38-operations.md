@@ -50,7 +50,10 @@ after the action, building the log only for a change, and never fails the change
   the shop manager it acts as, read only or read and change, and when it was last used (saved at most once a
   minute). `Authorization: Bearer <key>` or `X-OrillaCart-Key` on the shop's routes only: such a request acts
   as that user, needs no nonce, and its cookies are not asked about. A read-only key changes nothing; no key
-  manages keys or webhooks; a key the shop has not is a 401. "The shop's routes" is the route WordPress serves
+  manages keys or webhooks, nor does one of WordPress's application passwords, which counts as an app's request
+  as a key does (403 `orillacart_api_key_forbidden` on every route kept from keys); a key the shop has not is a
+  401. A key says who holds it (`holder`, asked when it is made, with no default): an integration's opens the
+  shop's routes and not the MCP endpoint, an assistant's that endpoint only (design 49). "The shop's routes" is the route WordPress serves
   (its `rest_route` parameter wins over the path, and the query string counts for nothing), checked again when
   it dispatches (127).
 - Webhooks (`webhooks`, `webhook_deliveries`): a name, an https address (http only on this computer), topics.

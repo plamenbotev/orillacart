@@ -14,6 +14,7 @@ use OrillaCart\Settings\Domain\StoreSettings;
 use OrillaCart\Shared\Security\ReadOnlyRequest;
 use OrillaCart\Tests\Fixtures\FakeLanguages;
 use OrillaCart\Tests\Fixtures\Geography\InMemoryCountryRepository;
+use OrillaCart\Tests\Fixtures\Http\FakeAuthorization;
 use OrillaCart\Tests\Fixtures\I18n\FakeContentLanguages;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\RecordingDispatcher;
@@ -33,7 +34,7 @@ final class ShopInMemory
         bool $readOnly = false,
         bool $byKey = false,
     ): AddOnShop {
-        $shop = new SettingsService(new InMemorySettingsRepository($settings), new RecordingDispatcher(), new GeographyService(new InMemoryCountryRepository()), new ImmediateTransactions());
+        $shop = new SettingsService(new InMemorySettingsRepository($settings), new RecordingDispatcher(), new GeographyService(new InMemoryCountryRepository()), new ImmediateTransactions(), new FakeAuthorization());
 
         $currencies = new MemoryCurrencySettings();
         $currencies->settings = $offered;

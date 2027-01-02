@@ -532,7 +532,9 @@ final class Package
     }
 
     /**
-     * Refuses an enable that cannot be: without a permission the scripts ask for, or without a script.
+     * Refuses an enable that cannot be: without a permission the scripts ask for, with one they do not ask for,
+     * or without a script. What is granted is what the files declare, no more: whoever reads the files later
+     * reads all the extension may do.
      *
      * @param list<string> $declared what the scripts' `extension { needs }` asks for
      * @param list<string> $granted  what the manager grants
@@ -543,13 +545,17 @@ final class Package
         if ($missing !== []) {
             throw new PackageRuleViolation('The extension needs permissions it was not granted: %s.', 'orillacart_extension_permissions_missing', values: [implode(', ', $missing)]);
         }
+        $unasked = array_values(array_unique(array_diff($granted, $declared)));
+        if ($unasked !== []) {
+            throw new PackageRuleViolation('The grant names permissions the extension does not ask for: %s. Grant only what its files declare in needs, or add them there first.', 'orillacart_extension_permissions_not_declared', values: [implode(', ', $unasked)]);
+        }
         if ($this->scripts() === []) {
             throw new PackageRuleViolation('The extension has no script to run: add a file ending in .ocs.', 'orillacart_extension_no_script');
         }
     }
 
     /**
-     * Switches it on with the permissions the manager grants; what it declared it needs must be among them.
+     * Switches it on with the permissions the manager grants: exactly those its files declare they need.
      *
      * @param list<string> $declared what the scripts' `extension { needs }` asks for
      * @param list<string> $granted  what the manager grants
@@ -557,7 +563,8 @@ final class Package
     public function enable(array $declared, array $granted, \DateTimeImmutable $at): void
     {
         $this->mustBeGranted($declared, $granted);
-        $this->granted = array_values(array_unique($granted));
+        // In the order the files declare them, each once: the same files and the same yes keep the same grant.
+        $this->granted = array_values(array_unique($declared));
         $this->state = PackageState::Enabled;
         $this->enabledChecksum = $this->checksum();
         $this->enabledFiles = [];

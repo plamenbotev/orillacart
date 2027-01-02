@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * What every keeper of the shop's legal pages does, the site's and the tests' alike (PLAN 1160): no pages and the
  * plain order button until saved, then every choice as saved; a page it makes, a draft or published, is a page the
- * shop can link, and only a published one gives its title and text for an email.
+ * shop can link, and only a published one that asks for no password gives its title and text for an email.
  */
 abstract class LegalSettingsRepositoryContract extends TestCase
 {
@@ -20,6 +20,9 @@ abstract class LegalSettingsRepositoryContract extends TestCase
     protected const int NO_PAGE = 2_000_000_160;
 
     abstract protected function legal(): LegalSettingsRepository;
+
+    /** The owner gives a published page a password in its editor: its visitors no longer read it. */
+    abstract protected function givePassword(int $page): void;
 
     public function testNoPagesUntilSavedThenEveryChoiceAsSaved(): void
     {
@@ -48,5 +51,17 @@ abstract class LegalSettingsRepositoryContract extends TestCase
         self::assertSame(['title' => 'Terms of sale', 'html' => '<p>Read these before you order.</p>'], $legal->published($published));
         self::assertNull($legal->published($draft), 'a draft is not sent');
         self::assertNull($legal->published(self::NO_PAGE));
+    }
+
+    public function testAPublishedPageThatAsksForAPasswordGivesNoText(): void
+    {
+        $legal = $this->legal();
+        $page = $legal->makePage('Terms of sale', '<p>For the trade only.</p>', true);
+        self::assertNotNull($legal->published($page));
+
+        $this->givePassword($page);
+
+        self::assertNull($legal->published($page), 'what its visitors cannot read is not mailed to buyers');
+        self::assertTrue($legal->isPage($page), 'still a page: its fault says what is wrong with it');
     }
 }

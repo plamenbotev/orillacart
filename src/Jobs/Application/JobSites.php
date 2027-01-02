@@ -13,6 +13,13 @@ interface JobSites
     /** Whether the shop runs on a network of sites. */
     public function network(): bool;
 
+    /**
+     * Whether whoever asks runs the network (WordPress's `manage_network`). Which of the network's other sites run
+     * the shop, and with what, is the network's to know: the staff of one site are not told, and it is not worked
+     * out for them.
+     */
+    public function askedByItsOperator(): bool;
+
     /** Why a network worker leaves a site out: its own plugins, or another theme, than the worker loaded. */
     public const string PLUGINS = 'plugins';
     public const string THEME = 'theme';

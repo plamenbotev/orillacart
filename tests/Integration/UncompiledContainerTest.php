@@ -8,6 +8,7 @@ use OrillaCart\Jobs\Application\Dto\LaneView;
 use OrillaCart\Jobs\Application\JobOverview;
 use OrillaCart\Jobs\Infrastructure\WordPress\RunJobs;
 use OrillaCart\Platform\Kernel;
+use OrillaCart\Platform\KernelSite;
 use OrillaCart\Platform\Lifecycle\PluginLifecycle;
 use OrillaCart\Platform\PluginContext;
 use PHPUnit\Framework\TestCase;
@@ -24,6 +25,7 @@ final class UncompiledContainerTest extends TestCase
         $built = Kernel::buildContainer($context->dir);
         $built->compile();
         $built->set(PluginContext::class, $context);
+        $built->set(KernelSite::class, new KernelSite(get_current_blog_id()));
         $compiled = new Kernel($context)->container();
 
         $lifecycle = $built->get(PluginLifecycle::class);

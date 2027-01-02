@@ -106,27 +106,119 @@ describe( 'a frame', () => {
 		expect( around.querySelector( 'script' ) ).toBeNull();
 	} );
 
-	it( "opens only the admin's screens", () => {
+	it( "opens only the shop's screens in the admin", () => {
 		const admin = 'https://shop.example/wp-admin/';
-		expect(
-			adminUrl( 'https://shop.example/wp-admin/edit.php', admin )
-		).toBe( 'https://shop.example/wp-admin/edit.php' );
-		expect( adminUrl( 'admin.php?page=orillacart#a', admin ) ).toBe(
-			'https://shop.example/wp-admin/admin.php?page=orillacart#a'
-		);
+		const screens = [
+			'orillacart',
+			'orillacart-orders',
+			'orillacart-x-gifts',
+		];
+		for ( const [ asked, opened ] of [
+			[ 'admin.php?page=orillacart#a', 'admin.php?page=orillacart#a' ],
+			[
+				'https://shop.example/wp-admin/admin.php?page=orillacart-orders&order=7',
+				'admin.php?page=orillacart-orders&order=7',
+			],
+			[
+				'admin.php?page=orillacart-x-gifts',
+				'admin.php?page=orillacart-x-gifts',
+			],
+			[
+				'edit.php?post_type=orillacart_product',
+				'edit.php?post_type=orillacart_product',
+			],
+			[
+				'post-new.php?post_type=orillacart_product',
+				'post-new.php?post_type=orillacart_product',
+			],
+			[ 'post.php?action=edit&post=12', 'post.php?post=12&action=edit' ],
+		] as const ) {
+			expect( [ asked, adminUrl( asked, admin, screens ) ] ).toEqual( [
+				asked,
+				admin + opened,
+			] );
+		}
 		for ( const other of [
 			'https://shop.example/cart/',
-			'https://evil.example/wp-admin/',
+			'https://evil.example/wp-admin/admin.php?page=orillacart',
 			'javascript:alert(1)',
+			// The rest of the admin: what does something when it is opened is among it.
+			'',
+			'index.php',
+			'edit.php',
+			'edit.php?post_type=page',
+			'edit.php?post_type=orillacart_product&action=trash&post=1',
+			'admin-post.php?action=anything',
+			'admin-ajax.php?action=anything',
+			'users.php',
+			'plugins.php?action=deactivate&plugin=x',
+			'post.php?post=1&action=delete',
+			'post.php?post=1&action=edit&x=1',
+			'post.php?post=1&post=2&action=edit',
+			'post.php?post=1x&action=edit',
+			'post-new.php',
+			'admin.php',
+			'admin.php/x?page=orillacart',
+			'admin.php?page=other-plugin',
+			// A page that asks whoever opens it for a yes is not in the Shop menu.
+			'admin.php?page=orillacart-connect&client_id=x',
+			'admin.php?page=orillacart-approve',
+			// PHP reads the last of two.
+			'admin.php?page=orillacart&page=other-plugin',
+			'admin.php?page=other-plugin&page=orillacart',
+			'admin.php?page=orillacart%00',
+			'https://user@shop.example/wp-admin/admin.php?page=orillacart',
 			// WordPress would answer with the extension's own route, which may lead to another site.
-			'edit.php?rest_route=/orillacart/v1/addons/x/gifts/go',
-			'edit.php?a=1&rest%5Froute=/x',
-			'edit.php?rest.route=/x',
+			'admin.php?page=orillacart&rest_route=/orillacart/v1/addons/x/gifts/go',
+			'admin.php?page=orillacart&rest%5Froute=/x',
+			'admin.php?page=orillacart&rest.route=/x',
 			'..%2findex.php',
 			'..%5cindex.php',
+			'x/..%2fadmin.php?page=orillacart',
 		] ) {
-			expect( adminUrl( other, admin ) ).toBeNull();
+			expect( [ other, adminUrl( other, admin, screens ) ] ).toEqual( [
+				other,
+				null,
+			] );
 		}
+		// Told of no screen, as in the editor of a page, it opens none of the menu's.
+		expect( adminUrl( 'admin.php?page=orillacart', admin ) ).toBeNull();
+	} );
+
+	it( 'is refused an address of the admin that is not a screen of the shop', async () => {
+		( window as any ).orillacartFrames = {
+			admin: 'http://localhost/wp-admin/',
+			screens: [ 'orillacart-orders' ],
+		};
+		const { element } = framed();
+		const detach = attach( { element, extension: 'loyalty', page: PAGE } );
+		const frame = hello( element );
+		await until( () => frame.received.length > 0 );
+
+		for ( const [ id, url ] of [
+			[ 1, 'http://localhost/wp-admin/admin-post.php?action=anything' ],
+			[ 2, 'admin.php?page=orillacart-approve' ],
+			[ 3, 'https://localhost/wp-admin/users.php' ],
+		] as const ) {
+			frame.port.postMessage( {
+				source: FROM_FRAME,
+				id,
+				kind: 'navigate',
+				payload: { url },
+			} );
+			await until( () => frame.received.length > id );
+			expect( frame.received.at( -1 ) ).toEqual(
+				expect.objectContaining( {
+					id,
+					ok: false,
+					error: "A screen opens only the shop's screens in the admin.",
+				} )
+			);
+		}
+		expect( document.querySelector( 'dialog' ) ).toBeNull();
+		frame.port.close();
+		detach();
+		delete ( window as any ).orillacartFrames;
 	} );
 
 	it( 'tells the manager when its extension was asked too much', async () => {

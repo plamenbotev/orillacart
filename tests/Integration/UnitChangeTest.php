@@ -15,6 +15,7 @@ use OrillaCart\Settings\Domain\SettingsChanged;
 use OrillaCart\Settings\Domain\SettingsRepository;
 use OrillaCart\Settings\Infrastructure\WordPress\OptionSettingsRepository;
 use OrillaCart\Shared\Persistence\Transactions;
+use OrillaCart\Tests\Fixtures\Http\FakeAuthorization;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
 /**
@@ -113,7 +114,7 @@ final class UnitChangeTest extends RestTestCase
         self::assertInstanceOf(GeographyService::class, $geography);
         self::assertInstanceOf(Transactions::class, $transactions);
 
-        return new SettingsService($repository, $events, $geography, $transactions);
+        return new SettingsService($repository, $events, $geography, $transactions, new FakeAuthorization());
     }
 
     private static function location(SettingsView $now, string $weight, ?string $length = null): ShopLocation

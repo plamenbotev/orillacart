@@ -78,7 +78,8 @@ final readonly class JobOverview
             $now->format(\DATE_ATOM),
             $this->workers->cronDisabled(),
             $this->workers->leftOutBy(),
-            $this->sites !== null && $this->sites->network() ? $this->sites->apart() : [],
+            // The network's other shops are told to whoever runs the network, and looked for only then.
+            $this->sites !== null && $this->sites->network() && $this->sites->askedByItsOperator() ? $this->sites->apart() : [],
         );
     }
 

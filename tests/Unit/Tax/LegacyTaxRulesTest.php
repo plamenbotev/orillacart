@@ -18,6 +18,7 @@ use OrillaCart\Tax\Domain\TaxRateDetails;
 use OrillaCart\Tax\Domain\TaxSettings;
 use OrillaCart\Tests\Fixtures\Customers\InMemoryAccounts;
 use OrillaCart\Tests\Fixtures\Geography\InMemoryCountryRepository;
+use OrillaCart\Tests\Fixtures\Http\FakeAuthorization;
 use OrillaCart\Tests\Fixtures\ImmediateTransactions;
 use OrillaCart\Tests\Fixtures\Invoicing\SofiaCalendar;
 use OrillaCart\Tests\Fixtures\RecordingDispatcher;
@@ -95,6 +96,7 @@ final class LegacyTaxRulesTest extends TestCase
                     new RecordingDispatcher(),
                     new GeographyService(new InMemoryCountryRepository()),
                     new ImmediateTransactions(),
+                    new FakeAuthorization(),
                 ),
                 new GeographyService(new InMemoryCountryRepository()),
                 new TaxExemptions(new InMemoryTaxExemptionRepository(), new InMemoryAccounts(), new MockClock(), new SofiaCalendar(), new ImmediateTransactions()),

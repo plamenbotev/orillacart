@@ -32,10 +32,17 @@ use OrillaCart\Platform\Doctrine\StrictMysqli\LostTransaction;
 final class WordPressConnection implements Connection
 {
     /** A shop table of the site, as the drop-in parses it out of a statement to choose the server; never run. */
-    private const string ROUTING_TABLE = 'orillacart_orders';
+    private const string ROUTING_TABLE = 'orders';
 
     private ?MysqliConnection $connection = null;
     private ?\mysqli $for = null;
+
+    /**
+     * @param string|null $tables the prefix of the shop tables this connection is for ("wp_3_orillacart_"): those
+     *                            of its container's site (DatabaseConfig), so the drop-in is asked for their server
+     *                            whatever site the process is switched to; null for the site the process is on
+     */
+    public function __construct(private readonly ?string $tables = null) {}
 
     /** Whether WordPress has a connection to share. */
     public static function available(): bool
@@ -154,16 +161,16 @@ final class WordPressConnection implements Connection
             return $this->for;
         }
 
-        return self::askDropIn($wpdb);
+        return self::askDropIn($wpdb, $this->tables ?? $wpdb->prefix . DatabaseConfig::TABLE_PREFIX_SUFFIX);
     }
 
     /**
      * Asks the drop-in for the server that holds the site's shop tables, with a write-shaped statement it only
      * parses: a write names the dataset's primary, never a replica.
      */
-    private static function askDropIn(\wpdb $wpdb): \mysqli
+    private static function askDropIn(\wpdb $wpdb, string $tables): \mysqli
     {
-        $statement = \sprintf('UPDATE %s%s SET id = id WHERE 0', $wpdb->prefix, self::ROUTING_TABLE);
+        $statement = \sprintf('UPDATE %s%s SET id = id WHERE 0', $tables, self::ROUTING_TABLE);
         $first = new \ReflectionMethod($wpdb, 'db_connect')->getParameters()[0] ?? null;
         // HyperDB: db_connect($query). LudicrousDB keeps core's first parameter: db_connect($allow_bail, $query).
         $handle = self::handle(
@@ -172,7 +179,7 @@ final class WordPressConnection implements Connection
                 : $wpdb->db_connect(true, $statement), // @phpstan-ignore arguments.count
         );
 
-        return $handle ?? throw new \LogicException(\sprintf('The database drop-in (%s) named no server for the tables %s*.', $wpdb::class, $wpdb->prefix . DatabaseConfig::TABLE_PREFIX_SUFFIX));
+        return $handle ?? throw new \LogicException(\sprintf('The database drop-in (%s) named no server for the tables %s*.', $wpdb::class, $tables));
     }
 
     /** What a drop-in answered: a handle, or false when it could not connect. */

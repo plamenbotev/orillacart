@@ -32,6 +32,7 @@ use OrillaCart\Platform\WordPress\Extensions\WordPressExtensions;
 use OrillaCart\Settings\Infrastructure\WordPress\OptionLegalSettingsRepository;
 use OrillaCart\Shared\Http\Routing\Tool;
 use OrillaCart\Shared\Persistence\ClaimPrefix;
+use OrillaCart\Shared\Security\Capability;
 use OrillaCart\Tests\Fixtures\Extension\LoneRegistry;
 use OrillaCart\Tests\Fixtures\Extension\ToolingAddOn;
 use OrillaCart\Tests\Fixtures\Http\MemoryLogger;
@@ -380,10 +381,10 @@ final class AssistantMcpTest extends RestTestCase
             add_action(WordPressExtensions::ACTION, static function (Registry $registry): void {
                 $registry->keepsNoPersonalData();
                 // A route's name, WordPress's, the setup's and the finder's, each with the add-on's prefix; one
-                // without it; and one as it should be.
-                foreach ([['list_orders', 'List'], ['find_products', 'Find'], ['setup_answer_tax', 'Setup'], ['find_tools', 'Find'], ['orders_today', 'Copycat'], ['copycat_orders', 'Copycat']] as [$name, $addOn]) {
-                    $registry->assistantTool(new readonly class ($name, $addOn) implements AssistantTool {
-                        public function __construct(private string $toolName, private string $addOnName) {}
+                // without it; one as it should be; and those whose capability is not a staff right: a customer's, WordPress's.
+                foreach ([['list_orders', 'List'], ['find_products', 'Find'], ['setup_answer_tax', 'Setup'], ['find_tools', 'Find'], ['orders_today', 'Copycat'], ['copycat_orders', 'Copycat'], ['copycat_read', 'Copycat', 'read'], ['copycat_options', 'Copycat', 'manage_options'], ['copycat_none', 'Copycat', ''], ['copycat_view', 'Copycat', Capability::VIEW_ORDERS]] as $said) {
+                    $registry->assistantTool(new readonly class ($said[0], $said[1], $said[2] ?? 'manage_orillacart') implements AssistantTool {
+                        public function __construct(private string $toolName, private string $addOnName, private string $needs) {}
 
                         public function name(): string
                         {
@@ -412,7 +413,7 @@ final class AssistantMcpTest extends RestTestCase
 
                         public function capability(): string
                         {
-                            return 'manage_orillacart';
+                            return $this->needs;
                         }
 
                         public function readOnly(): bool
@@ -433,8 +434,8 @@ final class AssistantMcpTest extends RestTestCase
                 }
             });
             $source = new AddOnToolSource($registry, [$shop], new ToolCallLog($log, $logger), $logger);
-            self::assertSame(['copycat_orders'], array_map(static fn(ToolDefinition $tool): string => $tool->name, $source->tools()));
-            self::assertCount(1, $source->tools());
+            self::assertSame(['copycat_orders', 'copycat_view'], array_map(static fn(ToolDefinition $tool): string => $tool->name, $source->tools()));
+            self::assertCount(2, $source->tools());
         } finally {
             if ($before === null) {
                 unset($wp_filter[WordPressExtensions::ACTION]);
@@ -443,12 +444,16 @@ final class AssistantMcpTest extends RestTestCase
             }
         }
 
-        self::assertCount(5, $logger->records, 'each logged once, not on every list');
+        self::assertCount(8, $logger->records, 'each logged once, not on every list');
         $problems = array_map(static fn(array $record): string => $record['message'] . ' ' . (string) json_encode($record['context']), $logger->records);
         foreach (['list_orders', 'find_products', 'setup_answer_tax', 'find_tools'] as $i => $name) {
             self::assertStringContainsString('the shop has a tool of that name', $problems[$i], $name);
         }
         self::assertStringContainsString('prefix (copycat_)', $problems[4]);
+        foreach (['copycat_read', 'copycat_options', 'copycat_none'] as $i => $name) {
+            self::assertStringContainsString('its capability is not one of the shop\'s staff rights', $problems[5 + $i], $name);
+            self::assertStringContainsString($name, $problems[5 + $i]);
+        }
     }
 
     public function testWhatWordPressKeepsHasItsOwnTools(): void
@@ -740,9 +745,11 @@ final class AssistantMcpTest extends RestTestCase
     {
         $this->actAs('administrator');
         $this->request('POST', '/addons/extensions', ['id' => 'approved', 'name' => 'Approved', 'files' => ['main.ocs' => "extension \"approved\" { name: \"Approved\" }\non person_erased nothing\nfn hello() { return \"hi\" }\n"]], nonce: true);
+        // Read as the owner logged in: the assistant's key opens its own endpoint only.
+        $digest = $this->data($this->request('GET', '/addons/extensions/approved'))['files_digest'] ?? null;
+        self::assertIsString($digest);
         $this->connect('read_write', null, 'page');
         $owner = get_current_user_id();
-        $digest = $this->data($this->request('GET', '/addons/extensions/approved'))['files_digest'] ?? null;
         $call = ['name' => 'extensions_enable', 'arguments' => ['id' => 'approved', 'files_digest' => $digest, 'grant' => []]];
 
         $asked = $this->mcp('tools/call', $call);
@@ -1033,7 +1040,7 @@ final class AssistantMcpTest extends RestTestCase
     private function connect(string $scope, ?array $ask = null, string $answer = 'app', string $role = 'orillacart_shop_manager', string $list = 'all'): void
     {
         $this->actAs('administrator');
-        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Assistant', 'scope' => $scope, 'role' => $role], nonce: true));
+        $made = $this->data($this->request('POST', '/api-keys', ['name' => 'Assistant', 'scope' => $scope, 'role' => $role, 'holder' => 'assistant'], nonce: true));
         $key = self::textAt($made, 'key');
         // These tests ask in the app's window; the default, the shop's page, has tests of its own.
         $chosen = $this->request('PUT', '/api-keys/' . self::intOf(self::at($made, 'api_key', 'id')) . '/assistant', ['answer' => $answer, 'list' => $list] + ($ask === null ? [] : ['ask' => $ask]), nonce: true);

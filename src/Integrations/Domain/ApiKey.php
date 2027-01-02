@@ -66,6 +66,9 @@ class ApiKey
         /** One of the shop's staff roles, by its name in WordPress. A role that is gone leaves the key nothing. */
         #[ORM\Column(length: 60, options: ['default' => ''])]
         private string $role = '',
+        /** Who holds it: the one door it opens (KeyHolder). */
+        #[ORM\Column(length: 20, enumType: KeyHolder::class, options: ['default' => 'integration'])]
+        private KeyHolder $holder = KeyHolder::Integration,
     ) {
         $this->name = trim($name);
         if ($this->name === '' || mb_strlen($this->name) > self::MAX_NAME_LENGTH) {
@@ -116,14 +119,20 @@ class ApiKey
     /**
      * The key an OAuth client connects with: made when the owner said yes, and given its scope and role again when
      * they say yes once more. A new yes is to what its page says, so what the owner chose for the assistant before, such
-     * as not to be asked about something, starts again from the defaults.
+     * as not to be asked about something, starts again from the defaults. An app that connects so is an assistant's.
      */
     public function connect(string $client, ApiKeyScope $scope, string $role): void
     {
+        $this->holder = KeyHolder::Assistant;
         $this->client = $client;
         $this->scope = $scope;
         $this->role = $role;
         $this->assistant = null;
+    }
+
+    public function holder(): KeyHolder
+    {
+        return $this->holder;
     }
 
     public function role(): string
@@ -142,6 +151,9 @@ class ApiKey
      */
     public function chooseForAssistant(array $choices): void
     {
+        if ($this->holder !== KeyHolder::Assistant) {
+            throw new IntegrationRuleViolation('This key is an integration\'s: it calls the shop\'s API and has no assistant to choose for. Make a key for an assistant instead.', 'orillacart_not_an_assistants_key');
+        }
         $this->assistant = $choices;
     }
 

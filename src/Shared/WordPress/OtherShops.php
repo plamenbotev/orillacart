@@ -19,4 +19,11 @@ interface OtherShops
      * @param \Closure(ContainerInterface): void $step
      */
     public function each(\Closure $step): void;
+
+    /**
+     * Whether another site of the network still keeps a shop's data: its tables and settings, with the plugin on
+     * there or not, as a site does whose owner did not ask for the data to go with the plugin. What the sites share
+     * (a mark on the network's accounts) stays for as long as one of them does. Never on a single site.
+     */
+    public function keepData(): bool;
 }

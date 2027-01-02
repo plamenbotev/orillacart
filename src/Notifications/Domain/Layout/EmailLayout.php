@@ -103,6 +103,35 @@ final readonly class EmailLayout
         return array_merge([$this->subject], ...array_map(static fn(EmailPiece $piece): array => $piece->texts(), $this->pieces));
     }
 
+    /**
+     * Words of another language for one of the email's texts, as the email keeps them: written anew by the piece that
+     * holds the text, as its own words are (a paragraph cleaned, a subject's and a button's as they came, since those
+     * are written out as plain words). Where two pieces hold the same text, the stricter keeping holds for both; words
+     * for a text the email has not are cleaned. The one rule for a translation, when it is saved and when it is read:
+     * what a language says may hold no more than what the site's own language may.
+     *
+     * @throws EmailRuleViolation for words too long
+     */
+    public function wordsFor(string $text, string $words): string
+    {
+        $there = $this->withTexts(static fn(string $own): string => $own === $text ? $words : $own)->inOrder();
+        $kept = null;
+        foreach ($this->inOrder() as $at => $own) {
+            if ($own !== $text) {
+                continue;
+            }
+            $written = $there[$at] ?? null;
+            if ($written === null) {
+                return EmailText::clean($words);
+            }
+            if ($kept === null || $written !== $words) {
+                $kept = $written;
+            }
+        }
+
+        return $kept ?? EmailText::clean($words);
+    }
+
     /** @param \Closure(string): string $words */
     public function withTexts(\Closure $words): self
     {

@@ -126,7 +126,9 @@ final class EmailEditorTest extends TestCase
             new EmailWords('On its way, {first_name}', 'de_DE', 'Unterwegs, <em>{first_name}</em><script>x</script>'),
             new EmailWords('No text of it', 'de_DE', 'Nichts'),
         ]), 7);
-        self::assertEquals([new EmailWords(self::SUBJECT, 'de_DE', 'Bestellung {order_number} ist unterwegs'), new EmailWords('On its way, {first_name}', 'de_DE', 'Unterwegs, <em>{first_name}</em><script>x</script>')], $saved->translations);
+        self::assertEquals([new EmailWords(self::SUBJECT, 'de_DE', 'Bestellung {order_number} ist unterwegs'), new EmailWords('On its way, {first_name}', 'de_DE', 'Unterwegs, <em>{first_name}</em>')], $saved->translations, 'kept as the site\'s own words are: cleaned');
+        $id = EmailTranslations::id('order-shipped');
+        self::assertSame('Unterwegs, <em>{first_name}</em>', $this->shop->contentTranslations->of(EmailTranslations::TYPE, [$id])[$id][EmailTranslations::field('On its way, {first_name}')]['de_DE'] ?? null, 'and saved so');
         self::assertContainsEquals(new EmailWords('See your order online', 'de_DE', 'Ihre Bestellung ansehen'), $saved->provided);
 
         $english = $this->place();
@@ -374,6 +376,30 @@ final class EmailEditorTest extends TestCase
         $saved = $this->editor->save('account-welcome', new SaveEmail('Hi & bye', [['type' => 'text', 'text' => $typed]], [new EmailWords($typed, 'de_DE', 'Hallo du'), new EmailWords('Hi & bye', 'de_DE', 'Hallo')]), 7);
 
         self::assertEqualsCanonicalizing([['<strong>Hello</strong> you', 'Hallo du'], ['Hi & bye', 'Hallo']], array_map(static fn(EmailWords $words): array => [$words->text, $words->words], $saved->translations));
+    }
+
+    public function testWordsOfAnotherLanguageAreReadAsTheEmailKeepsItsOwnWhoeverWroteThem(): void
+    {
+        $this->speaksGerman();
+        $pieces = [['type' => 'text', 'text' => 'Hello'], ['type' => 'button', 'text' => 'Pay <now>', 'to' => 'order', 'link' => true]];
+        $this->editor->save('order-shipped', new SaveEmail('Hi', $pieces, [new EmailWords('Pay <now>', 'de_DE', 'Jetzt <zahlen>')]), 7);
+        $id = EmailTranslations::id('order-shipped');
+        // Written past the editor, as a translation plugin writes them.
+        $this->shop->transactions->run(fn() => $this->shop->contentTranslations->write(EmailTranslations::TYPE, $id, [
+            EmailTranslations::field('Hello') => ['de_DE' => 'Hallo <iframe srcdoc="x"></iframe><a href="javascript:x()" onclick="x()">du</a>'],
+            EmailTranslations::field('Pay <now>') => ['de_DE' => 'Jetzt <zahlen>'],
+        ]));
+
+        $read = [];
+        foreach ($this->editor->email('order-shipped')->translations as $words) {
+            $read[$words->text] = $words->words;
+        }
+        self::assertSame('Jetzt <zahlen>', $read['Pay <now>'] ?? null, 'a button\'s words are plain: as they came, written out where they are shown');
+        self::assertArrayHasKey('Hello', $read);
+        self::assertStringStartsWith('Hallo', $read['Hello']);
+        foreach (['<iframe', 'srcdoc', 'javascript:', 'onclick'] as $not) {
+            self::assertStringNotContainsString($not, $read['Hello'], 'a paragraph\'s are cleaned as its own are');
+        }
     }
 
     /** @param list<array<string, mixed>> $pieces */

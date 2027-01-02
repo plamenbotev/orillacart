@@ -149,10 +149,17 @@ gets a key under **Settings › Integrations › API keys**.
 | Field | Says |
 | --- | --- |
 | **New key for** | What uses it, such as *Accounting* |
+| **It is for** | **An app or a script (the shop's API)**, or **An AI assistant (MCP)**. Nothing is chosen for you. |
 | **It may** | **Read only**, or **Read and change** |
+| **Within the role** | The staff role it works within (Solution 11). Nothing is chosen for you. |
 
 **Make the key** shows the key once. Copy it then; the shop keeps only a sealed form and cannot show it
 again.
+
+A key opens one door, by whom it is for. An app's or a script's key calls the shop's API, and not the
+assistant's address. An assistant's key opens the assistant's address only (Chapter 19): there it asks you
+before what you chose, which the API would do unasked. The choices for an assistant (**Choose…** in the list)
+are offered for an assistant's key alone.
 
 A key acts as the shop manager who made it. The list shows each key's name, what it may do, whose it is, and
 when it was last used. **Revoke** ends it at once.
@@ -160,6 +167,10 @@ when it was last used. **Revoke** ends it at once.
 - **One key per system.** When the accounting app is replaced, you revoke one key and nothing else stops.
 - **Read only** wherever that is enough.
 - **Revoke a key that shows "never used"** after a month.
+
+Keys are made, listed and revoked, and webhooks are managed, by someone logged in to the site. A key cannot do
+it, and neither can one of WordPress's application passwords: the shop counts it as an app's request, as a key
+is.
 
 ## Webhooks
 

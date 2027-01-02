@@ -24,7 +24,8 @@ final readonly class JobsOverview
      * @param bool                   $cronDisabled WP-Cron does not run on visits: a server's cron or workers have to
      *                                              run the jobs
      * @param LeftOutView|null       $leftOut  a network worker leaves this site out
-     * @param array<int, string>     $leavesOut the sites a network worker started on this one leaves out, by id: why
+     * @param array<int, string>     $leavesOut the sites a network worker started on this one leaves out, by id: why; told only to
+     *                                          whoever runs the network, empty for anyone else
      */
     public function __construct(
         public array $lanes,

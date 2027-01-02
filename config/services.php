@@ -536,6 +536,13 @@ return static function (ContainerConfigurator $container): void {
 
     // Known only at runtime: set by the Kernel after the container is built.
     $services->set(PluginContext::class)->synthetic();
+    // The site the kernel made the container for, which the kernel gives it (Kernel::container()).
+    $services->set(\OrillaCart\Platform\KernelSite::class)->synthetic();
+    // Public: what WordPress calls back while the process is on another site of a network runs on the same class of
+    // that site's container (SiteKernels::onProcessSite()), as hooks do on its HookRegistrar.
+    $services->set(\OrillaCart\Platform\WordPress\Storefront\BlockRegistrar::class)->public();
+    $services->set(\OrillaCart\Platform\WordPress\Scheduling\ScheduledTaskRegistrar::class)->public();
+    $services->set(\OrillaCart\Platform\WordPress\Rest\RestRouteRegistrar::class)->public();
 
     // Filled from #[Route] and #[AsHook] attributes by RoutePass and HookPass.
     $services->set(RouteCollection::class)->args(['$routes' => []]);
@@ -741,8 +748,10 @@ return static function (ContainerConfigurator $container): void {
     $services->set(ClockInterface::class, NativeClock::class);
 
     // Database
+    // The tables of the site the container is for, not of the one the process is on when this is first asked for.
     $services->set(DatabaseConfig::class)
-        ->factory([DatabaseConfig::class, 'fromWordPress']);
+        ->factory([DatabaseConfig::class, 'fromWordPress'])
+        ->args([service(\OrillaCart\Platform\KernelSite::class)]);
     // Opened again after a failed flush closed it (PLAN 1065).
     $services->set(ReopenedEntityManager::class)
         ->factory([service(EntityManagerFactory::class), 'create'])

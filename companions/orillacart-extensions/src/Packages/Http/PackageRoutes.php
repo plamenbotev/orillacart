@@ -168,7 +168,7 @@ final readonly class PackageRoutes
     }
 
     #[Route('POST', '/extensions/{id}/enable', Access::Extensions, patterns: ['id' => self::ID], keys: true)]
-    #[Tool('extensions_enable', 'Enable package', 'Switches an extension on with the permissions granted, which must cover what it declares it needs, and the `files_digest` extensions_get answers, which names the files the yes is for; it must compile. From then on its providers, routes and handlers run in the shop with those permissions, from the files as they are now until it is enabled again. One with templates or browser files (assets/) is enabled only by a user who may publish raw HTML (`unfiltered_html`: an administrator, a super admin on a network).', self::ENABLE, describe: 'sayEnable', risk: AssistantTool::CODE)]
+    #[Tool('extensions_enable', 'Enable package', 'Switches an extension on with the permissions granted, which must be the ones it declares it needs, no fewer and no more, and the `files_digest` extensions_get answers, which names the files the yes is for; it must compile. From then on its providers, routes and handlers run in the shop with those permissions, from the files as they are now until it is enabled again. One with templates or browser files (assets/) is enabled only by a user who may publish raw HTML (`unfiltered_html`: an administrator, a super admin on a network).', self::ENABLE, describe: 'sayEnable', risk: AssistantTool::CODE)]
     public function enable(Request $request): Answer
     {
         $input = $this->answers->input($request, self::ENABLE);

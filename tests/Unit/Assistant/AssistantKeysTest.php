@@ -32,7 +32,7 @@ final class AssistantKeysTest extends TestCase
         $this->clock = new MockClock('2026-11-11 08:00:00 UTC');
         $this->apiKeys = new ApiKeys(new InMemoryApiKeys(), new FixedUserNames([1 => 'Ada', 2 => 'Bo']), $this->clock, new FixedStaffRoles(), new FixedShopManagers([1, 2]), new ImmediateTransactions());
         $this->keys = new AssistantKeys($this->apiKeys, $this->clock, new ImmediateTransactions());
-        $this->key = $this->apiKeys->create(new CreateApiKey('Claude', 'read_write', FixedStaffRoles::MANAGER), 1)->apiKey->id;
+        $this->key = $this->apiKeys->create(new CreateApiKey('Claude', 'read_write', FixedStaffRoles::MANAGER, 'assistant'), 1)->apiKey->id;
     }
 
     public function testAToolLetRunUnaskedStaysUntilItRunsOut(): void

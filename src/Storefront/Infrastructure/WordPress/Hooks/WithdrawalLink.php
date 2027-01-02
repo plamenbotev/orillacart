@@ -6,6 +6,7 @@ namespace OrillaCart\Storefront\Infrastructure\WordPress\Hooks;
 
 use OrillaCart\Settings\Application\LegalSettingsService;
 use OrillaCart\Shared\WordPress\AsHook;
+use OrillaCart\Shared\WordPress\ReadablePage;
 use OrillaCart\Storefront\Infrastructure\WordPress\ShopLinks;
 
 /**
@@ -24,7 +25,7 @@ final readonly class WithdrawalLink
     public function __invoke(): void
     {
         $page = $this->legal->current()->withdrawalForm;
-        if ($page === null || get_post_status($page) !== 'publish') {
+        if ($page === null || !ReadablePage::is(get_post($page))) {
             return;
         }
         // The page in the shopper's language, not linked from itself.

@@ -41,7 +41,9 @@ interface CustomerOrders
     /**
      * Moves the order into the account.
      *
-     * @return array{AddressData, ?AddressData}|null its billing and shipping address; null for no such order
+     * @return array{AddressData, ?AddressData, bool}|null its billing and shipping address, and whether the person
+     *                                                     bought it (paid, not called off, no test); null for no
+     *                                                     such order
      */
     public function giveTo(int $orderId, int $customerId): ?array;
 

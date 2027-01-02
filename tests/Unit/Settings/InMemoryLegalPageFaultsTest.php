@@ -37,6 +37,13 @@ final class InMemoryLegalPageFaultsTest extends LegalPageFaultsContract
         return 2;
     }
 
+    protected function closedPages(): array
+    {
+        $this->faults->closed = [5, 6];
+
+        return [5, 6];
+    }
+
     protected function pageWithForm(): int
     {
         return 3;

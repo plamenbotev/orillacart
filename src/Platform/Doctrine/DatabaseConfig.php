@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace OrillaCart\Platform\Doctrine;
 
+use OrillaCart\Platform\KernelSite;
+
 /**
  * Connection settings taken from the running WordPress install.
  */
 final readonly class DatabaseConfig
 {
     public const string TABLE_PREFIX_SUFFIX = 'orillacart_';
+    /** The connection parameter that carries the table prefix to WordPress's own connection; no driver of DBAL's reads it. */
+    public const string TABLES_PARAM = 'orillacart_tables';
 
     /**
      * @param non-empty-string $tablePrefix
@@ -30,7 +34,13 @@ final readonly class DatabaseConfig
         public ?string $serverVersion = null,
     ) {}
 
-    public static function fromWordPress(): self
+    /**
+     * @param KernelSite|null $site the site whose tables these are: a container's own (its kernel says which), so a
+     *                              container made for one site never binds another's tables because the process was
+     *                              switched there when its database was first asked for; null, for a tool or a test
+     *                              with no container, for the site the process is on
+     */
+    public static function fromWordPress(?KernelSite $site = null): self
     {
         $wpdb = $GLOBALS['wpdb'] ?? null;
         if (!$wpdb instanceof \wpdb) {
@@ -54,7 +64,7 @@ final readonly class DatabaseConfig
             charset: $charset !== '' ? $charset : 'utf8mb4',
             // As WordPress worked it out for its own tables, not as wp-config.php says it: that is empty on most sites.
             collation: TableOptions::collation(\is_string($wpdb->collate) ? $wpdb->collate : ''),
-            tablePrefix: $wpdb->prefix . self::TABLE_PREFIX_SUFFIX,
+            tablePrefix: ($site === null ? $wpdb->prefix : $wpdb->get_blog_prefix($site->id)) . self::TABLE_PREFIX_SUFFIX,
             // wpdb already asked when it connected; DBAL would ask again on every request.
             serverVersion: \is_string($version = $wpdb->db_server_info()) && $version !== '' ? $version : null,
         );
@@ -63,7 +73,7 @@ final readonly class DatabaseConfig
     /**
      * DBAL connection parameters for the mysqli driver, which WordPress requires anyway.
      *
-     * @return array{driver: 'mysqli', host: string, user: string, password: string, dbname: string, charset: string, port?: int, unix_socket?: string, serverVersion?: string, defaultTableOptions?: array<string, mixed>}
+     * @return array{driver: 'mysqli', host: string, user: string, password: string, dbname: string, charset: string, port?: int, unix_socket?: string, serverVersion?: string, defaultTableOptions?: array<string, mixed>, orillacart_tables: string}
      */
     public function connectionParams(): array
     {
@@ -88,6 +98,8 @@ final readonly class DatabaseConfig
         if ($this->collation !== '') {
             $params['defaultTableOptions'] = ['charset' => 'utf8mb4', 'collation' => $this->collation];
         }
+        // For WordPress's own connection: which site's tables it is for (WordPressConnection).
+        $params[self::TABLES_PARAM] = $this->tablePrefix;
 
         return $params;
     }

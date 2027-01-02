@@ -183,7 +183,7 @@ export function SearchEngineSection() {
 									__next40pxDefaultSize
 									label={ __( 'Address', 'orillacart' ) }
 									help={ __(
-										'Such as https://search.example.com:9200',
+										'Such as https://search.example.com:9200. The shop calls a public address only; one on the server’s own network is saved by whoever runs the server (on a network of sites, the network’s administrator).',
 										'orillacart'
 									) }
 									value={ host }

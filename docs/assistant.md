@@ -31,12 +31,21 @@ can connect no other way.
 ### With a key
 
 A client or script that cannot log in, or a site that cannot offer it, connects with an API key. In Shop →
-Integrations, make one. Choose the staff role it works within (Order desk, Catalog editor, Bookkeeper… or Shop
+Integrations, make one, and under **It is for** choose **An AI assistant (MCP)**. Choose the staff role it works within (Order desk, Catalog editor, Bookkeeper… or Shop
 manager): no role is chosen for you, and a key without one is not made. The assistant can do what that role allows
 and what you may do yourself, checked at every call, and is shown only that role's tools; a key is never an
 administrator of the site, whoever made it. A **read** key changes nothing within its role; a **read and
 write** key may change what the role may. Connecting an app by logging in asks for the role on the same page. A key is its maker's: a shop manager sees, chooses for and revokes
-only their own keys, and an administrator all of them. Send it with each request:
+only their own keys, and an administrator all of them.
+
+A key says who holds it, and opens one door. An assistant's key, like an app connected by logging in, opens this
+endpoint only: any other address of the shop's API refuses it (403, `orillacart_assistants_key_forbidden`). What
+you choose for the assistant below, such as being asked before a refund, holds at this endpoint; the API's routes
+would do the same work unasked, so the assistant's key does not open them. A key made for **An app or a script
+(the shop's API)** opens the API and not this endpoint (403, `orillacart_integrations_key_forbidden`). Nothing
+is chosen for you: a key that does not say who holds it is not made.
+
+Send it with each request:
 
 ```
 Authorization: Bearer oc_…
@@ -84,7 +93,8 @@ that checks the shop's host passes the `Authorization` header on.
 
 ## What each key's assistant may do
 
-In Shop → Integrations, **Choose…** beside a key (each app you connected has one) sets, for the assistant that uses it:
+In Shop → Integrations, **Choose…** beside an assistant's key (each app you connected has one; an app's or a
+script's key has no such choices) sets, for the assistant that uses it:
 - **Ask me first when**: money moves, something is deleted, customers hear of it, the shop opens or closes, or
   a page customers read (the terms, shipping and payment) goes live, changes or comes down, or something else in
   the shop changes (any other change that is not plainly harmless: a currency rate, a gift card's dates, an
@@ -93,7 +103,9 @@ In Shop → Integrations, **Choose…** beside a key (each app you connected has
   whenever any of them is ticked: it may move money or tell customers, so no choice is got around through it. A client that can ask you (MCP elicitation, revision 2026-07-28) shows the
   question in its own window, and the tool runs only on your yes: accepting the question is the yes, and
   declining it, or unticking its box before accepting, stops the call. The question says what the call would do,
-  with the shop's own names, and leaves nothing it changes out: each value from what it is to what it becomes,
+  with the shop's own names, as far as the key's role may look: a key that may erase a customer's order but not
+  look at orders is asked about the order by its number, not by the buyer's name and email. The question says
+  what the tool does and what the call gave it then. It leaves nothing it changes out: each value from what it is to what it becomes,
   also those the call leaves out where that sets them back ("left out"), and of a password or key only that it is
   a new one. For some that is a refund with its amount, the order and customer, how the money goes back and
   whether the items go back in stock; an email or note with whom it goes to; a gift card's or store credit's
@@ -116,7 +128,8 @@ In Shop → Integrations, **Choose…** beside a key (each app you connected has
   question goes to the shop's approval page behind your login; an app that can open links (URL-mode
   elicitation) opens it for you. In the app's window, the app reports your answer, so anything that holds the key
   (the app itself, a script with the key in its settings, a model steered by text in the shop's data) could say
-  yes for you: choose it only for an app you watch.
+  yes for you: choose it only for an app you watch. A call that comes without a key, such as one with a WordPress
+  application password, has no such choice kept for it: it is always asked on the shop's page.
 - **Not asking again for a while**: for pages customers read and other changes (never money, deleting,
   customers hearing of it or the shop opening), the shop's page also offers "Yes, and don't ask again for this
   tool" for 15 minutes, an hour (the default) or 4 hours, or not at all, as you choose for the key. Until the time
@@ -170,7 +183,8 @@ write anywhere else. Turning a stockroom on or off, trying failed jobs again, pu
 and saving the translations of an extension's words ask as well.
 Add-ons can add theirs (docs/extensions.md, "Tools for the AI assistant"). A tool runs the same request the admin's screen sends, with
 the same checks, so it can do nothing the manager could not. Some parts are left out on purpose: API keys and
-webhooks are managed by a manager logged in, never with a key. A key reaches what its assistant may: a route
+webhooks are managed by a manager logged in, never with a key, nor with one of WordPress's application passwords,
+which counts as an app's request as a key does. A key reaches what its assistant may: a route
 the assistant is kept from answers a key only when it says it may (`#[Route(keys: true)]`), as the
 assistant's own endpoint does. Only the tools that only read are also WordPress abilities, since abilities
 cannot ask you first. Whichever way a tool is reached, its answer and the details of a refusal are held to the

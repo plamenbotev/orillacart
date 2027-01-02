@@ -20,6 +20,7 @@ final class DatabaseConfigTest extends TestCase
                 'dbname' => 'wordpress',
                 'charset' => 'utf8mb4',
                 'port' => 3307,
+                DatabaseConfig::TABLES_PARAM => 'wp_orillacart_',
             ],
             $this->config(host: 'db', port: 3307, socket: null, collation: '')->connectionParams(),
         );
@@ -37,6 +38,7 @@ final class DatabaseConfigTest extends TestCase
                 'charset' => 'utf8mb4',
                 'unix_socket' => '/run/mysqld.sock',
                 'defaultTableOptions' => ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_520_ci'],
+                DatabaseConfig::TABLES_PARAM => 'wp_orillacart_',
             ],
             $this->config(host: 'localhost', port: null, socket: '/run/mysqld.sock', collation: 'utf8mb4_unicode_520_ci')
                 ->connectionParams(),

@@ -12,6 +12,7 @@ use OrillaCartExtensions\Scripting\Application\Dto\HostFunction;
 use OrillaCartExtensions\Scripting\Application\Host\Builtins;
 use OrillaCartExtensions\Scripting\Application\Host\HostNamespace;
 use OrillaCartExtensions\Scripting\Application\HostCatalog;
+use OrillaCartExtensions\Scripting\Application\KeptForARun;
 use OrillaCartExtensions\Scripting\Application\Scripts;
 use OrillaCartExtensions\Scripting\Application\ScriptTests;
 use OrillaCartExtensions\Tests\Fixtures\Packages\ShopInTests;
@@ -48,6 +49,10 @@ final class ReadOnlyHostTest extends TestCase
         }
         self::assertGreaterThan(8, \count($classes));
         $writing = [];
+        $undone = [];
+        $refusedInTests = [];
+        // What a test answers itself: the recording stand-ins, and what a run keeps.
+        $stoodIn = [...ScriptTests::RECORDED, ...array_map(static fn(HostFunction $function): string => $function->name, KeptForARun::functions([]))];
         foreach ($classes as $class) {
             \assert(class_exists($class));
             $host = new \ReflectionClass($class)->newInstanceWithoutConstructor();
@@ -64,9 +69,21 @@ final class ReadOnlyHostTest extends TestCase
                 if ($function->writes) {
                     $writing[] = $function->name;
                 }
+                if ($function->undoneWithTests) {
+                    $undone[] = $function->name;
+                }
+                // Left to itself, a test refuses it (ScriptTests): said here, so that it is a choice.
+                if (!$function->runsInTestsAsItIs() && ($function->madeInTests ?? $function->inTests) === null && !\in_array($function->name, $stoodIn, true)) {
+                    $refusedInTests[] = $function->name;
+                }
             }
         }
         sort($writing);
+        sort($undone);
+
+        self::assertSame([], $refusedInTests, 'each function that changes something has a stand-in for tests, or changes only what goes with the test');
+        // The extension's own records and field values, written in the transaction a test rolls back (MadeUpRuns).
+        self::assertSame(['fields.increment', 'fields.set', 'objects.*.create', 'objects.*.delete', 'objects.*.delete_where', 'objects.*.increment', 'objects.*.update', 'objects.*.update_where', 'objects.*.upsert'], $undone);
 
         self::assertSame(['cache.forget', 'cache.remember', 'cache.set', 'events.announce', 'fields.increment', 'fields.set', 'http.delete', 'http.get', 'http.patch', 'http.post', 'http.put', 'jobs.cancel', 'jobs.forget', 'jobs.push', 'objects.*.create', 'objects.*.delete', 'objects.*.delete_where', 'objects.*.increment', 'objects.*.update', 'objects.*.update_where', 'objects.*.upsert', 'settings.set', 'shop.attributes.save_set', 'shop.cart.add', 'shop.cart.change', 'shop.cart.remove', 'shop.categories.ensure', 'shop.coupons.create', 'shop.coupons.withdraw', 'shop.customers.create', 'shop.customers.fill_group', 'shop.customers.join', 'shop.customers.leave', 'shop.email.send', 'shop.email.send_own', 'shop.orders.create', 'shop.orders.mark', 'shop.orders.unmark', 'shop.products.add_variation', 'shop.products.change', 'shop.products.change_variation', 'shop.products.create', 'shop.products.mark', 'shop.products.publish', 'shop.products.trash', 'shop.products.unmark', 'shop.products.unpublish'], $writing);
     }

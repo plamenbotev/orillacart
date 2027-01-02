@@ -22,7 +22,9 @@ A draft can be chosen while it is being written. The **Open** step of the setup 
 are still unpublished.
 
 Each part needs a page of its own. The settings refuse one the shop or the site uses for something else: the
-products, the cart, checkout, the account or the blog. The **Open** step also stops at a page that is still the
+products, the cart, checkout, the account or the blog. They also refuse a page that is private or asks for a
+password: buyers could not read it, and its text is what the order's email carries. Given a password later, such a page
+is no longer sent or linked, and the **Open** step says so. That step also stops at a page that is still the
 sample page WordPress made, and at a **Withdraw from contract** page without that block on it. For any of these the
 setup's **Legal** step offers to make the right page; the page chosen before stays on the site.
 

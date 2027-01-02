@@ -18,7 +18,7 @@ use Psr\Log\LoggerInterface;
  * passed over otherwise: a filter answers with what it was given. A hook declared for any site (the outbound
  * request guard, API key sign-in) runs as outside a switch, whatever site the process is on.
  */
-final readonly class HookRegistrar implements Registrar
+final readonly class HookRegistrar implements Registrar, OfOneSite
 {
     /** The site the container is for: the site the process was on when the container made its registrar. */
     private int $site;
@@ -85,51 +85,43 @@ final readonly class HookRegistrar implements Registrar
      */
     public function call(string $service, string $method, array $arguments, bool $anySite = false, bool $filter = false): mixed
     {
-        $resolver = $this->resolver();
-        if (!$anySite) {
-            $site = SiteKernels::processSite();
-            if ($site !== $resolver->site) {
-                return SiteKernels::forHook(
-                    $site,
-                    $this->context,
-                    static function (ContainerInterface $container) use ($service, $method, $arguments, $filter): mixed {
-                        $registrar = $container->get(self::class);
-                        \assert($registrar instanceof self);
-
-                        return $registrar->call($service, $method, $arguments, false, $filter);
-                    },
-                    function (?string $reason) use ($site, $service, $arguments, $filter): mixed {
-                        // A site whose tables wait for an upgrade misses what its hooks would do: the shop hears
-                        // of it, once a process. One without the shop is no news.
-                        if ($reason === SiteKernels::BEHIND && SiteKernels::firstTold($site, $reason) && $this->services->has(LoggerInterface::class)) {
-                            $logger = $this->services->get(LoggerInterface::class);
-                            if ($logger instanceof LoggerInterface) {
-                                $logger->warning('The shop on site {site} waits for its upgrade, so {hook} was passed over there: run its upgrade (wp orillacart migrate --network).', ['site' => $site, 'hook' => $service]);
-                            }
-                        }
-
-                        return $filter ? (array_values($arguments)[0] ?? null) : null;
-                    },
-                );
-            }
+        $run = static fn(self $registrar): mixed => $registrar->run($service, $method, $arguments);
+        if ($anySite) {
+            return $run(SiteKernels::ofStep($this));
         }
-        $callable = [$resolver->service($service), $method];
+
+        return SiteKernels::onProcessSite($this, $this->context, $run, function (?string $reason) use ($service, $arguments, $filter): mixed {
+            $site = SiteKernels::processSite();
+            // A site whose tables wait for an upgrade misses what its hooks would do: the shop hears
+            // of it, once a process. One without the shop is no news.
+            if ($reason === SiteKernels::BEHIND && SiteKernels::firstTold($site, $reason) && $this->services->has(LoggerInterface::class)) {
+                $logger = $this->services->get(LoggerInterface::class);
+                if ($logger instanceof LoggerInterface) {
+                    $logger->warning('The shop on site {site} waits for its upgrade, so {hook} was passed over there: run its upgrade (wp orillacart migrate --network).', ['site' => $site, 'hook' => $service]);
+                }
+            }
+
+            return $filter ? (array_values($arguments)[0] ?? null) : null;
+        });
+    }
+
+    public function site(): int
+    {
+        return $this->site;
+    }
+
+    /**
+     * The method on the hook class as this registrar's container builds it.
+     *
+     * @param array<array-key, mixed> $arguments
+     */
+    private function run(string $service, string $method, array $arguments): mixed
+    {
+        $callable = [$this->service($service), $method];
         if (!\is_callable($callable)) {
             throw new \LogicException(\sprintf('%s::%s() is not callable.', $service, $method));
         }
 
         return $callable(...$arguments);
-    }
-
-    /** This registrar, or the one of the site a step is running as. */
-    private function resolver(): self
-    {
-        $current = SiteKernels::current();
-        if ($current === null || !$current->has(self::class)) {
-            return $this;
-        }
-        $registrar = $current->get(self::class);
-
-        return $registrar instanceof self ? $registrar : $this;
     }
 }

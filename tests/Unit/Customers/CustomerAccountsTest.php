@@ -259,13 +259,35 @@ final class CustomerAccountsTest extends TestCase
     {
         $this->place(new CartOwner(null));
         $moved = new AddressData('Ada', 'Lovelace', '5 Rakovski St', 'Plovdiv', '4000', 'BG', '+359 32 000 000');
-        $this->shop->placement->placeOrder($this->cart(new CartOwner(null)), new PlaceOrder('ada@example.com', $moved, payment: 'bank_transfer'));
+        $latest = $this->shop->placement->placeOrder($this->cart(new CartOwner(null)), new PlaceOrder('ada@example.com', $moved, payment: 'bank_transfer'));
+        $this->shop->orderPayments->markPaid($latest->number, null);
         $this->shop->customers->requestAccount(new RegisterAccount('ada@example.com', 'Ada', 'Lovelace'));
 
         $customer = $this->shop->customers->confirmAccount(new ConfirmAccount($this->shop->accountMail->tokenFor('ada@example.com'), 'correct horse'));
 
         self::assertSame(2, $customer->orders);
         self::assertEquals($moved, $customer->billing, 'where they live now, not where they lived first');
+    }
+
+    /** Anybody can type an email at the checkout: an order nobody paid for says nothing of where its owner lives. */
+    public function testAnOrderNobodyPaidForDoesNotFillTheNewAccountsAddressBook(): void
+    {
+        $bought = $this->place(new CartOwner(null));
+        $this->shop->orderPayments->markPaid($bought->number, null);
+        $strangers = new AddressData('Ada', 'Lovelace', '9 Somebody Else St', 'Varna', '9000', 'BG', '+359 52 000 000');
+        $this->shop->placement->placeOrder($this->cart(new CartOwner(null)), new PlaceOrder('ada@example.com', $strangers, payment: 'bank_transfer'));
+        $this->shop->customers->requestAccount(new RegisterAccount('ada@example.com', 'Ada', 'Lovelace'));
+
+        $customer = $this->shop->customers->confirmAccount(new ConfirmAccount($this->shop->accountMail->tokenFor('ada@example.com'), 'correct horse'));
+
+        self::assertSame(2, $customer->orders, 'the orders placed with the email join the account, as the shop chose');
+        self::assertEquals($this->address, $customer->billing, 'the address of the order that was bought, not of the later one nobody paid for');
+
+        // With none bought, the book starts empty: the customer types their address at their next order.
+        $this->shop->placement->placeOrder($this->cart(new CartOwner(null)), new PlaceOrder('grace@example.com', $strangers, payment: 'bank_transfer'));
+        $this->shop->customers->requestAccount(new RegisterAccount('grace@example.com', 'Grace', 'Hopper'));
+        $grace = $this->shop->customers->confirmAccount(new ConfirmAccount($this->shop->accountMail->tokenFor('grace@example.com'), 'correct horse'));
+        self::assertNull($grace->billing);
     }
 
     public function testAShopMayKeepEarlierGuestOrdersOutOfANewAccount(): void
@@ -621,10 +643,10 @@ final class CustomerAccountsTest extends TestCase
     {
         $settings = $this->shop->customers->settings();
         self::assertSame(['orillacart_customer', 'subscriber'], $settings->roles);
-        self::assertSame(['orillacart_customer', 'subscriber', 'author'], array_column($settings->availableRoles, 'name'));
+        self::assertSame(['orillacart_customer', 'subscriber', 'member'], array_column($settings->availableRoles, 'name'));
 
-        $saved = $this->shop->customers->updateSettings(new UpdateCustomerSettings('optional', roles: ['author', 'administrator']));
-        self::assertSame(['orillacart_customer', 'author'], $saved->roles, 'the shop\'s own role stays, and a role the site does not offer is not taken');
-        self::assertSame(['orillacart_customer', 'author'], $this->shop->customers->updateSettings(new UpdateCustomerSettings('required'))->roles, 'left as they are when not named');
+        $saved = $this->shop->customers->updateSettings(new UpdateCustomerSettings('optional', roles: ['member', 'author', 'administrator']));
+        self::assertSame(['orillacart_customer', 'member'], $saved->roles, 'the shop\'s own role stays, and a role with work on the site is not taken');
+        self::assertSame(['orillacart_customer', 'member'], $this->shop->customers->updateSettings(new UpdateCustomerSettings('required'))->roles, 'left as they are when not named');
     }
 }

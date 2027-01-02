@@ -421,6 +421,8 @@ final class TestShop
     public readonly InMemorySettingsRepository $settings;
     public readonly CarrierService $carriers;
     public readonly SettingsService $settingsService;
+    /** Who changes the settings. */
+    public readonly FakeAuthorization $settingsBy;
     public readonly MemoryRateCache $rateCache;
     public readonly InMemoryConsignmentRepository $consignmentRecords;
     public readonly Consignments $consignments;
@@ -574,7 +576,8 @@ final class TestShop
         $geography = new GeographyService(new InMemoryCountryRepository());
         $this->languages = new FakeLanguages();
         $this->settings = new InMemorySettingsRepository(new StoreSettings(new Currency('EUR'), 2, WeightUnit::Kilogram, DimensionUnit::Centimetre, 'BG'));
-        $this->settingsService = $settings = new SettingsService($this->settings, $this->events, $geography, $this->transactions);
+        // The shop's own tests act as its full manager; set another to see what that one is refused.
+        $this->settingsService = $settings = new SettingsService($this->settings, $this->events, $geography, $this->transactions, $this->settingsBy = new FakeAuthorization(true, [Capability::MANAGE_SHOP], 1));
         $this->formRecords = new InMemoryFormRepository();
         $this->formRecords->transactions = $this->transactions;
         $this->uploadRecords = new InMemoryFormUploadRepository();
@@ -702,7 +705,7 @@ final class TestShop
         $this->giftCardMail->transactions = $this->transactions;
         $this->giftCards = new GiftCardService($this->giftCardRecords, $this->giftCardSettings, $this->giftCardMail, $settings, $this->transactions, new FixedUserNames(), $this->clock, new SofiaCalendar(), $this->productTranslations);
         $this->refunds = new Refunds($this->refundRecords, $this->paymentRecords, $methodRecords, $gateways, $this->orders, $this->orderRefunds, $this->clock, $this->logger, $this->transactions, $this->giftCards, $this->events, $urls);
-        $this->outcomes = new PaymentOutcomes($this->paymentRecords, $methodRecords, $gateways, $this->events, $this->clock, $this->logger, $this->refunds, $this->transactions, $links, $this->signatures, $this->notifiedEvents = new InMemoryNotifiedEvents());
+        $this->outcomes = new PaymentOutcomes($this->paymentRecords, $methodRecords, $gateways, $this->events, $this->clock, $this->logger, $this->refunds, $this->transactions, $links, $this->signatures, $this->notifiedEvents = new InMemoryNotifiedEvents(), $this->orderPayments);
         $this->downloadFiles = new DownloadService($productRecords, $this->files, $this->events, $this->productTranslations, $this->transactions);
         $grantRecords = new InMemoryDownloadGrantRepository($this->orderRecords);
         $grantRecords->transactions = $this->transactions;

@@ -90,8 +90,8 @@ final readonly class LegalSettingsService
     }
 
     /**
-     * @throws RuleViolation for an id that is not a page, a page the site uses for something else, or accepting
-     *                       terms without their page
+     * @throws RuleViolation for an id that is not a page, a page the site uses for something else, one that is
+     *                       private or asks for a password, or accepting terms without their page
      */
     public function update(UpdateLegalSettings $command): LegalSettingsView
     {
@@ -103,8 +103,13 @@ final readonly class LegalSettingsService
         $settings = new LegalSettings($command->terms, $command->withdrawal, $command->delivery, $command->legalNotice, $command->acceptTerms, OrderButton::from($command->orderButton), $command->withdrawalForm, $command->askDownloadsNow);
         foreach (LegalPart::cases() as $part) {
             $page = $settings->page($part);
-            if ($page !== null && $this->faults->of($part, $page) === LegalPageFault::InUse) {
-                throw new RuleViolation(LegalPageFault::InUse->told($part), 'orillacart_legal_page_in_use');
+            $fault = $page === null ? null : $this->faults->of($part, $page);
+            if ($fault === LegalPageFault::InUse) {
+                throw new RuleViolation($fault->told($part), 'orillacart_legal_page_in_use');
+            }
+            // Its text goes to buyers, in the order's email and behind the checkout's links.
+            if ($fault === LegalPageFault::Closed) {
+                throw new RuleViolation($fault->told($part), 'orillacart_legal_page_closed');
             }
         }
         $this->settings->save($settings);

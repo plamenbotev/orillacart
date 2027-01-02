@@ -1316,12 +1316,36 @@ class Order
         if (!$this->canBePaid()) {
             throw new OrderRuleViolation('Order #%1$d is %2$s and cannot be marked paid.', 'orillacart_order_closed', values: [$this->id(), $this->status->phrase()]);
         }
+        $this->paysInFull($amount);
         if ($this->status->isOpen()) {
             $this->status = OrderStatus::Processing;
         }
         $this->recordPayment($transactionId, $at, $amount);
 
         return true;
+    }
+
+    /**
+     * Whether a payment of this amount, in this currency, pays the order as it stands now: all that is left of its
+     * total once gift cards and store credit paid their share, whatever the order cost when the payment began. More
+     * pays it too, and the shop is told to give the rest back; less does not. The one owner of the rule: a provider's
+     * payment is judged by it before it completes (PaymentOutcomes), and the order refuses to be paid by one it fails.
+     */
+    public function isPaidInFullBy(Money $amount, string $currency): bool
+    {
+        return $currency === $this->currency && $amount->compare($this->amountDue()) >= 0;
+    }
+
+    /**
+     * @param Money|null $amount what a provider took, in the order's currency; null when the shop says all of it came
+     *
+     * @throws OrderRuleViolation for an amount that is less than the order asks now
+     */
+    private function paysInFull(?Money $amount): void
+    {
+        if ($amount !== null && !$this->isPaidInFullBy($amount, $this->currency)) {
+            throw new OrderRuleViolation('Order #%1$d asks %2$s %4$s now, and %3$s %4$s does not pay it.', 'orillacart_order_payment_short', values: [$this->id(), $this->amountDue()->toFixed(), $amount->toFixed(), $this->currency]);
+        }
     }
 
     /** @param Money|null $amount what a provider took, beside what gift cards paid; null for the whole total */
@@ -1615,6 +1639,7 @@ class Order
         if (!$this->closedUnpaid()) {
             throw new OrderRuleViolation('Order #%1$d is %2$s and cannot be opened again.', 'orillacart_order_not_reopenable', values: [$this->id(), $this->status->phrase()]);
         }
+        $this->paysInFull($amount);
         $lines = array_values($this->lines->toArray());
         $taken = $take(array_map(static fn(OrderLine $line): array => $line->stockReleased(), $lines));
         foreach ($lines as $index => $line) {

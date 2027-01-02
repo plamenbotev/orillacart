@@ -128,7 +128,9 @@ it. Tick what customers should see in the emails that show an order's items; a p
 ### In other languages
 
 An email has one layout, and its words in each language. Choose the **Language** at the top of the editor and write over
-the words where they stand. What you leave keeps the plugin's own translation, or your words where there is none.
+the words where they stand. What you leave keeps the plugin's own translation, or your words where there is none. The words of another language,
+and of the foot in another language, are cleaned exactly as the main language's are, when they are saved and again
+when they are read, whoever wrote them.
 
 ## Forms
 

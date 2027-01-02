@@ -15,6 +15,7 @@ use OrillaCart\Ordering\Application\Dto\ChangeOrderStatus;
 use OrillaCart\Ordering\Domain\OrderRuleViolation;
 use OrillaCart\Ordering\Domain\OrderStatus;
 use OrillaCart\Payment\Application\Dto\SavePaymentMethod;
+use OrillaCart\Tests\Fixtures\Assistant\TestShownReads;
 use OrillaCart\Tests\Fixtures\Checkout\TestShop;
 use PHPUnit\Framework\TestCase;
 
@@ -127,7 +128,7 @@ final class OrderMoneyDescriptionTest extends TestCase
 
     private function description(): OrderMoneyDescription
     {
-        return new OrderMoneyDescription($this->shop->orders, $this->shop->refunds, $this->shop->itemRefunds, new \OrillaCart\Assistant\Infrastructure\Descriptions\ToldValues(self::createStub(\OrillaCart\Assistant\Infrastructure\Descriptions\ShopReads::class), $this->shop->content));
+        return new OrderMoneyDescription(TestShownReads::of($this->shop), new \OrillaCart\Assistant\Infrastructure\Descriptions\ToldValues(self::createStub(\OrillaCart\Assistant\Infrastructure\Descriptions\ShopReads::class), $this->shop->content));
     }
 
     private static function tool(string $name): ToolDefinition

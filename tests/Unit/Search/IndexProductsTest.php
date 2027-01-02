@@ -9,6 +9,7 @@ use OrillaCart\Catalog\Application\ProductLookup;
 use OrillaCart\Inventory\Domain\Event\StockChanged;
 use OrillaCart\Jobs\Application\Dto\QueuedJob;
 use OrillaCart\Jobs\Application\Dto\StartedJob;
+use OrillaCart\Search\Application\AddressRight;
 use OrillaCart\Search\Application\DocumentBuilder;
 use OrillaCart\Search\Application\Dto\ChangeSearchEngine;
 use OrillaCart\Search\Application\IndexProducts;
@@ -171,17 +172,17 @@ final class IndexProductsTest extends TestCase
     {
         $engines = new SearchEngines($this->engine, $this->server, new SearchIndexing($this->jobs->jobs, new ProductLookup($this->shop->productRecords, $this->shop->content), $this->handler, $this->index, $this->shop->productTranslations), $this->jobs->workers);
         $saved = fn(): EngineSettings => $this->engine->load();
-        $engines->change(new ChangeSearchEngine('opensearch', 'https://search.example.com:9200', 'shop', 'hunter2'));
+        $engines->change(new ChangeSearchEngine('opensearch', 'https://search.example.com:9200', 'shop', 'hunter2'), AddressRight::ServerNetwork);
 
-        $engines->change(new ChangeSearchEngine('opensearch', 'HTTPS://search.example.com:9200/', 'shop'));
+        $engines->change(new ChangeSearchEngine('opensearch', 'HTTPS://search.example.com:9200/', 'shop'), AddressRight::ServerNetwork);
         $kept = $saved();
         self::assertSame('hunter2', $kept->password, 'the same address, written another way');
-        $engines->change(new ChangeSearchEngine('opensearch', 'https://evil.example.net:9200', 'shop'));
+        $engines->change(new ChangeSearchEngine('opensearch', 'https://evil.example.net:9200', 'shop'), AddressRight::ServerNetwork);
         $moved = $saved();
         self::assertSame(['https://evil.example.net:9200', ''], [$moved->host, $moved->password], 'a new address without the password typed again');
 
-        $engines->change(new ChangeSearchEngine('opensearch', 'https://search.example.com:9200', 'shop', 'hunter2'));
-        $engines->change(new ChangeSearchEngine('opensearch', 'https://search.example.com:9200', 'admin'));
+        $engines->change(new ChangeSearchEngine('opensearch', 'https://search.example.com:9200', 'shop', 'hunter2'), AddressRight::ServerNetwork);
+        $engines->change(new ChangeSearchEngine('opensearch', 'https://search.example.com:9200', 'admin'), AddressRight::ServerNetwork);
         $otherUser = $saved();
         self::assertSame('', $otherUser->password, 'a new user');
     }
@@ -189,14 +190,59 @@ final class IndexProductsTest extends TestCase
     public function testAShopManagerTurningOpenSearchOffKeepsTheAdministratorsConnection(): void
     {
         $engines = new SearchEngines($this->engine, $this->server, new SearchIndexing($this->jobs->jobs, new ProductLookup($this->shop->productRecords, $this->shop->content), $this->handler, $this->index, $this->shop->productTranslations), $this->jobs->workers);
-        $engines->change(new ChangeSearchEngine('opensearch', 'https://search.example.com:9200', 'shop', 'hunter2', 'products'));
+        $engines->change(new ChangeSearchEngine('opensearch', 'https://search.example.com:9200', 'shop', 'hunter2', 'products'), AddressRight::ServerNetwork);
 
-        $engines->change(new ChangeSearchEngine('database', clearPassword: true), connects: false);
+        $engines->change(new ChangeSearchEngine('database', clearPassword: true), AddressRight::None);
         $off = $this->engine->load();
         self::assertSame([SearchEngine::Database, 'https://search.example.com:9200', 'shop', 'hunter2', 'products'], [$off->engine, $off->host, $off->username, $off->password, $off->index], 'the administrator switches it back without typing the password again');
 
-        $engines->change(new ChangeSearchEngine('database', 'https://search.example.com:9200', 'shop', clearPassword: true));
+        $engines->change(new ChangeSearchEngine('database', 'https://search.example.com:9200', 'shop', clearPassword: true), AddressRight::ServerNetwork);
         self::assertSame('', $this->engine->load()->password, 'the administrator may forget it');
+    }
+
+    public function testOnlyAnAddressTheServersOperatorSavedMayBeOnTheServersOwnNetwork(): void
+    {
+        $engines = new SearchEngines($this->engine, $this->server, new SearchIndexing($this->jobs->jobs, new ProductLookup($this->shop->productRecords, $this->shop->content), $this->handler, $this->index, $this->shop->productTranslations), $this->jobs->workers);
+        /** @return array{SearchEngine, string, bool} the engine, the address, and whether it may be on the server's own network */
+        $saved = function (): array {
+            $settings = $this->engine->load();
+
+            return [$settings->engine, $settings->host, $settings->serverNetwork];
+        };
+
+        $engines->change(new ChangeSearchEngine('opensearch', 'http://10.0.0.5:9200'), AddressRight::PublicOnly);
+        self::assertSame([SearchEngine::OpenSearch, 'http://10.0.0.5:9200', false], $saved(), 'a site\'s administrator: the address is saved as one to call only where it is public');
+
+        $engines->change(new ChangeSearchEngine('opensearch', 'http://10.0.0.5:9200'), AddressRight::ServerNetwork);
+        self::assertSame([SearchEngine::OpenSearch, 'http://10.0.0.5:9200', true], $saved(), 'whoever runs the server');
+
+        $engines->change(new ChangeSearchEngine('database', 'http://10.0.0.5:9200'), AddressRight::PublicOnly);
+        $engines->change(new ChangeSearchEngine('opensearch', 'http://10.0.0.5:9200', 'shop'), AddressRight::PublicOnly);
+        self::assertSame([SearchEngine::OpenSearch, 'http://10.0.0.5:9200', true], $saved(), 'the site\'s administrator switches away from the operator\'s address and back');
+        self::assertTrue($this->engine->load()->built()->serverNetwork, 'and it stays when the index is built');
+
+        $engines->change(new ChangeSearchEngine('database'), AddressRight::None);
+        self::assertSame([SearchEngine::Database, 'http://10.0.0.5:9200', true], $saved(), 'a shop manager switching to the database keeps the connection whole');
+
+        foreach (['http://10.0.0.6:9200', 'http://10.0.0.5:9200/_other', 'http://10.0.0.5:9200/', 'http://10.0.0.5:9201'] as $another) {
+            $engines->change(new ChangeSearchEngine('opensearch', 'http://10.0.0.5:9200'), AddressRight::ServerNetwork);
+            $engines->change(new ChangeSearchEngine('opensearch', $another), AddressRight::PublicOnly);
+            self::assertSame([SearchEngine::OpenSearch, $another, false], $saved(), 'an address the operator did not save');
+            $engines->change(new ChangeSearchEngine('database', 'http://10.0.0.5:9200'), AddressRight::PublicOnly);
+            self::assertSame([SearchEngine::Database, 'http://10.0.0.5:9200', false], $saved(), 'and naming the old one again does not bring the operator\'s word back');
+        }
+    }
+
+    public function testWhoeverNamesNoAddressSwitchesToNoOpenSearchServer(): void
+    {
+        $engines = new SearchEngines($this->engine, $this->server, new SearchIndexing($this->jobs->jobs, new ProductLookup($this->shop->productRecords, $this->shop->content), $this->handler, $this->index, $this->shop->productTranslations), $this->jobs->workers);
+        $before = $this->engine->load();
+
+        $view = $engines->change(new ChangeSearchEngine('opensearch', 'http://10.0.0.5:9200'), AddressRight::None);
+
+        self::assertFalse($view->works);
+        self::assertSame($before, $this->engine->load());
+        self::assertSame(0, $this->server->prepared, 'the address was not asked');
     }
 
     public function testStockBelowZeroIsIndexedAgainSinceTheBackorderLimitMayRunOut(): void

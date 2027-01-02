@@ -127,7 +127,7 @@ final class DatabasePackageRepositoryTest extends PackageRepositoryContract
     private function enabled(): Package
     {
         $package = $this->saved();
-        $package->enable(['http'], ['http', 'assets'], $this->at('10:01'));
+        $package->enable(['http', 'assets'], ['http', 'assets'], $this->at('10:01'));
         $this->save($package);
 
         return $package;

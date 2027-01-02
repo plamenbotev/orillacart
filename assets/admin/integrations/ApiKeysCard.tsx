@@ -33,11 +33,28 @@ const SCOPES = [
 	{ value: 'read_write', label: __( 'Read and change', 'orillacart' ) },
 ];
 
+const HOLDERS: { value: ApiKey[ 'holder' ]; label: string }[] = [
+	{
+		value: 'integration',
+		label: __( 'An app or a script (the shop’s API)', 'orillacart' ),
+	},
+	{
+		value: 'assistant',
+		label: __( 'An AI assistant (MCP)', 'orillacart' ),
+	},
+];
+
 const NO_ROLES: StaffRole[] = [];
-const NEW_KEY: { name: string; scope: ApiKey[ 'scope' ]; role: string } = {
+const NEW_KEY: {
+	name: string;
+	scope: ApiKey[ 'scope' ];
+	role: string;
+	holder: ApiKey[ 'holder' ] | '';
+} = {
 	name: '',
 	scope: 'read',
 	role: '',
+	holder: '',
 };
 
 interface Props {
@@ -66,14 +83,20 @@ export function ApiKeysCard( { catalogue }: Props ) {
 	const load = () => reload( integrationKeys.apiKeys );
 	// No role is chosen for the manager: what a key may touch is theirs to say.
 	const form = useForm( NEW_KEY, { onError: fail } );
-	const { name, scope, role } = form.draft;
+	const { name, scope, role, holder } = form.draft;
 	// A new key shows once, from the answer that made it.
 	const create = useAction(
 		( key: typeof NEW_KEY ) =>
-			createApiKey( key.name, key.scope, key.role ),
+			createApiKey(
+				key.name,
+				key.scope,
+				key.role,
+				key.holder === '' ? 'integration' : key.holder
+			),
 		{ onError: fail }
 	);
 	const made = create.result?.key ?? null;
+	const madeForAssistant = create.result?.api_key.holder === 'assistant';
 	const busy = create.busy;
 
 	return (
@@ -92,7 +115,7 @@ export function ApiKeysCard( { catalogue }: Props ) {
 			<CardBody>
 				<p>
 					{ __(
-						'An accounting app, a warehouse or a script calls the shop’s API (/wp-json/orillacart/v1) with a key, sent as “Authorization: Bearer <key>”. A key acts as the shop manager who made it, within the role you choose for it: it can do what the role allows and you may do yourself, no more.',
+						'An accounting app, a warehouse or a script calls the shop’s API (/wp-json/orillacart/v1) with a key, sent as “Authorization: Bearer <key>”. A key acts as the shop manager who made it, within the role you choose for it: it can do what the role allows and you may do yourself, no more. A key is made for one of two: an app or a script, which calls the API, or an AI assistant, which works through the assistant’s endpoint only, where it has the tools you choose and asks you before what you choose.',
 						'orillacart'
 					) }
 				</p>
@@ -110,7 +133,7 @@ export function ApiKeysCard( { catalogue }: Props ) {
 							) }
 						</p>
 						<code className="orillacart-api-key">{ made }</code>
-						{ catalogue !== null && (
+						{ catalogue !== null && madeForAssistant && (
 							<>
 								<p>
 									{ __(
@@ -186,13 +209,25 @@ export function ApiKeysCard( { catalogue }: Props ) {
 											: __( 'Never', 'orillacart' ) }
 									</td>
 									<td>
-										<Button
-											variant="link"
-											disabled={ catalogue === null }
-											onClick={ () => setChoosing( key ) }
-										>
-											{ __( 'Choose…', 'orillacart' ) }
-										</Button>
+										{ key.holder === 'assistant' ? (
+											<Button
+												variant="link"
+												disabled={ catalogue === null }
+												onClick={ () =>
+													setChoosing( key )
+												}
+											>
+												{ __(
+													'Choose…',
+													'orillacart'
+												) }
+											</Button>
+										) : (
+											__(
+												'No: an app’s or a script’s',
+												'orillacart'
+											)
+										) }
 									</td>
 									<td>
 										<Button
@@ -247,6 +282,23 @@ export function ApiKeysCard( { catalogue }: Props ) {
 					/>
 					<SelectControl
 						__next40pxDefaultSize
+						label={ __( 'It is for', 'orillacart' ) }
+						help={ __(
+							'An assistant’s key opens the assistant’s endpoint only; an app’s or a script’s opens the API and not that endpoint.',
+							'orillacart'
+						) }
+						value={ holder }
+						options={ [
+							{
+								label: __( '— Choose —', 'orillacart' ),
+								value: '',
+							},
+							...HOLDERS,
+						] }
+						onChange={ ( value ) => form.edit( 'holder', value ) }
+					/>
+					<SelectControl
+						__next40pxDefaultSize
 						label={ __( 'It may', 'orillacart' ) }
 						value={ scope }
 						options={ SCOPES }
@@ -277,7 +329,12 @@ export function ApiKeysCard( { catalogue }: Props ) {
 					<Button
 						variant="secondary"
 						type="submit"
-						disabled={ name.trim() === '' || role === '' || busy }
+						disabled={
+							name.trim() === '' ||
+							role === '' ||
+							holder === '' ||
+							busy
+						}
 						isBusy={ busy }
 					>
 						{ __( 'Make the key', 'orillacart' ) }

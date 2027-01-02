@@ -42,6 +42,11 @@ final class NetworkJobSites implements JobSites
         return is_multisite();
     }
 
+    public function askedByItsOperator(): bool
+    {
+        return is_multisite() && current_user_can('manage_network');
+    }
+
     public function sites(): array
     {
         $apart = $this->apart();
